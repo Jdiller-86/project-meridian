@@ -10,12 +10,10 @@ const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
   .map((entry) => relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/'))
   // The renderer uses packed sheets. Keep the individual terrain and unit frames used by the Codex.
   .filter((path) => !path.endsWith('.gif') && path !== 'sw.js')
-  .filter((path) =>
-    !/^assets\/(terrain_connected|terrain_suite|cities|ambient)\/[^/]+\/frames\//.test(path) ||
-    /^assets\/terrain_suite\/tiles\/frames\/\w+_0\.png$/.test(path),
-  )
+  .filter((path) => !/^assets\/(terrain_connected|ambient)\/[^/]+\/frames\//.test(path))
   .filter((path) => !/^assets\/units\/[^/]+\/frames\//.test(path) || /\/idle_(?:ne|se)\.png$/.test(path))
-  .filter((path) => !/^assets\/terrain_connected\/(ground|features)\//.test(path))
+  .filter((path) => !/^assets\/terrain_connected\/ground\//.test(path))
+  .filter((path) => !path.startsWith('assets/terrain_suite/'))
   .sort();
 const hash = createHash('sha256');
 for (const file of files) hash.update(file).update(await readFile(join(dist, file)));

@@ -24,7 +24,7 @@ it('shows a shipped map painting for each terrain article', async () => {
   const { existsSync } = await import('node:fs');
   for (const terrain of TERRAIN_LIST) {
     const portrait = entries.get('terrain/' + terrain.id)!.image;
-    expect(portrait).toBe('/assets/terrain_suite/tiles/frames/' + terrain.id + '_0.png');
+    expect(portrait).toBe('/assets/terrain_connected/portraits/' + terrain.id + '.png');
     expect(existsSync(new URL('../public' + portrait, import.meta.url))).toBe(true);
   }
 });

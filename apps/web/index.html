@@ -24,10 +24,13 @@
           <span class="topbar-stat" title="Science per turn"><img class="medal" src="/assets/ui/icons/frames/science.png" alt="Science" /> <strong id="hud-science">—</strong></span>
           <button id="btn-tech" class="hud-btn">Tech: Pottery (0/25)</button>
         </div>
-        <div class="topbar-group">
-          <button id="btn-codex" class="hud-btn" title="Meridian Codex (F1 or ?)"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
-          <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
-          <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
+        <button id="btn-actions" class="hud-btn" popovertarget="header-actions">Menu</button>
+        <div id="header-actions" class="topbar-group" role="group" aria-label="Game actions">
+          <div class="header-reference">
+            <button id="btn-codex" class="hud-btn" title="Meridian Codex (F1 or ?)"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
+            <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
+            <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
+          </div>
           <span class="map-switches" role="group" aria-label="Map and sound">
             <button id="btn-grid" class="hud-btn icon-control" aria-pressed="false" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" /></button>
             <button id="btn-effects" class="hud-btn icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" /></button>

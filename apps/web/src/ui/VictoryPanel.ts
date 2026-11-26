@@ -44,7 +44,7 @@ export class VictoryPanel {
     if (this.drawer.hidden) return;
     this.drawer.hidden = true;
     this.toggle.setAttribute('aria-expanded', 'false');
-    this.toggle.focus();
+    (this.toggle.getClientRects().length ? this.toggle : document.getElementById('btn-actions'))?.focus();
   }
   private open() {
     const diplomacy = document.getElementById('diplomacy')!;

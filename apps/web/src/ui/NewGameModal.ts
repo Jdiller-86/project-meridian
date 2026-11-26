@@ -1,3 +1,4 @@
+import { civInk } from './civInk.js';
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { CIV_LIST, CIVS_BY_ID } from '@meridian/content';
 import type { Difficulty } from '@meridian/sim-core';
@@ -71,6 +72,7 @@ export class NewGameModal {
     const civ = CIVS_BY_ID[this.player.value]!;
     const badge = this.dialog.querySelector<HTMLElement>('.civ-banner')!;
     badge.style.backgroundColor = civ.color;
+    badge.style.color = civInk(civ.color);
     badge.textContent = civ.name.slice(0, 1);
     this.dialog.querySelector('.civ-name')!.textContent = civ.name;
     this.dialog.querySelector('.civ-leader')!.textContent = civ.leader;

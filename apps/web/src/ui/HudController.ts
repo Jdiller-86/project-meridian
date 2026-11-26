@@ -314,7 +314,7 @@ export class HudController {
     const close = () => {
       drawer.classList.add('hidden');
       toggle.setAttribute('aria-expanded', 'false');
-      toggle.focus();
+      (toggle.getClientRects().length ? toggle : document.getElementById('btn-actions'))?.focus();
     };
     toggle.onclick = () => {
       if (!drawer.classList.contains('hidden')) return close();
@@ -536,6 +536,7 @@ export class HudController {
       this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
     }
 
+    this.techBtn.title = this.techBtn.textContent?.trim() ?? 'Research';
     this.techTree.render(this.state);
     const readyUnits = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === this.human.id && u.movesLeft > 0 && !u.fortified,

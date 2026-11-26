@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [740, 360],
+  [830, 800],
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+  [1920, 1080],
+]) {
+  test(`header art and controls at ${width}×${height}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.locator('#hud:not([inert])').waitFor();
+    const header = page.locator('.hud-topbar');
+    const screenshot = await header.screenshot({ path: info.outputPath('header.png') });
+    const error = await page.evaluate(async (png) => {
+      const load = async (path) => {
+        const image = new Image();
+        image.src = path;
+        await image.decode();
+        return image;
+      };
+      const shot = await load('data:image/png;base64,' + png);
+      const read = (image, w, h) => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        ctx.canvas.width = shot.width;
+        ctx.canvas.height = shot.height;
+        ctx.drawImage(image, 0, 0, w, h);
+        return ctx.getImageData(0, 0, shot.width, shot.height).data;
+      };
+      const actual = read(shot, shot.width, shot.height);
+      const errors = [];
+      for (const side of ['left', 'right']) {
+        const art = await load('/assets/ui/chrome/topbar_' + side + '.png');
+        const w = Math.round((shot.height * art.width) / art.height);
+        const expected = read(art, w, shot.height);
+        for (let y = 5; y < shot.height - 5; y++)
+          for (let dx = 2; dx < 11; dx++) {
+            const a = 4 * (y * shot.width + (side === 'left' ? dx : shot.width - 1 - dx));
+            const e = 4 * (y * shot.width + (side === 'left' ? dx : w - 1 - dx));
+            if (expected[e + 3] < 250) continue;
+            for (let c = 0; c < 3; c++) errors.push(Math.abs(actual[a + c] - expected[e + c]));
+          }
+      }
+      return errors.reduce((a, b) => a + b, 0) / errors.length;
+    }, screenshot.toString('base64'));
+    expect(error, 'Rendered end caps must retain the engraving proportions').toBeLessThan(14);
+
+    // Late-game values exert much more layout pressure than the starting treasury.
+    const outside = await header.evaluate((frame) => {
+      frame.querySelector('#hud-turn').textContent = '648';
+      frame.querySelector('#hud-gold').textContent = '19842 (+187/turn)';
+      frame.querySelector('#hud-science').textContent = '+215/turn';
+      frame.querySelector('#btn-tech').lastChild.textContent = 'Industrialization · 398/400';
+      const bounds = frame.getBoundingClientRect();
+      return [...frame.querySelectorAll('button,strong')]
+        .filter((element) => {
+          if (!element.getClientRects().length) return false;
+          const box = element.getBoundingClientRect();
+          return (
+            box.left < bounds.left ||
+            box.right > bounds.right ||
+            !element.contains(
+              document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+            )
+          );
+        })
+        .map((element) => element.id);
+    });
+    expect(outside).toEqual([]);
+
+    const menu = page.locator('#btn-actions');
+    const compact = await menu.isVisible();
+    if (compact) await menu.click();
+    const clipped = await header.locator('button:visible').evaluateAll((buttons) =>
+      buttons
+        .filter((b) => {
+          const rect = b.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          return (
+            !b.contains(hit) ||
+            rect.left < 0 ||
+            rect.right > innerWidth ||
+            rect.top < 0 ||
+            rect.bottom > innerHeight
+          );
+        })
+        .map((b) => b.id),
+    );
+    expect(clipped).toEqual([]);
+    await page.locator('#btn-grid').click();
+    await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
+    const victory = page.locator('#btn-victory');
+    const nested = await victory.evaluate((b) => !!b.closest('[popover]'));
+    if (compact && !nested) await page.keyboard.press('Escape');
+    await victory.click();
+    await expect(page.locator('#victory-drawer')).toBeVisible();
+    await page.locator('#victory-close').click();
+    await expect(nested ? menu : victory).toBeFocused();
+  });
+}

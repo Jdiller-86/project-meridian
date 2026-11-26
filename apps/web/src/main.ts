@@ -79,6 +79,32 @@ async function bootstrap(): Promise<void> {
     }
   }
 
+  const actions = document.getElementById('header-actions')!;
+  const menu = document.getElementById('btn-actions')!;
+  const reference = actions.querySelector('.header-reference')!;
+  const compact = matchMedia('(max-width: 1379px)');
+  const tablet = matchMedia('(min-width: 900px) and (max-width: 1379px)');
+  const layoutActions = () => {
+    if (tablet.matches) menu.before(reference);
+    else actions.prepend(reference);
+    if (compact.matches) actions.setAttribute('popover', 'auto');
+    else actions.removeAttribute('popover');
+  };
+  compact.addEventListener('change', layoutActions);
+  tablet.addEventListener('change', layoutActions);
+  layoutActions();
+  actions.addEventListener('click', event => {
+    if (!(event.target instanceof Element) || !actions.matches(':popover-open')) return;
+    const button = event.target.closest('button');
+    if (button && !button.hasAttribute('aria-pressed')) actions.hidePopover();
+  });
+  // Dialogs opened from the compact menu return focus to its visible trigger.
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.addEventListener('close', () => {
+      if (compact.matches && document.activeElement === document.body) menu.focus();
+    });
+  }
+
   const setup = new NewGameModal(({ seed, width, height, opponents, player, difficulty }) => {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty);

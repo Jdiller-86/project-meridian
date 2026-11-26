@@ -110,7 +110,7 @@ for (const t of TERRAIN_LIST) {
     category: 'terrain',
     name: t.name,
     kind: 'Terrain',
-    image: '/assets/terrain_suite/tiles/frames/' + t.id + '_0.png',
+    image: '/assets/terrain_connected/portraits/' + t.id + '.png',
     description: t.notes,
     facts: facts({
       Food: t.food,
