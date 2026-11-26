@@ -13,6 +13,31 @@ rx, ry = round(cx / 1.06) + 1, round(cy / 1.06) + 1
 diamond = Image.new("L", size)
 ImageDraw.Draw(diamond).polygon([(cx-rx,cy),(cx,cy-ry),(cx+rx,cy),(cx,cy+ry)], fill=255)
 
+# The source illustrations fill a whole tile. Keep the painted ruts and
+# shoulder, and register each narrow track to the 2:1 map projection.
+for name, original in list(frames.items()):
+    if "cross" in name:
+        continue
+    track = Image.new("RGBA", size)
+    for x in range(original.width):
+        column = original.crop((x, 0, x + 1, original.height))
+        bounds = column.getchannel("A").getbbox()
+        if not bounds:
+            continue
+        _, top, _, bottom = bounds
+        center = (top + bottom) / 2
+        if name in ("road_nw_se", "road_ne_sw"):
+            slope = 0.5 if name == "road_nw_se" else -0.5
+            center = cy + (x - cx) * slope
+        elif name == "road_end_se":
+            center = 36 + (x - 46) / 2
+        elif name == "road_end_sw":
+            center = 36 + (size[0] - 1 - x - 46) / 2
+        height = max(1, round((bottom - top) * 0.30))
+        ink = column.crop((0, top, 1, bottom)).resize((1, height), Image.Resampling.LANCZOS)
+        track.paste(ink, (x, round(center - height / 2)))
+    frames[name] = track
+
 def arm(direction, kind):
     # Build a right-facing SE or NE half, then flip it for the western exits.
     south = direction in (0, 1)
@@ -71,8 +96,11 @@ def bend(directions):
     return out
 
 for mask in range(1, 17):
-    if mask in (5, 10, 15, 16):
-        name = {5:"road_nw_se",10:"road_ne_sw",15:"road_cross",16:"road_cross_alt"}[mask]
+    if mask in (15, 16):
+        a, b = ("road_nw_se", "road_ne_sw") if mask == 15 else ("road_ne_sw", "road_nw_se")
+        tile = Image.alpha_composite(frames[a], frames[b])
+    elif mask in (5, 10):
+        name = "road_nw_se" if mask == 5 else "road_ne_sw"
         tile = frames[name].copy()
     elif mask in (3, 6, 9, 12):
         tile = bend([d for d in range(4) if mask & (1 << d)])

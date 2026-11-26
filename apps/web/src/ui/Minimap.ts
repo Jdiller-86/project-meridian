@@ -38,7 +38,11 @@ export class Minimap {
     this.base.width = this.canvas.width;
     this.base.height = this.canvas.height;
     const frame = this.canvas.closest('details')!;
-    frame.open = !matchMedia('(max-width:650px),(max-height:480px)').matches;
+    const compact = matchMedia('(max-width:650px),(max-height:480px)');
+    frame.open = !compact.matches;
+    compact.addEventListener('change', () => {
+      frame.open = !compact.matches;
+    });
     const point = (e: PointerEvent) => {
       const rect = this.canvas.getBoundingClientRect();
       const sx =

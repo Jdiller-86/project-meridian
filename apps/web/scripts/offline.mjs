@@ -8,10 +8,13 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile())
   .map((entry) => relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/'))
-  // The renderer uses packed sheets. Only Codex portraits also need individual unit frames.
+  // The renderer uses packed sheets. Keep the individual terrain and unit frames used by the Codex.
   .filter((path) => !path.endsWith('.gif') && path !== 'sw.js')
-  .filter((path) => !/^assets\/(terrain_connected|terrain_suite|cities|ambient)\/[^/]+\/frames\//.test(path))
-  .filter((path) => !/^assets\/units\/[^/]+\/frames\//.test(path) || path.endsWith('/idle_ne.png'))
+  .filter((path) =>
+    !/^assets\/(terrain_connected|terrain_suite|cities|ambient)\/[^/]+\/frames\//.test(path) ||
+    /^assets\/terrain_suite\/tiles\/frames\/\w+_0\.png$/.test(path),
+  )
+  .filter((path) => !/^assets\/units\/[^/]+\/frames\//.test(path) || /\/idle_(?:ne|se)\.png$/.test(path))
   .filter((path) => !/^assets\/terrain_connected\/(ground|features)\//.test(path))
   .sort();
 const hash = createHash('sha256');

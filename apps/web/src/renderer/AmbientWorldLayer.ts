@@ -54,7 +54,7 @@ export class AmbientWorldLayer extends Container {
     private readonly wildlife: Spritesheet,
   ) {
     super();
-    this.cloudLayer.zIndex = -907000;
+    this.cloudLayer.zIndex = 10000;
     this.eventMode = 'none';
     for (let i = 0; i < 20; i++) {
       const sprite = new Sprite(cloudSheet.textures['cloud_shadow_' + (i % 3) + '.png']!);

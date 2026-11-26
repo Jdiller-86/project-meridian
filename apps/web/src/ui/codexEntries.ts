@@ -105,18 +105,12 @@ for (const b of BUILDING_LIST)
     links: [group('Required technology', b.unlockTech ? [techKey(b.unlockTech)] : [])],
   });
 for (const t of TERRAIN_LIST) {
-  const shared: Record<string, string> = {
-    ocean: 'coast_water',
-    coast: 'coast_water',
-    desert: 'plains',
-    tundra: 'plains',
-  };
   add({
     key: 'terrain/' + t.id,
     category: 'terrain',
     name: t.name,
     kind: 'Terrain',
-    image: '/assets/terrain/frames/' + (shared[t.id] ?? t.id) + '.png',
+    image: '/assets/terrain_suite/tiles/frames/' + t.id + '_0.png',
     description: t.notes,
     facts: facts({
       Food: t.food,
@@ -138,27 +132,12 @@ for (const t of TERRAIN_LIST) {
   });
 }
 for (const r of RESOURCE_LIST) {
-  const landmark: Record<string, string> = {
-    iron: 'iron_mine',
-    horses: 'horses',
-    fish: 'fish',
-    wheat: 'wheat',
-  };
   add({
     key: 'resources/' + r.id,
     category: 'terrain',
     name: r.name,
     kind: title(r.category) + ' resource',
-    image: landmark[r.id]
-      ? '/assets/landmarks/frames/' + landmark[r.id] + '.png'
-      : art(
-          'icons',
-          r.category === 'luxury'
-            ? 'happiness'
-            : r.category === 'strategic'
-              ? 'production'
-              : 'food',
-        ),
+    image: '/assets/landmarks/frames/' + (r.id === 'iron' ? 'iron_mine' : r.id) + '.png',
     description: '',
     facts: facts({
       'Bonus food': r.bonusYields.food ?? 0,

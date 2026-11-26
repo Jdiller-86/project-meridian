@@ -2,7 +2,7 @@ import { CartographyDropdown, type Choice } from './CartographyDropdown.js';
 import { VictoryPanel } from './VictoryPanel.js';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
-import { unitPortrait, portraitFilter } from './unitArt.js';
+import { unitPortrait } from './unitArt.js';
 import { art, eras } from './codexEntries.js';
 import {
   CIVS_BY_ID,
@@ -77,6 +77,7 @@ export class HudController {
   private readonly techBtn = document.getElementById('btn-tech')!;
   private readonly nextUnitBtn = document.getElementById('btn-next-unit')!;
   private readonly endTurnBtn = document.getElementById('btn-end-turn')!;
+  private readonly tileReadout = document.getElementById('tile-readout')!;
   private readonly coordEl = document.getElementById('hud-coord')!;
   private readonly terrainEl = document.getElementById('hud-terrain')!;
   private readonly yieldsEl = document.getElementById('hud-yields')!;
@@ -196,6 +197,7 @@ export class HudController {
   }
 
   updateHover(info: HoverInfo | null): void {
+    this.tileReadout.toggleAttribute('data-empty', !info);
     if (!info) {
       this.coordEl.textContent = '(—, —)';
       this.terrainEl.textContent = 'Uncharted';
@@ -557,7 +559,6 @@ export class HudController {
     this.unitBar.classList.remove('hidden');
     const def = UNITS_BY_ID[unit.typeId];
     this.unitThumb.src = unitPortrait(unit.typeId);
-    this.unitThumb.style.filter = portraitFilter(unit.typeId);
     this.unitThumb.alt = def?.name ?? unit.typeId;
     this.unitNameEl.textContent = `${unit.isArmy ? '★ ' : ''}${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
     this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;

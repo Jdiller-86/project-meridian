@@ -1,6 +1,5 @@
-import { fogFrame, roadMask, RoadArt } from './cartography.js';
+import { fogFrame, roadMask, RoadArt, terrainVariants } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
-import { sheetFor, unitTint } from '../ui/unitArt.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
 import { CameraMotion } from './CameraMotion.js';
 import {
@@ -166,22 +165,23 @@ function computeFacing(from: GridCoord, to: GridCoord, mapWidth: number): Facing
 
 export class IsoMapView {
   private readonly app: Application;
+  private readonly textResolution: number;
   private state: GameState;
+  private variants: Uint8Array;
   private readonly world: Container;
   private readonly hoverGraphic: Sprite;
   private readonly pathMarkers = new Container();
   private readonly cloudMask = new Graphics();
   private readonly fogPuffs = new Container<Sprite>();
   private readonly puffTexture = parchmentPuff();
-  private readonly rangeGraphic: Graphics;
   private readonly pathGraphic: Graphics;
   private readonly pathLabel: Text;
-  private readonly borderGraphic: Graphics;
   private readonly selectionRing: Sprite;
   private readonly yieldGraphic: Graphics;
   private readonly fxContainer: Container;
 
-  private readonly gridOverlay = new Graphics();
+  private showGrid = false;
+  private readonly groundMarks = new Map<string, Graphics>();
   private effects = true;
   private readonly attacks = new Map<string, { dir: FacingDir; until: number }>();
   private readonly edgeSprites = new Map<string, Sprite>();
@@ -246,12 +246,13 @@ export class IsoMapView {
     private readonly atmosphere: AmbientWorldLayer,
     citySheet: Spritesheet,
     private readonly landmarkSheet: Spritesheet,
-    private readonly resourceIcons: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
   ) {
     this.app = app;
+    this.textResolution = Math.max(3, 2 * app.renderer.resolution);
     this.state = state;
+    this.variants = terrainVariants(state);
     this.citySheet = citySheet;
     this.unitSheets = unitSheets;
     this.callbacks = callbacks;
@@ -260,25 +261,16 @@ export class IsoMapView {
     this.world.sortableChildren = true;
     this.app.stage.addChild(this.world);
 
-    this.borderGraphic = new Graphics();
-    this.borderGraphic.zIndex = -930000;
-    this.world.addChild(this.borderGraphic);
-    this.gridOverlay.zIndex = -920000;
-    this.gridOverlay.visible = false;
     this.atmosphere.zIndex = 15000;
     this.world.addChild(this.cloudMask, this.atmosphere.cloudLayer, this.fogPuffs);
     this.atmosphere.cloudLayer.mask = this.cloudMask;
-    this.fogPuffs.zIndex = 14000;
+    this.fogPuffs.zIndex = -906000;
     this.fogPuffs.alpha = 0.55;
-    this.world.addChild(this.gridOverlay, this.atmosphere);
+    this.world.addChild(this.atmosphere);
 
     this.yieldGraphic = new Graphics();
     this.yieldGraphic.zIndex = 18000;
     this.world.addChild(this.yieldGraphic);
-
-    this.rangeGraphic = new Graphics();
-    this.rangeGraphic.zIndex = -910000;
-    this.world.addChild(this.rangeGraphic);
 
     this.pathGraphic = new Graphics();
     this.pathGraphic.zIndex = 18000;
@@ -286,6 +278,7 @@ export class IsoMapView {
     this.world.addChild(this.pathGraphic, this.pathMarkers);
 
     this.pathLabel = new Text({
+      resolution: this.textResolution,
       text: '',
       style: {
         fontSize: 11,
@@ -308,7 +301,6 @@ export class IsoMapView {
     this.hoverGraphic = new Sprite(tactical.textures['tile_frame_gold.png']);
     this.hoverGraphic.anchor.set(0.5);
     this.hoverGraphic.setSize(TILE_W, TILE_H);
-    this.hoverGraphic.zIndex = -910000;
 
     this.hoverGraphic.visible = false;
     this.world.addChild(this.hoverGraphic);
@@ -365,7 +357,6 @@ export class IsoMapView {
         src: '/assets/' + path + '/atlas.json',
         data: { cachePrefix: path + '/' },
       });
-    const unitIds = [...new Set(UNIT_LIST.map((u) => sheetFor(u.id)))];
     const [
       terrain,
       transitions,
@@ -377,7 +368,6 @@ export class IsoMapView {
       wildlife,
       cities,
       landmarks,
-      icons,
       units,
     ] = await Promise.all([
       atlas('terrain_suite/tiles'),
@@ -394,12 +384,13 @@ export class IsoMapView {
       atlas('ambient/wildlife'),
       atlas('cities'),
       atlas('landmarks'),
-      atlas('ui/icons'),
-      Promise.all(unitIds.map(async (id) => [id, await atlas('units/' + id)] as const)),
+      Promise.all(UNIT_LIST.map(async ({ id }) => [id, await atlas('units/' + id)] as const)),
     ]);
-    await document.fonts.load('bold 12px "Cinzel Variable"');
+    await Promise.all([
+      document.fonts.load('bold 12px "Cinzel Variable"'),
+      document.fonts.load('bold 10px "Source Sans 3 Variable"'),
+    ]);
     await document.fonts.ready;
-    const sheets = Object.fromEntries(units);
     return new IsoMapView(
       app,
       state,
@@ -412,8 +403,7 @@ export class IsoMapView {
       new AmbientWorldLayer(clouds, wildlife),
       cities,
       landmarks,
-      icons,
-      Object.fromEntries(UNIT_LIST.map((u) => [u.id, sheets[sheetFor(u.id)]!])),
+      Object.fromEntries(units),
       callbacks,
     );
   }
@@ -425,6 +415,12 @@ export class IsoMapView {
   ): void {
     const previous = this.state;
     this.state = nextState;
+    if (
+      nextState.seed !== previous.seed ||
+      nextState.map.width !== previous.map.width ||
+      nextState.map.height !== previous.map.height
+    )
+      this.variants = terrainVariants(nextState);
     for (const id of this.unitFacing.keys()) if (!nextState.units[id]) this.unitFacing.delete(id);
     this.hoverKey = '';
     if (
@@ -536,6 +532,7 @@ export class IsoMapView {
 
     const labelText = withdrew ? 'Withdrew' : attackerWon ? 'Victory!' : 'Clash!';
     const dmgLabel = new Text({
+      resolution: this.textResolution,
       text: labelText,
       style: {
         fontSize: 13,
@@ -596,7 +593,8 @@ export class IsoMapView {
       ) {
         sprite.y = footY + Math.sin(now * 0.003 + unit.pos.x) * 2.5;
       }
-      badge.position.set(sprite.x, sprite.y - height * 0.9 - 2);
+      const inkTop = sprite.texture.trim?.y ?? sprite.texture.orig.height * 0.04;
+      badge.position.set(sprite.x, sprite.y - height * sprite.anchor.y + inkTop * sprite.scale.y - 2);
       shadow.position.set(sprite.x, tween ? sprite.y : footY);
       if (unit.id === this.selectedUnitId) this.selectionRing.position.copyFrom(shadow.position);
     }
@@ -630,9 +628,9 @@ export class IsoMapView {
   }
 
   toggleGrid(): boolean {
-    this.gridOverlay.visible = !this.gridOverlay.visible;
+    this.showGrid = !this.showGrid;
     this.dirty = true;
-    return this.gridOverlay.visible;
+    return this.showGrid;
   }
   setEffects(enabled: boolean) {
     this.effects = enabled;
@@ -877,7 +875,16 @@ export class IsoMapView {
       }
     });
 
-    window.addEventListener('resize', () => {
+    let { width, height } = this.app.screen;
+    this.app.renderer.on('resize', (nextWidth, nextHeight) => {
+      const dx = (nextWidth - width) / 2;
+      const dy = (nextHeight - height) / 2;
+      this.camera.x += dx;
+      this.camera.targetX += dx;
+      this.camera.y += dy;
+      this.camera.targetY += dy;
+      width = nextWidth;
+      height = nextHeight;
       this.dirty = true;
     });
   }
@@ -985,6 +992,7 @@ export class IsoMapView {
 
     const { sx, sy } = gridToIso(picked.x, picked.y);
     this.hoverGraphic.position.set(sx, sy + TILE_H / 2);
+    this.hoverGraphic.zIndex = (picked.x + picked.y) * 10 + 0.8;
     this.hoverGraphic.visible = true;
 
     this.clearRoute();
@@ -1162,6 +1170,7 @@ export class IsoMapView {
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
 
     const activeTileKeys = new Set<string>();
+    const markedRows = new Set<string>();
     const activeRoads = new Set<string>();
     const { tiles, width, height } = this.state.map;
     const knownRoad = (x: number, y: number) => {
@@ -1200,9 +1209,7 @@ export class IsoMapView {
     this.atmosphere.water.length = 0;
     this.cloudMask.clear();
     let puffCount = 0;
-    this.gridOverlay.clear();
-    this.rangeGraphic.clear();
-    this.borderGraphic.clear();
+    for (const marks of this.groundMarks.values()) marks.clear();
     this.yieldGraphic.clear();
     this.selectionRing.visible = false;
 
@@ -1223,7 +1230,7 @@ export class IsoMapView {
             fog.width = TILE_W + 6;
             fog.height = TILE_H + 3;
             fog.position.set(sx, sy + TILE_H / 2);
-            fog.zIndex = -905000;
+            fog.zIndex = -1100000;
             this.fogSprites.set(key, fog);
             this.world.addChild(fog);
           } else fog.texture = texture;
@@ -1272,7 +1279,7 @@ export class IsoMapView {
         const terrain = paintedTerrain(tile.terrain, Boolean(city));
         const water = terrain === 'coast' || terrain === 'ocean';
         const tall = terrain !== baseBiome(terrain);
-        const variant = ((Math.imul(wrappedX, 73856093) ^ Math.imul(gy, 19349663)) >>> 0) % 3;
+        const variant = this.variants[gy * width + wrappedX]!;
         const texture = this.terrainSheet.textures[`${terrain}_${variant}.png`]!;
         let tileSprite = this.tileSprites.get(key);
         if (!tileSprite) {
@@ -1284,7 +1291,8 @@ export class IsoMapView {
         tileSprite.texture = texture;
         tileSprite.setSize(TILE_W + 6, Math.round(((TILE_W + 6) * 196) / 264));
         tileSprite.position.set(sx, sy + TILE_H + 1);
-        tileSprite.zIndex = tall ? (gx + gy) * 10 : -1000000;
+        const row = gx + gy;
+        tileSprite.zIndex = tall ? row * 10 : -1000000 + row;
         tileSprite.tint = vis === 'EXPLORED' ? 0xc7b99e : 0xffffff;
 
         if (!tall) {
@@ -1329,11 +1337,26 @@ export class IsoMapView {
         const unitsHere = (unitsByCoord.get(coordKey) ?? []).filter(
           (u) => u.ownerCivId === humanCiv.id || vis === 'VISIBLE',
         );
-        if (this.gridOverlay.visible) {
-          this.gridOverlay
+        // Batch ground markings by isometric row so they sit on the tile that
+        // owns them and nearer tree crowns can still cover the row behind.
+        const reach = this.reachable.get(coordKey);
+        let marks: Graphics | undefined;
+        if (this.showGrid || tile.ownerCivId || reach) {
+          const rowKey = String(row);
+          markedRows.add(rowKey);
+          marks = this.groundMarks.get(rowKey);
+          if (!marks) {
+            marks = this.world.addChild(new Graphics());
+            marks.zIndex = row * 10 + 0.5;
+            this.groundMarks.set(rowKey, marks);
+          }
+        }
+        if (marks && this.showGrid) {
+          marks
             .moveTo(sx - TILE_W / 2, sy + TILE_H / 2)
             .lineTo(sx, sy)
-            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2);
+            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
+            .stroke({ color: 0x463322, width: 1, alpha: 0.24 });
         }
         if (vis === 'VISIBLE') {
           const point = { x: sx, y: sy + TILE_H / 2 };
@@ -1344,9 +1367,9 @@ export class IsoMapView {
             this.atmosphere.chimneys.push({ x: sx + 8, y: sy + TILE_H * 0.88 - 34 });
         }
         // Cultural territory borders
-        if (tile.ownerCivId) {
+        if (marks && tile.ownerCivId) {
           const borderColor = this.civColor(tile.ownerCivId);
-          this.borderGraphic
+          marks
             .moveTo(sx, sy)
             .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
             .lineTo(sx, sy + TILE_H)
@@ -1363,14 +1386,14 @@ export class IsoMapView {
                   ]?.ownerCivId
                 : null;
             if (nOwner !== tile.ownerCivId) {
-              this.borderGraphic
+              marks
                 .moveTo(sx + x1, sy + y1)
                 .lineTo(sx + x2, sy + y2)
-                .stroke({ color: 0x1e160f, width: 4, alpha: 0.75 });
-              this.borderGraphic
+                .stroke({ color: 0x1e160f, width: 4, cap: 'round', alpha: 0.75 });
+              marks
                 .moveTo(sx + x1, sy + y1)
                 .lineTo(sx + x2, sy + y2)
-                .stroke({ color: borderColor, width: 2.2, alpha: 0.95 });
+                .stroke({ color: borderColor, width: 2.2, cap: 'round', alpha: 0.95 });
             }
           }
         }
@@ -1396,7 +1419,7 @@ export class IsoMapView {
               road = this.roadArt.draw(mask, diagonals, !!((wrappedX + gy) % 2));
               road.label = signature;
               road.position.set(sx, sy + TILE_H / 2);
-              road.zIndex = -940000;
+              road.zIndex = row * 10 + 0.25;
               this.roads.set(key, road);
               this.world.addChild(road);
             }
@@ -1431,10 +1454,9 @@ export class IsoMapView {
           }
         }
 
-        const reach = this.reachable.get(coordKey);
-        if (reach && (!reach.isAttackTarget || vis === 'VISIBLE')) {
-          const color = reach.isAttackTarget ? 0xef476f : 0x4cc9f0;
-          this.rangeGraphic
+        if (marks && reach && (!reach.isAttackTarget || vis === 'VISIBLE')) {
+          const color = reach.isAttackTarget ? 0xa02d24 : 0x346e76;
+          marks
             .moveTo(sx, sy)
             .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
             .lineTo(sx, sy + TILE_H)
@@ -1449,19 +1471,10 @@ export class IsoMapView {
         if (tile.hasRuins) landmarks.push(this.landmarkSheet.textures['ancient_ruins.png']!);
         if (tile.hasBarbarianCamp)
           landmarks.push(this.landmarkSheet.textures['barbarian_camp.png']!);
-        if (resource) {
-          const frame = resource.id === 'iron' ? 'iron_mine' : resource.id;
-          const fallback =
-            resource.category === 'luxury'
-              ? 'happiness'
-              : resource.category === 'strategic'
-                ? 'production'
-                : 'food';
-          landmarks.push(
-            this.landmarkSheet.textures[frame + '.png'] ??
-              this.resourceIcons.textures[fallback + '.png']!,
-          );
-        }
+        const resourceTexture = resource && !city
+          ? this.landmarkSheet.textures[(resource.id === 'iron' ? 'iron_mine' : resource.id) + '.png']
+          : undefined;
+        if (resourceTexture) landmarks.push(resourceTexture);
         landmarks.forEach((texture, index) => {
           const spriteKey = key + '/' + index;
           activePinKeys.add(spriteKey);
@@ -1472,14 +1485,22 @@ export class IsoMapView {
             this.world.addChild(sprite);
           }
           sprite.texture = texture;
-          const scene = texture.source === this.landmarkSheet.textureSource;
-          const size = unitsHere.length ? 46 : scene ? (landmarks.length > 1 ? 48 : 68) : 25;
+          const crowded = unitsHere.length > 0 || landmarks.length > 1;
+          const size = texture === resourceTexture ? (crowded ? 35 : 50) : (crowded ? 46 : 68);
           sprite.width = sprite.height = size;
-          sprite.anchor.set(0.5, scene ? 0.84 : 0.5);
-          const offset = unitsHere.length ? -index * 36 : (index - (landmarks.length - 1) / 2) * 32;
+          sprite.anchor.set(0.5, texture.defaultAnchor?.y ?? 0.9);
+          let offset = unitsHere.length ? -index * 36 : (index - (landmarks.length - 1) / 2) * 32;
+          let foot = TILE_H * (unitsHere.length ? 0.54 : 0.64);
+          if (!crowded && tile.hasRoad && texture === resourceTexture) {
+            // Leave the junction clear. A diagonal road can use either side vertex.
+            const links = tile.roadLinks ?? 0;
+            if (!(links & (1 << 7))) offset = 30;
+            else if (!(links & (1 << 3))) offset = -30;
+            else foot += 12;
+          }
           sprite.position.set(
             sx + offset - (unitsHere.length ? 16 : 0),
-            sy + TILE_H * (unitsHere.length ? 0.54 : 0.64),
+            sy + foot,
           );
           sprite.tint = vis === 'EXPLORED' ? 0xb8a68e : 0xffffff;
           sprite.zIndex = (gx + gy) * 10 + 1;
@@ -1534,12 +1555,9 @@ export class IsoMapView {
             banner.addChild(ribbon);
             const bg = new Graphics();
             banner.addChild(bg);
-            // Rasterize small lettering above display density so the 2x map zoom
-            // can sample the fine serifs without magnifying the original glyph pixels.
-            const textResolution = Math.max(3, 2 * this.app.renderer.resolution);
             if (city.loyalty < 100 && city.loyaltyLoss) {
               const warning = new Text({
-                resolution: textResolution,
+                resolution: this.textResolution,
                 text: 'Loyalty falling · ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
                 style: {
                   fontSize: 11,
@@ -1554,7 +1572,7 @@ export class IsoMapView {
             }
 
             const popTxt = new Text({
-              resolution: textResolution,
+              resolution: this.textResolution,
               text: String(city.population),
               style: { fontSize: 10, fill: 0xfefae0, fontWeight: 'bold' },
             });
@@ -1562,7 +1580,7 @@ export class IsoMapView {
             banner.addChild(popTxt);
 
             const nameTxt = new Text({
-              resolution: textResolution,
+              resolution: this.textResolution,
               text: city.name,
               style: {
                 fontFamily: ['Cinzel Variable', 'Georgia', 'serif'],
@@ -1657,22 +1675,24 @@ export class IsoMapView {
             (domain !== 'land' ? 78 : heavyUnits.has(topUnit.typeId) ? 74 : 62) * (city ? 0.85 : 1);
           setUnitFrame(unitSprite, tex, height);
           unitSprite.tint =
-            topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : unitTint(topUnit.typeId);
+            topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : 0xffffff;
           if (!this.activeTweens.has(topUnit.id)) {
             unitSprite.position.set(footX, footY);
           }
           unitSprite.zIndex = (gx + gy) * 10 + 5;
 
-          const badgeText = `${topUnit.isArmy ? '★ARMY ' : ''}${unitsHere.length > 1 ? `x${unitsHere.length} ` : ''}${topUnit.hp}/${topUnit.maxHp}`;
+          const badgeText = `${topUnit.isArmy ? '★ARMY ' : ''}${unitsHere.length > 1 ? `×${unitsHere.length} ` : ''}${topUnit.hp}/${topUnit.maxHp}`;
           let uBadge = this.unitBadges.get(key);
           if (!uBadge) {
             uBadge = new Text({
+              resolution: this.textResolution,
               text: badgeText,
               style: {
                 fontSize: 10,
                 fill: 0xfefae0,
                 fontWeight: 'bold',
-                stroke: { color: 0x1a120b, width: 3 },
+                fontFamily: ['Source Sans 3 Variable', 'sans-serif'],
+                stroke: { color: 0x1a120b, width: 2.3, join: 'round' },
               },
             });
             uBadge.anchor.set(0.5, 1);
@@ -1681,7 +1701,6 @@ export class IsoMapView {
           } else {
             uBadge.text = badgeText;
           }
-          uBadge.position.set(footX, footY - height * 0.9 - 2);
           this.visibleUnits.push({
             unit: topUnit,
             sprite: unitSprite,
@@ -1712,10 +1731,9 @@ export class IsoMapView {
       }
     };
 
-    if (this.gridOverlay.visible)
-      this.gridOverlay.stroke({ color: 0x463322, width: 1, alpha: 0.24 });
     cleanup(this.edgeSprites, activeEdges);
     cleanup(this.tileSprites, activeTileKeys);
+    cleanup(this.groundMarks, markedRows);
     cleanup(this.fogSprites, activeFogKeys);
     cleanup(this.roads, activeRoads);
     cleanup(this.landmarkSprites, activePinKeys);

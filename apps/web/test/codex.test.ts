@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TECH_LIST } from '@meridian/content';
+import { RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
 import { entries, unlocks } from '../src/ui/codexEntries.js';
 
 describe('Codex references', () => {
@@ -18,6 +18,27 @@ describe('Codex references', () => {
       }
     }
   });
+});
+
+it('shows a shipped map painting for each terrain article', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const terrain of TERRAIN_LIST) {
+    const portrait = entries.get('terrain/' + terrain.id)!.image;
+    expect(portrait).toBe('/assets/terrain_suite/tiles/frames/' + terrain.id + '_0.png');
+    expect(existsSync(new URL('../public' + portrait, import.meta.url))).toBe(true);
+  }
+});
+
+it('uses a distinct shipped map illustration for every Codex resource', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const root = new URL('../public/assets/landmarks/', import.meta.url);
+  const atlas = JSON.parse(readFileSync(new URL('atlas.json', root), 'utf8'));
+  for (const resource of RESOURCE_LIST) {
+    const name = (resource.id === 'iron' ? 'iron_mine' : resource.id) + '.png';
+    expect(atlas.frames).toHaveProperty([name]);
+    expect(existsSync(new URL('frames/' + name, root))).toBe(true);
+    expect(entries.get('resources/' + resource.id)!.image).toBe('/assets/landmarks/frames/' + name);
+  }
 });
 
 it('ships each research medallion and all twelve medieval unit poses', async () => {
@@ -40,13 +61,13 @@ it('ships each research medallion and all twelve medieval unit poses', async () 
 
 it('resolves all 18 unit portraits, directions, and four city eras from the shipped atlases', async () => {
   const { UNIT_LIST } = await import('@meridian/content');
-  const { sheetFor, unitPortrait, unitTint } = await import('../src/ui/unitArt.js');
+  const { unitPortrait } = await import('../src/ui/unitArt.js');
   const { readFileSync, existsSync } = await import('node:fs');
   const asset = (path: string) => new URL('../public' + path, import.meta.url);
   expect(UNIT_LIST).toHaveLength(18);
   for (const unit of UNIT_LIST) {
     const sheet = JSON.parse(
-      readFileSync(asset('/assets/units/' + sheetFor(unit.id) + '/atlas.json'), 'utf8'),
+      readFileSync(asset('/assets/units/' + unit.id + '/atlas.json'), 'utf8'),
     );
     for (const action of ['idle', 'move', unit.id === 'settler' ? 'found' : 'attack'])
       for (const dir of ['nw', 'ne', 'sw', 'se'])
@@ -54,7 +75,7 @@ it('resolves all 18 unit portraits, directions, and four city eras from the ship
     expect(entries.get('units/' + unit.id)!.image).toBe(unitPortrait(unit.id));
     expect(existsSync(asset(unitPortrait(unit.id)))).toBe(true);
   }
-  expect(new Set(['musketman', 'rifleman', 'infantry'].map(unitTint)).size).toBe(3);
+  expect(new Set(UNIT_LIST.map(({ id }) => unitPortrait(id))).size).toBe(18);
   const cities = JSON.parse(readFileSync(asset('/assets/cities/atlas.json'), 'utf8'));
   for (const era of [1, 2, 3, 4]) {
     expect(cities.frames).toHaveProperty(['city_era_' + era + '.png']);

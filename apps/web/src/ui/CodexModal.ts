@@ -1,4 +1,3 @@
-import { portraitFilter } from './unitArt.js';
 import { art, categories, entries, type Category } from './codexEntries.js';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
@@ -100,6 +99,10 @@ export class CodexModal {
       this.list.append(b);
     }
     if (!items.length) this.list.append(element('p', 'No matching entries.'));
+    else
+      this.list
+        .querySelector('[aria-current="true"]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     this.renderArticle();
   }
 
@@ -112,7 +115,6 @@ export class CodexModal {
       portrait = element('img'),
       title = element('div');
     portrait.src = entry.image;
-    if (entry.category === 'units') portrait.style.filter = portraitFilter(entry.key.slice(6));
     portrait.alt = '';
     title.append(element('h3', entry.name), element('p', entry.kind));
     hero.append(portrait, title);
