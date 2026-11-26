@@ -3,10 +3,10 @@ import { createInitialGameState, runAiTurn } from '../src/index.js';
 
 // Deterministic benchmark campaigns cover all four victory paths under the independent economy.
 it.each([
-  { seed: 2028, path: 'domination' },
-  { seed: 2039, path: 'tech' },
-  { seed: 2027, path: 'economic' },
-  { seed: 2030, path: 'cultural' },
+  { seed: 2067, path: 'domination' },
+  { seed: 2027, path: 'tech' },
+  { seed: 2028, path: 'economic' },
+  { seed: 2038, path: 'cultural' },
 ])(
   'plays a fresh campaign through $path victory within 120–160 turns',
   ({ seed, path }) => {

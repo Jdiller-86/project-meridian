@@ -235,8 +235,28 @@ export function createInitialGameState(
     const neighbors = getNeighbors8(pos, width, height);
     const tileAt = (p: GridCoord) => tiles[getTileIndex(p.x, p.y, width)]!;
     tileAt(pos).terrain = 'plains';
+    for (const tile of tiles) {
+      if (
+        chebyshevDistance(pos, tile, width) === 2 &&
+        (tile.terrain === 'hills' || tile.terrain === 'mountain') &&
+        moisture[getTileIndex(tile.x, tile.y, width)]! < 0.35
+      ) {
+        tile.terrain = tile.terrain === 'hills' ? 'grassland' : 'plains';
+      }
+    }
     neighbors.forEach((n, j) => {
-      tileAt(n).terrain = (['grassland', 'forest', 'plains', 'hills'] as const)[j % 4]!;
+      tileAt(n).terrain = (
+        [
+          'grassland',
+          'forest',
+          'plains',
+          'hills',
+          'grassland',
+          'forest',
+          'plains',
+          'grassland',
+        ] as const
+      )[j]!;
     });
     const cityId = 'city_' + def.id + '_1';
     const wonders = def.effects.startingWonders;

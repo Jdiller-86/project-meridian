@@ -74,30 +74,6 @@
     },
     "hills_0.png": {
       "frame": {
-        "x": 768,
-        "y": 0,
-        "w": 256,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 256,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 256,
-        "h": 256
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.86
-      }
-    },
-    "hills_1.png": {
-      "frame": {
         "x": 0,
         "y": 256,
         "w": 256,
@@ -120,7 +96,7 @@
         "y": 0.86
       }
     },
-    "hills_2.png": {
+    "hills_1.png": {
       "frame": {
         "x": 256,
         "y": 256,
@@ -144,7 +120,7 @@
         "y": 0.86
       }
     },
-    "mountain_0.png": {
+    "hills_2.png": {
       "frame": {
         "x": 512,
         "y": 256,
@@ -168,31 +144,7 @@
         "y": 0.86
       }
     },
-    "mountain_1.png": {
-      "frame": {
-        "x": 768,
-        "y": 256,
-        "w": 256,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 256,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 256,
-        "h": 256
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.86
-      }
-    },
-    "mountain_2.png": {
+    "mountain_0.png": {
       "frame": {
         "x": 0,
         "y": 512,
@@ -215,32 +167,63 @@
         "x": 0.5,
         "y": 0.86
       }
+    },
+    "mountain_1.png": {
+      "frame": {
+        "x": 256,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.86
+      }
+    },
+    "mountain_2.png": {
+      "frame": {
+        "x": 512,
+        "y": 512,
+        "w": 256,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 256
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.86
+      }
     }
-  },
-  "animations": {
-    "forest": [
-      "forest_0.png",
-      "forest_1.png",
-      "forest_2.png"
-    ],
-    "hills": [
-      "hills_0.png",
-      "hills_1.png",
-      "hills_2.png"
-    ],
-    "mountain": [
-      "mountain_0.png",
-      "mountain_1.png",
-      "mountain_2.png"
-    ]
   },
   "meta": {
     "app": "sprite-sheet-skill",
-    "version": "1.0",
+    "version": "1.1",
     "image": "atlas.png",
     "format": "RGBA8888",
     "size": {
-      "w": 1024,
+      "w": 768,
       "h": 768
     },
     "scale": "1"

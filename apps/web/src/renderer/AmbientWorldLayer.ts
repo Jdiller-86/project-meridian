@@ -29,11 +29,14 @@ export class AmbientWorldLayer extends Container {
   readonly coast: Point[] = [];
   readonly water: Point[] = [];
   readonly chimneys: Point[] = [];
+  readonly cloudLayer = new Container();
   private readonly clouds: Sprite[] = [];
   private cloudPositionsReady = false;
   private readonly flock: { bird: Sprite; shadow: Sprite }[] = [];
   private species = 'hawk';
   private flockOrigin = { x: 0, y: 0 };
+  private flightDuration = 18;
+  private vx = 0;
   private flight = 0;
   private nextFlock = between(6, 12);
   private nextSplash = between(12, 20);
@@ -51,14 +54,16 @@ export class AmbientWorldLayer extends Container {
     private readonly wildlife: Spritesheet,
   ) {
     super();
+    this.cloudLayer.zIndex = -907000;
     this.eventMode = 'none';
     for (let i = 0; i < 6; i++) {
       const sprite = new Sprite(cloudSheet.textures['cloud_shadow_' + (i % 3) + '.png']!);
       sprite.anchor.set(0.5);
-      sprite.scale.set(between(1.4, 2.6));
-      sprite.alpha = between(0.2, 0.26);
+      sprite.scale.set(between(1.8, 3.2));
+      sprite.tint = 0x0a101a;
+      sprite.alpha = 0.24;
       sprite.blendMode = 'multiply';
-      this.clouds.push(this.addChild(sprite));
+      this.clouds.push(this.cloudLayer.addChild(sprite));
     }
   }
   private sprite(name: string, scale: number) {
@@ -100,13 +105,19 @@ export class AmbientWorldLayer extends Container {
       return inView(p, v) && visible(tile.x, tile.y);
     };
 
-    this.nextFlock -= dt;
+    if (!this.flock.length) this.nextFlock -= dt;
     if (this.nextFlock <= 0 && !this.flock.length) {
       const land = pickVisible(this.land, v),
         coast = pickVisible(this.coast, v);
       const origin = land && coast ? (Math.random() < 0.5 ? land : coast) : (land ?? coast);
       if (origin) {
-        this.flockOrigin = origin;
+        this.flightDuration = between(16, 22);
+        const direction = Math.random() < 0.5 ? -1 : 1;
+        this.vx = (direction * (v.width + 96)) / this.flightDuration;
+        this.flockOrigin = {
+          x: direction > 0 ? v.left - 24 : v.left + v.width + 24,
+          y: Math.max(v.top + 48, Math.min(v.top + v.height - 36, origin.y)),
+        };
         this.species = origin === coast ? 'gull' : 'hawk';
         this.flight = 0;
         const count = slow ? 3 : Math.floor(between(3, 6));
@@ -121,7 +132,7 @@ export class AmbientWorldLayer extends Container {
       this.nextFlock = origin ? between(6, 12) : 1;
     }
     this.flight += dt;
-    if (this.flight >= 5.5) {
+    if (this.flight >= this.flightDuration) {
       for (const { bird, shadow } of this.flock) {
         bird.destroy();
         shadow.destroy();
@@ -131,17 +142,20 @@ export class AmbientWorldLayer extends Container {
     for (const [i, { bird, shadow }] of this.flock.entries()) {
       const rank = Math.ceil(i / 2),
         side = i % 2 ? -1 : 1;
-      const x = this.flockOrigin.x + this.flight * 17 - rank * 13;
-      const y = this.flockOrigin.y - this.flight * 3 + rank * side * 8;
+      const x = this.flockOrigin.x + this.flight * this.vx - rank * 13 * Math.sign(this.vx);
+      const y = this.flockOrigin.y + 6 * Math.sin(this.flight * 0.32) + rank * side * 8;
       bird.texture = shadow.texture =
         this.wildlife.textures[
           'bird_' + this.species + '_' + (Math.floor(this.flight * 5 + i * 0.35) % 2) + '.png'
         ]!;
+      bird.scale.x = -Math.sign(this.vx) * Math.abs(bird.scale.y);
+      shadow.scale.x = -Math.sign(this.vx) * Math.abs(shadow.scale.y);
       bird.position.set(x, y - 24);
       shadow.position.set(x + 4, y);
-      bird.alpha = Math.min(1, this.flight * 2, (5.5 - this.flight) * 2);
+      bird.alpha = Math.min(1, this.flight / 1.5, (this.flightDuration - this.flight) / 1.5);
       shadow.alpha = 0.18 * bird.alpha;
-      bird.visible = shadow.visible = visiblePoint(shadow.position);
+      bird.visible = inView(bird.position, v);
+      shadow.visible = visiblePoint(shadow.position);
     }
 
     this.nextSplash -= dt;
