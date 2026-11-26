@@ -19,3 +19,21 @@ describe('Codex references', () => {
     }
   });
 });
+
+it('ships each research medallion and all twelve medieval unit poses', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const asset = (path: string) => new URL('../public' + path, import.meta.url);
+  for (const tech of TECH_LIST) {
+    const image = entries.get('techs/' + tech.id)!.image;
+    expect(image).toBe('/assets/ui/techs/frames/' + tech.id + '.png');
+    expect(existsSync(asset(image)), image).toBe(true);
+  }
+  for (const unit of ['knight', 'pikeman', 'catapult', 'caravel']) {
+    const atlas = JSON.parse(readFileSync(asset('/assets/units/' + unit + '/atlas.json'), 'utf8'));
+    for (const pose of ['idle', 'move', 'attack']) {
+      for (const facing of ['ne', 'nw', 'se', 'sw']) {
+        expect(atlas.frames).toHaveProperty([pose + '_' + facing + '.png']);
+      }
+    }
+  }
+});

@@ -21,7 +21,7 @@ import {
   maxMoves,
   getAvailableTechs,
 } from '../systems/economy.js';
-import { getTileMoveCost } from '../systems/pathfinding.js';
+import { canEmbark, canDisembark, getTileMoveCost } from '../systems/pathfinding.js';
 import { recomputeVisibility } from '../systems/visibility.js';
 import type { CommandResult, GameCommand, SimEvent } from './types.js';
 
@@ -119,15 +119,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     case 'EMBARK': {
       const unit = nextState.units[cmd.unitId],
         ship = nextState.units[cmd.shipId];
-      if (
-        !unit ||
-        !ship ||
-        ship.ownerCivId !== active.id ||
-        UNITS_BY_ID[unit.typeId]?.domain !== 'land' ||
-        !unit.movesLeft ||
-        ship.cargoUnitIds.length >= (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0) ||
-        chebyshevDistance(unit.pos, ship.pos, width) > 1
-      )
+      if (!unit || !ship || !canEmbark(nextState, unit, ship))
         return reject(state, cmd.type, 'No available transport in reach');
       unit.transportId = ship.id;
       ship.cargoUnitIds.push(unit.id);
@@ -135,6 +127,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       unit.movesLeft = 0;
       unit.fortified = false;
       recomputeVisibility(nextState, active.id);
+      updateContacts(nextState);
       return {
         nextState,
         events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: true }],
@@ -144,25 +137,14 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       const unit = nextState.units[cmd.unitId],
         ship = unit?.transportId && nextState.units[unit.transportId];
       const target = { x: wrapX(cmd.target.x, width), y: cmd.target.y };
-      const tile = tiles[getTileIndex(target.x, target.y, width)];
-      if (
-        !unit ||
-        !ship ||
-        !tile ||
-        !Number.isInteger(target.x) ||
-        !Number.isInteger(target.y) ||
-        chebyshevDistance(ship.pos, target, width) > 1 ||
-        getTileMoveCost(tile, UNITS_BY_ID[unit.typeId]!, active.unlockedTechs) === null ||
-        [...Object.values(nextState.cities), ...Object.values(nextState.units)].some(
-          (a) => a.pos.x === target.x && a.pos.y === target.y && a.ownerCivId !== active.id,
-        )
-      )
+      if (!unit || !ship || !canDisembark(nextState, unit, target))
         return reject(state, cmd.type, 'Choose an unoccupied or friendly shore');
       ship.cargoUnitIds = ship.cargoUnitIds.filter((id) => id !== unit.id);
       delete unit.transportId;
       unit.pos = target;
       unit.movesLeft = 0;
       recomputeVisibility(nextState, active.id);
+      updateContacts(nextState);
       return {
         nextState,
         events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: false }],
@@ -233,6 +215,8 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
           m.fortified = false;
         }
         prevPos = { x: wx, y: step.y };
+        recomputeVisibility(nextState, unit.ownerCivId);
+        updateContacts(nextState);
 
         if (tile.hasRuins && civ) {
           tiles[getTileIndex(wx, step.y, width)] = { ...tile, hasRuins: false };
@@ -262,8 +246,6 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         return reject(nextState, cmd.type, 'Could not move along path');
       }
 
-      recomputeVisibility(nextState, unit.ownerCivId);
-      updateContacts(nextState);
       for (const m of movers) {
         const path = paths.get(m.id)!;
         if (!path.length) continue;

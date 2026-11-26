@@ -8,6 +8,7 @@ import {
   pairKey,
   relation,
   researchCost,
+  restoreGameState,
   getAvailableBuilds,
   rebuildBorders,
   getTileMoveCost,
@@ -219,4 +220,25 @@ describe('campaign victories through commands', () => {
     s.civs[0]!.greatPersonCulture = 240;
     expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'cultural' });
   });
+});
+
+it('rejects unreadable campaign results, bogus wonders and cargo saved on a different tile', () => {
+  const state = setup();
+  state.winner = { civId: 'missing', victoryType: 'tech' };
+  expect(() => restoreGameState(state)).toThrow();
+  state.winner = null;
+  const city = state.cities[capital]!;
+  city.productionQueue = [{ kind: 'wonder', id: 'missing' }];
+  expect(() => restoreGameState(state)).toThrow();
+  city.productionQueue = [];
+  const ship = state.units.unit_rome_warrior_1!,
+    passenger = state.units.unit_rome_warrior_2!;
+  ship.typeId = 'galley';
+  ship.cargoUnitIds = [passenger.id];
+  passenger.transportId = ship.id;
+  passenger.movesLeft = 0;
+  passenger.pos = { ...ship.pos };
+  expect(() => restoreGameState(state)).not.toThrow();
+  passenger.pos.x = (ship.pos.x + 1) % state.map.width;
+  expect(() => restoreGameState(state)).toThrow();
 });

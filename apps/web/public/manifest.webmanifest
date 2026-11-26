@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Project Meridian",
+  "short_name": "Meridian",
+  "description": "A four-era isometric strategy campaign.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#2a2118",
+  "theme_color": "#483522",
+  "icons": [
+    {"src":"/icons/meridian-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
+    {"src":"/icons/meridian-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

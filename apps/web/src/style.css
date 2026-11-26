@@ -375,7 +375,6 @@ input[type='range'] {
   #ai-status:not(:empty) { top:110px; }
 }
 
-#victory-status:not(:empty) { position:absolute; left:16px; bottom:155px; color:var(--text-parchment); background:var(--bg-walnut-solid); padding:8px 16px; }
 
 
 @media (any-pointer: coarse) {
@@ -724,6 +723,8 @@ input[type='range'] {
   object-fit: contain;
 }
 .tech-choice > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -986,10 +987,9 @@ input[type='range'] {
 .hud-topbar {grid-area:1/1;}
 .hud-side,#diplomacy {grid-area:2/1;align-self:start;justify-self:end;position:relative;inset:auto;}
 #diplomacy {max-height:100%;width:min(345px,100%);}
-#hud-toast,#ai-status:not(:empty),#victory-status:not(:empty) {grid-area:2/1; position:absolute;top:0;bottom:auto;}
-#victory-status:not(:empty) {top:auto;bottom:0;}
+#hud-toast,#ai-status:not(:empty) {grid-area:2/1; position:absolute;top:0;bottom:auto;}
 .hud-bottom {grid-area:3/1;}
-#victory-status:empty,#ai-status:empty {display:none;}
+#ai-status:empty {display:none;}
 .hud-btn:disabled {opacity:.65;cursor:default;}
 .hud-btn[aria-pressed=true] {background:#604420;color:#fff2da;}
 :focus-visible {outline:3px solid #915318;outline-offset:2px;}
@@ -1026,3 +1026,25 @@ input[type='range'] {
   border-radius: 4px; min-height: 44px; padding: 7px 18px;
 }
 #new-campaign:hover, #launch-ship:hover { background: #6c402d; }
+
+#endgame-load { min-height:44px; }
+#endgame-status:not(:empty) { margin-top:10px; }
+@media (max-height:560px), (max-width:600px) {
+  #victory-drawer, #diplomacy { grid-row:2 / -1; overscroll-behavior:contain; }
+  #victory-drawer .modal-header, #diplomacy .modal-header {
+    position:sticky; top:-5px; background:#f6e8cb; z-index:1;
+  }
+}
+.map-switches {display:inline-flex; gap:2px; padding-inline:4px; border-inline:1px solid #aa946f;}
+.map-switches .hud-btn {padding-inline:7px;}
+@media (max-height: 440px) {
+  #victory-drawer, #diplomacy {
+    position: fixed; inset: 4px 4px 4px auto; width: min(380px, calc(100vw - 8px));
+    max-height: calc(100dvh - 8px);
+  }
+}
+@media (min-width: 1050px) {
+  .hud-topbar { gap: 10px; }
+  .hud-topbar .topbar-group { gap: 7px; }
+  .hud-topbar .topbar-group:last-child { flex: 0 0 auto; justify-content: end; }
+}

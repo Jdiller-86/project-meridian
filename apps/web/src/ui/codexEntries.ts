@@ -3,7 +3,6 @@ import {
   CIV_LIST,
   RESOURCE_LIST,
   TECH_LIST,
-  TECHS_BY_ID,
   UNITS_BY_ID,
   TERRAIN_LIST,
   UNIT_LIST,
@@ -19,8 +18,6 @@ export const categories = {
 };
 export type Category = keyof typeof categories;
 export function art(set: string, id: string) {
-  const era = set === 'techs' && TECHS_BY_ID[id]?.era;
-  if (era && era >= 3) return art('eras', 'era_' + eras[era - 1]!.toLowerCase());
   return '/assets/ui/' + set + '/frames/' + id + '.png';
 }
 const title = (id: string) =>
@@ -33,14 +30,7 @@ export const techKey = (id: string) => 'techs/' + id;
 export function unitPortrait(id: string): string {
   const era = UNITS_BY_ID[id]?.era;
   if (era && era >= 3) return art('eras', 'era_' + eras[era - 1]!.toLowerCase());
-  const shared: Record<string, string> = {
-    swordsman: 'warrior',
-    pikeman: 'warrior',
-    knight: 'horseman',
-    catapult: 'warrior',
-    caravel: 'galley',
-  };
-  return `/assets/units/${shared[id] ?? id}/frames/idle_ne.png`;
+  return '/assets/units/' + (id === 'swordsman' ? 'warrior' : id) + '/frames/idle_ne.png';
 }
 
 interface LinkGroup {

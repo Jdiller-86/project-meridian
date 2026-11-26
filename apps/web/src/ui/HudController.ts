@@ -1,10 +1,4 @@
 import { VictoryPanel } from './VictoryPanel.js';
-import {
-  chebyshevDistance,
-  getNeighbors8,
-  getTileMoveCost,
-  getTileIndex,
-} from '@meridian/sim-core';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { art, unitPortrait } from './codexEntries.js';
@@ -17,6 +11,9 @@ import {
 } from '@meridian/content';
 import {
   availableResource,
+  canEmbark,
+  canDisembark,
+  getNeighbors8,
   relationshipFactors,
   relation,
   calculateRushBuyCost,
@@ -119,7 +116,6 @@ export class HudController {
     this.actions = actions;
     this.updateMoveMode(false);
     this.bindEvents();
-    this.render();
   }
 
   get moveStack(): boolean {
@@ -191,7 +187,17 @@ export class HudController {
     this.zoomEl.textContent = `${zoom.toFixed(2)}x`;
   }
 
+  setBusy(busy: boolean) {
+    this.endTurnBtn.toggleAttribute('disabled', busy || Boolean(this.state.winner));
+    for (const button of document.querySelectorAll<HTMLButtonElement>('#endgame button'))
+      button.disabled = busy;
+  }
+
   showToast(msg: string): void {
+    if (document.querySelector<HTMLDialogElement>('#endgame')!.open) {
+      document.getElementById('endgame-status')!.textContent = msg;
+      return;
+    }
     this.toastEl.textContent = msg;
     this.toastEl.classList.remove('hidden');
     window.clearTimeout(this.toastTimer);
@@ -262,6 +268,7 @@ export class HudController {
     };
     this.endTurnBtn.addEventListener('click', () => this.actions.onEndTurn());
     document.getElementById('btn-save')!.addEventListener('click', () => this.actions.onSave());
+    document.getElementById('endgame-load')!.onclick = () => this.actions.onLoad();
     document.getElementById('btn-load')!.addEventListener('click', () => this.actions.onLoad());
     document.getElementById('btn-new')!.addEventListener('click', () => this.actions.onNewGame());
 
@@ -345,7 +352,10 @@ export class HudController {
     picker.setAttribute('aria-label', 'Civilization');
     for (const c of met) picker.add(new Option(CIVS_BY_ID[c.templateId]!.name, c.id));
     if (met.some((c) => c.id === previous)) picker.value = previous!;
-    picker.onchange = () => this.renderDiplomacy();
+    picker.onchange = () => {
+      this.renderDiplomacy();
+      section.querySelector('select')?.focus();
+    };
     const rival = met.find((c) => c.id === picker.value)!,
       def = CIVS_BY_ID[rival.templateId]!;
     const pair = relation(this.state, human.id, rival.id),
@@ -518,16 +528,9 @@ export class HudController {
       orders.append(b);
     };
     if (unit.transportId) {
-      const { width, height, tiles } = this.state.map;
+      const { width, height } = this.state.map;
       for (const target of [unit.pos, ...getNeighbors8(unit.pos, width, height)]) {
-        const tile = tiles[getTileIndex(target.x, target.y, width)]!;
-        if (
-          getTileMoveCost(tile, def!, []) === null ||
-          [...Object.values(this.state.units), ...Object.values(this.state.cities)].some(
-            (a) => a.ownerCivId !== unit.ownerCivId && a.pos.x === target.x && a.pos.y === target.y,
-          )
-        )
-          continue;
+        if (!canDisembark(this.state, unit, target)) continue;
         add('Land at ' + target.x + ', ' + target.y, {
           type: 'DISEMBARK',
           unitId: unit.id,
@@ -536,11 +539,7 @@ export class HudController {
       }
     } else if (def?.domain === 'land' && unit.movesLeft) {
       for (const ship of Object.values(this.state.units)) {
-        if (
-          ship.ownerCivId === unit.ownerCivId &&
-          ship.cargoUnitIds.length < (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0) &&
-          chebyshevDistance(ship.pos, unit.pos, this.state.map.width) <= 1
-        )
+        if (canEmbark(this.state, unit, ship))
           add('Board ' + UNITS_BY_ID[ship.typeId]!.name + ' at ' + ship.pos.x + ', ' + ship.pos.y, {
             type: 'EMBARK',
             unitId: unit.id,

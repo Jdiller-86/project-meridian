@@ -64,7 +64,8 @@ export class VictoryPanel {
         winner.id === human.id ? 'Victory' : 'Defeat';
       document.getElementById('endgame-summary')!.textContent =
         CIVS_BY_ID[winner.templateId]!.name +
-        ' won a ' +
+        ' won ' +
+        (state.winner.victoryType === 'economic' ? 'an ' : 'a ') +
         labels[state.winner.victoryType].toLowerCase() +
         ' victory on turn ' +
         (state.victoryTurn ?? state.turn) +
@@ -83,7 +84,10 @@ export class VictoryPanel {
           return stat;
         }),
       );
-      if (!this.ending.open) this.ending.showModal();
+      if (!this.ending.open) {
+        document.getElementById('endgame-status')!.textContent = '';
+        this.ending.showModal();
+      }
     } else if (this.ending.open) this.ending.close();
     if (this.drawer.hidden) return;
     const cities = Object.values(state.cities);
@@ -127,7 +131,11 @@ export class VictoryPanel {
           '/' +
           ECONOMIC_TARGET.toLocaleString() +
           ' gold' +
-          (bank ? ' · Bank ' + (bank.bankTurns ?? 0) + '/5' : ''),
+          (bank
+            ? ' · World Bank ' + (bank.bankTurns ?? 0) + '/5 turns'
+            : civ.gold >= ECONOMIC_TARGET
+              ? ' · Build World Bank in capital'
+              : ''),
         cultural:
           civ.culturalMilestones +
           '/' +
@@ -135,7 +143,9 @@ export class VictoryPanel {
           ' milestones' +
           (owned.some((c) => c.wonders?.includes('united_nations'))
             ? ' · United Nations built'
-            : ''),
+            : civ.culturalMilestones >= CULTURAL_TARGET
+              ? ' · Build United Nations'
+              : ''),
       };
       const progress = victoryProgress(state, civ);
       for (const key of Object.keys(labels) as (keyof typeof labels)[]) {

@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#483522" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/meridian-192.png" />
     <title>Project Meridian</title>
     <link rel="icon" href="/assets/ui/icons/frames/victory.png" />
   </head>
@@ -28,6 +31,11 @@
           <button id="btn-codex" class="hud-btn" title="Meridian Codex (F1 or ?)"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
           <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
           <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
+          <span class="map-switches" role="group" aria-label="Map and sound">
+            <button id="btn-grid" class="hud-btn" aria-pressed="false" title="Show map grid (G)">Grid</button>
+            <button id="btn-effects" class="hud-btn" aria-pressed="true" title="Ambient map effects">Effects</button>
+            <button id="btn-mute" class="hud-btn" aria-pressed="false" title="Mute game sounds">Mute</button>
+          </span>
           <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
           <button id="btn-save" class="hud-btn">Save</button>
           <button id="btn-load" class="hud-btn">Load</button>
@@ -42,13 +50,12 @@
       </aside>
       <aside id="victory-drawer" class="hud-card" aria-labelledby="victory-heading" hidden>
         <header class="modal-header"><h2 id="victory-heading">Victory progress</h2><button class="hud-btn" id="victory-close">Close</button></header>
-        <div id="victory-tracks"></div>
         <button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button>
+        <div id="victory-tracks"></div>
       </aside>
-      <span id="victory-status" role="status"></span>
       <span id="ai-status" role="status"></span>
       <!-- Top-Right Tile & Combat Preview -->
-      <aside class="hud-side">
+      <aside class="hud-side" tabindex="0" aria-label="Tile and combat information">
         <div class="hud-card hud-tile" id="tile-readout">
           <div class="hud-row">
             <span class="hud-label">Tile</span>
@@ -123,7 +130,8 @@
     <dialog id="endgame" class="folio" aria-labelledby="endgame-title">
       <div class="folio-body"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt="" />
         <h2 id="endgame-title">Victory</h2><p id="endgame-summary"></p>
-        <h3>Your empire</h3><div id="empire-stats"></div><button id="new-campaign" class="hud-btn hud-btn-primary">New Campaign</button>
+        <h3>Your empire</h3><div id="empire-stats"></div><button id="new-campaign" class="hud-btn hud-btn-primary">New Campaign</button> <button id="endgame-load" class="hud-btn">Load saved game</button>
+        <p id="endgame-status" role="status"></p>
       </div>
     </dialog>
     <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
@@ -142,7 +150,7 @@
             <nav class="codex-tabs" aria-label="Codex categories"></nav>
             <nav class="codex-index" aria-label="Codex entries"></nav>
           </aside>
-          <article tabindex="-1" aria-label="Selected entry"></article>
+          <article tabindex="0" aria-label="Selected entry"></article>
         </div>
       </div>
     </dialog>

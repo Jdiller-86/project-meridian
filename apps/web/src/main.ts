@@ -1,4 +1,5 @@
 import './style.css';
+import { SoundManager } from './audio/SoundManager.js';
 import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   applyCommand,
@@ -25,14 +26,16 @@ async function bootstrap(): Promise<void> {
     return null;
   });
   let state: GameState = saved ?? createInitialGameState(2026, 44, 28, 6);
+  const sound = new SoundManager();
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = null;
 
-  let busy = false;
+  let busy = true;
   let mapView: IsoMapView;
   let hud: HudController;
 
   const syncAll = (nextState: GameState, events: SimEvent[] = []) => {
+    sound.play(events);
     state = nextState;
     for (const ev of events) {
       if (ev.type === 'ARMY_FORMED' && state.units[ev.armyId]?.ownerCivId === 'civ_rome') {
@@ -59,6 +62,7 @@ async function bootstrap(): Promise<void> {
     if (busy) return;
     busy = true;
     hudRoot.inert = true;
+    hud.setBusy(true);
     try {
       await action();
     } catch {
@@ -66,12 +70,14 @@ async function bootstrap(): Promise<void> {
     } finally {
       busy = false;
       hudRoot.inert = false;
+      hud.setBusy(false);
     }
   }
 
   hud = new HudController(state, {
     dispatch,
     onSelectUnit(unitId, centerPos) {
+      if (unitId && unitId !== selectedUnitId) sound.tap();
       selectedUnitId = unitId;
       mapView.setSelectedUnit(unitId);
       if (centerPos) mapView.centerOnCoord(centerPos);
@@ -81,11 +87,10 @@ async function bootstrap(): Promise<void> {
     async onEndTurn() {
       if (busy) return;
       busy = true;
-      const button = document.querySelector<HTMLButtonElement>('#btn-end-turn')!;
       const status = document.getElementById('ai-status')!;
       const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
       try {
-        button.disabled = true;
+        hud.setBusy(true);
         status.textContent = 'AI Turns…';
         hudRoot.setAttribute('aria-busy', 'true');
         const human = state.civs.find((c) => c.isHuman)!;
@@ -97,8 +102,7 @@ async function bootstrap(): Promise<void> {
           const name = CIVS_BY_ID[active.templateId]?.name ?? 'Barbarians';
           status.textContent = 'AI Turns… ' + name;
           const steps: CommandResult[] = [];
-          const result = runAiTurn(state, (step) => steps.push(step));
-          for (const step of steps) {
+          const result = runAiTurn(state, (step) => {
             const observer = step.nextState.civs.find((c) => c.isHuman)!;
             const visible = (p: GridCoord) =>
               getTileVisibility(observer, p.x, p.y, state.map.width) === 'VISIBLE';
@@ -125,15 +129,16 @@ async function bootstrap(): Promise<void> {
                   return false;
               }
             });
-            if (shown.length) {
-              const movement = shown.find((e) => e.type === 'UNIT_MOVED');
-              const unit = movement && step.nextState.units[movement.unitId];
-              if (unit)
-                status.textContent =
-                  'AI Turns… ' + name + ' · ' + UNITS_BY_ID[unit.typeId]!.name + ' moves';
-              syncAll(step.nextState, shown);
-              await wait(shown.some((e) => e.type === 'COMBAT_RESOLVED') ? 360 : 230);
-            }
+            if (shown.length) steps.push({ nextState: step.nextState, events: shown });
+          });
+          for (const step of steps) {
+            const movement = step.events.find((e) => e.type === 'UNIT_MOVED');
+            const unit = movement && step.nextState.units[movement.unitId];
+            if (unit)
+              status.textContent =
+                'AI Turns… ' + name + ' · ' + UNITS_BY_ID[unit.typeId]!.name + ' moves';
+            syncAll(step.nextState, step.events);
+            await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED') ? 360 : 230);
           }
           syncAll(result.nextState);
         }
@@ -143,7 +148,7 @@ async function bootstrap(): Promise<void> {
           );
       } finally {
         busy = false;
-        button.disabled = Boolean(state.winner);
+        hud.setBusy(false);
         hudRoot.removeAttribute('aria-busy');
         status.textContent = '';
       }
@@ -163,9 +168,6 @@ async function bootstrap(): Promise<void> {
         }
         selectedUnitId = null;
         syncAll(loaded);
-        document.querySelector<HTMLButtonElement>('#btn-end-turn')!.disabled = Boolean(
-          state.winner,
-        );
         mapView.centerOnHome();
         hud.showToast('Loaded manual save');
       }, 'Could not read the manual save.');
@@ -175,9 +177,6 @@ async function bootstrap(): Promise<void> {
       return storageAction(async () => {
         selectedUnitId = null;
         syncAll(createInitialGameState(2026, 44, 28, 6));
-        document.querySelector<HTMLButtonElement>('#btn-end-turn')!.disabled = Boolean(
-          state.winner,
-        );
         mapView.centerOnHome();
         await saveGameState('autosave', state);
         autosaveFailed = false;
@@ -191,6 +190,7 @@ async function bootstrap(): Promise<void> {
     onMoveModeChange: (active) => hud.updateMoveMode(active),
     onZoomChange: (zoom) => hud.updateZoom(zoom),
     onSelectUnit: (unitId) => {
+      if (unitId && unitId !== selectedUnitId) sound.tap();
       selectedUnitId = unitId;
       mapView.setSelectedUnit(unitId);
       hud.setState(state, selectedUnitId);
@@ -203,6 +203,25 @@ async function bootstrap(): Promise<void> {
       dispatch({ type: 'ATTACK_TILE', attackerId, target });
     },
   });
+  const grid = document.getElementById('btn-grid')!,
+    effects = document.getElementById('btn-effects')!,
+    mute = document.getElementById('btn-mute')!;
+  grid.onclick = () => grid.setAttribute('aria-pressed', String(mapView.toggleGrid()));
+  effects.onclick = () => {
+    const on = effects.getAttribute('aria-pressed') !== 'true';
+    effects.setAttribute('aria-pressed', String(on));
+    mapView.setEffects(on);
+  };
+  mute.setAttribute('aria-pressed', String(sound.muted));
+  mute.onclick = () => mute.setAttribute('aria-pressed', String(sound.toggle()));
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>('#tech-modal,#codex-modal')) {
+    dialog.addEventListener('toggle', () => {
+      if (dialog.open) sound.rustle();
+    });
+  }
+  busy = false;
+  hud.setState(state, selectedUnitId);
+  hud.setBusy(false);
   hudRoot.inert = false;
   if (autosaveFailed)
     hud.showToast(
@@ -219,3 +238,11 @@ void bootstrap().catch((error) => {
     'The map could not start. Check that graphics acceleration is enabled and reload.';
   document.getElementById('app')!.replaceChildren(message);
 });
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => {
+    const status = document.getElementById('hud-toast')!;
+    status.textContent = 'Offline installation unavailable. The game is available online.';
+    status.classList.remove('hidden');
+  });
+}

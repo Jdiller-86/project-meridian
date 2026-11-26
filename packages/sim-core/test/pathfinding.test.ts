@@ -107,3 +107,33 @@ it('keeps neutral occupants out of attack highlights and charges the same terrai
   s.units.neighbor = { ...unit, id: 'neighbor', ownerCivId: owner.id, pos: road };
   expect(getReachableTiles(s, unit.id).has('6,5')).toBe(false);
 });
+
+it('discovers the same terrain and rivals on a route as on individual steps', () => {
+  const state = createInitialGameState(2026);
+  const unit = state.units.unit_rome_warrior_1!,
+    rival = state.units.unit_egypt_warrior_1!;
+  state.units = { [unit.id]: unit, [rival.id]: rival };
+  state.cities = {};
+  state.diplomacy = {};
+  for (const t of state.map.tiles) {
+    t.terrain = 'plains';
+    t.ownerCivId = null;
+    t.ownerCityId = null;
+    t.hasRuins = false;
+  }
+  for (const c of state.civs) {
+    c.visibleBitset.fill(0);
+    c.exploredBitset.fill(0);
+  }
+  unit.pos = { x: 3, y: 3 };
+  unit.movesLeft = 6;
+  rival.pos = { x: 4, y: 5 };
+  const route = Array.from({ length: 6 }, (_, i) => ({ x: 4 + i, y: 3 }));
+  const move = (s: typeof state, path: typeof route) =>
+    applyCommand(s, { type: 'MOVE_UNIT', unitId: unit.id, path }).nextState;
+  const singleSteps = route.reduce((s, t) => move(s, [t]), state);
+  const journey = move(state, route);
+  expect(journey.civs[0]!.exploredBitset).toEqual(singleSteps.civs[0]!.exploredBitset);
+  expect(journey.civs[0]!.visibleBitset).toEqual(singleSteps.civs[0]!.visibleBitset);
+  expect(journey.diplomacy).toEqual(singleSteps.diplomacy);
+});

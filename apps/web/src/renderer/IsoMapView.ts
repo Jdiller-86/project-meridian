@@ -1,8 +1,11 @@
+import { Atmosphere } from './Atmosphere.js';
 import {
   Application,
   Assets,
+  Color,
   Container,
   Graphics,
+  GraphicsPath,
   Sprite,
   Text,
   type Spritesheet,
@@ -37,8 +40,19 @@ const FLAT_SCALE_X = 129 / 240;
 const FLAT_SCALE_Y = 65 / 176;
 const FLAT_Y_OFFSET = TILE_H + 11 * FLAT_SCALE_Y;
 
-const UNIFORM_SCALE = 129 / 240;
-const TALL_Y_OFFSET = TILE_H + 6;
+const tileEdges = [
+  [0, -1, 0, 0, TILE_W / 2, TILE_H / 2],
+  [1, 0, TILE_W / 2, TILE_H / 2, 0, TILE_H],
+  [0, 1, 0, TILE_H, -TILE_W / 2, TILE_H / 2],
+  [-1, 0, -TILE_W / 2, TILE_H / 2, 0, 0],
+] as const;
+
+// Bring neighboring watercolor washes to the same average hue while preserving their brushwork.
+const groundWash = {
+  coast_water: [0xb5dfda, 0x92bcca, 0xffffff],
+  grassland: [0xc3dbcb, 0xc4e0d7, 0xffffff],
+  plains: [0xf0ecef, 0xfdfff1, 0xfff8e0],
+} as const;
 
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 2.0;
@@ -113,7 +127,12 @@ export class IsoMapView {
   private readonly yieldGraphic: Graphics;
   private readonly fxContainer: Container;
 
-  private readonly terrainSheet: Spritesheet;
+  private readonly shores = new Graphics();
+  private readonly gridOverlay = new Graphics();
+  private readonly atmosphere = new Atmosphere();
+  private effects = true;
+  private readonly attacks = new Map<string, { dir: FacingDir; until: number }>();
+  private readonly featureSprites = new Map<string, Sprite>();
   private readonly citySheet: Spritesheet;
   private readonly unitSheets: Record<string, Spritesheet>;
 
@@ -128,6 +147,7 @@ export class IsoMapView {
   private readonly unitSprites = new Map<string, Sprite>();
   private readonly unitBadges = new Map<string, Text>();
 
+  private readonly visibleUnits: { unit: Unit; sprite: Sprite; sx: number; sy: number }[] = [];
   private readonly unitFacing = new Map<string, FacingDir>();
   private readonly activeTweens = new Map<string, MarchTween>();
   private readonly smokeWisps: SmokeWisp[] = [];
@@ -153,7 +173,8 @@ export class IsoMapView {
   private constructor(
     app: Application,
     state: GameState,
-    terrainSheet: Spritesheet,
+    private readonly groundSheet: Spritesheet,
+    private readonly featureSheet: Spritesheet,
     citySheet: Spritesheet,
     private readonly landmarkSheet: Spritesheet,
     private readonly resourceIcons: Spritesheet,
@@ -163,7 +184,6 @@ export class IsoMapView {
   ) {
     this.app = app;
     this.state = state;
-    this.terrainSheet = terrainSheet;
     this.citySheet = citySheet;
     this.unitSheets = unitSheets;
     this.callbacks = callbacks;
@@ -175,6 +195,11 @@ export class IsoMapView {
     this.borderGraphic = new Graphics();
     this.borderGraphic.zIndex = 10000;
     this.world.addChild(this.borderGraphic);
+    this.shores.zIndex = -900000;
+    this.gridOverlay.zIndex = 10000.5;
+    this.gridOverlay.visible = false;
+    this.atmosphere.zIndex = 10001.5;
+    this.world.addChild(this.shores, this.gridOverlay, this.atmosphere);
 
     this.yieldGraphic = new Graphics();
     this.yieldGraphic.zIndex = 10001;
@@ -236,71 +261,49 @@ export class IsoMapView {
     const app = new Application();
     await app.init({
       antialias: true,
-      backgroundColor: 0x2a2118,
+      backgroundColor: 0xc9b896,
       resolution: window.devicePixelRatio || 1,
       autoDensity: true,
       resizeTo: container,
     });
     container.appendChild(app.canvas);
 
-    const [
-      terrainSheet,
-      citySheet,
-      landmarkSheet,
-      resourceIcons,
-      eraCrests,
-      warrior,
-      archer,
-      settler,
-      horseman,
-      galley,
-    ] = await Promise.all([
-      Assets.load<Spritesheet>('/assets/terrain/atlas.json'),
-      Assets.load<Spritesheet>('/assets/cities/ancient_city/atlas.json'),
-      Assets.load<Spritesheet>('/assets/landmarks/atlas.json'),
-      Assets.load<Spritesheet>('/assets/ui/icons/atlas.json'),
-      Assets.load<Spritesheet>('/assets/ui/eras/atlas.json'),
+    const atlas = (path: string) =>
       Assets.load<Spritesheet>({
-        src: '/assets/units/warrior/atlas.json',
-        data: { cachePrefix: 'warrior/' },
-      }),
-      Assets.load<Spritesheet>({
-        src: '/assets/units/archer/atlas.json',
-        data: { cachePrefix: 'archer/' },
-      }),
-      Assets.load<Spritesheet>({
-        src: '/assets/units/settler/atlas.json',
-        data: { cachePrefix: 'settler/' },
-      }),
-      Assets.load<Spritesheet>({
-        src: '/assets/units/horseman/atlas.json',
-        data: { cachePrefix: 'horseman/' },
-      }),
-      Assets.load<Spritesheet>({
-        src: '/assets/units/galley/atlas.json',
-        data: { cachePrefix: 'galley/' },
-      }),
+        src: '/assets/' + path + '/atlas.json',
+        data: { cachePrefix: path + '/' },
+      });
+    const unitIds = [
+      'warrior',
+      'archer',
+      'settler',
+      'horseman',
+      'galley',
+      'knight',
+      'pikeman',
+      'catapult',
+      'caravel',
+    ];
+    const [ground, features, cities, landmarks, icons, crests, units] = await Promise.all([
+      atlas('terrain_connected/ground'),
+      atlas('terrain_connected/features'),
+      atlas('cities/ancient_city'),
+      atlas('landmarks'),
+      atlas('ui/icons'),
+      atlas('ui/eras'),
+      Promise.all(unitIds.map(async (id) => [id, await atlas('units/' + id)] as const)),
     ]);
-
+    const sheets = Object.fromEntries(units);
     return new IsoMapView(
       app,
       state,
-      terrainSheet,
-      citySheet,
-      landmarkSheet,
-      resourceIcons,
-      eraCrests,
-      {
-        warrior,
-        archer,
-        settler,
-        horseman,
-        galley,
-        knight: horseman,
-        pikeman: warrior,
-        catapult: warrior,
-        caravel: galley,
-      },
+      ground,
+      features,
+      cities,
+      landmarks,
+      icons,
+      crests,
+      { ...sheets, swordsman: sheets.warrior! },
       callbacks,
     );
   }
@@ -310,6 +313,7 @@ export class IsoMapView {
     events: SimEvent[] = [],
     selectedUnitId = this.selectedUnitId,
   ): void {
+    const previous = this.state;
     this.state = nextState;
     for (const id of this.unitFacing.keys()) if (!nextState.units[id]) this.unitFacing.delete(id);
     this.hoverKey = '';
@@ -320,15 +324,13 @@ export class IsoMapView {
       selectedUnitId = null;
     if (this.selectedUnitId !== selectedUnitId) this.setMoveMode(false);
     this.selectedUnitId = selectedUnitId;
-    if (this.selectedUnitId && !this.state.units[this.selectedUnitId]) {
-      this.selectedUnitId = null;
-    }
 
     for (const ev of events) {
-      if (this.reducedMotion.matches) break;
+      const animate = this.effects && !this.reducedMotion.matches;
       if (ev.type === 'UNIT_MOVED') {
         const dir = computeFacing(ev.from, ev.to, this.state.map.width);
         this.unitFacing.set(ev.unitId, dir);
+        if (!animate) continue;
         this.activeTweens.set(ev.unitId, {
           unitId: ev.unitId,
           fromIso: gridToIso(
@@ -342,13 +344,16 @@ export class IsoMapView {
           startTime: performance.now(),
           duration: 220,
         });
-      } else if (ev.type === 'COMBAT_RESOLVED') {
-        const attacker = this.state.units[ev.attackerId];
+      } else if (ev.type === 'COMBAT_RESOLVED' && animate) {
+        const attacker = previous.units[ev.attackerId];
         if (attacker) {
-          this.unitFacing.set(
-            ev.attackerId,
-            computeFacing(attacker.pos, ev.target, this.state.map.width),
-          );
+          const dir = computeFacing(attacker.pos, ev.target, this.state.map.width);
+          this.unitFacing.set(attacker.id, dir);
+          this.attacks.set(attacker.id, { dir, until: performance.now() + 300 });
+          if (ev.defenderId && nextState.units[ev.defenderId]) {
+            const defenderDir = computeFacing(ev.target, attacker.pos, this.state.map.width);
+            this.attacks.set(ev.defenderId, { dir: defenderDir, until: performance.now() + 300 });
+          }
         }
         this.spawnCombatFx(ev.target, ev.attackerWon, ev.withdrew);
       }
@@ -441,34 +446,48 @@ export class IsoMapView {
   private updateAmbientAndTweens(deltaMS: number): void {
     const now = performance.now();
 
-    // Update active march tweens
-    for (const [unitId, tween] of this.activeTweens) {
-      const t = Math.min(1, (now - tween.startTime) / tween.duration);
-      const ease = 1 - Math.pow(1 - t, 3);
-      const unit = this.state.units[unitId];
-      if (!unit) {
-        this.activeTweens.delete(unitId);
-        continue;
-      }
-      const key = `${unit.pos.x},${unit.pos.y}`;
-      const sprite = this.unitSprites.get(key);
-      if (sprite) {
-        const curX = tween.fromIso.sx + (tween.toIso.sx - tween.fromIso.sx) * ease;
-        const curY = tween.fromIso.sy + (tween.toIso.sy - tween.fromIso.sy) * ease;
-        sprite.position.set(curX, curY + TILE_H * 0.62);
-        const sheet = this.unitSheets[unit.typeId];
-        const frameKey = t < 1 ? `move_${tween.dir}.png` : `idle_${tween.dir}.png`;
-        if (sheet?.textures[frameKey]) {
-          sprite.texture = sheet.textures[frameKey]!;
-        }
-      }
-      if (t >= 1) {
-        this.activeTweens.delete(unitId);
+    // Draw at the visible world copy, including movement across the horizontal seam.
+    for (const { unit, sprite, sx, sy } of this.visibleUnits) {
+      const tween = this.activeTweens.get(unit.id);
+      if (tween) {
+        const t = Math.min(1, (now - tween.startTime) / tween.duration);
+        const remaining = (1 - t) ** 3;
+        sprite.position.set(
+          sx + (tween.fromIso.sx - tween.toIso.sx) * remaining,
+          sy + TILE_H * 0.62 + (tween.fromIso.sy - tween.toIso.sy) * remaining,
+        );
+        const frame =
+          this.unitSheets[unit.typeId]?.textures[(t < 1 ? 'move_' : 'idle_') + tween.dir + '.png'];
+        if (frame && !this.attacks.has(unit.id)) sprite.texture = frame;
+      } else if (
+        this.effects &&
+        !this.reducedMotion.matches &&
+        (unit.typeId === 'galley' || unit.typeId === 'caravel')
+      ) {
+        sprite.y = sy + TILE_H * 0.62 + Math.sin(now * 0.003 + unit.pos.x) * 2.5;
       }
     }
-
+    for (const [id, tween] of this.activeTweens) {
+      if (now >= tween.startTime + tween.duration) this.activeTweens.delete(id);
+    }
+    for (const [id, attack] of this.attacks)
+      if (now >= attack.until) {
+        this.attacks.delete(id);
+        this.dirty = true;
+      }
+    this.atmosphere.visible = this.effects && !this.reducedMotion.matches;
+    const slow = this.app.ticker.elapsedMS > 20;
+    if (this.atmosphere.visible)
+      this.atmosphere.tick(
+        Math.min(500, this.app.ticker.elapsedMS),
+        slow,
+        -this.world.x / this.zoom,
+        -this.world.y / this.zoom,
+        this.app.screen.width / this.zoom,
+        this.app.screen.height / this.zoom,
+      );
     // Pulse selection ring
-    if (this.reducedMotion.matches) {
+    if (!this.atmosphere.visible) {
       this.selectionRing.alpha = 1;
       for (const w of this.smokeWisps.splice(0)) w.gfx.destroy();
       return;
@@ -478,19 +497,9 @@ export class IsoMapView {
       this.selectionRing.alpha = pulse;
     }
 
-    // Subtle sinusoidal bob on Galleys
-    for (const unit of Object.values(this.state.units)) {
-      if (unit.typeId !== 'galley' || this.activeTweens.has(unit.id)) continue;
-      const sprite = this.unitSprites.get(`${unit.pos.x},${unit.pos.y}`);
-      if (sprite) {
-        const { sy } = gridToIso(unit.pos.x, unit.pos.y);
-        sprite.y = sy + TILE_H * 0.62 + Math.sin(now * 0.003 + unit.pos.x) * 2.5;
-      }
-    }
-
     // Subtle chimney smoke wisps above visible cities
     this.smokeTimer += deltaMS;
-    if (this.smokeTimer > 650 && this.smokeWisps.length < 9) {
+    if (this.smokeTimer > (slow ? 1600 : 650) && this.smokeWisps.length < (slow ? 3 : 9)) {
       this.smokeTimer = 0;
       for (const [key, citySprite] of this.citySprites) {
         if (!citySprite.visible) continue;
@@ -523,6 +532,20 @@ export class IsoMapView {
         w.gfx.scale.set(1 + p * 0.9);
         w.gfx.alpha = 0.45 * (1 - p);
       }
+    }
+  }
+
+  toggleGrid(): boolean {
+    this.gridOverlay.visible = !this.gridOverlay.visible;
+    this.dirty = true;
+    return this.gridOverlay.visible;
+  }
+  setEffects(enabled: boolean) {
+    this.effects = enabled;
+    if (!enabled) {
+      this.activeTweens.clear();
+      this.attacks.clear();
+      this.dirty = true;
     }
   }
 
@@ -700,6 +723,11 @@ export class IsoMapView {
           e.target.closest('input, select, textarea, [contenteditable]'))
       )
         return;
+      if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+        e.preventDefault();
+        document.getElementById('btn-grid')!.click();
+        return;
+      }
       if (
         canvas === document.activeElement &&
         (e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === ' ')
@@ -918,7 +946,7 @@ export class IsoMapView {
             .fill({ color, alpha: 0.95 })
             .stroke({ color: 0x14100c, width: 2 });
 
-          this.pathLabel.text = pathRes.totalCost + ' MP';
+          this.pathLabel.text = Number(pathRes.totalCost.toFixed(2)) + ' MP';
           this.pathLabel.position.set(lastIso.sx, lastIso.sy + 4);
           this.pathLabel.visible = true;
         }
@@ -979,61 +1007,6 @@ export class IsoMapView {
       : null;
   }
 
-  private getTerrainVisual(terrain: TerrainType): {
-    texture: Texture;
-    tint: number;
-    isTall: boolean;
-  } {
-    switch (terrain) {
-      case 'grassland':
-        return {
-          texture: this.terrainSheet.textures['grassland.png']!,
-          tint: 0xffffff,
-          isTall: false,
-        };
-      case 'plains':
-        return {
-          texture: this.terrainSheet.textures['plains.png']!,
-          tint: 0xffffff,
-          isTall: false,
-        };
-      case 'forest':
-        return { texture: this.terrainSheet.textures['forest.png']!, tint: 0xffffff, isTall: true };
-      case 'hills':
-        return { texture: this.terrainSheet.textures['hills.png']!, tint: 0xffffff, isTall: true };
-      case 'mountain':
-        return {
-          texture: this.terrainSheet.textures['mountain.png']!,
-          tint: 0xffffff,
-          isTall: true,
-        };
-      case 'coast':
-        return {
-          texture: this.terrainSheet.textures['coast_water.png']!,
-          tint: 0xffffff,
-          isTall: false,
-        };
-      case 'ocean':
-        return {
-          texture: this.terrainSheet.textures['coast_water.png']!,
-          tint: 0x7ca2c4,
-          isTall: false,
-        };
-      case 'desert':
-        return {
-          texture: this.terrainSheet.textures['plains.png']!,
-          tint: 0xe8d098,
-          isTall: false,
-        };
-      case 'tundra':
-        return {
-          texture: this.terrainSheet.textures['plains.png']!,
-          tint: 0xc8d8e4,
-          isTall: false,
-        };
-    }
-  }
-
   private renderVisibleWindow(): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
@@ -1071,6 +1044,14 @@ export class IsoMapView {
       unitsByCoord.set(k, list);
     }
 
+    this.visibleUnits.length = 0;
+    const activeFeatures = new Set<string>();
+    this.atmosphere.habitats.length = 0;
+    this.atmosphere.water.length = 0;
+    this.shores.clear();
+    const beach = new GraphicsPath(),
+      foam = new GraphicsPath();
+    this.gridOverlay.clear();
     this.rangeGraphic.clear();
     this.borderGraphic.clear();
     this.yieldGraphic.clear();
@@ -1092,8 +1073,7 @@ export class IsoMapView {
             this.world.addChild(fog);
             fog
               .poly([0, 0, TILE_W / 2, TILE_H / 2, 0, TILE_H, -TILE_W / 2, TILE_H / 2])
-              .fill({ color: 0xc9b896, alpha: 0.98 })
-              .stroke({ color: 0x9c8761, width: 1, alpha: 0.28 });
+              .fill({ color: 0xc9b896 });
             fog.position.set(sx, sy);
           }
           fog.zIndex = (gx + gy) * 10 + 1;
@@ -1102,21 +1082,94 @@ export class IsoMapView {
 
         activeTileKeys.add(key);
 
+        const variant = ((Math.imul(wrappedX, 73856093) ^ Math.imul(gy, 19349663)) >>> 0) % 3;
+        const water = tile.terrain === 'coast' || tile.terrain === 'ocean';
+        const base = water
+          ? 'coast_water'
+          : ['plains', 'desert', 'tundra'].includes(tile.terrain)
+            ? 'plains'
+            : 'grassland';
+        const texture = this.groundSheet.textures[base + '_' + variant + '.png']!;
         let tileSprite = this.tileSprites.get(key);
-        const visual = this.getTerrainVisual(tile.terrain);
         if (!tileSprite) {
-          tileSprite = new Sprite(visual.texture);
-          tileSprite.anchor.set(0.5, 0.94);
+          tileSprite = new Sprite(texture);
+          tileSprite.anchor.set(0.5);
           this.tileSprites.set(key, tileSprite);
           this.world.addChild(tileSprite);
-        } else {
-          tileSprite.texture = visual.texture;
         }
-        tileSprite.scale.set(FLAT_SCALE_X, FLAT_SCALE_Y);
-        tileSprite.position.set(sx, sy + FLAT_Y_OFFSET);
-        tileSprite.tint = vis === 'EXPLORED' ? 0xb8a68e : visual.tint;
-        tileSprite.zIndex = (gx + gy) * 10;
-
+        tileSprite.texture = texture;
+        tileSprite.width = TILE_W + 6;
+        tileSprite.height = TILE_H + 3;
+        tileSprite.position.set(sx, sy + TILE_H / 2);
+        tileSprite.zIndex = -1000000;
+        const biomeTint =
+          tile.terrain === 'desert'
+            ? 0xeccc94
+            : tile.terrain === 'tundra'
+              ? 0xc3d0dd
+              : tile.terrain === 'ocean'
+                ? 0x7799b4
+                : 0xffffff;
+        tileSprite.tint = Color.shared
+          .setValue(groundWash[base][variant]!)
+          .multiply(biomeTint)
+          .multiply(vis === 'EXPLORED' ? 0xc7b99e : 0xffffff)
+          .toNumber();
+        if (['forest', 'mountain', 'hills'].includes(tile.terrain)) {
+          activeFeatures.add(key);
+          const tex = this.featureSheet.textures[tile.terrain + '_' + variant + '.png']!;
+          let feature = this.featureSprites.get(key);
+          if (!feature) {
+            feature = new Sprite(tex);
+            feature.anchor.set(0.5, 0.86);
+            feature.scale.set(0.52);
+            this.featureSprites.set(key, feature);
+            this.world.addChild(feature);
+          }
+          feature.texture = tex;
+          feature.position.set(sx, sy + TILE_H * 0.85);
+          feature.zIndex = (gx + gy) * 10;
+          feature.tint = vis === 'EXPLORED' ? 0xc7b99e : 0xffffff;
+        }
+        if (this.gridOverlay.visible) {
+          this.gridOverlay
+            .moveTo(sx - TILE_W / 2, sy + TILE_H / 2)
+            .lineTo(sx, sy)
+            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2);
+        }
+        if (!water) {
+          for (const [dx, dy, x1, y1, x2, y2] of tileEdges) {
+            const ny = gy + dy;
+            if (ny < 0 || ny >= this.state.map.height) continue;
+            const neighbor =
+              this.state.map.tiles[getTileIndex(wrappedX + dx, ny, this.state.map.width)]!;
+            if (
+              !['coast', 'ocean'].includes(neighbor.terrain) ||
+              getTileVisibility(humanCiv, neighbor.x, ny, this.state.map.width) === 'UNEXPLORED'
+            )
+              continue;
+            const ax = sx + x1,
+              ay = sy + y1,
+              bx = sx + x2,
+              by = sy + y2;
+            const cx = (ax + bx) / 2 + dx * (3 + variant),
+              cy = (ay + by) / 2 + dy * (3 + variant);
+            beach.moveTo(ax, ay).quadraticCurveTo(cx, cy, bx, by);
+            foam.moveTo(ax, ay + 1).quadraticCurveTo(cx, cy + 2, bx, by + 1);
+          }
+        }
+        const px = sx * this.zoom + this.world.x,
+          py = (sy + TILE_H / 2) * this.zoom + this.world.y;
+        if (vis === 'VISIBLE' && px >= 0 && px < w && py >= 0 && py < h) {
+          const point = { x: sx, y: sy + TILE_H / 2 };
+          if (water) this.atmosphere.water.push(point);
+          if (
+            tile.terrain === 'forest' ||
+            tile.terrain === 'coast' ||
+            citiesByCoord.has(wrappedX + ',' + gy)
+          )
+            this.atmosphere.habitats.push(point);
+        }
         // Cultural territory borders
         if (tile.ownerCivId) {
           const borderColor = this.civColor(tile.ownerCivId);
@@ -1128,13 +1181,7 @@ export class IsoMapView {
             .closePath()
             .fill({ color: borderColor, alpha: 0.12 });
 
-          const edges: Array<[number, number, number, number, number, number]> = [
-            [0, -1, sx, sy, sx + TILE_W / 2, sy + TILE_H / 2],
-            [1, 0, sx + TILE_W / 2, sy + TILE_H / 2, sx, sy + TILE_H],
-            [0, 1, sx, sy + TILE_H, sx - TILE_W / 2, sy + TILE_H / 2],
-            [-1, 0, sx - TILE_W / 2, sy + TILE_H / 2, sx, sy],
-          ];
-          for (const [dx, dy, x1, y1, x2, y2] of edges) {
+          for (const [dx, dy, x1, y1, x2, y2] of tileEdges) {
             const ny = gy + dy;
             const nOwner =
               ny >= 0 && ny < this.state.map.height
@@ -1144,12 +1191,12 @@ export class IsoMapView {
                 : null;
             if (nOwner !== tile.ownerCivId) {
               this.borderGraphic
-                .moveTo(x1, y1)
-                .lineTo(x2, y2)
+                .moveTo(sx + x1, sy + y1)
+                .lineTo(sx + x2, sy + y2)
                 .stroke({ color: 0x1e160f, width: 4, alpha: 0.75 });
               this.borderGraphic
-                .moveTo(x1, y1)
-                .lineTo(x2, y2)
+                .moveTo(sx + x1, sy + y1)
+                .lineTo(sx + x2, sy + y2)
                 .stroke({ color: borderColor, width: 2.2, alpha: 0.95 });
             }
           }
@@ -1382,7 +1429,9 @@ export class IsoMapView {
             era >= 3
               ? this.eraCrests.textures[era === 3 ? 'era_industrial.png' : 'era_modern.png']
               : undefined;
+          const attack = this.attacks.get(topUnit.id);
           const tex =
+            (attack && sheet.textures['attack_' + attack.dir + '.png']) ??
             crest ??
             sheet.textures[`idle_${dir}.png`] ??
             sheet.textures['idle_se.png'] ??
@@ -1397,6 +1446,7 @@ export class IsoMapView {
           } else {
             unitSprite.texture = tex;
           }
+          this.visibleUnits.push({ unit: topUnit, sprite: unitSprite, sx, sy });
           unitSprite.scale.set(crest ? 0.24 : 0.52);
           unitSprite.tint =
             topUnit.ownerCivId === 'civ_barbarians'
@@ -1433,6 +1483,8 @@ export class IsoMapView {
       }
     }
 
+    this.shores.path(beach).stroke({ color: 0xc69f67, width: 4, alpha: 0.65 });
+    this.shores.path(foam).stroke({ color: 0xf8e9be, width: 1.6, alpha: 0.85 });
     const cleanup = <T extends { destroy: () => void }>(
       map: Map<string, T>,
       active: Set<string>,
@@ -1447,6 +1499,9 @@ export class IsoMapView {
       }
     };
 
+    if (this.gridOverlay.visible)
+      this.gridOverlay.stroke({ color: 0x463322, width: 1, alpha: 0.24 });
+    cleanup(this.featureSprites, activeFeatures);
     cleanup(this.tileSprites, activeTileKeys);
     cleanup(this.fogGraphics, activeFogKeys);
     cleanup(this.landmarkSprites, activePinKeys);

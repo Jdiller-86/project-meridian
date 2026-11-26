@@ -4,6 +4,8 @@ import {
   TERRAIN_BY_ID,
   CIV_LIST,
   RESOURCE_LIST,
+  RESOURCES_BY_ID,
+  TECHS_BY_ID,
   UNITS_BY_ID,
 } from '@meridian/content';
 import { rebuildBorders } from './borders.js';
@@ -392,6 +394,10 @@ export function restoreGameState(saved: GameState): GameState {
     actor.pos.y >= 0 &&
     actor.pos.y < saved.map.height;
   if (
+    owners.size !== saved.civs.length ||
+    (saved.winner != null &&
+      (!saved.civs.some((c) => c.id === saved.winner!.civId && CIVS_BY_ID[c.templateId]) ||
+        !['domination', 'tech', 'economic', 'cultural'].includes(saved.winner.victoryType))) ||
     !Number.isSafeInteger(saved.turn) ||
     !Number.isSafeInteger(saved.rngState) ||
     !Number.isSafeInteger(saved.nextEntitySeq) ||
@@ -399,6 +405,9 @@ export function restoreGameState(saved: GameState): GameState {
       (c) =>
         (CIVS_BY_ID[c.templateId] || c.templateId === 'barbarians') &&
         Array.isArray(c.unlockedTechs) &&
+        c.unlockedTechs.every((id) => TECHS_BY_ID[id]) &&
+        (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&
+        Number.isFinite(c.techProgress) &&
         Array.isArray(c.spaceshipModules) &&
         (c.arrivalTurn === undefined || Number.isSafeInteger(c.arrivalTurn)) &&
         Array.isArray(c.visibleBitset) &&
@@ -407,11 +416,18 @@ export function restoreGameState(saved: GameState): GameState {
         Number.isFinite(c.scienceRate),
     ) ||
     !saved.map.tiles.every(
-      (t) => t && TERRAIN_BY_ID[t.terrain] && (!t.ownerCivId || owners.has(t.ownerCivId)),
+      (t, i) =>
+        t &&
+        t.x === i % saved.map.width &&
+        t.y === Math.floor(i / saved.map.width) &&
+        TERRAIN_BY_ID[t.terrain] &&
+        (!t.resource || RESOURCES_BY_ID[t.resource]) &&
+        (!t.ownerCivId || owners.has(t.ownerCivId)),
     ) ||
-    !Object.values(saved.units).every(
-      (u) =>
+    !Object.entries(saved.units).every(
+      ([id, u]) =>
         validActor(u) &&
+        id === u.id &&
         UNITS_BY_ID[u.typeId] &&
         Number.isFinite(u.movesLeft) &&
         Number.isFinite(u.hp) &&
@@ -419,15 +435,23 @@ export function restoreGameState(saved: GameState): GameState {
         Number.isFinite(u.maxHp) &&
         u.hp <= u.maxHp &&
         Array.isArray(u.cargoUnitIds) &&
+        new Set(u.cargoUnitIds).size === u.cargoUnitIds.length &&
         u.cargoUnitIds.length <= (UNITS_BY_ID[u.typeId]!.cargoCapacity ?? 0) &&
         u.cargoUnitIds.every((id) => saved.units[id]?.transportId === u.id) &&
         (!u.transportId ||
           (saved.units[u.transportId]?.cargoUnitIds.includes(u.id) &&
-            saved.units[u.transportId]?.ownerCivId === u.ownerCivId)),
+            saved.units[u.transportId]?.ownerCivId === u.ownerCivId &&
+            saved.units[u.transportId]?.pos.x === u.pos.x &&
+            saved.units[u.transportId]?.pos.y === u.pos.y &&
+            UNITS_BY_ID[u.typeId]!.domain === 'land' &&
+            u.movesLeft === 0)),
     ) ||
-    !Object.values(saved.cities).every(
-      (c) =>
+    !Object.entries(saved.cities).every(
+      ([id, c]) =>
         validActor(c) &&
+        id === c.id &&
+        Number.isFinite(c.productionProgress) &&
+        Number.isFinite(c.foodProgress) &&
         Number.isSafeInteger(c.population) &&
         c.population > 0 &&
         Array.isArray(c.lockedTiles) &&
@@ -438,8 +462,9 @@ export function restoreGameState(saved: GameState): GameState {
           (item) =>
             item &&
             ((item.kind === 'unit' && Object.hasOwn(UNITS_BY_ID, item.id)) ||
-              (item.kind === 'building' && Object.hasOwn(BUILDINGS_BY_ID, item.id)) ||
-              (item.kind === 'wonder' && typeof item.id === 'string' && item.id.length > 0)),
+              (item.kind === 'building' && BUILDINGS_BY_ID[item.id]?.kind === 'building') ||
+              (item.kind === 'wonder' &&
+                ['wonder', 'module'].includes(BUILDINGS_BY_ID[item.id]?.kind ?? ''))),
         ),
     )
   )
@@ -447,7 +472,21 @@ export function restoreGameState(saved: GameState): GameState {
   if (saved.version === 2) {
     if (
       !saved.diplomacy ||
-      !Object.values(saved.diplomacy).every((pair) => pair && Array.isArray(pair.deals))
+      !Object.values(saved.diplomacy).every(
+        (pair) =>
+          pair &&
+          ['peace', 'war', 'alliance'].includes(pair.status) &&
+          Array.isArray(pair.deals) &&
+          pair.deals.every(
+            (d) =>
+              d &&
+              owners.has(d.seller) &&
+              owners.has(d.buyer) &&
+              d.seller !== d.buyer &&
+              RESOURCES_BY_ID[d.resource] &&
+              Number.isSafeInteger(d.expires),
+          ),
+      )
     )
       throw new Error('Invalid diplomacy data');
     return saved;

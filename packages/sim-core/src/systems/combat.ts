@@ -377,7 +377,6 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
   }
 
   spendAttack(attacker);
-  attacker.fortified = false;
 
   if (withdrew) {
     events.push({

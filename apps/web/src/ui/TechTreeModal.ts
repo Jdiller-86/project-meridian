@@ -39,14 +39,27 @@ export class TechTreeModal {
       if (e.target === this.dialog) this.dialog.close();
     });
   }
+  private renderedState?: GameState;
+
   open(state: GameState) {
+    this.renderedState = undefined;
     this.dialog.showModal();
     this.render(state);
+    const civ = state.civs.find((c) => c.isHuman)!;
+    const target =
+      this.board.querySelector<HTMLElement>('.tech-card.active') ??
+      this.board.querySelector<HTMLElement>('[data-era="' + civ.era + '"]');
+    if (target)
+      this.scroll.scrollTo({
+        left: target.offsetLeft - margin,
+        top: Math.max(0, target.offsetTop - top),
+      });
   }
   render(state: GameState) {
-    if (!this.dialog.open) return;
+    if (!this.dialog.open || state === this.renderedState) return;
+    this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
-    const width = touch ? 242 : 204,
+    const width = touch ? 242 : 224,
       height = touch ? 174 : 140;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
@@ -95,6 +108,7 @@ export class TechTreeModal {
       const xs = techs.map((t) => positions.get(t.id)!.x),
         start = Math.min(...xs);
       const header = document.createElement('h3');
+      header.dataset.era = String(i + 1);
       header.className = 'era-heading';
       const image = document.createElement('img');
       image.src = art('eras', 'era_' + name.toLowerCase());
@@ -105,7 +119,7 @@ export class TechTreeModal {
       this.board.append(header);
       const jump = document.createElement('button');
       jump.textContent = name;
-      jump.onclick = () => this.scroll.scrollTo({ left: start - margin });
+      jump.onclick = () => this.scroll.scrollTo({ left: start - margin, top: 0 });
       this.nav.append(jump);
     }
     let rail = 0;
@@ -167,7 +181,7 @@ export class TechTreeModal {
         (active ? civ.techProgress + '/' : '') +
         science +
         ' science' +
-        (known
+        (known || status === 'Locked'
           ? ''
           : scienceGain
             ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns')

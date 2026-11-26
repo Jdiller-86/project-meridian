@@ -1,7 +1,7 @@
 import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
 import { atWar } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
-import type { GameState, GridCoord, Tile } from '../state/types.js';
+import type { GameState, GridCoord, Tile, Unit } from '../state/types.js';
 
 export function getTileMoveCost(
   tile: Tile,
@@ -25,6 +25,39 @@ export function getTileMoveCost(
     return null;
   }
   return 1;
+}
+
+export function canEmbark(state: GameState, unit: Unit, ship: Unit): boolean {
+  return (
+    !unit.transportId &&
+    unit.movesLeft > 0 &&
+    ship.ownerCivId === unit.ownerCivId &&
+    UNITS_BY_ID[unit.typeId]?.domain === 'land' &&
+    ship.cargoUnitIds.length < (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0) &&
+    chebyshevDistance(unit.pos, ship.pos, state.map.width) <= 1
+  );
+}
+
+export function canDisembark(state: GameState, unit: Unit, target: GridCoord): boolean {
+  const ship = unit.transportId && state.units[unit.transportId];
+  const { width, height, tiles } = state.map;
+  if (
+    !ship ||
+    !Number.isInteger(target.x) ||
+    !Number.isInteger(target.y) ||
+    target.y < 0 ||
+    target.y >= height
+  )
+    return false;
+  const x = wrapX(target.x, width);
+  if (
+    chebyshevDistance(ship.pos, { x, y: target.y }, width) > 1 ||
+    TERRAIN_BY_ID[tiles[getTileIndex(x, target.y, width)]!.terrain]?.domain !== 'land'
+  )
+    return false;
+  const hostile = (a: { ownerCivId: string; pos: GridCoord }) =>
+    a.ownerCivId !== unit.ownerCivId && a.pos.x === x && a.pos.y === target.y;
+  return !Object.values(state.units).some(hostile) && !Object.values(state.cities).some(hostile);
 }
 
 function foreignOccupants(state: GameState, civId: string): Map<number, string> {

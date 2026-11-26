@@ -1,0 +1,43 @@
+// Run after Vite so every generated JS chunk, font and game atlas is available on first offline launch.
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
+  .filter((entry) => entry.isFile())
+  .map((entry) => relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/'))
+  // The renderer uses packed sheets. Only Codex portraits also need individual unit frames.
+  .filter((path) => !path.endsWith('.gif') && path !== 'sw.js')
+  .filter((path) => !/^assets\/(terrain_connected|cities)\/[^/]+\/frames\//.test(path))
+  .filter((path) => !/^assets\/units\/[^/]+\/frames\//.test(path) || path.endsWith('/idle_ne.png'))
+  .sort();
+const hash = createHash('sha256');
+for (const file of files) hash.update(file).update(await readFile(join(dist, file)));
+const cache = 'project-meridian-' + hash.digest('hex').slice(0, 16);
+await writeFile(
+  join(dist, 'sw.js'),
+  `
+const CACHE = ${JSON.stringify(cache)};
+const FILES = ${JSON.stringify(files.map((f) => '/' + f))};
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(url => new Request(url, {cache:'reload'})))));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) if (name.startsWith('project-meridian-') && name !== CACHE) await caches.delete(name);
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request.mode === 'navigate' ? '/index.html' : request);
+    return cached || fetch(request);
+  })());
+});
+`,
+);
