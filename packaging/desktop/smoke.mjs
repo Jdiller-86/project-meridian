@@ -1,0 +1,92 @@
+// Run against the packaged executable and a Chromium-based browser, using Node 22+.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const [executable, browser, version] = process.argv.slice(2);
+const base = 'http://127.0.0.1:47931';
+const profile = await mkdtemp(join(tmpdir(), 'meridian-smoke-'));
+const launcher = spawn(executable, ['--no-browser'], { stdio: 'inherit' });
+let chrome, ws;
+async function until(check, label, timeout = 60000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const value = await check();
+    if (value) return value;
+    await delay(150);
+  }
+  throw Error('Timed out waiting for ' + label);
+}
+try {
+  await until(async () => {
+    const res = await fetch(base + '/_meridian/version').catch(() => null);
+    return res && (await res.text()) === 'Project Meridian ' + version;
+  }, 'packaged game');
+  chrome = spawn(browser, [
+    '--headless=new', '--no-first-run', '--disable-extensions', '--no-proxy-server',
+    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--remote-debugging-port=0',
+    '--user-data-dir=' + profile, 'about:blank',
+  ], { stdio: 'ignore' });
+  const port = await until(async () =>
+    (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split(/\r?\n/)[0],
+  'browser port');
+  const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+  const page = targets.find(target => target.type === 'page');
+  ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let seq = 0;
+  const pending = new Map(), errors = [];
+  ws.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.text);
+    if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400)
+      errors.push(msg.params.response.url);
+    if (msg.id) {
+      const callback = pending.get(msg.id);
+      pending.delete(msg.id);
+      callback(msg);
+    }
+  };
+  function call(method, params = {}) {
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      pending.set(id, msg => msg.error ? reject(Error(msg.error.message)) : resolve(msg.result));
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function js(expression) {
+    const result = await call('Runtime.evaluate', { expression, returnByValue: true });
+    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description);
+    return result.result.value;
+  }
+  await call('Runtime.enable');
+  await call('Network.enable');
+  await call('Page.navigate', { url: base + '/?desktop' });
+  const visible = expr => until(() => js(expr), expr);
+  const click = id => js('document.getElementById(' + JSON.stringify(id) + ').click()');
+  await visible('!!document.querySelector("canvas") && !document.querySelector("#hud").inert');
+  await click('btn-codex');
+  await visible('document.querySelector("#codex-modal").open');
+  await js('document.querySelector("#codex-modal [data-close]").click()');
+  await click('btn-tech');
+  await visible('document.querySelector("#tech-modal").open');
+  await js('document.querySelector("#tech-modal [data-close]").click()');
+  await click('btn-save');
+  await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
+  await click('btn-end-turn');
+  await visible('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');
+  await click('btn-load');
+  await visible('document.querySelector("#hud-toast").textContent === "Loaded manual save" && document.querySelector("#hud-turn").textContent === "1"');
+  assert.deepEqual(errors, []);
+  await call('Page.navigate', { url: 'about:blank' });
+  await until(() => launcher.exitCode === 0, 'launcher to exit after the last tab closed', 20000);
+  console.log('Passed map startup, Codex, tech tree, end turn, save/load, and launcher shutdown.');
+} finally {
+  ws?.close();
+  chrome?.kill();
+  if (launcher.exitCode === null) launcher.kill();
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {});
+}

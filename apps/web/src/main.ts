@@ -262,8 +262,20 @@ const nativeShell =
   (
     window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }
   ).Capacitor?.isNativePlatform?.();
+// Keep the portable launcher alive while a game tab is open, including reloads.
+const desktopLauncher =
+  location.hostname === '127.0.0.1' && location.port === '47931' &&
+  new URLSearchParams(location.search).has('desktop');
+if (desktopLauncher) {
+  const session = new EventSource('/_meridian/session');
+  window.addEventListener('pagehide', () => session.close(), { once: true });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) location.reload();
+  });
+}
 if (
   import.meta.env.PROD &&
+  !desktopLauncher &&
   !nativeShell &&
   /^https?:$/.test(location.protocol) &&
   'serviceWorker' in navigator

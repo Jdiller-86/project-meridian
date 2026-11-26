@@ -1,6 +1,16 @@
-# Project Meridian — Planning & Development Docs
+# Project Meridian
 
-Drop this `docs/` folder into the root of your Git repository alongside `ancient-era-assets.zip` (unzipped into `apps/web/`).
+A four-era isometric strategy game. Download the package for your computer from the [latest release](https://github.com/Jdiller-86/project-meridian/releases/latest). Choose **x64** for Intel or AMD computers and **arm64** for ARM computers.
+
+| Platform | How to play |
+| --- | --- |
+| Windows | Open the downloaded `.exe`. |
+| Fedora | Open the `.rpm` in Software, install it, then launch **Project Meridian** from Applications. |
+| Other desktop Linux | Extract the `.tar.gz` and open the `project-meridian` executable. |
+
+The launcher opens the complete game in your default browser and runs offline. Use a browser with graphics acceleration enabled. Saves stay in that browser’s profile. Close the game tabs to stop the launcher automatically after ten seconds. On Windows, keep the launcher console open while playing.
+
+## Development documents
 
 - `docs/01-GDD.md` — Game Design Document (core loops, square-grid rules, Civ Rev 2 stacking, 36-tech tree, civs, units, victories, art/animation spec)
 - `docs/02-SYSTEMS-MATH.md` — Deterministic balance formulas, combat math, cultural borders/loyalty, and AI utility weights
@@ -8,7 +18,7 @@ Drop this `docs/` folder into the root of your Git repository alongside `ancient
 - `docs/04-IMPLEMENTATION-ROADMAP.md` — Coding-agent rules, phased milestones, and Phase 0 kickoff prompt for Google Antigravity / OpenAI Codex
 - `docs/civ-4x-development-plan.html` — Visual overview blueprint (open in any browser)
 
-## Play Phase 2
+## Run from source
 
 Run `pnpm dev` and open the local URL. **New** starts a 44 × 28 map with Rome and five rival civilizations. Existing Phase 1 saves retain their original map and opponents.
 
@@ -26,3 +36,6 @@ pnpm build
 ```
 
 The benchmark runs six computer-controlled civilizations on consecutive seeds. It checks ownership, unit stacks, city garrisons, resource connections and turn order throughout play. It reports mean AI turn time and fails at 50 ms or above.
+
+
+To build the desktop release packages, run `pnpm build` and then `packaging/desktop/build.sh 1.0.0 /tmp/meridian-release` on Linux with Go 1.23+ and rpmbuild installed.

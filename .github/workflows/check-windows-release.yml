@@ -1,0 +1,30 @@
+name: Verify Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to test
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download and play the packaged game
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$env:TAG" --pattern '*-Windows-x64.exe' --dir "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP/Project-Meridian-*-Windows-x64.exe").FullName
+          $browser = "${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe"
+          node packaging/desktop/smoke.mjs "$exe" "$browser" ($env:TAG.TrimStart('v'))

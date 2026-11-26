@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Project Meridian
+Comment=Play a four-era isometric strategy campaign
+Exec=project-meridian
+Icon=project-meridian
+Terminal=false
+Categories=Game;StrategyGame;
