@@ -217,7 +217,6 @@ export function createInitialGameState(
         (difficulty === 'Emperor' && id !== player)
           ? 50
           : 0),
-      scienceRate: 0.7,
       activeTechId: 'pottery',
       techProgress: 0,
       unlockedTechs: [],
@@ -279,7 +278,6 @@ export function createInitialGameState(
   });
   const barbarians = civilization('barbarians');
   barbarians.gold = 0;
-  barbarians.scienceRate = 0;
   barbarians.activeTechId = null;
   civs.push(barbarians);
   for (const tile of tiles) {
@@ -425,8 +423,7 @@ export function restoreGameState(saved: GameState): GameState {
         (c.arrivalTurn === undefined || Number.isSafeInteger(c.arrivalTurn)) &&
         Array.isArray(c.visibleBitset) &&
         Array.isArray(c.exploredBitset) &&
-        Number.isFinite(c.gold) &&
-        Number.isFinite(c.scienceRate),
+        Number.isFinite(c.gold),
     ) ||
     !saved.map.tiles.every(
       (t, i) =>
@@ -502,13 +499,16 @@ export function restoreGameState(saved: GameState): GameState {
       )
     )
       throw new Error('Invalid diplomacy data');
-    return saved;
+    if (!saved.civs.some((c) => 'scienceRate' in c)) return saved;
   }
   const state = structuredClone(saved);
-  state.version = 2;
-  state.diplomacy ??= {};
-  rebuildBorders(state);
-  for (const civ of state.civs) recomputeVisibility(state, civ.id);
-  updateContacts(state);
+  for (const civ of state.civs) Reflect.deleteProperty(civ, 'scienceRate');
+  if (state.version === 1) {
+    state.version = 2;
+    state.diplomacy ??= {};
+    rebuildBorders(state);
+    for (const civ of state.civs) recomputeVisibility(state, civ.id);
+    updateContacts(state);
+  }
   return state;
 }

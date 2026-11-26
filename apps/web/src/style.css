@@ -84,18 +84,14 @@ body,
   flex-wrap: wrap;
 }
 
-.topbar-stat,
-.topbar-slider {
+.topbar-stat {
+  white-space: nowrap;
   font-size: 0.88rem;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-input[type='range'] {
-  accent-color: var(--accent-gold);
-  cursor: pointer;
-}
 
 .hud-btn {
   background: var(--bg-parchment-dark);
@@ -929,9 +925,6 @@ input[type='range'] {
   .topbar-group {
     flex-wrap: wrap;
   }
-  .topbar-slider input {
-    max-width: 70px;
-  }
   .end-turn {
     width: 65px;
     height: 65px;
@@ -1156,17 +1149,6 @@ progress::-webkit-progress-value { background: var(--meter-fill) left center / 1
 progress::-moz-progress-bar { background: var(--meter-fill) left center / 130% 100% no-repeat; }
 #city-active-prod progress, .yield-stat progress { display: block; width: 80px; height: 8px; }
 #city-active-prod progress { margin-block: 4px; width: 100%; }
-#hud-sci-slider {
-  appearance: none; background: var(--meter-track) center / 100% 8px no-repeat;
-  height: 28px; margin: 0; border: 0;
-}
-#hud-sci-slider::-webkit-slider-thumb {
-  appearance: none; width: 15px; height: 19px; border: 2px solid #553b20;
-  border-radius: 6px; background: #e1b561; box-shadow: inset 0 0 0 1px #fae0a0;
-}
-#hud-sci-slider::-moz-range-thumb {
-  width: 12px; height: 16px; border: 2px solid #553b20; border-radius: 6px; background: #e1b561;
-}
 #chk-move-stack {
   appearance: none; width: 18px; height: 18px; margin: 2px; border: 1px solid #b18b51;
   background: #ebd8ad; color: #38250f; display: grid; place-items: center;

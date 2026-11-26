@@ -16,65 +16,40 @@ export function roadMask(x: number, y: number, hasRoad: (x: number, y: number) =
   return mask;
 }
 
-// The atlas has diagonal strokes and crossings. Its half-strokes meet at the
-// center of an elbow or T, and continue to the midpoint of the shared tile edge.
+// Each cardinal junction reaches the shared tile edges. Diagonal links reuse
+// a half-stroke from the same painted atlas.
 export class RoadArt {
-  private readonly halves = new Map<string, Texture>();
-  constructor(private readonly sheet: Spritesheet) {}
+  private readonly diagonal: Texture;
+  constructor(private readonly sheet: Spritesheet) {
+    const stroke = sheet.textures['road_nw_se.png']!;
+    const f = stroke.frame;
+    this.diagonal = new Texture({
+      source: stroke.source,
+      frame: new Rectangle(f.x + f.width / 2, f.y, f.width / 2, f.height),
+    });
+  }
 
   draw(mask: number, diagonalLinks: number, alternate: boolean) {
     const layer = new Container();
-    const full = (name: string) => {
-      const sprite = new Sprite(this.sheet.textures[name + '.png']!);
+    if (mask) {
+      const frame = mask === 15 && alternate ? 16 : mask;
+      const sprite = new Sprite(this.sheet.textures['tile_' + frame + '.png']!);
       sprite.anchor.set(0.5);
-      sprite.width = TILE_W * 0.56;
-      sprite.height = TILE_H * 0.92;
+      sprite.width = TILE_W * 1.06;
+      sprite.height = TILE_H * 1.06;
       layer.addChild(sprite);
-    };
-    const arm = (dir: number, frame: string, end = false) => {
-      const tex = this.sheet.textures[frame + '.png']!;
-      const left = end && frame === 'road_end_se';
-      let half = this.halves.get(frame);
-      if (!half) {
-        const f = tex.frame;
-        half = new Texture({
-          source: tex.source,
-          frame: new Rectangle(f.x + (left ? 0 : f.width / 2), f.y, f.width / 2, f.height),
-        });
-        this.halves.set(frame, half);
-      }
-      const sprite = new Sprite(half);
-      // Pixel centers of the painted tracks in the 276 × 138 source frames.
-      const startX = end ? (left ? 36 : 102) : 0;
-      const startY = end ? 32 : frame.startsWith('road_curve') ? 55 : 69;
-      const finishX = end ? (left ? 138 : 0) : 130;
-      const finishY = end ? 71 : frame === 'road_curve_n' ? 30 : 105;
+    }
+    // Explicit corner-to-corner connections meet at the tile vertex on the eight-way grid.
+    for (let dir = 1; dir < 8; dir += 2) {
+      if (!(diagonalLinks & (1 << dir))) continue;
       const [dx, dy] = ROAD_DIRECTIONS[dir]!;
       const x = ((dx - dy) * TILE_W) / 4,
         y = ((dx + dy) * TILE_H) / 4;
-      sprite.pivot.set(startX, startY);
-      sprite.scale.set(Math.hypot(x, y) / Math.hypot(finishX - startX, finishY - startY));
-      sprite.rotation = Math.atan2(y, x) - Math.atan2(finishY - startY, finishX - startX);
+      const sprite = new Sprite(this.diagonal);
+      sprite.pivot.set(0, 69);
+      sprite.scale.set(Math.hypot(x, y) / Math.hypot(130, 36));
+      sprite.rotation = Math.atan2(y, x) - Math.atan2(36, 130);
       layer.addChild(sprite);
-    };
-    if (mask === 15) full(alternate ? 'road_cross_alt' : 'road_cross');
-    else {
-      const straight = (mask & 5) === 5 ? 5 : (mask & 10) === 10 ? 10 : 0;
-      if (straight) full(straight === 5 ? 'road_nw_se' : 'road_ne_sw');
-      const single = mask !== 0 && (mask & (mask - 1)) === 0 && !diagonalLinks;
-      for (let i = 0; i < 4; i++) {
-        if (!(mask & ~straight & (1 << i))) continue;
-        if (single) arm(i * 2, i % 2 ? 'road_end_sw' : 'road_end_se', true);
-        else
-          arm(
-            i * 2,
-            straight || diagonalLinks ? 'road_nw_se' : i % 2 ? 'road_curve_n' : 'road_curve_s',
-          );
-      }
-    }
-    // Simulated corner-to-corner connections can also occur on the eight-way grid.
-    for (let dir = 1; dir < 8; dir += 2) {
-      if (diagonalLinks & (1 << dir)) arm(dir, 'road_nw_se');
     }
     return layer;
   }

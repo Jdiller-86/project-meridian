@@ -128,19 +128,21 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
     }
     const culture = b.id === 'temple' || b.id === 'library';
     const base =
-      b.id === 'market' || b.id === 'bank'
-        ? 11
-        : b.id === 'broadcast_tower' && personality.style === 'Builder'
-          ? 16
-          : b.effects.tradeMultiplier ||
-              b.effects.scienceMultiplier ||
-              b.effects.productionMultiplier
-            ? 6
-            : culture
-              ? 2.4
-              : b.id === 'granary'
-                ? 2.3
-                : 1;
+      b.effects.science && personality.style !== 'Expansionist'
+        ? 12
+        : b.id === 'market' || b.id === 'bank'
+          ? 11
+          : b.id === 'broadcast_tower' && personality.style === 'Builder'
+            ? 16
+            : b.effects.tradeMultiplier ||
+                b.effects.scienceMultiplier ||
+                b.effects.productionMultiplier
+              ? 6
+              : culture
+                ? 2.4
+                : b.id === 'granary'
+                  ? 2.3
+                  : 1;
     const urgency = culture && wantsCulture ? 2.2 : 1;
     const eraNeed = city.population >= 2 ? 1.15 : 1;
     candidates.push({
@@ -174,19 +176,6 @@ export function runAiTurn(
   const leader = CIVS_BY_ID[civ.templateId];
   if (leader) {
     if (canLaunch(civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });
-    if (civ.era >= 2) {
-      const rate =
-        civ.unlockedTechs.includes('economics') &&
-        leader.personality.style === 'Expansionist' &&
-        civ.gold < 21000
-          ? 0
-          : leader.personality.style === 'Expansionist' && civ.unlockedTechs.includes('banking')
-            ? 0.5
-            : civ.gold < 15
-              ? 0.6
-              : 0.9;
-      if (civ.scienceRate !== rate) issue({ type: 'SET_SCIENCE_RATE', civId, rate });
-    }
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);
       if (!pair.met || other.id === civId || other.templateId === 'barbarians') continue;
@@ -232,7 +221,9 @@ export function runAiTurn(
       const focus =
         project?.kind === 'wonder'
           ? 'production'
-          : civ.era >= 2 && city.population >= 3
+          : civ.era >= 2 &&
+              city.population >= 3 &&
+              (leader.personality.style === 'Expansionist' || civ.gold < 50)
             ? 'trade'
             : 'balanced';
       if (focus !== city.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus });

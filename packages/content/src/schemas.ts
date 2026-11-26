@@ -74,6 +74,7 @@ export const BuildingDefSchema = z.object({
       tradeMultiplier: z.number().nonnegative().optional(),
       foodRetention: z.number().min(0).max(1).optional(),
       cityDefenseBonus: z.number().nonnegative().optional(),
+      science: z.number().int().nonnegative().optional(),
       scienceMultiplier: z.number().nonnegative().optional(),
       culturePerTurn: z.number().nonnegative().optional(),
       loyaltyPerTurn: z.number().nonnegative().optional(),

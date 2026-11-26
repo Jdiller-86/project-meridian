@@ -119,7 +119,6 @@ export interface Civilization {
   isHuman: boolean;
   era: 1 | 2 | 3 | 4;
   gold: number;
-  scienceRate: number;       // 0.0 to 1.0 in 0.1 steps
   activeTechId: TechId | null;
   techProgress: number;
   unlockedTechs: TechId[];
@@ -158,7 +157,6 @@ export type GameCommand =
   | { type: 'SET_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
   | { type: 'RUSH_BUY'; cityId: CityId }
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
-  | { type: 'SET_SCIENCE_RATE'; civId: CivId; rate: number }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
   | { type: 'END_TURN'; civId: CivId };
 

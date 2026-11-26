@@ -9,8 +9,8 @@ This document defines the exact mathematical rules for `packages/sim-core`. Ever
 At the end of each civilization's turn (`END_TURN` command), `sim-core` processes updates in a strict, deterministic order:
 
 1. **City Yields:** Sum Food, Production, Trade, and Culture for each city (sorted by `city.id`).
-2. **Global Trade Split:** Convert empire-wide Trade into Science and Gold using `civ.scienceRate` (`0.0` to `1.0` in `0.1` steps).
-3. **Treasury & Upkeep:** Add Gold income, subtract building/unit maintenance, clamp treasury at `0` (if negative, force `scienceRate` down by `0.1` next turn).
+2. **City Science.** Base Science is population plus 2 for the capital Palace, worked-coast civilization bonuses, and flat building output (Library +2, University +4, Research Lab +6). Multiply by one plus the sum of science multipliers from buildings and civilization effects, round down per city, and sum across the empire.
+3. **Treasury and upkeep.** Round each city's worked Trade after its Market, Bank, and wonder multipliers. Add coastal Gold bonuses, subtract the maintenance of its buildings, and sum across cities. Apply any civilization interest to the opening treasury, rounded down. Add net income and clamp the treasury at zero.
 4. **Tech Progress:** Add Science to active tech; if `progress >= tech.cost`, unlock tech, carry over overflow Science, and emit `TECH_UNLOCKED`.
 5. **City Growth & Production:** Apply Food to growth bucket; apply Production to active queue item (carry over up to `50%` overflow).
 6. **Culture & Borders:** Add Culture to city; check border radius level-up; run Civ III-style frontier loyalty check.

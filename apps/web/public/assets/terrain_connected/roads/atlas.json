@@ -1,6 +1,6 @@
 {
   "frames": {
-    "road_ne_sw.png": {
+    "road_cross.png": {
       "frame": {
         "x": 0,
         "y": 0,
@@ -24,7 +24,7 @@
         "y": 0.5
       }
     },
-    "road_nw_se.png": {
+    "road_cross_alt.png": {
       "frame": {
         "x": 276,
         "y": 0,
@@ -96,33 +96,9 @@
         "y": 0.5
       }
     },
-    "road_cross.png": {
+    "road_end_se.png": {
       "frame": {
         "x": 0,
-        "y": 138,
-        "w": 276,
-        "h": 138
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 276,
-        "h": 138
-      },
-      "sourceSize": {
-        "w": 276,
-        "h": 138
-      },
-      "anchor": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    "road_cross_alt.png": {
-      "frame": {
-        "x": 276,
         "y": 138,
         "w": 276,
         "h": 138
@@ -146,6 +122,30 @@
     },
     "road_end_sw.png": {
       "frame": {
+        "x": 276,
+        "y": 138,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_ne_sw.png": {
+      "frame": {
         "x": 552,
         "y": 138,
         "w": 276,
@@ -168,7 +168,7 @@
         "y": 0.5
       }
     },
-    "road_end_se.png": {
+    "road_nw_se.png": {
       "frame": {
         "x": 828,
         "y": 138,
@@ -191,16 +191,398 @@
         "x": 0.5,
         "y": 0.5
       }
+    },
+    "tile_1.png": {
+      "frame": {
+        "x": 0,
+        "y": 276,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_2.png": {
+      "frame": {
+        "x": 276,
+        "y": 276,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_3.png": {
+      "frame": {
+        "x": 552,
+        "y": 276,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_4.png": {
+      "frame": {
+        "x": 828,
+        "y": 276,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_5.png": {
+      "frame": {
+        "x": 0,
+        "y": 414,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_6.png": {
+      "frame": {
+        "x": 276,
+        "y": 414,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_7.png": {
+      "frame": {
+        "x": 552,
+        "y": 414,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_8.png": {
+      "frame": {
+        "x": 828,
+        "y": 414,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_9.png": {
+      "frame": {
+        "x": 0,
+        "y": 552,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_10.png": {
+      "frame": {
+        "x": 276,
+        "y": 552,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_11.png": {
+      "frame": {
+        "x": 552,
+        "y": 552,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_12.png": {
+      "frame": {
+        "x": 828,
+        "y": 552,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_13.png": {
+      "frame": {
+        "x": 0,
+        "y": 690,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_14.png": {
+      "frame": {
+        "x": 276,
+        "y": 690,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_15.png": {
+      "frame": {
+        "x": 552,
+        "y": 690,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "tile_16.png": {
+      "frame": {
+        "x": 828,
+        "y": 690,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
     }
   },
   "meta": {
-    "app": "sprite-sheet-skill",
-    "version": "1.0",
     "image": "atlas.png",
     "format": "RGBA8888",
     "size": {
       "w": 1104,
-      "h": 276
+      "h": 828
     },
     "scale": "1"
   }

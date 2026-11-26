@@ -66,12 +66,13 @@ Players never build or move Worker units. Instead, tiles improve automatically t
 
 1. **Passive Building Upgrades:** Completing a city building immediately upgrades all matching worked tiles in that city's radius (e.g., **Granary** grants `+1 Food` on Grassland/Plains; **Workshop** grants `+1 Prod` on Hills/Forests; **Harbor** grants `+1 Food, +1 Trade` on Coast).
 2. **Automatic Resource Extraction:** Any Strategic, Luxury, or Bonus resource inside your cultural borders is automatically connected to your empire trade network once you research its revealing tech—drawing an animated dirt road (later paved road/rail) from the resource tile to the nearest city.
-3. **City Focus Presets:** Each city has 4 one-click citizen auto-assign presets (**Balanced**, **Food Growth**, **Production**, **Trade/Science**) plus optional manual tile-lock toggles for players who want to optimize.
+3. **City Focus Presets:** Each city has 4 one-click citizen auto-assign presets (**Balanced**, **Food Growth**, **Production**, **Trade**) plus optional manual tile-lock toggles for players who want to optimize.
 
-### Global Trade Slider
+### Gold and Science
 
-- Every city generates **Trade** (arrows/coins).
-- An empire-wide slider (default `70% Science / 30% Gold`, adjustable in `10%` increments) splits Trade into **Science** (research progress) and **Gold** (unit upkeep, rush-buying production, diplomacy, and Economic Victory).
+Cities earn Gold from worked tiles and trading buildings. The treasury pays building upkeep, rush purchases, and diplomatic expenses. The Top Bar shows the treasury and net Gold per turn.
+
+Every citizen generates one Science per turn, and the capital's Palace adds two. Libraries, Universities, Research Labs, and civilization bonuses increase Science. Research continues even when the treasury is empty.
 
 ---
 

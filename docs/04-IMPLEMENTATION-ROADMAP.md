@@ -42,11 +42,11 @@ When implementing features in this repository, follow these non-negotiable engin
 
   * Implement 8-directional A\* pathfinding, unit movement, fog of war (`UNEXPLORED` / `EXPLORED` / `VISIBLE`), and `FOUND_CITY`.
 
-  * Implement city yield calculation, Food growth curve, Production queue, global Science/Gold slider, and `END_TURN` resolution.
+  * Implement city yield calculation, Food growth curve, Production queue, independent Gold and Science yields, and `END_TURN` resolution.
 
   * Implement **Civ Rev 2-style unit stacking**, `FORM_ARMY` (3 matching units → 3x Army), multi-round combat (`6` / `10` HP pips), and exact analytical win-probability preview.
 
-  * Build minimal HTML/CSS HUD: Top Bar (Turn, Gold, Science slider, Active Tech), Bottom Unit/Stack Inspector (with Form Army button), City Modal, and End Turn button.
+  * Build minimal HTML/CSS HUD: Top Bar (Turn, Gold income, Science income, Active Tech), Bottom Unit/Stack Inspector (with Form Army button), City Modal, and End Turn button.
 
 * **Exit Gate:** You can play 40 turns in the browser—exploring fog, founding 3 cities, merging an Army of Warriors/Archers, conquering a barbarian camp, and saving/reloading from IndexedDB with identical state.
 

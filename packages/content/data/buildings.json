@@ -39,9 +39,10 @@
     "maintenance": 1,
     "effects": {
       "scienceMultiplier": 0.5,
-      "culturePerTurn": 2
+      "culturePerTurn": 2,
+      "science": 2
     },
-    "description": "Increases city Science output by +50% and adds +2 Culture per turn."
+    "description": "Adds 2 base Science. Increases city Science output by +50% and adds +2 Culture per turn."
   },
   {
     "id": "courthouse",
@@ -114,9 +115,10 @@
     "cost": 80,
     "maintenance": 2,
     "effects": {
-      "scienceMultiplier": 1
+      "scienceMultiplier": 1,
+      "science": 4
     },
-    "description": "Doubles base city science."
+    "description": "Adds 4 base Science. Doubles base city science."
   },
   {
     "id": "bank",
@@ -186,9 +188,10 @@
     "cost": 140,
     "maintenance": 3,
     "effects": {
-      "scienceMultiplier": 1
+      "scienceMultiplier": 1,
+      "science": 6
     },
-    "description": "Doubles base city science."
+    "description": "Adds 6 base Science. Doubles base city science."
   },
   {
     "id": "broadcast_tower",

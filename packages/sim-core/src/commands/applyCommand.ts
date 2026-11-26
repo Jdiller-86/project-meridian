@@ -542,18 +542,6 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
-    case 'SET_SCIENCE_RATE': {
-      const civ = nextState.civs.find((c) => c.id === cmd.civId);
-      if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
-      if (!Number.isFinite(cmd.rate)) return reject(state, cmd.type, 'Invalid science rate');
-      const clamped = Math.max(0, Math.min(1, Math.round(cmd.rate * 10) / 10));
-      civ.scienceRate = clamped;
-      return {
-        nextState,
-        events: [{ type: 'SCIENCE_RATE_SET', civId: civ.id, rate: clamped }],
-      };
-    }
-
     case 'SELECT_TECH': {
       const civ = nextState.civs.find((c) => c.id === cmd.civId);
       if (!civ) return reject(nextState, cmd.type, 'Civilization not found');

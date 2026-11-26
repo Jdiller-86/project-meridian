@@ -21,7 +21,6 @@ export type PlayerCommand =
   | { type: 'SET_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
   | { type: 'RUSH_BUY'; cityId: CityId }
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
-  | { type: 'SET_SCIENCE_RATE'; civId: CivId; rate: number }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
   | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE'; civId: CivId; targetCivId: CivId }
   | {
@@ -64,7 +63,6 @@ export type SimEvent =
     }
   | { type: 'PRODUCTION_RUSHED'; cityId: CityId; costGold: number }
   | { type: 'CITY_FOCUS_SET'; cityId: CityId; focus: City['focus'] }
-  | { type: 'SCIENCE_RATE_SET'; civId: CivId; rate: number }
   | { type: 'TECH_SELECTED'; civId: CivId; techId: TechId }
   | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }
   | { type: 'RUINS_EXPLORED'; civId: CivId; pos: GridCoord; reward: string; gold?: number }

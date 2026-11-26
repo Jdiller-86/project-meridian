@@ -98,7 +98,6 @@ export interface Civilization {
   isHuman: boolean;
   era: 1 | 2 | 3 | 4;
   gold: number;
-  scienceRate: number;
   activeTechId: TechId | null;
   techProgress: number;
   unlockedTechs: TechId[];

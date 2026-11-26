@@ -23,7 +23,8 @@ describe('Ancient Era mapgen & applyCommand', () => {
     expect(warrior).toBeDefined();
 
     const cityTile = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
-    const warriorTile = state.map.tiles[getTileIndex(warrior.pos.x, warrior.pos.y, state.map.width)]!;
+    const warriorTile =
+      state.map.tiles[getTileIndex(warrior.pos.x, warrior.pos.y, state.map.width)]!;
 
     expect(['ocean', 'coast', 'mountain']).not.toContain(cityTile.terrain);
     expect(['ocean', 'coast', 'mountain']).not.toContain(warriorTile.terrain);
@@ -31,11 +32,14 @@ describe('Ancient Era mapgen & applyCommand', () => {
 
   it('applies commands without mutating input state', () => {
     const initial = createInitialGameState(2026);
-    const res1 = applyCommand(initial, { type: 'SET_SCIENCE_RATE', civId: 'civ_rome', rate: 0.9 });
-
-    expect(initial.civs[0]!.scienceRate).toBe(0.7);
-    expect(res1.nextState.civs[0]!.scienceRate).toBe(0.9);
-    expect(res1.events[0]).toEqual({ type: 'SCIENCE_RATE_SET', civId: 'civ_rome', rate: 0.9 });
+    const res1 = applyCommand(initial, {
+      type: 'SET_CITY_FOCUS',
+      cityId: 'city_rome_1',
+      focus: 'food',
+    });
+    expect(initial.cities.city_rome_1!.focus).toBe('balanced');
+    expect(res1.nextState.cities.city_rome_1!.focus).toBe('food');
+    expect(res1.events[0]?.type).toBe('CITY_FOCUS_SET');
 
     const res2 = applyCommand(res1.nextState, { type: 'END_TURN', civId: 'civ_rome' });
     expect(res2.nextState.activeCivIndex).toBe(1);

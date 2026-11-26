@@ -1,9 +1,8 @@
 import { TECH_LIST, TECHS_BY_ID } from '@meridian/content';
 import {
-  computeCityYields,
+  computeEmpireIncome,
   getAvailableTechs,
   researchCost,
-  tradeIncome,
   type GameState,
 } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
@@ -63,10 +62,7 @@ export class TechTreeModal {
       height = touch ? 174 : 140;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
-    const yields = Object.values(state.cities)
-      .filter((c) => c.ownerCivId === civ.id)
-      .map((c) => computeCityYields(state, c));
-    const { scienceGain } = tradeIncome(yields, civ.scienceRate);
+    const { science: scienceGain } = computeEmpireIncome(state, civ);
     const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-tech]')
       ?.dataset.tech;
     const left = this.scroll.scrollLeft;

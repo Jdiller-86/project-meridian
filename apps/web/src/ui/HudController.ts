@@ -21,6 +21,7 @@ import {
   relation,
   calculateRushBuyCost,
   computeCityYields,
+  computeEmpireIncome,
   getAvailableBuilds,
   researchCost,
   getProductionItemCost,
@@ -72,8 +73,7 @@ export class HudController {
 
   private readonly turnEl = document.getElementById('hud-turn')!;
   private readonly goldEl = document.getElementById('hud-gold')!;
-  private readonly sciPctEl = document.getElementById('hud-sci-pct')!;
-  private readonly sciSlider = document.getElementById('hud-sci-slider') as HTMLInputElement;
+  private readonly scienceEl = document.getElementById('hud-science')!;
   private readonly techBtn = document.getElementById('btn-tech')!;
   private readonly nextUnitBtn = document.getElementById('btn-next-unit')!;
   private readonly endTurnBtn = document.getElementById('btn-end-turn')!;
@@ -307,11 +307,6 @@ export class HudController {
   }
 
   private bindEvents(): void {
-    this.sciSlider.addEventListener('input', () => {
-      const rate = Number(this.sciSlider.value) / 100;
-      this.actions.dispatch({ type: 'SET_SCIENCE_RATE', civId: this.human.id, rate });
-    });
-
     const drawer = document.getElementById('diplomacy')!;
     const toggle = document.getElementById('btn-diplomacy')!;
     const close = () => {
@@ -525,10 +520,9 @@ export class HudController {
     const human = this.human;
     this.turnEl.textContent = String(this.state.turn);
     this.victory.render();
-    this.goldEl.textContent = String(human.gold);
-    const pct = Math.round(human.scienceRate * 100);
-    this.sciPctEl.textContent = `${pct}%`;
-    this.sciSlider.value = String(pct);
+    const income = computeEmpireIncome(this.state, human);
+    this.goldEl.textContent = `${human.gold} (${income.gold >= 0 ? '+' : '−'}${Math.abs(income.gold)}/turn)`;
+    this.scienceEl.textContent = `+${income.science}/turn`;
 
     if (human.activeTechId) {
       const tech = TECHS_BY_ID[human.activeTechId];
@@ -650,7 +644,8 @@ export class HudController {
         yields.food + ' (' + (yields.netFood >= 0 ? '+' : '') + yields.netFood + ')',
       ),
       yieldMedal('production', 'Production', yields.prod),
-      yieldMedal('gold', 'Trade', yields.trade),
+      yieldMedal('gold', 'Net gold', yields.gold),
+      yieldMedal('science', 'Science', yields.science),
       yieldMedal('culture', 'Culture', yields.culture),
       yieldMedal('happiness', 'Happy citizen capacity', yields.happyCap),
       loyalty,

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
-import { calculateRushBuyCost, foodToGrow } from '../src/systems/economy.js';
-import { createInitialGameState } from '../src/systems/mapgen.js';
+import {
+  calculateRushBuyCost,
+  computeCityYields,
+  computeEmpireIncome,
+  foodToGrow,
+} from '../src/systems/economy.js';
+import { createInitialGameState, restoreGameState } from '../src/systems/mapgen.js';
 import { getTileVisibility } from '../src/systems/visibility.js';
 
 describe('Economy, City Founding, Fog of War, and Save/Load', () => {
@@ -73,13 +78,34 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
   });
 });
 
-it('rejects non-finite science allocations without changing the treasury or rate', () => {
+it('collects trade and researches from population and the palace independently', () => {
   const state = createInitialGameState(2026);
-  const result = applyCommand(state, {
-    type: 'SET_SCIENCE_RATE',
-    civId: 'civ_rome',
-    rate: Number.NaN,
-  });
-  expect(result.nextState).toBe(state);
-  expect(result.events[0]?.type).toBe('COMMAND_REJECTED');
+  const civ = state.civs[0]!,
+    city = state.cities.city_rome_1!;
+  city.population = 4;
+  city.buildings = [];
+  const base = computeCityYields(state, city);
+  expect(base.science).toBe(6);
+  city.buildings.push('market');
+  const market = computeCityYields(state, city);
+  expect(market.trade).toBeGreaterThan(base.trade);
+  expect(market.science).toBe(6);
+  city.buildings.push('library');
+  expect(computeCityYields(state, city).science).toBe(12);
+  city.isCapital = false;
+  expect(computeCityYields(state, city).science).toBe(9);
+  const income = computeEmpireIncome(state, civ);
+  civ.activeTechId = 'pottery';
+  const next = applyCommand(state, { type: 'END_TURN', civId: civ.id }).nextState.civs[0]!;
+  expect(next.gold).toBe(Math.max(0, civ.gold + income.gold));
+  expect(next.techProgress).toBe(civ.techProgress + income.science);
+});
+
+it('loads legacy allocations without changing the save or applying the retired rate', () => {
+  const fresh = createInitialGameState(2026);
+  const old = structuredClone(fresh);
+  Object.assign(old.civs[0]!, { scienceRate: 0 });
+  const loaded = restoreGameState(old);
+  expect(loaded).toEqual(fresh);
+  expect(old.civs[0]).toHaveProperty('scienceRate', 0);
 });

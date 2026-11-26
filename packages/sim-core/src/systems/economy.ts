@@ -30,9 +30,8 @@ export interface CityYields {
   prod: number;
   trade: number;
   culture: number;
-  scienceBonusPct: number;
-  coastScience: number;
-  coastalGold?: number;
+  science: number;
+  gold: number;
 }
 
 export function foodToGrow(pop: number): number {
@@ -176,14 +175,22 @@ export function computeCityYields(state: GameState, city: City): CityYields {
 
   return {
     happyCap,
-    coastScience,
-    coastalGold,
+    science: Math.floor(
+      (city.population +
+        (city.isCapital ? 2 : 0) +
+        coastScience +
+        buildingBonus(city.buildings, 'science')) *
+        (1 + scienceBonusPct),
+    ),
+    gold:
+      trade +
+      coastalGold -
+      city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
     prod,
     trade,
     culture,
-    scienceBonusPct,
   };
 }
 
@@ -327,19 +334,20 @@ export function researchCost(civ: Civilization, tech: TechDef, state: GameState)
   return Math.ceil((tech.cost * (1 - discount) * (10 - Math.min(3, rivals.length))) / 10);
 }
 
-export function tradeIncome(cityYields: Iterable<CityYields>, rate: number) {
-  let trade = 0;
-  let bonus = 0,
-    coastalGold = 0;
-  for (const city of cityYields) {
-    trade += city.trade;
-    coastalGold += city.coastalGold ?? 0;
-    bonus += city.coastScience + Math.floor(city.trade * rate * city.scienceBonusPct);
+export function computeEmpireIncome(
+  state: GameState,
+  civ: Civilization,
+  yields: Iterable<CityYields> = Object.values(state.cities)
+    .filter((city) => city.ownerCivId === civ.id)
+    .map((city) => computeCityYields(state, city)),
+) {
+  let gold = Math.floor(civ.gold * (CIVS_BY_ID[civ.templateId]?.effects.interest ?? 0));
+  let science = 0;
+  for (const city of yields) {
+    gold += city.gold;
+    science += city.science;
   }
-  return {
-    scienceGain: Math.round(trade * rate) + bonus,
-    goldIncome: Math.round(trade * (1 - rate)) + coastalGold,
-  };
+  return { gold, science };
 }
 
 export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
@@ -351,34 +359,15 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     .filter((c) => c.ownerCivId === civId)
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  let maintenance = 0;
-
-  // 1. City Yields
-  const cityYieldMap = new Map<string, CityYields>();
-  for (const city of civCities) {
-    const yields = computeCityYields(state, city);
-    cityYieldMap.set(city.id, yields);
-    for (const bId of city.buildings) {
-      maintenance += BUILDINGS_BY_ID[bId]?.maintenance ?? 0;
-    }
-  }
-
-  // 2. Global Trade Split
-  const { scienceGain, goldIncome } = tradeIncome(cityYieldMap.values(), civ.scienceRate);
-
-  // 3. Treasury & Upkeep
-  civ.gold += Math.floor(civ.gold * (CIVS_BY_ID[civ.templateId]?.effects.interest ?? 0));
-  civ.gold += goldIncome - maintenance;
-  if (civ.gold < 0) {
-    civ.gold = 0;
-    civ.scienceRate = Math.max(0, Math.round((civ.scienceRate - 0.1) * 10) / 10);
-  }
+  const cityYieldMap = new Map(civCities.map((city) => [city.id, computeCityYields(state, city)]));
+  const income = computeEmpireIncome(state, civ, cityYieldMap.values());
+  civ.gold = Math.max(0, civ.gold + income.gold);
 
   // 4. Tech Progress
   if (civ.activeTechId) {
     const tech = TECHS_BY_ID[civ.activeTechId];
     if (tech) {
-      civ.techProgress += scienceGain;
+      civ.techProgress += income.science;
       const cost = researchCost(civ, tech, state);
       if (civ.techProgress >= cost) {
         const overflow = civ.techProgress - cost;
