@@ -117,7 +117,7 @@ export class IsoMapView {
 
   private readonly tileSprites = new Map<string, Sprite>();
   private readonly fogGraphics = new Map<string, Graphics>();
-  private readonly featurePins = new Map<string, Graphics>();
+  private readonly landmarkSprites = new Map<string, Sprite>();
   private readonly cityShadows = new Map<string, Graphics>();
   private readonly citySprites = new Map<string, Sprite>();
   private readonly cityBanners = new Map<string, Container>();
@@ -151,6 +151,8 @@ export class IsoMapView {
     state: GameState,
     terrainSheet: Spritesheet,
     citySheet: Spritesheet,
+    private readonly landmarkSheet: Spritesheet,
+    private readonly resourceIcons: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
   ) {
@@ -236,38 +238,50 @@ export class IsoMapView {
     });
     container.appendChild(app.canvas);
 
-    const [terrainSheet, citySheet, warrior, archer, settler, horseman, galley] = await Promise.all(
-      [
-        Assets.load<Spritesheet>('/assets/terrain/atlas.json'),
-        Assets.load<Spritesheet>('/assets/cities/ancient_city/atlas.json'),
-        Assets.load<Spritesheet>({
-          src: '/assets/units/warrior/atlas.json',
-          data: { cachePrefix: 'warrior/' },
-        }),
-        Assets.load<Spritesheet>({
-          src: '/assets/units/archer/atlas.json',
-          data: { cachePrefix: 'archer/' },
-        }),
-        Assets.load<Spritesheet>({
-          src: '/assets/units/settler/atlas.json',
-          data: { cachePrefix: 'settler/' },
-        }),
-        Assets.load<Spritesheet>({
-          src: '/assets/units/horseman/atlas.json',
-          data: { cachePrefix: 'horseman/' },
-        }),
-        Assets.load<Spritesheet>({
-          src: '/assets/units/galley/atlas.json',
-          data: { cachePrefix: 'galley/' },
-        }),
-      ],
-    );
+    const [
+      terrainSheet,
+      citySheet,
+      landmarkSheet,
+      resourceIcons,
+      warrior,
+      archer,
+      settler,
+      horseman,
+      galley,
+    ] = await Promise.all([
+      Assets.load<Spritesheet>('/assets/terrain/atlas.json'),
+      Assets.load<Spritesheet>('/assets/cities/ancient_city/atlas.json'),
+      Assets.load<Spritesheet>('/assets/landmarks/atlas.json'),
+      Assets.load<Spritesheet>('/assets/ui/icons/atlas.json'),
+      Assets.load<Spritesheet>({
+        src: '/assets/units/warrior/atlas.json',
+        data: { cachePrefix: 'warrior/' },
+      }),
+      Assets.load<Spritesheet>({
+        src: '/assets/units/archer/atlas.json',
+        data: { cachePrefix: 'archer/' },
+      }),
+      Assets.load<Spritesheet>({
+        src: '/assets/units/settler/atlas.json',
+        data: { cachePrefix: 'settler/' },
+      }),
+      Assets.load<Spritesheet>({
+        src: '/assets/units/horseman/atlas.json',
+        data: { cachePrefix: 'horseman/' },
+      }),
+      Assets.load<Spritesheet>({
+        src: '/assets/units/galley/atlas.json',
+        data: { cachePrefix: 'galley/' },
+      }),
+    ]);
 
     return new IsoMapView(
       app,
       state,
       terrainSheet,
       citySheet,
+      landmarkSheet,
+      resourceIcons,
       {
         warrior,
         archer,
@@ -648,6 +662,13 @@ export class IsoMapView {
       canvas.style.cursor = 'grab';
     });
     window.addEventListener('keydown', (e) => {
+      if (
+        e.defaultPrevented ||
+        document.querySelector('dialog[open]') ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest('input, select, textarea, [contenteditable]'))
+      )
+        return;
       if (e.key === 'Escape') {
         endPreview();
         this.setMoveMode(false);
@@ -951,37 +972,6 @@ export class IsoMapView {
     }
   }
 
-  private drawWaxSealPin(
-    pin: Graphics,
-    kind: 'camp' | 'ruins' | 'resource',
-    sx: number,
-    sy: number,
-  ): void {
-    pin.clear();
-    const fill = kind === 'camp' ? 0x9e2a2b : kind === 'ruins' ? 0x6b4c35 : 0x2f6b4f;
-    pin.circle(0, 0, 11).fill({ color: fill, alpha: 0.94 }).stroke({ color: 0xd9b46c, width: 2 });
-    if (kind === 'camp') {
-      pin
-        .moveTo(-5, 4)
-        .lineTo(0, -5)
-        .lineTo(5, 4)
-        .closePath()
-        .stroke({ color: 0xf7e8c8, width: 1.8 });
-    } else if (kind === 'ruins') {
-      pin.rect(-5, -2, 10, 6).stroke({ color: 0xf7e8c8, width: 1.5 });
-      pin.moveTo(-6, -2).lineTo(0, -6).lineTo(6, -2).closePath().fill({ color: 0xf7e8c8 });
-    } else {
-      pin
-        .moveTo(0, -5)
-        .lineTo(5, 0)
-        .lineTo(0, 5)
-        .lineTo(-5, 0)
-        .closePath()
-        .fill({ color: 0xf7e8c8 });
-    }
-    pin.position.set(sx, sy + TILE_H * 0.72);
-  }
-
   private renderVisibleWindow(): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
@@ -1160,18 +1150,42 @@ export class IsoMapView {
             .stroke({ color, width: 2, alpha: 0.85 });
         }
 
-        if (tile.hasRuins || tile.hasBarbarianCamp || this.revealedResource(tile)) {
-          activePinKeys.add(key);
-          let pin = this.featurePins.get(key);
-          if (!pin) {
-            pin = new Graphics();
-            this.featurePins.set(key, pin);
-            this.world.addChild(pin);
-          }
-          const kind = tile.hasBarbarianCamp ? 'camp' : tile.hasRuins ? 'ruins' : 'resource';
-          this.drawWaxSealPin(pin, kind, sx, sy);
-          pin.zIndex = (gx + gy) * 10 + 2;
+        const resource = this.revealedResource(tile);
+        const landmarks: Texture[] = [];
+        if (tile.hasRuins) landmarks.push(this.landmarkSheet.textures['ancient_ruins.png']!);
+        if (tile.hasBarbarianCamp)
+          landmarks.push(this.landmarkSheet.textures['barbarian_camp.png']!);
+        if (resource) {
+          const frame = resource.id === 'iron' ? 'iron_mine' : resource.id;
+          const fallback =
+            resource.category === 'luxury'
+              ? 'happiness'
+              : resource.category === 'strategic'
+                ? 'production'
+                : 'food';
+          landmarks.push(
+            this.landmarkSheet.textures[frame + '.png'] ??
+              this.resourceIcons.textures[fallback + '.png']!,
+          );
         }
+        landmarks.forEach((texture, index) => {
+          const spriteKey = key + '/' + index;
+          activePinKeys.add(spriteKey);
+          let sprite = this.landmarkSprites.get(spriteKey);
+          if (!sprite) {
+            sprite = new Sprite(texture);
+            this.landmarkSprites.set(spriteKey, sprite);
+            this.world.addChild(sprite);
+          }
+          sprite.texture = texture;
+          const scene = texture.source === this.landmarkSheet.textureSource;
+          const size = scene ? (landmarks.length > 1 ? 48 : 68) : 25;
+          sprite.width = sprite.height = size;
+          sprite.anchor.set(0.5, scene ? 0.84 : 0.5);
+          sprite.position.set(sx + (index - (landmarks.length - 1) / 2) * 32, sy + TILE_H * 0.64);
+          sprite.tint = vis === 'EXPLORED' ? 0xb8a68e : 0xffffff;
+          sprite.zIndex = (gx + gy) * 10 + 2;
+        });
 
         const city = citiesByCoord.get(coordKey);
         if (city) {
@@ -1358,7 +1372,7 @@ export class IsoMapView {
 
     cleanup(this.tileSprites, activeTileKeys);
     cleanup(this.fogGraphics, activeFogKeys);
-    cleanup(this.featurePins, activePinKeys);
+    cleanup(this.landmarkSprites, activePinKeys);
     cleanup(this.cityShadows, activeCityKeys);
     cleanup(this.citySprites, activeCityKeys);
     cleanup(this.cityBanners, activeCityKeys);

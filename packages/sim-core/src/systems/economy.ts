@@ -22,6 +22,7 @@ import type { City, Civilization, GameState, Tile } from '../state/types.js';
 import { recomputeVisibility } from './visibility.js';
 
 export interface CityYields {
+  happyCap: number;
   food: number;
   netFood: number;
   prod: number;
@@ -139,7 +140,7 @@ export function computeCityYields(state: GameState, city: City): CityYields {
   const netFood = food - city.population * 2;
   const scienceBonusPct = city.buildings.includes('library') ? 0.5 : 0;
 
-  return { coastScience, food, netFood, prod, trade, culture, scienceBonusPct };
+  return { happyCap, coastScience, food, netFood, prod, trade, culture, scienceBonusPct };
 }
 
 function candidateCoast(state: GameState, city: City): boolean {
@@ -185,7 +186,9 @@ export function getAvailableTechs(state: GameState, civId: string): TechDef[] {
   const civ = state.civs.find((c) => c.id === civId);
   if (!civ) return [];
   const unlocked = new Set(civ.unlockedTechs);
-  return TECH_LIST.filter((t) => !unlocked.has(t.id) && t.prerequisites.every((p) => unlocked.has(p)));
+  return TECH_LIST.filter(
+    (t) => !unlocked.has(t.id) && t.prerequisites.every((p) => unlocked.has(p)),
+  );
 }
 
 export function completeCityProduction(
@@ -197,7 +200,10 @@ export function completeCityProduction(
   if (!activeItem) return null;
 
   const itemCost = getProductionItemCost(activeItem.kind, activeItem.id);
-  const overflow = Math.min(Math.floor(itemCost * 0.5), Math.max(0, city.productionProgress - itemCost));
+  const overflow = Math.min(
+    Math.floor(itemCost * 0.5),
+    Math.max(0, city.productionProgress - itemCost),
+  );
   city.productionQueue.shift();
   city.productionProgress = overflow;
 
@@ -240,6 +246,25 @@ export function completeCityProduction(
   };
 }
 
+export function researchCost(civ: Civilization, tech: TechDef): number {
+  const discount =
+    tech.id === 'navigation' ? (CIVS_BY_ID[civ.templateId]?.effects.navigationDiscount ?? 0) : 0;
+  return tech.cost * (1 - discount);
+}
+
+export function tradeIncome(cityYields: Iterable<CityYields>, rate: number) {
+  let trade = 0;
+  let bonus = 0;
+  for (const city of cityYields) {
+    trade += city.trade;
+    bonus += city.coastScience + Math.floor(city.trade * rate * city.scienceBonusPct);
+  }
+  return {
+    scienceGain: Math.round(trade * rate) + bonus,
+    goldIncome: Math.round(trade * (1 - rate)),
+  };
+}
+
 export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   const events: SimEvent[] = [];
   const civ = state.civs.find((c) => c.id === civId);
@@ -249,8 +274,6 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     .filter((c) => c.ownerCivId === civId)
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  let totalTrade = 0;
-  let totalScienceBonus = 0;
   let maintenance = 0;
 
   // 1. City Yields
@@ -258,17 +281,13 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   for (const city of civCities) {
     const yields = computeCityYields(state, city);
     cityYieldMap.set(city.id, yields);
-    totalTrade += yields.trade;
-    totalScienceBonus +=
-      yields.coastScience + Math.floor(yields.trade * civ.scienceRate * yields.scienceBonusPct);
     for (const bId of city.buildings) {
       maintenance += BUILDINGS_BY_ID[bId]?.maintenance ?? 0;
     }
   }
 
   // 2. Global Trade Split
-  const scienceGain = Math.round(totalTrade * civ.scienceRate) + totalScienceBonus;
-  const goldIncome = Math.round(totalTrade * (1 - civ.scienceRate));
+  const { scienceGain, goldIncome } = tradeIncome(cityYieldMap.values(), civ.scienceRate);
 
   // 3. Treasury & Upkeep
   civ.gold += Math.floor(civ.gold * (CIVS_BY_ID[civ.templateId]?.effects.interest ?? 0));
@@ -283,11 +302,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     const tech = TECHS_BY_ID[civ.activeTechId];
     if (tech) {
       civ.techProgress += scienceGain;
-      const cost =
-        tech.cost *
-        (tech.id === 'navigation'
-          ? 1 - (CIVS_BY_ID[civ.templateId]?.effects.navigationDiscount ?? 0)
-          : 1);
+      const cost = researchCost(civ, tech);
       if (civ.techProgress >= cost) {
         const overflow = civ.techProgress - cost;
         if (!civ.unlockedTechs.includes(tech.id)) {

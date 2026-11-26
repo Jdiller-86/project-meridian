@@ -17,26 +17,28 @@
       <!-- Top Strategy Bar -->
       <header class="hud-topbar">
         <div class="topbar-group">
+          <strong class="wordmark">Meridian</strong>
           <span class="hud-badge">Turn <strong id="hud-turn">1</strong></span>
-          <span class="topbar-stat">Gold: <strong id="hud-gold">25</strong></span>
+          <span class="topbar-stat" title="Gold"><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="Gold" /> <strong id="hud-gold">25</strong></span>
           <label class="topbar-slider">
-            Sci <strong id="hud-sci-pct">70%</strong>
+            <img class="medal" src="/assets/ui/icons/frames/science.png" alt="Science allocation" /> <strong id="hud-sci-pct">70%</strong>
             <input id="hud-sci-slider" type="range" min="0" max="100" step="10" value="70" />
           </label>
           <button id="btn-tech" class="hud-btn">Tech: Pottery (0/25)</button>
         </div>
         <div class="topbar-group">
-          <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false">Diplomacy</button>
+          <button id="btn-codex" class="hud-btn" title="Meridian Codex (F1 or ?)"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
+          <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
           <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
           <button id="btn-save" class="hud-btn">Save</button>
           <button id="btn-load" class="hud-btn">Load</button>
           <button id="btn-new" class="hud-btn">New</button>
-          <button id="btn-end-turn" class="hud-btn hud-btn-primary">End Turn</button>
+
         </div>
       </header>
 
       <aside id="diplomacy" class="hud-card hidden" aria-labelledby="dip-title">
-        <div class="modal-header"><h2 id="dip-title">Diplomacy</h2><button id="dip-close" class="hud-btn">Close</button></div>
+        <div class="modal-header"><h2 id="dip-title"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</h2><button id="dip-close" class="hud-btn">Close</button></div>
         <div id="dip-content"></div>
       </aside>
       <span id="victory-status" role="status"></span>
@@ -63,7 +65,7 @@
         </div>
 
         <div class="hud-card hud-combat hidden" id="combat-preview">
-          <div class="combat-title">Combat Odds: <strong id="combat-win">50%</strong></div>
+          <div class="combat-title"><img class="medal" src="/assets/ui/actions/frames/attack.png" alt="" />Combat odds <strong id="combat-win">50%</strong></div>
           <div class="hud-row">
             <span id="combat-atk-name">Warrior</span>
             <span id="combat-atk-str">1.0</span>
@@ -93,13 +95,13 @@
           </div>
           <div class="unit-actions">
             <label class="stack-toggle">
-              <input type="checkbox" id="chk-move-stack" /> Move Stack
+              <input type="checkbox" id="chk-move-stack" /> <img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Move stack
             </label>
             <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
             <button id="btn-open-city" class="hud-btn hidden">Open City</button>
-            <button id="btn-form-army" class="hud-btn hud-btn-gold hidden">Form Army (3x)</button>
-            <button id="btn-found-city" class="hud-btn hud-btn-primary hidden">Found City</button>
-            <button id="btn-fortify" class="hud-btn">Fortify</button>
+            <button id="btn-form-army" class="hud-btn hud-btn-gold hidden"><img class="medal" src="/assets/ui/actions/frames/form_army.png" alt="" />Form Army (3x)</button>
+            <button id="btn-found-city" class="hud-btn hud-btn-primary hidden"><img class="medal" src="/assets/ui/actions/frames/found_city.png" alt="" />Found City</button>
+            <button id="btn-fortify" class="hud-btn"><img class="medal" src="/assets/ui/actions/frames/fortify.png" alt="" />Fortify</button>
           </div>
         </div>
 
@@ -109,19 +111,30 @@
           <span>Pinch or Ctrl + scroll to zoom</span>
           <strong id="hud-zoom">1.00x</strong>
         </div>
+        <button id="btn-end-turn" class="end-turn"><img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" /><span>End Turn</span></button>
       </footer>
     </div>
 
-    <!-- Tech Picker Modal -->
-    <div id="tech-modal" class="modal-backdrop hidden">
-      <div class="modal-card">
-        <div class="modal-header">
-          <h2>Research Technologies</h2>
-          <button id="btn-close-tech" class="hud-btn">Close</button>
-        </div>
-        <div id="tech-list" class="modal-list"></div>
+    <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
+      <div class="folio-body">
+        <header class="modal-header"><h2 id="tree-title">Technology Tree</h2><button class="hud-btn" data-close>Close</button></header>
+        <nav class="era-nav" aria-label="Jump to era"></nav>
+        <div class="tree-scroll" tabindex="0" aria-label="Technology tree by prerequisite depth"><div class="tree-board"></div></div>
       </div>
-    </div>
+    </dialog>
+    <dialog id="codex-modal" class="folio" aria-labelledby="codex-title">
+      <div class="folio-body">
+        <header class="modal-header"><h2 id="codex-title">Meridian Codex</h2><button class="hud-btn" data-close>Close</button></header>
+        <div class="codex-layout">
+          <aside class="codex-sidebar">
+            <input type="search" placeholder="Search all entries" aria-label="Search all Codex entries" />
+            <nav class="codex-tabs" aria-label="Codex categories"></nav>
+            <nav class="codex-index" aria-label="Codex entries"></nav>
+          </aside>
+          <article tabindex="-1" aria-label="Selected entry"></article>
+        </div>
+      </div>
+    </dialog>
 
     <!-- City Modal -->
     <div id="city-modal" class="modal-backdrop hidden">
@@ -134,9 +147,9 @@
         <div class="city-focus-row">
           <span>Focus:</span>
           <button class="hud-btn focus-btn" data-focus="balanced">Balanced</button>
-          <button class="hud-btn focus-btn" data-focus="food">Food</button>
-          <button class="hud-btn focus-btn" data-focus="production">Prod</button>
-          <button class="hud-btn focus-btn" data-focus="trade">Trade</button>
+          <button class="hud-btn focus-btn" data-focus="food"><img class="medal" src="/assets/ui/icons/frames/food.png" alt="" />Food</button>
+          <button class="hud-btn focus-btn" data-focus="production"><img class="medal" src="/assets/ui/icons/frames/production.png" alt="" />Prod</button>
+          <button class="hud-btn focus-btn" data-focus="trade"><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="" />Trade</button>
         </div>
         <div class="city-prod-active">
           <span id="city-active-prod">Producing: Warrior (0/15)</span>

@@ -1,0 +1,199 @@
+import { TECH_LIST, TECHS_BY_ID } from '@meridian/content';
+import {
+  computeCityYields,
+  getAvailableTechs,
+  researchCost,
+  tradeIncome,
+  type GameState,
+} from '@meridian/sim-core';
+import { art, entries, eras, unlocks } from './codexEntries.js';
+
+const width = 204,
+  height = 112,
+  gapX = 52,
+  gapY = 16,
+  top = 82,
+  margin = 12;
+const depth = new Map<string, number>();
+function column(id: string): number {
+  const cached = depth.get(id);
+  if (cached !== undefined) return cached;
+  const value = Math.max(-1, ...TECHS_BY_ID[id]!.prerequisites.map(column)) + 1;
+  depth.set(id, value);
+  return value;
+}
+
+export class TechTreeModal {
+  private readonly dialog = document.querySelector<HTMLDialogElement>('#tech-modal')!;
+  private readonly board = this.dialog.querySelector<HTMLElement>('.tree-board')!;
+  private readonly scroll = this.dialog.querySelector<HTMLElement>('.tree-scroll')!;
+  private readonly nav = this.dialog.querySelector<HTMLElement>('.era-nav')!;
+  constructor(
+    private readonly select: (civId: string, techId: string) => void,
+    private readonly openEntry: (key: string) => void,
+  ) {
+    this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
+      this.dialog.close();
+    this.dialog.addEventListener('click', (e) => {
+      if (e.target === this.dialog) this.dialog.close();
+    });
+  }
+  open(state: GameState) {
+    this.dialog.showModal();
+    this.render(state);
+  }
+  render(state: GameState) {
+    if (!this.dialog.open) return;
+    const civ = state.civs.find((c) => c.isHuman)!;
+    const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
+    const yields = Object.values(state.cities)
+      .filter((c) => c.ownerCivId === civ.id)
+      .map((c) => computeCityYields(state, c));
+    const { scienceGain } = tradeIncome(yields, civ.scienceRate);
+    const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-tech]')
+      ?.dataset.tech;
+    const left = this.scroll.scrollLeft;
+    this.board.replaceChildren();
+    this.nav.replaceChildren();
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    this.board.append(svg);
+    const positions = new Map<string, { x: number; y: number }>();
+    const columns = new Map<number, string[]>();
+    for (const tech of TECH_LIST) {
+      const d = column(tech.id);
+      if (!columns.has(d)) columns.set(d, []);
+      columns.get(d)!.push(tech.id);
+    }
+    const rows = Math.max(...[...columns.values()].map((ids) => ids.length));
+    const sizeX = (Math.max(...columns.keys()) + 1) * (width + gapX) - gapX + 2 * margin;
+    const sizeY = top + rows * (height + gapY) - gapY + margin;
+    this.board.style.width = sizeX + 'px';
+    this.board.style.height = sizeY + 'px';
+    svg.setAttribute('width', String(sizeX));
+    svg.setAttribute('height', String(sizeY));
+    for (const [d, ids] of [...columns].sort(([a], [b]) => a - b)) {
+      const parentY = (id: string) => {
+        const parents = TECHS_BY_ID[id]!.prerequisites;
+        return parents.reduce((v, k) => v + positions.get(k)!.y, 0) / Math.max(1, parents.length);
+      };
+      ids.sort((a, b) => parentY(a) - parentY(b));
+      ids.forEach((id, i) =>
+        positions.set(id, {
+          x: margin + d * (width + gapX),
+          y: top + (i + (rows - ids.length) / 2) * (height + gapY),
+        }),
+      );
+    }
+    for (const [i, name] of eras.entries()) {
+      const techs = TECH_LIST.filter((t) => t.era === i + 1);
+      if (!techs.length) continue;
+      const xs = techs.map((t) => positions.get(t.id)!.x),
+        start = Math.min(...xs);
+      const header = document.createElement('h3');
+      header.className = 'era-heading';
+      const image = document.createElement('img');
+      image.src = art('eras', 'era_' + name.toLowerCase());
+      image.alt = '';
+      header.append(image, name + ' Era');
+      header.style.left = start + 'px';
+      header.style.width = Math.max(...xs) - start + width + 'px';
+      this.board.append(header);
+      const jump = document.createElement('button');
+      jump.textContent = name;
+      jump.onclick = () => this.scroll.scrollTo({ left: start - margin });
+      this.nav.append(jump);
+    }
+    let rail = 0;
+    for (const tech of TECH_LIST) {
+      const { x, y } = positions.get(tech.id)!;
+      const known = civ.unlockedTechs.includes(tech.id),
+        active = civ.activeTechId === tech.id;
+      const status = known
+        ? 'Researched'
+        : active
+          ? 'Active'
+          : available.has(tech.id)
+            ? 'Available'
+            : 'Locked';
+      for (const [index, pre] of tech.prerequisites.entries()) {
+        const parent = positions.get(pre)!,
+          x1 = parent.x + width,
+          y1 = parent.y + height / 2;
+        const y2 = y + height / 2 + index * 5;
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        const lane = x - 14 - index * 7;
+        const elbow =
+          column(tech.id) - column(pre) > 1
+            ? `H${x1 + 14} V${58 + 3 * (rail++ % 6)} H${lane}`
+            : `H${lane}`;
+        path.setAttribute('d', `M${x1} ${y1} ${elbow} V${y2} H${x}`);
+        path.setAttribute('class', civ.unlockedTechs.includes(pre) ? 'completed' : '');
+        svg.append(path);
+      }
+      const card = document.createElement('div');
+      card.className = 'tech-card ' + status.toLowerCase();
+      card.dataset.tech = tech.id;
+      Object.assign(card.style, {
+        left: x + 'px',
+        top: y + 'px',
+        width: width + 'px',
+        height: height + 'px',
+      });
+      const choose = document.createElement('button');
+      choose.className = 'tech-choice';
+      choose.setAttribute('aria-label', tech.name + ' — ' + status);
+      choose.setAttribute('aria-disabled', String(status !== 'Available'));
+      choose.onclick = () => {
+        if (status === 'Available') this.select(civ.id, tech.id);
+      };
+      const img = document.createElement('img');
+      img.src = art('techs', tech.id);
+      img.alt = '';
+      const copy = document.createElement('span'),
+        label = document.createElement('small'),
+        name = document.createElement('strong'),
+        cost = document.createElement('span');
+      const science = researchCost(civ, tech),
+        turns = Math.max(1, Math.ceil((science - civ.techProgress) / scienceGain));
+      label.textContent = (known ? '✓ ' : '') + status;
+      name.textContent = tech.name;
+      cost.textContent =
+        (active ? civ.techProgress + '/' : '') +
+        science +
+        ' science' +
+        (known
+          ? ''
+          : scienceGain
+            ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns')
+            : ' · No income');
+      copy.append(label, name, cost);
+      choose.append(img, copy);
+      card.append(choose);
+      if (active) {
+        const progress = document.createElement('progress');
+        progress.max = science;
+        progress.value = civ.techProgress;
+        progress.setAttribute('aria-label', 'Research progress');
+        card.append(progress);
+      }
+      const links = document.createElement('div');
+      links.className = 'tech-unlocks';
+      for (const key of unlocks.get(tech.id)!) {
+        const b = document.createElement('button');
+        b.textContent = entries.get(key)!.name;
+        b.title = 'Open in Meridian Codex';
+        b.dataset.entry = key;
+        b.onclick = () => this.openEntry(key);
+        links.append(b);
+      }
+      card.append(links);
+      this.board.append(card);
+    }
+    this.scroll.scrollLeft = left;
+    if (focused)
+      this.board
+        .querySelector<HTMLButtonElement>(`[data-tech="${focused}"] .tech-choice`)
+        ?.focus({ preventScroll: true });
+  }
+}

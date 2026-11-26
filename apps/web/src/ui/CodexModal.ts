@@ -1,0 +1,136 @@
+import { art, categories, entries, type Category } from './codexEntries.js';
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  return node;
+}
+
+export class CodexModal {
+  private readonly dialog = document.querySelector<HTMLDialogElement>('#codex-modal')!;
+  private readonly search = this.dialog.querySelector('input')!;
+  private readonly tabs = this.dialog.querySelector<HTMLElement>('.codex-tabs')!;
+  private readonly list = this.dialog.querySelector<HTMLElement>('.codex-index')!;
+  private readonly article = this.dialog.querySelector<HTMLElement>('article')!;
+  private category: Category = 'units';
+  private key = 'units/warrior';
+
+  constructor() {
+    for (const [id, name] of Object.entries(categories)) {
+      const button = element('button');
+      const icon = element('img');
+      icon.src = art('codex', 'cat_' + id);
+      icon.alt = '';
+      button.append(
+        icon,
+        element(
+          'span',
+          id === 'techs' ? 'Techs' : id === 'terrain' ? 'Terrain' : id === 'civs' ? 'Civs' : name,
+        ),
+      );
+      button.setAttribute('aria-label', name);
+      button.title = name;
+      button.dataset.category = id;
+      button.onclick = () => {
+        this.category = id as Category;
+        this.search.value = '';
+        this.refresh();
+      };
+      this.tabs.append(button);
+    }
+    this.search.oninput = () => this.refresh();
+    this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
+      this.dialog.close();
+    this.dialog.addEventListener('click', (e) => {
+      if (e.target === this.dialog) this.dialog.close();
+    });
+    document.querySelector<HTMLButtonElement>('#btn-codex')!.onclick = () => this.open();
+    window.addEventListener('keydown', (e) => {
+      if (
+        e.key !== 'F1' &&
+        (e.key !== '?' ||
+          (e.target instanceof HTMLElement && e.target.closest('input,textarea,[contenteditable]')))
+      )
+        return;
+      e.preventDefault();
+      this.open();
+    });
+  }
+
+  open(key?: string): void {
+    if (key) {
+      this.key = key;
+      this.category = entries.get(key)!.category;
+      this.search.value = '';
+    }
+    if (!this.dialog.open) this.dialog.showModal();
+    this.refresh();
+    if (!key) this.search.focus();
+    else this.article.focus({ preventScroll: true });
+  }
+
+  private refresh(): void {
+    const query = this.search.value.trim().toLowerCase();
+    const items = [...entries.values()]
+      .filter((e) =>
+        query
+          ? (e.name + ' ' + e.kind).toLowerCase().includes(query)
+          : e.category === this.category,
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!items.some((e) => e.key === this.key)) this.key = items[0]?.key ?? '';
+    this.tabs
+      .querySelectorAll('button')
+      .forEach((b) =>
+        b.setAttribute('aria-pressed', String(!query && b.dataset.category === this.category)),
+      );
+    this.list.replaceChildren();
+    for (const entry of items) {
+      const b = element('button', entry.name);
+      b.append(element('small', entry.kind));
+      b.dataset.entry = entry.key;
+      b.setAttribute('aria-current', String(entry.key === this.key));
+      b.onclick = () => {
+        this.key = entry.key;
+        this.list.querySelector('[aria-current="true"]')?.setAttribute('aria-current', 'false');
+        b.setAttribute('aria-current', 'true');
+        this.renderArticle();
+      };
+      this.list.append(b);
+    }
+    if (!items.length) this.list.append(element('p', 'No matching entries.'));
+    this.renderArticle();
+  }
+
+  private renderArticle(): void {
+    this.article.replaceChildren();
+    this.article.scrollTop = 0;
+    const entry = entries.get(this.key);
+    if (!entry) return;
+    const hero = element('header'),
+      portrait = element('img'),
+      title = element('div');
+    portrait.src = entry.image;
+    portrait.alt = '';
+    title.append(element('h3', entry.name), element('p', entry.kind));
+    hero.append(portrait, title);
+    this.article.append(hero);
+    if (entry.description) this.article.append(element('p', entry.description));
+    const dl = element('dl');
+    for (const [label, value] of entry.facts) dl.append(element('dt', label), element('dd', value));
+    if (dl.childElementCount) this.article.append(dl);
+    for (const { label, keys } of entry.links) {
+      if (!keys.length) continue;
+      const section = element('section');
+      section.append(element('h4', label));
+      for (const k of keys) {
+        const b = element('button', entries.get(k)!.name);
+        b.className = 'index-link';
+        b.dataset.entry = k;
+        b.onclick = () => this.open(k);
+        section.append(b);
+      }
+      this.article.append(section);
+    }
+  }
+}

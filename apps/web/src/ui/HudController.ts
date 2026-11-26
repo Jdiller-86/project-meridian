@@ -1,4 +1,13 @@
-import { CIVS_BY_ID, RESOURCE_LIST, BUILDINGS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { CodexModal } from './CodexModal.js';
+import { TechTreeModal } from './TechTreeModal.js';
+import { art, unitPortrait } from './codexEntries.js';
+import {
+  CIVS_BY_ID,
+  RESOURCE_LIST,
+  BUILDINGS_BY_ID,
+  TECHS_BY_ID,
+  UNITS_BY_ID,
+} from '@meridian/content';
 import {
   availableResource,
   relationshipFactors,
@@ -6,7 +15,7 @@ import {
   calculateRushBuyCost,
   computeCityYields,
   getAvailableBuilds,
-  getAvailableTechs,
+  researchCost,
   getProductionItemCost,
   type GameCommand,
   type GameState,
@@ -14,6 +23,21 @@ import {
   type SimEvent,
 } from '@meridian/sim-core';
 import type { HoverInfo } from '../renderer/IsoMapView.js';
+
+function medal(set: string, id: string, label = ''): HTMLImageElement {
+  const image = document.createElement('img');
+  image.className = 'medal';
+  image.alt = label;
+  image.src = art(set, id);
+  return image;
+}
+function yieldMedal(id: string, label: string, value: string | number) {
+  const stat = document.createElement('span');
+  stat.className = 'yield-stat';
+  stat.title = label;
+  stat.append(medal('icons', id, label + ' '), String(value));
+  return stat;
+}
 
 export interface HudActions {
   dispatch: (cmd: GameCommand) => void;
@@ -64,8 +88,11 @@ export class HudController {
   private readonly moveBtn = document.getElementById('btn-move')!;
   private readonly fortifyBtn = document.getElementById('btn-fortify')!;
 
-  private readonly techModal = document.getElementById('tech-modal')!;
-  private readonly techListEl = document.getElementById('tech-list')!;
+  private readonly codex = new CodexModal();
+  private readonly techTree = new TechTreeModal(
+    (civId, techId) => this.actions.dispatch({ type: 'SELECT_TECH', civId, techId }),
+    (key) => this.codex.open(key),
+  );
   private readonly cityModal = document.getElementById('city-modal')!;
   private readonly cityTitleEl = document.getElementById('city-modal-title')!;
   private readonly cityYieldsEl = document.getElementById('city-yields')!;
@@ -77,6 +104,7 @@ export class HudController {
   constructor(initialState: GameState, actions: HudActions) {
     this.state = initialState;
     this.actions = actions;
+    this.updateMoveMode(false);
     this.bindEvents();
     this.render();
   }
@@ -103,13 +131,22 @@ export class HudController {
       this.coordEl.textContent = '(—, —)';
       this.terrainEl.textContent = 'Out of bounds';
       this.yieldsEl.textContent = '—';
+      delete this.yieldsEl.dataset.values;
       this.featureRowEl.classList.add('hidden');
       this.combatPanel.classList.add('hidden');
       return;
     }
     this.coordEl.textContent = `(${info.x}, ${info.y})`;
     this.terrainEl.textContent = info.terrainName;
-    this.yieldsEl.textContent = `${info.food}F / ${info.prod}P / ${info.trade}T`;
+    const signature = [info.food, info.prod, info.trade].join('/');
+    if (this.yieldsEl.dataset.values !== signature) {
+      this.yieldsEl.replaceChildren(
+        yieldMedal('food', 'Food', info.food),
+        yieldMedal('production', 'Production', info.prod),
+        yieldMedal('gold', 'Trade', info.trade),
+      );
+      this.yieldsEl.dataset.values = signature;
+    }
     if (info.featureText) {
       this.featureEl.textContent = info.featureText;
       this.featureRowEl.classList.remove('hidden');
@@ -131,7 +168,10 @@ export class HudController {
 
   updateMoveMode(active: boolean): void {
     this.moveBtn.setAttribute('aria-pressed', String(active));
-    this.moveBtn.textContent = active ? 'Choose destination…' : 'Move';
+    this.moveBtn.replaceChildren(
+      medal('actions', 'attack'),
+      active ? 'Choose destination…' : 'Move / attack',
+    );
   }
 
   updateZoom(zoom: number): void {
@@ -159,7 +199,11 @@ export class HudController {
         this.showToast(`Ancient Ruins: ${ev.reward}`);
       } else if (ev.type === 'COMBAT_RESOLVED') {
         this.showToast(
-          ev.attackerWon ? 'Victory in combat!' : ev.withdrew ? 'Cavalry withdrew!' : 'Unit defeated!',
+          ev.attackerWon
+            ? 'Victory in combat!'
+            : ev.withdrew
+              ? 'Cavalry withdrew!'
+              : 'Unit defeated!',
         );
       } else if (ev.type === 'COMMAND_REJECTED') {
         this.showToast(ev.reason);
@@ -206,21 +250,12 @@ export class HudController {
       this.actions.onSelectUnit(next.id, next.pos);
     });
 
-    this.techBtn.addEventListener('click', () => {
-      this.techModal.classList.remove('hidden');
-      this.renderTechModal();
-    });
-    document.getElementById('btn-close-tech')!.addEventListener('click', () => {
-      this.techModal.classList.add('hidden');
-    });
+    this.techBtn.addEventListener('click', () => this.techTree.open(this.state));
     document.getElementById('btn-close-city')!.addEventListener('click', () => {
       this.openCityId = null;
       this.cityModal.classList.add('hidden');
     });
 
-    this.techModal.addEventListener('click', (e) => {
-      if (e.target === this.techModal) this.techModal.classList.add('hidden');
-    });
     this.cityModal.addEventListener('click', (e) => {
       if (e.target === this.cityModal) {
         this.openCityId = null;
@@ -228,8 +263,7 @@ export class HudController {
       }
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        this.techModal.classList.add('hidden');
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
         this.openCityId = null;
         this.cityModal.classList.add('hidden');
       }
@@ -320,7 +354,10 @@ export class HudController {
     }
     const action = document.createElement('button');
     action.className = 'hud-btn';
-    action.textContent = war ? 'Propose Peace' : 'Declare War';
+    action.append(
+      war ? medal('icons', 'diplomacy') : medal('actions', 'attack'),
+      war ? 'Propose Peace' : 'Declare War',
+    );
     const parties = { civId: human.id, targetCivId: rival.id };
     action.onclick = () =>
       this.actions.dispatch({ ...parties, type: war ? 'OFFER_PEACE' : 'DECLARE_WAR' });
@@ -349,7 +386,9 @@ export class HudController {
         const seller = buy ? rival : human,
           buyer = buy ? human : rival;
         if (availableResource(this.state, seller.id, res.id, false) < 1 || buyer.gold < 1) continue;
-        offers.add(new Option((buy ? 'Buy ' : 'Sell ') + res.name, (buy ? 'buy/' : 'sell/') + res.id));
+        offers.add(
+          new Option((buy ? 'Buy ' : 'Sell ') + res.name, (buy ? 'buy/' : 'sell/') + res.id),
+        );
       }
     if (!offers.length) return;
     const trade = document.createElement('form');
@@ -360,7 +399,7 @@ export class HudController {
     gold.required = true;
     gold.setAttribute('aria-label', 'Gold price');
     const price = document.createElement('label');
-    price.append('Gold ', gold);
+    price.append(medal('icons', 'gold', 'Gold price'), gold);
     const submit = document.createElement('button');
     submit.className = 'hud-btn';
     submit.textContent = 'Trade';
@@ -389,6 +428,7 @@ export class HudController {
     const victory = document.getElementById('victory-status')!;
     const winner = this.state.civs.find((c) => c.id === this.state.winner?.civId);
     victory.textContent = winner ? CIVS_BY_ID[winner.templateId]!.name + ' won by domination' : '';
+    if (winner) victory.prepend(medal('icons', 'victory'));
     this.goldEl.textContent = String(rome.gold);
     const pct = Math.round(rome.scienceRate * 100);
     this.sciPctEl.textContent = `${pct}%`;
@@ -396,16 +436,23 @@ export class HudController {
 
     if (rome.activeTechId) {
       const tech = TECHS_BY_ID[rome.activeTechId];
-      this.techBtn.textContent = `Tech: ${tech?.name ?? rome.activeTechId} (${rome.techProgress}/${tech?.cost ?? '?'})`;
+      this.techBtn.replaceChildren(
+        medal('techs', rome.activeTechId),
+        `${tech?.name ?? rome.activeTechId} · ${rome.techProgress}/${tech ? researchCost(rome, tech) : '?'}`,
+      );
     } else {
-      this.techBtn.textContent = 'Select Tech';
+      this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
     }
 
+    this.techTree.render(this.state);
     const readyUnits = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === 'civ_rome' && u.movesLeft > 0 && !u.fortified,
     );
     this.nextUnitBtn.classList.toggle('hidden', readyUnits.length === 0);
-    this.endTurnBtn.classList.toggle('hud-btn-ready', readyUnits.length === 0);
+    this.endTurnBtn.classList.toggle(
+      'hud-btn-ready',
+      Object.values(this.state.units).every((u) => u.ownerCivId !== rome.id || u.movesLeft <= 0),
+    );
 
     this.renderUnitBar();
     if (this.openCityId) this.renderCityModal();
@@ -419,17 +466,7 @@ export class HudController {
     }
     this.unitBar.classList.remove('hidden');
     const def = UNITS_BY_ID[unit.typeId];
-    const thumbType =
-      (
-        {
-          swordsman: 'warrior',
-          pikeman: 'warrior',
-          catapult: 'warrior',
-          knight: 'horseman',
-          caravel: 'galley',
-        } as Record<string, string>
-      )[unit.typeId] ?? unit.typeId;
-    this.unitThumb.src = `/assets/units/${thumbType}/frames/idle_ne.png`;
+    this.unitThumb.src = unitPortrait(unit.typeId);
     this.unitThumb.alt = def?.name ?? unit.typeId;
     this.unitNameEl.textContent = `${unit.isArmy ? '★ ' : ''}${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
     this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${unit.movesLeft} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
@@ -458,26 +495,6 @@ export class HudController {
     this.foundCityBtn.classList.toggle('hidden', unit.typeId !== 'settler');
   }
 
-  private renderTechModal(): void {
-    const avail = getAvailableTechs(this.state, 'civ_rome');
-    const rome = this.state.civs.find((c) => c.id === 'civ_rome')!;
-    this.techListEl.innerHTML = '';
-    for (const tech of avail) {
-      const row = document.createElement('div');
-      row.className = 'modal-item';
-      row.innerHTML = `<div><strong>${tech.name}</strong> (${tech.cost} Sci)<br/><small>Unlocks: ${tech.unlocks.join(', ')}</small></div>`;
-      const btn = document.createElement('button');
-      btn.className = `hud-btn ${rome.activeTechId === tech.id ? 'hud-btn-primary' : ''}`;
-      btn.textContent = rome.activeTechId === tech.id ? 'Active' : 'Research';
-      btn.addEventListener('click', () => {
-        this.actions.dispatch({ type: 'SELECT_TECH', civId: 'civ_rome', techId: tech.id });
-        this.techModal.classList.add('hidden');
-      });
-      row.appendChild(btn);
-      this.techListEl.appendChild(row);
-    }
-  }
-
   private renderCityModal(): void {
     if (!this.openCityId) return;
     const city = this.state.cities[this.openCityId];
@@ -487,7 +504,23 @@ export class HudController {
     }
     const yields = computeCityYields(this.state, city);
     this.cityTitleEl.textContent = `${city.name} (Pop ${city.population})`;
-    this.cityYieldsEl.textContent = `Food: ${yields.food} (Net ${yields.netFood >= 0 ? '+' : ''}${yields.netFood}) | Prod: ${yields.prod} | Trade: ${yields.trade} | Culture: ${yields.culture} | Loyalty: ${city.loyalty}/100`;
+    const loyalty = document.createElement('span');
+    loyalty.className = 'yield-stat';
+    loyalty.title = 'Loyalty';
+    if ((city.loyaltyLoss ?? 0) > 0) loyalty.append(medal('actions', 'loyalty_warn', 'Falling '));
+    loyalty.append('Loyalty ' + city.loyalty + '/100');
+    this.cityYieldsEl.replaceChildren(
+      yieldMedal(
+        'food',
+        'Food (net)',
+        yields.food + ' (' + (yields.netFood >= 0 ? '+' : '') + yields.netFood + ')',
+      ),
+      yieldMedal('production', 'Production', yields.prod),
+      yieldMedal('gold', 'Trade', yields.trade),
+      yieldMedal('culture', 'Culture', yields.culture),
+      yieldMedal('happiness', 'Happy citizen capacity', yields.happyCap),
+      loyalty,
+    );
 
     const active = city.productionQueue[0];
     if (active) {
@@ -496,7 +529,11 @@ export class HudController {
         active.kind === 'unit' ? UNITS_BY_ID[active.id]?.name : BUILDINGS_BY_ID[active.id]?.name;
       const rushGold = calculateRushBuyCost(cost, city.productionProgress);
       this.cityActiveProdEl.textContent = `Producing: ${name ?? active.id} (${city.productionProgress}/${cost})`;
-      this.rushBuyBtn.textContent = `Rush-Buy (${rushGold}g)`;
+      this.rushBuyBtn.replaceChildren(
+        medal('actions', 'rush_buy'),
+        'Rush buy ',
+        yieldMedal('gold', 'Gold', rushGold),
+      );
       this.rushBuyBtn.classList.remove('hidden');
     } else {
       this.cityActiveProdEl.textContent = 'No active production';
@@ -508,7 +545,7 @@ export class HudController {
     for (const u of avail.units) {
       const row = document.createElement('div');
       row.className = 'modal-item';
-      row.innerHTML = `<span><strong>${u.name}</strong> (${u.cost} Prod) — Atk ${u.attack}/Def ${u.defense}/Mv ${u.move}</span>`;
+      row.innerHTML = `<span><strong>${u.name}</strong> (<img class="medal" src="/assets/ui/icons/frames/production.png" alt="Production" /> ${u.cost}) — Atk ${u.attack}/Def ${u.defense}/Mv ${u.move}</span>`;
       const btn = document.createElement('button');
       btn.className = 'hud-btn';
       btn.textContent = 'Build';
@@ -521,12 +558,17 @@ export class HudController {
     for (const b of avail.buildings) {
       const row = document.createElement('div');
       row.className = 'modal-item';
-      row.innerHTML = `<span><strong>${b.name}</strong> (${b.cost} Prod) — ${b.description}</span>`;
+      row.innerHTML = `<span><strong>${b.name}</strong> (<img class="medal" src="/assets/ui/icons/frames/production.png" alt="Production" /> ${b.cost}) — ${b.description}</span>`;
       const btn = document.createElement('button');
       btn.className = 'hud-btn';
       btn.textContent = 'Build';
       btn.addEventListener('click', () => {
-        this.actions.dispatch({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: b.id });
+        this.actions.dispatch({
+          type: 'SET_PRODUCTION',
+          cityId: city.id,
+          kind: 'building',
+          id: b.id,
+        });
       });
       row.appendChild(btn);
       this.cityBuildListEl.appendChild(row);
