@@ -127,7 +127,10 @@ export interface Relation {
   treaty?: boolean;
   deals: TradeDeal[];
 }
+export type Difficulty = 'Chieftain' | 'Prince' | 'Emperor';
+
 export interface GameState {
+  difficulty?: Difficulty;
   version: number;
   seed: number;
   rngState: number;

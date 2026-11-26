@@ -71,7 +71,7 @@ export async function loadGameState(slot: 'autosave' | 'manual'): Promise<GameSt
     const json = await decompressValue(raw);
     if (!json) throw new Error('Unreadable save format');
     const game = restoreGameState(JSON.parse(json));
-    if (!game.civs.some((c) => c.isHuman && c.id === 'civ_rome'))
+    if (game.civs.filter((c) => c.isHuman && c.templateId !== 'barbarians').length !== 1)
       throw new Error('No playable civilization');
     return game;
   } finally {

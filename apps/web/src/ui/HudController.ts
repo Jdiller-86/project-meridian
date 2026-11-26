@@ -1,7 +1,8 @@
 import { VictoryPanel } from './VictoryPanel.js';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
-import { art, unitPortrait } from './codexEntries.js';
+import { unitPortrait, portraitFilter } from './unitArt.js';
+import { art, eras } from './codexEntries.js';
 import {
   CIVS_BY_ID,
   RESOURCE_LIST,
@@ -10,6 +11,7 @@ import {
   UNITS_BY_ID,
 } from '@meridian/content';
 import {
+  getAvailableTechs,
   availableResource,
   canEmbark,
   canDisembark,
@@ -94,7 +96,7 @@ export class HudController {
 
   private readonly victory = new VictoryPanel(
     () => this.state,
-    () => this.actions.dispatch({ type: 'LAUNCH_SPACESHIP', civId: 'civ_rome' }),
+    () => this.actions.dispatch({ type: 'LAUNCH_SPACESHIP', civId: this.human.id }),
     () => this.actions.onNewGame(),
   );
   private readonly codex = new CodexModal();
@@ -122,13 +124,62 @@ export class HudController {
     return this.moveStackChk.checked;
   }
 
+  private get human() {
+    return this.state.civs.find((c) => c.isHuman)!;
+  }
+
   setState(state: GameState, selectedUnitId: string | null, events: SimEvent[] = []): void {
     this.state = state;
     this.selectedUnitId = selectedUnitId;
     this.render();
+    this.renderAlerts();
     this.showEventToast(events);
   }
 
+  private alertsState?: GameState;
+  private renderAlerts() {
+    if (this.alertsState === this.state) return;
+    this.alertsState = this.state;
+    const nav = document.getElementById('turn-alerts')!;
+    nav.replaceChildren();
+    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman) return;
+    const add = (label: string, action: () => void) => {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = action;
+      nav.append(button);
+    };
+    if (!this.human.activeTechId && getAvailableTechs(this.state, this.human.id).length)
+      add('Choose tech', () => this.techTree.open(this.state));
+    for (const city of Object.values(this.state.cities).filter(
+      (c) => c.ownerCivId === this.human.id,
+    )) {
+      const visit = () => {
+        this.actions.onSelectUnit(null, city.pos);
+        this.openCityModal(city.id);
+      };
+      if (!city.productionQueue.length) add(city.name + ' · City idle', visit);
+      if ((city.loyaltyLoss ?? 0) > 0) add(city.name + ' · Loyalty falling', visit);
+    }
+    const stacks = new Map<string, number>();
+    for (const u of Object.values(this.state.units)) {
+      if (
+        u.ownerCivId !== this.human.id ||
+        u.isArmy ||
+        u.transportId ||
+        u.cargoUnitIds.length ||
+        !UNITS_BY_ID[u.typeId]!.attack
+      )
+        continue;
+      const key = [u.pos.x, u.pos.y, u.typeId].join(',');
+      const size = (stacks.get(key) ?? 0) + 1;
+      stacks.set(key, size);
+      if (size === 3)
+        add(UNITS_BY_ID[u.typeId]!.name + ' · Army ready to merge', () =>
+          this.actions.onSelectUnit(u.id, u.pos),
+        );
+    }
+  }
   openCityModal(cityId: string): void {
     this.openCityId = cityId;
     if (!this.cityModal.open) this.cityModal.showModal();
@@ -205,6 +256,11 @@ export class HudController {
   }
 
   private showEventToast(events: SimEvent[]): void {
+    const advance = events.find((e) => e.type === 'ERA_ADVANCED' && e.civId === this.human.id);
+    if (advance?.type === 'ERA_ADVANCED') {
+      this.showToast('Welcome to the ' + eras[advance.era - 1] + ' Era!');
+      return;
+    }
     for (const ev of events) {
       if (ev.type === 'GLOBAL_ALERT') {
         const civ = this.state.civs.find((c) => c.id === ev.civId)!;
@@ -244,7 +300,7 @@ export class HudController {
   private bindEvents(): void {
     this.sciSlider.addEventListener('input', () => {
       const rate = Number(this.sciSlider.value) / 100;
-      this.actions.dispatch({ type: 'SET_SCIENCE_RATE', civId: 'civ_rome', rate });
+      this.actions.dispatch({ type: 'SET_SCIENCE_RATE', civId: this.human.id, rate });
     });
 
     const drawer = document.getElementById('diplomacy')!;
@@ -274,7 +330,7 @@ export class HudController {
 
     this.nextUnitBtn.addEventListener('click', () => {
       const ready = Object.values(this.state.units).filter(
-        (u) => u.ownerCivId === 'civ_rome' && u.movesLeft > 0 && !u.fortified,
+        (u) => u.ownerCivId === this.human.id && u.movesLeft > 0 && !u.fortified,
       );
       if (ready.length === 0) return;
       const idx = ready.findIndex((u) => u.id === this.selectedUnitId);
@@ -295,7 +351,7 @@ export class HudController {
       const unit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
       if (!unit) return;
       const city = Object.values(this.state.cities).find(
-        (c) => c.ownerCivId === 'civ_rome' && c.pos.x === unit.pos.x && c.pos.y === unit.pos.y,
+        (c) => c.ownerCivId === this.human.id && c.pos.x === unit.pos.x && c.pos.y === unit.pos.y,
       );
       if (city) this.openCityModal(city.id);
     });
@@ -454,19 +510,19 @@ export class HudController {
 
   private render(): void {
     if (!document.getElementById('diplomacy')!.classList.contains('hidden')) this.renderDiplomacy();
-    const rome = this.state.civs.find((c) => c.id === 'civ_rome')!;
+    const human = this.human;
     this.turnEl.textContent = String(this.state.turn);
     this.victory.render();
-    this.goldEl.textContent = String(rome.gold);
-    const pct = Math.round(rome.scienceRate * 100);
+    this.goldEl.textContent = String(human.gold);
+    const pct = Math.round(human.scienceRate * 100);
     this.sciPctEl.textContent = `${pct}%`;
     this.sciSlider.value = String(pct);
 
-    if (rome.activeTechId) {
-      const tech = TECHS_BY_ID[rome.activeTechId];
+    if (human.activeTechId) {
+      const tech = TECHS_BY_ID[human.activeTechId];
       this.techBtn.replaceChildren(
-        medal('techs', rome.activeTechId),
-        `${tech?.name ?? rome.activeTechId} · ${rome.techProgress}/${tech ? researchCost(rome, tech, this.state) : '?'}`,
+        medal('techs', human.activeTechId),
+        `${tech?.name ?? human.activeTechId} · ${human.techProgress}/${tech ? researchCost(human, tech, this.state) : '?'}`,
       );
     } else {
       this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
@@ -474,12 +530,12 @@ export class HudController {
 
     this.techTree.render(this.state);
     const readyUnits = Object.values(this.state.units).filter(
-      (u) => u.ownerCivId === 'civ_rome' && u.movesLeft > 0 && !u.fortified,
+      (u) => u.ownerCivId === this.human.id && u.movesLeft > 0 && !u.fortified,
     );
     this.nextUnitBtn.classList.toggle('hidden', readyUnits.length === 0);
     this.endTurnBtn.classList.toggle(
       'hud-btn-ready',
-      Object.values(this.state.units).every((u) => u.ownerCivId !== rome.id || u.movesLeft <= 0),
+      Object.values(this.state.units).every((u) => u.ownerCivId !== human.id || u.movesLeft <= 0),
     );
 
     this.renderUnitBar();
@@ -495,6 +551,7 @@ export class HudController {
     this.unitBar.classList.remove('hidden');
     const def = UNITS_BY_ID[unit.typeId];
     this.unitThumb.src = unitPortrait(unit.typeId);
+    this.unitThumb.style.filter = portraitFilter(unit.typeId);
     this.unitThumb.alt = def?.name ?? unit.typeId;
     this.unitNameEl.textContent = `${unit.isArmy ? '★ ' : ''}${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
     this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
@@ -514,7 +571,7 @@ export class HudController {
     }
 
     const onFriendlyCity = Object.values(this.state.cities).some(
-      (c) => c.ownerCivId === 'civ_rome' && c.pos.x === unit.pos.x && c.pos.y === unit.pos.y,
+      (c) => c.ownerCivId === this.human.id && c.pos.x === unit.pos.x && c.pos.y === unit.pos.y,
     );
     this.openCityBtn.classList.toggle('hidden', !onFriendlyCity);
 

@@ -15,6 +15,7 @@ import { nextRandom } from '../rng/mulberry32.js';
 import type {
   City,
   Civilization,
+  Difficulty,
   GameState,
   GridCoord,
   TerrainType,
@@ -39,9 +40,15 @@ export function createInitialGameState(
   width = DEFAULT_WIDTH,
   height = DEFAULT_HEIGHT,
   civCount = width >= 44 ? 6 : 2,
+  player = 'rome',
+  difficulty: Difficulty = 'Prince',
 ): GameState {
   if (civCount < 2 || civCount > 6 || !Number.isInteger(civCount))
     throw new Error('Expected 2–6 civilizations');
+  const playerDef = CIV_LIST.find((c) => c.id === player);
+  if (!playerDef || !['Chieftain', 'Prince', 'Emperor'].includes(difficulty))
+    throw new Error('Invalid campaign settings');
+  const roster = [playerDef, ...CIV_LIST.filter((c) => c !== playerDef)].slice(0, civCount);
   const rng = { rngState: seed | 0 };
   const tileCount = width * height;
 
@@ -66,7 +73,7 @@ export function createInitialGameState(
     },
   ];
 
-  const starts = CIV_LIST.slice(0, civCount).map((_, i) => {
+  const starts = roster.map((_, i) => {
     const cols = Math.ceil(civCount / 2);
     return {
       x: Math.round(width * (((i % cols) + 0.5) / cols)),
@@ -202,9 +209,14 @@ export function createInitialGameState(
     return {
       id: 'civ_' + id,
       templateId: id,
-      isHuman: id === 'rome',
+      isHuman: id === player,
       era: 1,
-      gold: 25,
+      gold:
+        25 +
+        ((difficulty === 'Chieftain' && id === player) ||
+        (difficulty === 'Emperor' && id !== player)
+          ? 50
+          : 0),
       scienceRate: 0.7,
       activeTechId: 'pottery',
       techProgress: 0,
@@ -215,7 +227,7 @@ export function createInitialGameState(
       visibleBitset: createEmptyBitset(tileCount),
     };
   }
-  const civs = CIV_LIST.slice(0, civCount).map((def, i) => {
+  const civs = roster.map((def, i) => {
     const civ = civilization(def.id),
       pos = capitals[i]!;
     civ.unlockedTechs = [...def.startingTechs];
@@ -343,6 +355,7 @@ export function createInitialGameState(
 
   const state: GameState = {
     version: 2,
+    difficulty,
     seed,
     rngState: rng.rngState,
     nextEntitySeq: 100,

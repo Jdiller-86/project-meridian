@@ -1,9 +1,9 @@
+import { unitPortrait } from './unitArt.js';
 import {
   BUILDING_LIST,
   CIV_LIST,
   RESOURCE_LIST,
   TECH_LIST,
-  UNITS_BY_ID,
   TERRAIN_LIST,
   UNIT_LIST,
 } from '@meridian/content';
@@ -26,12 +26,6 @@ const title = (id: string) =>
     .replace(/_/g, ' ')
     .replace(/^./, (c) => c.toUpperCase());
 export const techKey = (id: string) => 'techs/' + id;
-
-export function unitPortrait(id: string): string {
-  const era = UNITS_BY_ID[id]?.era;
-  if (era && era >= 3) return art('eras', 'era_' + eras[era - 1]!.toLowerCase());
-  return '/assets/units/' + (id === 'swordsman' ? 'warrior' : id) + '/frames/idle_ne.png';
-}
 
 interface LinkGroup {
   label: string;
@@ -84,6 +78,18 @@ for (const u of UNIT_LIST)
       group('Required resources', byId('resources', u.requiredResources)),
     ],
   });
+for (const [index, era] of eras.entries()) {
+  add({
+    key: 'buildings/city_era_' + (index + 1),
+    category: 'buildings',
+    name: era + ' city',
+    kind: 'City architecture',
+    image: '/assets/cities/frames/city_era_' + (index + 1) + '.png',
+    description: 'Cities display this architecture when their owner reaches the ' + era + ' era.',
+    facts: [],
+    links: [],
+  });
+}
 for (const b of BUILDING_LIST)
   add({
     key: 'buildings/' + b.id,
@@ -219,6 +225,18 @@ for (const t of TECH_LIST) {
       });
     }
     keys.add(key);
+  }
+  for (const [index, era] of eras.entries()) {
+    add({
+      key: 'buildings/city_era_' + (index + 1),
+      category: 'buildings',
+      name: era + ' city',
+      kind: 'City architecture',
+      image: '/assets/cities/frames/city_era_' + (index + 1) + '.png',
+      description: 'Cities display this architecture when their owner reaches the ' + era + ' era.',
+      facts: [],
+      links: [],
+    });
   }
   for (const b of BUILDING_LIST) if (b.unlockTech === t.id) keys.add('buildings/' + b.id);
   for (const u of UNIT_LIST) if (u.unlockTech === t.id) keys.add('units/' + u.id);

@@ -86,6 +86,7 @@
             <span id="combat-def-str">1.0</span>
           </div>
         </div>
+        <nav id="turn-alerts" aria-label="Turn alerts"></nav>
       </aside>
 
       <!-- Event Toast -->
@@ -93,6 +94,9 @@
 
       <!-- Bottom Unit / Stack Bar -->
       <footer class="hud-bottom">
+        <details class="minimap-frame hud-card"><summary>Minimap</summary>
+          <canvas id="minimap" width="396" height="202" tabindex="0" aria-label="Campaign minimap. Click or drag to pan, or use the arrow keys."></canvas>
+        </details>
         <div class="hud-card unit-bar hidden" id="unit-bar">
           <div class="unit-top">
             <img id="unit-thumb" class="unit-thumb" src="/assets/units/warrior/frames/idle_ne.png" alt="" />
@@ -127,6 +131,26 @@
       </footer>
     </div>
 
+    <dialog id="campaign-setup" class="folio" aria-labelledby="setup-title">
+      <form class="folio-body">
+        <header class="modal-header"><h2 id="setup-title">New campaign</h2><button type="button" class="hud-btn" data-close>Cancel</button></header>
+        <div class="setup-columns">
+          <section class="setup-fields" aria-label="Campaign settings">
+            <label>Civilization<select name="player"></select></label>
+            <label>Map size<select name="size"></select></label>
+            <div class="setup-pair"><label>AI opponents<select name="opponents"><option>3</option><option>4</option><option selected>5</option></select></label>
+            <label>Difficulty<select name="difficulty" aria-describedby="difficulty-help"><option>Chieftain</option><option selected>Prince</option><option>Emperor</option></select></label></div>
+            <p id="difficulty-help">Chieftain gives you 50 extra starting gold. Emperor gives it to each rival. Prince starts everyone equally.</p>
+            <label>Map seed <span class="seed-row"><input name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
+          </section>
+          <section class="setup-preview" aria-label="Civilization traits" aria-live="polite">
+            <header><span class="civ-banner" aria-hidden="true"></span><div><h3 class="civ-name"></h3><p class="civ-leader"></p></div></header>
+            <h4 class="civ-trait"></h4><p class="civ-description"></p><dl></dl>
+          </section>
+        </div>
+        <footer><span>Starting replaces the current autosave.</span><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
+      </form>
+    </dialog>
     <dialog id="endgame" class="folio" aria-labelledby="endgame-title">
       <div class="folio-body"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt="" />
         <h2 id="endgame-title">Victory</h2><p id="endgame-summary"></p>

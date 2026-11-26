@@ -1,3 +1,5 @@
+import { Minimap } from './ui/Minimap.js';
+import { NewGameModal } from './ui/NewGameModal.js';
 import './style.css';
 import { SoundManager } from './audio/SoundManager.js';
 import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
@@ -38,7 +40,10 @@ async function bootstrap(): Promise<void> {
     sound.play(events);
     state = nextState;
     for (const ev of events) {
-      if (ev.type === 'ARMY_FORMED' && state.units[ev.armyId]?.ownerCivId === 'civ_rome') {
+      if (
+        ev.type === 'ARMY_FORMED' &&
+        state.units[ev.armyId]?.ownerCivId === state.civs.find((c) => c.isHuman)?.id
+      ) {
         selectedUnitId = ev.armyId;
       }
     }
@@ -73,6 +78,18 @@ async function bootstrap(): Promise<void> {
       hud.setBusy(false);
     }
   }
+
+  const setup = new NewGameModal(({ seed, width, height, opponents, player, difficulty }) => {
+    void storageAction(async () => {
+      const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty);
+      await saveGameState('autosave', fresh);
+      selectedUnitId = null;
+      autosaveFailed = false;
+      syncAll(fresh);
+      mapView.centerOnHome();
+      hud.showToast('Campaign started');
+    }, 'Could not start the campaign. Check browser storage and try again.');
+  });
 
   hud = new HudController(state, {
     dispatch,
@@ -173,19 +190,13 @@ async function bootstrap(): Promise<void> {
       }, 'Could not read the manual save.');
     },
     onNewGame() {
-      if (busy || !window.confirm('Start a new game and replace the autosave?')) return;
-      return storageAction(async () => {
-        selectedUnitId = null;
-        syncAll(createInitialGameState(2026, 44, 28, 6));
-        mapView.centerOnHome();
-        await saveGameState('autosave', state);
-        autosaveFailed = false;
-        hud.showToast('New game started');
-      }, 'New game started. Autosave failed.');
+      if (!busy) setup.open(state.civs.find((c) => c.isHuman)!.templateId);
     },
   });
 
+  const minimap = new Minimap((pos) => mapView.panToCoord(pos));
   mapView = await IsoMapView.create(container, state, {
+    onViewport: (v) => minimap.draw(state, v),
     onHover: (info) => hud.updateHover(info),
     onMoveModeChange: (active) => hud.updateMoveMode(active),
     onZoomChange: (zoom) => hud.updateZoom(zoom),
@@ -239,7 +250,18 @@ void bootstrap().catch((error) => {
   document.getElementById('app')!.replaceChildren(message);
 });
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Packaged webviews ship their own asset updates with the native application.
+const nativeShell =
+  '__TAURI_INTERNALS__' in window ||
+  (
+    window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }
+  ).Capacitor?.isNativePlatform?.();
+if (
+  import.meta.env.PROD &&
+  !nativeShell &&
+  /^https?:$/.test(location.protocol) &&
+  'serviceWorker' in navigator
+) {
   void navigator.serviceWorker.register('/sw.js').catch(() => {
     const status = document.getElementById('hud-toast')!;
     status.textContent = 'Offline installation unavailable. The game is available online.';

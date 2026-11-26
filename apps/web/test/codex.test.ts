@@ -37,3 +37,27 @@ it('ships each research medallion and all twelve medieval unit poses', async () 
     }
   }
 });
+
+it('resolves all 18 unit portraits, directions, and four city eras from the shipped atlases', async () => {
+  const { UNIT_LIST } = await import('@meridian/content');
+  const { sheetFor, unitPortrait, unitTint } = await import('../src/ui/unitArt.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const asset = (path: string) => new URL('../public' + path, import.meta.url);
+  expect(UNIT_LIST).toHaveLength(18);
+  for (const unit of UNIT_LIST) {
+    const sheet = JSON.parse(
+      readFileSync(asset('/assets/units/' + sheetFor(unit.id) + '/atlas.json'), 'utf8'),
+    );
+    for (const action of ['idle', 'move', unit.id === 'settler' ? 'found' : 'attack'])
+      for (const dir of ['nw', 'ne', 'sw', 'se'])
+        expect(sheet.frames).toHaveProperty([action + '_' + dir + '.png']);
+    expect(entries.get('units/' + unit.id)!.image).toBe(unitPortrait(unit.id));
+    expect(existsSync(asset(unitPortrait(unit.id)))).toBe(true);
+  }
+  expect(new Set(['musketman', 'rifleman', 'infantry'].map(unitTint)).size).toBe(3);
+  const cities = JSON.parse(readFileSync(asset('/assets/cities/atlas.json'), 'utf8'));
+  for (const era of [1, 2, 3, 4]) {
+    expect(cities.frames).toHaveProperty(['city_era_' + era + '.png']);
+    expect(existsSync(asset(entries.get('buildings/city_era_' + era)!.image))).toBe(true);
+  }
+});

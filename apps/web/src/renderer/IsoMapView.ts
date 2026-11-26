@@ -1,3 +1,5 @@
+import type { MapViewport } from '../ui/Minimap.js';
+import { sheetFor, unitTint } from '../ui/unitArt.js';
 import { Atmosphere } from './Atmosphere.js';
 import {
   Application,
@@ -11,7 +13,7 @@ import {
   type Spritesheet,
   type Texture,
 } from 'pixi.js';
-import { CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNIT_LIST } from '@meridian/content';
 import {
   ROAD_DIRECTIONS,
   TILE_H,
@@ -35,10 +37,6 @@ import {
   type TerrainType,
   type Unit,
 } from '@meridian/sim-core';
-
-const FLAT_SCALE_X = 129 / 240;
-const FLAT_SCALE_Y = 65 / 176;
-const FLAT_Y_OFFSET = TILE_H + 11 * FLAT_SCALE_Y;
 
 const tileEdges = [
   [0, -1, 0, 0, TILE_W / 2, TILE_H / 2],
@@ -93,6 +91,7 @@ export interface HoverInfo {
 export interface IsoMapCallbacks {
   onHover?: (info: HoverInfo | null) => void;
   onMoveModeChange?: (active: boolean) => void;
+  onViewport?: (v: MapViewport) => void;
   onZoomChange?: (zoom: number) => void;
   onSelectUnit?: (unitId: string | null) => void;
   onOpenCity?: (cityId: string) => void;
@@ -154,6 +153,7 @@ export class IsoMapView {
   private smokeTimer = 0;
   private showYields = false;
 
+  private panTarget?: GridCoord;
   private zoom = 1.0;
   private isDragging = false;
   private isRightPreview = false;
@@ -178,7 +178,6 @@ export class IsoMapView {
     citySheet: Spritesheet,
     private readonly landmarkSheet: Spritesheet,
     private readonly resourceIcons: Spritesheet,
-    private readonly eraCrests: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
   ) {
@@ -245,6 +244,18 @@ export class IsoMapView {
     this.bindInput();
 
     this.app.ticker.add((ticker) => {
+      if (this.panTarget) {
+        const { sx, sy } = gridToIso(this.panTarget.x, this.panTarget.y);
+        const dx = this.app.screen.width / 2 - sx * this.zoom - this.world.x,
+          dy = this.app.screen.height / 2 - (sy + TILE_H / 2) * this.zoom - this.world.y;
+        const step = 1 - Math.exp(-ticker.deltaMS / 65);
+        if (Math.abs(dx) + Math.abs(dy) < 0.8) this.centerOnCoord(this.panTarget);
+        else {
+          this.world.x += dx * step;
+          this.world.y += dy * step;
+          this.dirty = true;
+        }
+      }
       if (this.dirty) {
         this.dirty = false;
         this.renderVisibleWindow();
@@ -273,24 +284,13 @@ export class IsoMapView {
         src: '/assets/' + path + '/atlas.json',
         data: { cachePrefix: path + '/' },
       });
-    const unitIds = [
-      'warrior',
-      'archer',
-      'settler',
-      'horseman',
-      'galley',
-      'knight',
-      'pikeman',
-      'catapult',
-      'caravel',
-    ];
-    const [ground, features, cities, landmarks, icons, crests, units] = await Promise.all([
+    const unitIds = [...new Set(UNIT_LIST.map((u) => sheetFor(u.id)))];
+    const [ground, features, cities, landmarks, icons, units] = await Promise.all([
       atlas('terrain_connected/ground'),
       atlas('terrain_connected/features'),
-      atlas('cities/ancient_city'),
+      atlas('cities'),
       atlas('landmarks'),
       atlas('ui/icons'),
-      atlas('ui/eras'),
       Promise.all(unitIds.map(async (id) => [id, await atlas('units/' + id)] as const)),
     ]);
     const sheets = Object.fromEntries(units);
@@ -302,8 +302,7 @@ export class IsoMapView {
       cities,
       landmarks,
       icons,
-      crests,
-      { ...sheets, swordsman: sheets.warrior! },
+      Object.fromEntries(UNIT_LIST.map((u) => [u.id, sheets[sheetFor(u.id)]!])),
       callbacks,
     );
   }
@@ -371,7 +370,19 @@ export class IsoMapView {
     this.dirty = true;
   }
 
+  panToCoord(pos: GridCoord) {
+    this.clearHover();
+    const center = isoToGrid(
+      (this.app.screen.width / 2 - this.world.x) / this.zoom,
+      (this.app.screen.height / 2 - this.world.y) / this.zoom,
+    );
+    const width = this.state.map.width;
+    this.panTarget = { x: pos.x + Math.round((center.x - pos.x) / width) * width, y: pos.y };
+    if (this.reducedMotion.matches) this.centerOnCoord(this.panTarget);
+  }
   centerOnCoord(coord: GridCoord): void {
+    this.panTarget = undefined;
+    this.clearHover();
     const { sx, sy } = gridToIso(coord.x, coord.y);
     this.world.x = this.app.screen.width / 2 - sx * this.zoom;
     this.world.y = this.app.screen.height / 2 - (sy + TILE_H / 2) * this.zoom;
@@ -549,10 +560,16 @@ export class IsoMapView {
     }
   }
 
+  private get humanId() {
+    return this.state.civs.find((c) => c.isHuman)!.id;
+  }
+
   centerOnHome(): void {
-    const rome = this.state.cities['city_rome_1'];
-    const target = rome
-      ? rome.pos
+    const home =
+      Object.values(this.state.cities).find((c) => c.ownerCivId === this.humanId && c.isCapital) ??
+      Object.values(this.state.cities).find((c) => c.ownerCivId === this.humanId);
+    const target = home
+      ? home.pos
       : { x: Math.floor(this.state.map.width / 2), y: Math.floor(this.state.map.height / 2) };
     this.centerOnCoord(target);
   }
@@ -619,6 +636,7 @@ export class IsoMapView {
     });
 
     canvas.addEventListener('pointerdown', (e) => {
+      this.panTarget = undefined;
       const p = localPoint(e);
       if (e.button === 2 && this.selectedUnitId && !pointers.size) {
         previewPointer = e.pointerId;
@@ -825,7 +843,7 @@ export class IsoMapView {
     const reach = this.reachable.get(key);
 
     const friendlyUnits = Object.values(this.state.units).filter(
-      (u) => u.ownerCivId === 'civ_rome' && u.pos.x === wrappedX && u.pos.y === picked.y,
+      (u) => u.ownerCivId === this.humanId && u.pos.x === wrappedX && u.pos.y === picked.y,
     );
     if (friendlyUnits.length > 0) {
       const idx = friendlyUnits.findIndex((u) => u.id === this.selectedUnitId);
@@ -835,7 +853,7 @@ export class IsoMapView {
     }
 
     const city = Object.values(this.state.cities).find(
-      (c) => c.ownerCivId === 'civ_rome' && c.pos.x === wrappedX && c.pos.y === picked.y,
+      (c) => c.ownerCivId === this.humanId && c.pos.x === wrappedX && c.pos.y === picked.y,
     );
     if (city) {
       this.callbacks.onOpenCity?.(city.id);
@@ -847,6 +865,16 @@ export class IsoMapView {
       return;
     }
     this.callbacks.onSelectUnit?.(null);
+  }
+
+  private clearHover() {
+    this.hoverKey = '';
+    this.hoveredRaw = null;
+    this.hoverGraphic.visible = false;
+    this.pathGraphic.clear();
+    this.pathLabel.visible = false;
+    this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'grab';
+    this.callbacks.onHover?.(null);
   }
 
   private updateHover(screenX: number, screenY: number): void {
@@ -865,12 +893,7 @@ export class IsoMapView {
       picked.y >= this.state.map.height ||
       getTileVisibility(human, picked.x, picked.y, this.state.map.width) === 'UNEXPLORED'
     ) {
-      this.hoveredRaw = null;
-      this.hoverGraphic.visible = false;
-      this.pathGraphic.clear();
-      this.pathLabel.visible = false;
-      this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'grab';
-      this.callbacks.onHover?.(null);
+      this.clearHover();
       return;
     }
 
@@ -954,10 +977,10 @@ export class IsoMapView {
     } else {
       const hasUnitOrCity =
         Object.values(this.state.units).some(
-          (u) => u.ownerCivId === 'civ_rome' && u.pos.x === wrappedX && u.pos.y === picked.y,
+          (u) => u.ownerCivId === this.humanId && u.pos.x === wrappedX && u.pos.y === picked.y,
         ) ||
         Object.values(this.state.cities).some(
-          (c) => c.ownerCivId === 'civ_rome' && c.pos.x === wrappedX && c.pos.y === picked.y,
+          (c) => c.ownerCivId === this.humanId && c.pos.x === wrappedX && c.pos.y === picked.y,
         );
       if (hasUnitOrCity) nextCursor = 'pointer';
     }
@@ -1010,6 +1033,12 @@ export class IsoMapView {
   private renderVisibleWindow(): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
+    this.callbacks.onViewport?.({
+      left: -this.world.x / this.zoom,
+      top: -this.world.y / this.zoom,
+      width: w / this.zoom,
+      height: h / this.zoom,
+    });
     const corners = [
       isoToGrid((0 - this.world.x) / this.zoom, (0 - this.world.y) / this.zoom),
       isoToGrid((w - this.world.x) / this.zoom, (0 - this.world.y) / this.zoom),
@@ -1310,15 +1339,18 @@ export class IsoMapView {
           cShadow.position.set(sx, sy + TILE_H * 0.56);
           cShadow.zIndex = (gx + gy) * 10 + 2;
 
+          const era = this.state.civs.find((c) => c.id === city.ownerCivId)!.era;
+          const cityTexture = this.citySheet.textures['city_era_' + era + '.png']!;
           let citySprite = this.citySprites.get(key);
           if (!citySprite) {
-            citySprite = new Sprite(this.citySheet.textures['ancient_city.png']!);
+            citySprite = new Sprite(cityTexture);
             citySprite.anchor.set(0.5, 0.94);
-            citySprite.scale.set(FLAT_SCALE_X, FLAT_SCALE_Y);
+            citySprite.scale.set(0.5);
             this.citySprites.set(key, citySprite);
             this.world.addChild(citySprite);
           }
-          citySprite.position.set(sx, sy + FLAT_Y_OFFSET);
+          citySprite.texture = cityTexture;
+          citySprite.position.set(sx, sy + TILE_H * 0.96);
           citySprite.zIndex = (gx + gy) * 10 + 3;
 
           const activeItem = city.productionQueue[0];
@@ -1424,15 +1456,9 @@ export class IsoMapView {
 
           const dir = this.unitFacing.get(topUnit.id) ?? 'se';
           const sheet = this.unitSheets[topUnit.typeId] ?? this.unitSheets['warrior']!;
-          const era = UNITS_BY_ID[topUnit.typeId]!.era;
-          const crest =
-            era >= 3
-              ? this.eraCrests.textures[era === 3 ? 'era_industrial.png' : 'era_modern.png']
-              : undefined;
           const attack = this.attacks.get(topUnit.id);
           const tex =
             (attack && sheet.textures['attack_' + attack.dir + '.png']) ??
-            crest ??
             sheet.textures[`idle_${dir}.png`] ??
             sheet.textures['idle_se.png'] ??
             Object.values(sheet.textures)[0]!;
@@ -1447,13 +1473,8 @@ export class IsoMapView {
             unitSprite.texture = tex;
           }
           this.visibleUnits.push({ unit: topUnit, sprite: unitSprite, sx, sy });
-          unitSprite.scale.set(crest ? 0.24 : 0.52);
           unitSprite.tint =
-            topUnit.ownerCivId === 'civ_barbarians'
-              ? 0xff9b9b
-              : topUnit.typeId === 'swordsman'
-                ? 0xb8d0eb
-                : 0xffffff;
+            topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : unitTint(topUnit.typeId);
           if (!this.activeTweens.has(topUnit.id)) {
             unitSprite.position.set(sx, sy + TILE_H * 0.62);
           }
