@@ -82,18 +82,20 @@ test('every illustrated Codex entry opens with decodable artwork', async ({ page
   let entries = 0;
   for (const category of await page.locator('.codex-tabs button').all()) {
     await category.click();
-    for (const item of await page.locator('.codex-index button').all()) {
-      await item.click();
-      const article = page.locator('.codex-layout article');
-      await expect(article.locator('h3')).toBeVisible();
-      const artwork = article.locator('img');
-      for (const image of await artwork.all())
-        expect(
-          await image.evaluate(async (img) => {
-            await img.decode();
-            return img.naturalWidth;
-          }),
-        ).toBeGreaterThan(0);
+    const items = page.locator('.codex-index button');
+    await items.first().click();
+    const count = await items.count();
+    for (let i = 0; i < count; i++) {
+      const opened = await items.nth(i).evaluate(async button => {
+        button.click();
+        const article = document.querySelector('.codex-layout article');
+        const images = [...article.querySelectorAll('img')];
+        await Promise.all(images.map(image => image.decode()));
+        const heading = article.querySelector('h3');
+        return heading?.getClientRects().length > 0 && button.textContent.includes(heading.textContent)
+          && images.length > 0 && images.every(image => image.naturalWidth > 0);
+      });
+      expect(opened).toBe(true);
       entries++;
     }
   }
