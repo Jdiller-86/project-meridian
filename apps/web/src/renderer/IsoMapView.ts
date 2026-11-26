@@ -1,7 +1,8 @@
 import { fogFrame, roadMask, RoadArt } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { sheetFor, unitTint } from '../ui/unitArt.js';
-import { Atmosphere } from './Atmosphere.js';
+import { AmbientWorldLayer } from './AmbientWorldLayer.js';
+import { CameraMotion } from './CameraMotion.js';
 import {
   Application,
   Assets,
@@ -52,9 +53,6 @@ const groundWash = {
   plains: [0xf0ecef, 0xfdfff1, 0xfff8e0],
 } as const;
 
-const MIN_ZOOM = 0.45;
-const MAX_ZOOM = 2.0;
-
 type ScreenPoint = { x: number; y: number };
 
 type FacingDir = 'ne' | 'nw' | 'sw' | 'se';
@@ -66,14 +64,6 @@ interface MarchTween {
   dir: FacingDir;
   startTime: number;
   duration: number;
-}
-
-interface SmokeWisp {
-  gfx: Graphics;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
 }
 
 export interface HoverInfo {
@@ -128,7 +118,6 @@ export class IsoMapView {
 
   private readonly shores = new Graphics();
   private readonly gridOverlay = new Graphics();
-  private readonly atmosphere = new Atmosphere();
   private effects = true;
   private readonly attacks = new Map<string, { dir: FacingDir; until: number }>();
   private readonly featureSprites = new Map<string, Sprite>();
@@ -150,12 +139,14 @@ export class IsoMapView {
   private readonly visibleUnits: { unit: Unit; sprite: Sprite; sx: number; sy: number }[] = [];
   private readonly unitFacing = new Map<string, FacingDir>();
   private readonly activeTweens = new Map<string, MarchTween>();
-  private readonly smokeWisps: SmokeWisp[] = [];
-  private smokeTimer = 0;
   private showYields = false;
 
-  private panTarget?: GridCoord;
-  private zoom = 1.0;
+  private readonly camera = new CameraMotion();
+  private windowKey = '';
+  private hoverPoint?: ScreenPoint;
+  private get zoom() {
+    return this.camera.zoom;
+  }
   private isDragging = false;
   private isRightPreview = false;
   private moveMode = false;
@@ -179,6 +170,7 @@ export class IsoMapView {
     private readonly fogSheet: Spritesheet,
     private readonly roadArt: RoadArt,
     private readonly chrome: Texture[],
+    private readonly atmosphere: AmbientWorldLayer,
     citySheet: Spritesheet,
     private readonly landmarkSheet: Spritesheet,
     private readonly resourceIcons: Spritesheet,
@@ -245,26 +237,30 @@ export class IsoMapView {
     this.world.addChild(this.fxContainer);
 
     this.centerOnHome();
+    // Start the first frame near the homeland, then ease into the capital.
+    this.camera.x = this.camera.targetX + 56;
+    this.camera.y = this.camera.targetY + 28;
     this.bindInput();
 
     this.app.ticker.add((ticker) => {
-      if (this.panTarget) {
-        const { sx, sy } = gridToIso(this.panTarget.x, this.panTarget.y);
-        const dx = this.app.screen.width / 2 - sx * this.zoom - this.world.x,
-          dy = this.app.screen.height / 2 - (sy + TILE_H / 2) * this.zoom - this.world.y;
-        const step = 1 - Math.exp(-ticker.deltaMS / 65);
-        if (Math.abs(dx) + Math.abs(dy) < 0.8) this.centerOnCoord(this.panTarget);
-        else {
-          this.world.x += dx * step;
-          this.world.y += dy * step;
-          this.dirty = true;
-        }
+      const oldZoom = this.zoom;
+      // Discard time spent in a suspended tab while retaining real frame time during navigation.
+      const dt = ticker.elapsedMS > 1000 || document.hidden ? 0 : ticker.elapsedMS / 1000;
+      this.camera.tick(dt, this.reducedMotion.matches);
+      const moved =
+        this.world.x !== this.camera.x || this.world.y !== this.camera.y || oldZoom !== this.zoom;
+      if (moved) {
+        this.world.position.set(this.camera.x, this.camera.y);
+        this.world.scale.set(this.zoom);
+        if (oldZoom !== this.zoom) this.callbacks.onZoomChange?.(this.zoom);
       }
-      if (this.dirty) {
+      if (this.dirty || moved) {
+        this.renderVisibleWindow(this.dirty);
         this.dirty = false;
-        this.renderVisibleWindow();
+        if (moved && !this.isDragging && this.hoverPoint)
+          this.updateHover(this.hoverPoint.x, this.hoverPoint.y);
       }
-      this.updateAmbientAndTweens(ticker.deltaMS);
+      this.updateAmbientAndTweens();
     });
   }
 
@@ -289,22 +285,35 @@ export class IsoMapView {
         data: { cachePrefix: path + '/' },
       });
     const unitIds = [...new Set(UNIT_LIST.map((u) => sheetFor(u.id)))];
-    const [ground, features, fog, roads, chrome, cities, landmarks, icons, units] =
-      await Promise.all([
-        atlas('terrain_connected/ground'),
-        atlas('terrain_connected/features'),
-        atlas('terrain_connected/fog_cartography'),
-        atlas('terrain_connected/roads'),
-        Promise.all(
-          ['city_ribbon', 'progress_track', 'progress_fill'].map((name) =>
-            Assets.load<Texture>('/assets/ui/chrome/' + name + '.png'),
-          ),
+    const [
+      ground,
+      features,
+      fog,
+      roads,
+      chrome,
+      clouds,
+      wildlife,
+      cities,
+      landmarks,
+      icons,
+      units,
+    ] = await Promise.all([
+      atlas('terrain_connected/ground'),
+      atlas('terrain_connected/features'),
+      atlas('terrain_connected/fog_cartography'),
+      atlas('terrain_connected/roads'),
+      Promise.all(
+        ['city_ribbon', 'progress_track', 'progress_fill'].map((name) =>
+          Assets.load<Texture>('/assets/ui/chrome/' + name + '.png'),
         ),
-        atlas('cities'),
-        atlas('landmarks'),
-        atlas('ui/icons'),
-        Promise.all(unitIds.map(async (id) => [id, await atlas('units/' + id)] as const)),
-      ]);
+      ),
+      atlas('ambient/clouds'),
+      atlas('ambient/wildlife'),
+      atlas('cities'),
+      atlas('landmarks'),
+      atlas('ui/icons'),
+      Promise.all(unitIds.map(async (id) => [id, await atlas('units/' + id)] as const)),
+    ]);
     const sheets = Object.fromEntries(units);
     return new IsoMapView(
       app,
@@ -314,6 +323,7 @@ export class IsoMapView {
       fog,
       new RoadArt(roads),
       chrome,
+      new AmbientWorldLayer(clouds, wildlife),
       cities,
       landmarks,
       icons,
@@ -358,7 +368,19 @@ export class IsoMapView {
           startTime: performance.now(),
           duration: 220,
         });
-      } else if (ev.type === 'COMBAT_RESOLVED' && animate) {
+      } else if (ev.type === 'COMBAT_RESOLVED') {
+        if (
+          !this.isDragging &&
+          !this.camera.keys.size &&
+          getTileVisibility(
+            this.state.civs.find((c) => c.isHuman)!,
+            ev.target.x,
+            ev.target.y,
+            this.state.map.width,
+          ) === 'VISIBLE'
+        )
+          this.panToTile(ev.target.x, ev.target.y);
+        if (!animate) continue;
         const attacker = previous.units[ev.attackerId];
         if (attacker) {
           const dir = computeFacing(attacker.pos, ev.target, this.state.map.width);
@@ -385,23 +407,19 @@ export class IsoMapView {
     this.dirty = true;
   }
 
-  panToCoord(pos: GridCoord) {
+  panToTile(gx: number, gy: number) {
     this.clearHover();
+    this.hoverPoint = undefined;
     const center = isoToGrid(
       (this.app.screen.width / 2 - this.world.x) / this.zoom,
       (this.app.screen.height / 2 - this.world.y) / this.zoom,
     );
     const width = this.state.map.width;
-    this.panTarget = { x: pos.x + Math.round((center.x - pos.x) / width) * width, y: pos.y };
-    if (this.reducedMotion.matches) this.centerOnCoord(this.panTarget);
-  }
-  centerOnCoord(coord: GridCoord): void {
-    this.panTarget = undefined;
-    this.clearHover();
-    const { sx, sy } = gridToIso(coord.x, coord.y);
-    this.world.x = this.app.screen.width / 2 - sx * this.zoom;
-    this.world.y = this.app.screen.height / 2 - (sy + TILE_H / 2) * this.zoom;
-    this.dirty = true;
+    const { sx, sy } = gridToIso(gx + Math.round((center.x - gx) / width) * width, gy);
+    this.camera.glide(
+      this.app.screen.width / 2 - sx * this.camera.targetZoom,
+      this.app.screen.height / 2 - (sy + TILE_H / 2) * this.camera.targetZoom,
+    );
   }
 
   private refreshReachable(): void {
@@ -469,7 +487,7 @@ export class IsoMapView {
     this.app.ticker.add(tick);
   }
 
-  private updateAmbientAndTweens(deltaMS: number): void {
+  private updateAmbientAndTweens(): void {
     const now = performance.now();
 
     // Draw at the visible world copy, including movement across the horizontal seam.
@@ -502,63 +520,21 @@ export class IsoMapView {
         this.dirty = true;
       }
     this.atmosphere.visible = this.effects && !this.reducedMotion.matches;
-    const slow = this.app.ticker.elapsedMS > 20;
-    if (this.atmosphere.visible)
+    if (this.atmosphere.visible) {
+      const elapsed = this.app.ticker.elapsedMS;
       this.atmosphere.tick(
-        Math.min(500, this.app.ticker.elapsedMS),
-        slow,
-        -this.world.x / this.zoom,
-        -this.world.y / this.zoom,
-        this.app.screen.width / this.zoom,
-        this.app.screen.height / this.zoom,
+        Math.min(250, elapsed) / 1000,
+        elapsed > 20,
+        {
+          left: -this.world.x / this.zoom,
+          top: -this.world.y / this.zoom,
+          width: this.app.screen.width / this.zoom,
+          height: this.app.screen.height / this.zoom,
+        },
+        this.state,
       );
-    // Pulse selection ring
-    if (!this.atmosphere.visible) {
-      this.selectionRing.alpha = 1;
-      for (const w of this.smokeWisps.splice(0)) w.gfx.destroy();
-      return;
     }
-    if (this.selectionRing.visible) {
-      const pulse = 0.65 + 0.35 * Math.sin(now * 0.005);
-      this.selectionRing.alpha = pulse;
-    }
-
-    // Subtle chimney smoke wisps above visible cities
-    this.smokeTimer += deltaMS;
-    if (this.smokeTimer > (slow ? 1600 : 650) && this.smokeWisps.length < (slow ? 3 : 9)) {
-      this.smokeTimer = 0;
-      for (const [key, citySprite] of this.citySprites) {
-        if (!citySprite.visible) continue;
-        const wisp = new Graphics();
-        wisp.circle(0, 0, 3.2).fill({ color: 0xe6dcc8, alpha: 0.45 });
-        wisp.position.set(citySprite.x + 8, citySprite.y - 34);
-        this.fxContainer.addChild(wisp);
-        this.smokeWisps.push({
-          gfx: wisp,
-          vx: 0.12 + (key.length % 3) * 0.04,
-          vy: -0.35,
-          life: 0,
-          maxLife: 1800,
-        });
-        break;
-      }
-    }
-
-    for (let i = this.smokeWisps.length - 1; i >= 0; i--) {
-      const w = this.smokeWisps[i]!;
-      w.life += deltaMS;
-      if (w.life >= w.maxLife) {
-        this.fxContainer.removeChild(w.gfx);
-        w.gfx.destroy();
-        this.smokeWisps.splice(i, 1);
-      } else {
-        const p = w.life / w.maxLife;
-        w.gfx.x += w.vx;
-        w.gfx.y += w.vy;
-        w.gfx.scale.set(1 + p * 0.9);
-        w.gfx.alpha = 0.45 * (1 - p);
-      }
-    }
+    this.selectionRing.alpha = this.atmosphere.visible ? 0.65 + 0.35 * Math.sin(now * 0.005) : 1;
   }
 
   toggleGrid(): boolean {
@@ -586,7 +562,7 @@ export class IsoMapView {
     const target = home
       ? home.pos
       : { x: Math.floor(this.state.map.width / 2), y: Math.floor(this.state.map.height / 2) };
-    this.centerOnCoord(target);
+    this.panToTile(target.x, target.y);
   }
 
   toggleMoveMode(): void {
@@ -598,19 +574,6 @@ export class IsoMapView {
     this.callbacks.onMoveModeChange?.(active);
     this.pathGraphic.clear();
     this.pathLabel.visible = false;
-  }
-
-  private zoomBetween(from: ScreenPoint, to: ScreenPoint, factor: number): void {
-    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.zoom * factor));
-    const ratio = next / this.zoom;
-    this.world.x = to.x - (from.x - this.world.x) * ratio;
-    this.world.y = to.y - (from.y - this.world.y) * ratio;
-    if (next !== this.zoom) {
-      this.zoom = next;
-      this.world.scale.set(next);
-      this.callbacks.onZoomChange?.(next);
-    }
-    this.dirty = true;
   }
 
   private bindInput(): void {
@@ -640,10 +603,17 @@ export class IsoMapView {
     };
     const cancelPointer = (e: PointerEvent) => {
       if (previewPointer === e.pointerId) endPreview();
-      if (pointers.delete(e.pointerId)) tapStart = null;
+      if (pointers.delete(e.pointerId)) {
+        tapStart = null;
+        this.camera.stop();
+      }
       this.isDragging = pointers.size > 0;
       if (!this.isDragging) canvas.style.cursor = 'grab';
     };
+    canvas.addEventListener('pointerleave', () => {
+      this.hoverPoint = undefined;
+      this.clearHover();
+    });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointercancel', cancelPointer);
     canvas.addEventListener('lostpointercapture', (e) => {
@@ -651,7 +621,8 @@ export class IsoMapView {
     });
 
     canvas.addEventListener('pointerdown', (e) => {
-      this.panTarget = undefined;
+      this.camera.grab(e.timeStamp);
+      this.hoverPoint = undefined;
       const p = localPoint(e);
       if (e.button === 2 && this.selectedUnitId && !pointers.size) {
         previewPointer = e.pointerId;
@@ -660,6 +631,7 @@ export class IsoMapView {
         this.updateHover(p.x, p.y);
       } else if (e.button === 0) {
         if (previewPointer !== null) endPreview();
+        this.isDragging = true;
         pointers.set(e.pointerId, p);
         tapStart = pointers.size === 1 ? p : null;
         canvas.setPointerCapture(e.pointerId);
@@ -670,7 +642,10 @@ export class IsoMapView {
       const p = localPoint(e);
       const previous = pointers.get(e.pointerId);
       if (!previous) {
-        if (!pointers.size && e.pointerType !== 'touch') this.updateHover(p.x, p.y);
+        if (!pointers.size && e.pointerType !== 'touch') {
+          this.hoverPoint = p;
+          this.updateHover(p.x, p.y);
+        }
         return;
       }
       pointers.set(e.pointerId, p);
@@ -678,17 +653,16 @@ export class IsoMapView {
         const other = [...pointers].find(([id]) => id !== e.pointerId)![1];
         const oldSpan = distance(previous, other);
         const newSpan = distance(p, other);
-        this.zoomBetween(
+        this.camera.zoomBetween(
           midpoint(previous, other),
           midpoint(p, other),
           oldSpan >= 1 && newSpan >= 1 ? newSpan / oldSpan : 1,
+          true,
         );
       } else if (pointers.size === 1) {
         if (tapStart && distance(tapStart, p) <= slop(e)) return;
         const from = tapStart ?? previous;
-        this.world.x += p.x - from.x;
-        this.world.y += p.y - from.y;
-        this.dirty = true;
+        this.camera.drag(p.x - from.x, p.y - from.y, e.timeStamp);
       }
       tapStart = null;
       this.isDragging = true;
@@ -708,6 +682,8 @@ export class IsoMapView {
       tapStart = null;
       this.isDragging = pointers.size > 0;
       if (!this.isDragging) canvas.style.cursor = 'grab';
+      if (!tapped && !pointers.size && !this.reducedMotion.matches)
+        this.camera.release(e.timeStamp);
       if (tapped) {
         if (this.moveMode && this.selectedUnitId) {
           this.setMoveMode(false);
@@ -727,21 +703,42 @@ export class IsoMapView {
         const dx = e.deltaX * (mode === 1 ? 16 : mode === 2 ? canvas.clientWidth : 1);
         const dy = e.deltaY * (mode === 1 ? 16 : mode === 2 ? canvas.clientHeight : 1);
         const p = localPoint(e);
-        if (e.ctrlKey || e.metaKey) {
+        const legacyDelta = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
+        const wheelNotch =
+          !dx &&
+          (mode !== 0 ||
+            (Math.abs(legacyDelta) >= 120 && legacyDelta % 120 === 0 && Math.abs(dy) >= 24) ||
+            (Number.isInteger(dy) && Math.abs(dy) >= 80 && Math.abs(dy) % 20 === 0));
+        if (e.ctrlKey || e.metaKey || wheelNotch) {
           // Keep a coarse wheel notch from doubling the zoom in one event.
           const zoomDelta = Math.max(-32, Math.min(32, dy));
-          this.zoomBetween(p, p, Math.exp(-zoomDelta * 0.008));
+          this.camera.zoomBetween(p, p, Math.exp(-zoomDelta * 0.008), false);
         } else {
-          this.world.x -= dx;
-          this.world.y -= dy;
-          this.dirty = true;
+          this.camera.pan(-dx, -dy);
         }
+        this.hoverPoint = p;
         this.updateHover(p.x, p.y);
       },
       { passive: false },
     );
 
+    window.addEventListener('keyup', (e) => {
+      if (this.camera.keys.delete(e.key.toLowerCase()) && document.activeElement === canvas) {
+        const tile = isoToGrid(
+          (this.app.screen.width / 2 - this.world.x) / this.zoom,
+          (this.app.screen.height / 2 - this.world.y) / this.zoom,
+        );
+        document.getElementById('map-position')!.textContent =
+          'Tile ' +
+          wrapX(tile.x, this.state.map.width) +
+          ', ' +
+          tile.y +
+          '. ' +
+          document.getElementById('hud-terrain')!.textContent;
+      }
+    });
     window.addEventListener('blur', () => {
+      this.camera.stop();
       endPreview();
       pointers.clear();
       tapStart = null;
@@ -751,9 +748,12 @@ export class IsoMapView {
     window.addEventListener('keydown', (e) => {
       if (
         e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
         document.querySelector('dialog[open]') ||
         (e.target instanceof HTMLElement &&
-          e.target.closest('input, select, textarea, [contenteditable]'))
+          e.target.closest('input, select, textarea, [role=combobox], [contenteditable]'))
       )
         return;
       if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
@@ -761,29 +761,24 @@ export class IsoMapView {
         document.getElementById('btn-grid')!.click();
         return;
       }
-      if (
-        canvas === document.activeElement &&
-        (e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === ' ')
-      ) {
+      if (this.camera.keyDown(e.key.toLowerCase())) {
+        this.hoverPoint =
+          canvas === document.activeElement
+            ? { x: this.app.screen.width / 2, y: this.app.screen.height / 2 }
+            : undefined;
+        e.preventDefault();
+        return;
+      }
+      if (canvas === document.activeElement && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         const x = this.app.screen.width / 2,
           y = this.app.screen.height / 2;
-        const tile = isoToGrid((x - this.world.x) / this.zoom, (y - this.world.y) / this.zoom);
-        if (e.key === 'ArrowLeft') tile.x--;
-        if (e.key === 'ArrowRight') tile.x++;
-        if (e.key === 'ArrowUp') tile.y--;
-        if (e.key === 'ArrowDown') tile.y++;
-        tile.y = Math.max(0, Math.min(tile.y, this.state.map.height - 1));
-        this.centerOnCoord(tile);
+        this.camera.stop();
         this.updateHover(x, y);
-        if (e.key === 'Enter' || e.key === ' ') {
-          if (this.moveMode) {
-            this.setMoveMode(false);
-            this.handleMoveOrAttackAt(x, y);
-          } else this.handleTileClick(x, y);
-        }
-        const readout = document.getElementById('map-position')!;
-        readout.textContent = `Tile ${wrapX(tile.x, this.state.map.width)}, ${tile.y}. ${document.getElementById('hud-terrain')!.textContent}`;
+        if (this.moveMode) {
+          this.setMoveMode(false);
+          this.handleMoveOrAttackAt(x, y);
+        } else this.handleTileClick(x, y);
         return;
       }
       if (e.key === 'Escape') {
@@ -800,13 +795,6 @@ export class IsoMapView {
         this.dirty = true;
         return;
       }
-      const step = 48;
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.world.x += step;
-      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.world.x -= step;
-      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.world.y += step;
-      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.world.y -= step;
-      else return;
-      this.dirty = true;
     });
 
     window.addEventListener('resize', () => {
@@ -1045,7 +1033,7 @@ export class IsoMapView {
       : null;
   }
 
-  private renderVisibleWindow(): void {
+  private renderVisibleWindow(force: boolean): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
     this.callbacks.onViewport?.({
@@ -1066,6 +1054,9 @@ export class IsoMapView {
     const minGy = Math.max(0, Math.min(...corners.map((c) => c.y)) - 2);
     const maxGy = Math.min(this.state.map.height - 1, Math.max(...corners.map((c) => c.y)) + 2);
 
+    const bounds = [minGx, maxGx, minGy, maxGy].join(',');
+    if (!force && bounds === this.windowKey) return;
+    this.windowKey = bounds;
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
 
     const activeTileKeys = new Set<string>();
@@ -1100,7 +1091,10 @@ export class IsoMapView {
 
     this.visibleUnits.length = 0;
     const activeFeatures = new Set<string>();
-    this.atmosphere.habitats.length = 0;
+    this.atmosphere.land.length =
+      this.atmosphere.coast.length =
+      this.atmosphere.chimneys.length =
+        0;
     this.atmosphere.water.length = 0;
     this.shores.clear();
     const beach = new GraphicsPath(),
@@ -1213,17 +1207,13 @@ export class IsoMapView {
             foam.moveTo(ax, ay + 1).quadraticCurveTo(cx, cy + 2, bx, by + 1);
           }
         }
-        const px = sx * this.zoom + this.world.x,
-          py = (sy + TILE_H / 2) * this.zoom + this.world.y;
-        if (vis === 'VISIBLE' && px >= 0 && px < w && py >= 0 && py < h) {
+        if (vis === 'VISIBLE') {
           const point = { x: sx, y: sy + TILE_H / 2 };
           if (water) this.atmosphere.water.push(point);
-          if (
-            tile.terrain === 'forest' ||
-            tile.terrain === 'coast' ||
-            citiesByCoord.has(wrappedX + ',' + gy)
-          )
-            this.atmosphere.habitats.push(point);
+          if (tile.terrain === 'coast') this.atmosphere.coast.push(point);
+          if (!water) this.atmosphere.land.push(point);
+          if (citiesByCoord.has(wrappedX + ',' + gy))
+            this.atmosphere.chimneys.push({ x: sx + 8, y: sy + TILE_H * 0.96 - 34 });
         }
         // Cultural territory borders
         if (tile.ownerCivId) {

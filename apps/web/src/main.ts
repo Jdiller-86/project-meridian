@@ -97,7 +97,7 @@ async function bootstrap(): Promise<void> {
       if (unitId && unitId !== selectedUnitId) sound.tap();
       selectedUnitId = unitId;
       mapView.setSelectedUnit(unitId);
-      if (centerPos) mapView.centerOnCoord(centerPos);
+      if (centerPos) mapView.panToTile(centerPos.x, centerPos.y);
       hud.setState(state, selectedUnitId);
     },
     onToggleMove: () => mapView.toggleMoveMode(),
@@ -194,7 +194,7 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  const minimap = new Minimap((pos) => mapView.panToCoord(pos));
+  const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   mapView = await IsoMapView.create(container, state, {
     onViewport: (v) => minimap.draw(state, v),
     onHover: (info) => hud.updateHover(info),

@@ -11,7 +11,7 @@
   </head>
   <body>
     <main id="app" aria-label="Game map">
-    <p id="map-keys" class="sr-only">Focus the map and use the arrow keys to choose a tile. Enter selects it. With a unit selected, M chooses a destination and Enter issues the order.</p>
+    <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. With a unit selected, M chooses a destination and Enter issues the order.</p>
     <span id="map-position" role="status" class="sr-only"></span>
     </main>
     <div id="hud" inert>
@@ -123,8 +123,8 @@
 
         <div class="hud-card hud-controls">
           <span>Tap or click to select</span>
-          <span>Drag or scroll to pan</span>
-          <span>Pinch or Ctrl + scroll to zoom</span>
+          <span>Drag or two-finger scroll to pan</span>
+          <span>Wheel or pinch to zoom</span>
           <strong id="hud-zoom">1.00x</strong>
         </div>
         <button id="btn-end-turn" class="end-turn"><img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" /><span>End Turn</span></button>

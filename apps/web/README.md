@@ -15,3 +15,13 @@ The web client loads the map atlases and interface artwork from `apps/web/public
   - `progress_track.png` & `progress_fill.png` (tech/production/loyalty bars)
 - `public/assets/ui/frames/dark_panel.png` (`512x512` dark-walnut & brass 9-slice frame for Unit Bar & Minimap)
 - `public/assets/ui/controls/` — 8 utility medallions (`ctrl_close`, `ctrl_save`, `ctrl_load`, `ctrl_new_game`, `ctrl_grid`, `ctrl_audio_on`, `ctrl_audio_mute`, `ctrl_fx`).
+
+## Living-world artwork
+
+- `public/assets/ambient/clouds/atlas.json` (`cloud_shadow_0..2.png`, `512x256` true soft-alpha cool-indigo `#1A2840` watercolor cloud shadows — render at `alpha: 0.20–0.28`, `blendMode: 'multiply'`).
+- `public/assets/ambient/wildlife/atlas.json` (`128x128` hand-inked sprites + animations):
+  - `bird_hawk_0.png` / `bird_hawk_1.png` (2-frame woodland hawk flock)
+  - `bird_gull_0.png` / `bird_gull_1.png` (2-frame coastal seagull flock)
+  - `whale_breach.png` & `dolphin_leap.png` (periodic ocean/coast splashes)
+  - `trade_cart_ne.png` & `trade_cart_nw.png` (tiny horse-drawn trade wagons gliding along `tile.hasRoad`)
+  - `smoke_puff.png` (hand-inked rising city chimney smoke)

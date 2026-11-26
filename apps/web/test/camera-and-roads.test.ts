@@ -1,0 +1,81 @@
+import { expect, it } from 'vitest';
+import { createInitialGameState } from '@meridian/sim-core';
+import { CameraMotion } from '../src/renderer/CameraMotion.js';
+import { tradeRoutes } from '../src/renderer/tradeRoutes.js';
+
+it('keeps the cursor over its world point at every intermediate zoom', () => {
+  const camera = new CameraMotion();
+  camera.glide(-300, 150);
+  camera.tick(1, false);
+  const cursor = { x: 450, y: 220 };
+  const wx = cursor.x - camera.x,
+    wy = cursor.y - camera.y;
+  camera.zoomBetween(cursor, cursor, 1.7, false);
+  expect(camera.zoom).toBe(1);
+  for (let i = 0; i < 30; i++) {
+    camera.tick(1 / 60, false);
+    expect((cursor.x - camera.x) / camera.zoom).toBeCloseTo(wx, 3);
+    expect((cursor.y - camera.y) / camera.zoom).toBeCloseTo(wy, 3);
+  }
+});
+
+it('integrates held keys, release and drag momentum consistently at 30, 60 and 120 Hz', () => {
+  function travel(fps: number) {
+    const c = new CameraMotion();
+    const advance = () => {
+      for (let i = 0; i < fps; i++) c.tick(1 / fps, false);
+    };
+    c.keyDown('d');
+    c.keyDown('arrowup');
+    advance();
+    c.keys.clear();
+    advance();
+    c.grab(2000);
+    c.drag(24, 8, 2020);
+    c.release(2020);
+    advance();
+    expect(c.x).toBeLessThan(0);
+    expect(c.y).toBeGreaterThan(0);
+    return [c.x, c.y];
+  }
+  const reference = travel(60);
+  for (const fps of [30, 120])
+    travel(fps).forEach((n, i) => expect(n).toBeCloseTo(reference[i]!, 3));
+});
+
+it('cancels a destination immediately on grab or the first pan key', () => {
+  const c = new CameraMotion();
+  c.glide(200, 300);
+  c.tick(0.1, false);
+  c.grab(100);
+  const stopped = c.x;
+  c.tick(0.2, false);
+  expect(c.x).toBe(stopped);
+  c.glide(-1000, 0);
+  c.keyDown('a');
+  c.tick(0.1, false);
+  expect(c.x).toBeGreaterThan(stopped);
+});
+
+it('connects same-owner cities across a wrapped road and rejects broken or hostile links', () => {
+  const state = createInitialGameState(1, 32, 22, 3);
+  const [a, b] = Object.values(state.cities);
+  a!.pos = { x: 31, y: 5 };
+  b!.pos = { x: 1, y: 5 };
+  b!.ownerCivId = a!.ownerCivId;
+  state.cities = { [a!.id]: a!, [b!.id]: b! };
+  const row = 5 * 32;
+  for (const tile of state.map.tiles) tile.hasRoad = false;
+  for (const x of [31, 0, 1]) {
+    const t = state.map.tiles[row + x]!;
+    t.hasRoad = true;
+    t.ownerCivId = a!.ownerCivId;
+  }
+  const paths = () => tradeRoutes(state).map((route) => route.map((p) => p.x));
+  expect(paths()).toEqual([[31, 0, 1]]);
+  state.map.tiles[row]!.hasRoad = false;
+  expect(paths()).toEqual([]);
+  state.map.tiles[row]!.hasRoad = true;
+  b!.ownerCivId = 'rival';
+  expect(paths()).toEqual([]);
+});
