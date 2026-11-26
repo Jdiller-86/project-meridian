@@ -1534,8 +1534,12 @@ export class IsoMapView {
             banner.addChild(ribbon);
             const bg = new Graphics();
             banner.addChild(bg);
+            // Rasterize small lettering above display density so the 2x map zoom
+            // can sample the fine serifs without magnifying the original glyph pixels.
+            const textResolution = Math.max(3, 2 * this.app.renderer.resolution);
             if (city.loyalty < 100 && city.loyaltyLoss) {
               const warning = new Text({
+                resolution: textResolution,
                 text: 'Loyalty falling · ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
                 style: {
                   fontSize: 11,
@@ -1550,6 +1554,7 @@ export class IsoMapView {
             }
 
             const popTxt = new Text({
+              resolution: textResolution,
               text: String(city.population),
               style: { fontSize: 10, fill: 0xfefae0, fontWeight: 'bold' },
             });
@@ -1557,6 +1562,7 @@ export class IsoMapView {
             banner.addChild(popTxt);
 
             const nameTxt = new Text({
+              resolution: textResolution,
               text: city.name,
               style: {
                 fontFamily: ['Cinzel Variable', 'Georgia', 'serif'],
@@ -1567,7 +1573,7 @@ export class IsoMapView {
             });
             nameTxt.anchor.set(0, 0.5);
             const badgeWidth = Math.max(14, popTxt.width + 5);
-            const available = 96 - badgeWidth - 3;
+            const available = 80 - badgeWidth - 3;
             nameTxt.style.fontSize = Math.max(9.5, Math.min(12, (12 * available) / nameTxt.width));
             if (nameTxt.width > available) nameTxt.width = available;
             const left = -(badgeWidth + 3 + nameTxt.width) / 2;
