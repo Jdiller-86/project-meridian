@@ -1,0 +1,28 @@
+# Project Meridian — Planning & Development Docs
+
+Drop this `docs/` folder into the root of your Git repository alongside `ancient-era-assets.zip` (unzipped into `apps/web/`).
+
+- `docs/01-GDD.md` — Game Design Document (core loops, square-grid rules, Civ Rev 2 stacking, 36-tech tree, civs, units, victories, art/animation spec)
+- `docs/02-SYSTEMS-MATH.md` — Deterministic balance formulas, combat math, cultural borders/loyalty, and AI utility weights
+- `docs/03-ARCHITECTURE.md` — pnpm monorepo layout, TypeScript interfaces, isometric projection, PixiJS 8 pipeline, and Tauri 2.0 / Capacitor packaging
+- `docs/04-IMPLEMENTATION-ROADMAP.md` — Coding-agent rules, phased milestones, and Phase 0 kickoff prompt for Google Antigravity / OpenAI Codex
+- `docs/civ-4x-development-plan.html` — Visual overview blueprint (open in any browser)
+
+## Play Phase 2
+
+Run `pnpm dev` and open the local URL. **New** starts a 44 × 28 map with Rome and five rival civilizations. Existing Phase 1 saves retain their original map and opponents.
+
+Drag the map with one finger or a mouse, scroll a trackpad with two fingers, or use WASD to pan. Pinch on the map or hold Ctrl while scrolling to zoom around the pointer. Tap or click a friendly unit to select it, then tap a highlighted destination to move or attack. Choose **Move** (or press **M**) to target a friendly stack or a more distant tile. With a mouse, hold the right button to preview an order and release to issue it. Press **Y** to toggle yields.
+
+Explore to make contact, then open **Diplomacy** for each leader’s relationship breakdown. Resource deals exchange an agreed amount of gold up front for 15 turns of supply. Losing the source or declaring war ends the deal. A frontier city’s warning shows the time left at its current loyalty loss. If it flips, its local garrison changes allegiance with it.
+
+Run the headless checks from the repository root.
+
+```sh
+pnpm test
+pnpm sim-bench --games 25 --turns 100
+pnpm sim-bench --games 50 --turns 150
+pnpm build
+```
+
+The benchmark runs six computer-controlled civilizations on consecutive seeds. It checks ownership, unit stacks, city garrisons, resource connections and turn order throughout play. It reports mean AI turn time and fails at 50 ms or above.

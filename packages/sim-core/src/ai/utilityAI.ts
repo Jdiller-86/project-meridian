@@ -1,0 +1,295 @@
+import { CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { applyCommand } from '../commands/applyCommand.js';
+import type { GameCommand, PlayerCommand, CommandResult, SimEvent } from '../commands/types.js';
+import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
+import type { City, GameState, GridCoord, Unit } from '../state/types.js';
+import { previewCombat } from '../systems/combat.js';
+import { atWar, relation, relationshipFactors } from '../systems/diplomacy.js';
+import { getAvailableBuilds, getAvailableTechs } from '../systems/economy.js';
+import { findPath, getReachableTiles } from '../systems/pathfinding.js';
+import { hasBit } from '../systems/visibility.js';
+
+const same = (a: GridCoord, b: GridCoord) => a.x === b.x && a.y === b.y;
+const distance = (s: GameState, a: GridCoord, b: GridCoord) => chebyshevDistance(a, b, s.map.width);
+const tileAt = (s: GameState, p: GridCoord) => s.map.tiles[getTileIndex(p.x, p.y, s.map.width)]!;
+function isVisible(s: GameState, p: GridCoord) {
+  return hasBit(s.civs[s.activeCivIndex]!.visibleBitset, getTileIndex(p.x, p.y, s.map.width));
+}
+function choose(candidates: { score: number; cmd: PlayerCommand }[]): GameCommand | undefined {
+  const max = Math.max(...candidates.map((c) => c.score));
+  const choices = candidates.filter((c) => c.score === max).map((c) => c.cmd);
+  return choices.length > 1 ? { type: 'AI_CHOICE', choices } : choices[0];
+}
+
+// Search access from the actual settler (or its producing city). A promising
+// tile across an ocean is not an expansion opportunity.
+export function settleSite(s: GameState, origin: GridCoord, civId: string): GridCoord | undefined {
+  const cities = Object.values(s.cities);
+  const blocked = new Set(
+    Object.values(s.units)
+      .filter((u) => u.ownerCivId !== civId)
+      .map((u) => getTileIndex(u.pos.x, u.pos.y, s.map.width)),
+  );
+  const seen = new Set<number>(),
+    queue = [origin];
+  for (let head = 0; head < queue.length; head++) {
+    const p = queue[head]!,
+      tile = tileAt(s, p);
+    if (
+      (!tile.ownerCivId || tile.ownerCivId === civId) &&
+      !tile.hasBarbarianCamp &&
+      cities.every((c) => distance(s, c.pos, p) > 2) &&
+      TERRAIN_BY_ID[tile.terrain]?.domain === 'land'
+    )
+      return p;
+    for (const n of getNeighbors8(p, s.map.width, s.map.height)) {
+      const k = getTileIndex(n.x, n.y, s.map.width);
+      if (seen.has(k) || blocked.has(k) || distance(s, origin, n) > 8) continue;
+      seen.add(k);
+      const t = tileAt(s, n);
+      if (TERRAIN_BY_ID[t.terrain]?.domain === 'land' && (!t.ownerCivId || t.ownerCivId === civId))
+        queue.push(n);
+    }
+  }
+}
+export function productionOrder(s: GameState, city: City): GameCommand | undefined {
+  const civ = s.civs[s.activeCivIndex]!,
+    personality = CIVS_BY_ID[civ.templateId]!.personality;
+  const builds = getAvailableBuilds(s, city),
+    units = Object.values(s.units),
+    own = units.filter((u) => u.ownerCivId === civ.id);
+  const cities = Object.values(s.cities).filter((c) => c.ownerCivId === civ.id);
+  const strength = (u: Unit) => (UNITS_BY_ID[u.typeId]?.defense ?? 0) * (u.isArmy ? 3 : 1);
+  const threat = units
+    .filter(
+      (u) => atWar(s, civ.id, u.ownerCivId) && isVisible(s, u.pos) && distance(s, city.pos, u.pos) <= 3,
+    )
+    .reduce((n, u) => n + strength(u), 0);
+  const garrison = own.filter((u) => same(u.pos, city.pos)).reduce((n, u) => n + strength(u), 0);
+  const defender = builds.units
+    .filter((u) => u.attack > 0 && u.domain === 'land')
+    .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
+  const needSettler =
+    cities.length + own.filter((u) => u.typeId === 'settler').length < 2 + civ.era &&
+    city.population >= 2 &&
+    settleSite(s, city.pos, civ.id);
+  const wantsCulture = s.map.tiles.some(
+    (t) =>
+      t.resource &&
+      !t.ownerCivId &&
+      RESOURCES_BY_ID[t.resource]!.category !== 'bonus' &&
+      (!RESOURCES_BY_ID[t.resource]!.revealTech ||
+        civ.unlockedTechs.includes(RESOURCES_BY_ID[t.resource]!.revealTech!)) &&
+      distance(s, city.pos, t) <= city.borderLevel + 1,
+  );
+  const candidates: { cmd: PlayerCommand; score: number }[] = [];
+  for (const unit of builds.units) {
+    const settler = unit.canFoundCity;
+    if (settler && !needSettler) continue;
+    if (!settler && own.length >= cities.length * 3 + 4 && threat <= garrison) continue;
+    const base = settler ? 2.2 : 1 + unit.defense * 0.33 + unit.attack * 0.25;
+    const eraNeed = settler ? 1 : (1 + unit.era * 0.15) * (unit.domain === 'naval' ? 0.4 : 1);
+    const urgency = settler ? 3 : unit === defender && threat > garrison ? 4 : 1;
+    const score = base * eraNeed * (settler ? personality.expansion : personality.military) * urgency;
+    candidates.push({
+      score,
+      cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: unit.id },
+    });
+  }
+  for (const b of builds.buildings) {
+    const culture = b.id === 'temple' || b.id === 'library';
+    const base = culture ? 2.4 : b.id === 'granary' ? 2.3 : 1;
+    const urgency = culture && wantsCulture ? 2.2 : 1;
+    const eraNeed = city.population >= 2 ? 1.15 : 1;
+    candidates.push({
+      score: base * eraNeed * personality.infrastructure * urgency,
+      cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: b.id },
+    });
+  }
+  return choose(candidates);
+}
+function moveToward(s: GameState, u: Unit, target: GridCoord): PlayerCommand | undefined {
+  const path = findPath(s, u.id, target)?.path;
+  if (path?.length) return { type: 'MOVE_UNIT', unitId: u.id, path };
+}
+export function runAiTurn(
+  initial: GameState,
+  onCommand?: (result: CommandResult) => void,
+): CommandResult {
+  let state = initial;
+  const civ = initial.civs[initial.activeCivIndex]!,
+    civId = civ.id;
+  const events: SimEvent[] = [];
+  const issue = (cmd: GameCommand | undefined) => {
+    if (!cmd) return;
+    const result = applyCommand(state, cmd);
+    state = result.nextState;
+    events.push(...result.events);
+    onCommand?.(result);
+  };
+  const own = () => Object.values(state.units).filter((u) => u.ownerCivId === civId);
+  const leader = CIVS_BY_ID[civ.templateId];
+  if (leader) {
+    for (const other of state.civs) {
+      const pair = relation(state, civId, other.id);
+      if (!pair.met || other.id === civId || other.templateId === 'barbarians') continue;
+      const score = Object.values(relationshipFactors(state, civId, other.id)).reduce(
+        (a, b) => a + b,
+        0,
+      );
+      if (
+        pair.status === 'peace' &&
+        !pair.treaty &&
+        (score <= -2 || (leader.personality.style === 'Aggressive' && score <= 0))
+      )
+        issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
+      else if (pair.status === 'war' && score >= 0 && state.turn - (pair.pastWarTurn ?? state.turn) >= 8)
+        issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
+    }
+    if (!civ.activeTechId) {
+      const tech = getAvailableTechs(state, civId).sort((a, b) => a.cost - b.cost)[0];
+      if (tech) issue({ type: 'SELECT_TECH', civId, techId: tech.id });
+    }
+    for (const city of Object.values(state.cities)) {
+      if (city.ownerCivId === civId && !city.productionQueue.length) issue(productionOrder(state, city));
+    }
+    const threatenedCities = Object.values(state.cities).filter(
+      (c) =>
+        c.ownerCivId === civId &&
+        Object.values(state.units).some(
+          (e) => atWar(state, civId, e.ownerCivId) && distance(state, c.pos, e.pos) <= 2,
+        ),
+    );
+    const siege = (u: Unit) => threatenedCities.some((c) => same(c.pos, u.pos));
+    const reserved = new Set<string>();
+    for (const anchor of own()) {
+      if (
+        anchor.isArmy ||
+        anchor.typeId === 'settler' ||
+        reserved.has(anchor.id) ||
+        !state.units[anchor.id]
+      )
+        continue;
+      if (siege(anchor)) continue;
+      const group = own()
+        .filter(
+          (u) =>
+            !u.isArmy &&
+            !reserved.has(u.id) &&
+            u.typeId === anchor.typeId &&
+            distance(state, u.pos, anchor.pos) <= 2 &&
+            !siege(u),
+        )
+        .sort((a, b) => distance(state, a.pos, anchor.pos) - distance(state, b.pos, anchor.pos))
+        .slice(0, 3);
+      if (group.length < 3) continue;
+      for (const u of group) {
+        reserved.add(u.id);
+        if (u.movesLeft && !same(u.pos, anchor.pos)) issue(moveToward(state, u, anchor.pos));
+      }
+      if (group.every((u) => same(state.units[u.id]!.pos, anchor.pos)))
+        issue({ type: 'FORM_ARMY', tile: anchor.pos, unitTypeId: anchor.typeId });
+    }
+    for (const u of own()) {
+      if (!u.movesLeft || reserved.has(u.id)) continue;
+      if (u.typeId === 'settler') {
+        const site = settleSite(state, u.pos, civId);
+        if (site && !same(site, u.pos)) issue(moveToward(state, u, site));
+        if (site && same(state.units[u.id]!.pos, site)) issue({ type: 'FOUND_CITY', settlerId: u.id });
+        continue;
+      }
+      const reachable = [...getReachableTiles(state, u.id).values()];
+      const attacks = reachable
+        .filter((t) => t.isAttackTarget && isVisible(state, t.coord))
+        .map((t) => {
+          const preview = previewCombat(state, u.id, t.coord);
+          const defender = preview?.defenderId ? state.units[preview.defenderId] : undefined;
+          const owner =
+            defender?.ownerCivId ??
+            Object.values(state.cities).find((c) => same(c.pos, t.coord))?.ownerCivId;
+          const priority = !defender
+            ? 5
+            : ['settler', 'catapult'].includes(defender.typeId)
+              ? 4
+              : defender.isArmy && defender.hp < defender.maxHp
+                ? 3
+                : 2;
+          return {
+            t,
+            prob: preview?.winProbability ?? 0,
+            priority,
+            hostile: owner && atWar(state, civId, owner),
+          };
+        })
+        .filter((a) => a.hostile && a.prob >= (leader.personality.style === 'Aggressive' ? 50 : 62))
+        .sort((a, b) => b.priority - a.priority || b.prob - a.prob);
+      let attacked = false;
+      for (const { t } of attacks) {
+        if (distance(state, u.pos, t.coord) > 1) {
+          const approach = findPath(state, u.id, t.coord)?.path.slice(0, -1);
+          if (approach?.length) issue({ type: 'MOVE_UNIT', unitId: u.id, path: approach });
+        }
+        const now = state.units[u.id]!;
+        if (now.movesLeft && distance(state, now.pos, t.coord) === 1) {
+          issue({ type: 'ATTACK_TILE', attackerId: u.id, target: t.coord });
+          attacked = true;
+          break;
+        }
+      }
+      if (attacked || !state.units[u.id]?.movesLeft) continue;
+      const targets = Object.values(state.cities).filter(
+        (c) => atWar(state, civId, c.ownerCivId) && isVisible(state, c.pos),
+      );
+      const candidates = reachable
+        .filter((t) => !t.isAttackTarget)
+        .map((t) => {
+          const tile = tileAt(state, t.coord);
+          const unseen = getNeighbors8(t.coord, state.map.width, state.map.height).filter(
+            (n) =>
+              !hasBit(
+                state.civs[state.activeCivIndex]!.exploredBitset,
+                getTileIndex(n.x, n.y, state.map.width),
+              ),
+          ).length;
+          const strategic =
+            tile.resource &&
+            RESOURCES_BY_ID[tile.resource]!.category === 'strategic' &&
+            tile.connectedResource &&
+            tile.ownerCivId &&
+            atWar(state, civId, tile.ownerCivId);
+          const advance = targets.some(
+            (c) => distance(state, t.coord, c.pos) < distance(state, u.pos, c.pos),
+          );
+          const score = (strategic ? 12 : 0) + (tile.hasRuins ? 10 : 0) + (advance ? 5 : 0) + unseen;
+          return { score, t };
+        });
+      const best = Math.max(...candidates.map((c) => c.score));
+      // Once the frontier is explored, leave a defender in each city.
+      if (
+        best === 0 &&
+        Object.values(state.cities).some((c) => c.ownerCivId === civId && same(c.pos, u.pos)) &&
+        own()
+          .filter((other) => same(other.pos, u.pos) && UNITS_BY_ID[other.typeId]!.attack > 0)
+          .sort(
+            (a, b) =>
+              UNITS_BY_ID[b.typeId]!.defense * (b.isArmy ? 3 : 1) -
+                UNITS_BY_ID[a.typeId]!.defense * (a.isArmy ? 3 : 1) || a.id.localeCompare(b.id),
+          )[0]?.id === u.id
+      )
+        continue;
+      const orders = candidates
+        .filter((c) => c.score === best)
+        .map(({ t, score }) => {
+          const path =
+            distance(state, u.pos, t.coord) === 1
+              ? [t.coord]
+              : (findPath(state, u.id, t.coord)?.path ?? []);
+          return { score, cmd: { type: 'MOVE_UNIT' as const, unitId: u.id, path } };
+        })
+        .filter((c) => c.cmd.path.length);
+      issue(choose(orders));
+    }
+  }
+  issue({ type: 'END_TURN', civId });
+  return { nextState: state, events };
+}

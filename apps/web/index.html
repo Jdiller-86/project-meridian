@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Project Meridian</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud">
+      <!-- Top Strategy Bar -->
+      <header class="hud-topbar">
+        <div class="topbar-group">
+          <span class="hud-badge">Turn <strong id="hud-turn">1</strong></span>
+          <span class="topbar-stat">Gold: <strong id="hud-gold">25</strong></span>
+          <label class="topbar-slider">
+            Sci <strong id="hud-sci-pct">70%</strong>
+            <input id="hud-sci-slider" type="range" min="0" max="100" step="10" value="70" />
+          </label>
+          <button id="btn-tech" class="hud-btn">Tech: Pottery (0/25)</button>
+        </div>
+        <div class="topbar-group">
+          <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false">Diplomacy</button>
+          <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
+          <button id="btn-save" class="hud-btn">Save</button>
+          <button id="btn-load" class="hud-btn">Load</button>
+          <button id="btn-new" class="hud-btn">New</button>
+          <button id="btn-end-turn" class="hud-btn hud-btn-primary">End Turn</button>
+        </div>
+      </header>
+
+      <aside id="diplomacy" class="hud-card hidden" aria-labelledby="dip-title">
+        <div class="modal-header"><h2 id="dip-title">Diplomacy</h2><button id="dip-close" class="hud-btn">Close</button></div>
+        <div id="dip-content"></div>
+      </aside>
+      <span id="victory-status" role="status"></span>
+      <span id="ai-status" role="status"></span>
+      <!-- Top-Right Tile & Combat Preview -->
+      <aside class="hud-side">
+        <div class="hud-card hud-tile" id="tile-readout">
+          <div class="hud-row">
+            <span class="hud-label">Tile</span>
+            <span class="hud-value" id="hud-coord">(—, —)</span>
+          </div>
+          <div class="hud-row">
+            <span class="hud-label">Terrain</span>
+            <span class="hud-value" id="hud-terrain">Hover a tile</span>
+          </div>
+          <div class="hud-row">
+            <span class="hud-label">Yields</span>
+            <span class="hud-value" id="hud-yields">—</span>
+          </div>
+          <div class="hud-row hidden" id="hud-feature-row">
+            <span class="hud-label">Details</span>
+            <span class="hud-value" id="hud-feature">—</span>
+          </div>
+        </div>
+
+        <div class="hud-card hud-combat hidden" id="combat-preview">
+          <div class="combat-title">Combat Odds: <strong id="combat-win">50%</strong></div>
+          <div class="hud-row">
+            <span id="combat-atk-name">Warrior</span>
+            <span id="combat-atk-str">1.0</span>
+          </div>
+          <div class="hud-row">
+            <span id="combat-def-name">Barbarian</span>
+            <span id="combat-def-str">1.0</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Event Toast -->
+      <div id="hud-toast" class="hud-toast hidden"></div>
+
+      <!-- Bottom Unit / Stack Bar -->
+      <footer class="hud-bottom">
+        <div class="hud-card unit-bar hidden" id="unit-bar">
+          <div class="unit-top">
+            <img id="unit-thumb" class="unit-thumb" src="" alt="" />
+            <div class="unit-meta">
+              <div class="unit-header">
+                <strong id="unit-name">Warrior</strong>
+                <span id="unit-stats">HP 6/6 • Moves 1</span>
+              </div>
+              <div id="stack-tabs" class="stack-tabs"></div>
+            </div>
+          </div>
+          <div class="unit-actions">
+            <label class="stack-toggle">
+              <input type="checkbox" id="chk-move-stack" /> Move Stack
+            </label>
+            <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
+            <button id="btn-open-city" class="hud-btn hidden">Open City</button>
+            <button id="btn-form-army" class="hud-btn hud-btn-gold hidden">Form Army (3x)</button>
+            <button id="btn-found-city" class="hud-btn hud-btn-primary hidden">Found City</button>
+            <button id="btn-fortify" class="hud-btn">Fortify</button>
+          </div>
+        </div>
+
+        <div class="hud-card hud-controls">
+          <span>Tap or click to select</span>
+          <span>Drag or scroll to pan</span>
+          <span>Pinch or Ctrl + scroll to zoom</span>
+          <strong id="hud-zoom">1.00x</strong>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Tech Picker Modal -->
+    <div id="tech-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Research Technologies</h2>
+          <button id="btn-close-tech" class="hud-btn">Close</button>
+        </div>
+        <div id="tech-list" class="modal-list"></div>
+      </div>
+    </div>
+
+    <!-- City Modal -->
+    <div id="city-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="city-modal-title">Rome (Pop 1)</h2>
+          <button id="btn-close-city" class="hud-btn">Close</button>
+        </div>
+        <div id="city-yields" class="city-yields"></div>
+        <div class="city-focus-row">
+          <span>Focus:</span>
+          <button class="hud-btn focus-btn" data-focus="balanced">Balanced</button>
+          <button class="hud-btn focus-btn" data-focus="food">Food</button>
+          <button class="hud-btn focus-btn" data-focus="production">Prod</button>
+          <button class="hud-btn focus-btn" data-focus="trade">Trade</button>
+        </div>
+        <div class="city-prod-active">
+          <span id="city-active-prod">Producing: Warrior (0/15)</span>
+          <button id="btn-rush-buy" class="hud-btn hud-btn-gold">Rush-Buy</button>
+        </div>
+        <div id="city-build-list" class="modal-list"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

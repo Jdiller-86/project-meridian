@@ -1,0 +1,174 @@
+import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
+import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
+import type { GameState, GridCoord, Tile } from '../state/types.js';
+
+export function getTileMoveCost(
+  tile: Tile,
+  unitDef: UnitDef,
+  unlockedTechs: readonly string[],
+): number | null {
+  const terrainDef = TERRAIN_BY_ID[tile.terrain];
+  if (!terrainDef || !terrainDef.passable || terrainDef.moveCost === null) {
+    return null;
+  }
+  if (unitDef.domain === 'land') {
+    if (terrainDef.domain !== 'land') return null;
+    return tile.hasRoad ? 0.5 : terrainDef.moveCost;
+  }
+  if (unitDef.domain === 'naval') {
+    if (tile.terrain === 'coast') return terrainDef.moveCost;
+    if (tile.terrain === 'ocean' && unlockedTechs.includes('navigation')) {
+      return terrainDef.moveCost;
+    }
+    return null;
+  }
+  return 1;
+}
+
+function foreignOccupants(state: GameState, civId: string): Set<number> {
+  const occupied = new Set<number>();
+  for (const actor of [...Object.values(state.units), ...Object.values(state.cities)]) {
+    if (actor.ownerCivId !== civId)
+      occupied.add(getTileIndex(actor.pos.x, actor.pos.y, state.map.width));
+  }
+  return occupied;
+}
+
+export function findPath(
+  state: GameState,
+  unitId: string,
+  goal: GridCoord,
+): { path: GridCoord[]; totalCost: number } | null {
+  const unit = state.units[unitId];
+  if (!unit) return null;
+  const unitDef = UNITS_BY_ID[unit.typeId];
+  if (!unitDef) return null;
+  const civ = state.civs.find((c) => c.id === unit.ownerCivId);
+  const unlockedTechs = civ?.unlockedTechs ?? [];
+
+  const { width, height, tiles } = state.map;
+  const foreign = foreignOccupants(state, unit.ownerCivId);
+  const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
+  const target = { x: wrapX(goal.x, width), y: goal.y };
+
+  if (target.y < 0 || target.y >= height) return null;
+  if (start.x === target.x && start.y === target.y) return { path: [], totalCost: 0 };
+
+  const targetTile = tiles[getTileIndex(target.x, target.y, width)]!;
+  if (getTileMoveCost(targetTile, unitDef, unlockedTechs) === null) return null;
+
+  const key = (c: GridCoord) => `${c.x},${c.y}`;
+  const startKey = key(start);
+  const goalKey = key(target);
+
+  const open: GridCoord[] = [start];
+  const cameFrom = new Map<string, GridCoord>();
+  const gScore = new Map<string, number>([[startKey, 0]]);
+  const fScore = new Map<string, number>([[startKey, chebyshevDistance(start, target, width)]]);
+
+  while (open.length > 0) {
+    let bestIdx = 0;
+    let bestF = fScore.get(key(open[0]!)) ?? Infinity;
+    for (let i = 1; i < open.length; i++) {
+      const f = fScore.get(key(open[i]!)) ?? Infinity;
+      if (f < bestF) {
+        bestF = f;
+        bestIdx = i;
+      }
+    }
+
+    const current = open.splice(bestIdx, 1)[0]!;
+    const currentKey = key(current);
+    if (currentKey === goalKey) {
+      const path: GridCoord[] = [];
+      let curr: GridCoord | undefined = current;
+      while (curr && key(curr) !== startKey) {
+        path.unshift(curr);
+        curr = cameFrom.get(key(curr));
+      }
+      return { path, totalCost: gScore.get(goalKey) ?? 0 };
+    }
+
+    const currentG = gScore.get(currentKey) ?? Infinity;
+    for (const neighbor of getNeighbors8(current, width, height)) {
+      const nKey = key(neighbor);
+      const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
+      const stepCost = getTileMoveCost(nTile, unitDef, unlockedTechs);
+      if (stepCost === null) continue;
+      if (nKey !== goalKey && foreign.has(getTileIndex(neighbor.x, neighbor.y, width))) continue;
+
+      const tentativeG = currentG + stepCost;
+      if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
+        cameFrom.set(nKey, current);
+        gScore.set(nKey, tentativeG);
+        fScore.set(nKey, tentativeG + 0.5 * chebyshevDistance(neighbor, target, width));
+        if (!open.some((o) => o.x === neighbor.x && o.y === neighbor.y)) {
+          open.push(neighbor);
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+export interface ReachableTile {
+  coord: GridCoord;
+  cost: number;
+  isAttackTarget: boolean;
+}
+
+export function getReachableTiles(state: GameState, unitId: string): Map<string, ReachableTile> {
+  const result = new Map<string, ReachableTile>();
+  const unit = state.units[unitId];
+  if (!unit || unit.movesLeft <= 0) return result;
+
+  const unitDef = UNITS_BY_ID[unit.typeId];
+  if (!unitDef) return result;
+  const civ = state.civs.find((c) => c.id === unit.ownerCivId);
+  const unlockedTechs = civ?.unlockedTechs ?? [];
+
+  const { width, height, tiles } = state.map;
+  const foreign = foreignOccupants(state, unit.ownerCivId);
+  const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
+  const key = (c: GridCoord) => `${c.x},${c.y}`;
+
+  const bestCost = new Map<string, number>([[key(start), 0]]);
+  const queue: Array<{ coord: GridCoord; cost: number }> = [{ coord: start, cost: 0 }];
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const current = queue.shift()!;
+    const currentKey = key(current.coord);
+    if (current.cost > (bestCost.get(currentKey) ?? Infinity)) continue;
+
+    for (const neighbor of getNeighbors8(current.coord, width, height)) {
+      const nKey = key(neighbor);
+      const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
+      const stepCost = getTileMoveCost(nTile, unitDef, unlockedTechs);
+      if (stepCost === null) continue;
+
+      const isEnemy = foreign.has(getTileIndex(neighbor.x, neighbor.y, width));
+      if (isEnemy) {
+        if (unitDef.attack > 0 && current.cost < unit.movesLeft) {
+          result.set(nKey, { coord: neighbor, cost: current.cost + 1, isAttackTarget: true });
+        }
+        continue;
+      }
+
+      const nextCost = current.cost + stepCost;
+      const canStep = nextCost <= unit.movesLeft || (current.cost === 0 && unit.movesLeft > 0);
+      if (!canStep) continue;
+
+      if (nextCost < (bestCost.get(nKey) ?? Infinity)) {
+        bestCost.set(nKey, nextCost);
+        result.set(nKey, { coord: neighbor, cost: nextCost, isAttackTarget: false });
+        if (nextCost < unit.movesLeft) {
+          queue.push({ coord: neighbor, cost: nextCost });
+        }
+      }
+    }
+  }
+
+  return result;
+}

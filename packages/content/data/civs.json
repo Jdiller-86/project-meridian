@@ -1,0 +1,227 @@
+[
+  {
+    "id": "rome",
+    "name": "Rome",
+    "color": "#b83227",
+    "alwaysOnTrait": {
+      "name": "All Roads Lead to Rome",
+      "description": "Roads auto-build faster; +1 Culture in Capital"
+    },
+    "eraBonuses": {
+      "ancient": "Free Code of Laws",
+      "medieval": "+1 Attack for Legions/Armies",
+      "industrial": "+1 Prod in cities with Factories",
+      "modern": "Half-price Wonders"
+    },
+    "startingTechs": [
+      "code_of_laws"
+    ],
+    "cityNames": [
+      "Rome",
+      "Veii",
+      "Antium",
+      "Cumae",
+      "Neapolis",
+      "Pompeii",
+      "Ravenna",
+      "Mediolanum"
+    ],
+    "leader": "Caesar",
+    "personality": {
+      "style": "Aggressive",
+      "base": 0,
+      "military": 1.3,
+      "expansion": 1.1,
+      "infrastructure": 1
+    },
+    "effects": {
+      "capitalCulture": 1,
+      "medievalArmyAttack": 1
+    }
+  },
+  {
+    "id": "egypt",
+    "name": "Egypt",
+    "color": "#d4a017",
+    "alwaysOnTrait": {
+      "name": "Gift of the Nile",
+      "description": "Starts with 1 random Ancient Wonder"
+    },
+    "eraBonuses": {
+      "ancient": "+1 Food on Desert/River",
+      "medieval": "+1 Trade on Plains",
+      "industrial": "+2 Culture per Temple/Cathedral",
+      "modern": "+50% Wonder culture output"
+    },
+    "startingTechs": [],
+    "cityNames": [
+      "Thebes",
+      "Memphis",
+      "Heliopolis",
+      "Alexandria",
+      "Elephantine",
+      "Byblos",
+      "Giza",
+      "Abydos"
+    ],
+    "leader": "Cleopatra",
+    "personality": {
+      "style": "Builder",
+      "base": 2,
+      "military": 0.9,
+      "expansion": 1.1,
+      "infrastructure": 1.4
+    },
+    "effects": {
+      "startingWonders": [
+        "Pyramids",
+        "Hanging Gardens",
+        "Colossus"
+      ],
+      "riverDesertFood": 1,
+      "medievalPlainsTrade": 1
+    }
+  },
+  {
+    "id": "greece",
+    "name": "Greece",
+    "color": "#357db9",
+    "alwaysOnTrait": {
+      "name": "Hellenic learning",
+      "description": "Starts with Alphabet and attracts extra Great People"
+    },
+    "eraBonuses": {
+      "ancient": "+1 Science on Coast",
+      "medieval": "+1 Defense for Pikemen",
+      "industrial": "Half-price Libraries",
+      "modern": "+25% Science"
+    },
+    "startingTechs": [
+      "alphabet"
+    ],
+    "cityNames": [
+      "Athens",
+      "Sparta",
+      "Corinth",
+      "Argos"
+    ],
+    "leader": "Pericles",
+    "personality": {
+      "style": "Scholar",
+      "base": 1,
+      "military": 1,
+      "expansion": 1,
+      "infrastructure": 1.25
+    },
+    "effects": {
+      "coastScience": 1,
+      "pikemanDefense": 1
+    }
+  },
+  {
+    "id": "mongolia",
+    "name": "Mongolia",
+    "color": "#288061",
+    "alwaysOnTrait": {
+      "name": "Steppe conquest",
+      "description": "Captured barbarian camps become cities"
+    },
+    "eraBonuses": {
+      "ancient": "+1 Move for Horsemen",
+      "medieval": "+2 Attack for Knights",
+      "industrial": "+50% conquest gold",
+      "modern": "+1 Tank movement"
+    },
+    "startingTechs": [],
+    "cityNames": [
+      "Karakorum",
+      "Beshbalik",
+      "Turfan",
+      "Kashgar"
+    ],
+    "leader": "Genghis Khan",
+    "personality": {
+      "style": "Aggressive",
+      "base": -1,
+      "military": 1.45,
+      "expansion": 1,
+      "infrastructure": 0.85
+    },
+    "effects": {
+      "convertCamps": true,
+      "horseMove": 1,
+      "knightAttack": 2
+    }
+  },
+  {
+    "id": "england",
+    "name": "England",
+    "color": "#8454a2",
+    "alwaysOnTrait": {
+      "name": "Royal Navy",
+      "description": "+1 Move for naval units"
+    },
+    "eraBonuses": {
+      "ancient": "+1 Defense for Archers",
+      "medieval": "Half-cost Navigation",
+      "industrial": "+1 naval support",
+      "modern": "+2 coastal gold"
+    },
+    "startingTechs": [],
+    "cityNames": [
+      "London",
+      "York",
+      "Oxford",
+      "Bristol"
+    ],
+    "leader": "Elizabeth",
+    "personality": {
+      "style": "Maritime",
+      "base": 1,
+      "military": 1.05,
+      "expansion": 1.15,
+      "infrastructure": 1.1
+    },
+    "effects": {
+      "navalMove": 1,
+      "archerDefense": 1,
+      "navigationDiscount": 0.5
+    }
+  },
+  {
+    "id": "america",
+    "name": "America",
+    "color": "#25838d",
+    "alwaysOnTrait": {
+      "name": "Frontier settlers",
+      "description": "Starts with a Great Person and trains Settlers faster"
+    },
+    "eraBonuses": {
+      "ancient": "+2% treasury interest per turn",
+      "medieval": "+1 Food on Plains",
+      "industrial": "+50% factory production",
+      "modern": "25% cheaper unit rush buys"
+    },
+    "startingTechs": [],
+    "cityNames": [
+      "Washington",
+      "New York",
+      "Boston",
+      "Philadelphia"
+    ],
+    "leader": "Lincoln",
+    "personality": {
+      "style": "Expansionist",
+      "base": 2,
+      "military": 1,
+      "expansion": 1.45,
+      "infrastructure": 1
+    },
+    "effects": {
+      "startingGreatPeople": 1,
+      "settlerProduction": 0.5,
+      "interest": 0.02,
+      "medievalPlainsFood": 1
+    }
+  }
+]

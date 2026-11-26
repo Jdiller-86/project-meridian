@@ -1,0 +1,301 @@
+import { describe, expect, it } from 'vitest';
+import { CIV_LIST, UNITS_BY_ID } from '@meridian/content';
+import {
+  applyCommand,
+  availableResource,
+  chebyshevDistance,
+  createInitialGameState,
+  getAvailableBuilds,
+  getNeighbors8,
+  getTileIndex,
+  getTileMoveCost,
+  pairKey,
+  previewCombat,
+  productionOrder,
+  rebuildBorders,
+  recomputeVisibility,
+  relation,
+  relationshipFactors,
+  resolveLoyalty,
+  runAiTurn,
+  restoreGameState,
+} from '../src/index.js';
+
+function fixture() {
+  const s = createInitialGameState(2026);
+  for (const t of s.map.tiles) {
+    t.terrain = 'plains';
+    t.resource = null;
+    t.hasRuins = false;
+    t.hasBarbarianCamp = false;
+  }
+  const rome = s.cities.city_rome_1!,
+    egypt = s.cities.city_egypt_1!;
+  rome.pos = { x: 0, y: 10 };
+  egypt.pos = { x: 12, y: 10 };
+  const tile = (x: number, y: number) => s.map.tiles[getTileIndex(x, y, s.map.width)]!;
+  return { s, rome, egypt, tile };
+}
+describe('Culture, supply and frontier loyalty', () => {
+  it('reaches each exact rounded footprint and resolves wraparound pressure and ties', () => {
+    const { s, rome, egypt, tile } = fixture();
+    for (const [culture, count, level] of [
+      [0, 9, 1],
+      [20, 21, 2],
+      [100, 37, 3],
+      [300, 57, 4],
+      [800, 81, 5],
+    ] as const) {
+      rome.cultureTotal = culture;
+      rebuildBorders(s);
+      expect(s.map.tiles.filter((t) => t.ownerCityId === rome.id)).toHaveLength(count);
+      expect(rome.borderLevel).toBe(level);
+    }
+    egypt.pos = { x: 28, y: 10 };
+    rome.cultureTotal = egypt.cultureTotal = 100;
+    rebuildBorders(s);
+    expect(tile(30, 10).ownerCityId).toBe(egypt.id);
+    rome.cultureTotal++;
+    rebuildBorders(s);
+    expect(tile(30, 10).ownerCityId).toBe(rome.id);
+    expect(relation(s, rome.ownerCivId, egypt.ownerCivId).contested).toBeGreaterThan(0);
+  });
+  it('routes to the nearest accessible friendly city, uses roads at half cost, and gates resource units', () => {
+    const { s, rome, tile } = fixture();
+    rome.cultureTotal = 100;
+    tile(30, 10).resource = 'iron';
+    tile(31, 10).terrain = 'mountain';
+    rebuildBorders(s);
+    expect(tile(30, 10).hasRoad).toBe(false);
+    s.civs[0]!.unlockedTechs.push('iron_working');
+    rebuildBorders(s);
+    expect(s.map.tiles.filter((t) => t.hasRoad)).toHaveLength(3);
+    expect(tile(31, 10).hasRoad).toBe(false);
+    expect(getTileMoveCost(tile(30, 10), UNITS_BY_ID.warrior!, [])).toBe(0.5);
+    expect(getAvailableBuilds(s, rome).units.map((u) => u.id)).toContain('swordsman');
+    for (const n of getNeighbors8(tile(30, 10), s.map.width, s.map.height))
+      tile(n.x, n.y).terrain = 'mountain';
+    rebuildBorders(s);
+    expect(availableResource(s, rome.ownerCivId, 'iron')).toBe(0);
+    expect(getAvailableBuilds(s, rome).units.map((u) => u.id)).not.toContain('swordsman');
+  });
+  it('settles a pressured frontier peacefully on END_TURN and transfers supply in that command', () => {
+    const { s, rome, egypt, tile } = fixture();
+    s.units = {};
+    const frontier = (s.cities.frontier = {
+      ...rome,
+      id: 'frontier',
+      isCapital: false,
+      loyalty: 1,
+      pos: { x: 9, y: 10 },
+    });
+    egypt.cultureTotal = 800;
+    egypt.buildings = ['temple', 'library'];
+    tile(9, 10).resource = 'wine';
+    const result = applyCommand(s, { type: 'END_TURN', civId: rome.ownerCivId });
+    expect(result.events).toContainEqual({
+      type: 'CITY_FLIPPED',
+      cityId: frontier.id,
+      from: rome.ownerCivId,
+      to: egypt.ownerCivId,
+    });
+    expect(result.nextState.cities.frontier!.ownerCivId).toBe(egypt.ownerCivId);
+    expect(result.nextState.civs[1]!.culturalMilestones).toBe(1);
+    expect(availableResource(result.nextState, egypt.ownerCivId, 'wine')).toBe(1);
+    expect(s.cities.frontier!.ownerCivId).toBe(rome.ownerCivId);
+  });
+  it('chooses the nearest city even when a farther city wins cultural pressure', () => {
+    const { s, rome, tile } = fixture();
+    rome.cultureTotal = 800;
+    s.cities.outpost = {
+      ...rome,
+      id: 'outpost',
+      pos: { x: 4, y: 10 },
+      isCapital: false,
+      cultureTotal: 0,
+    };
+    tile(3, 10).resource = 'wine';
+    rebuildBorders(s);
+    expect(tile(3, 10).ownerCityId).toBe(rome.id);
+    expect(s.map.tiles.filter((t) => t.hasRoad).map((t) => t.x)).toEqual([3, 4]);
+  });
+  it('rebuilds Phase 1 ownership, supply and visibility while preserving saved progress', () => {
+    const { s, rome, tile } = fixture();
+    s.version = 1;
+    rome.cultureTotal = 20;
+    tile(1, 10).resource = 'wine';
+    const restored = restoreGameState(s);
+    expect(restored.version).toBe(2);
+    expect(restored.cities[rome.id]?.borderLevel).toBe(2);
+    expect(availableResource(restored, rome.ownerCivId, 'wine')).toBe(1);
+    expect(s.version).toBe(1);
+  });
+  it('requires four tiles from one rival, subtracts garrisons, clamps loss and flips exactly once', () => {
+    const { s, rome, egypt, tile } = fixture();
+    s.units = {};
+    rome.isCapital = false;
+    rome.loyalty = 80;
+    egypt.buildings = ['library', 'temple'];
+    const ring = getNeighbors8(rome.pos, s.map.width, s.map.height);
+    for (const n of ring.slice(0, 3)) tile(n.x, n.y).ownerCivId = egypt.ownerCivId;
+    resolveLoyalty(s, rome.ownerCivId);
+    expect(rome.loyalty).toBe(90);
+    tile(ring[3]!.x, ring[3]!.y).ownerCivId = egypt.ownerCivId;
+    resolveLoyalty(s, rome.ownerCivId);
+    expect(rome.loyaltyLoss).toBe(3);
+    const guard = createInitialGameState(2).units.unit_rome_warrior_1!;
+    s.units[guard.id] = { ...guard, pos: rome.pos };
+    resolveLoyalty(s, rome.ownerCivId);
+    expect(rome.loyalty).toBe(97);
+    egypt.wonders = Array(40).fill('Ancient Wonder');
+    rome.loyalty = 16;
+    resolveLoyalty(s, rome.ownerCivId);
+    expect(rome.loyalty).toBe(1);
+    expect(resolveLoyalty(s, rome.ownerCivId)).toContainEqual({
+      type: 'CITY_FLIPPED',
+      cityId: rome.id,
+      from: 'civ_rome',
+      to: 'civ_egypt',
+    });
+    expect(rome.loyalty).toBe(100);
+    expect(s.civs[1]!.culturalMilestones).toBe(1);
+    expect(s.units[guard.id]!.ownerCivId).toBe(egypt.ownerCivId);
+  });
+});
+describe('Six-civ utility turns and diplomacy', () => {
+  it('seeds balanced, spaced starts, revealed luxuries, hidden strategics, camps and ruins', () => {
+    for (const n of [4, 5, 6]) {
+      const s = createInitialGameState(7, 44, 28, n),
+        cities = Object.values(s.cities);
+      expect(cities).toHaveLength(n);
+      expect(new Set(CIV_LIST.map((c) => c.color)).size).toBe(6);
+      for (const city of cities) {
+        expect(cities.every((c) => c === city || chebyshevDistance(city.pos, c.pos, 44) >= 8)).toBe(
+          true,
+        );
+        expect(s.map.tiles.some((t) => t.connectedResource && t.ownerCivId === city.ownerCivId)).toBe(
+          true,
+        );
+        for (const id of ['horses', 'iron'])
+          expect(
+            s.map.tiles.some((t) => t.resource === id && chebyshevDistance(t, city.pos, 44) <= 3),
+          ).toBe(true);
+      }
+      expect(s.map.tiles.some((t) => t.hasRuins)).toBe(true);
+      expect(s.map.tiles.some((t) => t.hasBarbarianCamp)).toBe(true);
+    }
+  });
+  it('gathers three nearby warriors, forms an army, and captures a visible unguarded rival city', () => {
+    const { s, rome, egypt } = fixture();
+    const warriors = Object.values(s.units).filter(
+      (u) => u.ownerCivId === rome.ownerCivId && u.typeId === 'warrior',
+    );
+    s.units = Object.fromEntries(
+      warriors.map((u, i) => {
+        u.pos = { x: 3 + i, y: 10 };
+        u.movesLeft = 2;
+        return [u.id, u];
+      }),
+    );
+    egypt.pos = { x: 2, y: 10 };
+    s.diplomacy[pairKey(rome.ownerCivId, egypt.ownerCivId)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+    };
+    recomputeVisibility(s, rome.ownerCivId);
+    const one = runAiTurn(s),
+      two = runAiTurn(s);
+    expect(one.events).toEqual(two.events);
+    expect(one.nextState).toEqual(two.nextState);
+    expect(one.events.some((e) => e.type === 'ARMY_FORMED')).toBe(true);
+    expect(one.events.some((e) => e.type === 'COMBAT_RESOLVED' && e.capturedCityId === egypt.id)).toBe(
+      true,
+    );
+    expect(s.cities[egypt.id]!.ownerCivId).toBe('civ_egypt');
+  });
+  it('uses the exact aggressive and standard thresholds for an even fight', () => {
+    for (const index of [0, 1]) {
+      const { s, tile } = fixture();
+      s.activeCivIndex = index;
+      const owner = s.civs[index]!.id,
+        own = s.units.unit_rome_warrior_1!,
+        enemy = s.units.unit_barb_1!;
+      own.ownerCivId = owner;
+      own.pos = { x: 7, y: 5 };
+      enemy.pos = { x: 8, y: 5 };
+      s.units = { [own.id]: own, [enemy.id]: enemy };
+      tile(8, 5).terrain = 'plains';
+      recomputeVisibility(s, owner);
+      expect(previewCombat(s, own.id, enemy.pos)?.winProbability).toBe(50);
+      expect(runAiTurn(s).events.some((e) => e.type === 'COMBAT_RESOLVED')).toBe(index === 0);
+    }
+  });
+  it('boosts a feasible settler and switches to defense under local threat', () => {
+    const { s, rome } = fixture();
+    s.units = {};
+    rome.population = 3;
+    s.civs[0]!.unlockedTechs.push('bronze_working');
+    expect(productionOrder(s, rome)).toMatchObject({ id: 'settler' });
+    const enemy = createInitialGameState(2).units.unit_barb_1!;
+    enemy.pos = { x: 1, y: 10 };
+    s.units[enemy.id] = enemy;
+    recomputeVisibility(s, rome.ownerCivId);
+    expect(productionOrder(s, rome)).toMatchObject({ id: 'archer' });
+  });
+  it('keeps one garrison and lets spare armies patrol explored ground', () => {
+    const { s, rome } = fixture();
+    const u = s.units.unit_rome_warrior_1!;
+    s.units = {
+      first: { ...u, id: 'first', pos: rome.pos, isArmy: true },
+      second: { ...u, id: 'second', pos: rome.pos, isArmy: true },
+    };
+    for (const t of s.map.tiles) t.hasRuins = false;
+    s.civs[0]!.exploredBitset.fill(-1);
+    const res = runAiTurn(s);
+    expect(res.nextState.units.first!.pos).toEqual(rome.pos);
+    expect(res.events.some((e) => e.type === 'UNIT_MOVED' && e.unitId === 'second')).toBe(true);
+  });
+  it('records domination when a civilization controls the other founding capitals', () => {
+    const { s, rome, egypt } = fixture();
+    egypt.ownerCivId = rome.ownerCivId;
+    const result = applyCommand(s, { type: 'END_TURN', civId: rome.ownerCivId });
+    expect(result.nextState.winner).toEqual({ civId: rome.ownerCivId, victoryType: 'domination' });
+    expect(result.events.some((e) => e.type === 'VICTORY')).toBe(true);
+  });
+  it('requires contact, transfers real trade goods and gold, cancels deals at war and decays grievances', () => {
+    const { s, rome, egypt, tile } = fixture();
+    const civId = rome.ownerCivId,
+      targetCivId = egypt.ownerCivId;
+    const war = { type: 'DECLARE_WAR', civId, targetCivId } as const;
+    expect(applyCommand(s, war).events[0]?.type).toBe('COMMAND_REJECTED');
+    s.diplomacy[pairKey(civId, targetCivId)] = { status: 'peace', met: true, contested: 0, deals: [] };
+    tile(1, 10).resource = 'wine';
+    rebuildBorders(s);
+    const trade = {
+      type: 'TRADE_DEAL',
+      civId,
+      targetCivId,
+      resource: 'wine',
+      gold: 5,
+      buy: false,
+    } as const;
+    const traded = applyCommand(s, trade).nextState;
+    expect(availableResource(traded, civId, 'wine')).toBe(0);
+    expect(availableResource(traded, targetCivId, 'wine')).toBe(1);
+    expect(traded.civs.map((c) => c.gold)).toEqual([30, 20, 0]);
+    expect(relationshipFactors(traded, targetCivId, civId)['Active Trade']).toBe(2);
+    expect(applyCommand(traded, trade).events[0]?.type).toBe('COMMAND_REJECTED');
+    const allied = applyCommand(traded, { ...war, type: 'OFFER_ALLIANCE' }).nextState;
+    expect(relation(allied, civId, targetCivId).status).toBe('alliance');
+    const hostile = applyCommand(allied, war).nextState;
+    expect(relation(hostile, targetCivId, civId).status).toBe('war');
+    expect(availableResource(hostile, civId, 'wine')).toBe(1);
+    const peace = applyCommand(hostile, { ...war, type: 'OFFER_PEACE' }).nextState;
+    expect(relation(peace, civId, targetCivId).status).toBe('peace');
+    expect(relationshipFactors(peace, targetCivId, civId)['Past War']).toBe(-4);
+    peace.turn += 15;
+    expect(relationshipFactors(peace, targetCivId, civId)['Past War']).toBe(-3);
+  });
+});

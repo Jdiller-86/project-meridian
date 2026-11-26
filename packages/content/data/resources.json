@@ -1,0 +1,18 @@
+[
+  { "id": "horses", "name": "Horses", "category": "strategic", "revealTech": "horseback_riding", "bonusYields": { "prod": 1 }, "validTerrains": ["plains", "grassland"] },
+  { "id": "iron", "name": "Iron", "category": "strategic", "revealTech": "iron_working", "bonusYields": { "prod": 2 }, "validTerrains": ["hills", "mountain"] },
+  { "id": "saltpeter", "name": "Saltpeter", "category": "strategic", "revealTech": "gunpowder", "bonusYields": { "prod": 1, "trade": 1 }, "validTerrains": ["desert", "hills"] },
+  { "id": "coal", "name": "Coal", "category": "strategic", "revealTech": "steam_power", "bonusYields": { "prod": 2 }, "validTerrains": ["hills", "forest"] },
+  { "id": "oil", "name": "Oil", "category": "strategic", "revealTech": "combustion", "bonusYields": { "prod": 2, "trade": 1 }, "validTerrains": ["desert", "tundra", "coast"] },
+  { "id": "spices", "name": "Spices", "category": "luxury", "revealTech": null, "bonusYields": { "trade": 2 }, "happiness": 1, "validTerrains": ["forest", "grassland"] },
+  { "id": "silk", "name": "Silk", "category": "luxury", "revealTech": null, "bonusYields": { "trade": 2 }, "happiness": 1, "validTerrains": ["forest"] },
+  { "id": "gems", "name": "Gems", "category": "luxury", "revealTech": null, "bonusYields": { "trade": 3 }, "happiness": 1, "validTerrains": ["hills", "mountain"] },
+  { "id": "wine", "name": "Wine", "category": "luxury", "revealTech": null, "bonusYields": { "food": 1, "trade": 1 }, "happiness": 1, "validTerrains": ["plains", "hills"] },
+  { "id": "dye", "name": "Dye", "category": "luxury", "revealTech": null, "bonusYields": { "trade": 2 }, "happiness": 1, "validTerrains": ["grassland", "forest"] },
+  { "id": "ivory", "name": "Ivory", "category": "luxury", "revealTech": null, "bonusYields": { "prod": 1, "trade": 1 }, "happiness": 1, "validTerrains": ["plains", "desert"] },
+  { "id": "wheat", "name": "Wheat", "category": "bonus", "revealTech": null, "bonusYields": { "food": 2 }, "validTerrains": ["grassland", "plains"] },
+  { "id": "cattle", "name": "Cattle", "category": "bonus", "revealTech": null, "bonusYields": { "food": 1, "prod": 1 }, "validTerrains": ["grassland", "plains"] },
+  { "id": "fish", "name": "Fish", "category": "bonus", "revealTech": null, "bonusYields": { "food": 2 }, "validTerrains": ["coast"] },
+  { "id": "gold_ore", "name": "Gold Ore", "category": "bonus", "revealTech": null, "bonusYields": { "trade": 3 }, "validTerrains": ["hills", "desert"] },
+  { "id": "stone", "name": "Stone", "category": "bonus", "revealTech": null, "bonusYields": { "prod": 2 }, "validTerrains": ["hills", "plains"] }
+]

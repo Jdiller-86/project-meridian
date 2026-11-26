@@ -1,0 +1,187 @@
+# 02 — Deterministic Systems & Balance Formulas
+
+This document defines the exact mathematical rules for `packages/sim-core`. Every formula here must be implemented deterministically (using the match's seeded PRNG) with unit tests verifying edge cases and invariants.
+
+---
+
+## 1. Turn & Economy Resolution Order
+
+At the end of each civilization's turn (`END_TURN` command), `sim-core` processes updates in a strict, deterministic order:
+
+1. **City Yields:** Sum Food, Production, Trade, and Culture for each city (sorted by `city.id`).
+2. **Global Trade Split:** Convert empire-wide Trade into Science and Gold using `civ.scienceRate` (`0.0` to `1.0` in `0.1` steps).
+3. **Treasury & Upkeep:** Add Gold income, subtract building/unit maintenance, clamp treasury at `0` (if negative, force `scienceRate` down by `0.1` next turn).
+4. **Tech Progress:** Add Science to active tech; if `progress >= tech.cost`, unlock tech, carry over overflow Science, and emit `TECH_UNLOCKED`.
+5. **City Growth & Production:** Apply Food to growth bucket; apply Production to active queue item (carry over up to `50%` overflow).
+6. **Culture & Borders:** Add Culture to city; check border radius level-up; run Civ III-style frontier loyalty check.
+7. **Unit Refresh & Healing:** Reset unit movement points; heal idle units (`+15%` in neutral, `+25%` in friendly territory, `+40%` in friendly city).
+8. **Victory Check:** Evaluate Domination, Technology (Spaceship arrival), Economic (World Bank), and Cultural (United Nations) win conditions.
+
+---
+
+## 2. City Growth, Production & Rush-Buying
+
+### Food Required to Grow
+
+To keep early expansion fast and late-game megacities bounded:
+
+```text
+foodToGrow(pop) = 16 + 6 * pop + floor(0.5 * pop^2)
+```
+
+| Current Pop | Food Needed for Next Pop | Net Food at +4/turn | Turns to Grow |
+| --- | --- | --- | --- |
+| 1 &rarr; 2 | 22 | +4 | 6 turns |
+| 2 &rarr; 3 | 30 | +4 | 8 turns |
+| 4 &rarr; 5 | 48 | +6 | 8 turns |
+| 6 &rarr; 7 | 70 | +8 | 9 turns |
+| 10 &rarr; 11 | 126 | +10 | 13 turns |
+
+- **Food Consumption:** Each population point consumes `2 Food / turn`.
+- **Granary Effect:** Retains `50%` of the food bucket after growth (effectively doubling growth speed) and adds `+1 Food` to worked Grassland/Plains tiles.
+- **Happiness Cap:** Each city starts with `3 Base Happy` + `1 per unique connected Luxury` + building bonuses (Temple `+2`, Cathedral `+3`, Colosseum `+2`). If `pop > happinessCap`, excess citizens become **Unhappy** and produce `0` yields (preventing runaway growth without annoying city-riot popups).
+
+### Rush-Buying with Gold
+
+Players can instantly finish any unit or non-Wonder building with Gold:
+
+```text
+remainingProd = max(0, item.cost - city.productionProgress)
+rushCostGold  = ceil(remainingProd * 3.5)
+// If city.productionProgress === 0, apply a 1.25x cold-start surcharge:
+if (city.productionProgress === 0) rushCostGold = ceil(rushCostGold * 1.25)
+```
+
+- **Wonders** cannot be rush-bought with Gold (only accelerated by Great Builders/Engineers).
+
+---
+
+## 3. Combat Resolution & Army Math (Civ Rev 2 Style)
+
+### Effective Combat Strength
+
+Every combatant computes its effective strength before rolling:
+
+```text
+baseStat = isAttacker ? unit.attack : unit.defense
+armyMult = unit.isArmy ? 3.0 : 1.0
+
+// Additive percentage modifiers (summed cleanly so players can read them in the tooltip)
+modPct = 0
+  + veteranBonus          // Veteran: +0.50, Elite: +0.75
+  + terrainBonus          // Defender only: Forest +0.50, Hills +0.50, River crossing +0.25
+  + fortificationBonus    // Defender only: Fortified +0.50, City Walls +0.50 (ignored by Siege/Gunpowder)
+  + classCounterBonus     // e.g., Pikeman vs Mounted +0.50, Siege vs City +0.50
+  + navalSupportBonus     // +0.25 per adjacent friendly Cruiser/Battleship (max +0.50)
+
+effectiveStrength = max(0.5, baseStat * armyMult * (1 + modPct))
+```
+
+### Multi-Round Resolution (Low-Variance, Tactically Fair)
+
+Rather than a single coin flip (which causes frustrating Spearman-beats-Tank outliers), each combat runs **6 discrete skirmish rounds** (each unit starts with `6 HP` pips; Armies start with `12 HP` pips or `6` scaled pips—default **`6` pips for single units, `10` pips for Armies** so Armies feel durable and can survive bruised):
+
+- In each round, the probability that the Attacker deals `1` damage pip to the Defender is:
+
+```text
+pAttackerHits = effectiveAtk / (effectiveAtk + effectiveDef)
+```
+
+- Otherwise, the Defender deals `1` damage pip to the Attacker.
+- Combat ends when either unit reaches `0 HP`.
+- **Cavalry Withdrawal:** Mounted units (`Horseman`, `Knight`, `Tank`) facing a non-mounted defender automatically retreat to their starting tile if reduced to `1 HP` while the defender still has `>= 2 HP` (once per combat).
+- **Pre-Combat Win Probability Preview:** Because `6` vs `6` (or `10`) discrete Bernoulli rounds have a closed-form binomial/negative-binomial distribution, the UI computes the **exact analytical win probability (`0%` to `100%`)** in `< 0.05ms` with zero Monte Carlo jitter.
+
+### Stack Defender Selection
+
+When a tile contains multiple defending units, `sim-core` selects the active defender by:
+
+1. Highest `effectiveDefense` against the incoming attacker (accounting for class counters like Pikeman vs. Horseman).
+2. Tie-breaker: highest current `HP` percentage, then lowest `unit.id`.
+3. Non-combat units (`Settler`) never defend if any combat unit is present; if alone, a `Settler` is captured and converted into `30 Gold` (or disbanded).
+
+---
+
+## 4. Cultural Borders & Frontier Flipping (Civ III Inspired)
+
+### Border Radius Thresholds
+
+| Border Level | Cumulative City Culture | Map Radius | Controlled Squares |
+| --- | --- | --- | --- |
+| Level 1 | 0 | 1 (`3x3` box) | 9 tiles |
+| Level 2 | 20 | 2 (`5x5` minus corners) | 21 tiles |
+| Level 3 | 100 | 3 (`7x7` rounded) | 37 tiles |
+| Level 4 | 300 | 4 (`9x9` rounded) | 57 tiles |
+| Level 5 | 800 | 5 (`11x11` rounded) | 81 tiles |
+
+### Tile Ownership Contention
+
+When two civilizations' city radii overlap on tile `T`, tile ownership goes to the civilization with the higher **Tile Cultural Pressure**:
+
+```text
+pressure(city, T) = (city.cultureTotal + 10) / (chebyshevDist(city.pos, T)^2 + 1)
+```
+
+### Frontier City Cultural Flipping
+
+To preserve [Civilization III's](https://civilization.2k.com/civ-iii/) memorable peaceful city-flipping without feeling random or unfair, we use a **visible Loyalty Gauge** (`0` to `100`, starts at `100`):
+
+- Each turn, for any non-Capital city whose adjacent `3x3` ring contains `>= 4` tiles owned by a single rival civilization `R`:
+  - `loyaltyDelta = (rivalCultureOutput - ownCultureOutput) * 0.5 - (garrisonCount * 4)`
+  - If `loyaltyDelta > 0`, reduce `city.loyalty` by `ceil(loyaltyDelta)` (capped at `-15/turn`).
+  - Otherwise, recover `city.loyalty` by `+10/turn` up to `100`.
+- When `city.loyalty <= 0`, the city **flips peacefully** to civilization `R`, emits `CITY_FLIPPED`, and grants `+1` toward Cultural Victory. Players see a clear warning badge (`"Loyalty falling: 5 turns"`) so they can garrison troops or build a Temple to counter it.
+
+---
+
+## 5. Technology Cost Scaling
+
+All 36 technologies follow a smooth 4-era cost curve tuned for a **120–160 turn** campaign:
+
+| Era | Techs | Base Science Cost Range | Typical Turns per Tech |
+| --- | --- | --- | --- |
+| **1. Ancient** | 9 | `25` &rarr; `75` | 4–6 turns |
+| **2. Medieval** | 9 | `110` &rarr; `240` | 5–7 turns |
+| **3. Industrial** | 9 | `320` &rarr; `600` | 5–8 turns |
+| **4. Modern** | 9 | `750` &rarr; `1,400` | 6–9 turns |
+
+- **Catch-Up Discount:** For each rival civilization you have met that already knows a tech, its cost drops by `10%` (max `-30%`), preventing unrecoverable tech snowballs.
+
+---
+
+## 6. AI Utility Scoring Architecture
+
+AI civilizations run inside `packages/sim-core/src/ai/` using deterministic **Utility Scoring** (zero randomness beyond tie-breaking via match PRNG), keeping turns fast (`< 50ms` per AI civ) and behavior legible.
+
+### City Production Weights
+
+Each candidate build item is scored by:
+
+```text
+score = basePriority * eraNeedWeight * personalityMult * urgencyBoost
+```
+
+- **Urgency Overrides:**
+  - If `city.garrisonStrength < threatInRadius(3)`, multiply best defensive unit score by `4.0`.
+  - If `civ.cityCount < targetCitiesForEra` and `city.pop >= 2` and a valid settle site exists within `8` tiles, multiply `Settler` score by `3.0`.
+  - If `civ.hasUnconnectedResource` is blocked only by a border expand, boost `Temple` / `Library` by `2.2`.
+
+### Tactical Unit & Army AI
+
+1. **Merge Check:** If 3 identical idle units are within `2` tiles of each other and not defending an active siege, path them together and issue `FORM_ARMY`.
+2. **Attack Evaluation:** For each enemy within movement range, compute exact `winProb`. Attack if `winProb >= 0.62` (or `>= 0.50` for Aggressive leaders like Mongolia/Rome).
+3. **Target Priority:** Capturable undefended City &rarr; Exposed Siege/Settler &rarr; Wounded Enemy Army &rarr; Pillaging/Holding Strategic Resource tile.
+
+### Transparent Diplomacy Modifiers
+
+Every AI-to-human relationship is the exact sum of visible factors (shown directly in the Diplomacy HUD):
+
+| Factor | Modifier | Decay / Trigger |
+| --- | --- | --- |
+| **Base Personality** | `-1` to `+2` | Fixed per leader |
+| **Active Resource Trade** | `+2` | While active |
+| **Shared War / Peace Treaty** | `+2` | While active |
+| **Close Borders Tension** | `-1` per 4 contested tiles | Recalculated each turn |
+| **Military Weakness / Strength** | `-2` if player army `< 50%` of AI | Tempts Aggressive AIs |
+| **Victory Threat** | `-3` | When player reaches `>= 75%` of any Victory track |
+| **Past War / Broken Deal** | `-4` | Decays by `+1` every 15 turns |

@@ -1,0 +1,110 @@
+[
+  {
+    "id": "grassland",
+    "name": "Grassland",
+    "food": 2,
+    "prod": 0,
+    "trade": 1,
+    "moveCost": 1,
+    "passable": true,
+    "domain": "land",
+    "defenseBonus": 0,
+    "notes": "Prime city growth terrain"
+  },
+  {
+    "id": "plains",
+    "name": "Plains",
+    "food": 1,
+    "prod": 1,
+    "trade": 1,
+    "moveCost": 1,
+    "passable": true,
+    "domain": "land",
+    "defenseBonus": 0,
+    "notes": "Balanced food and production"
+  },
+  {
+    "id": "forest",
+    "name": "Forest",
+    "food": 1,
+    "prod": 2,
+    "trade": 0,
+    "moveCost": 2,
+    "passable": true,
+    "domain": "land",
+    "defenseBonus": 0.5,
+    "notes": "Strong early production and ambush cover"
+  },
+  {
+    "id": "hills",
+    "name": "Hills",
+    "food": 0,
+    "prod": 2,
+    "trade": 1,
+    "moveCost": 2,
+    "passable": true,
+    "domain": "land",
+    "defenseBonus": 0.5,
+    "notes": "Mines and defensive chokepoints"
+  },
+  {
+    "id": "desert",
+    "name": "Desert",
+    "food": 0,
+    "prod": 1,
+    "trade": 1,
+    "moveCost": 1,
+    "passable": true,
+    "domain": "land",
+    "defenseBonus": 0,
+    "notes": "Hosts Oil, Gold, and Oasis (+2 Food)"
+  },
+  {
+    "id": "tundra",
+    "name": "Tundra",
+    "food": 1,
+    "prod": 1,
+    "trade": 0,
+    "moveCost": 1,
+    "passable": true,
+    "domain": "land",
+    "defenseBonus": 0,
+    "notes": "Polar fringes; hosts Fur and Oil"
+  },
+  {
+    "id": "mountain",
+    "name": "Mountains",
+    "food": 0,
+    "prod": 0,
+    "trade": 0,
+    "moveCost": null,
+    "passable": false,
+    "domain": "impassable",
+    "defenseBonus": 0,
+    "notes": "Natural borders; reveals Iron/Coal nearby"
+  },
+  {
+    "id": "coast",
+    "name": "Coast",
+    "food": 1,
+    "prod": 0,
+    "trade": 2,
+    "moveCost": 1,
+    "passable": true,
+    "domain": "naval",
+    "defenseBonus": 0,
+    "notes": "Trade and early Galley travel"
+  },
+  {
+    "id": "ocean",
+    "name": "Ocean",
+    "food": 0,
+    "prod": 0,
+    "trade": 1,
+    "moveCost": 1,
+    "passable": true,
+    "domain": "naval",
+    "defenseBonus": 0,
+    "notes": "Crossable after Navigation"
+  }
+]

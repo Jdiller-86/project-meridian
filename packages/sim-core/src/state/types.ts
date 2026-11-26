@@ -1,0 +1,138 @@
+export type CivId = string;
+export type UnitId = string;
+export type CityId = string;
+export type TechId = string;
+
+export interface GridCoord {
+  x: number; // wraps modulo map.width (cylindrical East-West)
+  y: number; // clamped [0, map.height - 1]
+}
+
+export type TerrainType =
+  | 'grassland'
+  | 'plains'
+  | 'forest'
+  | 'hills'
+  | 'desert'
+  | 'tundra'
+  | 'mountain'
+  | 'coast'
+  | 'ocean';
+
+export type ResourceId =
+  | 'horses'
+  | 'iron'
+  | 'saltpeter'
+  | 'coal'
+  | 'oil'
+  | 'spices'
+  | 'silk'
+  | 'gems'
+  | 'wine'
+  | 'dye'
+  | 'ivory'
+  | 'wheat'
+  | 'cattle'
+  | 'fish'
+  | 'gold_ore'
+  | 'stone';
+
+export interface Tile {
+  x: number;
+  y: number;
+  terrain: TerrainType;
+  hasRiver: boolean;
+  riverEdges: number; // 4-bit mask (N=1, E=2, S=4, W=8)
+  resource: ResourceId | null;
+  ownerCivId: CivId | null;
+  ownerCityId: CityId | null;
+  hasRoad: boolean;
+  roadLinks?: number; // E, SE, S, SW, W, NW, N, NE
+  connectedResource?: boolean;
+  hasRailroad: boolean;
+  hasRuins: boolean;
+  hasBarbarianCamp?: boolean;
+}
+
+export interface Unit {
+  id: UnitId;
+  typeId: string;
+  ownerCivId: CivId;
+  pos: GridCoord;
+  hp: number;
+  maxHp: number;
+  movesLeft: number;
+  isArmy: boolean;
+  veteranTier: 0 | 1 | 2;
+  winsCount: number;
+  fortified: boolean;
+  cargoUnitIds: UnitId[];
+}
+
+export interface City {
+  id: CityId;
+  name: string;
+  ownerCivId: CivId;
+  isCapital: boolean;
+  pos: GridCoord;
+  population: number;
+  foodProgress: number;
+  productionQueue: Array<{ kind: 'unit' | 'building' | 'wonder'; id: string }>;
+  productionProgress: number;
+  buildings: string[];
+  cultureTotal: number;
+  borderLevel: number;
+  loyalty: number;
+  loyaltyLoss?: number;
+  wonders?: string[];
+  focus: 'balanced' | 'food' | 'production' | 'trade';
+  lockedTiles: GridCoord[];
+}
+
+export interface Civilization {
+  id: CivId;
+  templateId: string;
+  isHuman: boolean;
+  era: 1 | 2 | 3 | 4;
+  gold: number;
+  scienceRate: number;
+  activeTechId: TechId | null;
+  techProgress: number;
+  unlockedTechs: TechId[];
+  culturalMilestones: number;
+  greatPeople?: number;
+  resources?: Partial<Record<ResourceId, number>>;
+  spaceshipModules: string[];
+  exploredBitset: number[];
+  visibleBitset: number[];
+}
+
+export interface TradeDeal {
+  seller: CivId;
+  buyer: CivId;
+  resource: ResourceId;
+  gold: number;
+  expires: number;
+}
+export interface Relation {
+  status: 'war' | 'peace' | 'alliance';
+  met: boolean;
+  contested: number;
+  pastWarTurn?: number;
+  treaty?: boolean;
+  deals: TradeDeal[];
+}
+export interface GameState {
+  version: number;
+  seed: number;
+  rngState: number;
+  nextEntitySeq: number;
+  turn: number;
+  activeCivIndex: number;
+  map: { width: number; height: number; tiles: Tile[] };
+  civs: Civilization[];
+  cities: Record<CityId, City>;
+  units: Record<UnitId, Unit>;
+  diplomacy: Record<string, Relation>;
+  winner: { civId: CivId; victoryType: 'domination' | 'tech' | 'economic' | 'cultural' } | null;
+}

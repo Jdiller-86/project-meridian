@@ -1,0 +1,145 @@
+[
+  {
+    "id": "settler",
+    "name": "Settler",
+    "era": 1,
+    "unlockTech": null,
+    "attack": 0,
+    "defense": 1,
+    "move": 2,
+    "cost": 40,
+    "requiredResources": [],
+    "domain": "land",
+    "canFoundCity": true,
+    "role": "Founds a new city",
+    "special": "Consumes unit; requires Pop >= 2"
+  },
+  {
+    "id": "warrior",
+    "name": "Warrior",
+    "era": 1,
+    "unlockTech": null,
+    "attack": 1,
+    "defense": 1,
+    "move": 1,
+    "cost": 15,
+    "requiredResources": [],
+    "domain": "land",
+    "role": "Early explorer and barbarian fighter"
+  },
+  {
+    "id": "archer",
+    "name": "Archer",
+    "era": 1,
+    "unlockTech": "bronze_working",
+    "attack": 1,
+    "defense": 2,
+    "move": 1,
+    "cost": 20,
+    "requiredResources": [],
+    "domain": "land",
+    "role": "Early city garrison",
+    "special": "+50% city defense"
+  },
+  {
+    "id": "horseman",
+    "name": "Horseman",
+    "era": 1,
+    "unlockTech": "horseback_riding",
+    "attack": 2,
+    "defense": 1,
+    "move": 2,
+    "cost": 25,
+    "requiredResources": [
+      "horses"
+    ],
+    "domain": "land",
+    "role": "Fast raider",
+    "special": "Withdraws on losing first round"
+  },
+  {
+    "id": "swordsman",
+    "name": "Legion / Swordsman",
+    "era": 1,
+    "unlockTech": "iron_working",
+    "attack": 3,
+    "defense": 2,
+    "move": 1,
+    "cost": 30,
+    "requiredResources": [
+      "iron"
+    ],
+    "domain": "land",
+    "role": "Heavy ancient assault infantry"
+  },
+  {
+    "id": "galley",
+    "name": "Galley",
+    "era": 1,
+    "unlockTech": "alphabet",
+    "attack": 1,
+    "defense": 1,
+    "move": 3,
+    "cost": 30,
+    "requiredResources": [],
+    "domain": "naval",
+    "cargoCapacity": 2,
+    "role": "Coastal transport",
+    "special": "Carries 2 land units/armies"
+  },
+  {
+    "id": "pikeman",
+    "name": "Pikeman",
+    "era": 2,
+    "unlockTech": "feudalism",
+    "attack": 1,
+    "defense": 4,
+    "move": 1,
+    "cost": 35,
+    "requiredResources": [],
+    "domain": "land",
+    "role": "City defender"
+  },
+  {
+    "id": "knight",
+    "name": "Knight",
+    "era": 2,
+    "unlockTech": "chivalry",
+    "attack": 4,
+    "defense": 2,
+    "move": 2,
+    "cost": 45,
+    "requiredResources": [
+      "horses",
+      "iron"
+    ],
+    "domain": "land",
+    "role": "Mounted assault"
+  },
+  {
+    "id": "catapult",
+    "name": "Catapult",
+    "era": 2,
+    "unlockTech": "mathematics",
+    "attack": 4,
+    "defense": 1,
+    "move": 1,
+    "cost": 40,
+    "requiredResources": [],
+    "domain": "land",
+    "role": "Siege"
+  },
+  {
+    "id": "caravel",
+    "name": "Caravel",
+    "era": 2,
+    "unlockTech": "navigation",
+    "attack": 2,
+    "defense": 2,
+    "move": 4,
+    "cost": 45,
+    "requiredResources": [],
+    "domain": "naval",
+    "role": "Ocean exploration"
+  }
+]

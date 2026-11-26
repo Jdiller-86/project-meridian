@@ -1,0 +1,361 @@
+import { CIV_LIST, RESOURCE_LIST, UNITS_BY_ID } from '@meridian/content';
+import { rebuildBorders } from './borders.js';
+import { updateContacts } from './diplomacy.js';
+import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
+import { nextRandom } from '../rng/mulberry32.js';
+import type {
+  City,
+  Civilization,
+  GameState,
+  GridCoord,
+  TerrainType,
+  Tile,
+  Unit,
+} from '../state/types.js';
+import { recomputeVisibility } from './visibility.js';
+
+const DEFAULT_WIDTH = 32;
+const DEFAULT_HEIGHT = 22;
+
+function createEmptyBitset(tileCount: number): number[] {
+  return new Array(Math.ceil(tileCount / 32)).fill(0);
+}
+
+function isPassableLand(terrain: TerrainType): boolean {
+  return terrain !== 'ocean' && terrain !== 'coast' && terrain !== 'mountain';
+}
+
+export function createInitialGameState(
+  seed: number,
+  width = DEFAULT_WIDTH,
+  height = DEFAULT_HEIGHT,
+  civCount = width >= 44 ? 6 : 2,
+): GameState {
+  if (civCount < 2 || civCount > 6 || !Number.isInteger(civCount))
+    throw new Error('Expected 2–6 civilizations');
+  const rng = { rngState: seed | 0 };
+  const tileCount = width * height;
+
+  const continents = [
+    {
+      cx: width * 0.35 + (nextRandom(rng) - 0.5) * 4,
+      cy: height * 0.45 + (nextRandom(rng) - 0.5) * 3,
+      rx: width * 0.19,
+      ry: height * 0.24,
+    },
+    {
+      cx: width * 0.78 + (nextRandom(rng) - 0.5) * 4,
+      cy: height * 0.52 + (nextRandom(rng) - 0.5) * 3,
+      rx: width * 0.16,
+      ry: height * 0.22,
+    },
+    {
+      cx: width * 0.12 + (nextRandom(rng) - 0.5) * 3,
+      cy: height * 0.55 + (nextRandom(rng) - 0.5) * 3,
+      rx: width * 0.11,
+      ry: height * 0.16,
+    },
+  ];
+
+  const starts = CIV_LIST.slice(0, civCount).map((_, i) => {
+    const cols = Math.ceil(civCount / 2);
+    return {
+      x: Math.round(width * (((i % cols) + 0.5) / cols)),
+      y: Math.round(height * (i < cols ? 0.34 : 0.67)),
+    };
+  });
+  if (civCount > 2) {
+    continents.splice(
+      0,
+      continents.length,
+      ...starts.map((pos) => ({
+        cx: pos.x + nextRandom(rng) * 3 - 1.5,
+        cy: pos.y + nextRandom(rng) * 3 - 1.5,
+        rx: (width / Math.ceil(civCount / 2)) * 0.68,
+        ry: height * 0.31,
+      })),
+    );
+  }
+
+  const elevations = new Float64Array(tileCount);
+  const moisture = new Float64Array(tileCount);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let maxBlob = 0;
+      for (const c of continents) {
+        const rawDx = Math.abs(x - c.cx);
+        const dx = Math.min(rawDx, width - rawDx) / c.rx;
+        const dy = (y - c.cy) / c.ry;
+        const distSq = dx * dx + dy * dy;
+        const blob = Math.exp(-distSq * 1.1);
+        if (blob > maxBlob) maxBlob = blob;
+      }
+      const noise = (nextRandom(rng) - 0.5) * 0.24;
+      const polarFade = y <= 1 || y >= height - 2 ? -0.35 : 0;
+      elevations[y * width + x] = maxBlob + noise + polarFade;
+      moisture[y * width + x] = nextRandom(rng);
+    }
+  }
+
+  const tiles: Tile[] = new Array(tileCount);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      const elev = elevations[idx] ?? 0;
+      const moist = moisture[idx] ?? 0.5;
+
+      let terrain: TerrainType;
+      if (elev < 0.34) terrain = 'ocean';
+      else if (elev < 0.44) terrain = 'coast';
+      else if (y === 0 || y === height - 1) terrain = 'tundra';
+      else if (elev > 0.88) terrain = 'mountain';
+      else if (elev > 0.74) terrain = 'hills';
+      else if (moist > 0.68) terrain = 'forest';
+      else if (moist < 0.18) terrain = 'desert';
+      else if (moist > 0.42) terrain = 'grassland';
+      else terrain = 'plains';
+
+      tiles[idx] = {
+        x,
+        y,
+        terrain,
+        hasRiver: false,
+        riverEdges: 0,
+        resource: null,
+        ownerCivId: null,
+        ownerCityId: null,
+        hasRoad: false,
+        hasRailroad: false,
+        hasRuins: false,
+        hasBarbarianCamp: false,
+      };
+    }
+  }
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const tile = tiles[y * width + x]!;
+      if (tile.terrain !== 'ocean') continue;
+      const touchesLand = getNeighbors8({ x, y }, width, height).some((n) => {
+        const nt = tiles[getTileIndex(n.x, n.y, width)]!;
+        return nt.terrain !== 'ocean' && nt.terrain !== 'coast';
+      });
+      if (touchesLand) tile.terrain = 'coast';
+    }
+  }
+
+  const findLandNear = (targetX: number, targetY: number, preferFertile = true): GridCoord => {
+    const cx0 = wrapX(Math.round(targetX), width);
+    const cy0 = Math.max(2, Math.min(height - 3, Math.round(targetY)));
+    for (let r = 0; r < Math.max(width, height); r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        const cy = cy0 + dy;
+        if (cy < 2 || cy >= height - 2) continue;
+        for (let dx = -r; dx <= r; dx++) {
+          const cx = wrapX(cx0 + dx, width);
+          const t = tiles[getTileIndex(cx, cy, width)]!;
+          if (preferFertile && (t.terrain === 'grassland' || t.terrain === 'plains')) {
+            return { x: cx, y: cy };
+          }
+          if (!preferFertile && isPassableLand(t.terrain)) {
+            return { x: cx, y: cy };
+          }
+        }
+      }
+    }
+    tiles[getTileIndex(cx0, cy0, width)]!.terrain = 'grassland';
+    return { x: cx0, y: cy0 };
+  };
+
+  const capitals = civCount > 2 ? starts : continents.slice(0, 2).map((c) => findLandNear(c.cx, c.cy));
+  const romePos = capitals[0]!;
+  const cities: Record<string, City> = {};
+  const units: Record<string, Unit> = {};
+  function spawn(id: string, ownerCivId: string, typeId: string, pos: GridCoord): void {
+    units[id] = {
+      id,
+      ownerCivId,
+      typeId,
+      pos: { ...pos },
+      hp: 6,
+      maxHp: 6,
+      movesLeft: UNITS_BY_ID[typeId]!.move,
+      isArmy: false,
+      veteranTier: 0,
+      winsCount: 0,
+      fortified: false,
+      cargoUnitIds: [],
+    };
+  }
+  function civilization(id: string): Civilization {
+    return {
+      id: 'civ_' + id,
+      templateId: id,
+      isHuman: id === 'rome',
+      era: 1,
+      gold: 25,
+      scienceRate: 0.7,
+      activeTechId: 'pottery',
+      techProgress: 0,
+      unlockedTechs: [],
+      culturalMilestones: 0,
+      spaceshipModules: [],
+      exploredBitset: createEmptyBitset(tileCount),
+      visibleBitset: createEmptyBitset(tileCount),
+    };
+  }
+  const civs = CIV_LIST.slice(0, civCount).map((def, i) => {
+    const civ = civilization(def.id),
+      pos = capitals[i]!;
+    civ.unlockedTechs = [...def.startingTechs];
+    civ.greatPeople = def.effects.startingGreatPeople ?? 0;
+    const neighbors = getNeighbors8(pos, width, height);
+    const tileAt = (p: GridCoord) => tiles[getTileIndex(p.x, p.y, width)]!;
+    tileAt(pos).terrain = 'plains';
+    neighbors.forEach((n, j) => {
+      tileAt(n).terrain = (['grassland', 'forest', 'plains', 'hills'] as const)[j % 4]!;
+    });
+    const cityId = 'city_' + def.id + '_1';
+    const wonders = def.effects.startingWonders;
+    cities[cityId] = {
+      id: cityId,
+      name: def.cityNames[0]!,
+      ownerCivId: civ.id,
+      isCapital: true,
+      pos,
+      population: 1,
+      foodProgress: 0,
+      productionQueue: [{ kind: 'unit', id: 'warrior' }],
+      productionProgress: 0,
+      buildings: [],
+      wonders: wonders ? [wonders[Math.floor(nextRandom(rng) * wonders.length)]!] : [],
+      cultureTotal: 0,
+      borderLevel: 1,
+      loyalty: 100,
+      focus: 'balanced',
+      lockedTiles: [],
+    };
+    for (let j = 1; j <= 3; j++)
+      spawn('unit_' + def.id + '_warrior_' + j, civ.id, 'warrior', neighbors[0]!);
+    spawn('unit_' + def.id + '_settler_1', civ.id, 'settler', neighbors[1]!);
+    const luxury = RESOURCE_LIST.filter((r) => r.category === 'luxury')[i]!;
+    const luxuryTile = tileAt(neighbors[2]!);
+    luxuryTile.terrain = luxury.validTerrains[0]!;
+    luxuryTile.resource = luxury.id;
+    for (const [offset, id] of [
+      [2, 'horses'],
+      [-2, 'iron'],
+    ] as const) {
+      const tile = tileAt({ x: pos.x + offset, y: pos.y });
+      tile.terrain = id === 'iron' ? 'hills' : 'plains';
+      tile.resource = id;
+    }
+    for (const n of [pos, ...neighbors]) tileAt(n).ownerCivId = civ.id;
+    return civ;
+  });
+  const barbarians = civilization('barbarians');
+  barbarians.gold = 0;
+  barbarians.scienceRate = 0;
+  barbarians.activeTechId = null;
+  civs.push(barbarians);
+  for (const tile of tiles) {
+    if (tile.resource || nextRandom(rng) >= 0.075) continue;
+    const valid = RESOURCE_LIST.filter(
+      (r) =>
+        r.validTerrains.includes(tile.terrain) &&
+        (r.category === 'bonus' || isPassableLand(tile.terrain)),
+    );
+    if (valid.length) tile.resource = valid[Math.floor(nextRandom(rng) * valid.length)]!.id;
+  }
+
+  // Place 4 Ancient Ruins (at least 1 within 2-3 tiles of Rome)
+  let ruinsPlaced = 0;
+  for (const tile of tiles) {
+    const dist = chebyshevDistance(romePos, tile, width);
+    if (dist >= 2 && dist <= 3 && isPassableLand(tile.terrain) && !tile.ownerCivId) {
+      tile.hasRuins = true;
+      ruinsPlaced++;
+      break;
+    }
+  }
+  for (let attempts = 0; attempts < 100 && ruinsPlaced < 4; attempts++) {
+    const idx = Math.floor(nextRandom(rng) * tileCount);
+    const tile = tiles[idx]!;
+    if (isPassableLand(tile.terrain) && !tile.ownerCivId && !tile.hasRuins) {
+      tile.hasRuins = true;
+      ruinsPlaced++;
+    }
+  }
+
+  // Place 2 Barbarian Camps with garrisoned Warriors
+  let campsPlaced = 0;
+  const tryPlaceCamp = (tile: Tile): boolean => {
+    if (!isPassableLand(tile.terrain) || tile.ownerCivId || tile.hasRuins || tile.hasBarbarianCamp) {
+      return false;
+    }
+    tile.hasBarbarianCamp = true;
+    campsPlaced++;
+    const barbId = `unit_barb_${campsPlaced}`;
+    units[barbId] = {
+      id: barbId,
+      typeId: 'warrior',
+      ownerCivId: barbarians.id,
+      pos: { x: tile.x, y: tile.y },
+      hp: 6,
+      maxHp: 6,
+      movesLeft: 1,
+      isArmy: false,
+      veteranTier: 0,
+      winsCount: 0,
+      fortified: false,
+      cargoUnitIds: [],
+    };
+    return true;
+  };
+
+  for (const tile of tiles) {
+    const dist = chebyshevDistance(romePos, tile, width);
+    if (dist >= 3 && dist <= 5 && tryPlaceCamp(tile)) break;
+  }
+  for (let attempts = 0; attempts < 100 && campsPlaced < 2; attempts++) {
+    const tile = tiles[Math.floor(nextRandom(rng) * tileCount)]!;
+    if (chebyshevDistance(romePos, tile, width) >= 4) {
+      tryPlaceCamp(tile);
+    }
+  }
+
+  const state: GameState = {
+    version: 2,
+    seed,
+    rngState: rng.rngState,
+    nextEntitySeq: 100,
+    turn: 1,
+    activeCivIndex: 0,
+    map: { width, height, tiles },
+    civs,
+    cities,
+    units,
+    diplomacy: {},
+    winner: null,
+  };
+
+  rebuildBorders(state);
+  for (const civ of state.civs) {
+    recomputeVisibility(state, civ.id);
+  }
+
+  updateContacts(state);
+  return state;
+}
+
+// Phase 1 saves keep their original map and roster.
+export function restoreGameState(saved: GameState): GameState {
+  if (saved.version >= 2) return saved;
+  const state = structuredClone(saved);
+  state.version = 2;
+  rebuildBorders(state);
+  for (const civ of state.civs) recomputeVisibility(state, civ.id);
+  updateContacts(state);
+  return state;
+}

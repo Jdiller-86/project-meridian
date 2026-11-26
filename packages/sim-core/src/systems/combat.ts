@@ -1,0 +1,382 @@
+import { CIVS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import type { SimEvent } from '../commands/types.js';
+import { getTileIndex, wrapX } from '../grid/iso.js';
+import { nextRandom } from '../rng/mulberry32.js';
+import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
+import { recomputeVisibility } from './visibility.js';
+
+export interface CombatModifier {
+  label: string;
+  value: number;
+}
+
+export interface CombatPreview {
+  attackerId: string;
+  defenderId: string | null;
+  attackerName: string;
+  defenderName: string;
+  attackerHp: number;
+  defenderHp: number;
+  attackerEffective: number;
+  defenderEffective: number;
+  attackerModifiers: CombatModifier[];
+  defenderModifiers: CombatModifier[];
+  winProbability: number; // 0 to 100
+}
+
+function getCityAt(state: GameState, coord: GridCoord): City | undefined {
+  const wx = wrapX(coord.x, state.map.width);
+  return Object.values(state.cities).find((c) => c.pos.x === wx && c.pos.y === coord.y);
+}
+
+export function computeEffectiveStrength(
+  state: GameState,
+  unit: Unit,
+  isAttacker: boolean,
+  targetTile: Tile,
+): { strength: number; modifiers: CombatModifier[] } {
+  const def = UNITS_BY_ID[unit.typeId];
+  const civ = state.civs.find((c) => c.id === unit.ownerCivId)!;
+  const effect = CIVS_BY_ID[civ.templateId]?.effects;
+  let baseStat = isAttacker ? (def?.attack ?? 1) : (def?.defense ?? 1);
+  if (!isAttacker && unit.typeId === 'archer') baseStat += effect?.archerDefense ?? 0;
+  if (civ.era >= 2) {
+    if (isAttacker && (unit.isArmy || unit.typeId === 'swordsman'))
+      baseStat += effect?.medievalArmyAttack ?? 0;
+    if (isAttacker && unit.typeId === 'knight') baseStat += effect?.knightAttack ?? 0;
+    if (!isAttacker && unit.typeId === 'pikeman') baseStat += effect?.pikemanDefense ?? 0;
+  }
+  const armyMult = unit.isArmy ? 3.0 : 1.0;
+
+  const modifiers: CombatModifier[] = [];
+  if (unit.isArmy) {
+    modifiers.push({ label: 'Army (3x)', value: 3.0 });
+  }
+
+  let modPct = 0;
+  if (unit.veteranTier === 1) {
+    modPct += 0.5;
+    modifiers.push({ label: 'Veteran', value: 0.5 });
+  } else if (unit.veteranTier === 2) {
+    modPct += 0.75;
+    modifiers.push({ label: 'Elite', value: 0.75 });
+  }
+
+  if (!isAttacker) {
+    const terrainDef = TERRAIN_BY_ID[targetTile.terrain];
+    if (terrainDef && terrainDef.defenseBonus > 0) {
+      modPct += terrainDef.defenseBonus;
+      modifiers.push({ label: terrainDef.name, value: terrainDef.defenseBonus });
+    }
+    if (unit.fortified) {
+      modPct += 0.5;
+      modifiers.push({ label: 'Fortified', value: 0.5 });
+    }
+    const city = getCityAt(state, targetTile);
+    if (city && city.ownerCivId === unit.ownerCivId) {
+      if (unit.typeId === 'archer') {
+        modPct += 0.5;
+        modifiers.push({ label: 'Garrison Archer', value: 0.5 });
+      }
+      if (city.buildings.includes('city_walls')) {
+        modPct += 0.5;
+        modifiers.push({ label: 'City Walls', value: 0.5 });
+      }
+    }
+  }
+
+  const strength = Math.max(0.5, baseStat * armyMult * (1 + modPct));
+  return { strength, modifiers };
+}
+
+export function selectBestDefender(
+  state: GameState,
+  target: GridCoord,
+  attackerCivId: string,
+): Unit | null {
+  const wx = wrapX(target.x, state.map.width);
+  const tile = state.map.tiles[getTileIndex(wx, target.y, state.map.width)];
+  if (!tile) return null;
+
+  const defenders = Object.values(state.units).filter(
+    (u) => u.pos.x === wx && u.pos.y === target.y && u.ownerCivId !== attackerCivId,
+  );
+  if (defenders.length === 0) return null;
+
+  const combatDefenders = defenders.filter((u) => {
+    const d = UNITS_BY_ID[u.typeId];
+    return d && d.attack > 0;
+  });
+  const pool = combatDefenders.length > 0 ? combatDefenders : defenders;
+
+  pool.sort((a, b) => {
+    const strA = computeEffectiveStrength(state, a, false, tile).strength;
+    const strB = computeEffectiveStrength(state, b, false, tile).strength;
+    if (strB !== strA) return strB - strA;
+    const hpPctA = a.hp / a.maxHp;
+    const hpPctB = b.hp / b.maxHp;
+    if (hpPctB !== hpPctA) return hpPctB - hpPctA;
+    return a.id.localeCompare(b.id);
+  });
+
+  return pool[0] ?? null;
+}
+
+/**
+ * Exact analytical win probability (0..1) for attacker with `atkHp` pips
+ * against defender with `defHp` pips, given per-round hit probability `pAtkHits`.
+ */
+export function computeExactWinProbability(
+  atkHp: number,
+  defHp: number,
+  pAtkHits: number,
+  withdraw = false,
+): number {
+  if (atkHp <= 0) return 0;
+  if (defHp <= 0) return 1;
+  const pDefHits = 1 - pAtkHits;
+
+  const dp: number[][] = Array.from({ length: atkHp + 1 }, () => new Array<number>(defHp + 1).fill(0));
+  for (let a = 1; a <= atkHp; a++) dp[a]![0] = 1;
+  for (let d = 1; d <= defHp; d++) dp[0]![d] = 0;
+
+  for (let a = 1; a <= atkHp; a++) {
+    for (let d = 1; d <= defHp; d++) {
+      dp[a]![d] =
+        pAtkHits * dp[a]![d - 1]! + (withdraw && a === 2 && d >= 2 ? 0 : pDefHits * dp[a - 1]![d]!);
+    }
+  }
+  return dp[atkHp]![defHp]!;
+}
+
+export function previewCombat(
+  state: GameState,
+  attackerId: string,
+  target: GridCoord,
+): CombatPreview | null {
+  const attacker = state.units[attackerId];
+  if (!attacker) return null;
+  const atkDef = UNITS_BY_ID[attacker.typeId];
+  if (!atkDef || atkDef.attack <= 0) return null;
+
+  const wx = wrapX(target.x, state.map.width);
+  const tile = state.map.tiles[getTileIndex(wx, target.y, state.map.width)];
+  if (!tile) return null;
+
+  const defender = selectBestDefender(state, { x: wx, y: target.y }, attacker.ownerCivId);
+  const atkCalc = computeEffectiveStrength(state, attacker, true, tile);
+
+  if (!defender) {
+    const city = getCityAt(state, { x: wx, y: target.y });
+    if (!city || city.ownerCivId === attacker.ownerCivId) return null;
+    return {
+      attackerId: attacker.id,
+      defenderId: null,
+      attackerName: atkDef.name,
+      defenderName: `${city.name} (Undefended)`,
+      attackerHp: attacker.hp,
+      defenderHp: 0,
+      attackerEffective: atkCalc.strength,
+      defenderEffective: 0,
+      attackerModifiers: atkCalc.modifiers,
+      defenderModifiers: [],
+      winProbability: 100,
+    };
+  }
+
+  const defDef = UNITS_BY_ID[defender.typeId];
+  const defCalc = computeEffectiveStrength(state, defender, false, tile);
+  const pAtkHits = atkCalc.strength / (atkCalc.strength + defCalc.strength);
+  const winProb =
+    defender.typeId === 'settler'
+      ? 100
+      : computeExactWinProbability(
+          attacker.hp,
+          defender.hp,
+          pAtkHits,
+          ['horseman', 'knight', 'tank'].includes(attacker.typeId) &&
+            !['horseman', 'knight', 'tank'].includes(defender.typeId),
+        ) * 100;
+
+  return {
+    attackerId: attacker.id,
+    defenderId: defender.id,
+    attackerName: attacker.isArmy ? `${atkDef.name} Army` : atkDef.name,
+    defenderName: defender.isArmy
+      ? `${defDef?.name ?? defender.typeId} Army`
+      : (defDef?.name ?? defender.typeId),
+    attackerHp: attacker.hp,
+    defenderHp: defender.hp,
+    attackerEffective: Number(atkCalc.strength.toFixed(2)),
+    defenderEffective: Number(defCalc.strength.toFixed(2)),
+    attackerModifiers: atkCalc.modifiers,
+    defenderModifiers: defCalc.modifiers,
+    winProbability: winProb,
+  };
+}
+
+function awardWinPromotion(unit: Unit): void {
+  unit.winsCount += 1;
+  if (unit.winsCount >= 4 && unit.veteranTier < 2) {
+    unit.veteranTier = 2;
+  } else if (unit.winsCount >= 2 && unit.veteranTier < 1) {
+    unit.veteranTier = 1;
+  }
+}
+
+function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | undefined {
+  attacker.pos = { x: tile.x, y: tile.y };
+  const city = getCityAt(state, tile);
+  if (!city || city.ownerCivId === attacker.ownerCivId) return;
+  city.ownerCivId = attacker.ownerCivId;
+  city.isCapital = false;
+  city.loyalty = 100;
+  city.loyaltyLoss = 0;
+  tile.ownerCivId = attacker.ownerCivId;
+  return city.id;
+}
+
+export function resolveCombat(state: GameState, attackerId: string, target: GridCoord): SimEvent[] {
+  const attacker = state.units[attackerId];
+  if (!attacker) return [];
+  const wx = wrapX(target.x, state.map.width);
+  const tile = state.map.tiles[getTileIndex(wx, target.y, state.map.width)];
+  if (!tile) return [];
+
+  const events: SimEvent[] = [];
+  const defender = selectBestDefender(state, { x: wx, y: target.y }, attacker.ownerCivId);
+
+  // Undefended city capture
+  if (!defender) {
+    const city = getCityAt(state, { x: wx, y: target.y });
+    if (city && city.ownerCivId !== attacker.ownerCivId) {
+      occupyTile(state, attacker, tile);
+      attacker.movesLeft = 0;
+      recomputeVisibility(state, attacker.ownerCivId);
+      events.push({
+        type: 'COMBAT_RESOLVED',
+        attackerId: attacker.id,
+        defenderId: null,
+        target: { x: wx, y: target.y },
+        attackerHpAfter: attacker.hp,
+        defenderHpAfter: 0,
+        attackerWon: true,
+        capturedCityId: city.id,
+      });
+      events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
+    }
+    return events;
+  }
+
+  // Non-combat Settler capture
+  if (defender.typeId === 'settler') {
+    const attackerCiv = state.civs.find((c) => c.id === attacker.ownerCivId);
+    if (attackerCiv) attackerCiv.gold += 30;
+    delete state.units[defender.id];
+    const capturedCityId = selectBestDefender(state, target, attacker.ownerCivId)
+      ? undefined
+      : occupyTile(state, attacker, tile);
+    attacker.movesLeft = 0;
+    recomputeVisibility(state, attacker.ownerCivId);
+    events.push({
+      type: 'COMBAT_RESOLVED',
+      attackerId: attacker.id,
+      defenderId: defender.id,
+      target: { x: wx, y: target.y },
+      attackerHpAfter: attacker.hp,
+      defenderHpAfter: 0,
+      attackerWon: true,
+      goldLooted: 30,
+      capturedCityId,
+    });
+    events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
+    return events;
+  }
+
+  const atkStr = computeEffectiveStrength(state, attacker, true, tile).strength;
+  const defStr = computeEffectiveStrength(state, defender, false, tile).strength;
+  const pAtkHits = atkStr / (atkStr + defStr);
+
+  let withdrew = false;
+  const isMountedAttacker =
+    attacker.typeId === 'horseman' || attacker.typeId === 'knight' || attacker.typeId === 'tank';
+  const isMountedDefender =
+    defender.typeId === 'horseman' || defender.typeId === 'knight' || defender.typeId === 'tank';
+
+  while (attacker.hp > 0 && defender.hp > 0) {
+    if (nextRandom(state) < pAtkHits) {
+      defender.hp -= 1;
+    } else {
+      attacker.hp -= 1;
+      if (isMountedAttacker && !isMountedDefender && attacker.hp === 1 && defender.hp >= 2) {
+        withdrew = true;
+        break;
+      }
+    }
+  }
+
+  attacker.movesLeft = 0;
+  attacker.fortified = false;
+
+  if (withdrew) {
+    events.push({
+      type: 'COMBAT_RESOLVED',
+      attackerId: attacker.id,
+      defenderId: defender.id,
+      target: { x: wx, y: target.y },
+      attackerHpAfter: attacker.hp,
+      defenderHpAfter: defender.hp,
+      attackerWon: false,
+      withdrew: true,
+    });
+    return events;
+  }
+
+  const attackerWon = defender.hp <= 0;
+  if (attackerWon) {
+    delete state.units[defender.id];
+    awardWinPromotion(attacker);
+
+    let goldLooted = 0;
+    if (tile.hasBarbarianCamp) {
+      tile.hasBarbarianCamp = false;
+      goldLooted += 25;
+      const civ = state.civs.find((c) => c.id === attacker.ownerCivId);
+      if (civ) civ.gold += 25;
+    }
+
+    // Advance into tile if no other enemies remain
+    const remainingEnemy = selectBestDefender(state, { x: wx, y: target.y }, attacker.ownerCivId);
+    const capturedCityId = remainingEnemy ? undefined : occupyTile(state, attacker, tile);
+
+    recomputeVisibility(state, attacker.ownerCivId);
+    events.push({
+      type: 'COMBAT_RESOLVED',
+      attackerId: attacker.id,
+      defenderId: defender.id,
+      target: { x: wx, y: target.y },
+      attackerHpAfter: attacker.hp,
+      defenderHpAfter: 0,
+      attackerWon: true,
+      capturedCityId,
+      goldLooted: goldLooted > 0 ? goldLooted : undefined,
+    });
+    events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
+  } else {
+    delete state.units[attacker.id];
+    awardWinPromotion(defender);
+    recomputeVisibility(state, attacker.ownerCivId);
+    events.push({
+      type: 'COMBAT_RESOLVED',
+      attackerId: attacker.id,
+      defenderId: defender.id,
+      target: { x: wx, y: target.y },
+      attackerHpAfter: 0,
+      defenderHpAfter: defender.hp,
+      attackerWon: false,
+    });
+    events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
+  }
+
+  return events;
+}

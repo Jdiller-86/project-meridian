@@ -1,0 +1,80 @@
+import type {
+  City,
+  CityId,
+  CivId,
+  GameState,
+  GridCoord,
+  ResourceId,
+  TechId,
+  UnitId,
+} from '../state/types.js';
+
+export type PlayerCommand =
+  | { type: 'MOVE_UNIT'; unitId: UnitId; path: GridCoord[]; moveStack?: boolean }
+  | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord }
+  | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
+  | { type: 'FORTIFY_UNIT'; unitId: UnitId }
+  | { type: 'FOUND_CITY'; settlerId: UnitId; name?: string }
+  | { type: 'SET_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
+  | { type: 'RUSH_BUY'; cityId: CityId }
+  | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
+  | { type: 'SET_SCIENCE_RATE'; civId: CivId; rate: number }
+  | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
+  | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE'; civId: CivId; targetCivId: CivId }
+  | {
+      type: 'TRADE_DEAL';
+      civId: CivId;
+      targetCivId: CivId;
+      resource: ResourceId;
+      gold: number;
+      buy: boolean;
+    }
+  | { type: 'END_TURN'; civId: CivId };
+
+export type GameCommand = PlayerCommand | { type: 'AI_CHOICE'; choices: PlayerCommand[] };
+
+export type SimEvent =
+  | { type: 'UNIT_MOVED'; unitId: UnitId; from: GridCoord; to: GridCoord; path: GridCoord[] }
+  | {
+      type: 'COMBAT_RESOLVED';
+      attackerId: UnitId;
+      defenderId: UnitId | null;
+      target: GridCoord;
+      attackerHpAfter: number;
+      defenderHpAfter: number;
+      attackerWon: boolean;
+      withdrew?: boolean;
+      capturedCityId?: CityId;
+      goldLooted?: number;
+    }
+  | { type: 'ARMY_FORMED'; armyId: UnitId; consumedUnitIds: UnitId[]; tile: GridCoord }
+  | { type: 'UNIT_FORTIFIED'; unitId: UnitId }
+  | { type: 'CITY_FOUNDED'; cityId: CityId; pos: GridCoord; name: string }
+  | { type: 'CITY_GREW'; cityId: CityId; population: number }
+  | { type: 'PRODUCTION_SET'; cityId: CityId; itemId: string }
+  | {
+      type: 'PRODUCTION_COMPLETED';
+      cityId: CityId;
+      kind: 'unit' | 'building' | 'wonder';
+      id: string;
+      spawnedUnitId?: UnitId;
+    }
+  | { type: 'PRODUCTION_RUSHED'; cityId: CityId; costGold: number }
+  | { type: 'CITY_FOCUS_SET'; cityId: CityId; focus: City['focus'] }
+  | { type: 'SCIENCE_RATE_SET'; civId: CivId; rate: number }
+  | { type: 'TECH_SELECTED'; civId: CivId; techId: TechId }
+  | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }
+  | { type: 'RUINS_EXPLORED'; civId: CivId; pos: GridCoord; reward: string; gold?: number }
+  | { type: 'FOG_UPDATED'; civId: CivId }
+  | { type: 'BORDERS_CHANGED' }
+  | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }
+  | { type: 'CITY_FLIPPED'; cityId: CityId; from: CivId; to: CivId }
+  | { type: 'DIPLOMACY_CHANGED'; civId: CivId; targetCivId: CivId }
+  | { type: 'VICTORY'; civId: CivId; victoryType: 'domination' }
+  | { type: 'TURN_ENDED'; civId: CivId; nextCivId: CivId; turn: number }
+  | { type: 'COMMAND_REJECTED'; commandType: GameCommand['type']; reason: string };
+
+export interface CommandResult {
+  nextState: GameState;
+  events: SimEvent[];
+}

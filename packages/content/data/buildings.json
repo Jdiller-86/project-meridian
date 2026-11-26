@@ -1,0 +1,65 @@
+[
+  {
+    "id": "granary",
+    "name": "Granary",
+    "era": 1,
+    "unlockTech": "pottery",
+    "cost": 40,
+    "maintenance": 1,
+    "effects": {
+      "foodRetention": 0.5,
+      "tileBonus": { "terrains": ["grassland", "plains"], "food": 1 }
+    },
+    "description": "Retains 50% food after growth and adds +1 Food to worked Grassland and Plains."
+  },
+  {
+    "id": "city_walls",
+    "name": "City Walls",
+    "era": 1,
+    "unlockTech": "masonry",
+    "cost": 45,
+    "maintenance": 0,
+    "effects": { "cityDefenseBonus": 0.5 },
+    "description": "Grants +50% defense to units garrisoned in the city."
+  },
+  {
+    "id": "library",
+    "name": "Library",
+    "era": 1,
+    "unlockTech": "writing",
+    "cost": 55,
+    "maintenance": 1,
+    "effects": { "scienceMultiplier": 0.5, "culturePerTurn": 2 },
+    "description": "Increases city Science output by +50% and adds +2 Culture per turn."
+  },
+  {
+    "id": "courthouse",
+    "name": "Courthouse",
+    "era": 1,
+    "unlockTech": "code_of_laws",
+    "cost": 60,
+    "maintenance": 1,
+    "effects": { "loyaltyPerTurn": 3, "corruptionReduction": 0.5 },
+    "description": "Stabilizes frontier loyalty (+3/turn) and halves distance waste."
+  },
+  {
+    "id": "temple",
+    "name": "Temple",
+    "era": 1,
+    "unlockTech": null,
+    "cost": 40,
+    "maintenance": 1,
+    "effects": { "happiness": 2, "culturePerTurn": 2 },
+    "description": "Adds +2 Happiness and +2 Culture per turn."
+  },
+  {
+    "id": "harbor",
+    "name": "Harbor",
+    "era": 1,
+    "unlockTech": "alphabet",
+    "cost": 50,
+    "maintenance": 1,
+    "effects": { "tileBonus": { "terrains": ["coast"], "food": 1, "trade": 1 } },
+    "description": "Grants +1 Food and +1 Trade on worked Coast tiles."
+  }
+]

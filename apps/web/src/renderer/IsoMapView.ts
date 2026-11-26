@@ -1,0 +1,1373 @@
+import {
+  Application,
+  Assets,
+  Container,
+  Graphics,
+  Sprite,
+  Text,
+  type Spritesheet,
+  type Texture,
+} from 'pixi.js';
+import { CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID } from '@meridian/content';
+import {
+  ROAD_DIRECTIONS,
+  TILE_H,
+  TILE_W,
+  findPath,
+  getProductionItemCost,
+  getReachableTiles,
+  getTileIndex,
+  getTileVisibility,
+  gridToIso,
+  isoToGrid,
+  previewCombat,
+  wrapX,
+  type City,
+  type CombatPreview,
+  type GameState,
+  type GridCoord,
+  type SimEvent,
+  type TerrainType,
+  type Unit,
+} from '@meridian/sim-core';
+
+const FLAT_SCALE_X = 129 / 240;
+const FLAT_SCALE_Y = 65 / 176;
+const FLAT_Y_OFFSET = TILE_H + 11 * FLAT_SCALE_Y;
+
+const UNIFORM_SCALE = 129 / 240;
+const TALL_Y_OFFSET = TILE_H + 6;
+
+const MIN_ZOOM = 0.45;
+const MAX_ZOOM = 2.0;
+
+type ScreenPoint = { x: number; y: number };
+
+type FacingDir = 'ne' | 'nw' | 'sw' | 'se';
+
+interface MarchTween {
+  unitId: string;
+  fromIso: { sx: number; sy: number };
+  toIso: { sx: number; sy: number };
+  dir: FacingDir;
+  startTime: number;
+  duration: number;
+}
+
+interface SmokeWisp {
+  gfx: Graphics;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface HoverInfo {
+  x: number;
+  y: number;
+  terrain: TerrainType;
+  terrainName: string;
+  food: number;
+  prod: number;
+  trade: number;
+  featureText: string | null;
+  combatPreview: CombatPreview | null;
+}
+
+export interface IsoMapCallbacks {
+  onHover?: (info: HoverInfo | null) => void;
+  onMoveModeChange?: (active: boolean) => void;
+  onZoomChange?: (zoom: number) => void;
+  onSelectUnit?: (unitId: string | null) => void;
+  onOpenCity?: (cityId: string) => void;
+  onMoveUnit?: (unitId: string, path: GridCoord[]) => void;
+  onAttackTile?: (attackerId: string, target: GridCoord) => void;
+}
+
+function computeFacing(from: GridCoord, to: GridCoord, mapWidth: number): FacingDir {
+  let dx = to.x - from.x;
+  if (Math.abs(dx) > mapWidth / 2) {
+    dx = dx > 0 ? dx - mapWidth : dx + mapWidth;
+  }
+  const dy = to.y - from.y;
+  const dsx = dx - dy;
+  const dsy = dx + dy;
+  if (dsx >= 0 && dsy < 0) return 'ne';
+  if (dsx < 0 && dsy <= 0) return 'nw';
+  if (dsx <= 0 && dsy > 0) return 'sw';
+  return 'se';
+}
+
+export class IsoMapView {
+  private readonly app: Application;
+  private state: GameState;
+  private readonly world: Container;
+  private readonly hoverGraphic: Graphics;
+  private readonly rangeGraphic: Graphics;
+  private readonly pathGraphic: Graphics;
+  private readonly pathLabel: Text;
+  private readonly borderGraphic: Graphics;
+  private readonly selectionRing: Graphics;
+  private readonly yieldGraphic: Graphics;
+  private readonly fxContainer: Container;
+
+  private readonly terrainSheet: Spritesheet;
+  private readonly citySheet: Spritesheet;
+  private readonly unitSheets: Record<string, Spritesheet>;
+
+  private readonly tileSprites = new Map<string, Sprite>();
+  private readonly fogGraphics = new Map<string, Graphics>();
+  private readonly featurePins = new Map<string, Graphics>();
+  private readonly cityShadows = new Map<string, Graphics>();
+  private readonly citySprites = new Map<string, Sprite>();
+  private readonly cityBanners = new Map<string, Container>();
+  private readonly cityBannerSig = new Map<string, string>();
+  private readonly unitShadows = new Map<string, Graphics>();
+  private readonly unitSprites = new Map<string, Sprite>();
+  private readonly unitBadges = new Map<string, Text>();
+
+  private readonly unitFacing = new Map<string, FacingDir>();
+  private readonly activeTweens = new Map<string, MarchTween>();
+  private readonly smokeWisps: SmokeWisp[] = [];
+  private smokeTimer = 0;
+  private showYields = false;
+
+  private zoom = 1.0;
+  private isDragging = false;
+  private isRightPreview = false;
+  private moveMode = false;
+  private hoveredRaw: { gx: number; gy: number } | null = null;
+  private selectedUnitId: string | null = null;
+  private reachable = new Map<
+    string,
+    { coord: GridCoord; cost: number; isAttackTarget: boolean }
+  >();
+  private dirty = true;
+
+  private readonly callbacks: IsoMapCallbacks;
+
+  private constructor(
+    app: Application,
+    state: GameState,
+    terrainSheet: Spritesheet,
+    citySheet: Spritesheet,
+    unitSheets: Record<string, Spritesheet>,
+    callbacks: IsoMapCallbacks = {},
+  ) {
+    this.app = app;
+    this.state = state;
+    this.terrainSheet = terrainSheet;
+    this.citySheet = citySheet;
+    this.unitSheets = unitSheets;
+    this.callbacks = callbacks;
+
+    this.world = new Container();
+    this.world.sortableChildren = true;
+    this.app.stage.addChild(this.world);
+
+    this.borderGraphic = new Graphics();
+    this.borderGraphic.zIndex = 10000;
+    this.world.addChild(this.borderGraphic);
+
+    this.yieldGraphic = new Graphics();
+    this.yieldGraphic.zIndex = 10001;
+    this.world.addChild(this.yieldGraphic);
+
+    this.rangeGraphic = new Graphics();
+    this.rangeGraphic.zIndex = 10002;
+    this.world.addChild(this.rangeGraphic);
+
+    this.pathGraphic = new Graphics();
+    this.pathGraphic.zIndex = 10003;
+    this.world.addChild(this.pathGraphic);
+
+    this.pathLabel = new Text({
+      text: '',
+      style: {
+        fontSize: 11,
+        fontWeight: 'bold',
+        fill: 0xfefae0,
+        stroke: { color: 0x14100c, width: 3 },
+      },
+    });
+    this.pathLabel.anchor.set(0.5, 1);
+    this.pathLabel.zIndex = 10006;
+    this.pathLabel.visible = false;
+    this.world.addChild(this.pathLabel);
+
+    this.selectionRing = new Graphics();
+    this.selectionRing.zIndex = 10004;
+    this.selectionRing.visible = false;
+    this.world.addChild(this.selectionRing);
+
+    this.hoverGraphic = new Graphics();
+    this.hoverGraphic.zIndex = 10005;
+    this.hoverGraphic.visible = false;
+    this.world.addChild(this.hoverGraphic);
+
+    this.fxContainer = new Container();
+    this.fxContainer.zIndex = 99999;
+    this.world.addChild(this.fxContainer);
+
+    this.centerOnRome();
+    this.bindInput();
+
+    this.app.ticker.add((ticker) => {
+      if (this.dirty) {
+        this.dirty = false;
+        this.renderVisibleWindow();
+      }
+      this.updateAmbientAndTweens(ticker.deltaMS);
+    });
+  }
+
+  static async create(
+    container: HTMLElement,
+    state: GameState,
+    callbacks?: IsoMapCallbacks,
+  ): Promise<IsoMapView> {
+    const app = new Application();
+    await app.init({
+      antialias: true,
+      backgroundColor: 0x2a2118,
+      resolution: window.devicePixelRatio || 1,
+      autoDensity: true,
+      resizeTo: container,
+    });
+    container.appendChild(app.canvas);
+
+    const [terrainSheet, citySheet, warrior, archer, settler, horseman, galley] = await Promise.all(
+      [
+        Assets.load<Spritesheet>('/assets/terrain/atlas.json'),
+        Assets.load<Spritesheet>('/assets/cities/ancient_city/atlas.json'),
+        Assets.load<Spritesheet>({
+          src: '/assets/units/warrior/atlas.json',
+          data: { cachePrefix: 'warrior/' },
+        }),
+        Assets.load<Spritesheet>({
+          src: '/assets/units/archer/atlas.json',
+          data: { cachePrefix: 'archer/' },
+        }),
+        Assets.load<Spritesheet>({
+          src: '/assets/units/settler/atlas.json',
+          data: { cachePrefix: 'settler/' },
+        }),
+        Assets.load<Spritesheet>({
+          src: '/assets/units/horseman/atlas.json',
+          data: { cachePrefix: 'horseman/' },
+        }),
+        Assets.load<Spritesheet>({
+          src: '/assets/units/galley/atlas.json',
+          data: { cachePrefix: 'galley/' },
+        }),
+      ],
+    );
+
+    return new IsoMapView(
+      app,
+      state,
+      terrainSheet,
+      citySheet,
+      {
+        warrior,
+        archer,
+        settler,
+        horseman,
+        galley,
+        knight: horseman,
+        pikeman: warrior,
+        catapult: warrior,
+        caravel: galley,
+      },
+      callbacks,
+    );
+  }
+
+  setState(nextState: GameState, events: SimEvent[] = []): void {
+    this.state = nextState;
+    if (this.selectedUnitId && !this.state.units[this.selectedUnitId]) {
+      this.selectedUnitId = null;
+    }
+
+    for (const ev of events) {
+      if (ev.type === 'UNIT_MOVED') {
+        const dir = computeFacing(ev.from, ev.to, this.state.map.width);
+        this.unitFacing.set(ev.unitId, dir);
+        this.activeTweens.set(ev.unitId, {
+          unitId: ev.unitId,
+          fromIso: gridToIso(
+            ev.to.x +
+              wrapX(ev.from.x - ev.to.x + this.state.map.width / 2, this.state.map.width) -
+              this.state.map.width / 2,
+            ev.from.y,
+          ),
+          toIso: gridToIso(ev.to.x, ev.to.y),
+          dir,
+          startTime: performance.now(),
+          duration: 220,
+        });
+      } else if (ev.type === 'COMBAT_RESOLVED') {
+        const attacker = this.state.units[ev.attackerId];
+        if (attacker) {
+          this.unitFacing.set(
+            ev.attackerId,
+            computeFacing(attacker.pos, ev.target, this.state.map.width),
+          );
+        }
+        this.spawnCombatFx(ev.target, ev.attackerWon, ev.withdrew);
+      }
+    }
+
+    this.refreshReachable();
+    this.dirty = true;
+  }
+
+  setSelectedUnit(unitId: string | null): void {
+    if (this.selectedUnitId !== unitId) this.setMoveMode(false);
+    this.selectedUnitId = unitId;
+    this.refreshReachable();
+    this.dirty = true;
+  }
+
+  centerOnCoord(coord: GridCoord): void {
+    const { sx, sy } = gridToIso(coord.x, coord.y);
+    this.world.x = this.app.screen.width / 2 - sx * this.zoom;
+    this.world.y = this.app.screen.height / 2 - (sy + TILE_H / 2) * this.zoom;
+    this.dirty = true;
+  }
+
+  private refreshReachable(): void {
+    this.reachable = this.selectedUnitId
+      ? getReachableTiles(this.state, this.selectedUnitId)
+      : new Map();
+  }
+
+  private spawnCombatFx(target: GridCoord, attackerWon: boolean, withdrew?: boolean): void {
+    const { sx, sy } = gridToIso(target.x, target.y);
+    const cx = sx;
+    const cy = sy + TILE_H * 0.45;
+
+    const particles: Array<{ g: Graphics; vx: number; vy: number }> = [];
+    const colors = [0xf4d06f, 0xd97736, 0xe6d5b8, 0xc44536];
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.PI * 2 * i) / 8;
+      const g = new Graphics();
+      g.circle(0, 0, 3.5).fill({ color: colors[i % colors.length]!, alpha: 0.95 });
+      g.position.set(cx, cy);
+      this.fxContainer.addChild(g);
+      particles.push({
+        g,
+        vx: Math.cos(angle) * 1.4,
+        vy: Math.sin(angle) * 0.9 - 0.5,
+      });
+    }
+
+    const labelText = withdrew ? 'Withdrew' : attackerWon ? 'Victory!' : 'Clash!';
+    const dmgLabel = new Text({
+      text: labelText,
+      style: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        fill: attackerWon ? 0xf7e199 : 0xff8a80,
+        stroke: { color: 0x1a120b, width: 3 },
+      },
+    });
+    dmgLabel.anchor.set(0.5);
+    dmgLabel.position.set(cx, cy - 12);
+    this.fxContainer.addChild(dmgLabel);
+
+    const start = performance.now();
+    const tick = () => {
+      const elapsed = performance.now() - start;
+      if (elapsed >= 600) {
+        for (const p of particles) {
+          this.fxContainer.removeChild(p.g);
+          p.g.destroy();
+        }
+        this.fxContainer.removeChild(dmgLabel);
+        dmgLabel.destroy();
+        this.app.ticker.remove(tick);
+        return;
+      }
+      const t = elapsed / 600;
+      for (const p of particles) {
+        p.g.x += p.vx;
+        p.g.y += p.vy;
+        p.g.alpha = Math.max(0, 1 - t * 1.3);
+      }
+      dmgLabel.y = cy - 12 - t * 24;
+      dmgLabel.alpha = 1 - t;
+    };
+    this.app.ticker.add(tick);
+  }
+
+  private updateAmbientAndTweens(deltaMS: number): void {
+    const now = performance.now();
+
+    // Update active march tweens
+    for (const [unitId, tween] of this.activeTweens) {
+      const t = Math.min(1, (now - tween.startTime) / tween.duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const unit = this.state.units[unitId];
+      if (!unit) {
+        this.activeTweens.delete(unitId);
+        continue;
+      }
+      const key = `${unit.pos.x},${unit.pos.y}`;
+      const sprite = this.unitSprites.get(key);
+      if (sprite) {
+        const curX = tween.fromIso.sx + (tween.toIso.sx - tween.fromIso.sx) * ease;
+        const curY = tween.fromIso.sy + (tween.toIso.sy - tween.fromIso.sy) * ease;
+        sprite.position.set(curX, curY + TILE_H * 0.62);
+        const sheet = this.unitSheets[unit.typeId] ?? this.unitSheets['warrior']!;
+        const frameKey = t < 1 ? `move_${tween.dir}.png` : `idle_${tween.dir}.png`;
+        if (sheet.textures[frameKey]) {
+          sprite.texture = sheet.textures[frameKey]!;
+        }
+      }
+      if (t >= 1) {
+        this.activeTweens.delete(unitId);
+      }
+    }
+
+    // Pulse selection ring
+    if (this.selectionRing.visible) {
+      const pulse = 0.65 + 0.35 * Math.sin(now * 0.005);
+      this.selectionRing.alpha = pulse;
+    }
+
+    // Subtle sinusoidal bob on Galleys
+    for (const unit of Object.values(this.state.units)) {
+      if (unit.typeId !== 'galley' || this.activeTweens.has(unit.id)) continue;
+      const sprite = this.unitSprites.get(`${unit.pos.x},${unit.pos.y}`);
+      if (sprite) {
+        const { sy } = gridToIso(unit.pos.x, unit.pos.y);
+        sprite.y = sy + TILE_H * 0.62 + Math.sin(now * 0.003 + unit.pos.x) * 2.5;
+      }
+    }
+
+    // Subtle chimney smoke wisps above visible cities
+    this.smokeTimer += deltaMS;
+    if (this.smokeTimer > 650 && this.smokeWisps.length < 9) {
+      this.smokeTimer = 0;
+      for (const [key, citySprite] of this.citySprites) {
+        if (!citySprite.visible) continue;
+        const wisp = new Graphics();
+        wisp.circle(0, 0, 3.2).fill({ color: 0xe6dcc8, alpha: 0.45 });
+        wisp.position.set(citySprite.x + 8, citySprite.y - 34);
+        this.fxContainer.addChild(wisp);
+        this.smokeWisps.push({
+          gfx: wisp,
+          vx: 0.12 + (key.length % 3) * 0.04,
+          vy: -0.35,
+          life: 0,
+          maxLife: 1800,
+        });
+        break;
+      }
+    }
+
+    for (let i = this.smokeWisps.length - 1; i >= 0; i--) {
+      const w = this.smokeWisps[i]!;
+      w.life += deltaMS;
+      if (w.life >= w.maxLife) {
+        this.fxContainer.removeChild(w.gfx);
+        w.gfx.destroy();
+        this.smokeWisps.splice(i, 1);
+      } else {
+        const p = w.life / w.maxLife;
+        w.gfx.x += w.vx;
+        w.gfx.y += w.vy;
+        w.gfx.scale.set(1 + p * 0.9);
+        w.gfx.alpha = 0.45 * (1 - p);
+      }
+    }
+  }
+
+  private centerOnRome(): void {
+    const rome = this.state.cities['city_rome_1'];
+    const target = rome
+      ? rome.pos
+      : { x: Math.floor(this.state.map.width / 2), y: Math.floor(this.state.map.height / 2) };
+    this.centerOnCoord(target);
+  }
+
+  toggleMoveMode(): void {
+    if (this.selectedUnitId) this.setMoveMode(!this.moveMode);
+  }
+
+  private setMoveMode(active: boolean): void {
+    this.moveMode = active;
+    this.callbacks.onMoveModeChange?.(active);
+    this.pathGraphic.clear();
+    this.pathLabel.visible = false;
+  }
+
+  private zoomBetween(from: ScreenPoint, to: ScreenPoint, factor: number): void {
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.zoom * factor));
+    const ratio = next / this.zoom;
+    this.world.x = to.x - (from.x - this.world.x) * ratio;
+    this.world.y = to.y - (from.y - this.world.y) * ratio;
+    if (next !== this.zoom) {
+      this.zoom = next;
+      this.world.scale.set(next);
+      this.callbacks.onZoomChange?.(next);
+    }
+    this.dirty = true;
+  }
+
+  private bindInput(): void {
+    const canvas = this.app.canvas;
+    const pointers = new Map<number, ScreenPoint>();
+    let tapStart: ScreenPoint | null = null;
+    let previewPointer: number | null = null;
+    const localPoint = (e: MouseEvent): ScreenPoint => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    };
+    const distance = (a: ScreenPoint, b: ScreenPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+    const midpoint = (a: ScreenPoint, b: ScreenPoint) => ({
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+    });
+    const slop = (e: PointerEvent) => (e.pointerType === 'touch' ? 10 : 5);
+
+    const endPreview = () => {
+      previewPointer = null;
+      this.isRightPreview = false;
+      this.pathGraphic.clear();
+      this.pathLabel.visible = false;
+    };
+    const cancelPointer = (e: PointerEvent) => {
+      if (previewPointer === e.pointerId) endPreview();
+      if (pointers.delete(e.pointerId)) tapStart = null;
+      this.isDragging = pointers.size > 0;
+      if (!this.isDragging) canvas.style.cursor = 'grab';
+    };
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('pointercancel', cancelPointer);
+    canvas.addEventListener('lostpointercapture', (e) => {
+      if (pointers.has(e.pointerId) || previewPointer === e.pointerId) cancelPointer(e);
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const p = localPoint(e);
+      if (e.button === 2 && this.selectedUnitId && !pointers.size) {
+        previewPointer = e.pointerId;
+        this.isRightPreview = true;
+        canvas.setPointerCapture(e.pointerId);
+        this.updateHover(p.x, p.y);
+      } else if (e.button === 0) {
+        if (previewPointer !== null) endPreview();
+        pointers.set(e.pointerId, p);
+        tapStart = pointers.size === 1 ? p : null;
+        canvas.setPointerCapture(e.pointerId);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const p = localPoint(e);
+      const previous = pointers.get(e.pointerId);
+      if (!previous) {
+        if (!pointers.size && e.pointerType !== 'touch') this.updateHover(p.x, p.y);
+        return;
+      }
+      pointers.set(e.pointerId, p);
+      if (pointers.size === 2) {
+        const other = [...pointers].find(([id]) => id !== e.pointerId)![1];
+        const oldSpan = distance(previous, other);
+        const newSpan = distance(p, other);
+        this.zoomBetween(
+          midpoint(previous, other),
+          midpoint(p, other),
+          oldSpan >= 1 && newSpan >= 1 ? newSpan / oldSpan : 1,
+        );
+      } else if (pointers.size === 1) {
+        if (tapStart && distance(tapStart, p) <= slop(e)) return;
+        const from = tapStart ?? previous;
+        this.world.x += p.x - from.x;
+        this.world.y += p.y - from.y;
+        this.dirty = true;
+      }
+      tapStart = null;
+      this.isDragging = true;
+      canvas.style.cursor = 'grabbing';
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      const p = localPoint(e);
+      const overMap = document.elementFromPoint(e.clientX, e.clientY) === canvas;
+      if (previewPointer === e.pointerId) {
+        endPreview();
+        if (overMap && e.button === 2) this.handleMoveOrAttackAt(p.x, p.y);
+        return;
+      }
+      if (!pointers.delete(e.pointerId)) return;
+      const tapped = overMap && tapStart && distance(tapStart, p) <= slop(e);
+      tapStart = null;
+      this.isDragging = pointers.size > 0;
+      if (!this.isDragging) canvas.style.cursor = 'grab';
+      if (tapped) {
+        if (this.moveMode && this.selectedUnitId) {
+          this.setMoveMode(false);
+          this.handleMoveOrAttackAt(p.x, p.y);
+        } else {
+          this.handleTileClick(p.x, p.y);
+        }
+      }
+      if (!pointers.size && overMap) this.updateHover(p.x, p.y);
+    });
+
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const mode = e.deltaMode;
+        const dx = e.deltaX * (mode === 1 ? 16 : mode === 2 ? canvas.clientWidth : 1);
+        const dy = e.deltaY * (mode === 1 ? 16 : mode === 2 ? canvas.clientHeight : 1);
+        const p = localPoint(e);
+        if (e.ctrlKey || e.metaKey) {
+          // Keep a coarse wheel notch from doubling the zoom in one event.
+          const zoomDelta = Math.max(-32, Math.min(32, dy));
+          this.zoomBetween(p, p, Math.exp(-zoomDelta * 0.008));
+        } else {
+          this.world.x -= dx;
+          this.world.y -= dy;
+          this.dirty = true;
+        }
+        this.updateHover(p.x, p.y);
+      },
+      { passive: false },
+    );
+
+    window.addEventListener('blur', () => {
+      endPreview();
+      pointers.clear();
+      tapStart = null;
+      this.isDragging = false;
+      canvas.style.cursor = 'grab';
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        endPreview();
+        this.setMoveMode(false);
+        return;
+      }
+      if ((e.key === 'm' || e.key === 'M') && this.selectedUnitId) {
+        this.toggleMoveMode();
+        return;
+      }
+      if (e.key === 'y' || e.key === 'Y') {
+        this.showYields = !this.showYields;
+        this.dirty = true;
+        return;
+      }
+      const step = 48;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.world.x += step;
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.world.x -= step;
+      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.world.y += step;
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.world.y -= step;
+      else return;
+      this.dirty = true;
+    });
+
+    window.addEventListener('resize', () => {
+      this.dirty = true;
+    });
+  }
+
+  private handleMoveOrAttackAt(screenX: number, screenY: number): void {
+    if (!this.selectedUnitId) return;
+    const wx = (screenX - this.world.x) / this.zoom;
+    const wy = (screenY - this.world.y) / this.zoom;
+    const picked = isoToGrid(wx, wy);
+    if (picked.y < 0 || picked.y >= this.state.map.height) return;
+
+    const wrappedX = wrapX(picked.x, this.state.map.width);
+    const reach = this.reachable.get(`${wrappedX},${picked.y}`);
+    if (reach?.isAttackTarget) {
+      this.callbacks.onAttackTile?.(this.selectedUnitId, { x: wrappedX, y: picked.y });
+      return;
+    }
+
+    const pathRes = findPath(this.state, this.selectedUnitId, { x: wrappedX, y: picked.y });
+    if (pathRes && pathRes.path.length > 0) {
+      this.callbacks.onMoveUnit?.(this.selectedUnitId, pathRes.path);
+    }
+  }
+
+  private handleTileClick(screenX: number, screenY: number): void {
+    const wx = (screenX - this.world.x) / this.zoom;
+    const wy = (screenY - this.world.y) / this.zoom;
+    const picked = isoToGrid(wx, wy);
+    if (picked.y < 0 || picked.y >= this.state.map.height) return;
+
+    const wrappedX = wrapX(picked.x, this.state.map.width);
+    const key = `${wrappedX},${picked.y}`;
+    const reach = this.reachable.get(key);
+
+    const friendlyUnits = Object.values(this.state.units).filter(
+      (u) => u.ownerCivId === 'civ_rome' && u.pos.x === wrappedX && u.pos.y === picked.y,
+    );
+    if (friendlyUnits.length > 0) {
+      const idx = friendlyUnits.findIndex((u) => u.id === this.selectedUnitId);
+      const next = friendlyUnits[(idx + 1) % friendlyUnits.length]!;
+      this.callbacks.onSelectUnit?.(next.id);
+      return;
+    }
+
+    const city = Object.values(this.state.cities).find(
+      (c) => c.ownerCivId === 'civ_rome' && c.pos.x === wrappedX && c.pos.y === picked.y,
+    );
+    if (city) {
+      this.callbacks.onOpenCity?.(city.id);
+      return;
+    }
+
+    if (this.selectedUnitId && reach) {
+      if (reach.isAttackTarget) {
+        this.callbacks.onAttackTile?.(this.selectedUnitId, { x: wrappedX, y: picked.y });
+        return;
+      }
+      const pathRes = findPath(this.state, this.selectedUnitId, { x: wrappedX, y: picked.y });
+      if (pathRes && pathRes.path.length > 0) {
+        this.callbacks.onMoveUnit?.(this.selectedUnitId, pathRes.path);
+        return;
+      }
+    }
+
+    this.callbacks.onSelectUnit?.(null);
+  }
+
+  private updateHover(screenX: number, screenY: number): void {
+    const wx = (screenX - this.world.x) / this.zoom;
+    const wy = (screenY - this.world.y) / this.zoom;
+    const picked = isoToGrid(wx, wy);
+
+    if (picked.y < 0 || picked.y >= this.state.map.height) {
+      this.hoveredRaw = null;
+      this.hoverGraphic.visible = false;
+      this.pathGraphic.clear();
+      this.pathLabel.visible = false;
+      this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'grab';
+      this.callbacks.onHover?.(null);
+      return;
+    }
+
+    this.hoveredRaw = { gx: picked.x, gy: picked.y };
+    const wrappedX = wrapX(picked.x, this.state.map.width);
+    const tile = this.state.map.tiles[getTileIndex(wrappedX, picked.y, this.state.map.width)]!;
+    const terrainDef = TERRAIN_BY_ID[tile.terrain];
+
+    const { sx, sy } = gridToIso(picked.x, picked.y);
+    this.hoverGraphic.clear();
+    this.hoverGraphic
+      .moveTo(sx, sy)
+      .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
+      .lineTo(sx, sy + TILE_H)
+      .lineTo(sx - TILE_W / 2, sy + TILE_H / 2)
+      .closePath()
+      .fill({ color: 0xf4d06f, alpha: 0.2 })
+      .stroke({ color: 0xf7e199, width: 2.5, alpha: 0.95 });
+    this.hoverGraphic.zIndex = 10005;
+    this.hoverGraphic.visible = true;
+
+    this.pathGraphic.clear();
+    this.pathLabel.visible = false;
+    let combatPreview: CombatPreview | null = null;
+    let nextCursor = this.isDragging ? 'grabbing' : 'grab';
+
+    const selectedUnit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
+    const showPathPreview = Boolean(selectedUnit && (this.isRightPreview || this.moveMode));
+    if (selectedUnit && showPathPreview) {
+      const reach = this.reachable.get(`${wrappedX},${picked.y}`);
+      if (reach?.isAttackTarget) {
+        nextCursor = 'crosshair';
+        combatPreview = previewCombat(this.state, selectedUnit.id, { x: wrappedX, y: picked.y });
+        const startIso = gridToIso(selectedUnit.pos.x, selectedUnit.pos.y);
+        this.pathGraphic
+          .moveTo(startIso.sx, startIso.sy + TILE_H / 2)
+          .lineTo(sx, sy + TILE_H / 2)
+          .stroke({ color: 0x14100c, width: 5, alpha: 0.85 })
+          .moveTo(startIso.sx, startIso.sy + TILE_H / 2)
+          .lineTo(sx, sy + TILE_H / 2)
+          .stroke({ color: 0xef476f, width: 2.5, alpha: 0.95 });
+        this.pathGraphic.circle(sx, sy + TILE_H / 2, 10).stroke({ color: 0xef476f, width: 2.5 });
+        this.pathLabel.text = 'ATK';
+        this.pathLabel.position.set(sx, sy + 4);
+        this.pathLabel.visible = true;
+      } else {
+        const pathRes = findPath(this.state, selectedUnit.id, { x: wrappedX, y: picked.y });
+        if (pathRes && pathRes.path.length > 0) {
+          nextCursor = 'pointer';
+          const isThisTurn = Boolean(reach);
+          const color = isThisTurn ? 0x7ae582 : 0xe0a96d;
+          const startIso = gridToIso(selectedUnit.pos.x, selectedUnit.pos.y);
+          this.pathGraphic.moveTo(startIso.sx, startIso.sy + TILE_H / 2);
+          let prevX = selectedUnit.pos.x;
+          for (const step of pathRes.path) {
+            let dx = step.x - prevX;
+            if (Math.abs(dx) > this.state.map.width / 2) {
+              dx = dx > 0 ? dx - this.state.map.width : dx + this.state.map.width;
+            }
+            const unwrappedX = prevX + dx;
+            const stepIso = gridToIso(unwrappedX, step.y);
+            this.pathGraphic.lineTo(stepIso.sx, stepIso.sy + TILE_H / 2);
+            prevX = unwrappedX;
+          }
+          this.pathGraphic.stroke({ color: 0x14100c, width: 5, alpha: 0.8 });
+
+          const startIso2 = gridToIso(selectedUnit.pos.x, selectedUnit.pos.y);
+          this.pathGraphic.moveTo(startIso2.sx, startIso2.sy + TILE_H / 2);
+          prevX = selectedUnit.pos.x;
+          let lastIso = startIso2;
+          for (const step of pathRes.path) {
+            let dx = step.x - prevX;
+            if (Math.abs(dx) > this.state.map.width / 2) {
+              dx = dx > 0 ? dx - this.state.map.width : dx + this.state.map.width;
+            }
+            const unwrappedX = prevX + dx;
+            const stepIso = gridToIso(unwrappedX, step.y);
+            this.pathGraphic.lineTo(stepIso.sx, stepIso.sy + TILE_H / 2);
+            lastIso = stepIso;
+            prevX = unwrappedX;
+          }
+          this.pathGraphic.stroke({ color, width: 2.5, alpha: 0.95 });
+          this.pathGraphic
+            .circle(lastIso.sx, lastIso.sy + TILE_H / 2, 7)
+            .fill({ color, alpha: 0.95 })
+            .stroke({ color: 0x14100c, width: 2 });
+
+          const turns = Math.max(
+            1,
+            Math.ceil(pathRes.totalCost / Math.max(1, selectedUnit.movesLeft || 1)),
+          );
+          this.pathLabel.text = `${turns}T`;
+          this.pathLabel.position.set(lastIso.sx, lastIso.sy + 4);
+          this.pathLabel.visible = true;
+        }
+      }
+    } else {
+      const hasUnitOrCity =
+        Object.values(this.state.units).some(
+          (u) => u.ownerCivId === 'civ_rome' && u.pos.x === wrappedX && u.pos.y === picked.y,
+        ) ||
+        Object.values(this.state.cities).some(
+          (c) => c.ownerCivId === 'civ_rome' && c.pos.x === wrappedX && c.pos.y === picked.y,
+        );
+      if (hasUnitOrCity) nextCursor = 'pointer';
+    }
+    this.app.canvas.style.cursor = nextCursor;
+
+    const details: string[] = [];
+    if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
+    if (tile.hasRuins) details.push('Ancient Ruins');
+    const resource = this.revealedResource(tile);
+    if (resource) details.push(resource.name + (tile.connectedResource ? ' · Connected' : ''));
+    if (tile.hasRoad) details.push('Road · ½ move');
+    if (tile.ownerCivId)
+      details.push(
+        CIVS_BY_ID[this.state.civs.find((c) => c.id === tile.ownerCivId)!.templateId]?.name ??
+          'Barbarians',
+      );
+
+    this.callbacks.onHover?.({
+      x: wrappedX,
+      y: picked.y,
+      terrain: tile.terrain,
+      terrainName: terrainDef?.name ?? tile.terrain,
+      food: terrainDef?.food ?? 0,
+      prod: terrainDef?.prod ?? 0,
+      trade: terrainDef?.trade ?? 0,
+      featureText: details.length > 0 ? details.join(' • ') : null,
+      combatPreview,
+    });
+  }
+
+  private civColor(owner: string): string {
+    const civ = this.state.civs.find((c) => c.id === owner);
+    return CIVS_BY_ID[civ?.templateId ?? '']?.color ?? '#a54e39';
+  }
+  private revealedResource(tile: GameState['map']['tiles'][number]) {
+    const def = tile.resource && RESOURCES_BY_ID[tile.resource];
+    const tech = def && def.revealTech;
+    return def && (!tech || this.state.civs.find((c) => c.isHuman)?.unlockedTechs.includes(tech))
+      ? def
+      : null;
+  }
+
+  private getTerrainVisual(terrain: TerrainType): {
+    texture: Texture;
+    tint: number;
+    isTall: boolean;
+  } {
+    switch (terrain) {
+      case 'grassland':
+        return {
+          texture: this.terrainSheet.textures['grassland.png']!,
+          tint: 0xffffff,
+          isTall: false,
+        };
+      case 'plains':
+        return {
+          texture: this.terrainSheet.textures['plains.png']!,
+          tint: 0xffffff,
+          isTall: false,
+        };
+      case 'forest':
+        return { texture: this.terrainSheet.textures['forest.png']!, tint: 0xffffff, isTall: true };
+      case 'hills':
+        return { texture: this.terrainSheet.textures['hills.png']!, tint: 0xffffff, isTall: true };
+      case 'mountain':
+        return {
+          texture: this.terrainSheet.textures['mountain.png']!,
+          tint: 0xffffff,
+          isTall: true,
+        };
+      case 'coast':
+        return {
+          texture: this.terrainSheet.textures['coast_water.png']!,
+          tint: 0xffffff,
+          isTall: false,
+        };
+      case 'ocean':
+        return {
+          texture: this.terrainSheet.textures['coast_water.png']!,
+          tint: 0x7ca2c4,
+          isTall: false,
+        };
+      case 'desert':
+        return {
+          texture: this.terrainSheet.textures['plains.png']!,
+          tint: 0xe8d098,
+          isTall: false,
+        };
+      case 'tundra':
+        return {
+          texture: this.terrainSheet.textures['plains.png']!,
+          tint: 0xc8d8e4,
+          isTall: false,
+        };
+    }
+  }
+
+  private drawWaxSealPin(
+    pin: Graphics,
+    kind: 'camp' | 'ruins' | 'resource',
+    sx: number,
+    sy: number,
+  ): void {
+    pin.clear();
+    const fill = kind === 'camp' ? 0x9e2a2b : kind === 'ruins' ? 0x6b4c35 : 0x2f6b4f;
+    pin.circle(0, 0, 11).fill({ color: fill, alpha: 0.94 }).stroke({ color: 0xd9b46c, width: 2 });
+    if (kind === 'camp') {
+      pin
+        .moveTo(-5, 4)
+        .lineTo(0, -5)
+        .lineTo(5, 4)
+        .closePath()
+        .stroke({ color: 0xf7e8c8, width: 1.8 });
+    } else if (kind === 'ruins') {
+      pin.rect(-5, -2, 10, 6).stroke({ color: 0xf7e8c8, width: 1.5 });
+      pin.moveTo(-6, -2).lineTo(0, -6).lineTo(6, -2).closePath().fill({ color: 0xf7e8c8 });
+    } else {
+      pin
+        .moveTo(0, -5)
+        .lineTo(5, 0)
+        .lineTo(0, 5)
+        .lineTo(-5, 0)
+        .closePath()
+        .fill({ color: 0xf7e8c8 });
+    }
+    pin.position.set(sx, sy + TILE_H * 0.72);
+  }
+
+  private renderVisibleWindow(): void {
+    const w = this.app.screen.width;
+    const h = this.app.screen.height;
+    const corners = [
+      isoToGrid((0 - this.world.x) / this.zoom, (0 - this.world.y) / this.zoom),
+      isoToGrid((w - this.world.x) / this.zoom, (0 - this.world.y) / this.zoom),
+      isoToGrid((0 - this.world.x) / this.zoom, (h - this.world.y) / this.zoom),
+      isoToGrid((w - this.world.x) / this.zoom, (h - this.world.y) / this.zoom),
+    ];
+
+    const minGx = Math.min(...corners.map((c) => c.x)) - 2;
+    const maxGx = Math.max(...corners.map((c) => c.x)) + 2;
+    const minGy = Math.max(0, Math.min(...corners.map((c) => c.y)) - 2);
+    const maxGy = Math.min(this.state.map.height - 1, Math.max(...corners.map((c) => c.y)) + 2);
+
+    const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
+
+    const activeTileKeys = new Set<string>();
+    const activeFogKeys = new Set<string>();
+    const activePinKeys = new Set<string>();
+    const activeCityKeys = new Set<string>();
+    const activeUnitKeys = new Set<string>();
+
+    const citiesByCoord = new Map<string, City>();
+    for (const city of Object.values(this.state.cities)) {
+      citiesByCoord.set(`${city.pos.x},${city.pos.y}`, city);
+    }
+
+    const unitsByCoord = new Map<string, Unit[]>();
+    for (const unit of Object.values(this.state.units)) {
+      const k = `${unit.pos.x},${unit.pos.y}`;
+      const list = unitsByCoord.get(k) ?? [];
+      list.push(unit);
+      unitsByCoord.set(k, list);
+    }
+
+    this.rangeGraphic.clear();
+    this.borderGraphic.clear();
+    this.yieldGraphic.clear();
+    this.selectionRing.visible = false;
+
+    for (let gy = minGy; gy <= maxGy; gy++) {
+      for (let gx = minGx; gx <= maxGx; gx++) {
+        const wrappedX = wrapX(gx, this.state.map.width);
+        const tile = this.state.map.tiles[getTileIndex(wrappedX, gy, this.state.map.width)]!;
+        const vis = getTileVisibility(humanCiv, wrappedX, gy, this.state.map.width);
+        const { sx, sy } = gridToIso(gx, gy);
+        const key = `${gx},${gy}`;
+        activeTileKeys.add(key);
+
+        let tileSprite = this.tileSprites.get(key);
+        const visual = this.getTerrainVisual(tile.terrain);
+        if (!tileSprite) {
+          tileSprite = new Sprite(visual.texture);
+          tileSprite.anchor.set(0.5, 0.94);
+          this.tileSprites.set(key, tileSprite);
+          this.world.addChild(tileSprite);
+        } else {
+          tileSprite.texture = visual.texture;
+        }
+        tileSprite.scale.set(FLAT_SCALE_X, FLAT_SCALE_Y);
+        tileSprite.position.set(sx, sy + FLAT_Y_OFFSET);
+        tileSprite.tint = vis === 'EXPLORED' ? 0xb8a68e : visual.tint;
+        tileSprite.visible = vis !== 'UNEXPLORED';
+        tileSprite.zIndex = (gx + gy) * 10;
+
+        if (vis === 'UNEXPLORED') {
+          activeFogKeys.add(key);
+          let fog = this.fogGraphics.get(key);
+          if (!fog) {
+            fog = new Graphics();
+            this.fogGraphics.set(key, fog);
+            this.world.addChild(fog);
+          }
+          fog.clear();
+          fog
+            .moveTo(sx, sy)
+            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
+            .lineTo(sx, sy + TILE_H)
+            .lineTo(sx - TILE_W / 2, sy + TILE_H / 2)
+            .closePath()
+            .fill({ color: 0xc9b896, alpha: 0.98 })
+            .stroke({ color: 0x9c8761, width: 1, alpha: 0.28 });
+          fog.zIndex = (gx + gy) * 10 + 1;
+          continue;
+        }
+
+        // Cultural territory borders
+        if (tile.ownerCivId) {
+          const borderColor = this.civColor(tile.ownerCivId);
+          this.borderGraphic
+            .moveTo(sx, sy)
+            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
+            .lineTo(sx, sy + TILE_H)
+            .lineTo(sx - TILE_W / 2, sy + TILE_H / 2)
+            .closePath()
+            .fill({ color: borderColor, alpha: 0.12 });
+
+          const edges: Array<[number, number, number, number, number, number]> = [
+            [0, -1, sx, sy, sx + TILE_W / 2, sy + TILE_H / 2],
+            [1, 0, sx + TILE_W / 2, sy + TILE_H / 2, sx, sy + TILE_H],
+            [0, 1, sx, sy + TILE_H, sx - TILE_W / 2, sy + TILE_H / 2],
+            [-1, 0, sx - TILE_W / 2, sy + TILE_H / 2, sx, sy],
+          ];
+          for (const [dx, dy, x1, y1, x2, y2] of edges) {
+            const ny = gy + dy;
+            const nOwner =
+              ny >= 0 && ny < this.state.map.height
+                ? this.state.map.tiles[
+                    getTileIndex(wrapX(gx + dx, this.state.map.width), ny, this.state.map.width)
+                  ]?.ownerCivId
+                : null;
+            if (nOwner !== tile.ownerCivId) {
+              this.borderGraphic
+                .moveTo(x1, y1)
+                .lineTo(x2, y2)
+                .stroke({ color: 0x1e160f, width: 4, alpha: 0.75 });
+              this.borderGraphic
+                .moveTo(x1, y1)
+                .lineTo(x2, y2)
+                .stroke({ color: borderColor, width: 2.2, alpha: 0.95 });
+            }
+          }
+        }
+
+        if (tile.hasRoad) {
+          const cy = sy + TILE_H / 2;
+          for (const [i, [dx, dy]] of ROAD_DIRECTIONS.entries()) {
+            if (!((tile.roadLinks ?? 0) & (1 << i))) continue;
+            const ex = sx + ((dx - dy) * TILE_W) / 4,
+              ey = cy + ((dx + dy) * TILE_H) / 4;
+            for (const [color, width] of [
+              [0x573c25, 5],
+              [0xd5ae74, 3],
+            ] as const) {
+              this.borderGraphic
+                .moveTo(sx, cy)
+                .quadraticCurveTo((sx + ex) / 2 + 2, (cy + ey) / 2 - 2, ex, ey)
+                .stroke({ color, width, alpha: 0.92 });
+            }
+          }
+        }
+
+        // Optional tile-yield pips (toggled via Y)
+        if (this.showYields) {
+          const td = TERRAIN_BY_ID[tile.terrain];
+          if (td) {
+            let px = sx - 12;
+            const py = sy + TILE_H * 0.76;
+            for (let i = 0; i < td.food; i++) {
+              this.yieldGraphic.circle(px, py, 3).fill({ color: 0x52b788 });
+              px += 7;
+            }
+            for (let i = 0; i < td.prod; i++) {
+              this.yieldGraphic.circle(px, py, 3).fill({ color: 0xd97736 });
+              px += 7;
+            }
+            for (let i = 0; i < td.trade; i++) {
+              this.yieldGraphic.circle(px, py, 3).fill({ color: 0xf4d06f });
+              px += 7;
+            }
+          }
+        }
+
+        const coordKey = `${wrappedX},${gy}`;
+        const reach = this.reachable.get(coordKey);
+        if (reach) {
+          const color = reach.isAttackTarget ? 0xef476f : 0x4cc9f0;
+          this.rangeGraphic
+            .moveTo(sx, sy)
+            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
+            .lineTo(sx, sy + TILE_H)
+            .lineTo(sx - TILE_W / 2, sy + TILE_H / 2)
+            .closePath()
+            .fill({ color, alpha: 0.22 })
+            .stroke({ color, width: 2, alpha: 0.85 });
+        }
+
+        if (tile.hasRuins || tile.hasBarbarianCamp || this.revealedResource(tile)) {
+          activePinKeys.add(key);
+          let pin = this.featurePins.get(key);
+          if (!pin) {
+            pin = new Graphics();
+            this.featurePins.set(key, pin);
+            this.world.addChild(pin);
+          }
+          const kind = tile.hasBarbarianCamp ? 'camp' : tile.hasRuins ? 'ruins' : 'resource';
+          this.drawWaxSealPin(pin, kind, sx, sy);
+          pin.zIndex = (gx + gy) * 10 + 2;
+        }
+
+        const city = citiesByCoord.get(coordKey);
+        if (city) {
+          activeCityKeys.add(key);
+          let cShadow = this.cityShadows.get(key);
+          if (!cShadow) {
+            cShadow = new Graphics();
+            cShadow.ellipse(0, 0, 36, 14).fill({ color: 0x14100c, alpha: 0.34 });
+            this.cityShadows.set(key, cShadow);
+            this.world.addChild(cShadow);
+          }
+          cShadow.position.set(sx, sy + TILE_H * 0.56);
+          cShadow.zIndex = (gx + gy) * 10 + 2;
+
+          let citySprite = this.citySprites.get(key);
+          if (!citySprite) {
+            citySprite = new Sprite(this.citySheet.textures['ancient_city.png']!);
+            citySprite.anchor.set(0.5, 0.94);
+            citySprite.scale.set(FLAT_SCALE_X, FLAT_SCALE_Y);
+            this.citySprites.set(key, citySprite);
+            this.world.addChild(citySprite);
+          }
+          citySprite.position.set(sx, sy + FLAT_Y_OFFSET);
+          citySprite.zIndex = (gx + gy) * 10 + 3;
+
+          const activeItem = city.productionQueue[0];
+          const sig = `${city.ownerCivId}:${city.loyalty}:${city.loyaltyLoss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
+          let banner = this.cityBanners.get(key);
+          if (banner && this.cityBannerSig.get(key) !== sig) {
+            this.world.removeChild(banner);
+            banner.destroy();
+            this.cityBanners.delete(key);
+            banner = undefined;
+          }
+          if (!banner) {
+            this.cityBannerSig.set(key, sig);
+            banner = new Container();
+            const bg = new Graphics();
+            bg.roundRect(-48, -12, 96, 22, 6)
+              .fill({ color: 0xefe3c8, alpha: 0.95 })
+              .stroke({ color: 0x3a2b1c, width: 1.5 });
+            bg.roundRect(-45, -9, 18, 16, 4).fill({ color: this.civColor(city.ownerCivId) });
+            banner.addChild(bg);
+            if (city.loyalty < 100 && city.loyaltyLoss) {
+              const warning = new Text({
+                text: 'Loyalty falling · ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
+                style: {
+                  fontSize: 11,
+                  fill: 0xffe2a9,
+                  fontWeight: 'bold',
+                  stroke: { color: 0x422018, width: 3 },
+                },
+              });
+              warning.anchor.set(0.5, 0);
+              warning.position.set(0, 11);
+              banner.addChild(warning);
+            }
+
+            const popTxt = new Text({
+              text: String(city.population),
+              style: { fontSize: 10, fill: 0xfefae0, fontWeight: 'bold' },
+            });
+            popTxt.anchor.set(0.5);
+            popTxt.position.set(-36, -1);
+            banner.addChild(popTxt);
+
+            const nameTxt = new Text({
+              text: city.name,
+              style: { fontSize: 11, fill: 0x241a10, fontWeight: 'bold' },
+            });
+            nameTxt.anchor.set(0, 0.5);
+            nameTxt.position.set(-22, -1);
+            banner.addChild(nameTxt);
+
+            const bar = new Graphics();
+            const activeItem = city.productionQueue[0];
+            const cost = activeItem ? getProductionItemCost(activeItem.kind, activeItem.id) : 1;
+            const pct = Math.min(1, city.productionProgress / Math.max(1, cost));
+            bar.rect(-44, 11, 88, 3).fill({ color: 0x3a2b1c, alpha: 0.5 });
+            bar.rect(-44, 11, 88 * pct, 3).fill({ color: 0xc8963e });
+            banner.addChild(bar);
+
+            this.cityBanners.set(key, banner);
+            this.world.addChild(banner);
+          }
+          banner.position.set(sx, sy + TILE_H + 8);
+          banner.zIndex = 20000;
+        }
+
+        const unitsHere = (unitsByCoord.get(coordKey) ?? []).filter(
+          (u) => u.ownerCivId === humanCiv.id || vis === 'VISIBLE',
+        );
+        if (unitsHere.length > 0) {
+          const topUnit = unitsHere.find((u) => u.id === this.selectedUnitId) ?? unitsHere[0]!;
+          activeUnitKeys.add(key);
+
+          let uShadow = this.unitShadows.get(key);
+          if (!uShadow) {
+            uShadow = new Graphics();
+            uShadow.ellipse(0, 0, 16, 7).fill({ color: 0x14100c, alpha: 0.34 });
+            this.unitShadows.set(key, uShadow);
+            this.world.addChild(uShadow);
+          }
+          uShadow.position.set(sx, sy + TILE_H * 0.62);
+          uShadow
+            .clear()
+            .ellipse(0, 0, 16, 7)
+            .fill({ color: 0x14100c, alpha: 0.34 })
+            .stroke({ color: this.civColor(topUnit.ownerCivId), width: 2.4 });
+          uShadow.zIndex = (gx + gy) * 10 + 3;
+
+          if (topUnit.id === this.selectedUnitId) {
+            this.selectionRing.clear();
+            this.selectionRing
+              .ellipse(sx, sy + TILE_H * 0.62, 24, 11)
+              .stroke({ color: 0xf4d06f, width: 2.5 });
+            this.selectionRing.zIndex = (gx + gy) * 10 + 3;
+            this.selectionRing.visible = true;
+          }
+
+          const dir = this.unitFacing.get(topUnit.id) ?? 'se';
+          const sheet = this.unitSheets[topUnit.typeId] ?? this.unitSheets['warrior']!;
+          const tex =
+            sheet.textures[`idle_${dir}.png`] ??
+            sheet.textures['idle_se.png'] ??
+            Object.values(sheet.textures)[0]!;
+          let unitSprite = this.unitSprites.get(key);
+          if (!unitSprite) {
+            unitSprite = new Sprite(tex);
+            unitSprite.anchor.set(0.5, 0.9);
+            unitSprite.scale.set(0.52);
+            this.unitSprites.set(key, unitSprite);
+            this.world.addChild(unitSprite);
+          } else {
+            unitSprite.texture = tex;
+          }
+          unitSprite.tint =
+            topUnit.ownerCivId === 'civ_barbarians'
+              ? 0xff9b9b
+              : topUnit.typeId === 'swordsman'
+                ? 0xb8d0eb
+                : 0xffffff;
+          if (!this.activeTweens.has(topUnit.id)) {
+            unitSprite.position.set(sx, sy + TILE_H * 0.62);
+          }
+          unitSprite.zIndex = (gx + gy) * 10 + 4;
+
+          const badgeText = `${topUnit.isArmy ? '★ARMY ' : ''}${unitsHere.length > 1 ? `x${unitsHere.length} ` : ''}${topUnit.hp}/${topUnit.maxHp}`;
+          let uBadge = this.unitBadges.get(key);
+          if (!uBadge) {
+            uBadge = new Text({
+              text: badgeText,
+              style: {
+                fontSize: 10,
+                fill: 0xfefae0,
+                fontWeight: 'bold',
+                stroke: { color: 0x1a120b, width: 3 },
+              },
+            });
+            uBadge.anchor.set(0.5, 1);
+            this.unitBadges.set(key, uBadge);
+            this.world.addChild(uBadge);
+          } else {
+            uBadge.text = badgeText;
+          }
+          uBadge.position.set(sx, sy + 6);
+          uBadge.zIndex = (gx + gy) * 10 + 7;
+        }
+      }
+    }
+
+    const cleanup = <T extends { destroy: () => void }>(
+      map: Map<string, T>,
+      active: Set<string>,
+    ) => {
+      for (const [k, obj] of map) {
+        if (!active.has(k)) {
+          this.world.removeChild(obj as unknown as Sprite);
+          obj.destroy();
+          map.delete(k);
+        }
+      }
+    };
+
+    cleanup(this.tileSprites, activeTileKeys);
+    cleanup(this.fogGraphics, activeFogKeys);
+    cleanup(this.featurePins, activePinKeys);
+    cleanup(this.cityShadows, activeCityKeys);
+    cleanup(this.citySprites, activeCityKeys);
+    cleanup(this.cityBanners, activeCityKeys);
+    cleanup(this.unitShadows, activeUnitKeys);
+    cleanup(this.unitSprites, activeUnitKeys);
+    cleanup(this.unitBadges, activeUnitKeys);
+
+    if (this.hoveredRaw) {
+      this.hoverGraphic.zIndex = (this.hoveredRaw.gx + this.hoveredRaw.gy) * 10 + 5;
+    }
+  }
+}

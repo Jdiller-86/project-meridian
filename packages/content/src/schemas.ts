@@ -1,0 +1,149 @@
+import { z } from 'zod';
+
+export const TerrainIdSchema = z.enum([
+  'grassland',
+  'plains',
+  'forest',
+  'hills',
+  'desert',
+  'tundra',
+  'mountain',
+  'coast',
+  'ocean',
+]);
+export type TerrainId = z.infer<typeof TerrainIdSchema>;
+
+export const TerrainDefSchema = z.object({
+  id: TerrainIdSchema,
+  name: z.string().min(1),
+  food: z.number().int().min(0),
+  prod: z.number().int().min(0),
+  trade: z.number().int().min(0),
+  moveCost: z.number().int().min(1).nullable(),
+  passable: z.boolean(),
+  domain: z.enum(['land', 'naval', 'impassable']),
+  defenseBonus: z.number().min(0),
+  notes: z.string(),
+});
+export type TerrainDef = z.infer<typeof TerrainDefSchema>;
+
+export const UnitDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  unlockTech: z.string().min(1).nullable(),
+  attack: z.number().int().min(0),
+  defense: z.number().int().min(0),
+  move: z.number().int().min(1),
+  cost: z.number().int().min(1),
+  requiredResources: z.array(z.string().min(1)),
+  domain: z.enum(['land', 'naval', 'air']),
+  canFoundCity: z.boolean().optional(),
+  cargoCapacity: z.number().int().min(0).optional(),
+  role: z.string().min(1),
+  special: z.string().optional(),
+});
+export type UnitDef = z.infer<typeof UnitDefSchema>;
+
+export const TechDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  cost: z.number().int().min(1),
+  prerequisites: z.array(z.string().min(1)),
+  unlocks: z.array(z.string().min(1)),
+});
+export type TechDef = z.infer<typeof TechDefSchema>;
+
+export const BuildingDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  unlockTech: z.string().min(1).nullable(),
+  cost: z.number().int().min(1),
+  maintenance: z.number().int().min(0),
+  effects: z.record(z.string(), z.unknown()),
+  description: z.string().min(1),
+});
+export type BuildingDef = z.infer<typeof BuildingDefSchema>;
+
+export const ResourceIdSchema = z.enum([
+  'horses',
+  'iron',
+  'saltpeter',
+  'coal',
+  'oil',
+  'spices',
+  'silk',
+  'gems',
+  'wine',
+  'dye',
+  'ivory',
+  'wheat',
+  'cattle',
+  'fish',
+  'gold_ore',
+  'stone',
+]);
+export type ResourceId = z.infer<typeof ResourceIdSchema>;
+
+export const ResourceDefSchema = z.object({
+  id: ResourceIdSchema,
+  name: z.string().min(1),
+  category: z.enum(['strategic', 'luxury', 'bonus']),
+  revealTech: z.string().min(1).nullable(),
+  bonusYields: z.object({
+    food: z.number().int().min(0).optional(),
+    prod: z.number().int().min(0).optional(),
+    trade: z.number().int().min(0).optional(),
+  }),
+  happiness: z.number().int().min(0).optional(),
+  validTerrains: z.array(TerrainIdSchema).min(1),
+});
+export type ResourceDef = z.infer<typeof ResourceDefSchema>;
+
+export const CivDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  leader: z.string().min(1),
+  personality: z.object({
+    style: z.enum(['Aggressive', 'Builder', 'Scholar', 'Maritime', 'Expansionist']),
+    base: z.number().int().min(-1).max(2),
+    military: z.number().positive(),
+    expansion: z.number().positive(),
+    infrastructure: z.number().positive(),
+  }),
+  effects: z.object({
+    startingWonders: z.array(z.string()).optional(),
+    convertCamps: z.boolean().optional(),
+    archerDefense: z.number().nonnegative().optional(),
+    capitalCulture: z.number().nonnegative().optional(),
+    coastScience: z.number().nonnegative().optional(),
+    horseMove: z.number().nonnegative().optional(),
+    interest: z.number().nonnegative().optional(),
+    knightAttack: z.number().nonnegative().optional(),
+    medievalArmyAttack: z.number().nonnegative().optional(),
+    medievalPlainsFood: z.number().nonnegative().optional(),
+    medievalPlainsTrade: z.number().nonnegative().optional(),
+    navalMove: z.number().nonnegative().optional(),
+    navigationDiscount: z.number().nonnegative().optional(),
+    pikemanDefense: z.number().nonnegative().optional(),
+    riverDesertFood: z.number().nonnegative().optional(),
+    settlerProduction: z.number().nonnegative().optional(),
+    startingGreatPeople: z.number().nonnegative().optional(),
+  }),
+  alwaysOnTrait: z.object({
+    name: z.string().min(1),
+    description: z.string().min(1),
+  }),
+  eraBonuses: z.object({
+    ancient: z.string().min(1),
+    medieval: z.string().min(1),
+    industrial: z.string().min(1),
+    modern: z.string().min(1),
+  }),
+  startingTechs: z.array(z.string().min(1)),
+  cityNames: z.array(z.string().min(1)).min(1),
+});
+export type CivDef = z.infer<typeof CivDefSchema>;

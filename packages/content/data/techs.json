@@ -1,0 +1,220 @@
+[
+  {
+    "id": "pottery",
+    "name": "Pottery",
+    "era": 1,
+    "cost": 25,
+    "prerequisites": [],
+    "unlocks": [
+      "granary"
+    ]
+  },
+  {
+    "id": "bronze_working",
+    "name": "Bronze Working",
+    "era": 1,
+    "cost": 30,
+    "prerequisites": [],
+    "unlocks": [
+      "archer"
+    ]
+  },
+  {
+    "id": "alphabet",
+    "name": "Alphabet",
+    "era": 1,
+    "cost": 35,
+    "prerequisites": [],
+    "unlocks": [
+      "galley"
+    ]
+  },
+  {
+    "id": "masonry",
+    "name": "Masonry",
+    "era": 1,
+    "cost": 35,
+    "prerequisites": [],
+    "unlocks": [
+      "city_walls"
+    ]
+  },
+  {
+    "id": "horseback_riding",
+    "name": "Horseback Riding",
+    "era": 1,
+    "cost": 45,
+    "prerequisites": [
+      "pottery"
+    ],
+    "unlocks": [
+      "horseman"
+    ]
+  },
+  {
+    "id": "writing",
+    "name": "Writing",
+    "era": 1,
+    "cost": 50,
+    "prerequisites": [
+      "alphabet"
+    ],
+    "unlocks": [
+      "library"
+    ]
+  },
+  {
+    "id": "iron_working",
+    "name": "Iron Working",
+    "era": 1,
+    "cost": 55,
+    "prerequisites": [
+      "bronze_working"
+    ],
+    "unlocks": [
+      "swordsman",
+      "iron"
+    ]
+  },
+  {
+    "id": "mathematics",
+    "name": "Mathematics",
+    "era": 1,
+    "cost": 60,
+    "prerequisites": [
+      "masonry",
+      "alphabet"
+    ],
+    "unlocks": [
+      "catapult"
+    ]
+  },
+  {
+    "id": "code_of_laws",
+    "name": "Code of Laws",
+    "era": 1,
+    "cost": 65,
+    "prerequisites": [
+      "writing"
+    ],
+    "unlocks": [
+      "courthouse",
+      "republic"
+    ]
+  },
+  {
+    "id": "currency",
+    "name": "Currency",
+    "era": 2,
+    "cost": 110,
+    "prerequisites": [
+      "code_of_laws"
+    ],
+    "unlocks": [
+      "market"
+    ]
+  },
+  {
+    "id": "monarchy",
+    "name": "Monarchy",
+    "era": 2,
+    "cost": 120,
+    "prerequisites": [
+      "code_of_laws"
+    ],
+    "unlocks": [
+      "monarchy"
+    ]
+  },
+  {
+    "id": "feudalism",
+    "name": "Feudalism",
+    "era": 2,
+    "cost": 135,
+    "prerequisites": [
+      "monarchy",
+      "iron_working"
+    ],
+    "unlocks": [
+      "pikeman"
+    ]
+  },
+  {
+    "id": "construction",
+    "name": "Construction",
+    "era": 2,
+    "cost": 145,
+    "prerequisites": [
+      "masonry",
+      "currency"
+    ],
+    "unlocks": [
+      "aqueduct"
+    ]
+  },
+  {
+    "id": "chivalry",
+    "name": "Chivalry",
+    "era": 2,
+    "cost": 160,
+    "prerequisites": [
+      "feudalism",
+      "horseback_riding"
+    ],
+    "unlocks": [
+      "knight"
+    ]
+  },
+  {
+    "id": "engineering",
+    "name": "Engineering",
+    "era": 2,
+    "cost": 180,
+    "prerequisites": [
+      "construction",
+      "mathematics"
+    ],
+    "unlocks": [
+      "engineering"
+    ]
+  },
+  {
+    "id": "navigation",
+    "name": "Navigation",
+    "era": 2,
+    "cost": 195,
+    "prerequisites": [
+      "engineering",
+      "alphabet"
+    ],
+    "unlocks": [
+      "caravel"
+    ]
+  },
+  {
+    "id": "university",
+    "name": "University",
+    "era": 2,
+    "cost": 215,
+    "prerequisites": [
+      "writing",
+      "currency"
+    ],
+    "unlocks": [
+      "university"
+    ]
+  },
+  {
+    "id": "banking",
+    "name": "Banking",
+    "era": 2,
+    "cost": 240,
+    "prerequisites": [
+      "university",
+      "currency"
+    ],
+    "unlocks": [
+      "bank"
+    ]
+  }
+]

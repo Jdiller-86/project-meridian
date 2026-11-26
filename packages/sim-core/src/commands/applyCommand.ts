@@ -1,0 +1,466 @@
+import { rebuildBorders } from '../systems/borders.js';
+import { atWar, resolveDiplomacy, updateContacts, availableResource } from '../systems/diplomacy.js';
+import type { ResourceId } from '../state/types.js';
+import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
+import { nextRandom } from '../rng/mulberry32.js';
+import type { GameState } from '../state/types.js';
+import { resolveCombat } from '../systems/combat.js';
+import {
+  calculateRushBuyCost,
+  completeCityProduction,
+  getAvailableBuilds,
+  getProductionItemCost,
+  resolveEndTurn,
+  maxMoves,
+  getAvailableTechs,
+} from '../systems/economy.js';
+import { getTileMoveCost } from '../systems/pathfinding.js';
+import { recomputeVisibility } from '../systems/visibility.js';
+import type { CommandResult, GameCommand, SimEvent } from './types.js';
+
+// Keep snapshots replayable without copying every tile for a unit order.
+function cloneState(state: GameState, cmd: GameCommand): GameState {
+  const changesTerritory = ['END_TURN', 'FOUND_CITY', 'ATTACK_TILE'].includes(cmd.type);
+  const tiles = changesTerritory ? state.map.tiles.map((t) => ({ ...t })) : state.map.tiles.slice();
+  const units: GameState['units'] = {};
+  for (const unit of Object.values(state.units)) units[unit.id] = { ...unit };
+  const cities: GameState['cities'] = {};
+  for (const city of Object.values(state.cities))
+    cities[city.id] = {
+      ...city,
+      buildings: [...city.buildings],
+      productionQueue: [...city.productionQueue],
+    };
+  const diplomacy: GameState['diplomacy'] = {};
+  for (const [key, pair] of Object.entries(state.diplomacy))
+    diplomacy[key] = { ...pair, deals: [...pair.deals] };
+  const civs = state.civs.map((c) => ({
+    ...c,
+    exploredBitset: [...c.exploredBitset],
+    visibleBitset: [...c.visibleBitset],
+    unlockedTechs: [...c.unlockedTechs],
+  }));
+  return { ...state, units, cities, civs, diplomacy, map: { ...state.map, tiles } };
+}
+
+function reject(nextState: GameState, commandType: GameCommand['type'], reason: string): CommandResult {
+  return {
+    nextState,
+    events: [{ type: 'COMMAND_REJECTED', commandType, reason }],
+  };
+}
+
+export function applyCommand(state: GameState, cmd: GameCommand): CommandResult {
+  const active = state.civs[state.activeCivIndex]!;
+  if (cmd.type === 'AI_CHOICE') {
+    if (!cmd.choices.length) return reject(state, cmd.type, 'No choices');
+    const rng = { rngState: state.rngState };
+    const choice = cmd.choices[Math.floor(nextRandom(rng) * cmd.choices.length)]!;
+    return applyCommand({ ...state, rngState: rng.rngState }, choice);
+  }
+  const actor =
+    'civId' in cmd
+      ? cmd.civId
+      : 'cityId' in cmd
+        ? state.cities[cmd.cityId]?.ownerCivId
+        : 'settlerId' in cmd
+          ? state.units[cmd.settlerId]?.ownerCivId
+          : 'attackerId' in cmd
+            ? state.units[cmd.attackerId]?.ownerCivId
+            : 'unitId' in cmd
+              ? state.units[cmd.unitId]?.ownerCivId
+              : active.id;
+  if (actor !== active.id) return reject(state, cmd.type, 'Not active civilization');
+  const nextState = cloneState(state, cmd);
+  const { width, height, tiles } = nextState.map;
+
+  switch (cmd.type) {
+    case 'DECLARE_WAR':
+    case 'OFFER_PEACE':
+    case 'OFFER_ALLIANCE':
+    case 'TRADE_DEAL':
+      return { nextState, events: [resolveDiplomacy(nextState, cmd)] };
+    case 'MOVE_UNIT': {
+      const unit = nextState.units[cmd.unitId];
+      if (!unit) return reject(nextState, cmd.type, 'Unit not found');
+      if (cmd.path.length === 0) return reject(nextState, cmd.type, 'Empty path');
+      if (unit.movesLeft <= 0) return reject(nextState, cmd.type, 'No moves left');
+
+      const unitDef = UNITS_BY_ID[unit.typeId];
+      if (!unitDef) return reject(nextState, cmd.type, 'Unknown unit type');
+      const civ = nextState.civs.find((c) => c.id === unit.ownerCivId);
+      const unlocked = civ?.unlockedTechs ?? [];
+
+      const movers = cmd.moveStack
+        ? Object.values(nextState.units).filter(
+            (u) =>
+              u.ownerCivId === unit.ownerCivId &&
+              u.pos.x === unit.pos.x &&
+              u.pos.y === unit.pos.y &&
+              u.movesLeft > 0,
+          )
+        : [unit];
+
+      const from = { ...unit.pos };
+      const traversed: typeof cmd.path = [];
+      const events: SimEvent[] = [];
+
+      let prevPos = { ...unit.pos };
+      for (const step of cmd.path) {
+        if (unit.movesLeft <= 0) break;
+        const wx = wrapX(step.x, width);
+        if (step.y < 0 || step.y >= height) break;
+        if (chebyshevDistance(prevPos, { x: wx, y: step.y }, width) !== 1) break;
+        const tile = tiles[getTileIndex(wx, step.y, width)]!;
+        const cost = getTileMoveCost(tile, unitDef, unlocked);
+        if (cost === null) break;
+
+        const hasEnemy = Object.values(nextState.units).some(
+          (u) => u.pos.x === wx && u.pos.y === step.y && u.ownerCivId !== unit.ownerCivId,
+        );
+        if (
+          hasEnemy ||
+          Object.values(nextState.cities).some(
+            (c) => c.pos.x === wx && c.pos.y === step.y && c.ownerCivId !== unit.ownerCivId,
+          )
+        )
+          break;
+
+        for (const m of movers) {
+          if (m.movesLeft <= 0) continue;
+          m.pos = { x: wx, y: step.y };
+          m.movesLeft = Math.max(0, m.movesLeft - cost);
+          m.fortified = false;
+        }
+        prevPos = { x: wx, y: step.y };
+        traversed.push({ x: wx, y: step.y });
+
+        if (tile.hasRuins && civ) {
+          tiles[getTileIndex(wx, step.y, width)] = { ...tile, hasRuins: false };
+          const roll = nextRandom(nextState);
+          if (roll < 0.6) {
+            civ.gold += 35;
+            events.push({
+              type: 'RUINS_EXPLORED',
+              civId: civ.id,
+              pos: { x: wx, y: step.y },
+              reward: '+35 Gold',
+              gold: 35,
+            });
+          } else {
+            civ.techProgress += 15;
+            events.push({
+              type: 'RUINS_EXPLORED',
+              civId: civ.id,
+              pos: { x: wx, y: step.y },
+              reward: '+15 Science',
+            });
+          }
+        }
+      }
+
+      if (traversed.length === 0) {
+        return reject(nextState, cmd.type, 'Could not move along path');
+      }
+
+      recomputeVisibility(nextState, unit.ownerCivId);
+      updateContacts(nextState);
+      for (const m of movers) {
+        events.push({
+          type: 'UNIT_MOVED',
+          unitId: m.id,
+          from,
+          to: { ...m.pos },
+          path: traversed,
+        });
+      }
+      events.push({ type: 'FOG_UPDATED', civId: unit.ownerCivId });
+      return { nextState, events };
+    }
+
+    case 'ATTACK_TILE': {
+      const unit = nextState.units[cmd.attackerId];
+      if (!unit) return reject(nextState, cmd.type, 'Attacker not found');
+      if (unit.movesLeft <= 0) return reject(nextState, cmd.type, 'No moves left');
+      const atkDef = UNITS_BY_ID[unit.typeId];
+      if (!atkDef || atkDef.attack <= 0) return reject(nextState, cmd.type, 'Unit cannot attack');
+      if (chebyshevDistance(unit.pos, cmd.target, width) !== 1) {
+        return reject(nextState, cmd.type, 'Target must be adjacent');
+      }
+      const target = { x: wrapX(cmd.target.x, width), y: cmd.target.y };
+      const tile = tiles[getTileIndex(target.x, target.y, width)];
+      if (!tile || getTileMoveCost(tile, atkDef, active.unlockedTechs) === null)
+        return reject(state, cmd.type, 'Impassable target');
+      const opponent = [...Object.values(nextState.units), ...Object.values(nextState.cities)].find(
+        (a) => a.pos.x === target.x && a.pos.y === target.y && a.ownerCivId !== active.id,
+      );
+      if (!opponent || !atWar(nextState, active.id, opponent.ownerCivId))
+        return reject(state, cmd.type, 'Declare war first');
+      const wasCamp = tile.hasBarbarianCamp;
+      const events = resolveCombat(nextState, cmd.attackerId, cmd.target);
+      if (events.length === 0) {
+        return reject(nextState, cmd.type, 'No valid combat target on tile');
+      }
+      if (
+        wasCamp &&
+        !tile.hasBarbarianCamp &&
+        CIVS_BY_ID[active.templateId]?.effects.convertCamps &&
+        !Object.values(nextState.cities).some((c) => c.pos.x === target.x && c.pos.y === target.y)
+      ) {
+        const id = 'city_' + active.templateId + '_' + ++nextState.nextEntitySeq;
+        const names = CIVS_BY_ID[active.templateId]!.cityNames;
+        const name =
+          names[Object.values(nextState.cities).filter((c) => c.ownerCivId === active.id).length] ??
+          'Camp ' + nextState.nextEntitySeq;
+        nextState.cities[id] = {
+          id,
+          name,
+          pos: target,
+          ownerCivId: active.id,
+          isCapital: false,
+          population: 1,
+          foodProgress: 0,
+          productionQueue: [],
+          productionProgress: 0,
+          buildings: [],
+          cultureTotal: 0,
+          borderLevel: 1,
+          loyalty: 100,
+          focus: 'balanced',
+          lockedTiles: [],
+        };
+        events.push({ type: 'CITY_FOUNDED', cityId: id, pos: target, name });
+      }
+      if (
+        events.some(
+          (e) => (e.type === 'COMBAT_RESOLVED' && e.capturedCityId) || e.type === 'CITY_FOUNDED',
+        )
+      ) {
+        rebuildBorders(nextState);
+        events.push({ type: 'BORDERS_CHANGED' });
+      }
+      for (const c of nextState.civs) recomputeVisibility(nextState, c.id);
+      updateContacts(nextState);
+      return { nextState, events };
+    }
+
+    case 'FORM_ARMY': {
+      const wx = wrapX(cmd.tile.x, width);
+      const matching = Object.values(nextState.units).filter(
+        (u) =>
+          u.pos.x === wx &&
+          u.pos.y === cmd.tile.y &&
+          u.ownerCivId === active.id &&
+          u.typeId === cmd.unitTypeId &&
+          !u.isArmy,
+      );
+      if (matching.length < 3) {
+        return reject(nextState, cmd.type, 'Requires 3 identical non-army units on the same tile');
+      }
+      const def = UNITS_BY_ID[cmd.unitTypeId];
+      if (!def || def.attack <= 0) {
+        return reject(nextState, cmd.type, 'Only combat units can form an Army');
+      }
+
+      const toMerge = matching.slice(0, 3);
+      const highestVet = Math.max(...toMerge.map((u) => u.veteranTier)) as 0 | 1 | 2;
+      const ownerCivId = toMerge[0]!.ownerCivId;
+      for (const u of toMerge) {
+        delete nextState.units[u.id];
+      }
+
+      nextState.nextEntitySeq += 1;
+      const armyId = `army_${cmd.unitTypeId}_${nextState.nextEntitySeq}`;
+      nextState.units[armyId] = {
+        id: armyId,
+        typeId: cmd.unitTypeId,
+        ownerCivId,
+        pos: { x: wx, y: cmd.tile.y },
+        hp: 10,
+        maxHp: 10,
+        movesLeft: maxMoves(active, def.id),
+        isArmy: true,
+        veteranTier: highestVet,
+        winsCount: 0,
+        fortified: false,
+        cargoUnitIds: [],
+      };
+
+      return {
+        nextState,
+        events: [
+          {
+            type: 'ARMY_FORMED',
+            armyId,
+            consumedUnitIds: toMerge.map((u) => u.id),
+            tile: { x: wx, y: cmd.tile.y },
+          },
+        ],
+      };
+    }
+
+    case 'FORTIFY_UNIT': {
+      const unit = nextState.units[cmd.unitId];
+      if (!unit) return reject(nextState, cmd.type, 'Unit not found');
+      unit.fortified = true;
+      unit.movesLeft = 0;
+      return {
+        nextState,
+        events: [{ type: 'UNIT_FORTIFIED', unitId: unit.id }],
+      };
+    }
+
+    case 'FOUND_CITY': {
+      const settler = nextState.units[cmd.settlerId];
+      if (!settler) return reject(nextState, cmd.type, 'Settler not found');
+      if (settler.typeId !== 'settler') return reject(nextState, cmd.type, 'Unit is not a Settler');
+
+      const wx = wrapX(settler.pos.x, width);
+      const tile = tiles[getTileIndex(wx, settler.pos.y, width)]!;
+      if (tile.terrain === 'ocean' || tile.terrain === 'coast' || tile.terrain === 'mountain') {
+        return reject(nextState, cmd.type, 'Cannot found city on water or mountain');
+      }
+      if (tile.ownerCivId && tile.ownerCivId !== active.id)
+        return reject(state, cmd.type, 'Foreign territory');
+      const tooClose = Object.values(nextState.cities).some(
+        (c) => chebyshevDistance(c.pos, { x: wx, y: settler.pos.y }, width) <= 2,
+      );
+      if (tooClose) return reject(nextState, cmd.type, 'Too close to an existing city');
+
+      const civ = nextState.civs.find((c) => c.id === settler.ownerCivId);
+      if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
+
+      const civDef = CIVS_BY_ID[civ.templateId];
+      const existingCount = Object.values(nextState.cities).filter(
+        (c) => c.ownerCivId === civ.id,
+      ).length;
+      const cityName = cmd.name ?? civDef?.cityNames[existingCount] ?? `Colony ${existingCount + 1}`;
+
+      nextState.nextEntitySeq += 1;
+      const cityId = `city_${civ.templateId}_${nextState.nextEntitySeq}`;
+      nextState.cities[cityId] = {
+        id: cityId,
+        name: cityName,
+        ownerCivId: civ.id,
+        isCapital: existingCount === 0,
+        pos: { x: wx, y: settler.pos.y },
+        population: 1,
+        foodProgress: 0,
+        productionQueue: [{ kind: 'unit', id: 'warrior' }],
+        productionProgress: 0,
+        buildings: [],
+        cultureTotal: 0,
+        borderLevel: 1,
+        loyalty: 100,
+        focus: 'balanced',
+        lockedTiles: [],
+      };
+
+      rebuildBorders(nextState);
+      delete nextState.units[settler.id];
+      for (const player of nextState.civs) recomputeVisibility(nextState, player.id);
+      updateContacts(nextState);
+
+      return {
+        nextState,
+        events: [
+          { type: 'CITY_FOUNDED', cityId, pos: { x: wx, y: settler.pos.y }, name: cityName },
+          { type: 'BORDERS_CHANGED' },
+          { type: 'FOG_UPDATED', civId: civ.id },
+        ],
+      };
+    }
+
+    case 'SET_PRODUCTION': {
+      const city = nextState.cities[cmd.cityId];
+      if (!city) return reject(nextState, cmd.type, 'City not found');
+      const avail = getAvailableBuilds(nextState, city);
+      const valid =
+        cmd.kind === 'unit'
+          ? avail.units.some((u) => u.id === cmd.id)
+          : cmd.kind === 'building'
+            ? avail.buildings.some((b) => b.id === cmd.id)
+            : false;
+      if (!valid) return reject(nextState, cmd.type, 'Production item not available');
+      city.productionQueue = [{ kind: cmd.kind, id: cmd.id }];
+      return {
+        nextState,
+        events: [{ type: 'PRODUCTION_SET', cityId: city.id, itemId: cmd.id }],
+      };
+    }
+
+    case 'RUSH_BUY': {
+      const city = nextState.cities[cmd.cityId];
+      if (!city) return reject(nextState, cmd.type, 'City not found');
+      const activeItem = city.productionQueue[0];
+      if (!activeItem) return reject(nextState, cmd.type, 'No active production item');
+      if (activeItem.kind === 'wonder') return reject(nextState, cmd.type, 'Cannot rush-buy Wonders');
+
+      const civ = nextState.civs.find((c) => c.id === city.ownerCivId);
+      if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
+
+      const itemCost = getProductionItemCost(activeItem.kind, activeItem.id);
+      if (
+        activeItem.kind === 'unit' &&
+        UNITS_BY_ID[activeItem.id]!.requiredResources.some(
+          (id) => availableResource(state, civ.id, id as ResourceId) < 1,
+        )
+      )
+        return reject(state, cmd.type, 'Resource unavailable');
+      const rushGold = calculateRushBuyCost(itemCost, city.productionProgress);
+      if (civ.gold < rushGold) {
+        return reject(nextState, cmd.type, `Need ${rushGold} Gold (have ${civ.gold})`);
+      }
+
+      civ.gold -= rushGold;
+      city.productionProgress = itemCost;
+      const events: SimEvent[] = [{ type: 'PRODUCTION_RUSHED', cityId: city.id, costGold: rushGold }];
+      const completedEv = completeCityProduction(nextState, city, civ);
+      if (completedEv) events.push(completedEv);
+      return { nextState, events };
+    }
+
+    case 'SET_CITY_FOCUS': {
+      const city = nextState.cities[cmd.cityId];
+      if (!city) return reject(nextState, cmd.type, 'City not found');
+      city.focus = cmd.focus;
+      return {
+        nextState,
+        events: [{ type: 'CITY_FOCUS_SET', cityId: city.id, focus: cmd.focus }],
+      };
+    }
+
+    case 'SET_SCIENCE_RATE': {
+      const civ = nextState.civs.find((c) => c.id === cmd.civId);
+      if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
+      const clamped = Math.max(0, Math.min(1, Math.round(cmd.rate * 10) / 10));
+      civ.scienceRate = clamped;
+      return {
+        nextState,
+        events: [{ type: 'SCIENCE_RATE_SET', civId: civ.id, rate: clamped }],
+      };
+    }
+
+    case 'SELECT_TECH': {
+      const civ = nextState.civs.find((c) => c.id === cmd.civId);
+      if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
+      if (!getAvailableTechs(nextState, civ.id).some((t) => t.id === cmd.techId))
+        return reject(state, cmd.type, 'Technology unavailable');
+      civ.activeTechId = cmd.techId;
+      return {
+        nextState,
+        events: [{ type: 'TECH_SELECTED', civId: civ.id, techId: cmd.techId }],
+      };
+    }
+
+    case 'END_TURN': {
+      const activeCiv = nextState.civs[nextState.activeCivIndex];
+      if (!activeCiv || activeCiv.id !== cmd.civId) {
+        return reject(nextState, cmd.type, 'Not active civilization');
+      }
+      const events = resolveEndTurn(nextState, cmd.civId);
+      return { nextState, events };
+    }
+  }
+}

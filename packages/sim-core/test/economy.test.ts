@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand } from '../src/commands/applyCommand.js';
+import { calculateRushBuyCost, foodToGrow } from '../src/systems/economy.js';
+import { createInitialGameState } from '../src/systems/mapgen.js';
+import { getTileVisibility } from '../src/systems/visibility.js';
+
+describe('Economy, City Founding, Fog of War, and Save/Load', () => {
+  it('computes foodToGrow and Rush-Buy surcharge per 02-SYSTEMS-MATH', () => {
+    expect(foodToGrow(1)).toBe(22);
+    expect(foodToGrow(2)).toBe(30);
+    expect(foodToGrow(4)).toBe(48);
+    expect(calculateRushBuyCost(40, 0)).toBe(175); // ceil(40*3.5)=140 * 1.25 = 175
+    expect(calculateRushBuyCost(40, 10)).toBe(105); // ceil(30*3.5)=105
+  });
+
+  it('founds a city with Settler, claims 3x3 ring, and updates Fog of War', () => {
+    const state = createInitialGameState(2026);
+    const settler = state.units['unit_rome_settler_1']!;
+    // Starting settler is adjacent to Rome; spacing rule rejects founding within 2 tiles
+    const tooClose = applyCommand(state, { type: 'FOUND_CITY', settlerId: settler.id, name: 'Veii' });
+    expect(tooClose.events[0]?.type).toBe('COMMAND_REJECTED');
+
+    // Move settler 3 tiles away on passable land
+    settler.pos = { x: (state.cities['city_rome_1']!.pos.x + 3) % state.map.width, y: state.cities['city_rome_1']!.pos.y };
+    state.map.tiles[settler.pos.y * state.map.width + settler.pos.x]!.terrain = 'grassland';
+    const res = applyCommand(state, { type: 'FOUND_CITY', settlerId: settler.id, name: 'Veii' });
+
+    expect(res.events.some((e) => e.type === 'CITY_FOUNDED')).toBe(true);
+    expect(res.nextState.units[settler.id]).toBeUndefined();
+    const veii = Object.values(res.nextState.cities).find((c) => c.name === 'Veii');
+    expect(veii).toBeDefined();
+
+    const rome = res.nextState.civs.find((c) => c.id === 'civ_rome')!;
+    expect(getTileVisibility(rome, veii!.pos.x, veii!.pos.y, res.nextState.map.width)).toBe('VISIBLE');
+  });
+
+  it('immediately spawns unit on RUSH_BUY and rejects locked SET_PRODUCTION', () => {
+    const state = createInitialGameState(2026);
+    state.civs[0]!.gold = 200;
+    const rush = applyCommand(state, { type: 'RUSH_BUY', cityId: 'city_rome_1' });
+    expect(rush.events.some((e) => e.type === 'PRODUCTION_RUSHED')).toBe(true);
+    expect(rush.events.some((e) => e.type === 'PRODUCTION_COMPLETED')).toBe(true);
+    expect(Object.keys(rush.nextState.units).length).toBe(Object.keys(state.units).length + 1);
+
+    const locked = applyCommand(state, {
+      type: 'SET_PRODUCTION',
+      cityId: 'city_rome_1',
+      kind: 'unit',
+      id: 'swordsman',
+    });
+    expect(locked.events[0]?.type).toBe('COMMAND_REJECTED');
+  });
+
+  it('advances production, tech, and preserves JSON round-trip equality', () => {
+    let state = createInitialGameState(2026);
+    for (let i = 0; i < 3; i++) {
+      const activeCiv = state.civs[state.activeCivIndex]!;
+      state = applyCommand(state, { type: 'END_TURN', civId: activeCiv.id }).nextState;
+    }
+
+    const serialized = JSON.stringify(state);
+    const restored = JSON.parse(serialized);
+    expect(restored).toEqual(state);
+  });
+});
