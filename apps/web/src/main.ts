@@ -223,8 +223,14 @@ async function bootstrap(): Promise<void> {
     effects.setAttribute('aria-pressed', String(on));
     mapView.setEffects(on);
   };
-  mute.setAttribute('aria-pressed', String(sound.muted));
-  mute.onclick = () => mute.setAttribute('aria-pressed', String(sound.toggle()));
+  const updateMute = (muted: boolean) => {
+    mute.setAttribute('aria-pressed', String(muted));
+    mute.dataset.tip = muted ? 'Enable game sounds' : 'Mute game sounds';
+    mute.querySelector('img')!.src =
+      '/assets/ui/controls/frames/ctrl_audio_' + (muted ? 'mute' : 'on') + '.png';
+  };
+  updateMute(sound.muted);
+  mute.onclick = () => updateMute(sound.toggle());
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('#tech-modal,#codex-modal')) {
     dialog.addEventListener('toggle', () => {
       if (dialog.open) sound.rustle();

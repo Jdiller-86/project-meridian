@@ -1,3 +1,4 @@
+import { fogFrame, roadMask, RoadArt } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { sheetFor, unitTint } from '../ui/unitArt.js';
 import { Atmosphere } from './Atmosphere.js';
@@ -15,7 +16,6 @@ import {
 } from 'pixi.js';
 import { CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNIT_LIST } from '@meridian/content';
 import {
-  ROAD_DIRECTIONS,
   TILE_H,
   TILE_W,
   tileYields,
@@ -136,7 +136,8 @@ export class IsoMapView {
   private readonly unitSheets: Record<string, Spritesheet>;
 
   private readonly tileSprites = new Map<string, Sprite>();
-  private readonly fogGraphics = new Map<string, Graphics>();
+  private readonly fogSprites = new Map<string, Sprite>();
+  private readonly roads = new Map<string, Container>();
   private readonly landmarkSprites = new Map<string, Sprite>();
   private readonly cityShadows = new Map<string, Graphics>();
   private readonly citySprites = new Map<string, Sprite>();
@@ -175,6 +176,9 @@ export class IsoMapView {
     state: GameState,
     private readonly groundSheet: Spritesheet,
     private readonly featureSheet: Spritesheet,
+    private readonly fogSheet: Spritesheet,
+    private readonly roadArt: RoadArt,
+    private readonly chrome: Texture[],
     citySheet: Spritesheet,
     private readonly landmarkSheet: Spritesheet,
     private readonly resourceIcons: Spritesheet,
@@ -285,20 +289,31 @@ export class IsoMapView {
         data: { cachePrefix: path + '/' },
       });
     const unitIds = [...new Set(UNIT_LIST.map((u) => sheetFor(u.id)))];
-    const [ground, features, cities, landmarks, icons, units] = await Promise.all([
-      atlas('terrain_connected/ground'),
-      atlas('terrain_connected/features'),
-      atlas('cities'),
-      atlas('landmarks'),
-      atlas('ui/icons'),
-      Promise.all(unitIds.map(async (id) => [id, await atlas('units/' + id)] as const)),
-    ]);
+    const [ground, features, fog, roads, chrome, cities, landmarks, icons, units] =
+      await Promise.all([
+        atlas('terrain_connected/ground'),
+        atlas('terrain_connected/features'),
+        atlas('terrain_connected/fog_cartography'),
+        atlas('terrain_connected/roads'),
+        Promise.all(
+          ['city_ribbon', 'progress_track', 'progress_fill'].map((name) =>
+            Assets.load<Texture>('/assets/ui/chrome/' + name + '.png'),
+          ),
+        ),
+        atlas('cities'),
+        atlas('landmarks'),
+        atlas('ui/icons'),
+        Promise.all(unitIds.map(async (id) => [id, await atlas('units/' + id)] as const)),
+      ]);
     const sheets = Object.fromEntries(units);
     return new IsoMapView(
       app,
       state,
       ground,
       features,
+      fog,
+      new RoadArt(roads),
+      chrome,
       cities,
       landmarks,
       icons,
@@ -1054,6 +1069,16 @@ export class IsoMapView {
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
 
     const activeTileKeys = new Set<string>();
+    const activeRoads = new Set<string>();
+    const { tiles, width, height } = this.state.map;
+    const knownRoad = (x: number, y: number) => {
+      if (y < 0 || y >= height) return false;
+      const wx = wrapX(x, width);
+      return (
+        !!tiles[getTileIndex(wx, y, width)]?.hasRoad &&
+        getTileVisibility(humanCiv, wx, y, width) !== 'UNEXPLORED'
+      );
+    };
     const activeFogKeys = new Set<string>();
     const activePinKeys = new Set<string>();
     const activeCityKeys = new Set<string>();
@@ -1095,17 +1120,18 @@ export class IsoMapView {
         const key = `${gx},${gy}`;
         if (vis === 'UNEXPLORED') {
           activeFogKeys.add(key);
-          let fog = this.fogGraphics.get(key);
+          const texture = this.fogSheet.textures['fog_' + fogFrame(wrappedX, gy) + '.png']!;
+          let fog = this.fogSprites.get(key);
           if (!fog) {
-            fog = new Graphics();
-            this.fogGraphics.set(key, fog);
+            fog = new Sprite(texture);
+            fog.anchor.set(0.5);
+            fog.width = TILE_W + 6;
+            fog.height = TILE_H + 3;
+            fog.position.set(sx, sy + TILE_H / 2);
+            fog.zIndex = -899999;
+            this.fogSprites.set(key, fog);
             this.world.addChild(fog);
-            fog
-              .poly([0, 0, TILE_W / 2, TILE_H / 2, 0, TILE_H, -TILE_W / 2, TILE_H / 2])
-              .fill({ color: 0xc9b896 });
-            fog.position.set(sx, sy);
-          }
-          fog.zIndex = (gx + gy) * 10 + 1;
+          } else fog.texture = texture;
           continue;
         }
 
@@ -1232,20 +1258,32 @@ export class IsoMapView {
         }
 
         if (tile.hasRoad) {
-          const cy = sy + TILE_H / 2;
-          for (const [i, [dx, dy]] of ROAD_DIRECTIONS.entries()) {
-            if (!((tile.roadLinks ?? 0) & (1 << i))) continue;
-            const ex = sx + ((dx - dy) * TILE_W) / 4,
-              ey = cy + ((dx + dy) * TILE_H) / 4;
-            for (const [color, width] of [
-              [0x573c25, 5],
-              [tile.hasRailroad ? 0x82939a : 0xd5ae74, tile.hasRailroad ? 2 : 3],
-            ] as const) {
-              this.borderGraphic
-                .moveTo(sx, cy)
-                .quadraticCurveTo((sx + ex) / 2 + 2, (cy + ey) / 2 - 2, ex, ey)
-                .stroke({ color, width, alpha: 0.92 });
+          const mask = roadMask(wrappedX, gy, knownRoad);
+          let diagonals = 0;
+          for (const [i, dx, dy] of [
+            [1, 1, 1],
+            [3, -1, 1],
+            [5, -1, -1],
+            [7, 1, -1],
+          ] as const) {
+            if ((tile.roadLinks ?? 0) & (1 << i) && knownRoad(wrappedX + dx, gy + dy))
+              diagonals |= 1 << i;
+          }
+          if (mask || diagonals) {
+            activeRoads.add(key);
+            const signature = mask + '/' + diagonals;
+            let road = this.roads.get(key);
+            if (!road || road.label !== signature) {
+              road?.destroy({ children: true });
+              road = this.roadArt.draw(mask, diagonals, !!((wrappedX + gy) % 2));
+              road.label = signature;
+              road.position.set(sx, sy + TILE_H / 2);
+              road.zIndex = -899998;
+              this.roads.set(key, road);
+              this.world.addChild(road);
             }
+            road.tint = tile.hasRailroad ? 0x9caeb9 : 0xffffff;
+            road.alpha = vis === 'EXPLORED' ? 0.74 : 1;
           }
         }
 
@@ -1365,10 +1403,12 @@ export class IsoMapView {
           if (!banner) {
             this.cityBannerSig.set(key, sig);
             banner = new Container();
+            const ribbon = new Sprite(this.chrome[0]!);
+            ribbon.anchor.set(0.5);
+            ribbon.width = 134;
+            ribbon.height = 33;
+            banner.addChild(ribbon);
             const bg = new Graphics();
-            bg.roundRect(-48, -12, 96, 22, 6)
-              .fill({ color: 0xefe3c8, alpha: 0.95 })
-              .stroke({ color: 0x3a2b1c, width: 1.5 });
             bg.roundRect(-45, -9, 18, 16, 4).fill({ color: this.civColor(city.ownerCivId) });
             banner.addChild(bg);
             if (city.loyalty < 100 && city.loyaltyLoss) {
@@ -1382,7 +1422,7 @@ export class IsoMapView {
                 },
               });
               warning.anchor.set(0.5, 0);
-              warning.position.set(0, 11);
+              warning.position.set(0, 19);
               banner.addChild(warning);
             }
 
@@ -1402,7 +1442,6 @@ export class IsoMapView {
             nameTxt.position.set(-22, -1);
             banner.addChild(nameTxt);
 
-            const bar = new Graphics();
             const activeItem = city.productionQueue[0];
             const cost = activeItem
               ? getProductionItemCost(
@@ -1412,9 +1451,19 @@ export class IsoMapView {
                 )
               : 1;
             const pct = Math.min(1, city.productionProgress / Math.max(1, cost));
-            bar.rect(-44, 11, 88, 3).fill({ color: 0x3a2b1c, alpha: 0.5 });
-            bar.rect(-44, 11, 88 * pct, 3).fill({ color: 0xc8963e });
-            banner.addChild(bar);
+            if (activeItem) {
+              for (const [texture, width] of [
+                [this.chrome[1]!, 88],
+                [this.chrome[2]!, 88 * pct],
+              ] as const) {
+                if (!width) continue;
+                const bar = new Sprite(texture);
+                bar.position.set(-44, 12);
+                bar.width = width;
+                bar.height = 5;
+                banner.addChild(bar);
+              }
+            }
 
             this.cityBanners.set(key, banner);
             this.world.addChild(banner);
@@ -1524,7 +1573,8 @@ export class IsoMapView {
       this.gridOverlay.stroke({ color: 0x463322, width: 1, alpha: 0.24 });
     cleanup(this.featureSprites, activeFeatures);
     cleanup(this.tileSprites, activeTileKeys);
-    cleanup(this.fogGraphics, activeFogKeys);
+    cleanup(this.fogSprites, activeFogKeys);
+    cleanup(this.roads, activeRoads);
     cleanup(this.landmarkSprites, activePinKeys);
     cleanup(this.cityShadows, activeCityKeys);
     cleanup(this.citySprites, activeCityKeys);

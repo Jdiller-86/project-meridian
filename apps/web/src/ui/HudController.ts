@@ -1,3 +1,4 @@
+import { CartographyDropdown, type Choice } from './CartographyDropdown.js';
 import { VictoryPanel } from './VictoryPanel.js';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
@@ -43,6 +44,14 @@ function yieldMedal(id: string, label: string, value: string | number) {
   stat.title = label;
   stat.append(medal('icons', id, label + ' '), String(value));
   return stat;
+}
+
+function meter(label: string, value: number, max: number) {
+  const bar = document.createElement('progress');
+  bar.setAttribute('aria-label', label);
+  bar.max = max;
+  bar.value = value;
+  return bar;
 }
 
 export interface HudActions {
@@ -374,17 +383,21 @@ export class HudController {
       }
     });
 
-    document.querySelectorAll('.focus-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!this.openCityId) return;
-        const focus = (btn as HTMLElement).dataset['focus'] as
-          | 'balanced'
-          | 'food'
-          | 'production'
-          | 'trade';
-        this.actions.dispatch({ type: 'SET_CITY_FOCUS', cityId: this.openCityId, focus });
-      });
-    });
+    const cityFocus = document.querySelector<CartographyDropdown>('#city-focus')!;
+    cityFocus.configure('City focus', [
+      ['balanced', 'Balanced'],
+      ['food', 'Food'],
+      ['production', 'Production'],
+      ['trade', 'Trade'],
+    ]);
+    cityFocus.onchange = () => {
+      if (this.openCityId)
+        this.actions.dispatch({
+          type: 'SET_CITY_FOCUS',
+          cityId: this.openCityId,
+          focus: cityFocus.value as 'balanced' | 'food' | 'production' | 'trade',
+        });
+    };
 
     this.rushBuyBtn.addEventListener('click', () => {
       if (this.openCityId) {
@@ -403,14 +416,15 @@ export class HudController {
       section.textContent = 'Explore to meet another civilization.';
       return;
     }
-    const previous = section.querySelector('select')?.value;
-    const picker = document.createElement('select');
-    picker.setAttribute('aria-label', 'Civilization');
-    for (const c of met) picker.add(new Option(CIVS_BY_ID[c.templateId]!.name, c.id));
-    if (met.some((c) => c.id === previous)) picker.value = previous!;
+    const previous = section.querySelector<CartographyDropdown>('cartography-dropdown')?.value;
+    const picker = new CartographyDropdown().configure(
+      'Civilization',
+      met.map((c) => [c.id, CIVS_BY_ID[c.templateId]!.name]),
+      previous,
+    );
     picker.onchange = () => {
       this.renderDiplomacy();
-      section.querySelector('select')?.focus();
+      section.querySelector<CartographyDropdown>('cartography-dropdown')?.trigger.focus();
     };
     const rival = met.find((c) => c.id === picker.value)!,
       def = CIVS_BY_ID[rival.templateId]!;
@@ -460,18 +474,16 @@ export class HudController {
       section.append(line);
     }
     if (war) return;
-    const offers = document.createElement('select');
-    offers.setAttribute('aria-label', 'Trade resource');
+    const resources: Choice[] = [];
     for (const res of RESOURCE_LIST.filter((r) => r.category !== 'bonus'))
       for (const buy of [true, false]) {
         const seller = buy ? rival : human,
           buyer = buy ? human : rival;
         if (availableResource(this.state, seller.id, res.id, false) < 1 || buyer.gold < 1) continue;
-        offers.add(
-          new Option((buy ? 'Buy ' : 'Sell ') + res.name, (buy ? 'buy/' : 'sell/') + res.id),
-        );
+        resources.push([(buy ? 'buy/' : 'sell/') + res.id, (buy ? 'Buy ' : 'Sell ') + res.name]);
       }
-    if (!offers.length) return;
+    if (!resources.length) return;
+    const offers = new CartographyDropdown().configure('Trade resource', resources);
     const trade = document.createElement('form');
     const gold = document.createElement('input');
     gold.type = 'number';
@@ -630,7 +642,7 @@ export class HudController {
     loyalty.className = 'yield-stat';
     loyalty.title = 'Loyalty';
     if ((city.loyaltyLoss ?? 0) > 0) loyalty.append(medal('actions', 'loyalty_warn', 'Falling '));
-    loyalty.append('Loyalty ' + city.loyalty + '/100');
+    loyalty.append('Loyalty ' + city.loyalty + '/100', meter('City loyalty', city.loyalty, 100));
     this.cityYieldsEl.replaceChildren(
       yieldMedal(
         'food',
@@ -657,6 +669,7 @@ export class HudController {
           : 0,
       );
       this.cityActiveProdEl.textContent = `Producing: ${name ?? active.id} (${city.productionProgress}/${cost})`;
+      this.cityActiveProdEl.append(meter('City production', city.productionProgress, cost));
       this.rushBuyBtn.replaceChildren(
         medal('actions', 'rush_buy'),
         'Rush buy ',
@@ -677,11 +690,7 @@ export class HudController {
     }
 
     const avail = getAvailableBuilds(this.state, city);
-    this.cityModal
-      .querySelectorAll<HTMLButtonElement>('.focus-btn')
-      .forEach((button) =>
-        button.setAttribute('aria-pressed', String(button.dataset.focus === city.focus)),
-      );
+    this.cityModal.querySelector<CartographyDropdown>('#city-focus')!.value = city.focus;
     const previous = (document.activeElement as HTMLElement | null)?.dataset.build;
     this.cityBuildListEl.replaceChildren();
     for (const item of [...avail.units, ...avail.buildings]) {

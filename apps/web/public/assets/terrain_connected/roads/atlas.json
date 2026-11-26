@@ -1,0 +1,207 @@
+{
+  "frames": {
+    "road_ne_sw.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_nw_se.png": {
+      "frame": {
+        "x": 276,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_curve_n.png": {
+      "frame": {
+        "x": 552,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_curve_s.png": {
+      "frame": {
+        "x": 828,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_cross.png": {
+      "frame": {
+        "x": 0,
+        "y": 138,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_cross_alt.png": {
+      "frame": {
+        "x": 276,
+        "y": 138,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_end_sw.png": {
+      "frame": {
+        "x": 552,
+        "y": 138,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "road_end_se.png": {
+      "frame": {
+        "x": 828,
+        "y": 138,
+        "w": 276,
+        "h": 138
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 276,
+        "h": 138
+      },
+      "sourceSize": {
+        "w": 276,
+        "h": 138
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  },
+  "meta": {
+    "app": "sprite-sheet-skill",
+    "version": "1.0",
+    "image": "atlas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1104,
+      "h": 276
+    },
+    "scale": "1"
+  }
+}

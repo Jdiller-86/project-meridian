@@ -1,3 +1,4 @@
+import { CartographyDropdown } from './CartographyDropdown.js';
 import { CIV_LIST, CIVS_BY_ID } from '@meridian/content';
 import type { Difficulty } from '@meridian/sim-core';
 import { eras } from './codexEntries.js';
@@ -15,15 +16,30 @@ const rollSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
 export class NewGameModal {
   private readonly dialog = document.querySelector<HTMLDialogElement>('#campaign-setup')!;
-  private readonly player = this.dialog.querySelector<HTMLSelectElement>('[name=player]')!;
+  private readonly player = this.dialog.querySelector<CartographyDropdown>('#setup-player')!;
   constructor(start: (settings: CampaignSettings) => void) {
     const form = this.dialog.querySelector('form')!;
     const seed = form.querySelector<HTMLInputElement>('[name=seed]')!;
-    for (const civ of CIV_LIST) this.player.add(new Option(civ.name, civ.id));
-    const selectSize = form.querySelector<HTMLSelectElement>('[name=size]')!;
-    for (const [name, [w, h]] of Object.entries(sizes))
-      selectSize.add(new Option(name + ' · ' + w + ' × ' + h, name));
-    selectSize.value = 'Standard';
+    this.player.configure(
+      'Civilization',
+      CIV_LIST.map((civ) => [civ.id, civ.name]),
+    );
+    const size = form.querySelector<CartographyDropdown>('#setup-size')!.configure(
+      'Map size',
+      Object.entries(sizes).map(([name, [w, h]]) => [name, name + ' · ' + w + ' × ' + h]),
+      'Standard',
+    );
+    const opponents = form.querySelector<CartographyDropdown>('#setup-opponents')!.configure(
+      'AI opponents',
+      ['3', '4', '5'].map((n) => [n, n]),
+      '5',
+    );
+    const difficulty = form.querySelector<CartographyDropdown>('#setup-difficulty')!.configure(
+      'Difficulty',
+      ['Chieftain', 'Prince', 'Emperor'].map((d) => [d, d]),
+      'Prince',
+    );
+    difficulty.trigger.setAttribute('aria-describedby', 'difficulty-help');
     this.player.onchange = () => this.preview();
     this.dialog.querySelector<HTMLButtonElement>('[data-roll]')!.onclick = () => {
       seed.value = String(rollSeed());
@@ -34,15 +50,14 @@ export class NewGameModal {
     form.onsubmit = (e) => {
       e.preventDefault();
       if (!form.reportValidity()) return;
-      const data = new FormData(form);
-      const [width, height] = sizes[selectSize.value as keyof typeof sizes];
+      const [width, height] = sizes[size.value as keyof typeof sizes];
       this.dialog.close();
       start({
         player: this.player.value,
         width,
         height,
-        opponents: Number(data.get('opponents')),
-        difficulty: data.get('difficulty') as Difficulty,
+        opponents: Number(opponents.value),
+        difficulty: difficulty.value as Difficulty,
         seed: seed.value === '' ? rollSeed() : seed.valueAsNumber,
       });
     };

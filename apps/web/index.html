@@ -32,24 +32,24 @@
           <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
           <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
           <span class="map-switches" role="group" aria-label="Map and sound">
-            <button id="btn-grid" class="hud-btn" aria-pressed="false" title="Show map grid (G)">Grid</button>
-            <button id="btn-effects" class="hud-btn" aria-pressed="true" title="Ambient map effects">Effects</button>
-            <button id="btn-mute" class="hud-btn" aria-pressed="false" title="Mute game sounds">Mute</button>
+            <button id="btn-grid" class="hud-btn icon-control" aria-pressed="false" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" /></button>
+            <button id="btn-effects" class="hud-btn icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" /></button>
+            <button id="btn-mute" class="hud-btn icon-control" aria-pressed="false" aria-label="Mute game sounds" data-tip="Mute game sounds"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
           </span>
           <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
-          <button id="btn-save" class="hud-btn">Save</button>
-          <button id="btn-load" class="hud-btn">Load</button>
-          <button id="btn-new" class="hud-btn">New</button>
+          <button id="btn-save" class="hud-btn icon-control" aria-label="Save game" data-tip="Save game"><img src="/assets/ui/controls/frames/ctrl_save.png" alt="" /></button>
+          <button id="btn-load" class="hud-btn icon-control" aria-label="Load saved game" data-tip="Load saved game"><img src="/assets/ui/controls/frames/ctrl_load.png" alt="" /></button>
+          <button id="btn-new" class="hud-btn icon-control" aria-label="New campaign" data-tip="New campaign"><img src="/assets/ui/controls/frames/ctrl_new_game.png" alt="" /></button>
 
         </div>
       </header>
 
       <aside id="diplomacy" class="hud-card hidden" aria-labelledby="dip-title">
-        <div class="modal-header"><h2 id="dip-title"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</h2><button id="dip-close" class="hud-btn">Close</button></div>
+        <div class="modal-header"><h2 id="dip-title"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</h2><button id="dip-close" class="hud-btn icon-control" aria-label="Close diplomacy" data-tip="Close diplomacy"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></div>
         <div id="dip-content"></div>
       </aside>
       <aside id="victory-drawer" class="hud-card" aria-labelledby="victory-heading" hidden>
-        <header class="modal-header"><h2 id="victory-heading">Victory progress</h2><button class="hud-btn" id="victory-close">Close</button></header>
+        <header class="modal-header"><h2 id="victory-heading">Victory progress</h2><button class="hud-btn icon-control" id="victory-close" aria-label="Close victory progress" data-tip="Close victory progress"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button>
         <div id="victory-tracks"></div>
       </aside>
@@ -133,13 +133,13 @@
 
     <dialog id="campaign-setup" class="folio" aria-labelledby="setup-title">
       <form class="folio-body">
-        <header class="modal-header"><h2 id="setup-title">New campaign</h2><button type="button" class="hud-btn" data-close>Cancel</button></header>
+        <header class="modal-header"><h2 id="setup-title">New campaign</h2><button type="button" class="hud-btn icon-control" data-close aria-label="Close campaign setup" data-tip="Close campaign setup"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <div class="setup-columns">
           <section class="setup-fields" aria-label="Campaign settings">
-            <label>Civilization<select name="player"></select></label>
-            <label>Map size<select name="size"></select></label>
-            <div class="setup-pair"><label>AI opponents<select name="opponents"><option>3</option><option>4</option><option selected>5</option></select></label>
-            <label>Difficulty<select name="difficulty" aria-describedby="difficulty-help"><option>Chieftain</option><option selected>Prince</option><option>Emperor</option></select></label></div>
+            <div class="setup-field">Civilization<cartography-dropdown id="setup-player"></cartography-dropdown></div>
+            <div class="setup-field">Map size<cartography-dropdown id="setup-size"></cartography-dropdown></div>
+            <div class="setup-pair"><div class="setup-field">AI opponents<cartography-dropdown id="setup-opponents"></cartography-dropdown></div>
+            <div class="setup-field">Difficulty<cartography-dropdown id="setup-difficulty"></cartography-dropdown></div></div>
             <p id="difficulty-help">Chieftain gives you 50 extra starting gold. Emperor gives it to each rival. Prince starts everyone equally.</p>
             <label>Map seed <span class="seed-row"><input name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
           </section>
@@ -160,14 +160,14 @@
     </dialog>
     <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
       <div class="folio-body">
-        <header class="modal-header"><h2 id="tree-title">Technology Tree</h2><button class="hud-btn" data-close>Close</button></header>
+        <header class="modal-header"><h2 id="tree-title">Technology Tree</h2><button class="hud-btn icon-control" data-close aria-label="Close technology tree" data-tip="Close technology tree"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <nav class="era-nav" aria-label="Jump to era"></nav>
         <div class="tree-scroll" tabindex="0" aria-label="Technology tree by prerequisite depth"><div class="tree-board"></div></div>
       </div>
     </dialog>
     <dialog id="codex-modal" class="folio" aria-labelledby="codex-title">
       <div class="folio-body">
-        <header class="modal-header"><h2 id="codex-title">Meridian Codex</h2><button class="hud-btn" data-close>Close</button></header>
+        <header class="modal-header"><h2 id="codex-title">Meridian Codex</h2><button class="hud-btn icon-control" data-close aria-label="Close Codex" data-tip="Close Codex"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <div class="codex-layout">
           <aside class="codex-sidebar">
             <input type="search" placeholder="Search all entries" aria-label="Search all Codex entries" />
@@ -184,15 +184,11 @@
       <div class="modal-card">
         <div class="modal-header">
           <h2 id="city-modal-title">Rome (Pop 1)</h2>
-          <button id="btn-close-city" class="hud-btn">Close</button>
+          <button id="btn-close-city" class="hud-btn icon-control" aria-label="Close city" data-tip="Close city"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
         </div>
         <div id="city-yields" class="city-yields"></div>
         <div class="city-focus-row">
-          <span>Focus:</span>
-          <button class="hud-btn focus-btn" data-focus="balanced">Balanced</button>
-          <button class="hud-btn focus-btn" data-focus="food"><img class="medal" src="/assets/ui/icons/frames/food.png" alt="" />Food</button>
-          <button class="hud-btn focus-btn" data-focus="production"><img class="medal" src="/assets/ui/icons/frames/production.png" alt="" />Prod</button>
-          <button class="hud-btn focus-btn" data-focus="trade"><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="" />Trade</button>
+          <span>Focus</span><cartography-dropdown id="city-focus"></cartography-dropdown>
         </div>
         <div class="city-prod-active">
           <span id="city-active-prod">Producing: Warrior (0/15)</span>
