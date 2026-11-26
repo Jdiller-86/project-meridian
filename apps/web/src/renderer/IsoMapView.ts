@@ -1110,6 +1110,31 @@ export class IsoMapView {
       : null;
   }
 
+  private drawEdge(
+    active: Set<string>,
+    key: string,
+    frame: string,
+    sx: number,
+    sy: number,
+    depth: number,
+    tint: number,
+  ) {
+    active.add(key);
+    const texture = this.transitionSheet.textures[frame]!;
+    let stamp = this.edgeSprites.get(key);
+    if (!stamp) {
+      stamp = new Sprite(texture);
+      stamp.anchor.set(0.5);
+      this.edgeSprites.set(key, stamp);
+      this.world.addChild(stamp);
+    }
+    stamp.texture = texture;
+    stamp.setSize(TILE_W + 6, TILE_H + 3);
+    stamp.position.set(sx, sy + TILE_H / 2);
+    stamp.zIndex = depth;
+    stamp.tint = tint;
+  }
+
   private renderVisibleWindow(force: boolean): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
@@ -1276,21 +1301,29 @@ export class IsoMapView {
             const shore = water && neighbor !== 'coast' && neighbor !== 'ocean';
             if (!shore && priority[neighbor] <= priority[terrain]) continue;
             const frame = shore ? `shore_${edge}.png` : `trans_${baseBiome(neighbor)}_${edge}.png`;
-            const tex = this.transitionSheet.textures[frame]!;
             const edgeKey = key + '/' + edge;
-            activeEdges.add(edgeKey);
-            let stamp = this.edgeSprites.get(edgeKey);
-            if (!stamp) {
-              stamp = new Sprite(tex);
-              stamp.anchor.set(0.5);
-              this.edgeSprites.set(edgeKey, stamp);
-              this.world.addChild(stamp);
+            if (shore) {
+              // Carry the land pigment under the beach, leaving the surf free
+              // to turn inward from the straight edge of the logical tile.
+              this.drawEdge(
+                activeEdges,
+                edgeKey + '/land',
+                `trans_${baseBiome(neighbor)}_${edge}.png`,
+                sx,
+                sy,
+                -970000,
+                tileSprite.tint,
+              );
             }
-            stamp.texture = tex;
-            stamp.setSize(TILE_W + 6, TILE_H + 3);
-            stamp.position.set(sx, sy + TILE_H / 2);
-            stamp.zIndex = shore ? -960000 : -970000;
-            stamp.tint = tileSprite.tint;
+            this.drawEdge(
+              activeEdges,
+              edgeKey,
+              frame,
+              sx,
+              sy,
+              shore ? -960000 : -970000,
+              tileSprite.tint,
+            );
           }
         }
         const unitsHere = (unitsByCoord.get(coordKey) ?? []).filter(
