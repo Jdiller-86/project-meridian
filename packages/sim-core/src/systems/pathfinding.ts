@@ -1,4 +1,5 @@
 import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
+import { atWar } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { GameState, GridCoord, Tile } from '../state/types.js';
 
@@ -8,12 +9,13 @@ export function getTileMoveCost(
   unlockedTechs: readonly string[],
 ): number | null {
   const terrainDef = TERRAIN_BY_ID[tile.terrain];
+  if (unitDef.domain === 'air') return 1;
   if (!terrainDef || !terrainDef.passable || terrainDef.moveCost === null) {
     return null;
   }
   if (unitDef.domain === 'land') {
     if (terrainDef.domain !== 'land') return null;
-    return tile.hasRoad ? 0.5 : terrainDef.moveCost;
+    return tile.hasRailroad ? 1 / 3 : tile.hasRoad ? 0.5 : terrainDef.moveCost;
   }
   if (unitDef.domain === 'naval') {
     if (tile.terrain === 'coast') return terrainDef.moveCost;
@@ -25,11 +27,11 @@ export function getTileMoveCost(
   return 1;
 }
 
-function foreignOccupants(state: GameState, civId: string): Set<number> {
-  const occupied = new Set<number>();
+function foreignOccupants(state: GameState, civId: string): Map<number, string> {
+  const occupied = new Map<number, string>();
   for (const actor of [...Object.values(state.units), ...Object.values(state.cities)]) {
     if (actor.ownerCivId !== civId)
-      occupied.add(getTileIndex(actor.pos.x, actor.pos.y, state.map.width));
+      occupied.set(getTileIndex(actor.pos.x, actor.pos.y, state.map.width), actor.ownerCivId);
   }
   return occupied;
 }
@@ -51,7 +53,13 @@ export function findPath(
   const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
   const target = { x: wrapX(goal.x, width), y: goal.y };
 
-  if (target.y < 0 || target.y >= height) return null;
+  if (
+    !Number.isInteger(target.x) ||
+    !Number.isInteger(target.y) ||
+    target.y < 0 ||
+    target.y >= height
+  )
+    return null;
   if (start.x === target.x && start.y === target.y) return { path: [], totalCost: 0 };
 
   const targetTile = tiles[getTileIndex(target.x, target.y, width)]!;
@@ -97,11 +105,11 @@ export function findPath(
       if (stepCost === null) continue;
       if (nKey !== goalKey && foreign.has(getTileIndex(neighbor.x, neighbor.y, width))) continue;
 
-      const tentativeG = currentG + stepCost;
+      const tentativeG = Math.round((currentG + stepCost) * 6) / 6;
       if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
         cameFrom.set(nKey, current);
         gScore.set(nKey, tentativeG);
-        fScore.set(nKey, tentativeG + 0.5 * chebyshevDistance(neighbor, target, width));
+        fScore.set(nKey, tentativeG + (1 / 3) * chebyshevDistance(neighbor, target, width));
         if (!open.some((o) => o.x === neighbor.x && o.y === neighbor.y)) {
           open.push(neighbor);
         }
@@ -148,15 +156,20 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
       const stepCost = getTileMoveCost(nTile, unitDef, unlockedTechs);
       if (stepCost === null) continue;
 
-      const isEnemy = foreign.has(getTileIndex(neighbor.x, neighbor.y, width));
-      if (isEnemy) {
-        if (unitDef.attack > 0 && current.cost < unit.movesLeft) {
+      const owner = foreign.get(getTileIndex(neighbor.x, neighbor.y, width));
+      if (owner) {
+        if (
+          unitDef.attack > 0 &&
+          current.cost < unit.movesLeft &&
+          atWar(state, unit.ownerCivId, owner) &&
+          !result.has(nKey)
+        ) {
           result.set(nKey, { coord: neighbor, cost: current.cost + 1, isAttackTarget: true });
         }
         continue;
       }
 
-      const nextCost = current.cost + stepCost;
+      const nextCost = Math.round((current.cost + stepCost) * 6) / 6;
       const canStep = nextCost <= unit.movesLeft || (current.cost === 0 && unit.movesLeft > 0);
       if (!canStep) continue;
 

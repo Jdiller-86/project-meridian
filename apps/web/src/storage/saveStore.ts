@@ -13,7 +13,10 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      req.result.onversionchange = () => req.result.close();
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
 }
@@ -32,51 +35,46 @@ async function compressString(input: string): Promise<Uint8Array | string> {
 async function decompressValue(val: unknown): Promise<string | null> {
   if (typeof val === 'string') return val;
   if (val instanceof Uint8Array && typeof DecompressionStream !== 'undefined') {
-    const stream = new Blob([val as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const stream = new Blob([val as BlobPart])
+      .stream()
+      .pipeThrough(new DecompressionStream('gzip'));
     return await new Response(stream).text();
   }
   return null;
 }
 
-export async function saveGameState(
-  slot: 'autosave' | 'manual',
-  state: GameState,
-): Promise<void> {
-  const db = await openDb();
+export async function saveGameState(slot: 'autosave' | 'manual', state: GameState): Promise<void> {
   const payload = await compressString(JSON.stringify(state));
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(payload, slot);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('Save interrupted'));
+      tx.objectStore(STORE_NAME).put(payload, slot);
+    });
+  } finally {
+    db.close();
+  }
 }
 
-export async function loadGameState(
-  slot: 'autosave' | 'manual',
-): Promise<GameState | null> {
+export async function loadGameState(slot: 'autosave' | 'manual'): Promise<GameState | null> {
   const db = await openDb();
-  const raw = await new Promise<unknown>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const req = tx.objectStore(STORE_NAME).get(slot);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  db.close();
-  if (!raw) return null;
-  const json = await decompressValue(raw);
-  if (!json) return null;
-  return restoreGameState(JSON.parse(json) as GameState);
-}
-
-export async function clearSaves(): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+  try {
+    const raw = await new Promise<unknown>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(slot);
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = () => reject(tx.error ?? new Error('Load interrupted'));
+    });
+    if (raw === undefined) return null;
+    const json = await decompressValue(raw);
+    if (!json) throw new Error('Unreadable save format');
+    const game = restoreGameState(JSON.parse(json));
+    if (!game.civs.some((c) => c.isHuman && c.id === 'civ_rome'))
+      throw new Error('No playable civilization');
+    return game;
+  } finally {
+    db.close();
+  }
 }

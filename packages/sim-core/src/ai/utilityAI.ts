@@ -1,11 +1,23 @@
-import { CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { canLaunch } from '../systems/victory.js';
+import {
+  TECHS_BY_ID,
+  CIVS_BY_ID,
+  RESOURCES_BY_ID,
+  TERRAIN_BY_ID,
+  UNITS_BY_ID,
+} from '@meridian/content';
 import { applyCommand } from '../commands/applyCommand.js';
 import type { GameCommand, PlayerCommand, CommandResult, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { atWar, relation, relationshipFactors } from '../systems/diplomacy.js';
-import { getAvailableBuilds, getAvailableTechs } from '../systems/economy.js';
+import {
+  calculateRushBuyCost,
+  getProductionItemCost,
+  getAvailableBuilds,
+  getAvailableTechs,
+} from '../systems/economy.js';
 import { findPath, getReachableTiles } from '../systems/pathfinding.js';
 import { hasBit } from '../systems/visibility.js';
 
@@ -62,7 +74,8 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
   const strength = (u: Unit) => (UNITS_BY_ID[u.typeId]?.defense ?? 0) * (u.isArmy ? 3 : 1);
   const threat = units
     .filter(
-      (u) => atWar(s, civ.id, u.ownerCivId) && isVisible(s, u.pos) && distance(s, city.pos, u.pos) <= 3,
+      (u) =>
+        atWar(s, civ.id, u.ownerCivId) && isVisible(s, u.pos) && distance(s, city.pos, u.pos) <= 3,
     )
     .reduce((n, u) => n + strength(u), 0);
   const garrison = own.filter((u) => same(u.pos, city.pos)).reduce((n, u) => n + strength(u), 0);
@@ -90,15 +103,44 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
     const base = settler ? 2.2 : 1 + unit.defense * 0.33 + unit.attack * 0.25;
     const eraNeed = settler ? 1 : (1 + unit.era * 0.15) * (unit.domain === 'naval' ? 0.4 : 1);
     const urgency = settler ? 3 : unit === defender && threat > garrison ? 4 : 1;
-    const score = base * eraNeed * (settler ? personality.expansion : personality.military) * urgency;
+    const score =
+      base * eraNeed * (settler ? personality.expansion : personality.military) * urgency;
     candidates.push({
       score,
       cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: unit.id },
     });
   }
   for (const b of builds.buildings) {
+    if (b.kind !== 'building') {
+      const score =
+        b.id === 'world_bank' || b.kind === 'module'
+          ? 50
+          : b.id === 'united_nations' && civ.culturalMilestones >= 12
+            ? 40
+            : b.id === 'apollo_program'
+              ? 27
+              : 7;
+      candidates.push({
+        score,
+        cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: b.id },
+      });
+      continue;
+    }
     const culture = b.id === 'temple' || b.id === 'library';
-    const base = culture ? 2.4 : b.id === 'granary' ? 2.3 : 1;
+    const base =
+      b.id === 'market' || b.id === 'bank'
+        ? 11
+        : b.id === 'broadcast_tower' && personality.style === 'Builder'
+          ? 16
+          : b.effects.tradeMultiplier ||
+              b.effects.scienceMultiplier ||
+              b.effects.productionMultiplier
+            ? 6
+            : culture
+              ? 2.4
+              : b.id === 'granary'
+                ? 2.3
+                : 1;
     const urgency = culture && wantsCulture ? 2.2 : 1;
     const eraNeed = city.population >= 2 ? 1.15 : 1;
     candidates.push({
@@ -116,6 +158,7 @@ export function runAiTurn(
   initial: GameState,
   onCommand?: (result: CommandResult) => void,
 ): CommandResult {
+  if (initial.winner) return { nextState: initial, events: [] };
   let state = initial;
   const civ = initial.civs[initial.activeCivIndex]!,
     civId = civ.id;
@@ -130,6 +173,20 @@ export function runAiTurn(
   const own = () => Object.values(state.units).filter((u) => u.ownerCivId === civId);
   const leader = CIVS_BY_ID[civ.templateId];
   if (leader) {
+    if (canLaunch(civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });
+    if (civ.era >= 2) {
+      const rate =
+        civ.unlockedTechs.includes('economics') &&
+        leader.personality.style === 'Expansionist' &&
+        civ.gold < 21000
+          ? 0
+          : leader.personality.style === 'Expansionist' && civ.unlockedTechs.includes('banking')
+            ? 0.5
+            : civ.gold < 15
+              ? 0.6
+              : 0.9;
+      if (civ.scienceRate !== rate) issue({ type: 'SET_SCIENCE_RATE', civId, rate });
+    }
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);
       if (!pair.met || other.id === civId || other.templateId === 'barbarians') continue;
@@ -143,15 +200,66 @@ export function runAiTurn(
         (score <= -2 || (leader.personality.style === 'Aggressive' && score <= 0))
       )
         issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
-      else if (pair.status === 'war' && score >= 0 && state.turn - (pair.pastWarTurn ?? state.turn) >= 8)
+      else if (
+        pair.status === 'war' &&
+        score >= 0 &&
+        state.turn - (pair.pastWarTurn ?? state.turn) >= 8
+      )
         issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
     }
     if (!civ.activeTechId) {
-      const tech = getAvailableTechs(state, civId).sort((a, b) => a.cost - b.cost)[0];
+      const goal =
+        leader.personality.style === 'Expansionist' && !civ.unlockedTechs.includes('economics')
+          ? 'economics'
+          : leader.personality.style === 'Builder' && !civ.unlockedTechs.includes('democracy')
+            ? 'democracy'
+            : 'space_flight';
+      const path = new Set<string>();
+      const visit = (id: string) => {
+        if (path.has(id) || civ.unlockedTechs.includes(id)) return;
+        path.add(id);
+        TECHS_BY_ID[id]!.prerequisites.forEach(visit);
+      };
+      visit(goal);
+      const tech = getAvailableTechs(state, civId).sort(
+        (a, b) => a.cost * (path.has(a.id) ? 0.65 : 1) - b.cost * (path.has(b.id) ? 0.65 : 1),
+      )[0];
       if (tech) issue({ type: 'SELECT_TECH', civId, techId: tech.id });
     }
     for (const city of Object.values(state.cities)) {
-      if (city.ownerCivId === civId && !city.productionQueue.length) issue(productionOrder(state, city));
+      if (city.ownerCivId !== civId) continue;
+      const project = city.productionQueue[0];
+      const focus =
+        project?.kind === 'wonder'
+          ? 'production'
+          : civ.era >= 2 && city.population >= 3
+            ? 'trade'
+            : 'balanced';
+      if (focus !== city.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus });
+      if (
+        project?.kind === 'building' &&
+        ['market', 'bank', 'library', 'factory', 'university'].includes(project.id)
+      ) {
+        const price = calculateRushBuyCost(
+          getProductionItemCost('building', project.id, civ),
+          city.productionProgress,
+        );
+        if (
+          state.civs[state.activeCivIndex]!.gold > price + 50 &&
+          city.productionProgress > 0 &&
+          !civ.unlockedTechs.includes('economics')
+        )
+          issue({ type: 'RUSH_BUY', cityId: city.id });
+      }
+      const priority = getAvailableBuilds(state, city).buildings.find(
+        (b) =>
+          b.id === 'world_bank' ||
+          b.kind === 'module' ||
+          (b.id === 'apollo_program' && civ.unlockedTechs.includes('space_flight')),
+      );
+      if (priority && project?.kind !== 'wonder')
+        issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
+      else if (!project) issue(productionOrder(state, city));
     }
     const threatenedCities = Object.values(state.cities).filter(
       (c) =>
@@ -165,6 +273,8 @@ export function runAiTurn(
     for (const anchor of own()) {
       if (
         anchor.isArmy ||
+        anchor.transportId ||
+        anchor.cargoUnitIds.length ||
         anchor.typeId === 'settler' ||
         reserved.has(anchor.id) ||
         !state.units[anchor.id]
@@ -174,6 +284,8 @@ export function runAiTurn(
       const group = own()
         .filter(
           (u) =>
+            !u.transportId &&
+            !u.cargoUnitIds.length &&
             !u.isArmy &&
             !reserved.has(u.id) &&
             u.typeId === anchor.typeId &&
@@ -195,7 +307,8 @@ export function runAiTurn(
       if (u.typeId === 'settler') {
         const site = settleSite(state, u.pos, civId);
         if (site && !same(site, u.pos)) issue(moveToward(state, u, site));
-        if (site && same(state.units[u.id]!.pos, site)) issue({ type: 'FOUND_CITY', settlerId: u.id });
+        if (site && same(state.units[u.id]!.pos, site))
+          issue({ type: 'FOUND_CITY', settlerId: u.id });
         continue;
       }
       const reachable = [...getReachableTiles(state, u.id).values()];
@@ -238,7 +351,12 @@ export function runAiTurn(
       }
       if (attacked || !state.units[u.id]?.movesLeft) continue;
       const targets = Object.values(state.cities).filter(
-        (c) => atWar(state, civId, c.ownerCivId) && isVisible(state, c.pos),
+        (c) =>
+          atWar(state, civId, c.ownerCivId) &&
+          hasBit(
+            state.civs[state.activeCivIndex]!.exploredBitset,
+            getTileIndex(c.pos.x, c.pos.y, state.map.width),
+          ),
       );
       const candidates = reachable
         .filter((t) => !t.isAttackTarget)
@@ -260,7 +378,8 @@ export function runAiTurn(
           const advance = targets.some(
             (c) => distance(state, t.coord, c.pos) < distance(state, u.pos, c.pos),
           );
-          const score = (strategic ? 12 : 0) + (tile.hasRuins ? 10 : 0) + (advance ? 5 : 0) + unseen;
+          const score =
+            (strategic ? 12 : 0) + (tile.hasRuins ? 10 : 0) + (advance ? 5 : 0) + unseen;
           return { score, t };
         });
       const best = Math.max(...candidates.map((c) => c.score));

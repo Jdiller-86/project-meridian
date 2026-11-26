@@ -216,5 +216,245 @@
     "unlocks": [
       "bank"
     ]
+  },
+  {
+    "id": "gunpowder",
+    "name": "Gunpowder",
+    "era": 3,
+    "cost": 320,
+    "prerequisites": [
+      "engineering",
+      "feudalism"
+    ],
+    "unlocks": [
+      "musketman",
+      "saltpeter"
+    ]
+  },
+  {
+    "id": "metallurgy",
+    "name": "Metallurgy",
+    "era": 3,
+    "cost": 350,
+    "prerequisites": [
+      "gunpowder"
+    ],
+    "unlocks": [
+      "cannon"
+    ]
+  },
+  {
+    "id": "economics",
+    "name": "Economics",
+    "era": 3,
+    "cost": 380,
+    "prerequisites": [
+      "banking"
+    ],
+    "unlocks": [
+      "trading_company",
+      "world_bank"
+    ]
+  },
+  {
+    "id": "democracy",
+    "name": "Democracy",
+    "era": 3,
+    "cost": 410,
+    "prerequisites": [
+      "economics",
+      "monarchy"
+    ],
+    "unlocks": [
+      "united_nations"
+    ]
+  },
+  {
+    "id": "steam_power",
+    "name": "Steam Power",
+    "era": 3,
+    "cost": 450,
+    "prerequisites": [
+      "metallurgy",
+      "navigation"
+    ],
+    "unlocks": [
+      "cruiser",
+      "coal"
+    ]
+  },
+  {
+    "id": "rifling",
+    "name": "Rifling",
+    "era": 3,
+    "cost": 480,
+    "prerequisites": [
+      "gunpowder",
+      "metallurgy"
+    ],
+    "unlocks": [
+      "rifleman"
+    ]
+  },
+  {
+    "id": "industrialization",
+    "name": "Industrialization",
+    "era": 3,
+    "cost": 520,
+    "prerequisites": [
+      "steam_power",
+      "economics"
+    ],
+    "unlocks": [
+      "factory",
+      "artillery"
+    ]
+  },
+  {
+    "id": "medicine",
+    "name": "Medicine",
+    "era": 3,
+    "cost": 560,
+    "prerequisites": [
+      "university",
+      "industrialization"
+    ],
+    "unlocks": [
+      "hospital"
+    ]
+  },
+  {
+    "id": "railroads",
+    "name": "Railroads",
+    "era": 3,
+    "cost": 600,
+    "prerequisites": [
+      "steam_power",
+      "industrialization"
+    ],
+    "unlocks": [
+      "rail_network"
+    ]
+  },
+  {
+    "id": "combustion",
+    "name": "Combustion",
+    "era": 4,
+    "cost": 750,
+    "prerequisites": [
+      "railroads",
+      "rifling"
+    ],
+    "unlocks": [
+      "tank",
+      "oil"
+    ]
+  },
+  {
+    "id": "electricity",
+    "name": "Electricity",
+    "era": 4,
+    "cost": 820,
+    "prerequisites": [
+      "industrialization",
+      "medicine"
+    ],
+    "unlocks": [
+      "power_plant"
+    ]
+  },
+  {
+    "id": "flight",
+    "name": "Flight",
+    "era": 4,
+    "cost": 900,
+    "prerequisites": [
+      "combustion",
+      "electricity"
+    ],
+    "unlocks": [
+      "aircraft"
+    ]
+  },
+  {
+    "id": "mass_production",
+    "name": "Mass Production",
+    "era": 4,
+    "cost": 980,
+    "prerequisites": [
+      "combustion",
+      "industrialization"
+    ],
+    "unlocks": [
+      "infantry"
+    ]
+  },
+  {
+    "id": "radio",
+    "name": "Radio",
+    "era": 4,
+    "cost": 1050,
+    "prerequisites": [
+      "electricity",
+      "democracy"
+    ],
+    "unlocks": [
+      "broadcast_tower"
+    ]
+  },
+  {
+    "id": "nuclear_power",
+    "name": "Nuclear Power",
+    "era": 4,
+    "cost": 1150,
+    "prerequisites": [
+      "electricity",
+      "mass_production"
+    ],
+    "unlocks": [
+      "nuclear_plant"
+    ]
+  },
+  {
+    "id": "rocketry",
+    "name": "Rocketry",
+    "era": 4,
+    "cost": 1220,
+    "prerequisites": [
+      "flight",
+      "nuclear_power"
+    ],
+    "unlocks": [
+      "apollo_program"
+    ]
+  },
+  {
+    "id": "computers",
+    "name": "Computers",
+    "era": 4,
+    "cost": 1300,
+    "prerequisites": [
+      "radio",
+      "mass_production"
+    ],
+    "unlocks": [
+      "research_lab"
+    ]
+  },
+  {
+    "id": "space_flight",
+    "name": "Space Flight",
+    "era": 4,
+    "cost": 1400,
+    "prerequisites": [
+      "rocketry",
+      "computers"
+    ],
+    "unlocks": [
+      "fuel",
+      "propulsion",
+      "habitat",
+      "life_support"
+    ]
   }
 ]

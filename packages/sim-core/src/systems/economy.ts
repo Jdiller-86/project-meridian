@@ -1,7 +1,9 @@
 import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
-import { availableResource, updateContacts } from './diplomacy.js';
+import { ECONOMIC_TARGET, checkVictory } from './victory.js';
+import { availableResource, relation, updateContacts } from './diplomacy.js';
 import {
   CIVS_BY_ID,
+  buildingBonus,
   RESOURCE_LIST,
   BUILDINGS_BY_ID,
   BUILDING_LIST,
@@ -30,31 +32,47 @@ export interface CityYields {
   culture: number;
   scienceBonusPct: number;
   coastScience: number;
+  coastalGold?: number;
 }
 
 export function foodToGrow(pop: number): number {
   return 16 + 6 * pop + Math.floor(0.5 * pop * pop);
 }
 
-export function calculateRushBuyCost(itemCost: number, productionProgress: number): number {
+export function calculateRushBuyCost(
+  itemCost: number,
+  productionProgress: number,
+  discount = 0,
+): number {
   const remaining = Math.max(0, itemCost - productionProgress);
   let cost = Math.ceil(remaining * 3.5);
   if (productionProgress === 0 && remaining > 0) {
     cost = Math.ceil(cost * 1.25);
   }
-  return cost;
+  return Math.ceil(cost * (1 - discount));
 }
 
-export function getProductionItemCost(kind: 'unit' | 'building' | 'wonder', id: string): number {
+export function getProductionItemCost(
+  kind: 'unit' | 'building' | 'wonder',
+  id: string,
+  civ?: Civilization,
+): number {
   if (kind === 'unit') return UNITS_BY_ID[id]?.cost ?? 9999;
-  if (kind === 'building') return BUILDINGS_BY_ID[id]?.cost ?? 9999;
-  return 150;
+  const def = BUILDINGS_BY_ID[id];
+  const effects = civ && CIVS_BY_ID[civ.templateId]?.effects;
+  const discount =
+    civ && civ.era >= 3 && id === 'library'
+      ? effects?.libraryDiscount
+      : civ?.era === 4 && def?.kind === 'wonder' && id !== 'world_bank'
+        ? effects?.wonderDiscount
+        : 0;
+  return Math.ceil((def?.cost ?? 9999) * (1 - (discount ?? 0)));
 }
 
-function getTileYieldForCity(
+export function tileYields(
   tile: Tile,
-  city: City,
   civ: Civilization,
+  city?: City,
 ): { food: number; prod: number; trade: number } {
   const tDef = TERRAIN_BY_ID[tile.terrain];
   let food = tDef?.food ?? 0;
@@ -63,24 +81,20 @@ function getTileYieldForCity(
 
   if (tile.resource) {
     const rDef = RESOURCES_BY_ID[tile.resource];
-    if (rDef) {
+    if (rDef && (!rDef.revealTech || civ.unlockedTechs.includes(rDef.revealTech))) {
       food += rDef.bonusYields.food ?? 0;
       prod += rDef.bonusYields.prod ?? 0;
       trade += rDef.bonusYields.trade ?? 0;
     }
   }
 
-  if (
-    city.buildings.includes('granary') &&
-    (tile.terrain === 'grassland' || tile.terrain === 'plains')
-  ) {
-    food += 1;
+  for (const id of city?.buildings ?? []) {
+    const bonus = BUILDINGS_BY_ID[id]?.effects.tileBonus;
+    if (!bonus?.terrains.includes(tile.terrain)) continue;
+    food += bonus.food ?? 0;
+    prod += bonus.prod ?? 0;
+    trade += bonus.trade ?? 0;
   }
-  if (city.buildings.includes('harbor') && tile.terrain === 'coast') {
-    food += 1;
-    trade += 1;
-  }
-
   const effects = CIVS_BY_ID[civ.templateId]?.effects;
   if (tile.hasRiver || tile.terrain === 'desert') food += effects?.riverDesertFood ?? 0;
   if (civ.era >= 2 && tile.terrain === 'plains') {
@@ -94,7 +108,7 @@ export function computeCityYields(state: GameState, city: City): CityYields {
   const { width, tiles } = state.map;
   const civ = state.civs.find((c) => c.id === city.ownerCivId)!;
   const centerTile = tiles[getTileIndex(city.pos.x, city.pos.y, width)]!;
-  const centerYield = getTileYieldForCity(centerTile, city, civ);
+  const centerYield = tileYields(centerTile, civ, city);
 
   let food = Math.max(2, centerYield.food);
   let prod = Math.max(1, centerYield.prod);
@@ -106,7 +120,7 @@ export function computeCityYields(state: GameState, city: City): CityYields {
   );
 
   const scoreTile = (t: Tile): number => {
-    const y = getTileYieldForCity(t, city, civ);
+    const y = tileYields(t, civ, city);
     switch (city.focus) {
       case 'food':
         return y.food * 3 + y.prod + y.trade;
@@ -125,22 +139,52 @@ export function computeCityYields(state: GameState, city: City): CityYields {
   const luxuries = RESOURCE_LIST.filter(
     (r) => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0,
   );
-  const happyCap = 3 + luxuries.length + (city.buildings.includes('temple') ? 2 : 0);
+  const happyCap = 3 + luxuries.length + buildingBonus(city.buildings, 'happiness');
   const workingCitizens = Math.min(city.population, happyCap, candidateTiles.length);
-  let coastScience = 0;
+  let coastScience = 0,
+    coastalGold = 0;
+  const effects = CIVS_BY_ID[civ.templateId]?.effects;
   for (let i = 0; i < workingCitizens; i++) {
-    const y = getTileYieldForCity(candidateTiles[i]!, city, civ);
-    if (candidateTiles[i]!.terrain === 'coast')
-      coastScience += CIVS_BY_ID[civ.templateId]?.effects.coastScience ?? 0;
+    const y = tileYields(candidateTiles[i]!, civ, city);
+    if (candidateTiles[i]!.terrain === 'coast') {
+      coastScience += effects?.coastScience ?? 0;
+      if (civ.era === 4) coastalGold += effects?.coastGold ?? 0;
+    }
     food += y.food;
     prod += y.prod;
     trade += y.trade;
   }
 
   const netFood = food - city.population * 2;
-  const scienceBonusPct = city.buildings.includes('library') ? 0.5 : 0;
+  const scienceBonusPct =
+    buildingBonus(city.buildings, 'scienceMultiplier') +
+    (civ.era === 4 ? (effects?.modernScience ?? 0) : 0);
+  trade = Math.round(
+    trade * (1 + buildingBonus([...city.buildings, ...(city.wonders ?? [])], 'tradeMultiplier')),
+  );
+  const factory = city.buildings.includes('factory') && civ.era >= 3;
+  prod =
+    Math.floor(
+      prod *
+        (1 +
+          buildingBonus(city.buildings, 'productionMultiplier') +
+          (factory
+            ? (BUILDINGS_BY_ID.factory!.effects.productionMultiplier ?? 0) *
+              (effects?.factoryOutput ?? 0)
+            : 0)),
+    ) + (factory ? (effects?.factoryProduction ?? 0) : 0);
 
-  return { happyCap, coastScience, food, netFood, prod, trade, culture, scienceBonusPct };
+  return {
+    happyCap,
+    coastScience,
+    coastalGold,
+    food,
+    netFood,
+    prod,
+    trade,
+    culture,
+    scienceBonusPct,
+  };
 }
 
 function candidateCoast(state: GameState, city: City): boolean {
@@ -154,6 +198,7 @@ export function maxMoves(civ: Civilization, id: string): number {
   return (
     def.move +
     (def.domain === 'naval' ? (effects?.navalMove ?? 0) : 0) +
+    (id === 'tank' && civ.era === 4 ? (effects?.tankMove ?? 0) : 0) +
     (id === 'horseman' ? (effects?.horseMove ?? 0) : 0)
   );
 }
@@ -176,9 +221,25 @@ export function getAvailableBuilds(
       (!u.canFoundCity || city.population >= 2) &&
       (u.domain !== 'naval' || candidateCoast(state, city)),
   );
-  const buildings = BUILDING_LIST.filter(
-    (b) => !city.buildings.includes(b.id) && (b.unlockTech === null || unlocked.has(b.unlockTech)),
-  );
+  const cities = Object.values(state.cities);
+  const owned = cities.filter((c) => c.ownerCivId === city.ownerCivId);
+  const buildings = BUILDING_LIST.filter((b) => {
+    if (b.unlockTech && !unlocked.has(b.unlockTech)) return false;
+    if (b.kind === 'building') return !city.buildings.includes(b.id);
+    if (b.id === 'world_bank' && (!city.isCapital || (civ?.gold ?? 0) < ECONOMIC_TARGET))
+      return false;
+    if (
+      b.kind === 'module' &&
+      (!owned.some((c) => c.wonders?.includes('apollo_program')) ||
+        civ?.spaceshipModules.includes(b.id))
+    )
+      return false;
+    const scope = b.kind === 'module' || b.id === 'apollo_program' ? owned : cities;
+    return (
+      !scope.some((c) => c.wonders?.includes(b.id)) &&
+      !owned.some((c) => c.id !== city.id && c.productionQueue.some((item) => item.id === b.id))
+    );
+  });
   return { units, buildings };
 }
 
@@ -199,7 +260,7 @@ export function completeCityProduction(
   const activeItem = city.productionQueue[0];
   if (!activeItem) return null;
 
-  const itemCost = getProductionItemCost(activeItem.kind, activeItem.id);
+  const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
   const overflow = Math.min(
     Math.floor(itemCost * 0.5),
     Math.max(0, city.productionProgress - itemCost),
@@ -231,6 +292,13 @@ export function completeCityProduction(
         city.population -= 1;
       }
     }
+  } else if (activeItem.kind === 'wonder') {
+    if (BUILDINGS_BY_ID[activeItem.id]?.kind === 'module') civ.spaceshipModules.push(activeItem.id);
+    else {
+      (city.wonders ??= []).push(activeItem.id);
+      civ.culturalMilestones++;
+    }
+    delete city.bankTurns;
   } else if (activeItem.kind === 'building') {
     if (!city.buildings.includes(activeItem.id)) {
       city.buildings.push(activeItem.id);
@@ -246,22 +314,31 @@ export function completeCityProduction(
   };
 }
 
-export function researchCost(civ: Civilization, tech: TechDef): number {
+export function researchCost(civ: Civilization, tech: TechDef, state: GameState): number {
   const discount =
     tech.id === 'navigation' ? (CIVS_BY_ID[civ.templateId]?.effects.navigationDiscount ?? 0) : 0;
-  return tech.cost * (1 - discount);
+  const rivals = state.civs.filter(
+    (r) =>
+      r.id !== civ.id &&
+      r.templateId !== 'barbarians' &&
+      relation(state, civ.id, r.id).met &&
+      r.unlockedTechs.includes(tech.id),
+  );
+  return Math.ceil((tech.cost * (1 - discount) * (10 - Math.min(3, rivals.length))) / 10);
 }
 
 export function tradeIncome(cityYields: Iterable<CityYields>, rate: number) {
   let trade = 0;
-  let bonus = 0;
+  let bonus = 0,
+    coastalGold = 0;
   for (const city of cityYields) {
     trade += city.trade;
+    coastalGold += city.coastalGold ?? 0;
     bonus += city.coastScience + Math.floor(city.trade * rate * city.scienceBonusPct);
   }
   return {
     scienceGain: Math.round(trade * rate) + bonus,
-    goldIncome: Math.round(trade * (1 - rate)),
+    goldIncome: Math.round(trade * (1 - rate)) + coastalGold,
   };
 }
 
@@ -302,12 +379,15 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     const tech = TECHS_BY_ID[civ.activeTechId];
     if (tech) {
       civ.techProgress += scienceGain;
-      const cost = researchCost(civ, tech);
+      const cost = researchCost(civ, tech, state);
       if (civ.techProgress >= cost) {
         const overflow = civ.techProgress - cost;
         if (!civ.unlockedTechs.includes(tech.id)) {
           civ.unlockedTechs.push(tech.id);
-          if (tech.era > civ.era) civ.era = tech.era;
+          if (tech.era > civ.era) {
+            civ.era = tech.era;
+            events.push({ type: 'ERA_ADVANCED', civId, era: civ.era });
+          }
         }
         events.push({ type: 'TECH_UNLOCKED', civId: civ.id, techId: tech.id });
         civ.activeTechId = null;
@@ -322,14 +402,27 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     city.foodProgress = Math.max(0, city.foodProgress + yields.netFood);
     const needed = foodToGrow(city.population);
     if (city.foodProgress >= needed) {
-      const hasGranary = city.buildings.includes('granary');
       city.population += 1;
-      city.foodProgress = hasGranary ? Math.floor(needed * 0.5) : 0;
+      city.foodProgress = Math.floor(needed * buildingBonus(city.buildings, 'foodRetention'));
       events.push({ type: 'CITY_GREW', cityId: city.id, population: city.population });
     }
 
     const activeItem = city.productionQueue[0];
     if (
+      activeItem?.kind === 'wonder' &&
+      !getAvailableBuilds(state, city).buildings.some((b) => b.id === activeItem.id)
+    ) {
+      city.productionQueue.shift();
+      city.productionProgress = 0;
+      delete city.bankTurns;
+    } else if (activeItem?.id === 'world_bank') {
+      city.bankTurns = (city.bankTurns ?? 0) + 1;
+      city.productionProgress = city.bankTurns;
+      if (city.bankTurns >= BUILDINGS_BY_ID.world_bank!.cost) {
+        const completed = completeCityProduction(state, city, civ);
+        if (completed) events.push(completed);
+      }
+    } else if (
       activeItem &&
       (activeItem.kind !== 'unit' ||
         UNITS_BY_ID[activeItem.id]!.requiredResources.every(
@@ -341,7 +434,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
         (activeItem.id === 'settler'
           ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0)
           : 1);
-      const itemCost = getProductionItemCost(activeItem.kind, activeItem.id);
+      const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
       if (city.productionProgress >= itemCost) {
         const completedEv = completeCityProduction(state, city, civ);
         if (completedEv) events.push(completedEv);
@@ -349,6 +442,14 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     }
 
     city.cultureTotal += yields.culture;
+    civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + yields.culture;
+  }
+  const inspiration = CIVS_BY_ID[civ.templateId]?.effects.greatPersonThreshold ?? 240;
+  while ((civ.greatPersonCulture ?? 0) >= inspiration) {
+    civ.greatPersonCulture! -= inspiration;
+    civ.greatPeople = (civ.greatPeople ?? 0) + 1;
+    civ.culturalMilestones++;
+    events.push({ type: 'GREAT_PERSON', civId });
   }
   if (civCities.length) {
     rebuildBorders(state);
@@ -363,7 +464,8 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     const def = UNITS_BY_ID[unit.typeId];
     const maxMove = def ? maxMoves(civ, def.id) : 1;
     const wasIdle = unit.movesLeft === maxMove || unit.fortified;
-    unit.movesLeft = maxMove;
+    unit.attacksUsed = 0;
+    unit.movesLeft = unit.transportId ? 0 : maxMove;
 
     if (wasIdle && unit.hp < unit.maxHp) {
       const tile = state.map.tiles[getTileIndex(unit.pos.x, unit.pos.y, state.map.width)];
@@ -377,18 +479,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   for (const player of state.civs) recomputeVisibility(state, player.id);
   updateContacts(state);
 
-  // Preserve founding capital identities through capture using their stable IDs.
-  if (!state.winner && civ.templateId !== 'barbarians') {
-    const rivals = state.civs.filter((c) => c.id !== civId && c.templateId !== 'barbarians');
-    const cities = Object.values(state.cities);
-    const dominates =
-      cities.filter((c) => c.ownerCivId === civId).length >= cities.length * 0.75 ||
-      rivals.every((r) => state.cities['city_' + r.templateId + '_1']?.ownerCivId === civId);
-    if (cities.length > 0 && rivals.length > 0 && dominates) {
-      state.winner = { civId, victoryType: 'domination' };
-      events.push({ type: 'VICTORY', civId, victoryType: 'domination' });
-    }
-  }
+  events.push(...checkVictory(state, civ));
 
   // 8. Advance active civ / turn
   const nextIndex = (state.activeCivIndex + 1) % state.civs.length;

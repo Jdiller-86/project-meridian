@@ -11,13 +11,31 @@ import {
 } from '../src/index.js';
 
 describe('@meridian/content datasets', () => {
-  it('loads expected counts for Ancient and Medieval datasets', () => {
+  it('loads expected counts across all four eras', () => {
     expect(TERRAIN_LIST).toHaveLength(9);
-    expect(UNIT_LIST).toHaveLength(10);
-    expect(TECH_LIST).toHaveLength(18);
-    expect(BUILDING_LIST).toHaveLength(6);
+    expect(UNIT_LIST).toHaveLength(18);
+    expect(TECH_LIST).toHaveLength(36);
+    expect(BUILDING_LIST).toHaveLength(24);
     expect(RESOURCE_LIST).toHaveLength(16);
     expect(CIV_LIST).toHaveLength(6);
+  });
+
+  it('provides nine reachable technologies per era with the prescribed late-game cost ranges', () => {
+    const reached = new Set<string>();
+    for (let era = 1; era <= 4; era++) {
+      const techs = TECH_LIST.filter((t) => t.era === era);
+      expect(techs).toHaveLength(9);
+      for (const tech of techs) {
+        expect(tech.prerequisites.every((id) => reached.has(id))).toBe(true);
+        expect(reached.has(tech.id)).toBe(false);
+        reached.add(tech.id);
+      }
+      if (era >= 3)
+        expect([
+          Math.min(...techs.map((t) => t.cost)),
+          Math.max(...techs.map((t) => t.cost)),
+        ]).toEqual(era === 3 ? [320, 600] : [750, 1400]);
+    }
   });
 
   it('maintains referential integrity across units, techs, buildings, and resources', () => {

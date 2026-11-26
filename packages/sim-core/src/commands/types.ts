@@ -10,6 +10,9 @@ import type {
 } from '../state/types.js';
 
 export type PlayerCommand =
+  | { type: 'EMBARK'; unitId: UnitId; shipId: UnitId }
+  | { type: 'DISEMBARK'; unitId: UnitId; target: GridCoord }
+  | { type: 'LAUNCH_SPACESHIP'; civId: CivId }
   | { type: 'MOVE_UNIT'; unitId: UnitId; path: GridCoord[]; moveStack?: boolean }
   | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord }
   | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
@@ -70,7 +73,11 @@ export type SimEvent =
   | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }
   | { type: 'CITY_FLIPPED'; cityId: CityId; from: CivId; to: CivId }
   | { type: 'DIPLOMACY_CHANGED'; civId: CivId; targetCivId: CivId }
-  | { type: 'VICTORY'; civId: CivId; victoryType: 'domination' }
+  | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }
+  | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank'; turn: number }
+  | { type: 'ERA_ADVANCED'; civId: CivId; era: number }
+  | { type: 'GREAT_PERSON'; civId: CivId }
+  | { type: 'CARGO_CHANGED'; unitId: UnitId; shipId: UnitId; embarked: boolean }
   | { type: 'TURN_ENDED'; civId: CivId; nextCivId: CivId; turn: number }
   | { type: 'COMMAND_REJECTED'; commandType: GameCommand['type']; reason: string };
 

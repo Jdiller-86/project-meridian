@@ -19,7 +19,13 @@ async function bootstrap(): Promise<void> {
   const container = document.getElementById('app');
   if (!container) throw new Error('Missing #app container');
 
-  let state: GameState = (await loadGameState('autosave')) ?? createInitialGameState(2026, 44, 28, 6);
+  let autosaveFailed = false;
+  const saved = await loadGameState('autosave').catch(() => {
+    autosaveFailed = true;
+    return null;
+  });
+  let state: GameState = saved ?? createInitialGameState(2026, 44, 28, 6);
+  const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = null;
 
   let busy = false;
@@ -33,11 +39,13 @@ async function bootstrap(): Promise<void> {
         selectedUnitId = ev.armyId;
       }
     }
-    if (selectedUnitId && !state.units[selectedUnitId]) {
+    if (
+      selectedUnitId &&
+      state.units[selectedUnitId]?.ownerCivId !== state.civs.find((c) => c.isHuman)?.id
+    ) {
       selectedUnitId = null;
     }
-    mapView.setSelectedUnit(selectedUnitId);
-    mapView.setState(state, events);
+    mapView.setState(state, events, selectedUnitId);
     hud.setState(state, selectedUnitId, events);
   };
 
@@ -46,6 +54,20 @@ async function bootstrap(): Promise<void> {
     const res = applyCommand(state, cmd);
     syncAll(res.nextState, res.events);
   };
+
+  async function storageAction(action: () => Promise<void>, failure: string) {
+    if (busy) return;
+    busy = true;
+    hudRoot.inert = true;
+    try {
+      await action();
+    } catch {
+      hud.showToast(failure);
+    } finally {
+      busy = false;
+      hudRoot.inert = false;
+    }
+  }
 
   hud = new HudController(state, {
     dispatch,
@@ -65,10 +87,11 @@ async function bootstrap(): Promise<void> {
       try {
         button.disabled = true;
         status.textContent = 'AI Turns…';
+        hudRoot.setAttribute('aria-busy', 'true');
         const human = state.civs.find((c) => c.isHuman)!;
         const end = applyCommand(state, { type: 'END_TURN', civId: human.id });
         syncAll(end.nextState, end.events);
-        while (!state.civs[state.activeCivIndex]!.isHuman) {
+        while (!state.winner && !state.civs[state.activeCivIndex]!.isHuman) {
           await wait(20);
           const active = state.civs[state.activeCivIndex]!;
           const name = CIVS_BY_ID[active.templateId]?.name ?? 'Barbarians';
@@ -81,6 +104,9 @@ async function bootstrap(): Promise<void> {
               getTileVisibility(observer, p.x, p.y, state.map.width) === 'VISIBLE';
             const shown = step.events.filter((e) => {
               switch (e.type) {
+                case 'GLOBAL_ALERT':
+                case 'VICTORY':
+                  return true;
                 case 'UNIT_MOVED':
                   return visible(e.to) && visible(e.from);
                 case 'COMBAT_RESOLVED':
@@ -111,39 +137,52 @@ async function bootstrap(): Promise<void> {
           }
           syncAll(result.nextState);
         }
-        await saveGameState('autosave', state);
+        if (!autosaveFailed)
+          await saveGameState('autosave', state).catch(() =>
+            hud.showToast('Autosave failed. Use Save to try a manual save.'),
+          );
       } finally {
         busy = false;
-        button.disabled = false;
+        button.disabled = Boolean(state.winner);
+        hudRoot.removeAttribute('aria-busy');
         status.textContent = '';
       }
     },
     onSave() {
-      if (busy) return;
-      void saveGameState('manual', state).then(() => hud.showToast('Game saved to IndexedDB'));
+      return storageAction(async () => {
+        await saveGameState('manual', state);
+        hud.showToast('Game saved');
+      }, 'Save failed. Check browser storage and try again.');
     },
     onLoad() {
-      if (busy) return;
-      void loadGameState('manual').then((loaded) => {
-        if (busy) return;
-        if (loaded) {
-          selectedUnitId = null;
-          mapView.setSelectedUnit(null);
-          syncAll(loaded);
-          hud.showToast('Loaded manual save');
-        } else {
+      return storageAction(async () => {
+        const loaded = await loadGameState('manual');
+        if (!loaded) {
           hud.showToast('No manual save found');
+          return;
         }
-      });
+        selectedUnitId = null;
+        syncAll(loaded);
+        document.querySelector<HTMLButtonElement>('#btn-end-turn')!.disabled = Boolean(
+          state.winner,
+        );
+        mapView.centerOnHome();
+        hud.showToast('Loaded manual save');
+      }, 'Could not read the manual save.');
     },
     onNewGame() {
-      if (busy) return;
-      selectedUnitId = null;
-      const fresh = createInitialGameState(2026, 44, 28, 6);
-      mapView.setSelectedUnit(null);
-      syncAll(fresh);
-      void saveGameState('autosave', fresh);
-      hud.showToast('Started new Ancient Era game');
+      if (busy || !window.confirm('Start a new game and replace the autosave?')) return;
+      return storageAction(async () => {
+        selectedUnitId = null;
+        syncAll(createInitialGameState(2026, 44, 28, 6));
+        document.querySelector<HTMLButtonElement>('#btn-end-turn')!.disabled = Boolean(
+          state.winner,
+        );
+        mapView.centerOnHome();
+        await saveGameState('autosave', state);
+        autosaveFailed = false;
+        hud.showToast('New game started');
+      }, 'New game started. Autosave failed.');
     },
   });
 
@@ -164,6 +203,19 @@ async function bootstrap(): Promise<void> {
       dispatch({ type: 'ATTACK_TILE', attackerId, target });
     },
   });
+  hudRoot.inert = false;
+  if (autosaveFailed)
+    hud.showToast(
+      'Autosave unavailable. Use Load for a manual save, or New to restart autosaving.',
+    );
 }
 
-void bootstrap();
+void bootstrap().catch((error) => {
+  console.error('Game startup failed', error);
+  const message = document.createElement('p');
+  message.setAttribute('role', 'alert');
+  message.className = 'startup-error';
+  message.textContent =
+    'The map could not start. Check that graphics acceleration is enabled and reload.';
+  document.getElementById('app')!.replaceChildren(message);
+});

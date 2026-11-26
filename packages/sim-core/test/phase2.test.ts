@@ -122,6 +122,7 @@ describe('Culture, supply and frontier loyalty', () => {
   it('rebuilds Phase 1 ownership, supply and visibility while preserving saved progress', () => {
     const { s, rome, tile } = fixture();
     s.version = 1;
+    Reflect.deleteProperty(s, 'diplomacy');
     rome.cultureTotal = 20;
     tile(1, 10).resource = 'wine';
     const restored = restoreGameState(s);
@@ -173,9 +174,9 @@ describe('Six-civ utility turns and diplomacy', () => {
         expect(cities.every((c) => c === city || chebyshevDistance(city.pos, c.pos, 44) >= 8)).toBe(
           true,
         );
-        expect(s.map.tiles.some((t) => t.connectedResource && t.ownerCivId === city.ownerCivId)).toBe(
-          true,
-        );
+        expect(
+          s.map.tiles.some((t) => t.connectedResource && t.ownerCivId === city.ownerCivId),
+        ).toBe(true);
         for (const id of ['horses', 'iron'])
           expect(
             s.map.tiles.some((t) => t.resource === id && chebyshevDistance(t, city.pos, 44) <= 3),
@@ -210,9 +211,9 @@ describe('Six-civ utility turns and diplomacy', () => {
     expect(one.events).toEqual(two.events);
     expect(one.nextState).toEqual(two.nextState);
     expect(one.events.some((e) => e.type === 'ARMY_FORMED')).toBe(true);
-    expect(one.events.some((e) => e.type === 'COMBAT_RESOLVED' && e.capturedCityId === egypt.id)).toBe(
-      true,
-    );
+    expect(
+      one.events.some((e) => e.type === 'COMBAT_RESOLVED' && e.capturedCityId === egypt.id),
+    ).toBe(true);
     expect(s.cities[egypt.id]!.ownerCivId).toBe('civ_egypt');
   });
   it('uses the exact aggressive and standard thresholds for an even fight', () => {
@@ -270,7 +271,12 @@ describe('Six-civ utility turns and diplomacy', () => {
       targetCivId = egypt.ownerCivId;
     const war = { type: 'DECLARE_WAR', civId, targetCivId } as const;
     expect(applyCommand(s, war).events[0]?.type).toBe('COMMAND_REJECTED');
-    s.diplomacy[pairKey(civId, targetCivId)] = { status: 'peace', met: true, contested: 0, deals: [] };
+    s.diplomacy[pairKey(civId, targetCivId)] = {
+      status: 'peace',
+      met: true,
+      contested: 0,
+      deals: [],
+    };
     tile(1, 10).resource = 'wine';
     rebuildBorders(s);
     const trade = {
@@ -298,4 +304,22 @@ describe('Six-civ utility turns and diplomacy', () => {
     peace.turn += 15;
     expect(relationshipFactors(peace, targetCivId, civId)['Past War']).toBe(-3);
   });
+});
+
+it('resumes the same AI turn after a save round trip', () => {
+  const { nextState } = runAiTurn(createInitialGameState(2026));
+  const restored = restoreGameState(JSON.parse(JSON.stringify(nextState)));
+  expect(runAiTurn(restored)).toEqual(runAiTurn(nextState));
+});
+
+it('rejects newer and incomplete save formats before playing a turn', () => {
+  const s = createInitialGameState(2026);
+  expect(() => restoreGameState({ ...s, version: 3 })).toThrow();
+  expect(() => restoreGameState({ ...s, map: { ...s.map, tiles: [] } })).toThrow();
+  const city = s.cities.city_rome_1!;
+  city.productionQueue.unshift({ kind: 'building', id: 'missing' });
+  expect(() => restoreGameState(s)).toThrow();
+  city.productionQueue.shift();
+  s.units.unit_rome_warrior_1!.typeId = 'missing';
+  expect(() => restoreGameState(s)).toThrow();
 });

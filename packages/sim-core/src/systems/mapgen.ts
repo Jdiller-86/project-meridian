@@ -1,4 +1,11 @@
-import { CIV_LIST, RESOURCE_LIST, UNITS_BY_ID } from '@meridian/content';
+import {
+  BUILDINGS_BY_ID,
+  CIVS_BY_ID,
+  TERRAIN_BY_ID,
+  CIV_LIST,
+  RESOURCE_LIST,
+  UNITS_BY_ID,
+} from '@meridian/content';
 import { rebuildBorders } from './borders.js';
 import { updateContacts } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
@@ -168,7 +175,8 @@ export function createInitialGameState(
     return { x: cx0, y: cy0 };
   };
 
-  const capitals = civCount > 2 ? starts : continents.slice(0, 2).map((c) => findLandNear(c.cx, c.cy));
+  const capitals =
+    civCount > 2 ? starts : continents.slice(0, 2).map((c) => findLandNear(c.cx, c.cy));
   const romePos = capitals[0]!;
   const cities: Record<string, City> = {};
   const units: Record<string, Unit> = {};
@@ -210,6 +218,7 @@ export function createInitialGameState(
       pos = capitals[i]!;
     civ.unlockedTechs = [...def.startingTechs];
     civ.greatPeople = def.effects.startingGreatPeople ?? 0;
+    civ.culturalMilestones = civ.greatPeople;
     const neighbors = getNeighbors8(pos, width, height);
     const tileAt = (p: GridCoord) => tiles[getTileIndex(p.x, p.y, width)]!;
     tileAt(pos).terrain = 'plains';
@@ -291,7 +300,12 @@ export function createInitialGameState(
   // Place 2 Barbarian Camps with garrisoned Warriors
   let campsPlaced = 0;
   const tryPlaceCamp = (tile: Tile): boolean => {
-    if (!isPassableLand(tile.terrain) || tile.ownerCivId || tile.hasRuins || tile.hasBarbarianCamp) {
+    if (
+      !isPassableLand(tile.terrain) ||
+      tile.ownerCivId ||
+      tile.hasRuins ||
+      tile.hasBarbarianCamp
+    ) {
       return false;
     }
     tile.hasBarbarianCamp = true;
@@ -351,9 +365,96 @@ export function createInitialGameState(
 
 // Phase 1 saves keep their original map and roster.
 export function restoreGameState(saved: GameState): GameState {
-  if (saved.version >= 2) return saved;
+  if (
+    !saved ||
+    ![1, 2].includes(saved.version) ||
+    !Number.isSafeInteger(saved.map?.width) ||
+    saved.map.width < 1 ||
+    !Number.isSafeInteger(saved.map.height) ||
+    saved.map.height < 1 ||
+    !Array.isArray(saved.map.tiles) ||
+    saved.map.tiles.length !== saved.map.width * saved.map.height ||
+    !Array.isArray(saved.civs) ||
+    !Number.isInteger(saved.activeCivIndex) ||
+    !saved.civs[saved.activeCivIndex] ||
+    !saved.units ||
+    !saved.cities
+  )
+    throw new Error('Unsupported or incomplete game save');
+  const owners = new Set(saved.civs.map((c) => c.id));
+  const validActor = (actor: Unit | City) =>
+    actor &&
+    owners.has(actor.ownerCivId) &&
+    Number.isInteger(actor.pos?.x) &&
+    actor.pos.x >= 0 &&
+    actor.pos.x < saved.map.width &&
+    Number.isInteger(actor.pos.y) &&
+    actor.pos.y >= 0 &&
+    actor.pos.y < saved.map.height;
+  if (
+    !Number.isSafeInteger(saved.turn) ||
+    !Number.isSafeInteger(saved.rngState) ||
+    !Number.isSafeInteger(saved.nextEntitySeq) ||
+    !saved.civs.every(
+      (c) =>
+        (CIVS_BY_ID[c.templateId] || c.templateId === 'barbarians') &&
+        Array.isArray(c.unlockedTechs) &&
+        Array.isArray(c.spaceshipModules) &&
+        (c.arrivalTurn === undefined || Number.isSafeInteger(c.arrivalTurn)) &&
+        Array.isArray(c.visibleBitset) &&
+        Array.isArray(c.exploredBitset) &&
+        Number.isFinite(c.gold) &&
+        Number.isFinite(c.scienceRate),
+    ) ||
+    !saved.map.tiles.every(
+      (t) => t && TERRAIN_BY_ID[t.terrain] && (!t.ownerCivId || owners.has(t.ownerCivId)),
+    ) ||
+    !Object.values(saved.units).every(
+      (u) =>
+        validActor(u) &&
+        UNITS_BY_ID[u.typeId] &&
+        Number.isFinite(u.movesLeft) &&
+        Number.isFinite(u.hp) &&
+        u.hp > 0 &&
+        Number.isFinite(u.maxHp) &&
+        u.hp <= u.maxHp &&
+        Array.isArray(u.cargoUnitIds) &&
+        u.cargoUnitIds.length <= (UNITS_BY_ID[u.typeId]!.cargoCapacity ?? 0) &&
+        u.cargoUnitIds.every((id) => saved.units[id]?.transportId === u.id) &&
+        (!u.transportId ||
+          (saved.units[u.transportId]?.cargoUnitIds.includes(u.id) &&
+            saved.units[u.transportId]?.ownerCivId === u.ownerCivId)),
+    ) ||
+    !Object.values(saved.cities).every(
+      (c) =>
+        validActor(c) &&
+        Number.isSafeInteger(c.population) &&
+        c.population > 0 &&
+        Array.isArray(c.lockedTiles) &&
+        Array.isArray(c.buildings) &&
+        c.buildings.every((id) => Object.hasOwn(BUILDINGS_BY_ID, id)) &&
+        Array.isArray(c.productionQueue) &&
+        c.productionQueue.every(
+          (item) =>
+            item &&
+            ((item.kind === 'unit' && Object.hasOwn(UNITS_BY_ID, item.id)) ||
+              (item.kind === 'building' && Object.hasOwn(BUILDINGS_BY_ID, item.id)) ||
+              (item.kind === 'wonder' && typeof item.id === 'string' && item.id.length > 0)),
+        ),
+    )
+  )
+    throw new Error('Invalid game data');
+  if (saved.version === 2) {
+    if (
+      !saved.diplomacy ||
+      !Object.values(saved.diplomacy).every((pair) => pair && Array.isArray(pair.deals))
+    )
+      throw new Error('Invalid diplomacy data');
+    return saved;
+  }
   const state = structuredClone(saved);
   state.version = 2;
+  state.diplomacy ??= {};
   rebuildBorders(state);
   for (const civ of state.civs) recomputeVisibility(state, civ.id);
   updateContacts(state);

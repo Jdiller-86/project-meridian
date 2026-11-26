@@ -55,7 +55,7 @@ export function recomputeVisibility(state: GameState, civId: CivId): void {
   const { width, tiles } = state.map;
 
   for (const unit of Object.values(state.units)) {
-    if (unit.ownerCivId !== civId) continue;
+    if (unit.transportId || unit.ownerCivId !== civId) continue;
     const tile = tiles[getTileIndex(unit.pos.x, unit.pos.y, width)];
     const radius = tile?.terrain === 'hills' ? 3 : 2;
     revealRadius(state, civ, unit.pos.x, unit.pos.y, radius);

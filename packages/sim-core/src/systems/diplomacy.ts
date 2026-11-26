@@ -1,3 +1,4 @@
+import { victoryProgress } from './victory.js';
 import { CIVS_BY_ID, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { GameCommand, SimEvent } from '../commands/types.js';
 import type { GameState, Relation, ResourceId } from '../state/types.js';
@@ -22,7 +23,9 @@ export function updateContacts(state: GameState): void {
       state.civs
         .filter(
           (other) =>
-            other !== civ && other.templateId !== 'barbarians' && !relation(state, civ.id, other.id).met,
+            other !== civ &&
+            other.templateId !== 'barbarians' &&
+            !relation(state, civ.id, other.id).met,
         )
         .map((c) => c.id),
     );
@@ -67,14 +70,10 @@ export function relationshipFactors(state: GameState, observer: string, other: s
         sum + (u.ownerCivId === id ? (UNITS_BY_ID[u.typeId]?.attack ?? 0) * (u.isArmy ? 3 : 1) : 0),
       0,
     );
-  const cities = Object.values(state.cities);
-  const threat =
-    rival.gold >= 15000 ||
-    rival.culturalMilestones >= 15 ||
-    rival.spaceshipModules.length >= 3 ||
-    cities.filter((c) => c.ownerCivId === other).length >= cities.length * 0.75 * 0.75;
+  const threat = Object.values(victoryProgress(state, rival)).some((fraction) => fraction >= 0.75);
   const sharedWar = state.civs.some(
-    (c) => c.templateId !== 'barbarians' && atWar(state, observer, c.id) && atWar(state, other, c.id),
+    (c) =>
+      c.templateId !== 'barbarians' && atWar(state, observer, c.id) && atWar(state, other, c.id),
   );
   return {
     'Base Personality': CIVS_BY_ID[leader.templateId]?.personality.base ?? 0,

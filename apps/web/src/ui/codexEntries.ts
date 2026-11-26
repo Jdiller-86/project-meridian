@@ -3,6 +3,8 @@ import {
   CIV_LIST,
   RESOURCE_LIST,
   TECH_LIST,
+  TECHS_BY_ID,
+  UNITS_BY_ID,
   TERRAIN_LIST,
   UNIT_LIST,
 } from '@meridian/content';
@@ -16,7 +18,11 @@ export const categories = {
   civs: 'Civilizations',
 };
 export type Category = keyof typeof categories;
-export const art = (set: string, id: string) => `/assets/ui/${set}/frames/${id}.png`;
+export function art(set: string, id: string) {
+  const era = set === 'techs' && TECHS_BY_ID[id]?.era;
+  if (era && era >= 3) return art('eras', 'era_' + eras[era - 1]!.toLowerCase());
+  return '/assets/ui/' + set + '/frames/' + id + '.png';
+}
 const title = (id: string) =>
   id
     .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -25,6 +31,8 @@ const title = (id: string) =>
 export const techKey = (id: string) => 'techs/' + id;
 
 export function unitPortrait(id: string): string {
+  const era = UNITS_BY_ID[id]?.era;
+  if (era && era >= 3) return art('eras', 'era_' + eras[era - 1]!.toLowerCase());
   const shared: Record<string, string> = {
     swordsman: 'warrior',
     pikeman: 'warrior',
@@ -74,6 +82,10 @@ for (const u of UNIT_LIST)
       Movement: u.move,
       Production: u.cost,
       Domain: title(u.domain),
+      'Attacks per turn': u.attacksPerTurn,
+      'Ignores walls': u.ignoresWalls ? 'Yes' : undefined,
+      'Coastal support': u.coastalSupport ? '+' + u.coastalSupport * 100 + '%' : undefined,
+      'City attack bonus': u.cityAttackBonus ? '+' + u.cityAttackBonus * 100 + '%' : undefined,
       'Cargo capacity': u.cargoCapacity,
       'Can found cities': u.canFoundCity ? 'Yes' : undefined,
     }),
@@ -87,10 +99,13 @@ for (const b of BUILDING_LIST)
     key: 'buildings/' + b.id,
     category: 'buildings',
     name: b.name,
-    kind: eras[b.era - 1] + ' building',
+    kind: eras[b.era - 1] + ' ' + b.kind,
     image: art('codex', 'cat_buildings'),
     description: b.description,
-    facts: facts({ Production: b.cost, 'Gold upkeep': b.maintenance }),
+    facts: facts({
+      [b.id === 'world_bank' ? 'Construction turns' : 'Production']: b.cost,
+      'Gold upkeep': b.maintenance,
+    }),
     links: [group('Required technology', b.unlockTech ? [techKey(b.unlockTech)] : [])],
   });
 for (const t of TERRAIN_LIST) {

@@ -1,3 +1,10 @@
+import { VictoryPanel } from './VictoryPanel.js';
+import {
+  chebyshevDistance,
+  getNeighbors8,
+  getTileMoveCost,
+  getTileIndex,
+} from '@meridian/sim-core';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { art, unitPortrait } from './codexEntries.js';
@@ -88,17 +95,23 @@ export class HudController {
   private readonly moveBtn = document.getElementById('btn-move')!;
   private readonly fortifyBtn = document.getElementById('btn-fortify')!;
 
+  private readonly victory = new VictoryPanel(
+    () => this.state,
+    () => this.actions.dispatch({ type: 'LAUNCH_SPACESHIP', civId: 'civ_rome' }),
+    () => this.actions.onNewGame(),
+  );
   private readonly codex = new CodexModal();
   private readonly techTree = new TechTreeModal(
     (civId, techId) => this.actions.dispatch({ type: 'SELECT_TECH', civId, techId }),
     (key) => this.codex.open(key),
   );
-  private readonly cityModal = document.getElementById('city-modal')!;
+  private readonly cityModal = document.querySelector<HTMLDialogElement>('#city-modal')!;
   private readonly cityTitleEl = document.getElementById('city-modal-title')!;
   private readonly cityYieldsEl = document.getElementById('city-yields')!;
   private readonly cityActiveProdEl = document.getElementById('city-active-prod')!;
   private readonly rushBuyBtn = document.getElementById('btn-rush-buy')!;
   private readonly cityBuildListEl = document.getElementById('city-build-list')!;
+  private toastTimer = 0;
   private readonly toastEl = document.getElementById('hud-toast')!;
 
   constructor(initialState: GameState, actions: HudActions) {
@@ -122,14 +135,14 @@ export class HudController {
 
   openCityModal(cityId: string): void {
     this.openCityId = cityId;
-    this.cityModal.classList.remove('hidden');
+    if (!this.cityModal.open) this.cityModal.showModal();
     this.renderCityModal();
   }
 
   updateHover(info: HoverInfo | null): void {
     if (!info) {
       this.coordEl.textContent = '(—, —)';
-      this.terrainEl.textContent = 'Out of bounds';
+      this.terrainEl.textContent = 'Uncharted';
       this.yieldsEl.textContent = '—';
       delete this.yieldsEl.dataset.values;
       this.featureRowEl.classList.add('hidden');
@@ -181,12 +194,23 @@ export class HudController {
   showToast(msg: string): void {
     this.toastEl.textContent = msg;
     this.toastEl.classList.remove('hidden');
-    window.setTimeout(() => this.toastEl.classList.add('hidden'), 2600);
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.add('hidden'), 4500);
   }
 
   private showEventToast(events: SimEvent[]): void {
     for (const ev of events) {
-      if (ev.type === 'CITY_FLIPPED')
+      if (ev.type === 'GLOBAL_ALERT') {
+        const civ = this.state.civs.find((c) => c.id === ev.civId)!;
+        this.showToast(
+          CIVS_BY_ID[civ.templateId]!.name +
+            (ev.project === 'spaceship'
+              ? ' launched a spaceship. Arrival on turn '
+              : ' began the World Bank. Completion on turn ') +
+            ev.turn +
+            '.',
+        );
+      } else if (ev.type === 'CITY_FLIPPED')
         this.showToast(this.state.cities[ev.cityId]!.name + ' changed allegiance');
       else if (ev.type === 'LOYALTY_CHANGED' && ev.loss > 0)
         this.showToast(this.state.cities[ev.cityId]!.name + ' · Loyalty falling');
@@ -226,6 +250,7 @@ export class HudController {
     };
     toggle.onclick = () => {
       if (!drawer.classList.contains('hidden')) return close();
+      this.victory.close();
       drawer.classList.remove('hidden');
       toggle.setAttribute('aria-expanded', 'true');
       this.renderDiplomacy();
@@ -251,23 +276,13 @@ export class HudController {
     });
 
     this.techBtn.addEventListener('click', () => this.techTree.open(this.state));
-    document.getElementById('btn-close-city')!.addEventListener('click', () => {
+    document.getElementById('btn-close-city')!.onclick = () => this.cityModal.close();
+    this.cityModal.onclose = () => {
       this.openCityId = null;
-      this.cityModal.classList.add('hidden');
-    });
-
-    this.cityModal.addEventListener('click', (e) => {
-      if (e.target === this.cityModal) {
-        this.openCityId = null;
-        this.cityModal.classList.add('hidden');
-      }
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
-        this.openCityId = null;
-        this.cityModal.classList.add('hidden');
-      }
-    });
+    };
+    this.cityModal.onclick = (e) => {
+      if (e.target === this.cityModal) this.cityModal.close();
+    };
 
     this.openCityBtn.addEventListener('click', () => {
       const unit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
@@ -381,7 +396,7 @@ export class HudController {
     if (war) return;
     const offers = document.createElement('select');
     offers.setAttribute('aria-label', 'Trade resource');
-    for (const res of RESOURCE_LIST)
+    for (const res of RESOURCE_LIST.filter((r) => r.category !== 'bonus'))
       for (const buy of [true, false]) {
         const seller = buy ? rival : human,
           buyer = buy ? human : rival;
@@ -398,6 +413,12 @@ export class HudController {
     gold.value = '5';
     gold.required = true;
     gold.setAttribute('aria-label', 'Gold price');
+    const limitPrice = () => {
+      gold.max = String(offers.value.startsWith('buy/') ? human.gold : rival.gold);
+      gold.value = String(Math.min(Number(gold.max), Math.max(1, gold.valueAsNumber || 1)));
+    };
+    offers.onchange = limitPrice;
+    limitPrice();
     const price = document.createElement('label');
     price.append(medal('icons', 'gold', 'Gold price'), gold);
     const submit = document.createElement('button');
@@ -425,10 +446,7 @@ export class HudController {
     if (!document.getElementById('diplomacy')!.classList.contains('hidden')) this.renderDiplomacy();
     const rome = this.state.civs.find((c) => c.id === 'civ_rome')!;
     this.turnEl.textContent = String(this.state.turn);
-    const victory = document.getElementById('victory-status')!;
-    const winner = this.state.civs.find((c) => c.id === this.state.winner?.civId);
-    victory.textContent = winner ? CIVS_BY_ID[winner.templateId]!.name + ' won by domination' : '';
-    if (winner) victory.prepend(medal('icons', 'victory'));
+    this.victory.render();
     this.goldEl.textContent = String(rome.gold);
     const pct = Math.round(rome.scienceRate * 100);
     this.sciPctEl.textContent = `${pct}%`;
@@ -438,7 +456,7 @@ export class HudController {
       const tech = TECHS_BY_ID[rome.activeTechId];
       this.techBtn.replaceChildren(
         medal('techs', rome.activeTechId),
-        `${tech?.name ?? rome.activeTechId} · ${rome.techProgress}/${tech ? researchCost(rome, tech) : '?'}`,
+        `${tech?.name ?? rome.activeTechId} · ${rome.techProgress}/${tech ? researchCost(rome, tech, this.state) : '?'}`,
       );
     } else {
       this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
@@ -469,7 +487,7 @@ export class HudController {
     this.unitThumb.src = unitPortrait(unit.typeId);
     this.unitThumb.alt = def?.name ?? unit.typeId;
     this.unitNameEl.textContent = `${unit.isArmy ? '★ ' : ''}${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
-    this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${unit.movesLeft} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
+    this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
 
     const stack = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === unit.ownerCivId && u.pos.x === unit.pos.x && u.pos.y === unit.pos.y,
@@ -490,18 +508,66 @@ export class HudController {
     );
     this.openCityBtn.classList.toggle('hidden', !onFriendlyCity);
 
-    const matchingCount = stack.filter((u) => u.typeId === unit.typeId && !u.isArmy).length;
+    const orders = document.getElementById('transport-orders')!;
+    orders.replaceChildren();
+    const add = (label: string, cmd: GameCommand) => {
+      const b = document.createElement('button');
+      b.className = 'hud-btn';
+      b.textContent = label;
+      b.onclick = () => this.actions.dispatch(cmd);
+      orders.append(b);
+    };
+    if (unit.transportId) {
+      const { width, height, tiles } = this.state.map;
+      for (const target of [unit.pos, ...getNeighbors8(unit.pos, width, height)]) {
+        const tile = tiles[getTileIndex(target.x, target.y, width)]!;
+        if (
+          getTileMoveCost(tile, def!, []) === null ||
+          [...Object.values(this.state.units), ...Object.values(this.state.cities)].some(
+            (a) => a.ownerCivId !== unit.ownerCivId && a.pos.x === target.x && a.pos.y === target.y,
+          )
+        )
+          continue;
+        add('Land at ' + target.x + ', ' + target.y, {
+          type: 'DISEMBARK',
+          unitId: unit.id,
+          target,
+        });
+      }
+    } else if (def?.domain === 'land' && unit.movesLeft) {
+      for (const ship of Object.values(this.state.units)) {
+        if (
+          ship.ownerCivId === unit.ownerCivId &&
+          ship.cargoUnitIds.length < (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0) &&
+          chebyshevDistance(ship.pos, unit.pos, this.state.map.width) <= 1
+        )
+          add('Board ' + UNITS_BY_ID[ship.typeId]!.name + ' at ' + ship.pos.x + ', ' + ship.pos.y, {
+            type: 'EMBARK',
+            unitId: unit.id,
+            shipId: ship.id,
+          });
+      }
+    }
+    this.moveBtn.classList.toggle('hidden', Boolean(unit.transportId));
+    this.fortifyBtn.classList.toggle('hidden', Boolean(unit.transportId));
+    const matchingCount = stack.filter(
+      (u) => !u.transportId && !u.cargoUnitIds.length && u.typeId === unit.typeId && !u.isArmy,
+    ).length;
     this.formArmyBtn.classList.toggle('hidden', matchingCount < 3 || (def?.attack ?? 0) <= 0);
-    this.foundCityBtn.classList.toggle('hidden', unit.typeId !== 'settler');
+    this.foundCityBtn.classList.toggle(
+      'hidden',
+      unit.typeId !== 'settler' || Boolean(unit.transportId),
+    );
   }
 
   private renderCityModal(): void {
     if (!this.openCityId) return;
     const city = this.state.cities[this.openCityId];
-    if (!city) {
-      this.cityModal.classList.add('hidden');
+    if (!city || city.ownerCivId !== this.state.civs.find((c) => c.isHuman)?.id) {
+      this.cityModal.close();
       return;
     }
+    const civ = this.state.civs.find((c) => c.id === city.ownerCivId)!;
     const yields = computeCityYields(this.state, city);
     this.cityTitleEl.textContent = `${city.name} (Pop ${city.population})`;
     const loyalty = document.createElement('span');
@@ -524,16 +590,30 @@ export class HudController {
 
     const active = city.productionQueue[0];
     if (active) {
-      const cost = getProductionItemCost(active.kind, active.id);
+      const cost = getProductionItemCost(active.kind, active.id, civ);
       const name =
         active.kind === 'unit' ? UNITS_BY_ID[active.id]?.name : BUILDINGS_BY_ID[active.id]?.name;
-      const rushGold = calculateRushBuyCost(cost, city.productionProgress);
+      const rushGold = calculateRushBuyCost(
+        cost,
+        city.productionProgress,
+        active.kind === 'unit' && civ.era === 4
+          ? CIVS_BY_ID[civ.templateId]?.effects.unitRushDiscount
+          : 0,
+      );
       this.cityActiveProdEl.textContent = `Producing: ${name ?? active.id} (${city.productionProgress}/${cost})`;
       this.rushBuyBtn.replaceChildren(
         medal('actions', 'rush_buy'),
         'Rush buy ',
         yieldMedal('gold', 'Gold', rushGold),
       );
+      const treasury = this.state.civs.find((c) => c.id === city.ownerCivId)!.gold;
+      const rush = this.rushBuyBtn as HTMLButtonElement;
+      rush.disabled = active.kind === 'wonder' || treasury < rushGold;
+      rush.title = rush.disabled
+        ? active.kind === 'wonder'
+          ? 'Wonders cannot be rushed'
+          : `Requires ${rushGold} gold. Treasury: ${treasury}.`
+        : '';
       this.rushBuyBtn.classList.remove('hidden');
     } else {
       this.cityActiveProdEl.textContent = 'No active production';
@@ -541,37 +621,41 @@ export class HudController {
     }
 
     const avail = getAvailableBuilds(this.state, city);
-    this.cityBuildListEl.innerHTML = '';
-    for (const u of avail.units) {
+    this.cityModal
+      .querySelectorAll<HTMLButtonElement>('.focus-btn')
+      .forEach((button) =>
+        button.setAttribute('aria-pressed', String(button.dataset.focus === city.focus)),
+      );
+    const previous = (document.activeElement as HTMLElement | null)?.dataset.build;
+    this.cityBuildListEl.replaceChildren();
+    for (const item of [...avail.units, ...avail.buildings]) {
+      const kind = 'attack' in item ? 'unit' : item.kind === 'building' ? 'building' : 'wonder';
       const row = document.createElement('div');
       row.className = 'modal-item';
-      row.innerHTML = `<span><strong>${u.name}</strong> (<img class="medal" src="/assets/ui/icons/frames/production.png" alt="Production" /> ${u.cost}) — Atk ${u.attack}/Def ${u.defense}/Mv ${u.move}</span>`;
+      const info = document.createElement('span'),
+        name = document.createElement('strong');
+      name.textContent = item.name;
+      info.append(
+        name,
+        ' · ',
+        item.id === 'world_bank'
+          ? '5 turns'
+          : yieldMedal('production', 'Production', getProductionItemCost(kind, item.id, civ)),
+        ' · ',
+        'attack' in item
+          ? `Attack ${item.attack}, defense ${item.defense}, moves ${item.move}`
+          : item.description,
+      );
       const btn = document.createElement('button');
       btn.className = 'hud-btn';
-      btn.textContent = 'Build';
-      btn.addEventListener('click', () => {
-        this.actions.dispatch({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: u.id });
-      });
-      row.appendChild(btn);
-      this.cityBuildListEl.appendChild(row);
-    }
-    for (const b of avail.buildings) {
-      const row = document.createElement('div');
-      row.className = 'modal-item';
-      row.innerHTML = `<span><strong>${b.name}</strong> (<img class="medal" src="/assets/ui/icons/frames/production.png" alt="Production" /> ${b.cost}) — ${b.description}</span>`;
-      const btn = document.createElement('button');
-      btn.className = 'hud-btn';
-      btn.textContent = 'Build';
-      btn.addEventListener('click', () => {
-        this.actions.dispatch({
-          type: 'SET_PRODUCTION',
-          cityId: city.id,
-          kind: 'building',
-          id: b.id,
-        });
-      });
-      row.appendChild(btn);
-      this.cityBuildListEl.appendChild(row);
+      btn.dataset.build = item.id;
+      btn.textContent = city.productionQueue[0]?.id === item.id ? 'Queued' : 'Build';
+      btn.setAttribute('aria-label', btn.textContent + ' ' + item.name);
+      btn.onclick = () =>
+        this.actions.dispatch({ type: 'SET_PRODUCTION', cityId: city.id, kind, id: item.id });
+      row.append(info, btn);
+      this.cityBuildListEl.append(row);
+      if (item.id === previous) btn.focus({ preventScroll: true });
     }
   }
 }

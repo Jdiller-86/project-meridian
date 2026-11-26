@@ -38,6 +38,11 @@ export const UnitDefSchema = z.object({
   cost: z.number().int().min(1),
   requiredResources: z.array(z.string().min(1)),
   domain: z.enum(['land', 'naval', 'air']),
+  ignoresWalls: z.boolean().optional(),
+  againstWallsOnly: z.boolean().optional(),
+  cityAttackBonus: z.number().positive().optional(),
+  coastalSupport: z.number().positive().optional(),
+  attacksPerTurn: z.number().int().positive().optional(),
   canFoundCity: z.boolean().optional(),
   cargoCapacity: z.number().int().min(0).optional(),
   role: z.string().min(1),
@@ -61,8 +66,28 @@ export const BuildingDefSchema = z.object({
   era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   unlockTech: z.string().min(1).nullable(),
   cost: z.number().int().min(1),
+  kind: z.enum(['building', 'wonder', 'module']).default('building'),
   maintenance: z.number().int().min(0),
-  effects: z.record(z.string(), z.unknown()),
+  effects: z
+    .object({
+      productionMultiplier: z.number().nonnegative().optional(),
+      tradeMultiplier: z.number().nonnegative().optional(),
+      foodRetention: z.number().min(0).max(1).optional(),
+      cityDefenseBonus: z.number().nonnegative().optional(),
+      scienceMultiplier: z.number().nonnegative().optional(),
+      culturePerTurn: z.number().nonnegative().optional(),
+      loyaltyPerTurn: z.number().nonnegative().optional(),
+      happiness: z.number().nonnegative().optional(),
+      tileBonus: z
+        .object({
+          terrains: z.array(TerrainIdSchema),
+          food: z.number().optional(),
+          prod: z.number().optional(),
+          trade: z.number().optional(),
+        })
+        .optional(),
+    })
+    .strict(),
   description: z.string().min(1),
 });
 export type BuildingDef = z.infer<typeof BuildingDefSchema>;
@@ -115,6 +140,19 @@ export const CivDefSchema = z.object({
     infrastructure: z.number().positive(),
   }),
   effects: z.object({
+    factoryProduction: z.number().nonnegative().optional(),
+    wonderDiscount: z.number().nonnegative().optional(),
+    templeCulture: z.number().nonnegative().optional(),
+    wonderCultureMultiplier: z.number().nonnegative().optional(),
+    libraryDiscount: z.number().nonnegative().optional(),
+    modernScience: z.number().nonnegative().optional(),
+    conquestGoldMultiplier: z.number().nonnegative().optional(),
+    tankMove: z.number().nonnegative().optional(),
+    navalSupport: z.number().nonnegative().optional(),
+    coastGold: z.number().nonnegative().optional(),
+    factoryOutput: z.number().nonnegative().optional(),
+    unitRushDiscount: z.number().nonnegative().optional(),
+    greatPersonThreshold: z.number().positive().optional(),
     startingWonders: z.array(z.string()).optional(),
     convertCamps: z.boolean().optional(),
     archerDefense: z.number().nonnegative().optional(),

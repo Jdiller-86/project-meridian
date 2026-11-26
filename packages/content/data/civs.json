@@ -36,7 +36,9 @@
     },
     "effects": {
       "capitalCulture": 1,
-      "medievalArmyAttack": 1
+      "medievalArmyAttack": 1,
+      "factoryProduction": 1,
+      "wonderDiscount": 0.5
     }
   },
   {
@@ -79,7 +81,9 @@
         "Colossus"
       ],
       "riverDesertFood": 1,
-      "medievalPlainsTrade": 1
+      "medievalPlainsTrade": 1,
+      "templeCulture": 2,
+      "wonderCultureMultiplier": 0.5
     }
   },
   {
@@ -115,7 +119,10 @@
     },
     "effects": {
       "coastScience": 1,
-      "pikemanDefense": 1
+      "pikemanDefense": 1,
+      "libraryDiscount": 0.5,
+      "modernScience": 0.25,
+      "greatPersonThreshold": 180
     }
   },
   {
@@ -150,7 +157,9 @@
     "effects": {
       "convertCamps": true,
       "horseMove": 1,
-      "knightAttack": 2
+      "knightAttack": 2,
+      "conquestGoldMultiplier": 0.5,
+      "tankMove": 1
     }
   },
   {
@@ -185,7 +194,9 @@
     "effects": {
       "navalMove": 1,
       "archerDefense": 1,
-      "navigationDiscount": 0.5
+      "navigationDiscount": 0.5,
+      "navalSupport": 1,
+      "coastGold": 2
     }
   },
   {
@@ -221,7 +232,9 @@
       "startingGreatPeople": 1,
       "settlerProduction": 0.5,
       "interest": 0.02,
-      "medievalPlainsFood": 1
+      "medievalPlainsFood": 1,
+      "factoryOutput": 0.5,
+      "unitRushDiscount": 0.25
     }
   }
 ]

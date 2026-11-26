@@ -8,9 +8,7 @@ import {
 } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
 
-const width = 204,
-  height = 112,
-  gapX = 52,
+const gapX = 52,
   gapY = 16,
   top = 82,
   margin = 12;
@@ -18,7 +16,10 @@ const depth = new Map<string, number>();
 function column(id: string): number {
   const cached = depth.get(id);
   if (cached !== undefined) return cached;
-  const value = Math.max(-1, ...TECHS_BY_ID[id]!.prerequisites.map(column)) + 1;
+  const tech = TECHS_BY_ID[id]!;
+  const previous = TECH_LIST.filter((t) => t.era === tech.era - 1);
+  const value =
+    Math.max(-1, ...previous.map((t) => column(t.id)), ...tech.prerequisites.map(column)) + 1;
   depth.set(id, value);
   return value;
 }
@@ -44,6 +45,9 @@ export class TechTreeModal {
   }
   render(state: GameState) {
     if (!this.dialog.open) return;
+    const touch = matchMedia('(any-pointer: coarse)').matches;
+    const width = touch ? 242 : 204,
+      height = touch ? 174 : 140;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const yields = Object.values(state.cities)
@@ -81,7 +85,7 @@ export class TechTreeModal {
       ids.forEach((id, i) =>
         positions.set(id, {
           x: margin + d * (width + gapX),
-          y: top + (i + (rows - ids.length) / 2) * (height + gapY),
+          y: top + i * (height + gapY),
         }),
       );
     }
@@ -142,10 +146,11 @@ export class TechTreeModal {
       });
       const choose = document.createElement('button');
       choose.className = 'tech-choice';
-      choose.setAttribute('aria-label', tech.name + ' — ' + status);
-      choose.setAttribute('aria-disabled', String(status !== 'Available'));
+      choose.title = (status === 'Available' ? 'Research ' : 'Read about ') + tech.name;
+
       choose.onclick = () => {
         if (status === 'Available') this.select(civ.id, tech.id);
+        else this.openEntry('techs/' + tech.id);
       };
       const img = document.createElement('img');
       img.src = art('techs', tech.id);
@@ -154,7 +159,7 @@ export class TechTreeModal {
         label = document.createElement('small'),
         name = document.createElement('strong'),
         cost = document.createElement('span');
-      const science = researchCost(civ, tech),
+      const science = researchCost(civ, tech, state),
         turns = Math.max(1, Math.ceil((science - civ.techProgress) / scienceGain));
       label.textContent = (known ? '✓ ' : '') + status;
       name.textContent = tech.name;

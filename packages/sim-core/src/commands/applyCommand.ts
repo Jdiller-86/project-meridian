@@ -1,7 +1,13 @@
+import { ARRIVAL_TURNS, canLaunch } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
-import { atWar, resolveDiplomacy, updateContacts, availableResource } from '../systems/diplomacy.js';
+import {
+  atWar,
+  resolveDiplomacy,
+  updateContacts,
+  availableResource,
+} from '../systems/diplomacy.js';
 import type { ResourceId } from '../state/types.js';
-import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
@@ -24,11 +30,13 @@ function cloneState(state: GameState, cmd: GameCommand): GameState {
   const changesTerritory = ['END_TURN', 'FOUND_CITY', 'ATTACK_TILE'].includes(cmd.type);
   const tiles = changesTerritory ? state.map.tiles.map((t) => ({ ...t })) : state.map.tiles.slice();
   const units: GameState['units'] = {};
-  for (const unit of Object.values(state.units)) units[unit.id] = { ...unit };
+  for (const unit of Object.values(state.units))
+    units[unit.id] = { ...unit, cargoUnitIds: [...unit.cargoUnitIds] };
   const cities: GameState['cities'] = {};
   for (const city of Object.values(state.cities))
     cities[city.id] = {
       ...city,
+      wonders: [...(city.wonders ?? [])],
       buildings: [...city.buildings],
       productionQueue: [...city.productionQueue],
     };
@@ -37,6 +45,7 @@ function cloneState(state: GameState, cmd: GameCommand): GameState {
     diplomacy[key] = { ...pair, deals: [...pair.deals] };
   const civs = state.civs.map((c) => ({
     ...c,
+    spaceshipModules: [...c.spaceshipModules],
     exploredBitset: [...c.exploredBitset],
     visibleBitset: [...c.visibleBitset],
     unlockedTechs: [...c.unlockedTechs],
@@ -44,7 +53,11 @@ function cloneState(state: GameState, cmd: GameCommand): GameState {
   return { ...state, units, cities, civs, diplomacy, map: { ...state.map, tiles } };
 }
 
-function reject(nextState: GameState, commandType: GameCommand['type'], reason: string): CommandResult {
+function reject(
+  nextState: GameState,
+  commandType: GameCommand['type'],
+  reason: string,
+): CommandResult {
   return {
     nextState,
     events: [{ type: 'COMMAND_REJECTED', commandType, reason }],
@@ -52,6 +65,7 @@ function reject(nextState: GameState, commandType: GameCommand['type'], reason: 
 }
 
 export function applyCommand(state: GameState, cmd: GameCommand): CommandResult {
+  if (state.winner) return reject(state, cmd.type, 'The campaign has ended');
   const active = state.civs[state.activeCivIndex]!;
   if (cmd.type === 'AI_CHOICE') {
     if (!cmd.choices.length) return reject(state, cmd.type, 'No choices');
@@ -72,6 +86,16 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
               ? state.units[cmd.unitId]?.ownerCivId
               : active.id;
   if (actor !== active.id) return reject(state, cmd.type, 'Not active civilization');
+  const unitId =
+    'unitId' in cmd
+      ? cmd.unitId
+      : 'settlerId' in cmd
+        ? cmd.settlerId
+        : 'attackerId' in cmd
+          ? cmd.attackerId
+          : undefined;
+  if (unitId && state.units[unitId]?.transportId && cmd.type !== 'DISEMBARK')
+    return reject(state, cmd.type, 'Disembark first');
   const nextState = cloneState(state, cmd);
   const { width, height, tiles } = nextState.map;
 
@@ -81,6 +105,69 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     case 'OFFER_ALLIANCE':
     case 'TRADE_DEAL':
       return { nextState, events: [resolveDiplomacy(nextState, cmd)] };
+    case 'LAUNCH_SPACESHIP': {
+      const civ = nextState.civs[nextState.activeCivIndex]!;
+      if (!canLaunch(civ)) return reject(state, cmd.type, 'Finish all four modules first');
+      civ.arrivalTurn = state.turn + ARRIVAL_TURNS;
+      return {
+        nextState,
+        events: [
+          { type: 'GLOBAL_ALERT', civId: civ.id, project: 'spaceship', turn: civ.arrivalTurn },
+        ],
+      };
+    }
+    case 'EMBARK': {
+      const unit = nextState.units[cmd.unitId],
+        ship = nextState.units[cmd.shipId];
+      if (
+        !unit ||
+        !ship ||
+        ship.ownerCivId !== active.id ||
+        UNITS_BY_ID[unit.typeId]?.domain !== 'land' ||
+        !unit.movesLeft ||
+        ship.cargoUnitIds.length >= (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0) ||
+        chebyshevDistance(unit.pos, ship.pos, width) > 1
+      )
+        return reject(state, cmd.type, 'No available transport in reach');
+      unit.transportId = ship.id;
+      ship.cargoUnitIds.push(unit.id);
+      unit.pos = { ...ship.pos };
+      unit.movesLeft = 0;
+      unit.fortified = false;
+      recomputeVisibility(nextState, active.id);
+      return {
+        nextState,
+        events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: true }],
+      };
+    }
+    case 'DISEMBARK': {
+      const unit = nextState.units[cmd.unitId],
+        ship = unit?.transportId && nextState.units[unit.transportId];
+      const target = { x: wrapX(cmd.target.x, width), y: cmd.target.y };
+      const tile = tiles[getTileIndex(target.x, target.y, width)];
+      if (
+        !unit ||
+        !ship ||
+        !tile ||
+        !Number.isInteger(target.x) ||
+        !Number.isInteger(target.y) ||
+        chebyshevDistance(ship.pos, target, width) > 1 ||
+        getTileMoveCost(tile, UNITS_BY_ID[unit.typeId]!, active.unlockedTechs) === null ||
+        [...Object.values(nextState.cities), ...Object.values(nextState.units)].some(
+          (a) => a.pos.x === target.x && a.pos.y === target.y && a.ownerCivId !== active.id,
+        )
+      )
+        return reject(state, cmd.type, 'Choose an unoccupied or friendly shore');
+      ship.cargoUnitIds = ship.cargoUnitIds.filter((id) => id !== unit.id);
+      delete unit.transportId;
+      unit.pos = target;
+      unit.movesLeft = 0;
+      recomputeVisibility(nextState, active.id);
+      return {
+        nextState,
+        events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: false }],
+      };
+    }
     case 'MOVE_UNIT': {
       const unit = nextState.units[cmd.unitId];
       if (!unit) return reject(nextState, cmd.type, 'Unit not found');
@@ -103,18 +190,25 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         : [unit];
 
       const from = { ...unit.pos };
-      const traversed: typeof cmd.path = [];
+      const paths = new Map(movers.map((m) => [m.id, [] as typeof cmd.path]));
+      const traversed = paths.get(unit.id)!;
       const events: SimEvent[] = [];
 
       let prevPos = { ...unit.pos };
       for (const step of cmd.path) {
         if (unit.movesLeft <= 0) break;
         const wx = wrapX(step.x, width);
-        if (step.y < 0 || step.y >= height) break;
+        if (
+          !Number.isInteger(step.x) ||
+          !Number.isInteger(step.y) ||
+          step.y < 0 ||
+          step.y >= height
+        )
+          break;
         if (chebyshevDistance(prevPos, { x: wx, y: step.y }, width) !== 1) break;
         const tile = tiles[getTileIndex(wx, step.y, width)]!;
         const cost = getTileMoveCost(tile, unitDef, unlocked);
-        if (cost === null) break;
+        if (cost === null || (traversed.length > 0 && cost > unit.movesLeft)) break;
 
         const hasEnemy = Object.values(nextState.units).some(
           (u) => u.pos.x === wx && u.pos.y === step.y && u.ownerCivId !== unit.ownerCivId,
@@ -128,13 +222,17 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
           break;
 
         for (const m of movers) {
-          if (m.movesLeft <= 0) continue;
+          if (m.movesLeft <= 0 || m.pos.x !== prevPos.x || m.pos.y !== prevPos.y) continue;
+          const path = paths.get(m.id)!;
+          const moveCost = getTileMoveCost(tile, UNITS_BY_ID[m.typeId]!, unlocked);
+          if (moveCost === null || (path.length > 0 && moveCost > m.movesLeft)) continue;
+          path.push({ x: wx, y: step.y });
           m.pos = { x: wx, y: step.y };
-          m.movesLeft = Math.max(0, m.movesLeft - cost);
+          for (const id of m.cargoUnitIds) nextState.units[id]!.pos = { ...m.pos };
+          m.movesLeft = Math.max(0, Math.round((m.movesLeft - moveCost) * 6) / 6);
           m.fortified = false;
         }
         prevPos = { x: wx, y: step.y };
-        traversed.push({ x: wx, y: step.y });
 
         if (tile.hasRuins && civ) {
           tiles[getTileIndex(wx, step.y, width)] = { ...tile, hasRuins: false };
@@ -167,12 +265,14 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       recomputeVisibility(nextState, unit.ownerCivId);
       updateContacts(nextState);
       for (const m of movers) {
+        const path = paths.get(m.id)!;
+        if (!path.length) continue;
         events.push({
           type: 'UNIT_MOVED',
           unitId: m.id,
           from,
           to: { ...m.pos },
-          path: traversed,
+          path,
         });
       }
       events.push({ type: 'FOG_UPDATED', civId: unit.ownerCivId });
@@ -253,7 +353,9 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
           u.pos.y === cmd.tile.y &&
           u.ownerCivId === active.id &&
           u.typeId === cmd.unitTypeId &&
-          !u.isArmy,
+          !u.isArmy &&
+          !u.transportId &&
+          !u.cargoUnitIds.length,
       );
       if (matching.length < 3) {
         return reject(nextState, cmd.type, 'Requires 3 identical non-army units on the same tile');
@@ -335,7 +437,8 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       const existingCount = Object.values(nextState.cities).filter(
         (c) => c.ownerCivId === civ.id,
       ).length;
-      const cityName = cmd.name ?? civDef?.cityNames[existingCount] ?? `Colony ${existingCount + 1}`;
+      const cityName =
+        cmd.name ?? civDef?.cityNames[existingCount] ?? `Colony ${existingCount + 1}`;
 
       nextState.nextEntitySeq += 1;
       const cityId = `city_${civ.templateId}_${nextState.nextEntitySeq}`;
@@ -379,14 +482,31 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       const valid =
         cmd.kind === 'unit'
           ? avail.units.some((u) => u.id === cmd.id)
-          : cmd.kind === 'building'
-            ? avail.buildings.some((b) => b.id === cmd.id)
-            : false;
+          : avail.buildings.some(
+              (b) => b.id === cmd.id && (b.kind === 'building') === (cmd.kind === 'building'),
+            );
       if (!valid) return reject(nextState, cmd.type, 'Production item not available');
+      if (city.productionQueue[0]?.id === cmd.id) return { nextState: state, events: [] };
+      if (cmd.id === 'world_bank' || city.productionQueue[0]?.id === 'world_bank') {
+        city.productionProgress = 0;
+        delete city.bankTurns;
+      }
       city.productionQueue = [{ kind: cmd.kind, id: cmd.id }];
       return {
         nextState,
-        events: [{ type: 'PRODUCTION_SET', cityId: city.id, itemId: cmd.id }],
+        events: [
+          { type: 'PRODUCTION_SET', cityId: city.id, itemId: cmd.id },
+          ...(cmd.id === 'world_bank'
+            ? [
+                {
+                  type: 'GLOBAL_ALERT' as const,
+                  civId: active.id,
+                  project: 'world_bank' as const,
+                  turn: state.turn + BUILDINGS_BY_ID.world_bank!.cost - 1,
+                },
+              ]
+            : []),
+        ],
       };
     }
 
@@ -395,12 +515,13 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (!city) return reject(nextState, cmd.type, 'City not found');
       const activeItem = city.productionQueue[0];
       if (!activeItem) return reject(nextState, cmd.type, 'No active production item');
-      if (activeItem.kind === 'wonder') return reject(nextState, cmd.type, 'Cannot rush-buy Wonders');
+      if (activeItem.kind === 'wonder')
+        return reject(nextState, cmd.type, 'Cannot rush-buy Wonders');
 
       const civ = nextState.civs.find((c) => c.id === city.ownerCivId);
       if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
 
-      const itemCost = getProductionItemCost(activeItem.kind, activeItem.id);
+      const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
       if (
         activeItem.kind === 'unit' &&
         UNITS_BY_ID[activeItem.id]!.requiredResources.some(
@@ -408,14 +529,22 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         )
       )
         return reject(state, cmd.type, 'Resource unavailable');
-      const rushGold = calculateRushBuyCost(itemCost, city.productionProgress);
+      const rushGold = calculateRushBuyCost(
+        itemCost,
+        city.productionProgress,
+        activeItem.kind === 'unit' && civ.era === 4
+          ? CIVS_BY_ID[civ.templateId]?.effects.unitRushDiscount
+          : 0,
+      );
       if (civ.gold < rushGold) {
         return reject(nextState, cmd.type, `Need ${rushGold} Gold (have ${civ.gold})`);
       }
 
       civ.gold -= rushGold;
       city.productionProgress = itemCost;
-      const events: SimEvent[] = [{ type: 'PRODUCTION_RUSHED', cityId: city.id, costGold: rushGold }];
+      const events: SimEvent[] = [
+        { type: 'PRODUCTION_RUSHED', cityId: city.id, costGold: rushGold },
+      ];
       const completedEv = completeCityProduction(nextState, city, civ);
       if (completedEv) events.push(completedEv);
       return { nextState, events };
@@ -434,6 +563,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     case 'SET_SCIENCE_RATE': {
       const civ = nextState.civs.find((c) => c.id === cmd.civId);
       if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
+      if (!Number.isFinite(cmd.rate)) return reject(state, cmd.type, 'Invalid science rate');
       const clamped = Math.max(0, Math.min(1, Math.round(cmd.rate * 10) / 10));
       civ.scienceRate = clamped;
       return {

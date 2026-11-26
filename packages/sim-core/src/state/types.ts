@@ -66,6 +66,8 @@ export interface Unit {
   veteranTier: 0 | 1 | 2;
   winsCount: number;
   fortified: boolean;
+  transportId?: UnitId;
+  attacksUsed?: number;
   cargoUnitIds: UnitId[];
 }
 
@@ -78,6 +80,7 @@ export interface City {
   population: number;
   foodProgress: number;
   productionQueue: Array<{ kind: 'unit' | 'building' | 'wonder'; id: string }>;
+  bankTurns?: number;
   productionProgress: number;
   buildings: string[];
   cultureTotal: number;
@@ -102,6 +105,8 @@ export interface Civilization {
   culturalMilestones: number;
   greatPeople?: number;
   resources?: Partial<Record<ResourceId, number>>;
+  greatPersonCulture?: number;
+  arrivalTurn?: number;
   spaceshipModules: string[];
   exploredBitset: number[];
   visibleBitset: number[];
@@ -134,5 +139,6 @@ export interface GameState {
   cities: Record<CityId, City>;
   units: Record<UnitId, Unit>;
   diplomacy: Record<string, Relation>;
+  victoryTurn?: number;
   winner: { civId: CivId; victoryType: 'domination' | 'tech' | 'economic' | 'cultural' } | null;
 }

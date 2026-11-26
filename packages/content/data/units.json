@@ -127,7 +127,9 @@
     "cost": 40,
     "requiredResources": [],
     "domain": "land",
-    "role": "Siege"
+    "role": "Siege",
+    "cityAttackBonus": 0.5,
+    "againstWallsOnly": true
   },
   {
     "id": "caravel",
@@ -140,6 +142,135 @@
     "cost": 45,
     "requiredResources": [],
     "domain": "naval",
-    "role": "Ocean exploration"
+    "role": "Ocean exploration",
+    "cargoCapacity": 3
+  },
+  {
+    "id": "musketman",
+    "name": "Musketman",
+    "era": 3,
+    "unlockTech": "gunpowder",
+    "attack": 4,
+    "defense": 5,
+    "move": 1,
+    "cost": 55,
+    "requiredResources": [
+      "saltpeter"
+    ],
+    "domain": "land",
+    "role": "Line infantry",
+    "ignoresWalls": true
+  },
+  {
+    "id": "cannon",
+    "name": "Cannon",
+    "era": 3,
+    "unlockTech": "metallurgy",
+    "attack": 6,
+    "defense": 2,
+    "move": 1,
+    "cost": 60,
+    "requiredResources": [
+      "iron",
+      "saltpeter"
+    ],
+    "domain": "land",
+    "role": "Siege",
+    "ignoresWalls": true,
+    "cityAttackBonus": 0.5
+  },
+  {
+    "id": "rifleman",
+    "name": "Rifleman",
+    "era": 3,
+    "unlockTech": "rifling",
+    "attack": 6,
+    "defense": 7,
+    "move": 1,
+    "cost": 70,
+    "requiredResources": [],
+    "domain": "land",
+    "role": "Rifle infantry",
+    "ignoresWalls": true
+  },
+  {
+    "id": "cruiser",
+    "name": "Cruiser",
+    "era": 3,
+    "unlockTech": "steam_power",
+    "attack": 7,
+    "defense": 7,
+    "move": 4,
+    "cost": 80,
+    "requiredResources": [
+      "coal"
+    ],
+    "domain": "naval",
+    "role": "Coastal bombardment",
+    "coastalSupport": 0.25
+  },
+  {
+    "id": "infantry",
+    "name": "Infantry",
+    "era": 4,
+    "unlockTech": "mass_production",
+    "attack": 8,
+    "defense": 10,
+    "move": 1,
+    "cost": 90,
+    "requiredResources": [],
+    "domain": "land",
+    "role": "Modern infantry",
+    "ignoresWalls": true
+  },
+  {
+    "id": "tank",
+    "name": "Tank",
+    "era": 4,
+    "unlockTech": "combustion",
+    "attack": 12,
+    "defense": 8,
+    "move": 3,
+    "cost": 110,
+    "requiredResources": [
+      "oil"
+    ],
+    "domain": "land",
+    "role": "Blitz",
+    "attacksPerTurn": 2,
+    "ignoresWalls": true
+  },
+  {
+    "id": "artillery",
+    "name": "Artillery",
+    "era": 4,
+    "unlockTech": "industrialization",
+    "attack": 10,
+    "defense": 3,
+    "move": 2,
+    "cost": 95,
+    "requiredResources": [
+      "oil"
+    ],
+    "domain": "land",
+    "role": "Siege",
+    "ignoresWalls": true,
+    "cityAttackBonus": 0.5
+  },
+  {
+    "id": "aircraft",
+    "name": "Aircraft",
+    "era": 4,
+    "unlockTech": "flight",
+    "attack": 10,
+    "defense": 6,
+    "move": 6,
+    "cost": 100,
+    "requiredResources": [
+      "oil"
+    ],
+    "domain": "air",
+    "role": "Air strike",
+    "ignoresWalls": true
   }
 ]

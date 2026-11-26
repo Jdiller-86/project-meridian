@@ -1,7 +1,9 @@
+@import '@fontsource-variable/cinzel/wght.css';
+@import '@fontsource-variable/source-sans-3/wght.css';
 :root {
   color-scheme: dark;
-  --font-display: 'Cinzel', Georgia, serif;
-  --font-body: 'Source Sans 3', system-ui, -apple-system, sans-serif;
+  --font-display: 'Cinzel Variable', Georgia, serif;
+  --font-body: 'Source Sans 3 Variable', system-ui, -apple-system, sans-serif;
   --bg-walnut: rgba(29, 22, 16, 0.93);
   --bg-walnut-solid: #1d1610;
   --bg-parchment-dark: rgba(45, 34, 24, 0.92);
@@ -276,16 +278,10 @@ input[type='range'] {
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(12, 9, 6, 0.75);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
+#city-modal {
+  margin:auto; padding:0; border:0; background:transparent; max-width:96vw; max-height:94dvh;
 }
-
+#city-modal::backdrop { background:rgba(12,9,6,.75); }
 .modal-card {
   background: var(--bg-walnut-solid);
   border: 1px solid var(--border-brass);
@@ -719,7 +715,7 @@ input[type='range'] {
   width: 100%;
   flex: 1;
 }
-.tech-choice[aria-disabled='false'] {
+.tech-choice {
   cursor: pointer;
 }
 .tech-choice img {
@@ -982,5 +978,51 @@ input[type='range'] {
 }
 
 @media (any-pointer: coarse) {
-  .tech-unlocks button, .index-link { min-height: 24px; }
+  .tech-unlocks button, .index-link { min-height: 44px; min-width:44px; }
 }
+
+.sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;}
+#hud {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;row-gap:6px;}
+.hud-topbar {grid-area:1/1;}
+.hud-side,#diplomacy {grid-area:2/1;align-self:start;justify-self:end;position:relative;inset:auto;}
+#diplomacy {max-height:100%;width:min(345px,100%);}
+#hud-toast,#ai-status:not(:empty),#victory-status:not(:empty) {grid-area:2/1; position:absolute;top:0;bottom:auto;}
+#victory-status:not(:empty) {top:auto;bottom:0;}
+.hud-bottom {grid-area:3/1;}
+#victory-status:empty,#ai-status:empty {display:none;}
+.hud-btn:disabled {opacity:.65;cursor:default;}
+.hud-btn[aria-pressed=true] {background:#604420;color:#fff2da;}
+:focus-visible {outline:3px solid #915318;outline-offset:2px;}
+#app canvas:focus-visible {outline-offset:-4px;}
+.startup-error {color:#fff2de;padding:2rem;}
+.city-focus-row,.city-prod-active {flex-wrap:wrap;}
+@media(max-width:1000px){.wordmark {display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;border:0;padding:0;}}
+@media(max-height:560px){.hud-controls {display:none;}.unit-bar {max-height:36dvh;overflow:auto;}.hud-side{max-height:100%;overflow:auto;}}
+@media(any-pointer:coarse){.era-nav button,.index-link,.codex-tabs button,.codex-index button{min-height:44px;}}
+
+#victory-drawer {
+  grid-area: 2/1; align-self: start; justify-self: end; position: relative; z-index: 9;
+  width: min(380px, 100%); max-height: 100%; overflow: auto; pointer-events: auto;
+  padding: 5px 10px 12px;
+}
+#victory-tracks section + section { border-top: 1px solid #a08451; }
+#victory-tracks h3 { font: 600 1.15rem var(--font-display); margin: 12px 0 8px; }
+#victory-tracks p { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 9px 0; font-size: .83rem; }
+#victory-tracks p span:first-child { font-weight: 700; }
+#victory-tracks p span:nth-child(2) { text-align: right; color: #5c482f; }
+#victory-tracks progress { grid-column: 1/-1; width: 100%; height: 8px; accent-color: #546246; }
+#endgame { width: min(470px, 95vw); height: fit-content; overflow-y: auto; text-align: center; }
+#endgame .folio-body { display: block; padding: 14px; }
+#endgame .victory-seal { width: 76px; height: 76px; }
+#endgame h2 { font: 600 2.8rem var(--font-display); margin: 0; }
+#endgame h3 { margin: 22px 0 0; }
+#empire-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0 18px; border-block: 1px solid #a08451; }
+#empire-stats p { margin: 8px 0; font-size: .8rem; }
+#empire-stats span { display: block; font: 600 1.35rem var(--font-display); }
+#transport-orders:empty { display: none; }
+@media(max-width: 480px) { .era-nav { flex-wrap:wrap; gap:4px; } .era-nav button {padding-inline:8px;} }
+#new-campaign, #launch-ship {
+  color: #fff7df; background: #563123; border: 1px solid #775235;
+  border-radius: 4px; min-height: 44px; padding: 7px 18px;
+}
+#new-campaign:hover, #launch-ship:hover { background: #6c402d; }

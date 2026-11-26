@@ -17,11 +17,18 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     const state = createInitialGameState(2026);
     const settler = state.units['unit_rome_settler_1']!;
     // Starting settler is adjacent to Rome; spacing rule rejects founding within 2 tiles
-    const tooClose = applyCommand(state, { type: 'FOUND_CITY', settlerId: settler.id, name: 'Veii' });
+    const tooClose = applyCommand(state, {
+      type: 'FOUND_CITY',
+      settlerId: settler.id,
+      name: 'Veii',
+    });
     expect(tooClose.events[0]?.type).toBe('COMMAND_REJECTED');
 
     // Move settler 3 tiles away on passable land
-    settler.pos = { x: (state.cities['city_rome_1']!.pos.x + 3) % state.map.width, y: state.cities['city_rome_1']!.pos.y };
+    settler.pos = {
+      x: (state.cities['city_rome_1']!.pos.x + 3) % state.map.width,
+      y: state.cities['city_rome_1']!.pos.y,
+    };
     state.map.tiles[settler.pos.y * state.map.width + settler.pos.x]!.terrain = 'grassland';
     const res = applyCommand(state, { type: 'FOUND_CITY', settlerId: settler.id, name: 'Veii' });
 
@@ -31,7 +38,9 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     expect(veii).toBeDefined();
 
     const rome = res.nextState.civs.find((c) => c.id === 'civ_rome')!;
-    expect(getTileVisibility(rome, veii!.pos.x, veii!.pos.y, res.nextState.map.width)).toBe('VISIBLE');
+    expect(getTileVisibility(rome, veii!.pos.x, veii!.pos.y, res.nextState.map.width)).toBe(
+      'VISIBLE',
+    );
   });
 
   it('immediately spawns unit on RUSH_BUY and rejects locked SET_PRODUCTION', () => {
@@ -62,4 +71,15 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     const restored = JSON.parse(serialized);
     expect(restored).toEqual(state);
   });
+});
+
+it('rejects non-finite science allocations without changing the treasury or rate', () => {
+  const state = createInitialGameState(2026);
+  const result = applyCommand(state, {
+    type: 'SET_SCIENCE_RATE',
+    civId: 'civ_rome',
+    rate: Number.NaN,
+  });
+  expect(result.nextState).toBe(state);
+  expect(result.events[0]?.type).toBe('COMMAND_REJECTED');
 });

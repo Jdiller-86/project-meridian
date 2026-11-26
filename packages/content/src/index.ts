@@ -30,7 +30,7 @@ export const RESOURCE_LIST: ResourceDef[] = z.array(ResourceDefSchema).parse(res
 export const CIV_LIST: CivDef[] = z.array(CivDefSchema).parse(civsJson);
 
 function indexById<T extends { id: string }>(items: readonly T[]): Record<string, T> {
-  const map: Record<string, T> = {};
+  const map: Record<string, T> = Object.create(null);
   for (const item of items) {
     map[item.id] = item;
   }
@@ -43,3 +43,10 @@ export const TECHS_BY_ID: Record<string, TechDef> = indexById(TECH_LIST);
 export const BUILDINGS_BY_ID: Record<string, BuildingDef> = indexById(BUILDING_LIST);
 export const RESOURCES_BY_ID: Record<string, ResourceDef> = indexById(RESOURCE_LIST);
 export const CIVS_BY_ID: Record<string, CivDef> = indexById(CIV_LIST);
+
+export function buildingBonus(
+  buildings: readonly string[],
+  effect: Exclude<keyof BuildingDef['effects'], 'tileBonus'>,
+): number {
+  return buildings.reduce((total, id) => total + (BUILDINGS_BY_ID[id]?.effects[effect] ?? 0), 0);
+}

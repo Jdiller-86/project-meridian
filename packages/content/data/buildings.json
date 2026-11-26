@@ -8,7 +8,13 @@
     "maintenance": 1,
     "effects": {
       "foodRetention": 0.5,
-      "tileBonus": { "terrains": ["grassland", "plains"], "food": 1 }
+      "tileBonus": {
+        "terrains": [
+          "grassland",
+          "plains"
+        ],
+        "food": 1
+      }
     },
     "description": "Retains 50% food after growth and adds +1 Food to worked Grassland and Plains."
   },
@@ -19,7 +25,9 @@
     "unlockTech": "masonry",
     "cost": 45,
     "maintenance": 0,
-    "effects": { "cityDefenseBonus": 0.5 },
+    "effects": {
+      "cityDefenseBonus": 0.5
+    },
     "description": "Grants +50% defense to units garrisoned in the city."
   },
   {
@@ -29,7 +37,10 @@
     "unlockTech": "writing",
     "cost": 55,
     "maintenance": 1,
-    "effects": { "scienceMultiplier": 0.5, "culturePerTurn": 2 },
+    "effects": {
+      "scienceMultiplier": 0.5,
+      "culturePerTurn": 2
+    },
     "description": "Increases city Science output by +50% and adds +2 Culture per turn."
   },
   {
@@ -39,8 +50,10 @@
     "unlockTech": "code_of_laws",
     "cost": 60,
     "maintenance": 1,
-    "effects": { "loyaltyPerTurn": 3, "corruptionReduction": 0.5 },
-    "description": "Stabilizes frontier loyalty (+3/turn) and halves distance waste."
+    "effects": {
+      "loyaltyPerTurn": 3
+    },
+    "description": "Adds 3 loyalty per turn to frontier cities, offsetting pressure from neighboring civilizations."
   },
   {
     "id": "temple",
@@ -49,7 +62,10 @@
     "unlockTech": null,
     "cost": 40,
     "maintenance": 1,
-    "effects": { "happiness": 2, "culturePerTurn": 2 },
+    "effects": {
+      "happiness": 2,
+      "culturePerTurn": 2
+    },
     "description": "Adds +2 Happiness and +2 Culture per turn."
   },
   {
@@ -59,7 +75,233 @@
     "unlockTech": "alphabet",
     "cost": 50,
     "maintenance": 1,
-    "effects": { "tileBonus": { "terrains": ["coast"], "food": 1, "trade": 1 } },
+    "effects": {
+      "tileBonus": {
+        "terrains": [
+          "coast"
+        ],
+        "food": 1,
+        "trade": 1
+      }
+    },
     "description": "Grants +1 Food and +1 Trade on worked Coast tiles."
+  },
+  {
+    "id": "market",
+    "name": "Market",
+    "era": 2,
+    "unlockTech": "currency",
+    "cost": 45,
+    "maintenance": 1,
+    "effects": {
+      "tradeMultiplier": 0.5,
+      "tileBonus": {
+        "terrains": [
+          "plains",
+          "grassland",
+          "coast"
+        ],
+        "trade": 1
+      }
+    },
+    "description": "Adds 1 trade to worked Plains, Grassland and Coast, then increases city trade by 50%."
+  },
+  {
+    "id": "university",
+    "name": "University",
+    "era": 2,
+    "unlockTech": "university",
+    "cost": 80,
+    "maintenance": 2,
+    "effects": {
+      "scienceMultiplier": 1
+    },
+    "description": "Doubles base city science."
+  },
+  {
+    "id": "bank",
+    "name": "Bank",
+    "era": 2,
+    "unlockTech": "banking",
+    "cost": 75,
+    "maintenance": 2,
+    "effects": {
+      "tradeMultiplier": 1
+    },
+    "description": "Doubles base city trade."
+  },
+  {
+    "id": "aqueduct",
+    "name": "Aqueduct",
+    "era": 2,
+    "unlockTech": "construction",
+    "cost": 70,
+    "maintenance": 1,
+    "effects": {
+      "happiness": 2
+    },
+    "description": "Supports two more working citizens."
+  },
+  {
+    "id": "factory",
+    "name": "Factory",
+    "era": 3,
+    "unlockTech": "industrialization",
+    "cost": 90,
+    "maintenance": 2,
+    "effects": {
+      "productionMultiplier": 0.5
+    },
+    "description": "Increases city production by 50%."
+  },
+  {
+    "id": "hospital",
+    "name": "Hospital",
+    "era": 3,
+    "unlockTech": "medicine",
+    "cost": 100,
+    "maintenance": 2,
+    "effects": {
+      "happiness": 4
+    },
+    "description": "Supports four more working citizens."
+  },
+  {
+    "id": "power_plant",
+    "name": "Power Plant",
+    "era": 4,
+    "unlockTech": "electricity",
+    "cost": 130,
+    "maintenance": 2,
+    "effects": {
+      "productionMultiplier": 0.5
+    },
+    "description": "Increases city production by 50%."
+  },
+  {
+    "id": "research_lab",
+    "name": "Research Lab",
+    "era": 4,
+    "unlockTech": "computers",
+    "cost": 140,
+    "maintenance": 3,
+    "effects": {
+      "scienceMultiplier": 1
+    },
+    "description": "Doubles base city science."
+  },
+  {
+    "id": "broadcast_tower",
+    "name": "Broadcast Tower",
+    "era": 4,
+    "unlockTech": "radio",
+    "cost": 90,
+    "maintenance": 2,
+    "effects": {
+      "culturePerTurn": 8
+    },
+    "description": "Produces 8 culture each turn."
+  },
+  {
+    "id": "nuclear_plant",
+    "name": "Nuclear Plant",
+    "era": 4,
+    "unlockTech": "nuclear_power",
+    "cost": 150,
+    "maintenance": 3,
+    "effects": {
+      "productionMultiplier": 1
+    },
+    "description": "Doubles base city production."
+  },
+  {
+    "id": "trading_company",
+    "name": "Adam Smith’s Trading Company",
+    "era": 3,
+    "unlockTech": "economics",
+    "cost": 130,
+    "kind": "wonder",
+    "maintenance": 0,
+    "effects": {
+      "tradeMultiplier": 1
+    },
+    "description": "Adds trade and a cultural milestone."
+  },
+  {
+    "id": "united_nations",
+    "name": "United Nations",
+    "era": 3,
+    "unlockTech": "democracy",
+    "cost": 200,
+    "kind": "wonder",
+    "maintenance": 0,
+    "effects": {},
+    "description": "Secure cultural victory with 20 milestones."
+  },
+  {
+    "id": "world_bank",
+    "name": "World Bank",
+    "era": 3,
+    "unlockTech": "economics",
+    "cost": 5,
+    "kind": "wonder",
+    "maintenance": 0,
+    "effects": {},
+    "description": "Maintain 20,000 gold and complete five turns of construction in your capital."
+  },
+  {
+    "id": "apollo_program",
+    "name": "Apollo Program",
+    "era": 4,
+    "unlockTech": "rocketry",
+    "cost": 125,
+    "kind": "wonder",
+    "maintenance": 0,
+    "effects": {},
+    "description": "Enables construction of spaceship modules across your empire."
+  },
+  {
+    "id": "fuel",
+    "name": "Fuel",
+    "era": 4,
+    "unlockTech": "space_flight",
+    "cost": 60,
+    "kind": "module",
+    "maintenance": 0,
+    "effects": {},
+    "description": "One of four modules required to launch a spaceship."
+  },
+  {
+    "id": "propulsion",
+    "name": "Propulsion",
+    "era": 4,
+    "unlockTech": "space_flight",
+    "cost": 60,
+    "kind": "module",
+    "maintenance": 0,
+    "effects": {},
+    "description": "One of four modules required to launch a spaceship."
+  },
+  {
+    "id": "habitat",
+    "name": "Habitat",
+    "era": 4,
+    "unlockTech": "space_flight",
+    "cost": 60,
+    "kind": "module",
+    "maintenance": 0,
+    "effects": {},
+    "description": "One of four modules required to launch a spaceship."
+  },
+  {
+    "id": "life_support",
+    "name": "Life Support",
+    "era": 4,
+    "unlockTech": "space_flight",
+    "cost": 60,
+    "kind": "module",
+    "maintenance": 0,
+    "effects": {},
+    "description": "One of four modules required to launch a spaceship."
   }
 ]

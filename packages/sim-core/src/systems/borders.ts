@@ -1,8 +1,14 @@
-import { CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import {
+  buildingBonus,
+  CIVS_BY_ID,
+  RESOURCES_BY_ID,
+  TERRAIN_BY_ID,
+  UNITS_BY_ID,
+} from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
-import { pairKey, relation } from './diplomacy.js';
+import { availableResource, pairKey, relation } from './diplomacy.js';
 
 export const ROAD_DIRECTIONS = [
   [1, 0],
@@ -16,11 +22,17 @@ export const ROAD_DIRECTIONS = [
 ] as const;
 export function cultureOutput(state: GameState, city: City): number {
   const civ = state.civs.find((c) => c.id === city.ownerCivId)!;
-  const capital = city.isCapital ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.capitalCulture ?? 0) : 0;
+  const capital = city.isCapital
+    ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.capitalCulture ?? 0)
+    : 0;
+  const effects = CIVS_BY_ID[civ.templateId]?.effects;
+  const temples = city.buildings.filter((b) => b === 'temple' || b === 'cathedral').length;
   return (
     capital +
-    (city.wonders?.length ?? 0) +
-    2 * city.buildings.filter((b) => b === 'temple' || b === 'library').length
+    (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
+    (city.wonders?.length ?? 0) *
+      (1 + (civ.era === 4 ? (effects?.wonderCultureMultiplier ?? 0) : 0)) +
+    buildingBonus(city.buildings, 'culturePerTurn')
   );
 }
 
@@ -35,7 +47,10 @@ function connectResources(state: GameState, cities: City[]): void {
       const t = tiles[i]!;
       if (t.ownerCivId !== civ.id || !t.resource) continue;
       const def = RESOURCES_BY_ID[t.resource]!;
-      if (def.category !== 'bonus' && (!def.revealTech || civ.unlockedTechs.includes(def.revealTech)))
+      if (
+        def.category !== 'bonus' &&
+        (!def.revealTech || civ.unlockedTechs.includes(def.revealTech))
+      )
         targets.add(i);
     }
     if (!targets.size) continue;
@@ -107,7 +122,8 @@ export function rebuildBorders(state: GameState): void {
   }
   for (const rel of Object.values(state.diplomacy)) rel.contested = 0;
   for (const city of cities) {
-    const r = (city.borderLevel = 1 + [20, 100, 300, 800].filter((n) => city.cultureTotal >= n).length);
+    const r = (city.borderLevel =
+      1 + [20, 100, 300, 800].filter((n) => city.cultureTotal >= n).length);
     const bit = 1 << state.civs.findIndex((c) => c.id === city.ownerCivId);
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++) {
@@ -133,6 +149,15 @@ export function rebuildBorders(state: GameState): void {
       }
   }
   connectResources(state, cities);
+  const railOwners = new Set(
+    state.civs
+      .filter(
+        (c) => c.unlockedTechs.includes('railroads') && availableResource(state, c.id, 'coal') > 0,
+      )
+      .map((c) => c.id),
+  );
+  for (const tile of tiles)
+    tile.hasRailroad = tile.hasRoad && railOwners.has(tile.ownerCivId ?? '');
 }
 export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
   const events: SimEvent[] = [];
@@ -160,8 +185,18 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
       ? Math.ceil(((outputs.get(rival) ?? 0) - (outputs.get(civId) ?? 0)) * 0.5) - 4 * garrison
       : 0;
     const before = city.loyalty;
-    city.loyaltyLoss = Math.max(0, Math.min(15, loss));
-    city.loyalty = Math.max(0, Math.min(100, before + (loss > 0 ? -city.loyaltyLoss : 10)));
+    city.loyaltyLoss = Math.max(
+      0,
+      Math.min(15, loss) - buildingBonus(city.buildings, 'loyaltyPerTurn'),
+    );
+    city.loyalty = Math.max(
+      0,
+      Math.min(
+        100,
+        before +
+          (loss > 0 ? -city.loyaltyLoss : 10 + buildingBonus(city.buildings, 'loyaltyPerTurn')),
+      ),
+    );
     if (before !== city.loyalty)
       events.push({
         type: 'LOYALTY_CHANGED',

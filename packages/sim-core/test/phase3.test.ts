@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import { TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/content';
+import {
+  applyCommand,
+  createInitialGameState,
+  computeEffectiveStrength,
+  getTileIndex,
+  pairKey,
+  relation,
+  researchCost,
+  getAvailableBuilds,
+  rebuildBorders,
+  getTileMoveCost,
+  relationshipFactors,
+  MODULES,
+  type GameState,
+  type PlayerCommand,
+} from '../src/index.js';
+
+const setup = () => createInitialGameState(2026, 44, 28, 6);
+const rome = 'civ_rome',
+  capital = 'city_rome_1';
+function issue(s: GameState, cmd: PlayerCommand) {
+  const result = applyCommand(s, cmd);
+  expect(result.events.find((e) => e.type === 'COMMAND_REJECTED')).toBeUndefined();
+  return result;
+}
+function endRound(s: GameState) {
+  do {
+    s = issue(s, { type: 'END_TURN', civId: s.civs[s.activeCivIndex]!.id }).nextState;
+  } while (s.activeCivIndex && !s.winner);
+  return s;
+}
+
+describe('later eras', () => {
+  it('discounts only met rivals with the technology and caps the discount at 30 percent', () => {
+    const s = setup(),
+      c = s.civs[0]!,
+      tech = TECHS_BY_ID.gunpowder!;
+    for (const rival of s.civs.slice(1, 6)) rival.unlockedTechs = [tech.id];
+    for (const [i, rival] of s.civs.slice(1, 6).entries()) {
+      s.diplomacy[pairKey(c.id, rival.id)] = { ...relation(s, c.id, rival.id), met: true };
+      expect(researchCost(c, tech, s)).toBe((320 * (10 - Math.min(3, i + 1))) / 10);
+    }
+  });
+  it('enters Industrial and Modern on research completion and activates the new bonus', () => {
+    let s = setup();
+    for (const id of ['gunpowder', 'combustion']) {
+      const tech = TECHS_BY_ID[id]!,
+        c = s.civs[0]!;
+      c.unlockedTechs.push(...tech.prerequisites);
+      c.techProgress = tech.cost;
+      s = issue(s, { type: 'SELECT_TECH', civId: rome, techId: id }).nextState;
+      const result = issue(s, { type: 'END_TURN', civId: rome });
+      expect(result.events).toContainEqual({ type: 'ERA_ADVANCED', civId: rome, era: tech.era });
+      s = result.nextState;
+      s.activeCivIndex = 0;
+      expect(s.civs[0]!.era).toBe(tech.era);
+    }
+  });
+  it('charges at most two tank attacks per turn and refreshes on the next turn', () => {
+    let s = setup();
+    const u = s.units.unit_rome_warrior_1!;
+    u.typeId = 'tank';
+    u.movesLeft = 3;
+    u.pos = { x: 3, y: 3 };
+    for (const [i, r] of s.civs.slice(1, 4).entries()) {
+      const city = s.cities['city_' + r.templateId + '_1']!;
+      city.pos = { x: 4 + i, y: 3 };
+      s.map.tiles[getTileIndex(4 + i, 3, s.map.width)]!.terrain = 'plains';
+      s.diplomacy[pairKey(rome, r.id)] = { ...relation(s, rome, r.id), status: 'war' };
+    }
+    for (const x of [4, 5])
+      s = issue(s, { type: 'ATTACK_TILE', attackerId: u.id, target: { x, y: 3 } }).nextState;
+    expect(s.units[u.id]!.movesLeft).toBe(0);
+    expect(
+      applyCommand(s, { type: 'ATTACK_TILE', attackerId: u.id, target: { x: 6, y: 3 } }).events[0]
+        ?.type,
+    ).toBe('COMMAND_REJECTED');
+    s = endRound(s);
+    expect(s.units[u.id]!.attacksUsed).toBe(0);
+  });
+  it('applies capped adjacent cruiser support and bypasses walls for gunpowder units', () => {
+    const s = setup(),
+      city = s.cities.city_egypt_1!,
+      u = s.units.unit_rome_warrior_1!,
+      guard = s.units.unit_egypt_warrior_1!;
+    city.pos = { x: 0, y: 10 };
+    city.buildings.push('city_walls');
+    u.typeId = 'musketman';
+    const tile = s.map.tiles[getTileIndex(0, 10, 44)]!;
+    tile.terrain = 'plains';
+    for (const [i, x] of [43, 0, 1].entries()) {
+      s.units['ship' + i] = { ...u, id: 'ship' + i, typeId: 'cruiser', pos: { x, y: 9 } };
+      s.map.tiles[getTileIndex(x, 9, 44)]!.terrain = 'coast';
+      expect(computeEffectiveStrength(s, u, true, tile).strength).toBe(
+        4 * (1 + Math.min(2, i + 1) * 0.25),
+      );
+    }
+    expect(
+      computeEffectiveStrength(s, guard, false, tile, u).modifiers.map((m) => m.label),
+    ).not.toContain('City Walls');
+  });
+  it('boards, carries and lands cargo without mutating earlier snapshots', () => {
+    let s = setup();
+    const u = s.units.unit_rome_warrior_1!,
+      ship = s.units.unit_rome_warrior_2!;
+    u.pos = { x: 0, y: 5 };
+    ship.typeId = 'galley';
+    ship.pos = { x: 43, y: 5 };
+    ship.movesLeft = 3;
+    for (const [x, y, terrain] of [
+      [43, 5, 'coast'],
+      [43, 6, 'coast'],
+      [0, 6, 'plains'],
+    ] as const)
+      s.map.tiles[getTileIndex(x, y, 44)]!.terrain = terrain;
+    s = issue(s, { type: 'EMBARK', unitId: u.id, shipId: ship.id }).nextState;
+    expect(ship.cargoUnitIds).toEqual([]);
+    s = issue(s, { type: 'MOVE_UNIT', unitId: ship.id, path: [{ x: 43, y: 6 }] }).nextState;
+    expect(s.units[u.id]!.pos).toEqual({ x: 43, y: 6 });
+    s = issue(s, { type: 'DISEMBARK', unitId: u.id, target: { x: 0, y: 6 } }).nextState;
+    expect(s.units[u.id]!.transportId).toBeUndefined();
+    expect(s.units[ship.id]!.cargoUnitIds).toEqual([]);
+  });
+  it('upgrades connected roads with coal and railroads', () => {
+    const s = setup(),
+      c = s.civs[0]!,
+      pos = s.cities[capital]!.pos,
+      t = s.map.tiles[getTileIndex(pos.x, pos.y, 44)]!;
+    t.resource = 'coal';
+    c.unlockedTechs.push('steam_power');
+    rebuildBorders(s);
+    expect(t.hasRoad).toBe(true);
+    expect(t.hasRailroad).toBe(false);
+    c.unlockedTechs.push('railroads');
+    rebuildBorders(s);
+    expect(t.hasRailroad).toBe(true);
+    expect(getTileMoveCost(t, UNITS_BY_ID.warrior!, [])).toBeCloseTo(1 / 3);
+  });
+});
+
+describe('campaign victories through commands', () => {
+  it('wins by controlling every rival capital or three quarters of all cities', () => {
+    for (const capitals of [false, true]) {
+      const s = setup();
+      const cities = Object.values(s.cities);
+      if (capitals) {
+        for (const city of cities) city.ownerCivId = rome;
+        for (let i = 0; i < 5; i++)
+          s.cities['other' + i] = {
+            ...cities[1]!,
+            id: 'other' + i,
+            ownerCivId: 'civ_egypt',
+            isCapital: false,
+          };
+      } else for (const city of cities.slice(0, 5)) city.ownerCivId = rome;
+      expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'domination' });
+    }
+  });
+  it('builds Apollo and four unique modules, alerts rivals on launch and wins after five turns', () => {
+    let s = setup();
+    s.civs[0]!.unlockedTechs = TECH_LIST.map((t) => t.id);
+    expect(
+      getAvailableBuilds(s, s.cities[capital]!).buildings.some((b) => b.kind === 'module'),
+    ).toBe(false);
+    for (const id of ['apollo_program', ...MODULES]) {
+      s = issue(s, { type: 'SET_PRODUCTION', cityId: capital, kind: 'wonder', id }).nextState;
+      s.cities[capital]!.productionProgress = 200;
+      s = endRound(s);
+    }
+    expect(
+      getAvailableBuilds(s, s.cities[capital]!).buildings.some((b) => b.kind === 'module'),
+    ).toBe(false);
+    const launch = issue(s, { type: 'LAUNCH_SPACESHIP', civId: rome });
+    expect(launch.events[0]).toMatchObject({ type: 'GLOBAL_ALERT', turn: s.turn + 5 });
+    s = launch.nextState;
+    for (let i = 0; i < 5; i++) {
+      s = endRound(s);
+      expect(s.winner).toBeNull();
+    }
+    expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'tech' });
+  });
+  it('requires the treasury and five capital construction turns for World Bank', () => {
+    let s = setup();
+    const order = {
+      type: 'SET_PRODUCTION',
+      cityId: capital,
+      kind: 'wonder',
+      id: 'world_bank',
+    } as const;
+    s.civs[0]!.unlockedTechs.push('economics');
+    expect(applyCommand(s, order).events[0]?.type).toBe('COMMAND_REJECTED');
+    s.civs[0]!.gold = 20000;
+    const start = issue(s, order);
+    expect(start.events.some((e) => e.type === 'GLOBAL_ALERT')).toBe(true);
+    s = start.nextState;
+    for (let i = 0; i < 4; i++) {
+      s = endRound(s);
+      expect(s.winner).toBeNull();
+    }
+    expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'economic' });
+  });
+  it('awards a wonder milestone and requires both the United Nations and 20 milestones', () => {
+    let s = setup();
+    s.civs[0]!.unlockedTechs.push('democracy');
+    s.civs[0]!.culturalMilestones = 18;
+    s = issue(s, {
+      type: 'SET_PRODUCTION',
+      cityId: capital,
+      kind: 'wonder',
+      id: 'united_nations',
+    }).nextState;
+    s.cities[capital]!.productionProgress = 200;
+    s = endRound(s);
+    expect(s.civs[0]!.culturalMilestones).toBe(19);
+    expect(s.winner).toBeNull();
+    expect(relationshipFactors(s, 'civ_egypt', rome)['Victory Threat']).toBe(-3);
+    s.civs[0]!.greatPersonCulture = 240;
+    expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'cultural' });
+  });
+});

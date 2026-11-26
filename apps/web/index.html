@@ -4,30 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Project Meridian</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="icon" href="/assets/ui/icons/frames/victory.png" />
   </head>
   <body>
-    <div id="app"></div>
-    <div id="hud">
+    <main id="app" aria-label="Game map">
+    <p id="map-keys" class="sr-only">Focus the map and use the arrow keys to choose a tile. Enter selects it. With a unit selected, M chooses a destination and Enter issues the order.</p>
+    <span id="map-position" role="status" class="sr-only"></span>
+    </main>
+    <div id="hud" inert>
       <!-- Top Strategy Bar -->
       <header class="hud-topbar">
         <div class="topbar-group">
-          <strong class="wordmark">Meridian</strong>
+          <h1 class="wordmark">Meridian</h1>
           <span class="hud-badge">Turn <strong id="hud-turn">1</strong></span>
           <span class="topbar-stat" title="Gold"><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="Gold" /> <strong id="hud-gold">25</strong></span>
           <label class="topbar-slider">
             <img class="medal" src="/assets/ui/icons/frames/science.png" alt="Science allocation" /> <strong id="hud-sci-pct">70%</strong>
-            <input id="hud-sci-slider" type="range" min="0" max="100" step="10" value="70" />
+            <input aria-label="Science allocation" id="hud-sci-slider" type="range" min="0" max="100" step="10" value="70" />
           </label>
           <button id="btn-tech" class="hud-btn">Tech: Pottery (0/25)</button>
         </div>
         <div class="topbar-group">
           <button id="btn-codex" class="hud-btn" title="Meridian Codex (F1 or ?)"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
+          <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
           <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
           <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
           <button id="btn-save" class="hud-btn">Save</button>
@@ -40,6 +39,11 @@
       <aside id="diplomacy" class="hud-card hidden" aria-labelledby="dip-title">
         <div class="modal-header"><h2 id="dip-title"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</h2><button id="dip-close" class="hud-btn">Close</button></div>
         <div id="dip-content"></div>
+      </aside>
+      <aside id="victory-drawer" class="hud-card" aria-labelledby="victory-heading" hidden>
+        <header class="modal-header"><h2 id="victory-heading">Victory progress</h2><button class="hud-btn" id="victory-close">Close</button></header>
+        <div id="victory-tracks"></div>
+        <button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button>
       </aside>
       <span id="victory-status" role="status"></span>
       <span id="ai-status" role="status"></span>
@@ -78,13 +82,13 @@
       </aside>
 
       <!-- Event Toast -->
-      <div id="hud-toast" class="hud-toast hidden"></div>
+      <div id="hud-toast" role="status" class="hud-toast hidden"></div>
 
       <!-- Bottom Unit / Stack Bar -->
       <footer class="hud-bottom">
         <div class="hud-card unit-bar hidden" id="unit-bar">
           <div class="unit-top">
-            <img id="unit-thumb" class="unit-thumb" src="" alt="" />
+            <img id="unit-thumb" class="unit-thumb" src="/assets/units/warrior/frames/idle_ne.png" alt="" />
             <div class="unit-meta">
               <div class="unit-header">
                 <strong id="unit-name">Warrior</strong>
@@ -97,6 +101,7 @@
             <label class="stack-toggle">
               <input type="checkbox" id="chk-move-stack" /> <img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Move stack
             </label>
+            <span id="transport-orders"></span>
             <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
             <button id="btn-open-city" class="hud-btn hidden">Open City</button>
             <button id="btn-form-army" class="hud-btn hud-btn-gold hidden"><img class="medal" src="/assets/ui/actions/frames/form_army.png" alt="" />Form Army (3x)</button>
@@ -115,6 +120,12 @@
       </footer>
     </div>
 
+    <dialog id="endgame" class="folio" aria-labelledby="endgame-title">
+      <div class="folio-body"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt="" />
+        <h2 id="endgame-title">Victory</h2><p id="endgame-summary"></p>
+        <h3>Your empire</h3><div id="empire-stats"></div><button id="new-campaign" class="hud-btn hud-btn-primary">New Campaign</button>
+      </div>
+    </dialog>
     <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
       <div class="folio-body">
         <header class="modal-header"><h2 id="tree-title">Technology Tree</h2><button class="hud-btn" data-close>Close</button></header>
@@ -137,7 +148,7 @@
     </dialog>
 
     <!-- City Modal -->
-    <div id="city-modal" class="modal-backdrop hidden">
+    <dialog id="city-modal" aria-labelledby="city-modal-title">
       <div class="modal-card">
         <div class="modal-header">
           <h2 id="city-modal-title">Rome (Pop 1)</h2>
@@ -157,7 +168,7 @@
         </div>
         <div id="city-build-list" class="modal-list"></div>
       </div>
-    </div>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
