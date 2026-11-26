@@ -10,8 +10,12 @@ import {
   type TerrainType,
 } from '@meridian/sim-core';
 
-const W = TILE_W + 18,
-  H = TILE_H + 9;
+// Retain atlas detail at the map's 2x zoom limit.
+const resolution = 2;
+const W = (TILE_W + 18) * resolution,
+  H = (TILE_H + 9) * resolution;
+const outerEdge = W / (2 * TILE_W * resolution);
+const fold = (n: number) => (n > 0.5 ? 1 - n : n < -0.5 ? -1 - n : n);
 const washes = {
   coast_water: [0xb5dfda, 0x92bcca, 0xffffff],
   grassland: [0xc3dbcb, 0xc4e0d7, 0xffffff],
@@ -111,10 +115,12 @@ export class TerrainSurface {
     const freq = (2 * Math.PI * Math.round(map.width * 0.64)) / map.width;
     for (let py = 0; py < H; py++) {
       for (let px = 0; px < W; px++) {
-        const u = (px + 0.5 - W / 2) / TILE_W + (py + 0.5 - H / 2) / TILE_H;
-        const v = (py + 0.5 - H / 2) / TILE_H - (px + 0.5 - W / 2) / TILE_W;
+        const u =
+          (px + 0.5 - W / 2) / (TILE_W * resolution) + (py + 0.5 - H / 2) / (TILE_H * resolution);
+        const v =
+          (py + 0.5 - H / 2) / (TILE_H * resolution) - (px + 0.5 - W / 2) / (TILE_W * resolution);
         const edge = Math.max(Math.abs(u), Math.abs(v));
-        if (edge >= W / TILE_W / 2) continue;
+        if (edge >= outerEdge) continue;
         const east = freq * (x + u),
           south = y + v;
         const ripple = Math.sin(east * 2 + south * 5) + 0.5 * Math.sin(east * 3 - south * 9);
@@ -122,8 +128,12 @@ export class TerrainSurface {
           sv = v + 0.075 * Math.sin(east - south * 6);
         const ix = Math.floor(su),
           iy = Math.floor(sv);
-        const fx = smooth((su - ix - 0.22) / 0.56),
-          fy = smooth((sv - iy - 0.22) / 0.56);
+        // Interlock narrow patches of brushwork across the biome boundary.
+        // The slower gradient below independently sets beach and surf width.
+        const fx = smooth((su - ix - 0.38) / 0.24),
+          fy = smooth((sv - iy - 0.38) / 0.24);
+        const wx = smooth((su - ix - 0.22) / 0.56),
+          wy = smooth((sv - iy - 0.22) / 0.56);
         let r = 0,
           g = 0,
           b = 0,
@@ -131,13 +141,13 @@ export class TerrainSurface {
         for (let j = 0; j < 2; j++) {
           for (let i = 0; i < 2; i++) {
             const weight = (i ? fx : 1 - fx) * (j ? fy : 1 - fy);
-            if (!weight) continue;
             const dx = ix + i,
               dy = iy + j;
             const paint = paints[(dy + 1) * 3 + dx + 1]!;
+            if (paint.wet) water += (i ? wx : 1 - wx) * (j ? wy : 1 - wy);
+            if (!weight) continue;
             // Reflect the source brushwork back into its painted interior
             // when its contribution extends beyond its own diamond.
-            const fold = (n: number) => (n > 0.5 ? 1 - n : n < -0.5 ? -1 - n : n);
             const a = fold(u - dx) * 0.92,
               c = fold(v - dy) * 0.92;
             const tx = Math.floor(W * (0.5 + (a - c) / 2)),
@@ -146,7 +156,6 @@ export class TerrainSurface {
             r += weight * paint.data[k]!;
             g += weight * paint.data[k + 1]!;
             b += weight * paint.data[k + 2]!;
-            if (paint.wet) water += weight;
           }
         }
         if (water > 0 && water < 1) {
@@ -167,7 +176,7 @@ export class TerrainSurface {
         pixels.data[k] = r;
         pixels.data[k + 1] = g;
         pixels.data[k + 2] = b;
-        pixels.data[k + 3] = 255 * (1 - smooth((edge - 0.485) / (W / TILE_W / 2 - 0.485)));
+        pixels.data[k + 3] = 255 * (1 - smooth((edge - 0.485) / (outerEdge - 0.485)));
       }
     }
     ctx.putImageData(pixels, 0, 0);

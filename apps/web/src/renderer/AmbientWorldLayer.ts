@@ -56,12 +56,14 @@ export class AmbientWorldLayer extends Container {
     super();
     this.cloudLayer.zIndex = -907000;
     this.eventMode = 'none';
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 20; i++) {
       const sprite = new Sprite(cloudSheet.textures['cloud_shadow_' + (i % 3) + '.png']!);
       sprite.anchor.set(0.5);
-      sprite.scale.set(between(1.8, 3.2));
-      sprite.tint = 0x0a101a;
-      sprite.alpha = 0.24;
+      // Keep the scalloped outline visible within a few tiles. Smaller
+      // detached shadows leave sunlit gaps between the larger cloud banks.
+      const scale = i % 5 === 0 ? between(0.64, 0.9) : between(1.12, 1.52);
+      sprite.scale.set(i % 2 ? -scale : scale, scale * 0.76);
+      sprite.alpha = i % 5 === 0 ? 0.37 : 0.52;
       sprite.blendMode = 'multiply';
       this.clouds.push(this.cloudLayer.addChild(sprite));
     }
@@ -77,16 +79,22 @@ export class AmbientWorldLayer extends Container {
     if (overBudget) this.throttleUntil = this.age + 1;
     const slow = this.age < this.throttleUntil;
     for (const [i, c] of this.clouds.entries()) {
-      if (!this.cloudPositionsReady)
+      const row = Math.floor(i / 5);
+      // Wrap each bank beyond the screen edge. Shared periods keep neighboring
+      // silhouettes spaced apart as the wind carries them across the map.
+      const width = v.width + 780,
+        height = v.height + 300;
+      const left = v.left - 390,
+        top = v.top - 150;
+      if (!this.cloudPositionsReady) {
         c.position.set(
-          v.left + v.width * ((i + 0.5) / 6),
-          v.top + v.height * mod(i * 0.618 + 0.25, 1),
+          left + width * mod(((i % 5) + 0.5 + row * 0.43) / 5, 1),
+          top + (height * (row + 0.61 + 0.27 * Math.sin(i * 2.4))) / 4,
         );
-      const x0 = v.left - c.width / 2,
-        y0 = v.top - c.height / 2;
+      }
       c.position.set(
-        x0 + mod(c.x + dt * (6 + i) - x0, v.width + c.width),
-        y0 + mod(c.y + dt * (2 + i * 0.35) - y0, v.height + c.height),
+        left + mod(c.x + dt * (18 + row * 2) - left, width),
+        top + mod(c.y + dt * 4 - top, height),
       );
     }
     this.cloudPositionsReady = true;

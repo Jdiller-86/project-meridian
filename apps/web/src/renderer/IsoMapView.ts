@@ -148,7 +148,7 @@ function ridgeWash() {
       pixels.data[i] = lit ? 202 : 68;
       pixels.data[i + 1] = lit ? 184 : 62;
       pixels.data[i + 2] = lit ? 126 : 42;
-      pixels.data[i + 3] = 155 * envelope * envelope * Math.abs(flank);
+      pixels.data[i + 3] = (lit ? 35 : 98) * envelope * envelope * Math.abs(flank);
     }
   }
   ctx.putImageData(pixels, 0, 0);
