@@ -1,0 +1,663 @@
+{
+  "frames": {
+    "grassland_0.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "grassland_1.png": {
+      "frame": {
+        "x": 264,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "grassland_2.png": {
+      "frame": {
+        "x": 528,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "plains_0.png": {
+      "frame": {
+        "x": 792,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "plains_1.png": {
+      "frame": {
+        "x": 1056,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "plains_2.png": {
+      "frame": {
+        "x": 1320,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "desert_0.png": {
+      "frame": {
+        "x": 1584,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "desert_1.png": {
+      "frame": {
+        "x": 1848,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "desert_2.png": {
+      "frame": {
+        "x": 2112,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "tundra_0.png": {
+      "frame": {
+        "x": 0,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "tundra_1.png": {
+      "frame": {
+        "x": 264,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "tundra_2.png": {
+      "frame": {
+        "x": 528,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "coast_0.png": {
+      "frame": {
+        "x": 792,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "coast_1.png": {
+      "frame": {
+        "x": 1056,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "coast_2.png": {
+      "frame": {
+        "x": 1320,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "ocean_0.png": {
+      "frame": {
+        "x": 1584,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "ocean_1.png": {
+      "frame": {
+        "x": 1848,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "ocean_2.png": {
+      "frame": {
+        "x": 2112,
+        "y": 196,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "forest_0.png": {
+      "frame": {
+        "x": 0,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "forest_1.png": {
+      "frame": {
+        "x": 264,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "forest_2.png": {
+      "frame": {
+        "x": 528,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "hills_0.png": {
+      "frame": {
+        "x": 792,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "hills_1.png": {
+      "frame": {
+        "x": 1056,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "hills_2.png": {
+      "frame": {
+        "x": 1320,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "mountain_0.png": {
+      "frame": {
+        "x": 1584,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "mountain_1.png": {
+      "frame": {
+        "x": 1848,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    },
+    "mountain_2.png": {
+      "frame": {
+        "x": 2112,
+        "y": 392,
+        "w": 264,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 196
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      }
+    }
+  },
+  "meta": {
+    "app": "sprite-sheet-skill",
+    "version": "2.0",
+    "image": "atlas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2376,
+      "h": 588
+    },
+    "scale": "1"
+  }
+}

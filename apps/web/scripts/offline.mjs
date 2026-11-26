@@ -10,8 +10,9 @@ const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
   .map((entry) => relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/'))
   // The renderer uses packed sheets. Only Codex portraits also need individual unit frames.
   .filter((path) => !path.endsWith('.gif') && path !== 'sw.js')
-  .filter((path) => !/^assets\/(terrain_connected|cities|ambient)\/[^/]+\/frames\//.test(path))
+  .filter((path) => !/^assets\/(terrain_connected|terrain_suite|cities|ambient)\/[^/]+\/frames\//.test(path))
   .filter((path) => !/^assets\/units\/[^/]+\/frames\//.test(path) || path.endsWith('/idle_ne.png'))
+  .filter((path) => !/^assets\/terrain_connected\/(ground|features)\//.test(path))
   .sort();
 const hash = createHash('sha256');
 for (const file of files) hash.update(file).update(await readFile(join(dist, file)));

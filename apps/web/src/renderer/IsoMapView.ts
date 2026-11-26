@@ -2,7 +2,6 @@ import { fogFrame, roadMask, RoadArt } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { sheetFor, unitTint } from '../ui/unitArt.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
-import { TerrainSurface } from './TerrainSurface.js';
 import { CameraMotion } from './CameraMotion.js';
 import {
   Application,
@@ -51,11 +50,33 @@ function setUnitFrame(sprite: Sprite, texture: Texture, height: number) {
 }
 
 const tileEdges = [
-  [0, -1, 0, 0, TILE_W / 2, TILE_H / 2],
-  [1, 0, TILE_W / 2, TILE_H / 2, 0, TILE_H],
-  [0, 1, 0, TILE_H, -TILE_W / 2, TILE_H / 2],
-  [-1, 0, -TILE_W / 2, TILE_H / 2, 0, 0],
+  [0, -1, 'ne', 0, 0, TILE_W / 2, TILE_H / 2],
+  [1, 0, 'se', TILE_W / 2, TILE_H / 2, 0, TILE_H],
+  [0, 1, 'sw', 0, TILE_H, -TILE_W / 2, TILE_H / 2],
+  [-1, 0, 'nw', -TILE_W / 2, TILE_H / 2, 0, 0],
 ] as const;
+
+const priority = {
+  ocean: 0,
+  coast: 1,
+  desert: 2,
+  plains: 3,
+  tundra: 4,
+  grassland: 5,
+  forest: 5,
+  hills: 5,
+  mountain: 5,
+};
+function baseBiome(terrain: TerrainType) {
+  return terrain === 'forest' || terrain === 'hills' || terrain === 'mountain'
+    ? 'grassland'
+    : terrain;
+}
+
+function paintedTerrain(terrain: TerrainType, city: boolean): TerrainType {
+  if (!city) return terrain;
+  return terrain === 'plains' || terrain === 'desert' ? 'plains' : 'grassland';
+}
 
 type ScreenPoint = { x: number; y: number };
 
@@ -129,32 +150,6 @@ function parchmentPuff() {
   return Texture.from(canvas);
 }
 
-// A low ridge lights one flank and shades the other. Its transparent ends
-// overlap the painted summits, letting the ground brushwork show through.
-function ridgeWash() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 160;
-  canvas.height = 80;
-  const ctx = canvas.getContext('2d')!;
-  const pixels = ctx.createImageData(canvas.width, canvas.height);
-  for (let y = 0; y < canvas.height; y++) {
-    for (let x = 0; x < canvas.width; x++) {
-      const along = (x + 0.5) / 80 - 1;
-      const across = (y + 0.5) / 40 - 1 + 0.13 * Math.sin(along * 5);
-      const envelope = Math.max(0, 1 - along * along - across * across);
-      const flank = Math.tanh(across * 4);
-      const i = (y * canvas.width + x) * 4;
-      const lit = flank < 0;
-      pixels.data[i] = lit ? 202 : 68;
-      pixels.data[i + 1] = lit ? 184 : 62;
-      pixels.data[i + 2] = lit ? 126 : 42;
-      pixels.data[i + 3] = (lit ? 35 : 98) * envelope * envelope * Math.abs(flank);
-    }
-  }
-  ctx.putImageData(pixels, 0, 0);
-  return Texture.from(canvas);
-}
-
 function computeFacing(from: GridCoord, to: GridCoord, mapWidth: number): FacingDir {
   let dx = to.x - from.x;
   if (Math.abs(dx) > mapWidth / 2) {
@@ -177,8 +172,6 @@ export class IsoMapView {
   private readonly pathMarkers = new Container();
   private readonly cloudMask = new Graphics();
   private readonly fogPuffs = new Container<Sprite>();
-  private readonly ridges = new Container<Sprite>();
-  private readonly ridgeTexture = ridgeWash();
   private readonly puffTexture = parchmentPuff();
   private readonly rangeGraphic: Graphics;
   private readonly pathGraphic: Graphics;
@@ -188,11 +181,10 @@ export class IsoMapView {
   private readonly yieldGraphic: Graphics;
   private readonly fxContainer: Container;
 
-  private readonly surface: TerrainSurface;
   private readonly gridOverlay = new Graphics();
   private effects = true;
   private readonly attacks = new Map<string, { dir: FacingDir; until: number }>();
-  private readonly featureSprites = new Map<string, Sprite>();
+  private readonly edgeSprites = new Map<string, Sprite>();
   private readonly citySheet: Spritesheet;
   private readonly unitSheets: Record<string, Spritesheet>;
 
@@ -245,8 +237,8 @@ export class IsoMapView {
   private constructor(
     app: Application,
     state: GameState,
-    groundSheet: Spritesheet,
-    private readonly featureSheet: Spritesheet,
+    private readonly terrainSheet: Spritesheet,
+    private readonly transitionSheet: Spritesheet,
     private readonly fogSheet: Spritesheet,
     private readonly tactical: Spritesheet,
     private readonly roadArt: RoadArt,
@@ -271,12 +263,9 @@ export class IsoMapView {
     this.borderGraphic = new Graphics();
     this.borderGraphic.zIndex = -930000;
     this.world.addChild(this.borderGraphic);
-    this.surface = new TerrainSurface(groundSheet);
     this.gridOverlay.zIndex = -920000;
     this.gridOverlay.visible = false;
     this.atmosphere.zIndex = 15000;
-    this.ridges.zIndex = -980000;
-    this.world.addChild(this.ridges);
     this.world.addChild(this.cloudMask, this.atmosphere.cloudLayer, this.fogPuffs);
     this.atmosphere.cloudLayer.mask = this.cloudMask;
     this.fogPuffs.zIndex = 14000;
@@ -378,8 +367,8 @@ export class IsoMapView {
       });
     const unitIds = [...new Set(UNIT_LIST.map((u) => sheetFor(u.id)))];
     const [
-      ground,
-      features,
+      terrain,
+      transitions,
       fog,
       tactical,
       roads,
@@ -391,8 +380,8 @@ export class IsoMapView {
       icons,
       units,
     ] = await Promise.all([
-      atlas('terrain_connected/ground'),
-      atlas('terrain_connected/features'),
+      atlas('terrain_suite/tiles'),
+      atlas('terrain_suite/transitions'),
       atlas('terrain_connected/fog_cartography'),
       atlas('ui/tactical'),
       atlas('terrain_connected/roads'),
@@ -414,8 +403,8 @@ export class IsoMapView {
     return new IsoMapView(
       app,
       state,
-      ground,
-      features,
+      terrain,
+      transitions,
       fog,
       tactical,
       new RoadArt(roads),
@@ -1178,7 +1167,7 @@ export class IsoMapView {
     }
 
     this.visibleUnits.length = 0;
-    const activeFeatures = new Set<string>();
+    const activeEdges = new Set<string>();
     this.atmosphere.land.length =
       this.atmosphere.coast.length =
       this.atmosphere.chimneys.length =
@@ -1186,7 +1175,6 @@ export class IsoMapView {
     this.atmosphere.water.length = 0;
     this.cloudMask.clear();
     let puffCount = 0;
-    let ridgeCount = 0;
     this.gridOverlay.clear();
     this.rangeGraphic.clear();
     this.borderGraphic.clear();
@@ -1230,7 +1218,7 @@ export class IsoMapView {
             sy + TILE_H / 2,
           ])
           .fill(0xffffff);
-        for (const [dx, dy, x1, y1, x2, y2] of tileEdges) {
+        for (const [dx, dy, , x1, y1, x2, y2] of tileEdges) {
           const ny = gy + dy;
           if (
             ny < 0 ||
@@ -1254,76 +1242,60 @@ export class IsoMapView {
           }
         }
 
-        const water = tile.terrain === 'coast' || tile.terrain === 'ocean';
-        if (tile.terrain === 'mountain' || tile.terrain === 'hills') {
-          // Visit each shared edge once, including where the map wraps.
-          for (const [dx, dy] of [
-            [1, 0],
-            [0, 1],
-          ] as const) {
-            if (gy + dy >= this.state.map.height) continue;
-            const nx = wrapX(wrappedX + dx, this.state.map.width);
-            const neighbor = this.state.map.tiles[getTileIndex(nx, gy + dy, this.state.map.width)]!;
-            if (
-              (neighbor.terrain !== 'hills' && neighbor.terrain !== 'mountain') ||
-              getTileVisibility(humanCiv, nx, gy + dy, this.state.map.width) === 'UNEXPLORED'
-            )
-              continue;
-            const next = gridToIso(gx + dx, gy + dy);
-            const ridge =
-              this.ridges.children[ridgeCount++] ??
-              this.ridges.addChild(new Sprite(this.ridgeTexture));
-            ridge.anchor.set(0.5);
-            ridge.position.set((sx + next.sx) / 2, (sy + next.sy) / 2 + TILE_H * 0.54);
-            ridge.rotation = Math.atan2((next.sy - sy) * (dx ? 1 : -1), Math.abs(next.sx - sx));
-            ridge.setSize(TILE_W * 1.25, TILE_H * 1.12);
-            ridge.visible = true;
-          }
-        }
-        const texture = this.surface.texture(this.state.map, humanCiv, wrappedX, gy);
+        const coordKey = `${wrappedX},${gy}`;
+        const city = citiesByCoord.get(coordKey);
+        const terrain = paintedTerrain(tile.terrain, Boolean(city));
+        const water = terrain === 'coast' || terrain === 'ocean';
+        const tall = terrain !== baseBiome(terrain);
+        const variant = ((Math.imul(wrappedX, 73856093) ^ Math.imul(gy, 19349663)) >>> 0) % 3;
+        const texture = this.terrainSheet.textures[`${terrain}_${variant}.png`]!;
         let tileSprite = this.tileSprites.get(key);
         if (!tileSprite) {
           tileSprite = new Sprite(texture);
-          tileSprite.anchor.set(0.5);
+          tileSprite.anchor.set(0.5, 1);
           this.tileSprites.set(key, tileSprite);
           this.world.addChild(tileSprite);
         }
         tileSprite.texture = texture;
-        tileSprite.width = TILE_W + 18;
-        tileSprite.height = TILE_H + 9;
-        tileSprite.position.set(sx, sy + TILE_H / 2);
-        tileSprite.zIndex = -1000000;
+        tileSprite.setSize(TILE_W + 6, Math.round(((TILE_W + 6) * 196) / 264));
+        tileSprite.position.set(sx, sy + TILE_H + 1);
+        tileSprite.zIndex = tall ? (gx + gy) * 10 : -1000000;
         tileSprite.tint = vis === 'EXPLORED' ? 0xc7b99e : 0xffffff;
-        const coordKey = `${wrappedX},${gy}`;
-        const city = citiesByCoord.get(coordKey);
+
+        if (!tall) {
+          for (const [dx, dy, edge] of tileEdges) {
+            const ny = gy + dy;
+            if (ny < 0 || ny >= this.state.map.height) continue;
+            const nx = wrapX(wrappedX + dx, this.state.map.width);
+            if (getTileVisibility(humanCiv, nx, ny, this.state.map.width) === 'UNEXPLORED')
+              continue;
+            const neighbor = paintedTerrain(
+              this.state.map.tiles[getTileIndex(nx, ny, this.state.map.width)]!.terrain,
+              citiesByCoord.has(nx + ',' + ny),
+            );
+            const shore = water && neighbor !== 'coast' && neighbor !== 'ocean';
+            if (!shore && priority[neighbor] <= priority[terrain]) continue;
+            const frame = shore ? `shore_${edge}.png` : `trans_${baseBiome(neighbor)}_${edge}.png`;
+            const tex = this.transitionSheet.textures[frame]!;
+            const edgeKey = key + '/' + edge;
+            activeEdges.add(edgeKey);
+            let stamp = this.edgeSprites.get(edgeKey);
+            if (!stamp) {
+              stamp = new Sprite(tex);
+              stamp.anchor.set(0.5);
+              this.edgeSprites.set(edgeKey, stamp);
+              this.world.addChild(stamp);
+            }
+            stamp.texture = tex;
+            stamp.setSize(TILE_W + 6, TILE_H + 3);
+            stamp.position.set(sx, sy + TILE_H / 2);
+            stamp.zIndex = shore ? -960000 : -970000;
+            stamp.tint = tileSprite.tint;
+          }
+        }
         const unitsHere = (unitsByCoord.get(coordKey) ?? []).filter(
           (u) => u.ownerCivId === humanCiv.id || vis === 'VISIBLE',
         );
-        const forestLandmark =
-          tile.terrain === 'forest' && (tile.hasBarbarianCamp || tile.hasRuins);
-        if (!city && !forestLandmark && ['forest', 'mountain', 'hills'].includes(tile.terrain)) {
-          activeFeatures.add(key);
-          let hash = Math.imul(wrappedX + 1, 0x9e3779b1) ^ Math.imul(gy + 1, 0x85ebca77);
-          hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
-          hash ^= hash >>> 15;
-          const tex = this.featureSheet.textures[tile.terrain + '_' + ((hash >>> 0) % 3) + '.png']!;
-          let feature = this.featureSprites.get(key);
-          if (!feature) {
-            feature = new Sprite(tex);
-            feature.anchor.set(0.5, 0.86);
-            this.featureSprites.set(key, feature);
-            this.world.addChild(feature);
-          }
-          feature.texture = tex;
-          const hill = tile.terrain === 'hills',
-            forest = tile.terrain === 'forest';
-          const scale = hill ? 0.36 : forest ? 0.4 : 0.46;
-          feature.scale.set(hash < 0 ? -scale : scale, scale);
-          feature.alpha = forest && unitsHere.length ? 0.76 : 1;
-          feature.position.set(sx, sy + TILE_H * (hill ? 0.72 : forest ? 0.76 : 0.8));
-          feature.zIndex = (gx + gy) * 10;
-          feature.tint = vis === 'EXPLORED' ? 0xc7b99e : 0xffffff;
-        }
         if (this.gridOverlay.visible) {
           this.gridOverlay
             .moveTo(sx - TILE_W / 2, sy + TILE_H / 2)
@@ -1349,7 +1321,7 @@ export class IsoMapView {
             .closePath()
             .fill({ color: borderColor, alpha: 0.12 });
 
-          for (const [dx, dy, x1, y1, x2, y2] of tileEdges) {
+          for (const [dx, dy, , x1, y1, x2, y2] of tileEdges) {
             const ny = gy + dy;
             const nOwner =
               ny >= 0 && ny < this.state.map.height
@@ -1685,8 +1657,6 @@ export class IsoMapView {
       }
     }
 
-    for (let i = ridgeCount; i < this.ridges.children.length; i++)
-      this.ridges.children[i]!.visible = false;
     for (let i = puffCount; i < this.fogPuffs.children.length; i++)
       this.fogPuffs.children[i]!.visible = false;
     const cleanup = <T extends { destroy: () => void }>(
@@ -1705,9 +1675,8 @@ export class IsoMapView {
 
     if (this.gridOverlay.visible)
       this.gridOverlay.stroke({ color: 0x463322, width: 1, alpha: 0.24 });
-    cleanup(this.featureSprites, activeFeatures);
+    cleanup(this.edgeSprites, activeEdges);
     cleanup(this.tileSprites, activeTileKeys);
-    this.surface.finishWindow();
     cleanup(this.fogSprites, activeFogKeys);
     cleanup(this.roads, activeRoads);
     cleanup(this.landmarkSprites, activePinKeys);

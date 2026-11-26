@@ -1,0 +1,687 @@
+{
+  "frames": {
+    "trans_grassland_ne.png": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_grassland_sw.png": {
+      "frame": {
+        "x": 264,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_grassland_se.png": {
+      "frame": {
+        "x": 528,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_grassland_nw.png": {
+      "frame": {
+        "x": 792,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_plains_ne.png": {
+      "frame": {
+        "x": 1056,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_plains_sw.png": {
+      "frame": {
+        "x": 1320,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_plains_se.png": {
+      "frame": {
+        "x": 1584,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_plains_nw.png": {
+      "frame": {
+        "x": 0,
+        "y": 132,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_desert_ne.png": {
+      "frame": {
+        "x": 264,
+        "y": 132,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_desert_sw.png": {
+      "frame": {
+        "x": 528,
+        "y": 132,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_desert_se.png": {
+      "frame": {
+        "x": 792,
+        "y": 132,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_desert_nw.png": {
+      "frame": {
+        "x": 1056,
+        "y": 132,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_tundra_ne.png": {
+      "frame": {
+        "x": 1320,
+        "y": 132,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_tundra_sw.png": {
+      "frame": {
+        "x": 1584,
+        "y": 132,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_tundra_se.png": {
+      "frame": {
+        "x": 0,
+        "y": 264,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_tundra_nw.png": {
+      "frame": {
+        "x": 264,
+        "y": 264,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_coast_ne.png": {
+      "frame": {
+        "x": 528,
+        "y": 264,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_coast_sw.png": {
+      "frame": {
+        "x": 792,
+        "y": 264,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_coast_se.png": {
+      "frame": {
+        "x": 1056,
+        "y": 264,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_coast_nw.png": {
+      "frame": {
+        "x": 1320,
+        "y": 264,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_ocean_ne.png": {
+      "frame": {
+        "x": 1584,
+        "y": 264,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_ocean_sw.png": {
+      "frame": {
+        "x": 0,
+        "y": 396,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_ocean_se.png": {
+      "frame": {
+        "x": 264,
+        "y": 396,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "trans_ocean_nw.png": {
+      "frame": {
+        "x": 528,
+        "y": 396,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "shore_ne.png": {
+      "frame": {
+        "x": 792,
+        "y": 396,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "shore_sw.png": {
+      "frame": {
+        "x": 1056,
+        "y": 396,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "shore_se.png": {
+      "frame": {
+        "x": 1320,
+        "y": 396,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "shore_nw.png": {
+      "frame": {
+        "x": 1584,
+        "y": 396,
+        "w": 264,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 132
+      },
+      "sourceSize": {
+        "w": 264,
+        "h": 132
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  },
+  "meta": {
+    "app": "sprite-sheet-skill",
+    "version": "2.0",
+    "image": "atlas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1848,
+      "h": 528
+    },
+    "scale": "1"
+  }
+}
