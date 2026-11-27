@@ -9,6 +9,7 @@ import {
 } from '@meridian/sim-core';
 import type { MapViewport } from '../ui/Minimap.js';
 import { tradeRoutes } from './tradeRoutes.js';
+import { TerrainWildlife } from './TerrainWildlife.js';
 
 type Point = { x: number; y: number };
 type Puff = { sprite: Sprite; age: number };
@@ -29,6 +30,7 @@ export class AmbientWorldLayer extends Container {
   readonly water: Point[] = [];
   readonly chimneys: Point[] = [];
   readonly cloudLayer = new Container();
+  readonly terrainWildlife: TerrainWildlife;
   private readonly clouds: MeshPlane[] = [];
   private readonly flock: { bird: Sprite; shadow: Sprite }[] = [];
   private species = 'hawk';
@@ -52,6 +54,7 @@ export class AmbientWorldLayer extends Container {
     private readonly wildlife: Spritesheet,
   ) {
     super();
+    this.terrainWildlife = this.addChild(new TerrainWildlife(wildlife.textures));
     this.cloudLayer.zIndex = 13000;
     this.eventMode = 'none';
   }
@@ -119,6 +122,7 @@ export class AmbientWorldLayer extends Container {
     if (overBudget) this.throttleUntil = this.age + 1;
     const slow = this.age < this.throttleUntil;
     this.drawClouds(v);
+    this.terrainWildlife.tick(dt, slow, v);
 
     if (this.previous !== state) {
       this.previous = state;

@@ -3,6 +3,7 @@ import { roadMask, RoadArt, terrainVariants } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
+import { wildlifeByTerrain } from './TerrainWildlife.js';
 import { CameraMotion } from './CameraMotion.js';
 import {
   Application,
@@ -1217,6 +1218,7 @@ export class IsoMapView {
       this.atmosphere.chimneys.length =
         0;
     this.atmosphere.water.length = 0;
+    this.atmosphere.terrainWildlife.sites.clear();
     this.borderCasing.clear();
     this.borderInk.clear();
     for (const marks of this.groundMarks.values()) marks.clear();
@@ -1315,6 +1317,10 @@ export class IsoMapView {
           if (water) this.atmosphere.water.push(point);
           if (tile.terrain === 'coast') this.atmosphere.coast.push(point);
           if (!water) this.atmosphere.land.push(point);
+          const species = wildlifeByTerrain[terrain];
+          if (species && !city && !unitsHere.length && !tile.resource && !tile.hasRuins && !tile.hasBarbarianCamp) {
+            this.atmosphere.terrainWildlife.sites.set(gy * width + gx, { ...point, species });
+          }
           if (citiesByCoord.has(gx + ',' + gy))
             this.atmosphere.chimneys.push({ x: sx + 8, y: sy + TILE_H * 0.88 - 34 });
         }
