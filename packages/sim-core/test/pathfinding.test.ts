@@ -57,7 +57,7 @@ describe('8-directional A* pathfinding', () => {
   });
 });
 
-it('moves only eligible stack members and reports the exact distance each traveled', () => {
+it('keeps a group together at the shortest movement allowance and leaves other units in place', () => {
   const s = createInitialGameState(2026);
   const lead = s.units.unit_rome_warrior_1!;
   const start = { x: 5, y: 5 },
@@ -70,8 +70,14 @@ it('moves only eligible stack members and reports the exact distance each travel
     ['lead', 'horseman', 2],
     ['foot', 'warrior', 1],
     ['ship', 'galley', 3],
+    ['guard', 'warrior', 1],
+    ['spent', 'warrior', 0],
+    ['cargo', 'warrior', 1],
   ] as const)
     s.units[id] = { ...lead, id, typeId, movesLeft, pos: start };
+  s.units.guard!.fortified = true;
+  s.units.cargo!.transportId = 'ship';
+  s.units.ship!.cargoUnitIds = ['cargo'];
   for (const c of path) {
     const t = s.map.tiles[getTileIndex(c.x, c.y, s.map.width)]!;
     t.terrain = 'plains';
@@ -81,10 +87,12 @@ it('moves only eligible stack members and reports the exact distance each travel
   expect(
     result.events.filter((e) => e.type === 'UNIT_MOVED').map((e) => [e.unitId, e.path]),
   ).toEqual([
-    ['lead', path],
+    ['lead', path.slice(0, 1)],
     ['foot', path.slice(0, 1)],
   ]);
-  expect(result.nextState.units.ship!.pos).toEqual(start);
+  for (const id of ['ship','guard','spent','cargo']) expect(result.nextState.units[id]!.pos).toEqual(start);
+  expect(result.nextState.units.lead!.movesLeft).toBe(1);
+  expect(result.nextState.units.foot!.movesLeft).toBe(0);
   expect(s.units.lead!.pos).toEqual(start);
 });
 

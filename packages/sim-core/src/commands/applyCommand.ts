@@ -10,7 +10,7 @@ import type { ResourceId } from '../state/types.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
-import type { GameState } from '../state/types.js';
+import type { GameState, GridCoord } from '../state/types.js';
 import { resolveCombat } from '../systems/combat.js';
 import {
   calculateRushBuyCost,
@@ -21,7 +21,7 @@ import {
   maxMoves,
   getAvailableTechs,
 } from '../systems/economy.js';
-import { canEmbark, canDisembark, getTileMoveCost } from '../systems/pathfinding.js';
+import { canEmbark, canDisembark, getMoveGroup, getTileMoveCost } from '../systems/pathfinding.js';
 import { recomputeVisibility } from '../systems/visibility.js';
 import type { CommandResult, GameCommand, SimEvent } from './types.js';
 
@@ -161,24 +161,16 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       const civ = nextState.civs.find((c) => c.id === unit.ownerCivId);
       const unlocked = civ?.unlockedTechs ?? [];
 
-      const movers = cmd.moveStack
-        ? Object.values(nextState.units).filter(
-            (u) =>
-              u.ownerCivId === unit.ownerCivId &&
-              u.pos.x === unit.pos.x &&
-              u.pos.y === unit.pos.y &&
-              u.movesLeft > 0,
-          )
-        : [unit];
-
+      const movers = cmd.moveStack ? getMoveGroup(nextState, unit) : [unit];
+      if (cmd.moveStack && movers.length < 2) return reject(state, cmd.type, 'Choose two ready units on one tile');
+      let remaining = Math.min(...movers.map(m => m.movesLeft));
       const from = { ...unit.pos };
-      const paths = new Map(movers.map((m) => [m.id, [] as typeof cmd.path]));
-      const traversed = paths.get(unit.id)!;
+      const traversed: GridCoord[] = [];
       const events: SimEvent[] = [];
 
       let prevPos = { ...unit.pos };
       for (const step of cmd.path) {
-        if (unit.movesLeft <= 0) break;
+        if (remaining <= 0) break;
         const wx = wrapX(step.x, width);
         if (
           !Number.isInteger(step.x) ||
@@ -190,7 +182,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         if (chebyshevDistance(prevPos, { x: wx, y: step.y }, width) !== 1) break;
         const tile = tiles[getTileIndex(wx, step.y, width)]!;
         const cost = getTileMoveCost(tile, unitDef, unlocked);
-        if (cost === null || (traversed.length > 0 && cost > unit.movesLeft)) break;
+        if (cost === null || (traversed.length > 0 && cost > remaining)) break;
 
         const hasEnemy = Object.values(nextState.units).some(
           (u) => u.pos.x === wx && u.pos.y === step.y && u.ownerCivId !== unit.ownerCivId,
@@ -203,15 +195,12 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         )
           break;
 
+        traversed.push({ x: wx, y: step.y });
+        remaining = Math.round((remaining - cost) * 6) / 6;
         for (const m of movers) {
-          if (m.movesLeft <= 0 || m.pos.x !== prevPos.x || m.pos.y !== prevPos.y) continue;
-          const path = paths.get(m.id)!;
-          const moveCost = getTileMoveCost(tile, UNITS_BY_ID[m.typeId]!, unlocked);
-          if (moveCost === null || (path.length > 0 && moveCost > m.movesLeft)) continue;
-          path.push({ x: wx, y: step.y });
           m.pos = { x: wx, y: step.y };
           for (const id of m.cargoUnitIds) nextState.units[id]!.pos = { ...m.pos };
-          m.movesLeft = Math.max(0, Math.round((m.movesLeft - moveCost) * 6) / 6);
+          m.movesLeft = Math.max(0, Math.round((m.movesLeft - cost) * 6) / 6);
           m.fortified = false;
         }
         prevPos = { x: wx, y: step.y };
@@ -247,14 +236,12 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       }
 
       for (const m of movers) {
-        const path = paths.get(m.id)!;
-        if (!path.length) continue;
         events.push({
           type: 'UNIT_MOVED',
           unitId: m.id,
           from,
           to: { ...m.pos },
-          path,
+          path: traversed,
         });
       }
       events.push({ type: 'FOG_UPDATED', civId: unit.ownerCivId });

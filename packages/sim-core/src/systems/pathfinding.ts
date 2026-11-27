@@ -27,6 +27,15 @@ export function getTileMoveCost(
   return 1;
 }
 
+// A group order is for ready units of one movement domain on the leader's tile.
+export function getMoveGroup(state: GameState, leader: Unit): Unit[] {
+  if (leader.transportId || leader.fortified || leader.movesLeft <= 0) return [];
+  const domain = UNITS_BY_ID[leader.typeId]?.domain;
+  return Object.values(state.units).filter(u =>
+    u.ownerCivId === leader.ownerCivId && u.pos.x === leader.pos.x && u.pos.y === leader.pos.y &&
+    !u.transportId && !u.fortified && u.movesLeft > 0 && UNITS_BY_ID[u.typeId]?.domain === domain);
+}
+
 export function canEmbark(state: GameState, unit: Unit, ship: Unit): boolean {
   return (
     !unit.transportId &&

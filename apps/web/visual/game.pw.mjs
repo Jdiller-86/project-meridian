@@ -43,6 +43,7 @@ test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await expect(page.locator('#stack-tabs button')).toHaveCount(3);
   await page.locator('#transport-orders button').first().click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
+  await page.getByRole('button', { name: '2 units here' }).click();
   await page.locator('#stack-tabs button').filter({ hasText: 'Warrior' }).click();
   await expect(page.locator('#unit-status')).toHaveText('Embarked');
   await expect(page.locator('#stack-tabs button[aria-pressed=true]')).toContainText('Embarked');
@@ -55,6 +56,37 @@ test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await expect(page.locator('#unit-name')).toContainText('Warrior Army');
   await page.locator('#btn-fortify').click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
+});
+
+test('group orders are contextual, cancellable and move all ready units just once', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, 'orders');
+  const roster = page.locator('#stack-roster');
+  const startGroup = async () => {
+    await page.getByRole('button', { name: '3 units here' }).click();
+    await page.getByRole('button', { name: 'Move 3 units together' }).click();
+    await expect(roster).toBeHidden();
+    await expect(page.locator('#unit-position')).toContainText('highlighted tile for 3 units');
+  };
+  await page.getByRole('button', { name: /Army ready to merge/ }).click();
+  await expect(roster).toBeHidden();
+  const origin = await page.locator('#unit-position').innerText();
+  const [x, y] = origin.match(/\d+/g).map(Number);
+  await startGroup();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#unit-position')).toHaveText(origin);
+  await startGroup();
+  await page.mouse.click(720 + 64, 450 + 32); // A galley on a water tile.
+  await expect(page.locator('#btn-move')).toHaveText('Cancel group move');
+  await page.mouse.click(720 - 64, 450 + 32); // The common land destination.
+  await expect(page.locator('#unit-name')).toHaveText('Galley');
+  await expect(page.locator('#stack-trigger')).toBeHidden();
+  await expect(page.locator('#btn-move')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: /Army ready to merge/ }).click();
+  await expect(page.locator('#unit-position')).toHaveText(`Tile (${x}, ${y + 1})`);
+  await page.getByRole('button', { name: '3 units here' }).click();
+  await expect(roster.getByRole('button', { name: /Out of moves/ })).toHaveCount(3);
+  await expect(page.locator('#btn-move-group')).toBeHidden();
 });
 
 test('the last movement point passes orders and the camera to the next ready unit', async ({ page }) => {

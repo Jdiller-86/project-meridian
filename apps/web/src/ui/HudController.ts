@@ -17,6 +17,7 @@ import {
   getAvailableTechs,
   availableResource,
   canEmbark,
+  getMoveGroup,
   canDisembark,
   getNeighbors8,
   relationshipFactors,
@@ -32,7 +33,7 @@ import {
   type GridCoord,
   type SimEvent,
 } from '@meridian/sim-core';
-import type { HoverInfo } from '../renderer/IsoMapView.js';
+import type { HoverInfo, MoveMode } from '../renderer/IsoMapView.js';
 
 function medal(set: string, id: string, label = ''): HTMLImageElement {
   const image = document.createElement('img');
@@ -60,7 +61,7 @@ function meter(label: string, value: number, max: number) {
 export interface HudActions {
   dispatch: (cmd: GameCommand) => SimEvent[] | undefined;
   onSelectUnit: (unitId: string | null, centerPos?: GridCoord) => void;
-  onToggleMove: () => void;
+  onToggleMove: (group?: boolean) => void;
   onEndTurn: () => void;
   onSave: () => void;
   onLoad: () => void;
@@ -102,7 +103,9 @@ export class HudController {
   private readonly unitStatusEl = document.getElementById('unit-status')!;
   private readonly unitPositionEl = document.getElementById('unit-position')!;
   private readonly stackTabsEl = document.getElementById('stack-tabs')!;
-  private readonly moveStackChk = document.getElementById('chk-move-stack') as HTMLInputElement;
+  private readonly stackTrigger = document.querySelector<HTMLButtonElement>('#stack-trigger')!;
+  private readonly roster = document.getElementById('stack-roster')!;
+  private readonly moveGroupBtn = document.getElementById('btn-move-group')!;
   private readonly openCityBtn = document.getElementById('btn-open-city')!;
   private readonly formArmyBtn = document.getElementById('btn-form-army')!;
   private readonly foundCityBtn = document.getElementById('btn-found-city')!;
@@ -152,15 +155,12 @@ export class HudController {
     this.bindEvents();
   }
 
-  get moveStack(): boolean {
-    return this.moveStackChk.checked;
-  }
-
   private get human() {
     return this.state.civs.find((c) => c.isHuman)!;
   }
 
   setState(state: GameState, selectedUnitId: string | null, events: SimEvent[] = []): void {
+    if (state !== this.state || selectedUnitId !== this.selectedUnitId) this.roster.hidePopover();
     this.state = state;
     this.selectedUnitId = selectedUnitId;
     this.render();
@@ -260,12 +260,14 @@ export class HudController {
     }
   }
 
-  updateMoveMode(active: boolean): void {
-    this.moveBtn.setAttribute('aria-pressed', String(active));
-    this.moveBtn.replaceChildren(
-      medal('actions', 'attack'),
-      active ? 'Choose destination…' : 'Move / attack',
-    );
+  updateMoveMode(mode: MoveMode): void {
+    this.moveBtn.setAttribute('aria-pressed', String(Boolean(mode)));
+    this.moveBtn.replaceChildren(medal('actions', mode === 'group' ? 'move_stack' : 'attack'),
+      mode === 'group' ? 'Cancel group move' : mode ? 'Choose destination…' : 'Move / attack');
+    const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
+    if (unit) this.unitPositionEl.textContent = mode === 'group'
+      ? `Choose a highlighted tile for ${getMoveGroup(this.state, unit).length} units`
+      : `Tile (${unit.pos.x}, ${unit.pos.y})`;
   }
 
   updateZoom(zoom: number): void {
@@ -379,6 +381,20 @@ export class HudController {
       if (city) this.openCityModal(city.id);
     });
 
+    const placeRoster = () => {
+      if (!this.roster.matches(':popover-open')) return;
+      const rect = this.stackTrigger.getBoundingClientRect();
+      this.roster.style.left = Math.max(8, Math.min(rect.left, innerWidth - this.roster.offsetWidth - 8)) + 'px';
+      this.roster.style.bottom = Math.max(8, innerHeight - rect.top + 4) + 'px';
+      this.roster.style.maxHeight = Math.max(0, rect.top - 12) + 'px';
+    };
+    this.roster.addEventListener('toggle', placeRoster);
+    window.addEventListener('resize', placeRoster);
+    this.moveGroupBtn.addEventListener('click', () => {
+      this.roster.hidePopover();
+      this.actions.onToggleMove(true);
+      document.querySelector<HTMLCanvasElement>('#app canvas')?.focus({ preventScroll: true });
+    });
     this.moveBtn.addEventListener('click', () => this.actions.onToggleMove());
     this.fortifyBtn.addEventListener('click', () => {
       if (this.selectedUnitId) {
@@ -584,18 +600,31 @@ export class HudController {
     const stack = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === unit.ownerCivId && u.pos.x === unit.pos.x && u.pos.y === unit.pos.y,
     );
-    this.stackTabsEl.innerHTML = '';
+    this.stackTrigger.hidden = stack.length < 2;
+    this.stackTrigger.textContent = `${stack.length} units here`;
+    this.stackTabsEl.replaceChildren();
     if (stack.length > 1) {
       for (const u of stack) {
-        const b = document.createElement('button');
-        b.className = `hud-btn ${u.id === unit.id ? 'hud-btn-primary' : ''}`;
-        b.setAttribute('aria-pressed', String(u.id === unit.id));
-        const stateLabel = document.createElement('span');
-        stateLabel.textContent = unitStatus(u);
-        b.append(`${UNITS_BY_ID[u.typeId]?.name ?? u.typeId} (${u.hp})`, stateLabel);
-        b.addEventListener('click', () => this.actions.onSelectUnit(u.id));
-        this.stackTabsEl.appendChild(b);
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.setAttribute('aria-pressed', String(u.id === unit.id));
+        const portrait = document.createElement('img');
+        portrait.src = unitPortrait(u.typeId);
+        portrait.alt = '';
+        const name = UNITS_BY_ID[u.typeId]?.name ?? u.typeId;
+        const detail = document.createElement('small');
+        detail.textContent = `${unitStatus(u)} · ${u.hp}/${u.maxHp} HP`;
+        row.append(portrait, name + (u.isArmy ? ' Army' : ''), detail);
+        row.onclick = () => {
+          this.roster.hidePopover();
+          this.actions.onSelectUnit(u.id);
+          this.stackTrigger.focus();
+        };
+        this.stackTabsEl.append(row);
       }
+      const count = getMoveGroup(this.state, unit).length;
+      this.moveGroupBtn.hidden = count < 2;
+      this.moveGroupBtn.querySelector('span')!.textContent = `Move ${count} units together`;
     }
 
     const onFriendlyCity = Object.values(this.state.cities).some(

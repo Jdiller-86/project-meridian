@@ -175,6 +175,9 @@ export async function prepareScene(scene) {
         i === 3 ? 'coast' : 'grassland';
       return { ...base, id: 'test-unit-' + i, typeId, pos, cargoUnitIds: [] };
     });
+    const landing = state.map.tiles[getTileIndex(home.pos.x, home.pos.y + 1, state.map.width)];
+    landing.terrain = 'grassland';
+    landing.hasRoad = landing.hasRailroad = false;
     state.units = Object.fromEntries(units.map((u) => [u.id, u]));
     human.visibleBitset.fill(-1);
     human.exploredBitset.fill(-1);

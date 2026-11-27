@@ -160,7 +160,7 @@ async function bootstrap(): Promise<void> {
   hud = new HudController(state, {
     dispatch,
     onSelectUnit: selectUnit,
-    onToggleMove: () => mapView.toggleMoveMode(),
+    onToggleMove: (group) => mapView.toggleMoveMode(group),
     async onEndTurn() {
       if (busy) return;
       busy = true;
@@ -270,8 +270,8 @@ async function bootstrap(): Promise<void> {
     onZoomChange: (zoom) => hud.updateZoom(zoom),
     onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),
-    onMoveUnit: (unitId, path) => {
-      dispatch({ type: 'MOVE_UNIT', unitId, path, moveStack: hud.moveStack });
+    onMoveUnit: (unitId, path, moveStack) => {
+      dispatch({ type: 'MOVE_UNIT', unitId, path, moveStack });
     },
     onAttackTile: (attackerId, target) => {
       dispatch({ type: 'ATTACK_TILE', attackerId, target });

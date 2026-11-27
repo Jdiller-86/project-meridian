@@ -35,6 +35,7 @@ import {
   findPath,
   getProductionItemCost,
   getReachableTiles,
+  getMoveGroup,
   getTileIndex,
   getTileVisibility,
   gridToIso,
@@ -113,14 +114,16 @@ export interface HoverInfo {
   combatPreview: CombatPreview | null;
 }
 
+export type MoveMode = false | 'unit' | 'group';
+
 export interface IsoMapCallbacks {
   onHover?: (info: HoverInfo | null) => void;
-  onMoveModeChange?: (active: boolean) => void;
+  onMoveModeChange?: (mode: MoveMode) => void;
   onViewport?: (v: MapViewport) => void;
   onZoomChange?: (zoom: number) => void;
   onSelectUnit?: (unitId: string | null) => void;
   onOpenCity?: (cityId: string) => void;
-  onMoveUnit?: (unitId: string, path: GridCoord[]) => void;
+  onMoveUnit?: (unitId: string, path: GridCoord[], moveStack?: boolean) => void;
   onAttackTile?: (attackerId: string, target: GridCoord) => void;
 }
 
@@ -228,7 +231,8 @@ export class IsoMapView {
   }
   private isDragging = false;
   private isRightPreview = false;
-  private moveMode = false;
+  private moveMode: MoveMode = false;
+  private groupPace = 0;
   private hoverKey = '';
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private selectedUnitId: string | null = null;
@@ -478,7 +482,7 @@ export class IsoMapView {
       this.state.units[selectedUnitId]?.ownerCivId !== this.state.civs.find((c) => c.isHuman)?.id
     )
       selectedUnitId = null;
-    if (this.selectedUnitId !== selectedUnitId) this.setMoveMode(false);
+    if (this.selectedUnitId !== selectedUnitId || this.moveMode === 'group') this.setMoveMode(false);
     this.selectedUnitId = selectedUnitId;
 
     for (const ev of events) {
@@ -530,7 +534,7 @@ export class IsoMapView {
   }
 
   setSelectedUnit(unitId: string | null): void {
-    if (this.selectedUnitId === unitId) return;
+    if (this.selectedUnitId === unitId && !this.moveMode) return;
     this.setMoveMode(false);
     this.selectedUnitId = unitId;
     this.refreshReachable();
@@ -548,9 +552,16 @@ export class IsoMapView {
   }
 
   private refreshReachable(): void {
-    this.reachable = this.selectedUnitId
-      ? getReachableTiles(this.state, this.selectedUnitId)
-      : new Map();
+    const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
+    if (this.moveMode === 'group' && unit) {
+      const members = getMoveGroup(this.state, unit);
+      const slowest = members.reduce((a, b) => a.movesLeft <= b.movesLeft ? a : b, unit);
+      this.groupPace = slowest.movesLeft;
+      this.reachable = getReachableTiles(this.state, slowest.id);
+      for (const [key, tile] of this.reachable) if (tile.isAttackTarget) this.reachable.delete(key);
+    } else {
+      this.reachable = unit ? getReachableTiles(this.state, unit.id) : new Map();
+    }
   }
 
   private spawnCombatFx(target: GridCoord, attackerWon: boolean, withdrew?: boolean): void {
@@ -694,15 +705,33 @@ export class IsoMapView {
     this.panToTile(target.x, target.y);
   }
 
-  toggleMoveMode(): void {
-    if (this.selectedUnitId) this.setMoveMode(!this.moveMode);
+  toggleMoveMode(group = false): void {
+    const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
+    if (!unit || unit.transportId || (group && getMoveGroup(this.state, unit).length < 2)) return;
+    this.setMoveMode(group ? 'group' : this.moveMode ? false : 'unit');
   }
 
-  private setMoveMode(active: boolean): void {
-    this.moveMode = active;
-    this.callbacks.onMoveModeChange?.(active);
+  private setMoveMode(mode: MoveMode): void {
+    const redrawRange = mode === 'group' || this.moveMode === 'group';
+    this.moveMode = mode;
+    if (redrawRange) {
+      this.refreshReachable();
+      this.dirty = true;
+    }
+    this.callbacks.onMoveModeChange?.(mode);
+    this.hoverKey = '';
     this.clearRoute();
     this.pathLabel.visible = false;
+  }
+
+  private routeTo(unit: Unit, target: GridCoord) {
+    if (this.moveMode === 'group') {
+      const reach = this.reachable.get(`${target.x},${target.y}`);
+      if (!reach) return null;
+      // Even a unit with a fraction of a move can enter one adjacent costly tile.
+      if (reach.cost > this.groupPace) return { path: [target], totalCost: reach.cost };
+    }
+    return findPath(this.state, unit.id, target);
   }
 
   private bindInput(): void {
@@ -815,7 +844,6 @@ export class IsoMapView {
         this.camera.release(e.timeStamp);
       if (tapped) {
         if (this.moveMode && this.selectedUnitId) {
-          this.setMoveMode(false);
           this.handleMoveOrAttackAt(p.x, p.y);
         } else {
           this.handleTileClick(p.x, p.y);
@@ -868,7 +896,7 @@ export class IsoMapView {
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
-        document.querySelector('dialog[open]') ||
+        document.querySelector('dialog[open], #stack-roster:popover-open') ||
         (e.target instanceof HTMLElement &&
           e.target.closest('input, select, textarea, [role=combobox], [contenteditable]'))
       )
@@ -893,7 +921,6 @@ export class IsoMapView {
         this.camera.stop();
         this.updateHover(x, y);
         if (this.moveMode) {
-          this.setMoveMode(false);
           this.handleMoveOrAttackAt(x, y);
         } else this.handleTileClick(x, y);
         return;
@@ -941,6 +968,16 @@ export class IsoMapView {
     )
       return;
 
+    if (this.moveMode === 'group') {
+      const unit = this.state.units[this.selectedUnitId]!;
+      const route = this.routeTo(unit, picked);
+      if (route?.path.length) {
+        this.setMoveMode(false);
+        this.callbacks.onMoveUnit?.(unit.id, route.path, true);
+      }
+      return;
+    }
+    if (this.moveMode) this.setMoveMode(false);
     const reach = this.reachable.get(`${picked.x},${picked.y}`);
     if (reach?.isAttackTarget && this.isVisible(picked.x, picked.y)) {
       const id = this.selectedUnitId,
@@ -1056,7 +1093,7 @@ export class IsoMapView {
       const reach = this.reachable.get(`${picked.x},${picked.y}`);
       const attack = Boolean(reach?.isAttackTarget && this.isVisible(picked.x, picked.y));
       const target = { x: picked.x, y: picked.y };
-      const route = findPath(this.state, selectedUnit.id, target);
+      const route = this.routeTo(selectedUnit, target);
       if (attack) combatPreview = previewCombat(this.state, selectedUnit.id, target);
       if (route?.path.length) {
         nextCursor = attack ? 'crosshair' : 'var(--cursor-action)';

@@ -8,3 +8,4 @@ When implementing features in this repository, follow these non-negotiable engin
 4. **Data-Driven Content:** Never hardcode unit stats, tech costs, or civ bonuses inside logic files. Load all definitions from `packages/content/data/*.json` validated by Zod schemas.
 5. **Test Before Rendering:** Every new mechanic (combat, Army merging, cultural borders, loyalty flipping) must have passing Vitest unit tests in `packages/sim-core/test/` before wiring UI or PixiJS visuals.
 6. **Isometric Square Grid Only:** Use 2:1 diamond square-grid coordinates (`gridToIso` / `isoToGrid` with 8-directional Chebyshev neighbors and horizontal `x` wrap). Do not introduce hex math.
+7. **Publish completed requests:** After verifying each completed change, push it to GitHub and publish a new release with the desktop packages, web build, and checksums.

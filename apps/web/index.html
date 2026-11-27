@@ -124,14 +124,17 @@
                 <span id="unit-status"></span>
               </div>
               <span id="unit-stats"></span>
-              <span id="unit-position"></span>
+              <div class="unit-location"><span id="unit-position"></span>
+                <button id="stack-trigger" type="button" popovertarget="stack-roster" hidden></button>
+              </div>
             </div>
           </div>
-          <div id="stack-tabs" class="stack-tabs"></div>
+          <section id="stack-roster" popover="auto" aria-labelledby="stack-title">
+            <h2 id="stack-title">Units on this tile</h2>
+            <div id="stack-tabs"></div>
+            <button id="btn-move-group" class="hud-btn" hidden><img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" /><span></span></button>
+          </section>
           <div class="unit-actions">
-            <label class="stack-toggle">
-              <input type="checkbox" id="chk-move-stack" /> <img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Move stack
-            </label>
             <span id="transport-orders"></span>
             <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
             <button id="btn-open-city" class="hud-btn hidden">Open City</button>
