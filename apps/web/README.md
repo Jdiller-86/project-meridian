@@ -1,27 +1,18 @@
-# Project Meridian — Integrated Roads, Civ VI Cartography Fog & Complete Custom UI Chrome
+# Project Meridian — Complete Standalone & Connected Terrain Suite
 
-The web client loads the map atlases and interface artwork from `apps/web/public/assets/`.
+The standalone tile and transition atlases are included under `public/assets/terrain_suite/`. The live campaign uses `src/renderer/TerrainGround.ts` for connected ground and coastlines. The dimensions and placement notes below describe the standalone artwork.
 
-## Included Assets
+## 1. Standalone Integrated Tiles (`public/assets/terrain_suite/tiles/atlas.json`)
+- **27 standalone tiles** (`264x196`, anchor `(0.5, 1.0)` at bottom diamond tip):
+  - `grassland_0..2.png`, `plains_0..2.png`, `desert_0..2.png`, `tundra_0..2.png`
+  - `forest_0..2.png`, `hills_0..2.png`, `mountain_0..2.png` (features painted directly into matching ground — NO separate feature-plopping!)
+  - `coast_0..2.png`, `ocean_0..2.png`
+- Scale every tile uniformly to `width = TILE_W + 4` (`132`), `height = Math.round((TILE_W + 4) * (196 / 264))` (`98`), positioned at `(sx, sy + TILE_H + 1)`.
+- Sort back-to-front by `(gx + gy) * 10` so tall forest/mountain canopies cleanly overlap northern neighbors.
 
-- `public/assets/cities/` — Packed city atlas with Ancient, Medieval, Industrial, and Modern city frames.
-- `public/assets/terrain_connected/fog_cartography/` — 6 borderless feathered Civ VI-style antique parchment map tiles (`fog_0..5.png` + `atlas.json`).
-- `public/assets/terrain_connected/roads/` — 8 hand-inked dirt road overlays (`276x138`, edge-overlapping so adjacent road tiles lock seamlessly into connected terrain).
-- `public/assets/ui/chrome/` — Custom 9-slice UI chrome:
-  - `btn_parchment.png` (standard button & custom dropdown trigger)
-  - `btn_gold.png` (primary/highlighted gilded button)
-  - `topbar_strip.png` (dark-walnut & brass Top Bar backdrop)
-  - `city_ribbon.png` (swallowtail parchment ribbon for on-map city banners)
-  - `progress_track.png` & `progress_fill.png` (tech/production/loyalty bars)
-- `public/assets/ui/frames/dark_panel.png` (`512x512` dark-walnut & brass 9-slice frame for Unit Bar & Minimap)
-- `public/assets/ui/controls/` — 8 utility medallions (`ctrl_close`, `ctrl_save`, `ctrl_load`, `ctrl_new_game`, `ctrl_grid`, `ctrl_audio_on`, `ctrl_audio_mute`, `ctrl_fx`).
-
-## Living-world artwork
-
-- `public/assets/ambient/clouds/atlas.json` (`cloud_shadow_0..2.png`, `512x256` true soft-alpha cool-indigo `#1A2840` watercolor cloud shadows — render at `alpha: 0.20–0.28`, `blendMode: 'multiply'`).
-- `public/assets/ambient/wildlife/atlas.json` (`128x128` hand-inked sprites + animations):
-  - `bird_hawk_0.png` / `bird_hawk_1.png` (2-frame woodland hawk flock)
-  - `bird_gull_0.png` / `bird_gull_1.png` (2-frame coastal seagull flock)
-  - `whale_breach.png` & `dolphin_leap.png` (periodic ocean/coast splashes)
-  - `trade_cart_ne.png` & `trade_cart_nw.png` (tiny horse-drawn trade wagons gliding along `tile.hasRoad`)
-  - `smoke_puff.png` (hand-inked rising city chimney smoke)
+## 2. Organic Biome & Shoreline Edge Transitions (`public/assets/terrain_suite/transitions/atlas.json`)
+- **24 biome edge blends** (`trans_{grassland,plains,desert,tundra,coast,ocean}_{ne,se,sw,nw}.png`) + **4 sandy beach/foam shorelines** (`shore_{ne,se,sw,nw}.png`), all `264x132` (anchor `0.5, 0.5`).
+- Biome priority: `ocean (0) < coast (1) < desert (2) < plains (3) < tundra (4) < grassland/forest/hills/mountain (5)`.
+- For each tile `(gx, gy)` and each of its 4 edges `(dx, dy, edge)`:
+  - If tile is water (`coast`/`ocean`) and neighbor is land -> stamp `shore_${edge}.png` on the water tile.
+  - Else if neighbor has higher biome priority -> stamp `trans_${baseBiome(neighbor)}_${edge}.png` on this tile (between base ground and standing units/cities).

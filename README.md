@@ -20,7 +20,7 @@ The launcher opens the complete game in your default browser and runs offline. U
 
 ## Run from source
 
-Run `pnpm dev` and open the local URL. **New** starts a 44 × 28 map with Rome and five rival civilizations. Existing Phase 1 saves retain their original map and opponents.
+Run `pnpm dev` and open the local URL. The standard campaign uses a 36 × 36 map. **New** also offers 28 × 28 and 44 × 44 maps. Existing saves retain their original dimensions and opponents.
 
 Drag the map with one finger or a mouse, scroll a trackpad with two fingers, or use WASD to pan. Pinch on the map or hold Ctrl while scrolling to zoom around the pointer. Tap or click a friendly unit to select it, then tap a highlighted destination to move or attack. Choose **Move** (or press **M**) to target a friendly stack or a more distant tile. With a mouse, hold the right button to preview an order and release to issue it. Press **Y** to toggle yields.
 
