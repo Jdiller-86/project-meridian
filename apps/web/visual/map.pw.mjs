@@ -1,6 +1,34 @@
 import { enterCampaign } from './enter-campaign.mjs';
 import { test, expect } from '@playwright/test';
 
+test('every city painting fits its registered 2:1 diamond', async ({ page }) => {
+  await page.goto('/');
+  const outside = await page.evaluate(async () => {
+    const root = '/assets/cities/';
+    const atlas = await (await fetch(root + 'atlas.json')).json();
+    const image = new Image();
+    image.src = root + atlas.meta.image;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0);
+    return Object.entries(atlas.frames).filter(([, entry]) => {
+      const { x, y, w, h } = entry.frame;
+      const pixels = ctx.getImageData(x, y, w, h).data;
+      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+        if (pixels[(py * w + px) * 4 + 3] < 5) continue;
+        const dx = px + 0.5 - w * entry.anchor.x;
+        const dy = py + 0.5 - h * entry.anchor.y;
+        if (Math.abs(dx) + 2 * Math.abs(dy) > entry.diamondWidth / 2) return true;
+      }
+      return false;
+    }).map(([name]) => name);
+  });
+  expect(outside).toEqual([]);
+});
+
 for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier']) {
   test('painted ownership boundary follows the save: ' + scene, async ({ page }, info) => {
     await page.goto('/');

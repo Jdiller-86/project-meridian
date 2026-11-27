@@ -102,7 +102,7 @@ for (const [index, era] of eras.entries()) {
     name: era + ' city',
     kind: 'City architecture',
     image: '/assets/cities/frames/city_era_' + (index + 1) + '.png',
-    description: 'Cities display this architecture when their owner reaches the ' + era + ' era.',
+    description: 'Cities display this architecture in the ' + era + ' era. A new settlement gains a fuller skyline at three population. Capitals use the larger layout from the start.',
     facts: [],
     links: [],
   });
@@ -221,18 +221,6 @@ for (const t of TECH_LIST) {
       });
     }
     keys.add(key);
-  }
-  for (const [index, era] of eras.entries()) {
-    add({
-      key: 'buildings/city_era_' + (index + 1),
-      category: 'buildings',
-      name: era + ' city',
-      kind: 'City architecture',
-      image: '/assets/cities/frames/city_era_' + (index + 1) + '.png',
-      description: 'Cities display this architecture when their owner reaches the ' + era + ' era.',
-      facts: [],
-      links: [],
-    });
   }
   for (const b of BUILDING_LIST) if (b.unlockTech === t.id) keys.add('buildings/' + b.id);
   for (const u of UNIT_LIST) if (u.unlockTech === t.id) keys.add('units/' + u.id);

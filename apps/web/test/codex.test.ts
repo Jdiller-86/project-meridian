@@ -94,7 +94,18 @@ it('resolves all 18 unit portraits, directions, and four city eras from the ship
   expect(new Set(UNIT_LIST.map(({ id }) => unitPortrait(id))).size).toBe(18);
   const cities = JSON.parse(readFileSync(asset('/assets/cities/atlas.json'), 'utf8'));
   for (const era of [1, 2, 3, 4]) {
-    expect(cities.frames).toHaveProperty(['city_era_' + era + '.png']);
+    for (const suffix of ['', '_b', '_town', '_town_b']) {
+      const frame = cities.frames[`city_era_${era}${suffix}.png`];
+      expect(frame.anchor.x).toBeGreaterThan(0);
+      expect(frame.anchor.x).toBeLessThan(1);
+      expect(frame.diamondWidth).toBeGreaterThanOrEqual(frame.sourceSize.w);
+      expect(frame.anchor.y).toBeGreaterThan(0);
+      expect(frame.anchor.y).toBeLessThan(1);
+      expect(frame.chimney.x).toBeGreaterThanOrEqual(0);
+      expect(frame.chimney.x).toBeLessThan(frame.sourceSize.w);
+      expect(frame.chimney.y).toBeGreaterThanOrEqual(0);
+      expect(frame.chimney.y).toBeLessThan(frame.sourceSize.h);
+    }
     expect(existsSync(asset(entries.get('buildings/city_era_' + era)!.image))).toBe(true);
   }
 });

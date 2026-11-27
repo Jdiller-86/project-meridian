@@ -19,7 +19,7 @@ const mod = (n: number, period: number) => ((n % period) + period) % period;
 const inView = (p: Point, v: MapViewport) =>
   p.x >= v.left && p.y >= v.top && p.x < v.left + v.width && p.y < v.top + v.height;
 
-function pickVisible(points: Point[], view: MapViewport) {
+function pickVisible<T extends Point>(points: T[], view: MapViewport) {
   const candidates = points.filter((p) => inView(p, view));
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
@@ -30,7 +30,7 @@ export class AmbientWorldLayer extends Container {
   readonly coast: Point[] = [];
   readonly water: Point[] = [];
   readonly deepWater: Point[] = [];
-  readonly chimneys: Point[] = [];
+  readonly chimneys: (Point & { tile: Point })[] = [];
   readonly cloudLayer = new Container();
   readonly terrainWildlife: TerrainWildlife;
   private readonly clouds: MeshPlane[] = [];
@@ -237,7 +237,7 @@ export class AmbientWorldLayer extends Container {
       if (p && this.smoke.length < (slow ? 2 : 7)) {
         const sprite = this.sprite('smoke_puff', 0.09);
         sprite.position.copyFrom(p);
-        this.smoke.push({ sprite, age: 0, tile: isoToGrid(p.x - 8, p.y + 34) });
+        this.smoke.push({ sprite, age: 0, tile: p.tile });
       }
       this.nextSmoke = slow ? 1.5 : 0.55;
     }

@@ -18,7 +18,9 @@ import {
   TilingSprite,
   Text,
   type Spritesheet,
-  Texture,
+  type SpritesheetData,
+  type SpritesheetFrameData,
+  type Texture,
 } from 'pixi.js';
 import {
   CIVS_BY_ID,
@@ -51,6 +53,9 @@ import {
 } from '@meridian/sim-core';
 
 const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
+interface CityAtlas extends SpritesheetData {
+  frames: Record<string, SpritesheetFrameData & { chimney: GridCoord; diamondWidth: number }>;
+}
 const ruinFrames = ['ancient_ruins.png', 'ruined_arch.png', 'fallen_columns.png'];
 function setUnitFrame(sprite: Sprite, texture: Texture, height: number) {
   sprite.texture = texture;
@@ -128,30 +133,6 @@ export interface IsoMapCallbacks {
   onAttackTile?: (attackerId: string, target: GridCoord) => void;
 }
 
-// Soft earth at the wall feet follows the same 2:1 plane as the ground.
-function cityFooting() {
-  const canvas = document.createElement('canvas');
-  canvas.width = TILE_W + 12;
-  canvas.height = TILE_H + 6;
-  const ctx = canvas.getContext('2d')!;
-  const pixels = ctx.createImageData(canvas.width, canvas.height);
-  for (let y = 0; y < canvas.height; y++) {
-    for (let x = 0; x < canvas.width; x++) {
-      const d =
-        Math.abs((2 * (x + 0.5)) / canvas.width - 1) +
-        Math.abs((2 * (y + 0.5)) / canvas.height - 1);
-      const t = Math.max(0, Math.min(1, (1 - d) / 0.28));
-      const i = (y * canvas.width + x) * 4;
-      pixels.data[i] = 86;
-      pixels.data[i + 1] = 62;
-      pixels.data[i + 2] = 37;
-      pixels.data[i + 3] = 116 * t * t * (3 - 2 * t);
-    }
-  }
-  ctx.putImageData(pixels, 0, 0);
-  return Texture.from(canvas);
-}
-
 function computeFacing(from: GridCoord, to: GridCoord, mapWidth: number): FacingDir {
   let dx = to.x - from.x;
   if (Math.abs(dx) > mapWidth / 2) {
@@ -188,6 +169,7 @@ export class IsoMapView {
   private readonly pathGraphic: Graphics;
   private readonly pathLabel: Text;
   private readonly selectionRing: Sprite;
+  private selectionRingScale = 0.63;
   private readonly yieldGraphic: Graphics;
   private readonly fxContainer: Container;
 
@@ -195,14 +177,11 @@ export class IsoMapView {
   private effects = true;
   private readonly attacks = new Map<string, { dir: FacingDir; until: number }>();
   private readonly reliefSprites = new Map<string, Sprite>();
-  private readonly citySheet: Spritesheet;
   private readonly unitSheets: Record<string, Spritesheet>;
 
   private readonly tileSprites = new Map<string, Sprite>();
   private readonly roadWaterMask = new Sprite();
   private readonly landmarkSprites = new Map<string, Sprite>();
-  private readonly cityShadows = new Map<string, Sprite>();
-  private readonly cityFooting = cityFooting();
   private readonly citySprites = new Map<string, Sprite>();
   private readonly cityBanners = new Map<string, Container>();
   private readonly cityBannerSig = new Map<string, string>();
@@ -256,7 +235,7 @@ export class IsoMapView {
     private readonly roadArt: RoadArt,
     private readonly chrome: Texture[],
     private readonly atmosphere: AmbientWorldLayer,
-    citySheet: Spritesheet,
+    private readonly citySheet: Spritesheet<CityAtlas>,
     private readonly landmarkSheet: Spritesheet,
     private readonly armySheet: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
@@ -266,7 +245,6 @@ export class IsoMapView {
     this.textResolution = Math.max(3, 2 * app.renderer.resolution);
     this.state = state;
     this.variants = terrainVariants(state);
-    this.citySheet = citySheet;
     this.unitSheets = unitSheets;
     this.callbacks = callbacks;
 
@@ -395,8 +373,8 @@ export class IsoMapView {
     });
     container.appendChild(app.canvas);
 
-    const atlas = (path: string) =>
-      Assets.load<Spritesheet>({
+    const atlas = <S extends SpritesheetData = SpritesheetData>(path: string) =>
+      Assets.load<Spritesheet<S>>({
         src: '/assets/' + path + '/atlas.json',
         data: { cachePrefix: path + '/' },
       });
@@ -436,7 +414,7 @@ export class IsoMapView {
       ),
       atlas('ambient/clouds'),
       atlas('ambient/wildlife'),
-      atlas('cities'),
+      atlas<CityAtlas>('cities'),
       atlas('landmarks'),
       atlas('armies'),
       Promise.all(UNIT_LIST.map(async ({ id }) => [id, await atlas('units/' + id)] as const)),
@@ -687,7 +665,7 @@ export class IsoMapView {
     }
     const pulse = this.atmosphere.visible ? Math.sin(now * 0.003) : 0;
     this.selectionRing.alpha = 0.88 + 0.12 * pulse;
-    this.selectionRing.scale.set(0.63 + 0.015 * pulse);
+    this.selectionRing.scale.set(this.selectionRingScale + 0.015 * pulse);
   }
 
   setGrid(enabled: boolean) {
@@ -1445,8 +1423,6 @@ export class IsoMapView {
           if (species && !city && !unitsHere.length && !tile.resource && !tile.hasRuins && !tile.hasBarbarianCamp) {
             this.atmosphere.terrainWildlife.sites.set(gy * width + gx, { ...point, species });
           }
-          if (citiesByCoord.has(gx + ',' + gy))
-            this.atmosphere.chimneys.push({ x: sx + 8, y: sy + TILE_H * 0.88 - 34 });
         }
         // Cultural territory borders
         if (marks && tile.ownerCivId) {
@@ -1603,18 +1579,12 @@ export class IsoMapView {
 
         if (city) {
           activeCityKeys.add(key);
-          let cShadow = this.cityShadows.get(key);
-          if (!cShadow) {
-            cShadow = new Sprite(this.cityFooting);
-            cShadow.anchor.set(0.5);
-            this.cityShadows.set(key, cShadow);
-            this.world.addChild(cShadow);
-          }
-          cShadow.position.set(sx + 1, sy + TILE_H / 2 + 2);
-          cShadow.zIndex = (gx + gy) * 10 + 2;
-
           const era = this.state.civs.find((c) => c.id === city.ownerCivId)!.era;
-          const cityTexture = this.citySheet.textures['city_era_' + era + '.png']!;
+          const small = !city.isCapital && city.population < 3;
+          const alternate = tileArtHash(gx, gy, this.state.seed) % 2;
+          const frame = `city_era_${era}${small ? '_town' : ''}${alternate ? '_b' : ''}.png`;
+          const cityTexture = this.citySheet.textures[frame]!;
+          const layout = this.citySheet.data.frames[frame]!;
           let citySprite = this.citySprites.get(key);
           if (!citySprite) {
             citySprite = new Sprite(cityTexture);
@@ -1622,13 +1592,20 @@ export class IsoMapView {
             this.actors.addChild(citySprite);
           }
           citySprite.texture = cityTexture;
-          // Measured ink extents in the source engravings, fitted to the tile with a 3px margin.
-          const anchorY = [148.62, 135.31, 127.96, 125.33][era - 1] ?? 148.62;
-          const scale = [0.403, 0.334, 0.303, 0.312][era - 1] ?? 0.403;
-          citySprite.anchor.set(0.5, anchorY / cityTexture.orig.height);
-          citySprite.scale.set(scale, scale * 0.72);
+          citySprite.anchor.copyFrom(cityTexture.defaultAnchor!);
+          // The frame's diamond encloses its ink along both isometric axes.
+          citySprite.scale.set(TILE_W * (small ? 0.79 : 0.94) / layout.diamondWidth);
           citySprite.position.set(sx, sy + TILE_H / 2);
+          citySprite.tint = vis === 'EXPLORED' ? 0xb8a68e : 0xffffff;
           citySprite.zIndex = (gx + gy) * 10 + 3;
+          if (vis === 'VISIBLE') {
+            const { chimney } = layout;
+            this.atmosphere.chimneys.push({
+              x: citySprite.x + (chimney.x - citySprite.anchor.x * cityTexture.orig.width) * citySprite.scale.x,
+              y: citySprite.y + (chimney.y - citySprite.anchor.y * cityTexture.orig.height) * citySprite.scale.y,
+              tile: city.pos,
+            });
+          }
 
           const activeItem = city.productionQueue[0];
           const sig = `${city.ownerCivId}:${city.loyalty}:${city.loyaltyLoss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
@@ -1642,7 +1619,6 @@ export class IsoMapView {
           if (!banner) {
             this.cityBannerSig.set(key, sig);
             banner = new Container();
-            banner.pivot.y = -16; // Hang the ribbon below the front gate.
             if (city.loyalty < 100 && city.loyaltyLoss) {
               const warning = new Text({
                 resolution: this.textResolution,
@@ -1700,7 +1676,7 @@ export class IsoMapView {
               rightWidth: 152,
               topHeight: 0,
               bottomHeight: 0,
-              width: Math.max(114, nameTxt.width + badgeWidth + 47) / paperScale,
+              width: Math.max(96, nameTxt.width + badgeWidth + 47) / paperScale,
               height: this.chrome[0]!.orig.height,
             });
             ribbon.scale.set(paperScale);
@@ -1749,7 +1725,10 @@ export class IsoMapView {
             this.cityBanners.set(key, banner);
             this.world.addChild(banner);
           }
-          banner.position.set(sx, sy + TILE_H * 0.9);
+          // Let a close zoom reveal the drawing without enlarging the nameplate over it.
+          const labelScale = Math.min(1, 1.25 / this.zoom);
+          banner.scale.set(labelScale);
+          banner.position.set(sx, sy + TILE_H / 2 + (small ? 22 : 25) + 16 * labelScale);
           banner.zIndex = 20000;
         }
 
@@ -1764,13 +1743,16 @@ export class IsoMapView {
             this.unitFootings.set(key, footing);
             this.actors.addChild(footing);
           }
-          const footX = sx + (city ? 24 : 0),
-            footY = sy + TILE_H * (city ? 0.72 : 0.62);
+          const footX = sx + (city ? 31 : 0),
+            footY = sy + TILE_H * (city ? 0.74 : 0.62);
           footing.position.set(footX, footY);
+          footing.scale.set(city ? 0.82 : 1);
           footing.setAppearance(active, this.civColor(topUnit.ownerCivId));
           footing.zIndex = (gx + gy) * 10 + 4;
 
           if (active) {
+            this.selectionRingScale = city ? 0.41 : 0.63;
+            this.selectionRing.scale.set(this.selectionRingScale);
             this.selectionRing.position.set(footX, footY);
             this.selectionRing.zIndex = (gx + gy) * 10 + 4.5;
             this.selectionRing.visible = true;
@@ -1858,7 +1840,6 @@ export class IsoMapView {
     cleanup(this.tileSprites, activeTileKeys);
     cleanup(this.groundMarks, markedRows);
     cleanup(this.landmarkSprites, activePinKeys);
-    cleanup(this.cityShadows, activeCityKeys);
     cleanup(this.citySprites, activeCityKeys);
     cleanup(this.cityBanners, activeCityKeys);
     for (const key of this.cityBannerSig.keys())

@@ -1,110 +1,476 @@
 {
   "frames": {
-    "city_era_1.png": {
+    "city_era_1_town.png": {
       "frame": {
-        "x": 0,
-        "y": 0,
-        "w": 256,
-        "h": 256
+        "x": 4,
+        "y": 4,
+        "w": 320,
+        "h": 254
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 320,
+        "h": 254
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 320,
+        "h": 254
       },
       "anchor": {
-        "x": 0.5,
-        "y": 0.94
-      }
+        "x": 0.523438,
+        "y": 0.576772
+      },
+      "chimney": {
+        "x": 222,
+        "y": 83
+      },
+      "diamondWidth": 594
+    },
+    "city_era_1_town_b.png": {
+      "frame": {
+        "x": 414,
+        "y": 4,
+        "w": 320,
+        "h": 219
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 219
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 219
+      },
+      "anchor": {
+        "x": 0.541406,
+        "y": 0.569064
+      },
+      "chimney": {
+        "x": 132,
+        "y": 42
+      },
+      "diamondWidth": 569
+    },
+    "city_era_1.png": {
+      "frame": {
+        "x": 824,
+        "y": 4,
+        "w": 400,
+        "h": 251
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 400,
+        "h": 251
+      },
+      "sourceSize": {
+        "w": 400,
+        "h": 251
+      },
+      "anchor": {
+        "x": 0.480625,
+        "y": 0.50747
+      },
+      "chimney": {
+        "x": 249,
+        "y": 7
+      },
+      "diamondWidth": 632
+    },
+    "city_era_1_b.png": {
+      "frame": {
+        "x": 1234,
+        "y": 4,
+        "w": 400,
+        "h": 218
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 400,
+        "h": 218
+      },
+      "sourceSize": {
+        "w": 400,
+        "h": 218
+      },
+      "anchor": {
+        "x": 0.4925,
+        "y": 0.613532
+      },
+      "chimney": {
+        "x": 128,
+        "y": 52
+      },
+      "diamondWidth": 634
+    },
+    "city_era_2_town.png": {
+      "frame": {
+        "x": 4,
+        "y": 364,
+        "w": 320,
+        "h": 245
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 245
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 245
+      },
+      "anchor": {
+        "x": 0.510938,
+        "y": 0.578571
+      },
+      "chimney": {
+        "x": 68,
+        "y": 61
+      },
+      "diamondWidth": 599
+    },
+    "city_era_2_town_b.png": {
+      "frame": {
+        "x": 414,
+        "y": 364,
+        "w": 320,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 205
+      },
+      "anchor": {
+        "x": 0.511719,
+        "y": 0.60061
+      },
+      "chimney": {
+        "x": 183,
+        "y": 4
+      },
+      "diamondWidth": 546
     },
     "city_era_2.png": {
       "frame": {
-        "x": 256,
-        "y": 0,
-        "w": 256,
-        "h": 256
+        "x": 824,
+        "y": 364,
+        "w": 400,
+        "h": 254
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 400,
+        "h": 254
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 400,
+        "h": 254
       },
       "anchor": {
-        "x": 0.5,
-        "y": 0.94
-      }
+        "x": 0.51375,
+        "y": 0.59252
+      },
+      "chimney": {
+        "x": 300,
+        "y": 39
+      },
+      "diamondWidth": 654
+    },
+    "city_era_2_b.png": {
+      "frame": {
+        "x": 1234,
+        "y": 364,
+        "w": 400,
+        "h": 264
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 400,
+        "h": 264
+      },
+      "sourceSize": {
+        "w": 400,
+        "h": 264
+      },
+      "anchor": {
+        "x": 0.52,
+        "y": 0.60322
+      },
+      "chimney": {
+        "x": 65,
+        "y": 93
+      },
+      "diamondWidth": 688
+    },
+    "city_era_3_town.png": {
+      "frame": {
+        "x": 4,
+        "y": 724,
+        "w": 320,
+        "h": 248
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 248
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 248
+      },
+      "anchor": {
+        "x": 0.569531,
+        "y": 0.542843
+      },
+      "chimney": {
+        "x": 271,
+        "y": 31
+      },
+      "diamondWidth": 617
+    },
+    "city_era_3_town_b.png": {
+      "frame": {
+        "x": 414,
+        "y": 724,
+        "w": 320,
+        "h": 194
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 194
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 194
+      },
+      "anchor": {
+        "x": 0.525,
+        "y": 0.54768
+      },
+      "chimney": {
+        "x": 131,
+        "y": 1
+      },
+      "diamondWidth": 510
     },
     "city_era_3.png": {
       "frame": {
-        "x": 512,
-        "y": 0,
-        "w": 256,
-        "h": 256
+        "x": 824,
+        "y": 724,
+        "w": 400,
+        "h": 267
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 400,
+        "h": 267
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 400,
+        "h": 267
       },
       "anchor": {
-        "x": 0.5,
-        "y": 0.94
-      }
+        "x": 0.550625,
+        "y": 0.527622
+      },
+      "chimney": {
+        "x": 301,
+        "y": 2
+      },
+      "diamondWidth": 740
+    },
+    "city_era_3_b.png": {
+      "frame": {
+        "x": 1234,
+        "y": 724,
+        "w": 400,
+        "h": 254
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 400,
+        "h": 254
+      },
+      "sourceSize": {
+        "w": 400,
+        "h": 254
+      },
+      "anchor": {
+        "x": 0.515625,
+        "y": 0.53002
+      },
+      "chimney": {
+        "x": 140,
+        "y": 20
+      },
+      "diamondWidth": 702
+    },
+    "city_era_4_town.png": {
+      "frame": {
+        "x": 4,
+        "y": 1084,
+        "w": 320,
+        "h": 212
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 212
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 212
+      },
+      "anchor": {
+        "x": 0.553125,
+        "y": 0.570755
+      },
+      "chimney": {
+        "x": 94,
+        "y": 49
+      },
+      "diamondWidth": 565
+    },
+    "city_era_4_town_b.png": {
+      "frame": {
+        "x": 414,
+        "y": 1084,
+        "w": 320,
+        "h": 209
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 209
+      },
+      "sourceSize": {
+        "w": 320,
+        "h": 209
+      },
+      "anchor": {
+        "x": 0.5875,
+        "y": 0.587321
+      },
+      "chimney": {
+        "x": 266,
+        "y": 64
+      },
+      "diamondWidth": 580
     },
     "city_era_4.png": {
       "frame": {
-        "x": 768,
-        "y": 0,
-        "w": 256,
-        "h": 256
+        "x": 824,
+        "y": 1084,
+        "w": 400,
+        "h": 267
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 400,
+        "h": 267
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 400,
+        "h": 267
       },
       "anchor": {
-        "x": 0.5,
-        "y": 0.94
-      }
+        "x": 0.48375,
+        "y": 0.561798
+      },
+      "chimney": {
+        "x": 277,
+        "y": 48
+      },
+      "diamondWidth": 692
+    },
+    "city_era_4_b.png": {
+      "frame": {
+        "x": 1234,
+        "y": 1084,
+        "w": 400,
+        "h": 228
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 400,
+        "h": 228
+      },
+      "sourceSize": {
+        "w": 400,
+        "h": 228
+      },
+      "anchor": {
+        "x": 0.52875,
+        "y": 0.508772
+      },
+      "chimney": {
+        "x": 140,
+        "y": 4
+      },
+      "diamondWidth": 668
     }
   },
   "meta": {
-    "app": "sprite-sheet-skill",
-    "version": "1.0",
     "image": "atlas.png",
     "format": "RGBA8888",
     "size": {
-      "w": 1024,
-      "h": 256
+      "w": 1640,
+      "h": 1440
     },
     "scale": "1"
   }
