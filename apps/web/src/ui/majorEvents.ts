@@ -46,7 +46,8 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
   }
   const advance = events.find(e => e.type === 'ERA_ADVANCED' && e.civId === player);
   const discoveries = events.filter(e => e.type === 'TECH_UNLOCKED' && e.civId === player);
-  const people = events.filter(e => e.type === 'GREAT_PERSON' && e.civId === player);
+  const people = events.filter(e => e.type === 'GREAT_PERSON').filter(e => e.civId === player);
+  const earned = people.reduce((total, e) => total + (e.count ?? 1), 0);
   for (const event of events) {
     switch (event.type) {
       case 'ERA_ADVANCED': {
@@ -79,8 +80,8 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       }
       case 'GREAT_PERSON':
         if (event === people[0])
-          report(people.length === 1 ? 'A Great Person emerges' : people.length + ' Great People emerge',
-            'Your civilization gained ' + (people.length === 1 ? 'a cultural milestone.' : people.length + ' cultural milestones.'), '/assets/events/great-person.webp');
+          report(earned === 1 ? 'A Great Person emerges' : earned + ' Great People emerge',
+            'Your civilization gained ' + (earned === 1 ? 'a cultural milestone.' : earned + ' cultural milestones.'), '/assets/events/great-person.webp');
         break;
       case 'DIPLOMACY_CHANGED': {
         if ((event.civId !== player && event.targetCivId !== player) || event.action === 'TRADE_DEAL') break;
@@ -110,7 +111,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const peaceful = event.type === 'CITY_FLIPPED';
         const title = city.name + (wasYours ? ' lost' : peaceful ? ' joins your civilization' : ' captured');
         report(title, city.name + (peaceful ? ' has pledged allegiance to ' : ' is now under the control of ') +
-          (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.', art('actions', 'found_city'), wasYours);
+          (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.', '/assets/events/city-allegiance.webp', wasYours);
         break;
       }
       case 'CITY_FOUNDED':

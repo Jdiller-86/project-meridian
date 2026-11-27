@@ -20,6 +20,27 @@ describe('Codex references', () => {
   });
 });
 
+it('has a distinct, shipped illustration for every civilization starting wonder', async () => {
+  const { CIV_LIST } = await import('@meridian/content');
+  const { existsSync } = await import('node:fs');
+  for (const civ of CIV_LIST) {
+    const wonders = civ.effects.startingWonders ?? [];
+    const images = wonders.map(name => entries.get('wonders/' + name)!.image);
+    expect(new Set(images).size).toBe(wonders.length);
+    for (const image of images) expect(existsSync(new URL('../public' + image, import.meta.url))).toBe(true);
+  }
+});
+
+it('uses the same leader painting in the Codex and diplomacy for every civilization', async () => {
+  const { CIV_LIST } = await import('@meridian/content');
+  const { existsSync } = await import('node:fs');
+  for (const civ of CIV_LIST) {
+    const image = entries.get('civs/' + civ.id)!.image;
+    expect(image).toBe('/assets/diplomacy/' + civ.id + '.webp');
+    expect(existsSync(new URL('../public' + image, import.meta.url))).toBe(true);
+  }
+});
+
 it('shows a shipped map painting for each terrain article', async () => {
   const { existsSync } = await import('node:fs');
   for (const terrain of TERRAIN_LIST) {

@@ -1,4 +1,4 @@
-import { CIVS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
 import {
   canLaunch,
   isEliminated,
@@ -60,8 +60,10 @@ export class VictoryPanel {
     if (state.winner || isEliminated(state, human)) {
       const winner = state.civs.find(c => c.id === state.winner?.civId);
       const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
-      document.getElementById('endgame-title')!.textContent =
-        winner?.id === human.id ? 'Victory' : 'Defeat';
+      const won = winner?.id === human.id;
+      document.getElementById('endgame-title')!.textContent = won ? 'Victory' : 'Defeat';
+      this.ending.querySelector<HTMLImageElement>('.victory-seal')!.src =
+        won ? '/assets/ui/icons/frames/victory.png' : '/assets/events/defeat.webp';
       document.getElementById('endgame-summary')!.textContent =
         state.winner && winner ? CIVS_BY_ID[winner.templateId]!.name +
         ' won ' +
@@ -132,7 +134,7 @@ export class VictoryPanel {
           ECONOMIC_TARGET.toLocaleString() +
           ' gold' +
           (bank
-            ? ' · World Bank ' + (bank.bankTurns ?? 0) + '/5 turns'
+            ? ' · World Bank ' + (bank.bankTurns ?? 0) + '/' + BUILDINGS_BY_ID.world_bank!.cost + ' turns'
             : civ.gold >= ECONOMIC_TARGET
               ? ' · Build World Bank in capital'
               : ''),

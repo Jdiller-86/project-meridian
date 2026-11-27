@@ -10,15 +10,17 @@ for (const entry of await readdir(dist, { recursive: true, withFileTypes: true }
   if (!entry.isFile()) continue;
   const fullPath = join(entry.parentPath, entry.name);
   const path = relative(dist, fullPath).split(sep).join('/');
-  // The game loads packed sheets. Only the Codex uses individual unit portraits.
+  // The map loads packed sheets. The interface uses individual unit portraits.
   if (path.endsWith('.gif') ||
       /^assets\/(terrain_connected|ambient)\/[^/]+\/frames\//.test(path) ||
       (/^assets\/units\/[^/]+\/frames\//.test(path) && !/\/idle_(ne|se)\.png$/.test(path))) {
     await unlink(fullPath);
     continue;
   }
-  // Standalone terrain sets remain available online for artwork reference.
-  if (path !== 'sw.js' && !path.startsWith('assets/terrain_suite/') &&
+  // Keep alternate atlas formats and historical art available online for reference.
+  if (path !== 'sw.js' && !/^assets\/(terrain|terrain_suite|cities\/ancient_city)\//.test(path) &&
+      !/^assets\/ui\/(actions|codex|controls|eras|icons|techs)\/atlas\.(json|png)$/.test(path) &&
+      !path.startsWith('assets/ui/tactical/frames/') && !path.startsWith('assets/terrain_connected/roads/atlas.') &&
       !/^assets\/terrain_connected\/(ground|features|fog_cartography)\//.test(path)) files.push(path);
 }
 files.sort();

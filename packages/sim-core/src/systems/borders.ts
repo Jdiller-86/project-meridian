@@ -216,10 +216,12 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
         if (unit.ownerCivId === civId && unit.pos.x === city.pos.x && unit.pos.y === city.pos.y)
           unit.ownerCivId = rival;
       }
+      const recipient = state.civs.find(c => c.id === rival)!;
       city.ownerCivId = rival;
+      city.isCapital = city.id === 'city_' + recipient.templateId + '_1';
       city.loyalty = 100;
       city.loyaltyLoss = 0;
-      state.civs.find((c) => c.id === rival)!.culturalMilestones++;
+      recipient.culturalMilestones++;
       events.push({ type: 'CITY_FLIPPED', cityId: city.id, from: civId, to: rival });
     }
   }

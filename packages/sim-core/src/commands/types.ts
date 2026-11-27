@@ -82,7 +82,7 @@ export type SimEvent =
   | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }
   | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank'; turn: number }
   | { type: 'ERA_ADVANCED'; civId: CivId; era: number }
-  | { type: 'GREAT_PERSON'; civId: CivId }
+  | { type: 'GREAT_PERSON'; civId: CivId; count?: number }
   | { type: 'CARGO_CHANGED'; unitId: UnitId; shipId: UnitId; embarked: boolean }
   | { type: 'TURN_ENDED'; civId: CivId; nextCivId: CivId; turn: number }
   | { type: 'COMMAND_REJECTED'; commandType: GameCommand['type']; reason: string };

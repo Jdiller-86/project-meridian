@@ -149,6 +149,34 @@ describe('Culture, supply and frontier loyalty', () => {
     expect(availableResource(restored, rome.ownerCivId, 'wine')).toBe(1);
     expect(s.version).toBe(1);
   });
+  it('restores the capital when citizens rejoin its founder', () => {
+    const { s, rome, egypt, tile } = fixture();
+    s.units = {};
+    const founder = rome.ownerCivId;
+    s.cities.outpost = { ...rome, id: 'outpost', isCapital: false, wonders: Array(40).fill('Ancient Wonder') };
+    rome.ownerCivId = egypt.ownerCivId;
+    rome.isCapital = false;
+    rome.loyalty = 1;
+    for (const n of getNeighbors8(rome.pos, s.map.width, s.map.height)) tile(n.x, n.y).ownerCivId = founder;
+    expect(resolveLoyalty(s, egypt.ownerCivId)).toContainEqual({ type: 'CITY_FLIPPED', cityId: rome.id, from: egypt.ownerCivId, to: founder });
+    expect(rome.isCapital).toBe(true);
+  });
+  it('resumes stored inspiration and reports all earned Great People in one event', () => {
+    const { s } = fixture();
+    const civ = s.civs[s.activeCivIndex]!;
+    civ.greatPersonCulture = 720;
+    const result = applyCommand(restoreGameState(s), { type: 'END_TURN', civId: civ.id });
+    expect(result.events.filter(e => e.type === 'GREAT_PERSON')).toEqual([{ type: 'GREAT_PERSON', civId: civ.id, count: 3 }]);
+    expect(result.nextState.civs[0]!.greatPeople).toBe((civ.greatPeople ?? 0) + 3);
+  });
+  it('rejects unreadable era and city inventory values before resuming a campaign', () => {
+    const { s, rome } = fixture();
+    Reflect.set(s.civs[0]!, 'era', 5);
+    expect(() => restoreGameState(s)).toThrow('Invalid game data');
+    s.civs[0]!.era = 1;
+    Reflect.set(rome, 'wonders', 'Ancient Wonder');
+    expect(() => restoreGameState(s)).toThrow('Invalid game data');
+  });
   it('requires four tiles from one rival, subtracts garrisons, clamps loss and flips exactly once', () => {
     const { s, rome, egypt, tile } = fixture();
     s.units = {};

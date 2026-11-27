@@ -1,3 +1,4 @@
+import { createUnit } from './units.js';
 import {
   BUILDINGS_BY_ID,
   CIVS_BY_ID,
@@ -229,21 +230,8 @@ export function createInitialGameState(
   const romePos = capitals[0]!;
   const cities: Record<string, City> = {};
   const units: Record<string, Unit> = {};
-  function spawn(id: string, ownerCivId: string, typeId: string, pos: GridCoord): void {
-    units[id] = {
-      id,
-      ownerCivId,
-      typeId,
-      pos: { ...pos },
-      hp: 6,
-      maxHp: 6,
-      movesLeft: UNITS_BY_ID[typeId]!.move,
-      isArmy: false,
-      veteranTier: 0,
-      winsCount: 0,
-      fortified: false,
-      cargoUnitIds: [],
-    };
+  function spawn(id: string, civ: Civilization, typeId: string, pos: GridCoord): void {
+    units[id] = createUnit(id, civ, typeId, pos);
   }
   function civilization(id: string): Civilization {
     return {
@@ -298,10 +286,10 @@ export function createInitialGameState(
         lockedTiles: [],
       };
       for (let j = 1; j <= 3; j++)
-        spawn('unit_' + def.id + '_warrior_' + j, civ.id, 'warrior', neighbors[0]!);
-      spawn('unit_' + def.id + '_settler_1', civ.id, 'settler', neighbors[1]!);
+        spawn('unit_' + def.id + '_warrior_' + j, civ, 'warrior', neighbors[0]!);
+      spawn('unit_' + def.id + '_settler_1', civ, 'settler', neighbors[1]!);
     } else {
-      spawn('unit_' + def.id + '_settler_1', civ.id, 'settler', pos);
+      spawn('unit_' + def.id + '_settler_1', civ, 'settler', pos);
     }
     const luxury = RESOURCE_LIST.filter((r) => r.category === 'luxury')[i]!;
     const luxuryTile = ring.find(t => isPassableLand(t.terrain) && luxury.validTerrains.includes(t.terrain)) ?? ring[2]!;
@@ -385,20 +373,7 @@ export function createInitialGameState(
     tile.hasBarbarianCamp = true;
     campsPlaced++;
     const barbId = `unit_barb_${campsPlaced}`;
-    units[barbId] = {
-      id: barbId,
-      typeId: 'warrior',
-      ownerCivId: barbarians.id,
-      pos: { x: tile.x, y: tile.y },
-      hp: 6,
-      maxHp: 6,
-      movesLeft: 1,
-      isArmy: false,
-      veteranTier: 0,
-      winsCount: 0,
-      fortified: false,
-      cargoUnitIds: [],
-    };
+    spawn(barbId, barbarians, 'warrior', tile);
     return true;
   };
 
@@ -482,11 +457,15 @@ export function restoreGameState(saved: GameState): GameState {
     !saved.civs.every(
       (c) =>
         (CIVS_BY_ID[c.templateId] || c.templateId === 'barbarians') &&
+        [1, 2, 3, 4].includes(c.era) &&
+        typeof c.isHuman === 'boolean' &&
+        Number.isSafeInteger(c.culturalMilestones) && c.culturalMilestones >= 0 &&
+        (c.greatPersonCulture === undefined || (Number.isSafeInteger(c.greatPersonCulture) && c.greatPersonCulture >= 0)) &&
         Array.isArray(c.unlockedTechs) &&
         c.unlockedTechs.every((id) => TECHS_BY_ID[id]) &&
         (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&
         Number.isFinite(c.techProgress) &&
-        Array.isArray(c.spaceshipModules) &&
+        Array.isArray(c.spaceshipModules) && c.spaceshipModules.every(id => BUILDINGS_BY_ID[id]?.kind === 'module') &&
         (c.arrivalTurn === undefined || Number.isSafeInteger(c.arrivalTurn)) &&
         Array.isArray(c.visibleBitset) &&
         Array.isArray(c.exploredBitset) &&
@@ -529,6 +508,10 @@ export function restoreGameState(saved: GameState): GameState {
       ([id, c]) =>
         validActor(c) &&
         id === c.id &&
+        typeof c.name === 'string' && typeof c.isCapital === 'boolean' &&
+        ['balanced', 'food', 'production', 'trade'].includes(c.focus) &&
+        Number.isFinite(c.cultureTotal) && Number.isFinite(c.loyalty) && c.loyalty >= 0 && c.loyalty <= 100 &&
+        (c.wonders === undefined || (Array.isArray(c.wonders) && c.wonders.every(w => typeof w === 'string'))) &&
         Number.isFinite(c.productionProgress) &&
         Number.isFinite(c.foodProgress) &&
         Number.isSafeInteger(c.population) &&

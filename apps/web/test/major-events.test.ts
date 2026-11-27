@@ -18,8 +18,7 @@ it('pairs an era with its discovery and groups Great People earned together', ()
   const events: SimEvent[] = [
     { type: 'ERA_ADVANCED', civId: human.id, era: 2 },
     { type: 'TECH_UNLOCKED', civId: human.id, techId: 'monarchy' },
-    { type: 'GREAT_PERSON', civId: human.id },
-    { type: 'GREAT_PERSON', civId: human.id },
+    { type: 'GREAT_PERSON', civId: human.id, count: 2 },
   ];
   const reports = majorEvents(before, state, events);
   expect(reports.map(report => report.title)).toEqual(['Monarchy established', '2 Great People emerge']);

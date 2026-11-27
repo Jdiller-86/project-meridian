@@ -4,7 +4,7 @@ import {
   getProductionItemCost, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
-import { art, eras } from './codexEntries.js';
+import { art, entries, eras, wonderKey } from './codexEntries.js';
 import { unitPortrait } from './unitArt.js';
 import './cityScreen.css';
 
@@ -108,7 +108,8 @@ export class CityScreen {
     ] as const;
     id('city-yields').replaceChildren(...stats.map(([icon, label, value]) => {
       const block = el('div'), term = el('dt', label), amount = el('dd', (value > 0 ? '+' : '') + value);
-      block.append(image(art('icons', icon)), term, amount);
+      term.prepend(image(art('icons', icon)));
+      block.append(term, amount);
       return block;
     }));
     for (const btn of this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')) {
@@ -176,7 +177,7 @@ export class CityScreen {
       choice.className = 'city-price';
       choice.append(el('small', cost + (def.id === 'world_bank' ? ' turns' : ' prod.')));
       const queued = kind !== 'unit' && city.productionQueue.some(p => p.id === def.id);
-      const btn = action(queued ? 'Queued' : 'Add', 'Queue ' + def.name, 'add-' + def.id, () =>
+      const btn = action(queued ? 'Queued' : 'Queue', (queued ? 'Queued ' : 'Queue ') + def.name, 'add-' + def.id, () =>
         this.dispatch({ type: 'QUEUE_PRODUCTION', cityId: city.id, kind, id: def.id }));
       btn.disabled = queued;
       choice.append(btn);
@@ -254,7 +255,11 @@ export class CityScreen {
     const inventory = [...city.buildings, ...(city.wonders ?? [])];
     const buildings = id('city-buildings');
     buildings.replaceChildren(...inventory.map(key => {
-      const def = BUILDINGS_BY_ID[key]!;
+      const def = BUILDINGS_BY_ID[key];
+      if (!def) {
+        const wonder = entries.get(wonderKey(key));
+        return entry(key, wonder?.kind ?? 'Wonder', wonder?.image);
+      }
       return entry(def.name, def.description + (def.maintenance ? ' · ' + def.maintenance + ' gold upkeep' : ''), asset('projects/' + key));
     }));
     if (!inventory.length) buildings.append(el('p', 'No completed buildings or wonders yet.'));

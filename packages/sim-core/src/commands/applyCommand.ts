@@ -1,3 +1,4 @@
+import { createUnit } from '../systems/units.js';
 import { ARRIVAL_TURNS, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
 import {
@@ -5,7 +6,7 @@ import {
   resolveDiplomacy,
   updateContacts,
 } from '../systems/diplomacy.js';
-import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState, GridCoord } from '../state/types.js';
@@ -19,7 +20,6 @@ import {
   isProductionAvailable,
   getProductionItemCost,
   resolveEndTurn,
-  maxMoves,
   getAvailableTechs,
 } from '../systems/economy.js';
 import { canEmbark, canDisembark, getMoveGroup, getTileMoveCost } from '../systems/pathfinding.js';
@@ -347,27 +347,15 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
 
       const toMerge = matching.slice(0, 3);
       const highestVet = Math.max(...toMerge.map((u) => u.veteranTier)) as 0 | 1 | 2;
-      const ownerCivId = toMerge[0]!.ownerCivId;
       for (const u of toMerge) {
         delete nextState.units[u.id];
       }
 
       nextState.nextEntitySeq += 1;
       const armyId = `army_${cmd.unitTypeId}_${nextState.nextEntitySeq}`;
-      nextState.units[armyId] = {
-        id: armyId,
-        typeId: cmd.unitTypeId,
-        ownerCivId,
-        pos: { x: wx, y: cmd.tile.y },
-        hp: 10,
-        maxHp: 10,
-        movesLeft: maxMoves(active, def.id),
-        isArmy: true,
-        veteranTier: highestVet,
-        winsCount: 0,
-        fortified: false,
-        cargoUnitIds: [],
-      };
+      const army = createUnit(armyId, active, def.id, { x: wx, y: cmd.tile.y }, true);
+      army.veteranTier = highestVet;
+      nextState.units[armyId] = army;
 
       return {
         nextState,

@@ -34,6 +34,8 @@ const handicap = z.object({
 export const DIFFICULTIES = z.record(z.enum(Object.keys(difficulties) as Difficulty[]), handicap).parse(difficulties);
 
 export const HEALING = z.object({
+  unitHp: z.number().int().positive(),
+  armyHp: z.number().int().positive(),
   field: z.number().min(0).max(1),
   territory: z.number().min(0).max(1),
   city: z.number().min(0).max(1),

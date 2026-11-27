@@ -39,6 +39,17 @@ describe('@meridian/content datasets', () => {
   });
 
   it('maintains referential integrity across units, techs, buildings, and resources', () => {
+    for (const list of [BUILDING_LIST, CIV_LIST, RESOURCE_LIST, TECH_LIST, TERRAIN_LIST, UNIT_LIST]) {
+      expect(new Set(list.map(item => item.id)).size).toBe(list.length);
+    }
+    const terrainIds = new Set(TERRAIN_LIST.map(terrain => terrain.id));
+    for (const resource of RESOURCE_LIST) {
+      if (resource.revealTech) expect(TECHS_BY_ID[resource.revealTech]).toBeDefined();
+      for (const terrain of resource.validTerrains) expect(terrainIds.has(terrain)).toBe(true);
+    }
+    for (const civ of CIV_LIST) {
+      for (const tech of civ.startingTechs) expect(TECHS_BY_ID[tech]).toBeDefined();
+    }
     for (const unit of UNIT_LIST) {
       if (unit.unlockTech !== null) {
         expect(TECHS_BY_ID[unit.unlockTech]).toBeDefined();

@@ -22,7 +22,7 @@ import {
   type GameState,
   type SimEvent,
 } from '@meridian/sim-core';
-import { IsoMapView } from './renderer/IsoMapView.js';
+import type { IsoMapView } from './renderer/IsoMapView.js';
 import { loadCampaign, saveGameState } from './storage/saveStore.js';
 import { wartimeSummary } from './ui/majorEvents.js';
 import { bindEventHistory, campaignEvents, openingHistory } from './ui/eventHistory.js';
@@ -311,7 +311,8 @@ async function bootstrap(): Promise<void> {
   }, 'Could not save your campaign. You are still on the map.');
 
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
-  mapView = await IsoMapView.create(container, state, {
+  const { IsoMapView: MapRenderer } = await import('./renderer/IsoMapView.js');
+  mapView = await MapRenderer.create(container, state, {
     onViewport: (v) => minimap.draw(state, v),
     onHover: (info) => hud.updateHover(info),
     onMoveModeChange: (active) => hud.updateMoveMode(active),

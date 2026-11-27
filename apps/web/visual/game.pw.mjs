@@ -12,6 +12,24 @@ async function start(page, scene) {
   await enterCampaign(page);
 }
 
+test('a saved Egyptian wonder is readable in the city holdings after a change of owner', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('orders');
+    const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.cities.city_rome_1.wonders = ['Hanging Gardens'];
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await enterCampaign(page);
+  await page.getByRole('button', { name: /Loyalty falling/ }).click();
+  await page.getByRole('button', { name: 'Holdings', exact: true }).click();
+  const holding = page.locator('#city-buildings .city-entry').filter({ hasText: 'Hanging Gardens' });
+  await expect(holding).toContainText('Ancient wonder');
+  await expect(holding.locator('img')).toHaveJSProperty('naturalWidth', 192);
+});
+
 test('city production, loyalty, diplomacy and trade controls', async ({ page }) => {
   await start(page, 'orders');
   await page.getByRole('button', { name: /Loyalty falling/ }).click();
@@ -236,6 +254,9 @@ for (const ending of ['defeat', 'victory']) {
   test('campaign ending: ' + ending, async ({ page }) => {
     await start(page, ending);
     await expect(page.locator('#endgame-title')).toHaveText(new RegExp(ending, 'i'));
+    const seal = page.locator('#endgame .victory-seal');
+    await expect(seal).toHaveAttribute('src', ending === 'defeat' ? '/assets/events/defeat.webp' : '/assets/ui/icons/frames/victory.png');
+    await seal.evaluate(img => img.decode());
     await expect(page.locator('#empire-stats p')).toHaveCount(6);
     await page.locator('#new-campaign').click();
     await expect(page.locator('#campaign-setup')).toBeVisible();

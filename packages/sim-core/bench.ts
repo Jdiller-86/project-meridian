@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
-import { createInitialGameState, runAiTurn, relation, type GameState } from './src/index.js';
+import { createInitialGameState, runAiTurn, isEliminated, relation, type GameState } from './src/index.js';
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -77,17 +77,20 @@ for (let game = 0; game < games; game++) {
       )
         wars++;
     }
-    assert(result.nextState.activeCivIndex === (state.activeCivIndex + 1) % state.civs.length);
+    let next = (state.activeCivIndex + 1) % state.civs.length;
+    while (isEliminated(result.nextState, result.nextState.civs[next]!)) next = (next + 1) % state.civs.length;
+    assert.equal(result.nextState.activeCivIndex, next);
+    assert.equal(result.nextState.turn, state.turn + Number(next <= state.activeCivIndex));
     state = result.nextState;
     verify(state);
   }
   if ((game + 1) % 5 === 0) console.log(`Completed ${game + 1}/${games} matches`);
   const maxEra = Math.max(...state.civs.map((c) => c.era));
   for (let era = 0; era < maxEra; era++) eraMatches[era]!++;
-  if (state.winner)
+  if (state.winner) {
     victories.push({ seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType });
-  if (state.winner)
     victoryTypes[state.winner.victoryType] = (victoryTypes[state.winner.victoryType] ?? 0) + 1;
+  }
   const outcome = state.winner?.civId ?? 'unresolved';
   outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
 }

@@ -176,13 +176,23 @@ for (const r of RESOURCE_LIST) {
     ],
   });
 }
-for (const c of CIV_LIST)
+export const wonderKey = (name: string) => 'wonders/' + name;
+for (const c of CIV_LIST) {
+  const wonders = c.effects.startingWonders ?? [];
+  for (const name of wonders) {
+    add({
+      key: wonderKey(name), category: 'buildings', name, kind: 'Ancient wonder',
+      image: '/assets/city-ledger/projects/' + name.toLowerCase().replaceAll(' ', '-') + '.webp',
+      description: 'One of the wonders that can be founded with the first capital of ' + c.name + '.',
+      facts: [], links: [group('Civilization', ['civs/' + c.id])],
+    });
+  }
   add({
     key: 'civs/' + c.id,
     category: 'civs',
     name: c.name,
     kind: 'Civilization',
-    image: art('codex', 'cat_civs'),
+    image: '/assets/diplomacy/' + c.id + '.webp',
     description: c.alwaysOnTrait.name + ' · ' + c.alwaysOnTrait.description,
     facts: facts({
       Leader: c.leader,
@@ -196,8 +206,9 @@ for (const c of CIV_LIST)
       ),
       Cities: c.cityNames.join(', '),
     }),
-    links: [group('Starting technologies', c.startingTechs.map(techKey))],
+    links: [group('Starting technologies', c.startingTechs.map(techKey)), group('Starting wonders', wonders.map(wonderKey))],
   });
+}
 
 export const unlocks = new Map<string, string[]>();
 for (const t of TECH_LIST) {
@@ -209,12 +220,11 @@ for (const t of TECH_LIST) {
     if (!key) {
       // The research data also names discoveries without a standalone gameplay definition.
       key = 'unlocks/' + id;
-      const building = ['market', 'aqueduct', 'university', 'bank'].includes(id);
       add({
         key,
-        category: building ? 'buildings' : 'techs',
+        category: 'techs',
         name: title(id),
-        kind: building ? 'Building unlock' : 'Research unlock',
+        kind: 'Research unlock',
         image: art('techs', t.id),
         description: `Unlocked by ${t.name} in the ${eras[t.era - 1]} era.`,
         facts: [],
@@ -242,32 +252,6 @@ for (const t of TECH_LIST) {
         'Leads to',
         TECH_LIST.filter((next) => next.prerequisites.includes(t.id)).map((next) =>
           techKey(next.id),
-        ),
-      ),
-    ],
-  });
-}
-
-// Later-era resources already name their reveal technologies in the content pack.
-for (const r of RESOURCE_LIST) {
-  if (!r.revealTech || entries.has(techKey(r.revealTech))) continue;
-  const id = r.revealTech;
-  add({
-    key: techKey(id),
-    category: 'techs',
-    name: title(id),
-    kind: 'Referenced technology',
-    image: art('codex', 'cat_techs'),
-    description: '',
-    facts: [],
-    links: [
-      group(
-        'Reveals',
-        byId(
-          'resources',
-          RESOURCE_LIST.filter((resource) => resource.revealTech === id).map(
-            (resource) => resource.id,
-          ),
         ),
       ),
     ],

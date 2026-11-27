@@ -4,7 +4,6 @@ import {
   ROAD_DIRECTIONS,
   isoToGrid,
   wrapX,
-  TILE_W,
   type GameState,
 } from '@meridian/sim-core';
 import type { MapViewport } from '../ui/Minimap.js';

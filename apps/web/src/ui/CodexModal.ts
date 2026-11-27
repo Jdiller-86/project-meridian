@@ -28,7 +28,7 @@ export class CodexModal {
           id === 'techs' ? 'Techs' : id === 'terrain' ? 'Terrain' : id === 'civs' ? 'Civs' : name,
         ),
       );
-      button.setAttribute('aria-label', name);
+      if (button.textContent !== name) button.setAttribute('aria-label', button.textContent + ' · ' + name);
       button.dataset.tip = name;
       button.dataset.category = id;
       button.onclick = () => {

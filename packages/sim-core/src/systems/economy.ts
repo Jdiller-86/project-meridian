@@ -1,3 +1,4 @@
+import { createUnit, maxMoves } from './units.js';
 import { campaignHandicap } from './handicap.js';
 import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { ECONOMIC_TARGET, checkVictory, isEliminated, removeDefeatedForces } from './victory.js';
@@ -21,7 +22,7 @@ import {
   type ResourceId,
 } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
-import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
+import { getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, Civilization, GameState, Tile, Unit } from '../state/types.js';
 import { recomputeVisibility } from './visibility.js';
 
@@ -199,16 +200,6 @@ function candidateCoast(state: GameState, city: City): boolean {
     (n) => state.map.tiles[getTileIndex(n.x, n.y, state.map.width)]!.terrain === 'coast',
   );
 }
-export function maxMoves(civ: Civilization, id: string): number {
-  const def = UNITS_BY_ID[id]!,
-    effects = CIVS_BY_ID[civ.templateId]?.effects;
-  return (
-    def.move +
-    (def.domain === 'naval' ? (effects?.navalMove ?? 0) : 0) +
-    (id === 'tank' && civ.era === 4 ? (effects?.tankMove ?? 0) : 0) +
-    (id === 'horseman' ? (effects?.horseMove ?? 0) : 0)
-  );
-}
 export function getAvailableBuilds(
   state: GameState,
   city: City,
@@ -294,20 +285,7 @@ export function completeCityProduction(
     if (unitDef) {
       state.nextEntitySeq += 1;
       spawnedUnitId = `unit_${civ.templateId}_${state.nextEntitySeq}`;
-      state.units[spawnedUnitId] = {
-        id: spawnedUnitId,
-        typeId: unitDef.id,
-        ownerCivId: civ.id,
-        pos: { x: city.pos.x, y: city.pos.y },
-        hp: 6,
-        maxHp: 6,
-        movesLeft: maxMoves(civ, unitDef.id),
-        isArmy: false,
-        veteranTier: 0,
-        winsCount: 0,
-        fortified: false,
-        cargoUnitIds: [],
-      };
+      state.units[spawnedUnitId] = createUnit(spawnedUnitId, civ, unitDef.id, city.pos);
       if (unitDef.id === 'settler' && city.population > 1) {
         city.population -= 1;
       }
@@ -441,11 +419,12 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + yields.culture;
   }
   const inspiration = CIVS_BY_ID[civ.templateId]?.effects.greatPersonThreshold ?? 240;
-  while ((civ.greatPersonCulture ?? 0) >= inspiration) {
-    civ.greatPersonCulture! -= inspiration;
-    civ.greatPeople = (civ.greatPeople ?? 0) + 1;
-    civ.culturalMilestones++;
-    events.push({ type: 'GREAT_PERSON', civId });
+  const earned = Math.floor((civ.greatPersonCulture ?? 0) / inspiration);
+  if (earned > 0) {
+    civ.greatPersonCulture! %= inspiration;
+    civ.greatPeople = (civ.greatPeople ?? 0) + earned;
+    civ.culturalMilestones += earned;
+    events.push({ type: 'GREAT_PERSON', civId, count: earned });
   }
   if (civCities.length) {
     rebuildBorders(state);

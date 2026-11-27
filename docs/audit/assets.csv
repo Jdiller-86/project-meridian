@@ -1,0 +1,666 @@
+path,family,format,width,height,frames,bytes,delivery,sha256
+apps/web/public/assets/advisors/attitude.webp,advisors,webp,512,512,1,44282,precache,1d2e1027822f6845b2fe6fefcd0f6e4b41148e1ee9ff7b078b8b43373b79855c
+apps/web/public/assets/advisors/foreign.webp,advisors,webp,512,512,1,41454,precache,929f103efd09f3ab55cde2353cbe123596de48917e27b7d9a78e4adcf583623d
+apps/web/public/assets/advisors/military.webp,advisors,webp,512,512,1,49542,precache,28b751b1e55cd0911e625842dd5f0e0ef82192a67e2ab13e25149e46fbab7c33
+apps/web/public/assets/advisors/science.webp,advisors,webp,512,512,1,52218,precache,152220e3eaa977e65a464cc913d213080212cb112c3e78a812d4743827798e18
+apps/web/public/assets/advisors/seal.webp,advisors,webp,96,96,1,4148,precache,fa7a3c1822c003f6a65ae47eb69b7cbc58adc4d5896c3b40e1e435bd35a7f8dc
+apps/web/public/assets/advisors/trade.webp,advisors,webp,512,512,1,42154,precache,367d7c272ebaf1b6f8d4ab072c107f5750a83711e4710629db8322504aa5bd97
+apps/web/public/assets/ambient/clouds/atlas.json,ambient,json,,,,1526,precache,5a9a880130b58f68a098aedfbe2f63b5ec0c5fe38728fe9e6efcfa26de7c50f7
+apps/web/public/assets/ambient/clouds/atlas.png,ambient,png,1536,256,1,39641,precache,6a15ce68ab56f892a7de4ecba8ad4d46a3a53d9019eb80088ab4ae8e9e2928f0
+apps/web/public/assets/ambient/clouds/frames/cloud_shadow_0.png,ambient,png,512,256,1,53068,source,16e72a04f522613a2181931d938de8527bc27d4ff6ef496132021a01aa2bb579
+apps/web/public/assets/ambient/clouds/frames/cloud_shadow_1.png,ambient,png,512,256,1,37391,source,245f155559f9cc7ab7db2740ecfb48423087a38b59476be120e2c99ebcb7fc7d
+apps/web/public/assets/ambient/clouds/frames/cloud_shadow_2.png,ambient,png,512,256,1,54040,source,d5f7c29c3d93c827822a4005a972fda9c26f12296f9a60c2ded53f8c27b8efa6
+apps/web/public/assets/ambient/wildlife/atlas.json,ambient,json,,,,6016,precache,92f4f4a344d91d403853b9d8d6200dd9f0a04f923fd28642a1c14ac18f9dbf87
+apps/web/public/assets/ambient/wildlife/atlas.png,ambient,png,512,512,1,183803,precache,35e4fa28eecf536a89fc99f6b451d1529108da85335b79f814735c1840e1f427
+apps/web/public/assets/ambient/wildlife/frames/bird_gull_0.png,ambient,png,128,128,1,12910,source,ced3dfb92715c725945bb7dfccfcb6dfa1c0c598718782a3d9f7e8b00ca28d44
+apps/web/public/assets/ambient/wildlife/frames/bird_gull_1.png,ambient,png,128,128,1,11446,source,9707aa656edd69b784237174400d4999331a686078b4344fb43ddd9995a20ea7
+apps/web/public/assets/ambient/wildlife/frames/bird_hawk_0.png,ambient,png,128,128,1,16509,source,2ada7b00ed8a7ebd98d860068eda4d9c58596c138b4f3992bda1fee0f3ee297f
+apps/web/public/assets/ambient/wildlife/frames/bird_hawk_1.png,ambient,png,128,128,1,14514,source,52da273b8bdb4e0041abcdb05aa0c342dd243c89181842f8bdd03468ff666dbd
+apps/web/public/assets/ambient/wildlife/frames/butterfly.png,ambient,png,128,128,1,17913,source,a0ac0930cf76df33558dde55d22ccc079f2e384d4d70b9a350a596b7ee44c580
+apps/web/public/assets/ambient/wildlife/frames/dolphin_leap.png,ambient,png,128,128,1,13861,source,eda67abf64b49c2b9c06a2b6f3ef4432169517f40b76acc315eb885775f055a7
+apps/web/public/assets/ambient/wildlife/frames/fox_gather.png,ambient,png,128,128,1,13362,source,e89cd4a60980917532f7387355b0847e963cf72e2e4efd7fc5a6ac6d5a87060d
+apps/web/public/assets/ambient/wildlife/frames/fox_stride.png,ambient,png,128,128,1,13992,source,d4988e8f613d02ef8485ddc5816c4ad0c074701a7fb41e73bde20413f8c4bd71
+apps/web/public/assets/ambient/wildlife/frames/minnow.png,ambient,png,128,128,1,7994,source,3f2fbc526f6c8248446d41e2217e66110533495b4cf0576c27016ebc237d6c6f
+apps/web/public/assets/ambient/wildlife/frames/smoke_puff.png,ambient,png,128,128,1,10166,source,cc7f497cf91347c6390b5a4a977b00c6e2e0948a3d7cd35a6dac848f1a5d78f7
+apps/web/public/assets/ambient/wildlife/frames/trade_cart_ne.png,ambient,png,128,128,1,20718,source,194ba873db47482cfef552682aef6d5c3fee0ba2e6136aafe1c19e2609ee19de
+apps/web/public/assets/ambient/wildlife/frames/trade_cart_nw.png,ambient,png,128,128,1,20657,source,98efcd51e49e111b6948c7415b7e90ae485bac85dbd6b3b4dca93462ac13bcab
+apps/web/public/assets/ambient/wildlife/frames/whale_breach.png,ambient,png,128,128,1,9810,source,91cf733b48ebcd6965aead26bd3b78e96af72e7f6e72a82baca55abc0e306321
+apps/web/public/assets/ambient/wildlife/preview_bird_gull.gif,ambient,gif,128,128,2,10646,source,0b979f3876f4969d509ae86c8fdd73ec75363bd59755626c159a48c633f5c47e
+apps/web/public/assets/ambient/wildlife/preview_bird_hawk.gif,ambient,gif,128,128,2,13231,source,e4b5633e7482aadda78fd40ed3c47d228f9b025c4ba0d3653dafe8c7858ed145
+apps/web/public/assets/armies/atlas.json,armies,json,,,,36912,precache,7c75df3624170dfa819da9db9e41887ef60e5c5ac3a1a8092b524dd9e7801365
+apps/web/public/assets/armies/atlas.webp,armies,webp,2048,2616,1,2841628,precache,1cd6b78f51ba8cd0b791af9aa8f8d7a9ea0b09c81daa69c1f59250ad12ac854f
+apps/web/public/assets/armies/portraits/aircraft.webp,armies,webp,198,108,1,27786,precache,3956a677500257f7e5ccfa078e47087a94d3791b48dd918f649e9a0e657c22c9
+apps/web/public/assets/armies/portraits/archer.webp,armies,webp,130,124,1,25290,precache,8c22a9ad09e2dc418468397eda7aa99fa2a3c2e887c28d1799fe8bc85bf3413b
+apps/web/public/assets/armies/portraits/artillery.webp,armies,webp,195,124,1,33144,precache,b806a17a9648928623ad4fe1c06c4808d65b6effae24ee6419de946c2abab2d6
+apps/web/public/assets/armies/portraits/cannon.webp,armies,webp,196,124,1,36214,precache,2eb47ca9ded97586a548028f05a04c5f14e9ee3b4c90aeeb8871c65ab47727af
+apps/web/public/assets/armies/portraits/caravel.webp,armies,webp,181,125,1,25764,precache,29c41d8c1db2713e5131088799e84ae9bb4ba1cb8bb5c8b879c0209bc55643d6
+apps/web/public/assets/armies/portraits/catapult.webp,armies,webp,184,125,1,28640,precache,aa88e7cb5fa97fc9867251aa443aa6f017fca23f6a16f86db2a0e11577f4a049
+apps/web/public/assets/armies/portraits/cruiser.webp,armies,webp,197,125,1,28104,precache,5667542555cb0c2c7b867c78d3ec5c72cc65cd405cd50ac94db496ad8804ad31
+apps/web/public/assets/armies/portraits/galley.webp,armies,webp,191,125,1,26836,precache,b115ec4daedf3db4ab0140319eb45972e957350a2a86879df94b4f9cd3632eed
+apps/web/public/assets/armies/portraits/horseman.webp,armies,webp,164,124,1,21744,precache,9d71211aa9dbd32021b2d958d25fe5a9becd096aed4630f41851c705b250f1d4
+apps/web/public/assets/armies/portraits/infantry.webp,armies,webp,119,124,1,22770,precache,b6ca56392aebb64c68eb86bbe426fb204ffaa3093c1684e3345d7d26797f3985
+apps/web/public/assets/armies/portraits/knight.webp,armies,webp,163,124,1,22760,precache,23bb9cff6485f819eb8f939da76db3cef9e97f5f09afda0a203b9f2d928d49a3
+apps/web/public/assets/armies/portraits/musketman.webp,armies,webp,125,125,1,22878,precache,33563ca25e7ea54f0146dd35a8d59b5ac1b3e0c9a6394623b0e5398c3043e21a
+apps/web/public/assets/armies/portraits/pikeman.webp,armies,webp,127,126,1,24806,precache,a83cba4a69b002e0ceffc7d3608bec7622526f407bddf15fa190ac84cb4d32ec
+apps/web/public/assets/armies/portraits/rifleman.webp,armies,webp,125,126,1,22414,precache,3ac92fc0ef3458b36545c9f65330edef77f8d8d58bd9368175999df05f8bd684
+apps/web/public/assets/armies/portraits/swordsman.webp,armies,webp,130,125,1,23830,precache,04cc0adb05a95c53cb46ceb7cca5f165917937564e51bfb648ed5aab0717c969
+apps/web/public/assets/armies/portraits/tank.webp,armies,webp,198,114,1,30430,precache,d7b45e8bc4caaa5d69c46a7adb975d9275718e5f8c5797ee1c8ef8ce13ec1f16
+apps/web/public/assets/armies/portraits/warrior.webp,armies,webp,124,124,1,25140,precache,6c76abb5bbe5f1fe86a482e62d41bae143eb5f1a480710fa80eaa9f6e2256e30
+apps/web/public/assets/cities/ancient_city/atlas.json,cities,json,,,,678,online reference,bceb7ad46232726b13cabb8dedd16f1504fd54b876bbf451a637bae04298dd7c
+apps/web/public/assets/cities/ancient_city/atlas.png,cities,png,256,256,1,80521,online reference,9f22ceeca4c29c7ace50d7de7d897e1caa713849d5233a63778e280733e08f07
+apps/web/public/assets/cities/ancient_city/frames/ancient_city.png,cities,png,256,256,1,80521,online reference,9f22ceeca4c29c7ace50d7de7d897e1caa713849d5233a63778e280733e08f07
+apps/web/public/assets/cities/atlas.json,cities,json,,,,8754,precache,71633e7b49cc445be78eee6939a51030abc4388beab5df2b935d38ee6c771620
+apps/web/public/assets/cities/atlas.png,cities,png,1640,1440,1,2835532,precache,ae1ff8630f3fb2a5f29ea83b21b22ac9f4498e8bd3618819830db08f941722a6
+apps/web/public/assets/cities/frames/city_era_1.png,cities,png,400,251,1,201234,precache,44f4bb0d18ea9959fde13b54e40572c9a25bef8ffa257481ba8410d06a9c4f9d
+apps/web/public/assets/cities/frames/city_era_2.png,cities,png,400,254,1,218240,precache,d17d0d126a42ff1210fced2e0b0c2b03dfe01c5f34dc657517f8c3be3659825d
+apps/web/public/assets/cities/frames/city_era_3.png,cities,png,400,267,1,224419,precache,e5677223831ab25f33725dbf5894372c8c114b41bb1b41e87d9cb1e7782e1025
+apps/web/public/assets/cities/frames/city_era_4.png,cities,png,400,267,1,212568,precache,1b323093fdf5400f375035a9e845c822625edee7255fb60cd655b43327b7c5b2
+apps/web/public/assets/city-ledger/ancient.webp,city-ledger,webp,1440,236,1,107418,precache,d491a4a7eca43f882478a14dacb821da4565bd979338d472474c830cf1ad8204
+apps/web/public/assets/city-ledger/buildings.webp,city-ledger,webp,192,192,1,17074,precache,290b13fc1772200c5928cabd23c1a7a6b3278c1ee9cdbe8b355117da03a34b7b
+apps/web/public/assets/city-ledger/citizens.webp,city-ledger,webp,192,192,1,22860,precache,cbac48f85c77574f4dcd023fe398753037d0c83dd315938a782c37e3a145a6fb
+apps/web/public/assets/city-ledger/industrial.webp,city-ledger,webp,1440,236,1,114736,precache,4d8a49aad4212b4240542d8f70a28290a443d82fb1374ed090cb287e065b54ac
+apps/web/public/assets/city-ledger/medieval.webp,city-ledger,webp,1440,236,1,114564,precache,1608483223052f088e3a00e18252e95de99186ed362dad13c5631cd5a2ecae58
+apps/web/public/assets/city-ledger/modern.webp,city-ledger,webp,1440,236,1,113758,precache,3e76bc3d0d3f0df5ee6bca019cfc064daa8cc5fe9ee0e79115a3de4a028ba280
+apps/web/public/assets/city-ledger/production.webp,city-ledger,webp,192,192,1,14082,precache,0e9e020c28256848b04f73a237a561f73820eb1f4a9860c80b535f2b6a8370ca
+apps/web/public/assets/city-ledger/projects/apollo_program.webp,city-ledger,webp,224,224,1,10726,precache,9cbfdea992706f8983f9167912dd926c582236c7ec58a54e838a2721199b2b0f
+apps/web/public/assets/city-ledger/projects/aqueduct.webp,city-ledger,webp,224,224,1,17980,precache,a983db4c807b77e66ee4d35d20765500f96226800a4a8ce1f8565b1c66255e8e
+apps/web/public/assets/city-ledger/projects/bank.webp,city-ledger,webp,224,224,1,16900,precache,6427831854db05950b4fbad5fd2506bc656f9d251ef17cb260016171242c3f9f
+apps/web/public/assets/city-ledger/projects/broadcast_tower.webp,city-ledger,webp,224,224,1,10848,precache,4ec588d0ce4ae76b4f6517c48f1b72aa8d30b5d6244eeaa9349251c1b8306fcd
+apps/web/public/assets/city-ledger/projects/city_walls.webp,city-ledger,webp,224,224,1,16136,precache,ae27ae67b20fecfd07d55513776a55618383f3245b8b73beb1fe23bc184f4530
+apps/web/public/assets/city-ledger/projects/colossus.webp,city-ledger,webp,192,192,1,3770,precache,a3e0ff970b7f3cc25ddda4ceb8a7bfb0f1b2e3eb2ad114c2b680447d23e663b5
+apps/web/public/assets/city-ledger/projects/courthouse.webp,city-ledger,webp,224,224,1,16134,precache,421051735872b31ba81ac52f224477536467e18c0c2ac31bd11979dcb72d9d9a
+apps/web/public/assets/city-ledger/projects/factory.webp,city-ledger,webp,224,224,1,15026,precache,1d67b02e5b441bc0c573b08d697aa0ce16e6fd0d5d789a6714e71f626a7c00ec
+apps/web/public/assets/city-ledger/projects/fuel.webp,city-ledger,webp,224,224,1,13334,precache,7330a74d84d17dee61cc18ccae0d617a2fbce6bfe2b51ef78d1bb97075c6e8fd
+apps/web/public/assets/city-ledger/projects/granary.webp,city-ledger,webp,224,224,1,14468,precache,47be06b90b33a742b6df4af66c700e5e0b26d902eb4ee22757b0733196c290f2
+apps/web/public/assets/city-ledger/projects/habitat.webp,city-ledger,webp,224,224,1,13546,precache,3dd0691825e380060915b73524a0e052af3f175bc790d71c13fb2e56d50751a4
+apps/web/public/assets/city-ledger/projects/hanging-gardens.webp,city-ledger,webp,192,192,1,6308,precache,85423693a3d6bdb301b13202659b94082fe4795c222dbc2751509e4d5e9ceedc
+apps/web/public/assets/city-ledger/projects/harbor.webp,city-ledger,webp,224,224,1,14778,precache,4899e4cd4756ea9482f8f9887678a812aaba9788ec57617f5b13c9da5cc44f33
+apps/web/public/assets/city-ledger/projects/hospital.webp,city-ledger,webp,224,224,1,14806,precache,c96ef51d4aeab4f35030e52148de82451da3f727c008eef53e732af3c509456d
+apps/web/public/assets/city-ledger/projects/library.webp,city-ledger,webp,224,224,1,16764,precache,0979a30e3bca1e15e214486ed7b1f0369fb59d9f51c9749269acda8a301db2a5
+apps/web/public/assets/city-ledger/projects/life_support.webp,city-ledger,webp,224,224,1,15222,precache,28be16cc70e7613d624b06d5571cef78c3328d9822e198ebf4cac620dfd1bf1f
+apps/web/public/assets/city-ledger/projects/market.webp,city-ledger,webp,224,224,1,15092,precache,4c66f4617f1a2074ba6e5db450cea11f85de7baf6f9efe0b9983a36b818544d9
+apps/web/public/assets/city-ledger/projects/nuclear_plant.webp,city-ledger,webp,224,224,1,15030,precache,f417839988cdab398b68155ca9ed2f8fd3e7b00a7770cfcf5cf7d4216bbf7bb6
+apps/web/public/assets/city-ledger/projects/power_plant.webp,city-ledger,webp,224,224,1,14382,precache,d7acb5543918704eb9f60607f524f1a3e0c4ad62068c0c0cb85e73f5ca585432
+apps/web/public/assets/city-ledger/projects/propulsion.webp,city-ledger,webp,224,224,1,13550,precache,82af9a74f386214054784f8e3a95f11066432564f0291970f15f62f3e8d6dee2
+apps/web/public/assets/city-ledger/projects/pyramids.webp,city-ledger,webp,192,192,1,3038,precache,a313d87773536b1fb326034b94e2658413bcb2cf6c6802a91136f13ed15ea5a8
+apps/web/public/assets/city-ledger/projects/research_lab.webp,city-ledger,webp,224,224,1,16840,precache,012f1cc46b3e55eebd3bd881d7cdd12dbc5a15c40c4392c4b82e6671d7d5bad0
+apps/web/public/assets/city-ledger/projects/temple.webp,city-ledger,webp,224,224,1,14550,precache,b8908481daa4b780e4aff5d49162340e1c555fbe50de33de0bb96f5f3ab05ca9
+apps/web/public/assets/city-ledger/projects/trading_company.webp,city-ledger,webp,224,224,1,16436,precache,a480592dd91c54860dc05f009df25bd6ae1e68d6cdab775fde528c71c6f27d58
+apps/web/public/assets/city-ledger/projects/united_nations.webp,city-ledger,webp,224,224,1,14116,precache,5a1860dac95bd47d1a68b8b1f40fde7aa1fc11011e2868c7620d1770cc05b859
+apps/web/public/assets/city-ledger/projects/university.webp,city-ledger,webp,224,224,1,17036,precache,ce4e2bd64d75f59766f2a64cc01a89502bd05fbe93eff7b281e3cbcd63cb6856
+apps/web/public/assets/city-ledger/projects/world_bank.webp,city-ledger,webp,224,224,1,14754,precache,267b2555a80a193c0cc394a466933cff5597fcf26b99e89d037ba4b0c2ed68c5
+apps/web/public/assets/city-ledger/survey.webp,city-ledger,webp,192,192,1,18024,precache,bbc8139ae8b22546c090240deb2fe4f6eb88214dd06afb88cd4f10aa67bce6e2
+apps/web/public/assets/diplomacy/america.webp,diplomacy,webp,400,400,1,31436,precache,668d5b616cd49a6113c4e2006ba8dd21c992cb080045762497b973dcbbd926e0
+apps/web/public/assets/diplomacy/egypt.webp,diplomacy,webp,400,400,1,36268,precache,2aa798075793fa8552a390cace24adb941f13dc298898dac2e2aefe081f99337
+apps/web/public/assets/diplomacy/england.webp,diplomacy,webp,400,400,1,40754,precache,d527dcc14338d8dcef490b51f210f488623a6a6464e7f9a79aa20631e85e8880
+apps/web/public/assets/diplomacy/greece.webp,diplomacy,webp,400,400,1,35738,precache,f719842dc6ad253fc58af8b689a6ebdce1eb8441091c5eefa9c68b8366293b50
+apps/web/public/assets/diplomacy/mongolia.webp,diplomacy,webp,400,400,1,39402,precache,82bb80c9d1cb6d374fab5fd07b7eec180511519c12c86c2a67ffb0f67fdc2adf
+apps/web/public/assets/diplomacy/rome.webp,diplomacy,webp,400,400,1,33638,precache,7db015e69aa74940266f45fa8fc8c0a47a400aac7e091367bc73609fa25bbd7a
+apps/web/public/assets/events/chronicle.webp,events,webp,144,144,1,10624,precache,a508655234d9857f1b566f9dc94812b8ab60283bda89fd8bef0b071e4ed65e11
+apps/web/public/assets/events/city-allegiance.webp,events,webp,384,384,1,22776,precache,33ef37cfad7237c3f638e229b3c38d6b1a4b773c6a5d3ef0150093b27b9cf5ed
+apps/web/public/assets/events/defeat.webp,events,webp,160,160,1,12004,precache,5c37809ce6186ebf71d764bd77764fa542760fe898d3fe5ab1b0275e20e4c572
+apps/web/public/assets/events/great-person.webp,events,webp,384,384,1,52804,precache,84133a97e8e197358e0b3c021d707390f634f1643c20ac3d9d332b28b292a268
+apps/web/public/assets/landmarks/atlas.json,landmarks,json,,,,9079,precache,4ea78400ebac8a7192db91946fac851d16d79e302c00babb539d1cc1749a5ca7
+apps/web/public/assets/landmarks/atlas.png,landmarks,png,768,960,1,716029,precache,b01118c24ca148bf8109b0c3f3c140c5a074e22119975cc508742b05721966a3
+apps/web/public/assets/landmarks/frames/ancient_ruins.png,landmarks,png,192,192,1,48271,precache,c793baac030e7fb518df7f010fd7cca73204327ae9ef60941123e401db5c9d72
+apps/web/public/assets/landmarks/frames/barbarian_camp.png,landmarks,png,192,192,1,42691,precache,9cf8efc639fb119965bb99307b311852b1141f3895e84799537ac5b2463ff46d
+apps/web/public/assets/landmarks/frames/cattle.png,landmarks,png,192,192,1,38563,precache,a6efa6246daa52a4b11f5fbc3a3d2b450887874f4eb0f2f484c63b555cab5cd2
+apps/web/public/assets/landmarks/frames/coal.png,landmarks,png,192,192,1,35736,precache,2d61fafc5febdbac25dcf6df01b7d4211fc218d2d8c2d3a76f4c0a8bb3cbe768
+apps/web/public/assets/landmarks/frames/dye.png,landmarks,png,192,192,1,46171,precache,d7f8ca15254997340a79a58e2fa486246c6b7a36e6991509baddf37892ce0c75
+apps/web/public/assets/landmarks/frames/fallen_columns.png,landmarks,png,192,192,1,39004,precache,fd5551aa159346fd43dd28953d1f8417050941c20f9fbd2d68864948f359012c
+apps/web/public/assets/landmarks/frames/fish.png,landmarks,png,192,192,1,21637,precache,1ef7211b75415e21f95fb753038df9c11f4173653c6e0cc599bf93a56e07faeb
+apps/web/public/assets/landmarks/frames/gems.png,landmarks,png,192,192,1,23733,precache,36aedb4539a8f71d4d63e9216962f5935c1bbe1f3be342d1e1526ec0e0070896
+apps/web/public/assets/landmarks/frames/gold_ore.png,landmarks,png,192,192,1,34339,precache,1b2efacf98fd710617f707cbb03a9c4dc1c8faf77f8e615eb80dab99b83f196c
+apps/web/public/assets/landmarks/frames/horses.png,landmarks,png,192,192,1,38700,precache,37c66cd436885120be0efabe5a0cb0c4943eaebf14e9f35ab668756b81d0d336
+apps/web/public/assets/landmarks/frames/iron_mine.png,landmarks,png,192,192,1,33363,precache,28ec7cf274d6b1cce6481bad1c48c61899f65c14e08b74808b560fbe2915981d
+apps/web/public/assets/landmarks/frames/ivory.png,landmarks,png,192,192,1,42717,precache,38b7b117dd13930083f076538aa72ccb95ab7abb71613c2132c1f38617a287cf
+apps/web/public/assets/landmarks/frames/oil.png,landmarks,png,192,192,1,27569,precache,4ccf3ba2c96cf70c30edde2eba98d421ec77b62c571be0cf7b01356cb8faec17
+apps/web/public/assets/landmarks/frames/ruined_arch.png,landmarks,png,192,192,1,42881,precache,4ffd85a8dd17e234beb57a91ff0dafdebb9bfed3b7ba932611432947981d636b
+apps/web/public/assets/landmarks/frames/saltpeter.png,landmarks,png,192,192,1,20578,precache,7c8992c550a679255e9c6207e1fb3f05366fc17a4314b52b4bd46419a71adde8
+apps/web/public/assets/landmarks/frames/silk.png,landmarks,png,192,192,1,39271,precache,504d32bd5dad6002147e30d9b38ae456cea98fa06d5274ab2d03cf9495c368a1
+apps/web/public/assets/landmarks/frames/spices.png,landmarks,png,192,192,1,36715,precache,d722f00ff553075fdde56ee9f31ec4f677e6820a5bce69a39e0a1fd49627ae28
+apps/web/public/assets/landmarks/frames/stone.png,landmarks,png,192,192,1,34208,precache,4c56719181bb2197000aac4fca23e696b307c149e46d23d02d72f279efd46c35
+apps/web/public/assets/landmarks/frames/wheat.png,landmarks,png,192,192,1,32857,precache,325bc2bb5f012da0cd269260634523b99c556651651d3016e06b09b147d93a35
+apps/web/public/assets/landmarks/frames/wine.png,landmarks,png,192,192,1,35786,precache,e1640a85fd5537d757b33d9a15f5bd49c5f67bdebd4e9a479ea0479204abee06
+apps/web/public/assets/music/court-and-countryside.mp3,music,mp3,,,,3609095,precache,ba1c9e3e689df8e9bf2044c189c65e9cbbe54fb307f52d642ca2055ad4412387
+apps/web/public/assets/music/cradle-of-dawn.mp3,music,mp3,,,,3538145,precache,8939747215c86b555a997b00e270d51e2c61f0a297a388ce0f9076cbbb36005e
+apps/web/public/assets/music/empires-beyond-the-horizon.mp3,music,mp3,,,,3718551,precache,f159639e3250e34e87ffd2b5ed9c63e643d36b4d9e5e19366f42df5dcebc911e
+apps/web/public/assets/music/feudal-lands.mp3,music,mp3,,,,3968608,precache,074574acfa3fd1da362663ec1c80fa376496c488a88d69f665b334d7452d9d47
+apps/web/public/assets/music/global-network.mp3,music,mp3,,,,3797920,precache,a675839236ff72070ffddd6a83d26ff986d20b7d3d9e27750e0bfee9a5d1dc20
+apps/web/public/assets/music/information-age.mp3,music,mp3,,,,4133009,precache,a5914b3eb0226e63c251b1d5844516323919966e8ecfabc08f3900aa09416f65
+apps/web/public/assets/music/iron-and-steam.mp3,music,mp3,,,,3848658,precache,0bac42f4bea871160edf05898c31ae80996eeee6f43250cc3f55dc2caee85cf0
+apps/web/public/assets/music/wheels-of-progress.mp3,music,mp3,,,,4175736,precache,743b9f0f7f4a31659436d3f1235d2285204f24fd40349e9ec351d9997df324f8
+apps/web/public/assets/terrain/atlas.json,terrain,json,,,,2814,online reference,0fbfbe978ad5ccf8d80309178d365b0c9ae2e8766a4639f87e0f53da11a70d72
+apps/web/public/assets/terrain/atlas.png,terrain,png,1024,512,1,422315,online reference,27617d2c396296f2de26a9e6c4a9aedad38deee78aa55d70abb93ca007a1e8e0
+apps/web/public/assets/terrain/frames/coast_water.png,terrain,png,256,256,1,63213,online reference,1be81fdc3afb73cad55a4b6b4ce51a0cd1b5c47bfa23f89b142233eef6195e36
+apps/web/public/assets/terrain/frames/forest.png,terrain,png,256,256,1,79105,online reference,0d7f1ccd18fb25763cfb5d7b75821086819bde16719ef2287005d57b5f76f057
+apps/web/public/assets/terrain/frames/grassland.png,terrain,png,256,256,1,60845,online reference,cde47a171aa9f4d4482d897fd1a176d952a5694cc0d71668496e23fa1e5567fd
+apps/web/public/assets/terrain/frames/hills.png,terrain,png,256,256,1,68990,online reference,ba3eb0831afa4218de59caeb5d517416c52f3d34c2e2505c88f7ffe0586520b4
+apps/web/public/assets/terrain/frames/mountain.png,terrain,png,256,256,1,79365,online reference,50f677d46fbaf6509b49cfb0bd3068c42abe5e0f336df3ab74d36bfc2cba6bcd
+apps/web/public/assets/terrain/frames/plains.png,terrain,png,256,256,1,64244,online reference,8cef88f25c41d8c69998831e3135205a2a0a2e7e2407040bbf89a49d1ea64282
+apps/web/public/assets/terrain_connected/chart.webp,terrain_connected,webp,1536,768,1,77264,precache,51816f58723fd17ec520b0b1bff1f734b05b1d5b0a76d2fb12e5f80fd7dae68b
+apps/web/public/assets/terrain_connected/features/atlas.json,terrain_connected,json,,,,7964,online reference,1fa7974a2b1821f2db68b58edde6677b0f5cc7bbb806525f4043492d755242d3
+apps/web/public/assets/terrain_connected/features/atlas.png,terrain_connected,png,1536,768,1,892189,online reference,e4bdea27ea7a9a9e6f96daef99526b07b6d340317f10b80ad0f76ba524f8bcb3
+apps/web/public/assets/terrain_connected/features/frames/forest_0.png,terrain_connected,png,256,256,1,66585,source,62ab740092ca42a8b8c4cdfc32bbfc4800b7fe66aaabcceaf9d03c79f160555e
+apps/web/public/assets/terrain_connected/features/frames/forest_1.png,terrain_connected,png,256,256,1,57958,source,5d6d59fd9059705d990cc084940d7aa8053f1343aa7d5737c155bf8af9fe14ec
+apps/web/public/assets/terrain_connected/features/frames/forest_2.png,terrain_connected,png,256,256,1,64620,source,6ae5296de94ba9c569f5dbcf86022798e2c3371dfda87893046b732f08bd06d6
+apps/web/public/assets/terrain_connected/features/frames/forest_3.png,terrain_connected,png,256,256,1,66558,source,1e3c1ae2447d3ee05898c1c8b13699b8139da4b7017d84f31cfe5e9e733237c4
+apps/web/public/assets/terrain_connected/features/frames/forest_4.png,terrain_connected,png,256,256,1,54894,source,c509b99914481e926d063b277e684f96b828245c3e4fb5f0a81bc5ebae59a603
+apps/web/public/assets/terrain_connected/features/frames/forest_5.png,terrain_connected,png,256,256,1,63224,source,7413f7e32adeef3cd24d2823314157257da2a80b17b3185fa952dec52262c212
+apps/web/public/assets/terrain_connected/features/frames/hills_0.png,terrain_connected,png,256,256,1,38237,source,4ed687b5b2a9d15c74b47a43bc4f13822026dae45eb33ff7fb0c073302e85462
+apps/web/public/assets/terrain_connected/features/frames/hills_1.png,terrain_connected,png,256,256,1,50627,source,7a24e976c89008a9f1126197aa06b6549a1a987af9280cf869081994fb944f20
+apps/web/public/assets/terrain_connected/features/frames/hills_2.png,terrain_connected,png,256,256,1,44016,source,ee01a8aa5b27b7de3fe836f180464e0f15ca81d992519530a163095865ecda67
+apps/web/public/assets/terrain_connected/features/frames/hills_3.png,terrain_connected,png,256,256,1,38927,source,6fedefc7f50cd777d9d0c1e4ec02e41d1f2585fc0fb6a73abe0c2522d4ca32a4
+apps/web/public/assets/terrain_connected/features/frames/hills_4.png,terrain_connected,png,256,256,1,39554,source,565e1bb62b45f2895b4d2ef0b9438be0d66854f0cebb9042c75f9136b11ece64
+apps/web/public/assets/terrain_connected/features/frames/hills_5.png,terrain_connected,png,256,256,1,37914,source,ea0b8a7cac7856433ef9a6cd2f400fb9f0b2500af0e386a312c08d9c800b319c
+apps/web/public/assets/terrain_connected/features/frames/mountain_0.png,terrain_connected,png,256,256,1,47831,source,d06e88eb83382dacd59aed1ad4d874dd06a4a2854500d3451ee6a373eed5f1da
+apps/web/public/assets/terrain_connected/features/frames/mountain_1.png,terrain_connected,png,256,256,1,49028,source,1d07d014fbccfb31283976f5d3ec68c87d0b697cd2f5695e3e283d733f13905d
+apps/web/public/assets/terrain_connected/features/frames/mountain_2.png,terrain_connected,png,256,256,1,49962,source,d64ca95bb47fba3f19c6b92a9c7fb22444ca32b8dbeff117efc4d14d1e10151b
+apps/web/public/assets/terrain_connected/features/frames/mountain_3.png,terrain_connected,png,256,256,1,43520,source,06737de37f6fe24434f7bc066efb5c3f8a68b7803603fb44998e4d3e30eaae2b
+apps/web/public/assets/terrain_connected/features/frames/mountain_4.png,terrain_connected,png,256,256,1,37053,source,00eb977d9766b204d1e4aad208e87aedf0b22be2eea0af360982a610d4774c58
+apps/web/public/assets/terrain_connected/features/frames/mountain_5.png,terrain_connected,png,256,256,1,40348,source,8bd5cf04e41435339648b56ad781bff37292692a009bdb424d11e7ca4184ae63
+apps/web/public/assets/terrain_connected/features/roadside.png,terrain_connected,png,1536,256,1,328617,online reference,8b80397b6c690fa6af7c7f1c7382d069939baa28d0f6c7f68fa1a367561dfa20
+apps/web/public/assets/terrain_connected/fog_cartography/atlas.json,terrain_connected,json,,,,2773,online reference,eeced926fb44081cf074df856fe7a96d65baa7f9a4914fb3426c06b119e651bd
+apps/web/public/assets/terrain_connected/fog_cartography/atlas.png,terrain_connected,png,792,264,1,195944,online reference,32ee430bf69a9ca9a1475aa48be97c7f56657f0120ae296d34de4b80d67c0820
+apps/web/public/assets/terrain_connected/fog_cartography/frames/fog_0.png,terrain_connected,png,264,132,1,37526,source,e724434270de5a6d03b5e7b7c982024eff9e114052b19ac85f80c56aa18ab5b5
+apps/web/public/assets/terrain_connected/fog_cartography/frames/fog_1.png,terrain_connected,png,264,132,1,39514,source,5f329f66c2c5825296dbb86f6ca4d694922b4f4ad69b1fb1495c98952ce41177
+apps/web/public/assets/terrain_connected/fog_cartography/frames/fog_2.png,terrain_connected,png,264,132,1,37448,source,4134e643b094e8721735e323766e1872e71c79e47af2d39798c2f717f80023e6
+apps/web/public/assets/terrain_connected/fog_cartography/frames/fog_3.png,terrain_connected,png,264,132,1,42427,source,2019213f7311ef04758a32e6b7c79d8fe521fb5695843c35aff3cfd5b53256ec
+apps/web/public/assets/terrain_connected/fog_cartography/frames/fog_4.png,terrain_connected,png,264,132,1,39888,source,e6982f01c20e2b37d675cc930f53dd1174c660dabe7bd09c04d4a0bfb3550d4a
+apps/web/public/assets/terrain_connected/fog_cartography/frames/fog_5.png,terrain_connected,png,264,132,1,37828,source,d31eac76bb3ea21eab9b5298e325191a64ec6beb0df06504c68241a11b3bd621
+apps/web/public/assets/terrain_connected/ground/atlas.json,terrain_connected,json,,,,4100,online reference,438e50b19f139274b702d25b1ffd5b279340d5b051c3365e4bfd007f4c7fccc5
+apps/web/public/assets/terrain_connected/ground/atlas.png,terrain_connected,png,864,432,1,415257,online reference,d91564a3a4a7cfb14f9720e1f6c4825421ac58042912754d7199840008e8db5b
+apps/web/public/assets/terrain_connected/ground/frames/coast_water_0.png,terrain_connected,png,288,144,1,54770,source,504b790282172ac78b9a2875d8023b3dfe113273a82074ad27dbb22ae1632484
+apps/web/public/assets/terrain_connected/ground/frames/coast_water_1.png,terrain_connected,png,288,144,1,56419,source,1e7dc2c6160d41001b4f6fb721e8554686ffc32e3e87acbd6c0d3ed4878e2691
+apps/web/public/assets/terrain_connected/ground/frames/coast_water_2.png,terrain_connected,png,288,144,1,59817,source,e24c187827d1e58311a156ea9c9f109d1bd77c82343f2d6532b0cc9d7bd224fa
+apps/web/public/assets/terrain_connected/ground/frames/grassland_0.png,terrain_connected,png,288,144,1,57458,source,440811de4d0dda4c726e614eb5e6c31cd1b6bca1dc8ff7df24af020baffea74d
+apps/web/public/assets/terrain_connected/ground/frames/grassland_1.png,terrain_connected,png,288,144,1,61310,source,3e68ffa4189228ec2e5193c93ea19859a91a56dba61a07c82365607f8b478472
+apps/web/public/assets/terrain_connected/ground/frames/grassland_2.png,terrain_connected,png,288,144,1,60839,source,a04fa4dae193a6fdcc151cffb771e7c0de23e42c556551213b6715515ed34103
+apps/web/public/assets/terrain_connected/ground/frames/plains_0.png,terrain_connected,png,288,144,1,62233,source,d03789224d119b034b91e548c0b6f898100bc78f28582f5d4ba0a25a385b4eae
+apps/web/public/assets/terrain_connected/ground/frames/plains_1.png,terrain_connected,png,288,144,1,62620,source,c5434ce736b42e90057bff7006001a28d1a5088330314e867b7ccbc577a2eb14
+apps/web/public/assets/terrain_connected/ground/frames/plains_2.png,terrain_connected,png,288,144,1,63056,source,358ab63954bc291444a54d8ca2e4104ba1f2cd5ea5e4f432cbdfe660bc326bf6
+apps/web/public/assets/terrain_connected/materials.webp,terrain_connected,webp,768,512,1,467720,precache,1f3aa936226442f868f4ea14b4f3656d6bdabb1bbb7e033c75cb62c09592b86d
+apps/web/public/assets/terrain_connected/portraits/coast.png,terrain_connected,png,264,196,1,42609,precache,ab2b561c51b83d931f14151189eca3910f7f152dcdf26b03d168fa7d4bd2602c
+apps/web/public/assets/terrain_connected/portraits/desert.png,terrain_connected,png,264,196,1,48243,precache,45664dc32878bd948185d462262cb8e72eaed057da1c2f88824d4372c24265b7
+apps/web/public/assets/terrain_connected/portraits/forest.png,terrain_connected,png,264,196,1,50612,precache,465167212de28b561d0e79c793a8ac391ab77c2a143360d34bcc99d261cc12cd
+apps/web/public/assets/terrain_connected/portraits/grassland.png,terrain_connected,png,264,196,1,48696,precache,1182fbd0a0a00b8103c824ee9c7e28157ee06aea4f88486274b9de3f7ce2ffdc
+apps/web/public/assets/terrain_connected/portraits/hills.png,terrain_connected,png,264,196,1,50323,precache,b95deff3314475ff86b13c2f87a828b89bae688767bd9e9fac8aa9a23512daed
+apps/web/public/assets/terrain_connected/portraits/mountain.png,terrain_connected,png,264,196,1,51486,precache,815c1dd400637714ea8f6d459c6517db49d535972113f35acd9fd227d3d278de
+apps/web/public/assets/terrain_connected/portraits/ocean.png,terrain_connected,png,264,196,1,42891,precache,3dd15c3355c249402a7af957c7e633cbea2ea9fb24073aaa83472a38374f67c9
+apps/web/public/assets/terrain_connected/portraits/plains.png,terrain_connected,png,264,196,1,49789,precache,bb7b7cd6e35b6b50caa2e849aa3b919b249edefb8bb5f8b0c54ab810efa83feb
+apps/web/public/assets/terrain_connected/portraits/tundra.png,terrain_connected,png,264,196,1,50502,precache,dc6fa7a5b93d5e2a05b10d3b4e1d3c27aff052a1a46d4a868fa5ded79e3c51e8
+apps/web/public/assets/terrain_connected/relief/atlas.json,terrain_connected,json,,,,8864,precache,773ce3c36cef9a3c5b4cf56122e7953ca7d6ffccc2a0c132c2bcc1823571d0e7
+apps/web/public/assets/terrain_connected/relief/atlas.png,terrain_connected,png,1536,512,1,489461,precache,c1c0448b8c778948d8ff08ec41e82a81ca742f9c64f4ab7ca1fad976001abc44
+apps/web/public/assets/terrain_connected/roads/atlas.json,terrain_connected,json,,,,10450,online reference,81f0f97a9104f517aed77de142a30d486ba5269b6a74c8ee33762649ac7ddae6
+apps/web/public/assets/terrain_connected/roads/atlas.png,terrain_connected,png,1104,828,1,428481,online reference,1469e4c6276420dac5d57e2544c11983bc01ec35399ff620f0be448f06349de8
+apps/web/public/assets/terrain_connected/roads/earth.png,terrain_connected,png,128,32,1,6790,precache,6254d7938a59754dcf1ea5ad99e7362f36b524e6e82f7837eb88cc9f999b7f17
+apps/web/public/assets/terrain_connected/roads/frames/road_cross.png,terrain_connected,png,276,138,1,73060,source,af74abd94cb2b70709d42e1304f39d14d52c117ade1201ee0b7c7ef7bf74fab9
+apps/web/public/assets/terrain_connected/roads/frames/road_cross_alt.png,terrain_connected,png,276,138,1,73218,source,4fe0de44062b8628cf5dda71ed2a8a2e9450ae4e5b694a46677bf8e95824c5fd
+apps/web/public/assets/terrain_connected/roads/frames/road_curve_n.png,terrain_connected,png,276,138,1,46571,source,47eae6eb70190c8719190e72f3ad8a47a9165907bb9c93c191a92085db5c9e6b
+apps/web/public/assets/terrain_connected/roads/frames/road_curve_s.png,terrain_connected,png,276,138,1,45048,source,849d8c00aabf1f67dc83237df4689418b390cb519a5e8dd978496fb4895a8189
+apps/web/public/assets/terrain_connected/roads/frames/road_end_se.png,terrain_connected,png,276,138,1,50544,source,04d7dd18256f0ca2bce65a62df7871ebe85f3a0a923356ad0b0b35c98f331469
+apps/web/public/assets/terrain_connected/roads/frames/road_end_sw.png,terrain_connected,png,276,138,1,50523,source,19a78987fa231b110e3147837d0b1ac11028519dfd416c4400d564c41080efa3
+apps/web/public/assets/terrain_connected/roads/frames/road_ne_sw.png,terrain_connected,png,276,138,1,44976,source,0296dc6100038b5453eac1f5cc14366e4544238a819303e34c88aa1708e2ae89
+apps/web/public/assets/terrain_connected/roads/frames/road_nw_se.png,terrain_connected,png,276,138,1,45010,source,5b6b7aef7287ba811d45101d772928de7c086df71ac8b1502103d25bb36a22cb
+apps/web/public/assets/terrain_suite/tiles/atlas.json,terrain_suite,json,,,,11808,online reference,30687226744721818d1d1c553df9ea6419976c64d3ff34e569f33cf28a206957
+apps/web/public/assets/terrain_suite/tiles/atlas.png,terrain_suite,png,2376,588,1,1182042,online reference,2fc4b14a86cc332136d978bbcc47b08aede6eee45b4fbc67760637a7dc2dd01e
+apps/web/public/assets/terrain_suite/tiles/frames/coast_0.png,terrain_suite,png,264,196,1,37885,online reference,f4091b016156f710169807cf049c9d900c86328c052efbf377a8a38146b2c927
+apps/web/public/assets/terrain_suite/tiles/frames/coast_1.png,terrain_suite,png,264,196,1,38437,online reference,ca0250633ca357fb9bd9d9840433f21a8cd74b6077d0dce981fb6d80ea7f9b08
+apps/web/public/assets/terrain_suite/tiles/frames/coast_2.png,terrain_suite,png,264,196,1,38715,online reference,c79f09c24a27821b37482a5bf5595ea2a8f19806d2dbe84760e970826e5f0744
+apps/web/public/assets/terrain_suite/tiles/frames/desert_0.png,terrain_suite,png,264,196,1,35645,online reference,eeccbaf0895993f998b81440a2571540328df141482a62f410db8f4ff1714f28
+apps/web/public/assets/terrain_suite/tiles/frames/desert_1.png,terrain_suite,png,264,196,1,39810,online reference,b9dd446d5649ac7627aa3d360d3dfae70726a4e6eeaa381778b8b8f9b722afd8
+apps/web/public/assets/terrain_suite/tiles/frames/desert_2.png,terrain_suite,png,264,196,1,38985,online reference,12d7e1b2e4c0a45562609dfa07d98e22c20aa8e588d4732c8d73e32308c8358e
+apps/web/public/assets/terrain_suite/tiles/frames/forest_0.png,terrain_suite,png,264,196,1,71865,online reference,adeea4f5365615e54b60790f2406a0c23d9434c63e39b99e0adba4329498a19d
+apps/web/public/assets/terrain_suite/tiles/frames/forest_1.png,terrain_suite,png,264,196,1,64389,online reference,98a2c43356e3ab0cc25a1b87cdf4f14d76cc6f862b7908904ebfa97966c5f5f3
+apps/web/public/assets/terrain_suite/tiles/frames/forest_2.png,terrain_suite,png,264,196,1,73157,online reference,eeba296a1b0fe8818359bbf8358da0ed2b5515a3fe662ad9b3d5da132423a6dc
+apps/web/public/assets/terrain_suite/tiles/frames/grassland_0.png,terrain_suite,png,264,196,1,35956,online reference,70e5984aadf32fb7606504769746d8696ed7fe42e391f94990f7d08f0933df56
+apps/web/public/assets/terrain_suite/tiles/frames/grassland_1.png,terrain_suite,png,264,196,1,40996,online reference,d7839f0ad1bcdca9747bf3ca53b58ad872e04def522b251b7326d4307dac3707
+apps/web/public/assets/terrain_suite/tiles/frames/grassland_2.png,terrain_suite,png,264,196,1,43464,online reference,f5ef7592bdeb0b6817b4373bd39d7d5cd331c01eae1df83aba3e814655f2398e
+apps/web/public/assets/terrain_suite/tiles/frames/hills_0.png,terrain_suite,png,264,196,1,39246,online reference,b78b7b7dc6a007c8aba26968a2f79344061de0dba5b155e722059c5ef740df3e
+apps/web/public/assets/terrain_suite/tiles/frames/hills_1.png,terrain_suite,png,264,196,1,54574,online reference,ccce55c5fdd7aebbbe6209dbd0bcc59122a72fc0a0109fd9812bc498e5019552
+apps/web/public/assets/terrain_suite/tiles/frames/hills_2.png,terrain_suite,png,264,196,1,49790,online reference,8ccd1c402b5bb9f242d97dbfd37a7a03a513a0cae1af72cfc5d5984ea17a0b14
+apps/web/public/assets/terrain_suite/tiles/frames/mountain_0.png,terrain_suite,png,264,196,1,59163,online reference,e8b6415404e90e4ea53426908e657686a87525dfdb2002afa237799d23629b12
+apps/web/public/assets/terrain_suite/tiles/frames/mountain_1.png,terrain_suite,png,264,196,1,69480,online reference,546e75290e3c739728670adcade8fe46494ad434010eddb8e3ac8bfdc0ed70f6
+apps/web/public/assets/terrain_suite/tiles/frames/mountain_2.png,terrain_suite,png,264,196,1,65688,online reference,cfd6642af05e9cbfb9c375c2037ab0a2cfcb828f40b1c666850c2f20fb07a507
+apps/web/public/assets/terrain_suite/tiles/frames/ocean_0.png,terrain_suite,png,264,196,1,38408,online reference,84946f2af7960941d108f12fd9be65527cc12e68e9dd7f7ce3cf230fd62d1fbb
+apps/web/public/assets/terrain_suite/tiles/frames/ocean_1.png,terrain_suite,png,264,196,1,37238,online reference,ba49fcf185202592469b762ba001e4a1ce7af3460474e81cbbe198513317d881
+apps/web/public/assets/terrain_suite/tiles/frames/ocean_2.png,terrain_suite,png,264,196,1,37819,online reference,947783dd1d180239b3ffb99b48878a904f506e7faea76d6cadeeb31930763cc9
+apps/web/public/assets/terrain_suite/tiles/frames/plains_0.png,terrain_suite,png,264,196,1,42593,online reference,286231976aa2e69178f84ccd0bc63dc056bdb869c759ed8fa415cf35485dcc5a
+apps/web/public/assets/terrain_suite/tiles/frames/plains_1.png,terrain_suite,png,264,196,1,40143,online reference,91cd12435f78a78efef92603b0507b001a0638cfc82ca974f168247c6adce845
+apps/web/public/assets/terrain_suite/tiles/frames/plains_2.png,terrain_suite,png,264,196,1,39125,online reference,354338974919e2de9fb903235d30273ebcbc55fd8c9159967f7800a6fcf50468
+apps/web/public/assets/terrain_suite/tiles/frames/tundra_0.png,terrain_suite,png,264,196,1,44422,online reference,1e1c8782559f1a0cdff57e9945a0e2c6981425153128af24f8fdf570dd9a90ed
+apps/web/public/assets/terrain_suite/tiles/frames/tundra_1.png,terrain_suite,png,264,196,1,45255,online reference,2b13806278b79150ceea00c456494d0d17f7ec3d5a5e4965543ef52e464baa64
+apps/web/public/assets/terrain_suite/tiles/frames/tundra_2.png,terrain_suite,png,264,196,1,45290,online reference,a5824e64ec4fc5d8fddd95fbf616ea6a4275f972b6708b9dd812956331f32f35
+apps/web/public/assets/terrain_suite/transitions/atlas.json,terrain_suite,json,,,,12402,online reference,11e2637094150adcd8605bde17d8b38281e52eaa503e264a0b6f38226864fb85
+apps/web/public/assets/terrain_suite/transitions/atlas.png,terrain_suite,png,1848,528,1,759497,online reference,28c1a17fd61848c5584326e59cca96ce404e8171b399644025a9e16eedca875f
+apps/web/public/assets/terrain_suite/transitions/frames/shore_ne.png,terrain_suite,png,264,132,1,18419,online reference,8da892489dde4d3cc02727dae5d64d0699dbec8fb5fd9a94ff67d490d692645f
+apps/web/public/assets/terrain_suite/transitions/frames/shore_nw.png,terrain_suite,png,264,132,1,18385,online reference,7abd58f9c10beb6ada4cc944767b3892098aa818cd66b59a3cbf80a2bb5278b0
+apps/web/public/assets/terrain_suite/transitions/frames/shore_se.png,terrain_suite,png,264,132,1,18807,online reference,0ed805b5209a52e8d8fff310f0d902ed03e71148eab74d69eebc945ee5a675d6
+apps/web/public/assets/terrain_suite/transitions/frames/shore_sw.png,terrain_suite,png,264,132,1,18181,online reference,05f57731a5b669e134f6a9ab417117e7f46c88dbfff29987542a2ba328be01da
+apps/web/public/assets/terrain_suite/transitions/frames/trans_coast_ne.png,terrain_suite,png,264,132,1,41914,online reference,e9c0cf84543db5bef19ba7c600dd0e2cbcabc7e861986620c04a58fd94e4a8af
+apps/web/public/assets/terrain_suite/transitions/frames/trans_coast_nw.png,terrain_suite,png,264,132,1,41374,online reference,282d5fc2f02b56ec95c9ff592b3c7ce74474b365f1a50b583439988d1eda36e8
+apps/web/public/assets/terrain_suite/transitions/frames/trans_coast_se.png,terrain_suite,png,264,132,1,41943,online reference,6bf6b140a74753f10d135a56130d456eb3b3b511e4ca271b25d4b1dcd209190f
+apps/web/public/assets/terrain_suite/transitions/frames/trans_coast_sw.png,terrain_suite,png,264,132,1,41817,online reference,ebf00856cb321484ae66fef74844c63138df0b771a241c24dea72d0cd883647d
+apps/web/public/assets/terrain_suite/transitions/frames/trans_desert_ne.png,terrain_suite,png,264,132,1,38872,online reference,ea5b324e847ff9a1bc9039a7567f7681954e06bfd6eb3d70afc857d839d6ffd0
+apps/web/public/assets/terrain_suite/transitions/frames/trans_desert_nw.png,terrain_suite,png,264,132,1,38396,online reference,a55a4f2e8025597923c1a04620ef52b14ea2e87b8f4e554e01964f9acd49b4a3
+apps/web/public/assets/terrain_suite/transitions/frames/trans_desert_se.png,terrain_suite,png,264,132,1,39019,online reference,64e32348250ea0b818addabf7ef115a9c3286c7da1dbe50307ea1fe45127564a
+apps/web/public/assets/terrain_suite/transitions/frames/trans_desert_sw.png,terrain_suite,png,264,132,1,38563,online reference,61d93f631bb7a4c0bd64962dbcced3d13cb2fc0f56bc40c83cac7a3bfef3c827
+apps/web/public/assets/terrain_suite/transitions/frames/trans_grassland_ne.png,terrain_suite,png,264,132,1,39407,online reference,6f94903362dbc154b3bcd217401690c7b2da37dfe2dca6e51c57205b6c5a027b
+apps/web/public/assets/terrain_suite/transitions/frames/trans_grassland_nw.png,terrain_suite,png,264,132,1,39481,online reference,b5dcf1effc0fa677b701161f20f8d04308cf3da24522af2f676d71055705b008
+apps/web/public/assets/terrain_suite/transitions/frames/trans_grassland_se.png,terrain_suite,png,264,132,1,39287,online reference,3a4155e015f6c27dcb4b86f778bd504aed3de688eae184bf99746a237bef8d00
+apps/web/public/assets/terrain_suite/transitions/frames/trans_grassland_sw.png,terrain_suite,png,264,132,1,39149,online reference,e988dc69375f58e92cffd4d9b2fa1b5243eeb655786b4eae845dfa14d6d034c8
+apps/web/public/assets/terrain_suite/transitions/frames/trans_ocean_ne.png,terrain_suite,png,264,132,1,42205,online reference,c4946bfacc4fe784449fcedf3b0c8d59bf1efcd07b66cb2e0dfa65600493ee9c
+apps/web/public/assets/terrain_suite/transitions/frames/trans_ocean_nw.png,terrain_suite,png,264,132,1,41743,online reference,87ca68981b926e8b4ab8233c8f09ca7992f5729376823eff79ee9b9d97c07865
+apps/web/public/assets/terrain_suite/transitions/frames/trans_ocean_se.png,terrain_suite,png,264,132,1,42679,online reference,81269153fc7f480aaffe390770a1d4498b7a05914a7565a435c94496d0e1c647
+apps/web/public/assets/terrain_suite/transitions/frames/trans_ocean_sw.png,terrain_suite,png,264,132,1,42113,online reference,4cd8cf218f100906070e28bb28c408d28cd7b92fb47e6774aa5bbd4c08309bf1
+apps/web/public/assets/terrain_suite/transitions/frames/trans_plains_ne.png,terrain_suite,png,264,132,1,45653,online reference,6321342645f9576c7ba07377cde963f35ad09ab5b00888e338b105df30c58dba
+apps/web/public/assets/terrain_suite/transitions/frames/trans_plains_nw.png,terrain_suite,png,264,132,1,45519,online reference,88bff7159b4c38897f668cbf03817f5edbfeafa76fc9183d173b98f4e54bd9ea
+apps/web/public/assets/terrain_suite/transitions/frames/trans_plains_se.png,terrain_suite,png,264,132,1,45657,online reference,1470428e56183e65b16035f7a2762285fc306f43d2f126f5805c3aba95bf782c
+apps/web/public/assets/terrain_suite/transitions/frames/trans_plains_sw.png,terrain_suite,png,264,132,1,45357,online reference,dc019a74652c42d4fc4793aeb23515f7a2c5262a9d738077441d09769dad693c
+apps/web/public/assets/terrain_suite/transitions/frames/trans_tundra_ne.png,terrain_suite,png,264,132,1,48366,online reference,62b7b031a2bf0a1ae7c0cab380c753573d6d221b3ec63a63483dd0dad584a52e
+apps/web/public/assets/terrain_suite/transitions/frames/trans_tundra_nw.png,terrain_suite,png,264,132,1,48172,online reference,821b984031d5644be455d4ebcf7cf11f3a53e708af60e1f627f91952fa3c7733
+apps/web/public/assets/terrain_suite/transitions/frames/trans_tundra_se.png,terrain_suite,png,264,132,1,48489,online reference,387d797d9487c01bbecf76fc3ce8d24bdf6fa54aa5eee3e5083f2319e44e662d
+apps/web/public/assets/terrain_suite/transitions/frames/trans_tundra_sw.png,terrain_suite,png,264,132,1,48357,online reference,7f46c8e0f22fd3a9eb8bd5f6dc69b68cf94280de5c1adca02060d05e2ad8bd68
+apps/web/public/assets/title/chart.webp,title,webp,1672,941,1,144648,precache,6fbd6b8d1433a0f81287298648f60e2d8fc262f6a634daa28c6c200faf86ed3f
+apps/web/public/assets/title/plate.webp,title,webp,768,142,1,24788,precache,c50b4a8f53871f5687ffded9e3c97787e7eb9b52814a2c97e90d1dccdf63ad5d
+apps/web/public/assets/title/rose.webp,title,webp,240,256,1,33972,precache,8d583788fe60f34c373fb58da55ebd1c039bfae795ae028e09ed5c9dfa1f48a2
+apps/web/public/assets/ui/actions/atlas.json,ui,json,,,,3682,online reference,6765bc6f8f39f6b9323573808a42c3f412cd347b7f4f60785f93c3a8a7defe06
+apps/web/public/assets/ui/actions/atlas.png,ui,png,512,256,1,239471,online reference,bca1dafee42288e455b121d951a604361a22cd0e22b282026511ae53f586ec7d
+apps/web/public/assets/ui/actions/frames/attack.png,ui,png,128,128,1,29784,precache,caefed5d12672d22d4ece5422324673cc59807cb2766bffc77ff440c1294ea90
+apps/web/public/assets/ui/actions/frames/end_turn.png,ui,png,128,128,1,32331,precache,141ee9b6bd2f1246f72aab9f1430b4bfc4da18847bc6ea16cc83d84d8d6da0d1
+apps/web/public/assets/ui/actions/frames/form_army.png,ui,png,128,128,1,30430,precache,33924a42f3971b2ee594102c7a4889507e64549d79ac9ab22eecae93a2f86366
+apps/web/public/assets/ui/actions/frames/fortify.png,ui,png,128,128,1,29730,precache,2bea899036ac9e7237667fb3a8a564d1a6fd6c8f20faf0096f00ad021009796a
+apps/web/public/assets/ui/actions/frames/found_city.png,ui,png,128,128,1,29213,precache,8df58333ef42493b20858ede95cab8a82dafdd0e114f1f291ba784e47e0c57be
+apps/web/public/assets/ui/actions/frames/loyalty_warn.png,ui,png,128,128,1,31929,precache,545bdf23c6f93ea6419192f037ff5facdb26ac80814154f6a5d7d0fd746a9f25
+apps/web/public/assets/ui/actions/frames/move_stack.png,ui,png,128,128,1,30244,precache,f7e445ef95cf0ada5265dd8a2a2573a66bdde923c1e21859c38e675836062f8e
+apps/web/public/assets/ui/actions/frames/rest.png,ui,png,128,128,1,28118,precache,28b11427d2bc9d54cd79a5a543fa2bd1c7693754de0280a9305458ca18108a15
+apps/web/public/assets/ui/actions/frames/rush_buy.png,ui,png,128,128,1,30207,precache,4911ca8fd7aba99b88f245033ec0f5c5486217b2bda8776d1fc15561e1dc739b
+apps/web/public/assets/ui/chrome/btn_gold.png,ui,png,610,147,1,155167,precache,7eb2e0326739657f02f2127d5c40ef63f84eebdfa9c4f6a4adf67291032f269e
+apps/web/public/assets/ui/chrome/btn_parchment.png,ui,png,599,164,1,152183,precache,18cdd53f24fedfca0a8df2dafc6608d7d7684247f47ed507ba4ce9aae9a89e6a
+apps/web/public/assets/ui/chrome/city-seal-ribbon.png,ui,png,224,256,1,6033,precache,5eed797b7506e87962a392cdf1c6fcf3be1dbd31e6023e5b17a52d6a851c27c0
+apps/web/public/assets/ui/chrome/city-seal.png,ui,png,224,256,1,84294,precache,b9a363de98b3dccd1746d5c68799f782187620464881766bffb47be7aad24f2c
+apps/web/public/assets/ui/chrome/city_ribbon.png,ui,png,616,181,1,129270,precache,6194c05a140665638c3e6c2edf4e4717b388f80e314a9e94c7fbe07a4f57b990
+apps/web/public/assets/ui/chrome/population-inlay.png,ui,png,128,128,1,468,precache,52366cb23bf084ca7f31321ca962d3ecc83fa45c629c66c44015c33019a1ffa0
+apps/web/public/assets/ui/chrome/population.png,ui,png,128,128,1,24708,precache,0140b71579d589295c87edbe0ea984f8f1ec9cba6bc3b7a159010bcd980dce92
+apps/web/public/assets/ui/chrome/progress_fill.png,ui,png,628,86,1,86201,precache,542be8705f962c39402624ff6954a992926a001da212458ed451ab7ffc54a60a
+apps/web/public/assets/ui/chrome/progress_track.png,ui,png,603,92,1,85498,precache,d596aaac748841bed0ba6c0ecb9366d69213c5ab86fec4f54040add2f9aa0bc5
+apps/web/public/assets/ui/chrome/topbar_left.png,ui,png,99,141,1,29778,precache,5647ead2bd4d2518c5042fab817064c476da800e268531a0f505cee9e9826004
+apps/web/public/assets/ui/chrome/topbar_right.png,ui,png,99,141,1,29962,precache,b6eb5fec2fcac3da9617f562828d269ac5936049baa50bc19158ba8e95e89668
+apps/web/public/assets/ui/chrome/topbar_strip.png,ui,png,609,141,1,154595,precache,937f5a714458cd0ddc6625766e32a233fd314ad4c3f8b31a0060284090d414b8
+apps/web/public/assets/ui/chrome/topbar_wood.png,ui,png,234,141,1,46033,precache,0e2b5e836d328e5d7695ceeb1a2adc756f9eed503e27176b3e28c0c841adc822
+apps/web/public/assets/ui/chrome/turn-hourglass.png,ui,png,83,96,1,20022,precache,78d8b8dbf556ed12ed02ee6a3c5524c0df2fc3886af84ba29f0af01650e1c1e4
+apps/web/public/assets/ui/chrome/unit-marker.png,ui,png,96,56,1,459,precache,795e2393237d50017354dde44007e14ef1324ee5b3615e36a005e0de27c3f5a7
+apps/web/public/assets/ui/codex/atlas.json,ui,json,,,,2830,online reference,49bbf1164d129779f41e35d228bb9f1bf1c9b642f136f849b49b222c48b3517b
+apps/web/public/assets/ui/codex/atlas.png,ui,png,512,256,1,205622,online reference,9a5c569c5c9e3f769801f795d7fc117008add42ce8bb4373390f62a73552c653
+apps/web/public/assets/ui/codex/frames/cat_buildings.png,ui,png,128,128,1,33743,precache,2f90500287f3c9ae69cb41582ebfb4bee1dba836c17c58fce3f0f07ed1f69a70
+apps/web/public/assets/ui/codex/frames/cat_civs.png,ui,png,128,128,1,34176,precache,0dd8f64230a59fba366141985bb66994cd04847c340aa7a2aa6012238a1e8154
+apps/web/public/assets/ui/codex/frames/cat_techs.png,ui,png,128,128,1,35037,precache,4e636b28cb4d80d6a900fa40a3b9d4490b063e39ae07aa5c37bf856528846c54
+apps/web/public/assets/ui/codex/frames/cat_terrain.png,ui,png,128,128,1,34774,precache,d0508265cf87893f364f05a74f4bed5064dccc998784e67b4f30226b784d5009
+apps/web/public/assets/ui/codex/frames/cat_units.png,ui,png,128,128,1,34561,precache,3613906ca94ba72c85643c05bc88d3d56d109f2ada83494d99e878a211728f14
+apps/web/public/assets/ui/codex/frames/codex_button.png,ui,png,128,128,1,34847,precache,e7eb1c8d86c048f744631bd401d17179175be5e29a49aa0156e1e43e578d5a43
+apps/web/public/assets/ui/controls/atlas.json,ui,json,,,,3697,online reference,9853e0276142092d51535b7283282ebcbedf1a205b3e6efd12f063684f3e71fe
+apps/web/public/assets/ui/controls/atlas.png,ui,png,512,256,1,255219,online reference,393ea8fdc32a83e9118d5e9f2d8471955b26f0cc6875244214846c6c0858a7a3
+apps/web/public/assets/ui/controls/frames/ctrl_audio_mute.png,ui,png,128,128,1,32324,precache,8719364222a07f1ba38c36acb35173c3db1f26e677bd3ffe314141eef5f2d1bf
+apps/web/public/assets/ui/controls/frames/ctrl_audio_on.png,ui,png,128,128,1,31376,precache,fdc456148b94d23dd329d9812790e88b0edc5a5297d0b1b72fb97d084bf7ccbb
+apps/web/public/assets/ui/controls/frames/ctrl_close.png,ui,png,128,128,1,32702,precache,4f655af1709afddf6e88ad4690833f4d826c9a282e2cccbe90f5e6243ef54170
+apps/web/public/assets/ui/controls/frames/ctrl_fx.png,ui,png,128,128,1,33196,precache,8a686dabc67dad975833f602c72acef288c80717a19fb7ec18f1f25003b417ef
+apps/web/public/assets/ui/controls/frames/ctrl_grid.png,ui,png,128,128,1,33703,precache,610db199948d5bec210ccb35fc1c53464a2b71bab9f13855123dc0b9d2824fe2
+apps/web/public/assets/ui/controls/frames/ctrl_load.png,ui,png,128,128,1,31290,precache,b7829e4dc9f8531c3e55e24fa8d95773d7a58448e7cfa29d7b983c1f266539e1
+apps/web/public/assets/ui/controls/frames/ctrl_new_game.png,ui,png,128,128,1,32427,precache,12697998b1413a0c611f4db0504a1ecb6b66fef3cf44add57691f4f769c2ba18
+apps/web/public/assets/ui/controls/frames/ctrl_save.png,ui,png,128,128,1,32939,precache,2c12c8e3a145b142bffd678fbdb922d776f7ce0f5a53a23718fdc0b9c323e3d7
+apps/web/public/assets/ui/cursors/quill-ready.png,ui,png,32,32,1,1236,precache,45b2ec039e302f142405c8032aab9cd0a09509c8364943d0ab5555df1418aebf
+apps/web/public/assets/ui/cursors/quill-ready@2x.png,ui,png,64,64,1,3373,precache,6cffef9c447b39e3697bc2fb9d78a1a3e2be50dad74ca6d00a4955b845498737
+apps/web/public/assets/ui/cursors/quill.png,ui,png,32,32,1,1622,precache,a04e0fc047479cb05e4ad1ce8c34f337fb0cf7d331a1b03368adb5464c55746d
+apps/web/public/assets/ui/cursors/quill@2x.png,ui,png,64,64,1,4662,precache,d2ca0bce62f244d1cf8b7a899516d184bbc5e3c4aef6bc615535447c0f91e93a
+apps/web/public/assets/ui/eras/atlas.json,ui,json,,,,1973,online reference,447a50f41d9fbecb11840d7baa0c4c5f22b67408bbbb81c0d36f827477d2eb67
+apps/web/public/assets/ui/eras/atlas.png,ui,png,768,192,1,255701,online reference,bcc83150f3d31506ae7b2b9bbb102f62370feb2ad4ba27e8f5fe601a593ae7cc
+apps/web/public/assets/ui/eras/frames/era_ancient.png,ui,png,192,192,1,63257,precache,f390a4b957bd6b11ed436f29604e8ea65b6ca0d20f5395412827342f6db3fcf2
+apps/web/public/assets/ui/eras/frames/era_industrial.png,ui,png,192,192,1,65645,precache,09b8989a1aa5dc152a0356a23dc35b56d5d8313de9e79db3bc49b93ef8e8f5fd
+apps/web/public/assets/ui/eras/frames/era_medieval.png,ui,png,192,192,1,63697,precache,6c80d7e266042ae6ac6acae58743a8acf9f6d75464d5e6f2754b6733cbc19dc0
+apps/web/public/assets/ui/eras/frames/era_modern.png,ui,png,192,192,1,66472,precache,1016ef8f66c6be8cf96db67870dbab6a478acf5d95f9bda753bef22390995885
+apps/web/public/assets/ui/frames/dark_panel.png,ui,png,512,512,1,493932,precache,a615369b436ad307245a2fbb4f8324093fac5f5854e1e880db9ecc6e05dae0c2
+apps/web/public/assets/ui/frames/parchment_panel.png,ui,png,512,512,1,437686,precache,d814ad94b9d75b5169f582f156501586b25e95639f38a2a0bd63aba9e2490e61
+apps/web/public/assets/ui/icons/atlas.json,ui,json,,,,3669,online reference,cac96fdc516bc873f064d8821b8e06e508768238fd7d37a1786908256f92151d
+apps/web/public/assets/ui/icons/atlas.png,ui,png,512,256,1,247332,online reference,515795ed20f4500ff46fd7eccb1d26bd0bac9ccdd07eb1cde17f96f0324f5a61
+apps/web/public/assets/ui/icons/frames/culture.png,ui,png,128,128,1,30241,precache,8609504b8e7f3f2fed76dc049b296b81491b279e086fbd284ab78c47bc3fd48b
+apps/web/public/assets/ui/icons/frames/diplomacy.png,ui,png,128,128,1,30925,precache,629e7c7675af390a0a2ff7d52dd2c50e9e1542aad47fdf1d64d8ed0c23137175
+apps/web/public/assets/ui/icons/frames/food.png,ui,png,128,128,1,31877,precache,5123af5ad690a2972e8d62339a7f16900c82f33c9a760f107b86e20d0bf644de
+apps/web/public/assets/ui/icons/frames/gold.png,ui,png,128,128,1,32025,precache,d135f31cdba4c5630b199af16d278afc5e4e52790cf7835134fd6e9e6e403bab
+apps/web/public/assets/ui/icons/frames/happiness.png,ui,png,128,128,1,31239,precache,277ce985bf40b2775dae30fa94ee0f5d82e1ba0161e8a5a6aa4cd9c4eb73f62c
+apps/web/public/assets/ui/icons/frames/production.png,ui,png,128,128,1,30441,precache,0f96f6f7e1b4d34f59a82d3d002eaea52f17f30198a7932213f13b94a38352c4
+apps/web/public/assets/ui/icons/frames/science.png,ui,png,128,128,1,32746,precache,198f8f3cc97ab813d3afcab61a47adc9c35508494031cb7236b0a2ea663858af
+apps/web/public/assets/ui/icons/frames/victory.png,ui,png,128,128,1,29842,precache,a100313a0d79ea4a794f30531162319357a878a66471677ff413998d9ce68a5f
+apps/web/public/assets/ui/tactical/atlas.json,ui,json,,,,3668,precache,e66837bfedb911c10b502875442172a5029e2365c8cac02acd6602b943cd9489
+apps/web/public/assets/ui/tactical/atlas.png,ui,png,512,256,1,139812,precache,3933a20eb952b931552eda39e64db1f8c76856dbfaa0145dd7c37d7caf7ca4e0
+apps/web/public/assets/ui/tactical/frames/path_dest_attack.png,ui,png,128,128,1,39034,online reference,34295583c863fb3b65ec04d745662f3415e3696ea7050f1f4a29e360720361e3
+apps/web/public/assets/ui/tactical/frames/path_dest_move.png,ui,png,128,128,1,24536,online reference,4dcab6334a6ee33b91ff894a07b8c7cbc1ecf2053a24533bfb7a3d261d8554d1
+apps/web/public/assets/ui/tactical/frames/path_dot_far.png,ui,png,64,64,1,9541,online reference,cbe6f81767b90d9c0e19c4c19af82ca5de81caf77d68bce16f926aeb861ada3a
+apps/web/public/assets/ui/tactical/frames/path_dot_turn.png,ui,png,64,64,1,9705,online reference,d240c87b3b641bda39773cfa33fa3bb636e19ef14a83ccef619e81e27268a368
+apps/web/public/assets/ui/tactical/frames/select_ring.png,ui,png,128,64,1,13316,online reference,441e5e6f2c417b0b270fe173dd1aa63ff4a050ce803abbd430dd7fc9495c0b11
+apps/web/public/assets/ui/tactical/frames/tile_frame_gold.png,ui,png,256,128,1,24063,online reference,40dc3dc2b970086dc79cf40a3be0aa0940e9fec04e5300407e5151c0c5d4e4ff
+apps/web/public/assets/ui/tactical/frames/unit_ring_ink.png,ui,png,128,64,1,11312,online reference,e13196fd1758be0321c0cd12a6deb3e808a2b1d947483710df4139ef4d71ac38
+apps/web/public/assets/ui/tactical/frames/unit_ring_wash.png,ui,png,128,64,1,6678,online reference,3dc5c2d4c1331410d6dbd5b35539584e2ad79dfa87efd985b6f097ec9b6b28a0
+apps/web/public/assets/ui/tactical/territory-rule.png,ui,png,432,60,1,5462,precache,30de4e3559e9441c1d2b1507d19b26586d926485a83580ec87976708fb455179
+apps/web/public/assets/ui/techs/atlas.json,ui,json,,,,7964,online reference,9f18165517ae0e96efab91b52687aa141f37b2d18a466c1ad4fdd31fd8505bd4
+apps/web/public/assets/ui/techs/atlas.png,ui,png,768,384,1,547792,online reference,d841fced5031f3893e6414cf08e3db8146e4ba5e1feff7f82f24025d394b0458
+apps/web/public/assets/ui/techs/frames/alphabet.png,ui,png,128,128,1,33872,precache,ac085a0e2a0bd7e17fb086b26e3a1d0744bb854f3416db1db6c92a4e21c0f7b5
+apps/web/public/assets/ui/techs/frames/banking.png,ui,png,128,128,1,28570,precache,64db65ea6d8a8e2aed3ea1ed506dbdb5fb7c4e31df8430716c05bf96fa036f53
+apps/web/public/assets/ui/techs/frames/bronze_working.png,ui,png,128,128,1,33019,precache,b9eae77ff980c1669f9069b455ea5a6eafd403c38d16a27790ab58b8e81bd388
+apps/web/public/assets/ui/techs/frames/chivalry.png,ui,png,128,128,1,29609,precache,58cccb821d5cefc832406129e0d83022972252f76afb2c732f539463aff4fdba
+apps/web/public/assets/ui/techs/frames/code_of_laws.png,ui,png,128,128,1,31710,precache,f8589a57f4b6181d286ab7ee0baf4a0f019fe2642179e8ea6dd177fa5f00649f
+apps/web/public/assets/ui/techs/frames/combustion.png,ui,png,128,128,1,34268,precache,a5b099da9112dbb80759da82d773f739e1dd2d76c20a65f310c2bb1c37bbab50
+apps/web/public/assets/ui/techs/frames/computers.png,ui,png,128,128,1,32904,precache,3399da8f0ab3c6e2d2fee49938a6f141d793c326039a1b5e85070fad5157822d
+apps/web/public/assets/ui/techs/frames/construction.png,ui,png,128,128,1,29097,precache,90f002fb789fa767233586d81b01fb856ff5fc529a87fae1b4698cabb5736d84
+apps/web/public/assets/ui/techs/frames/currency.png,ui,png,128,128,1,27754,precache,16f9220a5fcbafbfdc55e935aeeb8149f0b82f6ae3b3c2bc7f4370827ccd508f
+apps/web/public/assets/ui/techs/frames/democracy.png,ui,png,128,128,1,31843,precache,d3a078f9cb88599719a747da8457710bd49191ced501834af230c8d627a0c98d
+apps/web/public/assets/ui/techs/frames/economics.png,ui,png,128,128,1,33234,precache,0a1cdde2e6e0bebf9eb03bbde28f61727e4f774532837023d6d2b91afd2b1983
+apps/web/public/assets/ui/techs/frames/electricity.png,ui,png,128,128,1,32312,precache,ae6f439ffc7322430f8a5b62487217193a27e6933ec389cf720da63e3be9965a
+apps/web/public/assets/ui/techs/frames/engineering.png,ui,png,128,128,1,29050,precache,4b150929abe8ca44a3002a7a381afb547776f3f361af74b03c41eabb71119cba
+apps/web/public/assets/ui/techs/frames/feudalism.png,ui,png,128,128,1,30514,precache,fea013f5e49b28a86a821f718e8852c8a49a1a4e05e633b3b3f7f51f63e9bbb8
+apps/web/public/assets/ui/techs/frames/flight.png,ui,png,128,128,1,34191,precache,654a2a753908fa8896f2301c474bd0358a6df12078915f6e07711d20a0133734
+apps/web/public/assets/ui/techs/frames/gunpowder.png,ui,png,128,128,1,32897,precache,0a8d9257b68e6d8716461ee27162a49f0a974a64f2b3c3f1bd91a50f377cd599
+apps/web/public/assets/ui/techs/frames/horseback_riding.png,ui,png,128,128,1,33684,precache,5cc9a8a1626cdf7b773349a0bf2087d32029f8d420ceb5bab3b56fc8a8d105fe
+apps/web/public/assets/ui/techs/frames/industrialization.png,ui,png,128,128,1,33009,precache,69c978bd1eb08df4181d33976a938ab798f5f8bb7ab3932ea5c64a1070e18d85
+apps/web/public/assets/ui/techs/frames/iron_working.png,ui,png,128,128,1,33256,precache,516e053f1f70a8dd77857b75c13d6deca94e5b46e7b27d8c64d4dca5b24b6210
+apps/web/public/assets/ui/techs/frames/masonry.png,ui,png,128,128,1,32777,precache,287fc76e423c67073969fdecb9d3896089dace3e7a64cbba1fc4101dd1e58aad
+apps/web/public/assets/ui/techs/frames/mass_production.png,ui,png,128,128,1,34803,precache,266c1d59c62177efd2fe5bfa703252ac11fc32ad57ea6fc746729ca2a31e464f
+apps/web/public/assets/ui/techs/frames/mathematics.png,ui,png,128,128,1,32945,precache,da23bb5a4becd48905abd3ea08a4112a291349a6ee7d7b3054712554ed6e7d9d
+apps/web/public/assets/ui/techs/frames/medicine.png,ui,png,128,128,1,32459,precache,61936082e0adbef689e3a5f6464b455ca32ca53108cfe6202e077a334e5998fc
+apps/web/public/assets/ui/techs/frames/metallurgy.png,ui,png,128,128,1,32398,precache,70728374ffda96262cfee2b7406a3dae9379ec8677fcd2fdb73dded7f0bafd1e
+apps/web/public/assets/ui/techs/frames/monarchy.png,ui,png,128,128,1,28550,precache,45307b429d84b6831b8087d10e45f2c6c652c64f9ac0341f89ce179f6bc78f16
+apps/web/public/assets/ui/techs/frames/navigation.png,ui,png,128,128,1,30280,precache,2495c9e183ffd93a5ba9aaaad55508a32890b9e038fbf9f17eecb2804113ec7e
+apps/web/public/assets/ui/techs/frames/nuclear_power.png,ui,png,128,128,1,34050,precache,067e2f32b7fb99c9ef7498ed38d18fa3938cd87f8a82fd8ea27776b18d602033
+apps/web/public/assets/ui/techs/frames/pottery.png,ui,png,128,128,1,30368,precache,dd83a937403293c280431ce19f61c43b4f208793475f599b3cd1e126321f9624
+apps/web/public/assets/ui/techs/frames/radio.png,ui,png,128,128,1,32872,precache,1380ecc80e9ab522a00a144a65f36e77b995350862118f0dbdd0ea903cbb5e95
+apps/web/public/assets/ui/techs/frames/railroads.png,ui,png,128,128,1,31776,precache,f037cc3f27e43853fe4ee595ad52e5d989e525b044bd37b495566f465fcca5c5
+apps/web/public/assets/ui/techs/frames/rifling.png,ui,png,128,128,1,33609,precache,6bd3ce479f7e1c797a67ac81a17eb1e705517f0809acef1ab095b9986734f8a4
+apps/web/public/assets/ui/techs/frames/rocketry.png,ui,png,128,128,1,34091,precache,2b683e9e073ecf48630afd37c5810a83a09535beefd1c9bbaf9039b6e70ce972
+apps/web/public/assets/ui/techs/frames/space_flight.png,ui,png,128,128,1,32797,precache,7ca838c6032cf80ca8d862c07655adfa23ba08ef80060d8576240864a5a0fab0
+apps/web/public/assets/ui/techs/frames/steam_power.png,ui,png,128,128,1,33265,precache,841347253e94e0cf68b87c4130a302c9dd08e9d05f8217935d78d4ea1c911e3d
+apps/web/public/assets/ui/techs/frames/university.png,ui,png,128,128,1,27857,precache,d00612d297ab9d4a2f3ebeb491dcae4d310d0bace5e3a17f1797ced768124007
+apps/web/public/assets/ui/techs/frames/writing.png,ui,png,128,128,1,34206,precache,66f4513074585d7a57f0fe4563c4ba3c0c74508dab0711c4d6a0709cb26a6b04
+apps/web/public/assets/units/aircraft/atlas.json,units,json,,,,5390,precache,a18cf02e8b7bf5ca72620f9f235ee3d2c15ca97544fb5d1619e5e546f38b5575
+apps/web/public/assets/units/aircraft/atlas.png,units,png,768,576,1,267009,precache,7d51efe4ca8be5392e2b0394a47893ff4f0983f277d41842eb6a167a72b27d54
+apps/web/public/assets/units/aircraft/frames/attack_ne.png,units,png,192,192,1,24590,source,ccd10a7965471f0eee7b1d38bdaa988dd45e8c49711ad4bf8edaf7d3fed2e73f
+apps/web/public/assets/units/aircraft/frames/attack_nw.png,units,png,192,192,1,24822,source,ea9a2f64961d1d1b59f7de966bdcf5cf86f6ba1eeab18d73f699cd197f9d610d
+apps/web/public/assets/units/aircraft/frames/attack_se.png,units,png,192,192,1,25480,source,c14d89179a3fa873545c0f7c2fad1aff0cb41f8fa530186ae5157dd6dbfdebc0
+apps/web/public/assets/units/aircraft/frames/attack_sw.png,units,png,192,192,1,25379,source,0f7bf7d0cef1efdcc8518b50b813fd234d3ff7d2cccbc744f603c2ce735fd3f0
+apps/web/public/assets/units/aircraft/frames/idle_ne.png,units,png,192,192,1,21033,precache,fcdfb000eade6699c8a2088b60abe97257bc4beef6f3040a1bc11d41525472b2
+apps/web/public/assets/units/aircraft/frames/idle_nw.png,units,png,192,192,1,21151,source,afa909a7209ba97d046cc7599711c7d612076edec2946fb6be211e511bf3d4db
+apps/web/public/assets/units/aircraft/frames/idle_se.png,units,png,192,192,1,19811,precache,500b6d8fb0cedadc7ffaf47f3a3f44fe91e4fdafa4dec319cc2ee3c4f8dd291f
+apps/web/public/assets/units/aircraft/frames/idle_sw.png,units,png,192,192,1,19967,source,2b27bcb232be9821235e79700dbf0f83d78b9544d4328736412669267a514b79
+apps/web/public/assets/units/aircraft/frames/move_ne.png,units,png,192,192,1,20450,source,37b42ae5dfdeb911e24ca70e1ac76cd0e4693c2ad055fbca2a80d6c95339e6c1
+apps/web/public/assets/units/aircraft/frames/move_nw.png,units,png,192,192,1,20699,source,a95043c666a81c223a006e19b5a440c98f6a66fba34105741a2114cd9f5779ff
+apps/web/public/assets/units/aircraft/frames/move_se.png,units,png,192,192,1,23007,source,16cec317ae73530f8e95efa0e56c6e4793126946f9e8a796ba969d897e979971
+apps/web/public/assets/units/aircraft/frames/move_sw.png,units,png,192,192,1,23193,source,81c401242cd9fbd7e1ebc459c09c9b0c69b1d28a2db054745d6959697af29f25
+apps/web/public/assets/units/aircraft/preview_aircraft_ne.gif,units,gif,192,192,4,34543,source,9d6330e8f60835b83fff23da823532fbb9eaea763e157a02a840d600c895aefe
+apps/web/public/assets/units/archer/atlas.json,units,json,,,,5378,precache,3791228be854d5ecb9232f21721bf19ed975ec19aa8ed4189558f413c7b39c9e
+apps/web/public/assets/units/archer/atlas.png,units,png,640,480,1,210768,precache,cff071d5e2f5e89faddf1ec7b7823c033184863f4c73a870391ae4505dfff32c
+apps/web/public/assets/units/archer/frames/attack_ne.png,units,png,160,160,1,21458,source,90473a10b5864380d5c866c86b77f214907d0ad98eb038e3fb3a47cf876633ab
+apps/web/public/assets/units/archer/frames/attack_nw.png,units,png,160,160,1,21440,source,2648adedd5ad158a08738086b07aed02b0b2ce4b8b167d8c4269c2d302ab70df
+apps/web/public/assets/units/archer/frames/attack_se.png,units,png,160,160,1,20542,source,b6e0b86b190211183104f68581aa0798ef4d4b684ada01a968683abfbe4c00b6
+apps/web/public/assets/units/archer/frames/attack_sw.png,units,png,160,160,1,20551,source,0ca83c8e51de8656d5bad5b4088c98d5f16ee70303eb07796319d6692017b3e2
+apps/web/public/assets/units/archer/frames/idle_ne.png,units,png,160,160,1,21547,precache,0ac4026f1e9569af39ad15b895386566774dbcee972437863ebf660040bc4f25
+apps/web/public/assets/units/archer/frames/idle_nw.png,units,png,160,160,1,21486,source,afb3789c0112ba51d808ec5b38f20dc6f8ea5632374f2bd1fa38a85af5f8c5ef
+apps/web/public/assets/units/archer/frames/idle_se.png,units,png,160,160,1,18656,precache,1eddc97add8e1208d3bd6518bdd6f7b1348b40066b001e5657cebaec8b5ad3b1
+apps/web/public/assets/units/archer/frames/idle_sw.png,units,png,160,160,1,18558,source,445dad0c82d441914e14f8fe2ff175692df8d65f464690d20be1ac4e1dec3507
+apps/web/public/assets/units/archer/frames/move_ne.png,units,png,160,160,1,21064,source,cdaf8a6878581823d766d4994dbdeff9b8ea4bb5058038946c1a17446a01d07d
+apps/web/public/assets/units/archer/frames/move_nw.png,units,png,160,160,1,21053,source,deecf49a0939c829838aa1a38d22f6601fe76bd6e0749fa759941508b050b656
+apps/web/public/assets/units/archer/frames/move_se.png,units,png,160,160,1,17877,source,21ae8ca6db6bf71d9c4ac8eb7a3ae367350a4f5832b53d706d60b5f15db0df40
+apps/web/public/assets/units/archer/frames/move_sw.png,units,png,160,160,1,17851,source,7e2724fc79046327cdacff47ac26a5107d1b1660f44da5907da4fde0afc358f2
+apps/web/public/assets/units/archer/preview_archer_ne.gif,units,gif,160,160,4,22406,source,eac923044bd629121baf261a0b35c68f4bad2320aa133faa6dd1fbf43fe5dcda
+apps/web/public/assets/units/artillery/atlas.json,units,json,,,,5404,precache,b6258f7ce4d211377593eb5a6922a1576898f37e5abaa195769eac5583b261b1
+apps/web/public/assets/units/artillery/atlas.png,units,png,1024,768,1,574336,precache,1e78e98a92f3d9c5b56d346e442e7873bdf5e8a163ad5e5e2242f1f9103c984e
+apps/web/public/assets/units/artillery/frames/attack_ne.png,units,png,256,256,1,49916,source,79a0ee2b6fad74a278733f01c60020742b65fc4ecbba9c2c32ecff604645c403
+apps/web/public/assets/units/artillery/frames/attack_nw.png,units,png,256,256,1,49948,source,acd937cc4aeb6dcbed44d60cfc721d2c1244f1edb8287c6c5a09fa78abc5876c
+apps/web/public/assets/units/artillery/frames/attack_se.png,units,png,256,256,1,47929,source,ad04834a03983ed431cbe6018f4e6df981c9b4459a09b143af8c495cdcef6a00
+apps/web/public/assets/units/artillery/frames/attack_sw.png,units,png,256,256,1,48149,source,bdb5ce2545d489fe637155ada8ff114bfac0286b65a804694420d63f006876b6
+apps/web/public/assets/units/artillery/frames/idle_ne.png,units,png,256,256,1,51067,precache,e41a2c5b1c7215c807b40e142ae1859f96775ebf4a6a2e3b8bb8213d824def5b
+apps/web/public/assets/units/artillery/frames/idle_nw.png,units,png,256,256,1,51290,source,b62b825fc1d86b71779fd29e511475a9fe654d0ca48901e44ceab905f69726ec
+apps/web/public/assets/units/artillery/frames/idle_se.png,units,png,256,256,1,44984,precache,cf19025bb5070e519acca63cf48d468de5c65eff4660ec65c1428803bcb2c832
+apps/web/public/assets/units/artillery/frames/idle_sw.png,units,png,256,256,1,44853,source,438ad9dc35ca2881490501ce019366a4481f3a1672b4fc2b94fa56db97a16c92
+apps/web/public/assets/units/artillery/frames/move_ne.png,units,png,256,256,1,50215,source,0bad216adb49d507c2ce384874146426625f7c1fb316e2de0343d8f445aac82f
+apps/web/public/assets/units/artillery/frames/move_nw.png,units,png,256,256,1,50334,source,62a20a47a88bf2c97274791948b5d30abc429822ae138de88cabb0fad9c2c2bf
+apps/web/public/assets/units/artillery/frames/move_se.png,units,png,256,256,1,45618,source,05fbb83c0dd557d39af010b25ecf73c67623633c322da23121d771641f4a09b2
+apps/web/public/assets/units/artillery/frames/move_sw.png,units,png,256,256,1,45984,source,dea15d5942a7b1ac758cebdc101a28802c939f0958088a8931ea6103151c42b2
+apps/web/public/assets/units/cannon/atlas.json,units,json,,,,5378,precache,956f71a168e37b8127e69b4f8d8c6b5b908faa85c79d6fa7a3910a74aa1c6a14
+apps/web/public/assets/units/cannon/atlas.png,units,png,768,576,1,389174,precache,7f879264dbda97ebd069926d467bf4780c79f73d1118f8b2d8ee70549adda720
+apps/web/public/assets/units/cannon/frames/attack_ne.png,units,png,192,192,1,34457,source,197022d510ff49a9840d4b3f7398dffea04ba99660d4ab0e04a91986f8de2230
+apps/web/public/assets/units/cannon/frames/attack_nw.png,units,png,192,192,1,34639,source,bced290cfdd0067de2bbdfaac6a80ac98105d199baf4572cb8cd30e1a6a0e734
+apps/web/public/assets/units/cannon/frames/attack_se.png,units,png,192,192,1,34188,source,2423313cd5b02f3b3efec25c27fd721f6f7ffa03ef05d7ba17c37ca732ac624b
+apps/web/public/assets/units/cannon/frames/attack_sw.png,units,png,192,192,1,34242,source,0fabe37327ffadae4462a3b459ba079b0a38050504b56899f38b5ca31ae61c21
+apps/web/public/assets/units/cannon/frames/idle_ne.png,units,png,192,192,1,31360,precache,24dc003254de4c849eff5e271cb99ebab53d3a36d1e4621b0a58b11f0a083f73
+apps/web/public/assets/units/cannon/frames/idle_nw.png,units,png,192,192,1,31451,source,252971d8ec0733a26cc55d699fe1b5e4f7ff239562028ffc455b2d28231bd700
+apps/web/public/assets/units/cannon/frames/idle_se.png,units,png,192,192,1,33417,precache,03737445a6193d8c4e9e94f7eb0495eaf73964c37fcc5a1347e1ed5e85c51a72
+apps/web/public/assets/units/cannon/frames/idle_sw.png,units,png,192,192,1,33591,source,b908bb81579b5db6b76c53d1d749ec40bfe4fac3055a595573773278a4a9ae4c
+apps/web/public/assets/units/cannon/frames/move_ne.png,units,png,192,192,1,32176,source,9a17766d51e1ca81524c045e302534ef96a89e6fc31e7efa2c3c453b848497b7
+apps/web/public/assets/units/cannon/frames/move_nw.png,units,png,192,192,1,32254,source,311e82fe4f81a7d9782ee82a3c5363edbc202f4b4636053950de80285734d1d0
+apps/web/public/assets/units/cannon/frames/move_se.png,units,png,192,192,1,31787,source,90c51f158f1ca541cf4c6ea97af214f36deef812ebff73d0d5a17358f26a8d5b
+apps/web/public/assets/units/cannon/frames/move_sw.png,units,png,192,192,1,31804,source,b1efc18343fc3d3ee559343db73334c7a2eeba49d67cdb520197b81fbbe289c9
+apps/web/public/assets/units/cannon/preview_cannon_ne.gif,units,gif,192,192,4,51093,source,ffc9b254aeb6d74e86856adf07f5c2d6fd8f17eec448a2d6c3a733eb3dc91857
+apps/web/public/assets/units/caravel/atlas.json,units,json,,,,5378,precache,7b89918417176db4234f23996fcf9a0285a882082768edfec156d1b5f756a78d
+apps/web/public/assets/units/caravel/atlas.png,units,png,896,672,1,629338,precache,a0e85ef3e90b1564e9611678544086941b481aa2f671b4cec12aef077183337a
+apps/web/public/assets/units/caravel/frames/attack_ne.png,units,png,224,224,1,52561,source,a3b5db21277107142c901363c809361893b18b09dd1e8a3425111bb2ea1776b6
+apps/web/public/assets/units/caravel/frames/attack_nw.png,units,png,224,224,1,52723,source,37aea109f4f66a27d897eebef8c08506d545be4dda8b9483bc8a9745e12a8ee0
+apps/web/public/assets/units/caravel/frames/attack_se.png,units,png,224,224,1,57763,source,4b9e1195b68f81eb7d9cde5d700cabeb8e2ab0db572db5f126a534e1d7e50dd2
+apps/web/public/assets/units/caravel/frames/attack_sw.png,units,png,224,224,1,57597,source,ce570aaafa3f4e5b9f603de83da7bd2f45feaa5b991337c564e43d0c0587aca2
+apps/web/public/assets/units/caravel/frames/idle_ne.png,units,png,224,224,1,49817,precache,f9360a014914acc8c9859b2bc64c221245e0b742f9ab83a06eb7e9529864551c
+apps/web/public/assets/units/caravel/frames/idle_nw.png,units,png,224,224,1,50080,source,4c784125dcd25af0713e45d722c95b965f336c04f18fd7c2331ceb1e524d4291
+apps/web/public/assets/units/caravel/frames/idle_se.png,units,png,224,224,1,53904,precache,91af9cd6e43648b49a65ac9ea7b4a812eba1f796af8f8f575ded738a51718353
+apps/web/public/assets/units/caravel/frames/idle_sw.png,units,png,224,224,1,53536,source,f6c1cf1af5ff6a117d8213051d11bcecfb1e13d278de5db397ea0381be0a632e
+apps/web/public/assets/units/caravel/frames/move_ne.png,units,png,224,224,1,50644,source,105ec9e61e796e9a4d74851abbc7a0b5a3a72b4af0dd41685f4395ec2e7e5848
+apps/web/public/assets/units/caravel/frames/move_nw.png,units,png,224,224,1,50892,source,02a8a0db1760b3bda1a0fc76134c157ea2ce159c298819a27be6a6a24dc297dc
+apps/web/public/assets/units/caravel/frames/move_se.png,units,png,224,224,1,53854,source,133dbfbdd332cc15e698f90df956591b386558b3c4a3e8cd1ddf8e9392f12491
+apps/web/public/assets/units/caravel/frames/move_sw.png,units,png,224,224,1,53736,source,eed74480010c58b406fc0ce58fd565cc868199d78e3f3e67bed33881876a8e5a
+apps/web/public/assets/units/caravel/preview_caravel_ne.gif,units,gif,224,224,4,80273,source,376bcc835d35963d444460492d741a80c4e7ede1dfdef9405bd7e0a946991ed0
+apps/web/public/assets/units/catapult/atlas.json,units,json,,,,5378,precache,956f71a168e37b8127e69b4f8d8c6b5b908faa85c79d6fa7a3910a74aa1c6a14
+apps/web/public/assets/units/catapult/atlas.png,units,png,768,576,1,396703,precache,ef023be83a821dffd6605a8e06f091f866d448468c8cf58a13d2c151be55d87c
+apps/web/public/assets/units/catapult/frames/attack_ne.png,units,png,192,192,1,41652,source,20607b7a687e508576622bb48bea670d0858c1175947a8a00a35aa815c845ffc
+apps/web/public/assets/units/catapult/frames/attack_nw.png,units,png,192,192,1,41575,source,16756bd9f23a0dff5c9851b9b2166a3f98d147d1b0cfa9788158b1874d28fa41
+apps/web/public/assets/units/catapult/frames/attack_se.png,units,png,192,192,1,35036,source,9bc78f97d40c84cca1e0ee18b13ad1f1ab2449d73ea2f412f78812b4cc44ce70
+apps/web/public/assets/units/catapult/frames/attack_sw.png,units,png,192,192,1,35118,source,92d2b6f7e5539c9e125a349b7e8dc221d6ad8858ad29d0877ba5711a9377aaf6
+apps/web/public/assets/units/catapult/frames/idle_ne.png,units,png,192,192,1,36101,precache,7090b6224fe3235ba976e7653ec822b54d3d42e8d60e6d84dcdbbe5767e1e66f
+apps/web/public/assets/units/catapult/frames/idle_nw.png,units,png,192,192,1,35995,source,bc9b9d9fca4ad25793d815ab4049ec27b21ce7310fd4b546ef38706447df793b
+apps/web/public/assets/units/catapult/frames/idle_se.png,units,png,192,192,1,26321,precache,673ad7fc49ec1acf281b9057af390a8eadf6389d5d718afbd45d467404804c14
+apps/web/public/assets/units/catapult/frames/idle_sw.png,units,png,192,192,1,26260,source,f2779a2079079bc2deae0aed9ab21c9b9e5fe6e0a3ea13d2235328c1b32ee81a
+apps/web/public/assets/units/catapult/frames/move_ne.png,units,png,192,192,1,36749,source,81a64c76c6f2d4b2f68229468a998db3599b5972fb05afb843d0a063f5edae35
+apps/web/public/assets/units/catapult/frames/move_nw.png,units,png,192,192,1,36566,source,7d74839d51e837cbf0437cdc12ce59919810a0c5d767bfe5b1f28cfc23da29a1
+apps/web/public/assets/units/catapult/frames/move_se.png,units,png,192,192,1,25202,source,1f96971ccb1268773c590b93e3ab57ace5f093aa59d2adf02d6db897246be050
+apps/web/public/assets/units/catapult/frames/move_sw.png,units,png,192,192,1,25189,source,a3557b4bfb8434bd185d8b3bdab40d844b9b58d1371245d7faa218486337592d
+apps/web/public/assets/units/catapult/preview_catapult_ne.gif,units,gif,192,192,4,58617,source,b73f543d9095d7bd10249d29c62ede6b52d3ce31003f4bfbc0cf61972b3b80f6
+apps/web/public/assets/units/cruiser/atlas.json,units,json,,,,5390,precache,a377064387b6576698fe5f1619d401a5aaf0b9d607b96c66a9943a15b9b60b67
+apps/web/public/assets/units/cruiser/atlas.png,units,png,896,672,1,412335,precache,97d1759ba407a8175cf866786c5c44dfa7e2a38025f9d6370dff995d072c9db2
+apps/web/public/assets/units/cruiser/frames/attack_ne.png,units,png,224,224,1,32117,source,6bc3cb124574fca665e8c637bc01c39998a4c045da5cf63bfa080795b5e18708
+apps/web/public/assets/units/cruiser/frames/attack_nw.png,units,png,224,224,1,32411,source,6c8159cf387335bafab9a50aa2b660750ae5940a4b13150864e87384bb4783a8
+apps/web/public/assets/units/cruiser/frames/attack_se.png,units,png,224,224,1,38064,source,09844134e13437f20e37c357dbfabffb0b3c7f9be9a4e5d107a381aa7c0bc56f
+apps/web/public/assets/units/cruiser/frames/attack_sw.png,units,png,224,224,1,37872,source,520ecf7275364aacefe8c09c478b6fe594f10bae8407aeb968771795f5a310e8
+apps/web/public/assets/units/cruiser/frames/idle_ne.png,units,png,224,224,1,28039,precache,2ec3112f8cdae0c397acc082233e9ef1479ba4026f5f7360b27605eb0409d0a6
+apps/web/public/assets/units/cruiser/frames/idle_nw.png,units,png,224,224,1,28435,source,e64cce63fca99e6a67adec21760c52ea4a1491e6f95c3d08073264ab932b028e
+apps/web/public/assets/units/cruiser/frames/idle_se.png,units,png,224,224,1,33227,precache,e908d6be76718a20f4b897b7306a7949ceaf05addce6105fa1c7362793297240
+apps/web/public/assets/units/cruiser/frames/idle_sw.png,units,png,224,224,1,32906,source,b0f77431ddc20d1018bd94320ce00b2ecbf7054e882d7979c1bfcd980737b427
+apps/web/public/assets/units/cruiser/frames/move_ne.png,units,png,224,224,1,35255,source,c91fcec8f29e7f2ad23b5dcaad95f78dd9c6d079c3e34055f90260d6c52b2f93
+apps/web/public/assets/units/cruiser/frames/move_nw.png,units,png,224,224,1,35666,source,3c64a2c402d4f8ebb9e5f601f7c9650e149cef6599faff6784379043f700e5a1
+apps/web/public/assets/units/cruiser/frames/move_se.png,units,png,224,224,1,41666,source,1be86d09417e76a4419258d4472cac8add93e182d31286907e6b7cd509284db3
+apps/web/public/assets/units/cruiser/frames/move_sw.png,units,png,224,224,1,41258,source,139f81e874bd0aceda682548339fadf996ccd5736dca58f76bc07b97837c86d2
+apps/web/public/assets/units/cruiser/preview_cruiser_ne.gif,units,gif,224,224,4,45661,source,c714c12c593fa08eaf2970564c6535e06263967e43688dce42b0c742d2040a5f
+apps/web/public/assets/units/galley/atlas.json,units,json,,,,5390,precache,a377064387b6576698fe5f1619d401a5aaf0b9d607b96c66a9943a15b9b60b67
+apps/web/public/assets/units/galley/atlas.png,units,png,896,672,1,618100,precache,fd23a8e7664b188b8fc7cec0ed5b3d2b5c0e30eaf9f8a8a4750a09f45441b8ac
+apps/web/public/assets/units/galley/frames/attack_ne.png,units,png,224,224,1,55355,source,d3151d8dc3e63b3903ee0b260211cc7061585d18e0052858bc6e940a214551ca
+apps/web/public/assets/units/galley/frames/attack_nw.png,units,png,224,224,1,55990,source,18866f458fe0ca835962e0eaebb056639ff6623696c16e34b5aee3ec3bb8b810
+apps/web/public/assets/units/galley/frames/attack_se.png,units,png,224,224,1,55966,source,4057cd45c54745c8ed4e374710e3d6d81a80edfdc66f03067b5f5583d4af0d0c
+apps/web/public/assets/units/galley/frames/attack_sw.png,units,png,224,224,1,55948,source,0a82c0d9c0f9d337f0b64caa2a21f55b1b8afd97d55159b2d97475fbac4c28f0
+apps/web/public/assets/units/galley/frames/idle_ne.png,units,png,224,224,1,49148,precache,eb85d56bc5dae76441554095222a2f353eaa1f6f98f448cb6a42b7c884cb2c9c
+apps/web/public/assets/units/galley/frames/idle_nw.png,units,png,224,224,1,49759,source,ca843f8ad3972ce59d5d19f0d9bb32414e03ec40890e2b62f1f629ac2765f196
+apps/web/public/assets/units/galley/frames/idle_se.png,units,png,224,224,1,49615,precache,2d66c3094dcb9791eae2207146acb1272679953080298412708b6cf782e4bd90
+apps/web/public/assets/units/galley/frames/idle_sw.png,units,png,224,224,1,49771,source,e288b8655439e5a051bc091b5e1be191711b660ee6d6d8769622fde30f72bc53
+apps/web/public/assets/units/galley/frames/move_ne.png,units,png,224,224,1,49715,source,0177e9a802531eedd39156ce37b0f781497db5dc8295d757761e0976dc260097
+apps/web/public/assets/units/galley/frames/move_nw.png,units,png,224,224,1,50542,source,b8c9fbb9ecf07cc6bc5d6ca4eae5dce8bbccb2c4e1b3aea9243e8bd1772b6639
+apps/web/public/assets/units/galley/frames/move_se.png,units,png,224,224,1,48829,source,2d63caabda7d32d87e46dfe355dac7466ede6c009f8550770a542e4e87e6c1da
+apps/web/public/assets/units/galley/frames/move_sw.png,units,png,224,224,1,48929,source,0ddafb64e0dd153f1c90891650e58e0ee06a1020590c6f7c591994130f9aaa61
+apps/web/public/assets/units/galley/preview_galley_ne.gif,units,gif,224,224,4,74606,source,fffe45db1086423aa864fe1df35d49f167c55521dc0e8c7958728ab8edc7124d
+apps/web/public/assets/units/horseman/atlas.json,units,json,,,,5378,precache,956f71a168e37b8127e69b4f8d8c6b5b908faa85c79d6fa7a3910a74aa1c6a14
+apps/web/public/assets/units/horseman/atlas.png,units,png,768,576,1,402098,precache,ef6a5252d3bb3606e14980e92f4b5bd4efd6f7d6d19d92de12d2f0eff049a2fa
+apps/web/public/assets/units/horseman/frames/attack_ne.png,units,png,192,192,1,43592,source,72ae885aa061e01fdc65f8eb66a5abaa91d0e60d220c0ee26ae2fac45659f01a
+apps/web/public/assets/units/horseman/frames/attack_nw.png,units,png,192,192,1,43536,source,042471867747ccba9b454b9a72ad40dad7f0efc4fafc7a4955e4b0239eb08c24
+apps/web/public/assets/units/horseman/frames/attack_se.png,units,png,192,192,1,42752,source,561d7909842a6dfb32565500686f8cee30a2c2870e0562f9ededfbb6094fd263
+apps/web/public/assets/units/horseman/frames/attack_sw.png,units,png,192,192,1,42902,source,86a52a57122f1d247b093dc1b209a58939bd93e0af51ae0b9b18463406177619
+apps/web/public/assets/units/horseman/frames/idle_ne.png,units,png,192,192,1,34953,precache,169c9313ee85043e3dad5b1a211bbb5a7b315d95d83adc88971d5c21d441daea
+apps/web/public/assets/units/horseman/frames/idle_nw.png,units,png,192,192,1,35061,source,b21fae3bb6ea32abfcc8d3b3438cdff44a818636e72dc11bf5b42fb1c93f16ec
+apps/web/public/assets/units/horseman/frames/idle_se.png,units,png,192,192,1,33114,precache,f6affd7583da1bc08c2c8ef0d4cad7261e32ff1c4b57b97f0e3194c508e7de51
+apps/web/public/assets/units/horseman/frames/idle_sw.png,units,png,192,192,1,33143,source,108b65fd22128d9e8737ca0cacbc71cbf52c64d6d467b200affe586acbcb54e5
+apps/web/public/assets/units/horseman/frames/move_ne.png,units,png,192,192,1,39424,source,a37ced6aedbf6c99a66d65c582e348c6136c8022a09439ef30aefe3797cb8e89
+apps/web/public/assets/units/horseman/frames/move_nw.png,units,png,192,192,1,39391,source,ad49b80aa759bedb3823e155d16020499fd80b2921616961b3f57a3bf1256513
+apps/web/public/assets/units/horseman/frames/move_se.png,units,png,192,192,1,36531,source,45955019741700fc091322d69a29d6c58cc7b357bc1aa07d6e687c5a0752ae5b
+apps/web/public/assets/units/horseman/frames/move_sw.png,units,png,192,192,1,36552,source,af59abf15b0b06b335daae34be8596f6a2cc95a26ed1a439a62563aa941fb518
+apps/web/public/assets/units/horseman/preview_horseman_ne.gif,units,gif,192,192,4,42672,source,6d9ad7c2e78c7ef78eb70b95606446fcb3283091c64d702f27d8dbee988aa9c0
+apps/web/public/assets/units/infantry/atlas.json,units,json,,,,5392,precache,a919b1b3792865495d07c40966446050f73dfafa2dcab9e937165165bd8a115a
+apps/web/public/assets/units/infantry/atlas.png,units,png,1024,768,1,466704,precache,e262f865fbb912c2bf8046cfde2492f0d35ec3236ae02d8205fa8c1c397edef2
+apps/web/public/assets/units/infantry/frames/attack_ne.png,units,png,256,256,1,48890,source,af214b3adcb828b94ae8f40fe2f4a4fbed52850fd4dffd3a087e0d8e08640689
+apps/web/public/assets/units/infantry/frames/attack_nw.png,units,png,256,256,1,48998,source,a045b3c497eacd2a3da2ee0f1b0948829460bfcd9beca316b88222c5bbe0ee50
+apps/web/public/assets/units/infantry/frames/attack_se.png,units,png,256,256,1,51083,source,bd46e5f1b2e5519a2332f094c3ad3da9af37e611fb23fa1af9ae58e55c4c6601
+apps/web/public/assets/units/infantry/frames/attack_sw.png,units,png,256,256,1,51021,source,7d616b291a7b5a883e1c26c8ecb10565206290c05c5a513c750f2020632368b3
+apps/web/public/assets/units/infantry/frames/idle_ne.png,units,png,256,256,1,29087,precache,6865c6a2813eee229735bda71768d1c27a1351920f45b0f09c4182dd79cad674
+apps/web/public/assets/units/infantry/frames/idle_nw.png,units,png,256,256,1,29154,source,6ea1f7e9e85bf800cb78dfb64c3dd81d82844001ac4e0c3ec416b0b0ae9408a6
+apps/web/public/assets/units/infantry/frames/idle_se.png,units,png,256,256,1,30612,precache,7d6cb7012a92190deb4f8fe3c88b70b74ed46a72180bd5864cd4be035ca7c73b
+apps/web/public/assets/units/infantry/frames/idle_sw.png,units,png,256,256,1,30540,source,e460868bc1b7fc493d8a0f3f6a6b0e1e5e7580e3b6ac1f57a4e37bced00ca4c5
+apps/web/public/assets/units/infantry/frames/move_ne.png,units,png,256,256,1,45386,source,a5ae109140eeb329b533a3d3501a7023806d99eb3de45cd3b2ee2092a0402325
+apps/web/public/assets/units/infantry/frames/move_nw.png,units,png,256,256,1,45543,source,d675dd4f437f5351f8e12d5e8d9481182d445f1b1bf208e071ad93465dea74ec
+apps/web/public/assets/units/infantry/frames/move_se.png,units,png,256,256,1,47530,source,a3fe2cc4513ebfcab5437a395239b88e2d460a85c7c66a59d5f0f7b2ed507236
+apps/web/public/assets/units/infantry/frames/move_sw.png,units,png,256,256,1,47622,source,50d175e4f8f8bebd9551123a792c75be738a4849fd3418401f9ef74797b44eb5
+apps/web/public/assets/units/knight/atlas.json,units,json,,,,5378,precache,956f71a168e37b8127e69b4f8d8c6b5b908faa85c79d6fa7a3910a74aa1c6a14
+apps/web/public/assets/units/knight/atlas.png,units,png,768,576,1,367378,precache,dd33c484c4c996c7e15554b180d8ed31a8242142ce5a234e15d22316aba08b27
+apps/web/public/assets/units/knight/frames/attack_ne.png,units,png,192,192,1,35837,source,9b34fdb277dee0e4774f890271a50cd3b765ac7af11ff406aaf96130ffb6363e
+apps/web/public/assets/units/knight/frames/attack_nw.png,units,png,192,192,1,35845,source,dc6e3af68acc6eec89c970db7537edc0ecdf8fe0d0052fc164c9fcb039e1146d
+apps/web/public/assets/units/knight/frames/attack_se.png,units,png,192,192,1,39869,source,8dded823d0b3a7d5422b76cc6f4356669e3e28d598414396eb9bab0054143903
+apps/web/public/assets/units/knight/frames/attack_sw.png,units,png,192,192,1,39975,source,176044d3b23e17c36a492a29ff18bf88d4aeae5e239c10c5e47e7bff3ad2f223
+apps/web/public/assets/units/knight/frames/idle_ne.png,units,png,192,192,1,34234,precache,b32cc33982a49a0623ef8873408cfad2789ea8ac8b7714aec11a861b335fe70b
+apps/web/public/assets/units/knight/frames/idle_nw.png,units,png,192,192,1,34365,source,9cc3329b59f93c7633a577959840ffc20daf92a3da4b66f693a1edf17bb03a0d
+apps/web/public/assets/units/knight/frames/idle_se.png,units,png,192,192,1,30499,precache,2a9e87bfc5fa05793aea81ca79b0d6bbbc2097c797775201fb4af4ae283021c8
+apps/web/public/assets/units/knight/frames/idle_sw.png,units,png,192,192,1,30654,source,a2a1bde3939e86b2c51e8c6d55cd381b12f2aad2680d722d680bc1d8d02c750e
+apps/web/public/assets/units/knight/frames/move_ne.png,units,png,192,192,1,38193,source,1d5b29adde25005065f5fdd440f674397221cd9ac943f4e7ed9e3ec1449a061c
+apps/web/public/assets/units/knight/frames/move_nw.png,units,png,192,192,1,38218,source,92b8b6b90d6b39069f8c069a4cd9917a03d187f79ae358ad6ff84e86398ae71b
+apps/web/public/assets/units/knight/frames/move_se.png,units,png,192,192,1,33701,source,6be4aaab5b00f86b8fe52c20a24a5a362f9e68544db9d40caa0b18130e07c6c7
+apps/web/public/assets/units/knight/frames/move_sw.png,units,png,192,192,1,33756,source,34e682dbfbb53134e4a0475d6162dec1310f32b1018bd4d090a72a45c6e53f12
+apps/web/public/assets/units/knight/preview_knight_ne.gif,units,gif,192,192,4,39049,source,520adde3362170772d45b491473a30e68415c40ed7a01afbfab0e26a851b957d
+apps/web/public/assets/units/musketman/atlas.json,units,json,,,,5378,precache,3791228be854d5ecb9232f21721bf19ed975ec19aa8ed4189558f413c7b39c9e
+apps/web/public/assets/units/musketman/atlas.png,units,png,640,480,1,179468,precache,af5dade50e865927b991aff3775c156bfc39cd8e4707d73cdfb1ebbf5fc4fd5c
+apps/web/public/assets/units/musketman/frames/attack_ne.png,units,png,160,160,1,16853,source,d577381f247dfe12a4183376f76bc227ddb6dfe179a5e3807807e19ceef8502b
+apps/web/public/assets/units/musketman/frames/attack_nw.png,units,png,160,160,1,16909,source,cfe84d6650b54a0e873360b5612341453b24ab9ba308b5b03053bcc4598efafd
+apps/web/public/assets/units/musketman/frames/attack_se.png,units,png,160,160,1,18574,source,f5639e8346694396cc4b63b98a44fd55475767cc067623e76ed93e11564f82b6
+apps/web/public/assets/units/musketman/frames/attack_sw.png,units,png,160,160,1,18617,source,b877bc0e4b969cf43e6dac7371803e15155a35b617ad748fd988eb23cfc988df
+apps/web/public/assets/units/musketman/frames/idle_ne.png,units,png,160,160,1,14347,precache,ade8d49180994f4b694bc0c2fc0772d6422b4b91f012df67600d96bf884a4f8f
+apps/web/public/assets/units/musketman/frames/idle_nw.png,units,png,160,160,1,14364,source,5dfb21fc73d4091054fc2a1617329f349f7bdb9911eda80bd58c3984dee0bcd8
+apps/web/public/assets/units/musketman/frames/idle_se.png,units,png,160,160,1,13211,precache,28966513f1613d9227fa4a1b08038673fee33f8216b00fc6201b3c6666148eb0
+apps/web/public/assets/units/musketman/frames/idle_sw.png,units,png,160,160,1,13190,source,5bbb1ee8ce945eeef6b85c6e5b92c516d3d3f8501afec4717225e78e35bafa4c
+apps/web/public/assets/units/musketman/frames/move_ne.png,units,png,160,160,1,20104,source,51edbbccbc5cb92d35aa1e2cbbce08f37788218a09a1d256d773f0dddd25ce33
+apps/web/public/assets/units/musketman/frames/move_nw.png,units,png,160,160,1,20096,source,39834fa24640ec7cb97419884fad1896a8365e21fba86cac80f4eb35e865c897
+apps/web/public/assets/units/musketman/frames/move_se.png,units,png,160,160,1,19752,source,08a7b1b9770948164055b1a97271808b33e7244f31499c61a0d52886fe371714
+apps/web/public/assets/units/musketman/frames/move_sw.png,units,png,160,160,1,19839,source,1c6749b55144f854c75ab7cc1921958b677346128294c68e8a59ed6a2ee96ddb
+apps/web/public/assets/units/musketman/preview_musketman_ne.gif,units,gif,160,160,4,19478,source,7f4cd1796eb2804e34fe40db9f53c92c1ecff59228707c2280e97a79e0a52fca
+apps/web/public/assets/units/pikeman/atlas.json,units,json,,,,5378,precache,3791228be854d5ecb9232f21721bf19ed975ec19aa8ed4189558f413c7b39c9e
+apps/web/public/assets/units/pikeman/atlas.png,units,png,640,480,1,204288,precache,a4d62c44e2d661f93e68a126dedd60f0ccefa4e14668722211400caf985caaa0
+apps/web/public/assets/units/pikeman/frames/attack_ne.png,units,png,160,160,1,16656,source,835da9a89128ab1003d47b2e4be94f8e97e68807a4d6bbba65f3e1418aa1ac8b
+apps/web/public/assets/units/pikeman/frames/attack_nw.png,units,png,160,160,1,16688,source,7fcb6dfe2d30ce3dd4c29e3b32869f18198a05617c61d298b7ba31ce335fe1c2
+apps/web/public/assets/units/pikeman/frames/attack_se.png,units,png,160,160,1,19058,source,872d53643d34fc15655309086a28181c7238aac4b3cfa11847cf03e1c1f67dd6
+apps/web/public/assets/units/pikeman/frames/attack_sw.png,units,png,160,160,1,19055,source,b3a9c2afaea016eb4e8d7a043ca33944234381100bdb95eefb3c9683171cace6
+apps/web/public/assets/units/pikeman/frames/idle_ne.png,units,png,160,160,1,21759,precache,931a2ae4397ef3e3835bded4302c24239b724f9c95ddab8555a5b80a7f97fdbf
+apps/web/public/assets/units/pikeman/frames/idle_nw.png,units,png,160,160,1,21771,source,adf6bde289a67e414323ee518697a4b64907232d74bbb1943371afee03aeff53
+apps/web/public/assets/units/pikeman/frames/idle_se.png,units,png,160,160,1,12689,precache,9a5cc0f5f3a15c53e2ddb875ae8295ccdca9f914c52aaf322cff1bced8b2c476
+apps/web/public/assets/units/pikeman/frames/idle_sw.png,units,png,160,160,1,12647,source,3d3dde3b71744eb534c73c62f58ff752d04d9b4da4dcc23d906edf5021565fd1
+apps/web/public/assets/units/pikeman/frames/move_ne.png,units,png,160,160,1,25050,source,93b246ea8aa13dc5e0453707c9d383a51e53d1e62196b7fa22066bb3df905952
+apps/web/public/assets/units/pikeman/frames/move_nw.png,units,png,160,160,1,24919,source,d9fb4d340e6f5636ae653a50452a8278b1b5cfe3f618940cdab6c61af00cc940
+apps/web/public/assets/units/pikeman/frames/move_se.png,units,png,160,160,1,20597,source,9dd08e11045dcf286eb4c98d0f466bce87d2cac17b7ca4012afb3e52baf76d8c
+apps/web/public/assets/units/pikeman/frames/move_sw.png,units,png,160,160,1,20645,source,bd24a7163159eb52a9c6b7d31c7e0f887e031a3365b41496aeadf77711070e04
+apps/web/public/assets/units/pikeman/preview_pikeman_ne.gif,units,gif,160,160,4,21489,source,06e5d6dfdc13efdb915c65cb9a8d08fff243a4586cf9fbf95b7a6d4aca3caff5
+apps/web/public/assets/units/rifleman/atlas.json,units,json,,,,5392,precache,ded7c47a1eeab42e7355c3989ed8086a705bc7403317fd366192b9f12868ed2e
+apps/web/public/assets/units/rifleman/atlas.png,units,png,1024,768,1,393992,precache,c5e805cdce50e43cb40f5dadfb1a85210b1ccd0cb0e35a57c6fded7b473ae833
+apps/web/public/assets/units/rifleman/frames/attack_ne.png,units,png,256,256,1,42608,source,1ed8ada125d9e94528d9fb203c29635885e2eb225abab357ce39816f6443eba0
+apps/web/public/assets/units/rifleman/frames/attack_nw.png,units,png,256,256,1,42524,source,84abd573d8db586535b63e60e78809477a80346e327b179c84232650ac14d744
+apps/web/public/assets/units/rifleman/frames/attack_se.png,units,png,256,256,1,43672,source,9c1980cae597759ef6a2f09782ffc94a1ba1fff9727ee321831617edd640f2ec
+apps/web/public/assets/units/rifleman/frames/attack_sw.png,units,png,256,256,1,43661,source,d4e5b200ee406f7072a9b688173303f740f68042fb81be75d306fae32dd81dc6
+apps/web/public/assets/units/rifleman/frames/idle_ne.png,units,png,256,256,1,31065,precache,261913a8c2a2659ff319431af7923b761c3abf4e58b1605476206dac0ccc22a9
+apps/web/public/assets/units/rifleman/frames/idle_nw.png,units,png,256,256,1,31095,source,c3fd0baa3023fe99e098d2bd8d6898ee639941771e2956ee042ca917448e5e7d
+apps/web/public/assets/units/rifleman/frames/idle_se.png,units,png,256,256,1,31484,precache,f6931967b76fb76f17cd8b1116f010f6cf5b6343d8eb4c6024b87fe2eb77a01d
+apps/web/public/assets/units/rifleman/frames/idle_sw.png,units,png,256,256,1,31480,source,65686962c0d0a394490d99acfdb1b4c365e5cb16547c23876617041b106b0696
+apps/web/public/assets/units/rifleman/frames/move_ne.png,units,png,256,256,1,35384,source,2416c24afab21f4957ef3bc3215fe474489aa94b40333252d2bcd55c10616c55
+apps/web/public/assets/units/rifleman/frames/move_nw.png,units,png,256,256,1,35431,source,c3610f38c31cba191909abdf41e3eb64fc74da4a272263c198a885bd448c3f5c
+apps/web/public/assets/units/rifleman/frames/move_se.png,units,png,256,256,1,32299,source,e4743a1f3ea563e230a22348c564731dbaef646d225b62a0a70e2c28b9d8e959
+apps/web/public/assets/units/rifleman/frames/move_sw.png,units,png,256,256,1,32410,source,1089a8f3f851671c730942779de351db33e559bafe615442d938a39bccd5329b
+apps/web/public/assets/units/settler/atlas.json,units,json,,,,5374,precache,007671e6b7a619ed149ec70352a6736d848be7548d4d976e5a9f970fd2cdd78e
+apps/web/public/assets/units/settler/atlas.png,units,png,640,480,1,233066,precache,9b961b6d155a6a5d8cfb1a9e088c0ab63935ab8c225c925f483fc92dde93b537
+apps/web/public/assets/units/settler/frames/found_ne.png,units,png,160,160,1,18874,source,91b1760c8a620639e7ad5766e308690640cfe31031366ea1f7276f16a1814206
+apps/web/public/assets/units/settler/frames/found_nw.png,units,png,160,160,1,18913,source,827fa18dae157bfe6a94c42addee9115ecd147471a35e68685254993936a5210
+apps/web/public/assets/units/settler/frames/found_se.png,units,png,160,160,1,24652,source,4c5e0dde60a83f1fbb84d91fcb283a9c99f1e28c6fb25943ab63fa8ab2db7bac
+apps/web/public/assets/units/settler/frames/found_sw.png,units,png,160,160,1,24647,source,f6d890b0ba4cd09a7519945f09fb0e22aaf663c1633b1b2e97d27fc24ad31706
+apps/web/public/assets/units/settler/frames/idle_ne.png,units,png,160,160,1,23253,precache,58dc78d1a670af0851cf0542c870b6e1ef0b2e2ec1e9d9765e64486335fb1de5
+apps/web/public/assets/units/settler/frames/idle_nw.png,units,png,160,160,1,23296,source,c049259a8e2c2c190de5aafb5f94052f2ffea435fdaf865c0f5b7641477b0d9e
+apps/web/public/assets/units/settler/frames/idle_se.png,units,png,160,160,1,23087,precache,789cab48de35b8f00902c0d3d4a3f8bb3f38963a8167215e311a096f5c8b1d09
+apps/web/public/assets/units/settler/frames/idle_sw.png,units,png,160,160,1,23082,source,c5ac57f1a0f4c7eb398e307b64969695e569a7a09b77ff510316ddc9b8dcddba
+apps/web/public/assets/units/settler/frames/move_ne.png,units,png,160,160,1,21632,source,5b546a55d85aa5f97b19b2d928f96f3751bed666654f7c06a416498f04e070a6
+apps/web/public/assets/units/settler/frames/move_nw.png,units,png,160,160,1,21617,source,98f886db2ed20770d03dbfe992bc4704f2566967d069cc184b694fe4cf8b3cae
+apps/web/public/assets/units/settler/frames/move_se.png,units,png,160,160,1,25104,source,abd76b61f243b21cfba7878e29b021263647841bbc4becf2f7312adc22b9d3fa
+apps/web/public/assets/units/settler/frames/move_sw.png,units,png,160,160,1,25157,source,0c5f3cbbdde3a2ebce601ee5b707941550612dce40b3aad73402e122ad3ff6bf
+apps/web/public/assets/units/settler/preview_settler_ne.gif,units,gif,160,160,4,25901,source,aa13e3e85824c5ee7efc2ae3e42ba01efee23db831589e736ee5190b5a0cea32
+apps/web/public/assets/units/swordsman/atlas.json,units,json,,,,5400,precache,440278f457f68ef3a84e367eda900d2f57d701dc1b2b2173ae0d420c1e56bfee
+apps/web/public/assets/units/swordsman/atlas.png,units,png,1024,768,1,526266,precache,fe1b4823edc1b98a6de9a321242dbb022faab39b36962e2875445837437dcace
+apps/web/public/assets/units/swordsman/frames/attack_ne.png,units,png,256,256,1,49374,source,e538e02d9f5498e83e9d23cd8b43d151af90d881e07c725b381f5b5b56381390
+apps/web/public/assets/units/swordsman/frames/attack_nw.png,units,png,256,256,1,49532,source,848b688c7f98467464157007b6adb6077940d255ce5f38b239aec17afa870fef
+apps/web/public/assets/units/swordsman/frames/attack_se.png,units,png,256,256,1,56366,source,34a5af8f3c5fd54bb89c844ea1c0dd28d0d35bc90f19c36deba407800f06dca6
+apps/web/public/assets/units/swordsman/frames/attack_sw.png,units,png,256,256,1,56403,source,03ad6ea3c0f267ec5d2966eaf63649bc3dad16534a738c7758c5faa24755e7ce
+apps/web/public/assets/units/swordsman/frames/idle_ne.png,units,png,256,256,1,46237,precache,e815e0cc49a40f306a5de88e2ae54cd941e087fd24c9108b2ff564229c119697
+apps/web/public/assets/units/swordsman/frames/idle_nw.png,units,png,256,256,1,46247,source,91fa6994391f51b94a797253fbdeb435c4d4cf1b8be4e686dfd05d0f9a807110
+apps/web/public/assets/units/swordsman/frames/idle_se.png,units,png,256,256,1,38268,precache,835ea16362846015512223e13f9e0403a9da54af8d2e02c802f2a1292670f24c
+apps/web/public/assets/units/swordsman/frames/idle_sw.png,units,png,256,256,1,38319,source,82980abb0d663c2688eec60f32492d4cfc518c444c5dc344ddfa46e7562e149d
+apps/web/public/assets/units/swordsman/frames/move_ne.png,units,png,256,256,1,53051,source,90b580b833a68b2af3ad1eb5f0785b0fc3e7d1d6c0a95bd9b22415be998edafb
+apps/web/public/assets/units/swordsman/frames/move_nw.png,units,png,256,256,1,53069,source,210ad4aa4d908b315060689096a7690b15fb3956952ccfe1888203eeb2e9f660
+apps/web/public/assets/units/swordsman/frames/move_se.png,units,png,256,256,1,47043,source,c149cb7058abf14084f5fca16e8381a1350b83abc07c2702deaae70dcd22cad9
+apps/web/public/assets/units/swordsman/frames/move_sw.png,units,png,256,256,1,47005,source,cc94c251372b436d53517a61791d7a0083dcd0506c18533dd8556f056d9efa51
+apps/web/public/assets/units/tank/atlas.json,units,json,,,,5390,precache,7655165be834fcff2abcc63d1b7a26f182fcf4ca0c8c69437b0958572b19dbe7
+apps/web/public/assets/units/tank/atlas.png,units,png,768,576,1,391356,precache,5d74d8f774a118e4c599c05c1cf6a3307e65b8c04c7bd43b8702c9999ce96625
+apps/web/public/assets/units/tank/frames/attack_ne.png,units,png,192,192,1,35711,source,647fede1dfc0f6c6d2064711756c56f562d7ac403b233b4e709466914a2df98c
+apps/web/public/assets/units/tank/frames/attack_nw.png,units,png,192,192,1,35872,source,4fb2bce51fb34d416b3550b5707a97bcf865e7b4fbcf1b4b393b4abd35224b60
+apps/web/public/assets/units/tank/frames/attack_se.png,units,png,192,192,1,31057,source,19c0c7666c9750f19cc7fcfbb4df42d8ec90cc9521dda0ed336deda006861812
+apps/web/public/assets/units/tank/frames/attack_sw.png,units,png,192,192,1,31156,source,c23e027ff4b8632241eb90bc29aac385700602d3bae023ffaed33d42b3a2bf92
+apps/web/public/assets/units/tank/frames/idle_ne.png,units,png,192,192,1,33474,precache,fe9f83ce41123e14a075a9a26490db612c3f5e53530b252716fbdd35d58633ef
+apps/web/public/assets/units/tank/frames/idle_nw.png,units,png,192,192,1,33610,source,c927b4b1e2578fd9227edf9f3d8c78d871bcb88c051f54368b51c03847df17f4
+apps/web/public/assets/units/tank/frames/idle_se.png,units,png,192,192,1,29540,precache,c1686959928d4cf92193f623b23b516590cfb622815f42a80f6338099842b0d7
+apps/web/public/assets/units/tank/frames/idle_sw.png,units,png,192,192,1,29699,source,979da791e02e568967b49f6baee7d9f0795669f23c3ab5aea992edea0900eccc
+apps/web/public/assets/units/tank/frames/move_ne.png,units,png,192,192,1,36032,source,98d8d4232e09e39343066eb90da6e6d132e7ac5d5fbb1cfdccf7e1b1399f5c2b
+apps/web/public/assets/units/tank/frames/move_nw.png,units,png,192,192,1,36230,source,35c395a9256ac6ae480d68bbd21d50eae8e931c3f98aac5bbadc2ac1d212f8d6
+apps/web/public/assets/units/tank/frames/move_se.png,units,png,192,192,1,32332,source,92583f74d316d530bc93cd2bc3ee5dc34adb82a9fa4207c458bfd90fffa8856d
+apps/web/public/assets/units/tank/frames/move_sw.png,units,png,192,192,1,32385,source,458076608f1a25eec67a09a960a76460707c3168fd3bb04dbeb7eec345309417
+apps/web/public/assets/units/tank/preview_tank_ne.gif,units,gif,192,192,4,55294,source,0e30330190dc28807e57346b7d1d4b5bc826634a5d36b61654236acb9507ed26
+apps/web/public/assets/units/warrior/atlas.json,units,json,,,,5378,precache,3791228be854d5ecb9232f21721bf19ed975ec19aa8ed4189558f413c7b39c9e
+apps/web/public/assets/units/warrior/atlas.png,units,png,640,480,1,222836,precache,ea00517d1207ecba4447ce327ea7b030743d9b6b7b8bfd4d9d076eaaf28b2d1a
+apps/web/public/assets/units/warrior/frames/attack_ne.png,units,png,160,160,1,26360,source,6a392c6353b8ebf7b9dcd327f548df63933d28169875ed2971eccc0bba2e7a6f
+apps/web/public/assets/units/warrior/frames/attack_nw.png,units,png,160,160,1,26544,source,13ac3771c5f6afbf5315bde59371886ba757e270dcb605aa51618a3c188b3a0a
+apps/web/public/assets/units/warrior/frames/attack_se.png,units,png,160,160,1,22058,source,252f9724ececba6db7e466e65f937eea8e2bd77f28149c110257214a31c85bce
+apps/web/public/assets/units/warrior/frames/attack_sw.png,units,png,160,160,1,22251,source,d6f1fa77295f0ea944b9c1ab5eb38f0cab904d4f5ecae72d9814dce1ed056d38
+apps/web/public/assets/units/warrior/frames/idle_ne.png,units,png,160,160,1,17152,precache,984769bbb6af90b02d30646b1522a54de6f0f1f92c95fa77c5e9ddf992ee6b09
+apps/web/public/assets/units/warrior/frames/idle_nw.png,units,png,160,160,1,17184,source,91971be6e30ddc12cf68941c3a540f5b950d991239dc3f457c09339fb190194e
+apps/web/public/assets/units/warrior/frames/idle_se.png,units,png,160,160,1,18795,precache,7aca0d9f5d8a17c5a8a7e9b6cd188522078f84f93c2fda516c57f44ee399f98d
+apps/web/public/assets/units/warrior/frames/idle_sw.png,units,png,160,160,1,18760,source,547809f42771ca7bd505d320b06d4b03d6f08f3f8af0983a04f3427a6b21a2a2
+apps/web/public/assets/units/warrior/frames/move_ne.png,units,png,160,160,1,23021,source,d1b1b0e8ac0340e57af67231e64e8371477fff0e53ef810f92c6d30b1400a4d6
+apps/web/public/assets/units/warrior/frames/move_nw.png,units,png,160,160,1,23110,source,bb31566dafdcbc65c2b4ad2d188c27c41a471c4b16e27fb56292d137c838da51
+apps/web/public/assets/units/warrior/frames/move_se.png,units,png,160,160,1,22429,source,4256dd3218fb22ad108f706cd5096db1dd47d904f62710e5c5bf555f5bbab69b
+apps/web/public/assets/units/warrior/frames/move_sw.png,units,png,160,160,1,22436,source,d60a5ced915c7b567853d3ab359b2db21538973f81292d3712140637becac951
+apps/web/public/assets/units/warrior/preview_warrior_ne.gif,units,gif,160,160,4,24423,source,b2b02cadf43ef367fac0df89a3e6591a2706ab20500e6b2b8a35eac2ed826c10
+apps/web/public/assets/worlds/archipelago.webp,worlds,webp,528,180,1,18528,precache,25b8980865884bcdb9c949456a31567fbd210a53da2856e42b1077138ecf5910
+apps/web/public/assets/worlds/continents.webp,worlds,webp,528,180,1,24164,precache,f4a668fa2d96f333543cbb2527be6382eb4454606c73979e7d04bf7faa84f536
+apps/web/public/assets/worlds/frontier.webp,worlds,webp,528,180,1,25164,precache,5980e9394a037cabce6c6a2451f4462ea6824be13d28e32199acd5fe009d6858
+apps/web/public/assets/worlds/pangaea.webp,worlds,webp,528,180,1,25610,precache,4b212aa9809408427b3b82dae25906718fdeab0b97161b70585ee8c7cd88e092
+apps/web/public/icons/meridian-192.png,launcher,png,192,192,1,35379,precache,9868cf2a6b480e17d1d8a84733e2e2aefa048cd178f46e2c750998bd953f5dec
+apps/web/public/icons/meridian-512.png,launcher,png,512,512,1,181110,precache,bb9ef64f656efe726309e93230a87a9a09c239bb937f57baed4e09b706d5126e
+apps/web/public/manifest.webmanifest,launcher,webmanifest,,,,492,precache,c3e5e928b43f72e6030e28d7ba65e5b94b3133259b042225ea6f73fce2febbdc
+apps/web/scripts/army-art/flight-leader.webp,army art sources,webp,960,320,1,152296,source,1f212701f2731ff1e65a36911e2e130104817836a1b09b30d2cf43293e0fd488
+apps/web/scripts/army-art/officers.webp,army art sources,webp,960,640,1,346036,source,f32096e4e66ef4a065057445593b88781a525fec261583d18cf73cb16bb2cb76
+apps/web/scripts/army-art/standards.webp,army art sources,webp,960,640,1,255306,source,b938abe9a053d3791f6ab57f3278a77f64506d914ecc86ac91afb6cd8fb5d360
+apps/web/dist/assets/cinzel-latin-ext-wght-normal-CG36JvV6.woff2,fonts,woff2,,,,14540,precache,8fc2606f8ae6c569f444e138dba052d9a6e3f0657f9031796503bbb94eced600
+apps/web/dist/assets/cinzel-latin-wght-normal-DMUuCU8H.woff2,fonts,woff2,,,,25904,precache,09941fb1c169c38fd414536b37690057fc01b3117a5c63dd6571186540c8f370
+apps/web/dist/assets/source-sans-3-cyrillic-ext-wght-normal-c-5QAGAI.woff2,fonts,woff2,,,,10732,precache,c6e007862d29f6b59955f979a18508b75ec081f9d28248ccc9967522e1dd7506
+apps/web/dist/assets/source-sans-3-cyrillic-wght-normal-BMDVbyM7.woff2,fonts,woff2,,,,18496,precache,b6b721e08d0324b9e743858e8260463085d4c5e1e684f036f9d4a8ca6c62996f
+apps/web/dist/assets/source-sans-3-greek-ext-wght-normal-BXZfsJY4.woff2,fonts,woff2,,,,9748,precache,67fbab24bd97c2161850ce1b5308fe8bb4ad1dd9ddf3c38e875b185e5bacf52d
+apps/web/dist/assets/source-sans-3-greek-wght-normal-Cc-u-6OI.woff2,fonts,woff2,,,,14528,precache,dd6ec3878cf37dc8b864562acf1a37bd8c9e0ca638d7f75a7cd6b6f7ae16cf3d
+apps/web/dist/assets/source-sans-3-latin-ext-wght-normal-C8iNium2.woff2,fonts,woff2,,,,60088,precache,a85a7459bdb3cdc1136751e151a506bae653fc29ada3ca86237477df6f1b59e6
+apps/web/dist/assets/source-sans-3-latin-wght-normal-Bo_j9asI.woff2,fonts,woff2,,,,28872,precache,19143dca075972bc84e3fd9eab7416dd40cc565dccb2435a044bdfabe060c7d5
+apps/web/dist/assets/source-sans-3-vietnamese-wght-normal-BDs68eHQ.woff2,fonts,woff2,,,,10360,precache,a91edbcdcb4e0f97ca0558994918fd3e489356c0f63aa0bc54972b5e513b4a59
