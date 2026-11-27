@@ -111,12 +111,13 @@
         <details class="minimap-frame hud-card"><summary>Minimap</summary>
           <canvas id="minimap" width="396" height="202" tabindex="0" aria-label="Campaign minimap. Click or drag to pan, or use the arrow keys."></canvas>
         </details>
-        <div class="hud-card unit-bar hidden" id="unit-bar">
+        <section class="hud-card unit-bar hidden" id="unit-bar" aria-labelledby="unit-caption unit-name">
           <div class="unit-top">
             <img id="unit-thumb" class="unit-thumb" src="/assets/units/warrior/frames/idle_ne.png" alt="" />
             <div class="unit-meta">
+              <span id="unit-caption">Selected unit</span>
               <div class="unit-header">
-                <strong id="unit-name">Warrior</strong>
+                <strong id="unit-name" aria-live="polite" aria-atomic="true">Warrior</strong>
                 <span id="unit-stats">HP 6/6 • Moves 1</span>
               </div>
               <div id="stack-tabs" class="stack-tabs"></div>
@@ -133,7 +134,7 @@
             <button id="btn-found-city" class="hud-btn hud-btn-primary hidden"><img class="medal" src="/assets/ui/actions/frames/found_city.png" alt="" />Found City</button>
             <button id="btn-fortify" class="hud-btn"><img class="medal" src="/assets/ui/actions/frames/fortify.png" alt="" />Fortify</button>
           </div>
-        </div>
+        </section>
 
         <div class="hud-card hud-controls">
           <span>Tap or click to select</span>

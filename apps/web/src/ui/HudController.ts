@@ -4,6 +4,7 @@ import { AdvisorCouncil } from './AdvisorCouncil.js';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
+import { awaitsOrders, nextReadyUnit } from './unitSelection.js';
 import { art, eras } from './codexEntries.js';
 import {
   CIVS_BY_ID,
@@ -353,13 +354,8 @@ export class HudController {
     document.getElementById('btn-load')!.addEventListener('click', () => this.actions.onLoad());
 
     this.nextUnitBtn.addEventListener('click', () => {
-      const ready = Object.values(this.state.units).filter(
-        (u) => u.ownerCivId === this.human.id && u.movesLeft > 0 && !u.fortified,
-      );
-      if (ready.length === 0) return;
-      const idx = ready.findIndex((u) => u.id === this.selectedUnitId);
-      const next = ready[(idx + 1) % ready.length]!;
-      this.actions.onSelectUnit(next.id, next.pos);
+      const next = nextReadyUnit(this.state, this.selectedUnitId);
+      if (next) this.actions.onSelectUnit(next.id, next.pos);
     });
 
     this.techBtn.addEventListener('click', () => this.techTree.open(this.state));
@@ -558,14 +554,9 @@ export class HudController {
 
     this.techBtn.dataset.tip = this.techBtn.textContent?.trim() ?? 'Research';
     this.techTree.render(this.state);
-    const readyUnits = Object.values(this.state.units).filter(
-      (u) => u.ownerCivId === this.human.id && u.movesLeft > 0 && !u.fortified,
-    );
-    this.nextUnitBtn.classList.toggle('hidden', readyUnits.length === 0);
-    this.endTurnBtn.classList.toggle(
-      'hud-btn-ready',
-      Object.values(this.state.units).every((u) => u.ownerCivId !== human.id || u.movesLeft <= 0),
-    );
+    const ready = nextReadyUnit(this.state, this.selectedUnitId);
+    this.nextUnitBtn.classList.toggle('hidden', !ready);
+    this.endTurnBtn.classList.toggle('hud-btn-ready', !ready && this.state.civs[this.state.activeCivIndex]?.isHuman === true);
 
     this.renderUnitBar();
     if (this.openCityId) this.renderCityModal();
@@ -579,6 +570,8 @@ export class HudController {
     }
     this.unitBar.classList.remove('hidden');
     const def = UNITS_BY_ID[unit.typeId];
+    const status = unit.transportId ? 'Embarked' : unit.fortified ? 'Fortified' : awaitsOrders(unit) ? 'Active unit' : 'Out of moves';
+    document.getElementById('unit-caption')!.textContent = status + ' · ' + unit.pos.x + ', ' + unit.pos.y;
     this.unitThumb.src = unitPortrait(unit.typeId);
     this.unitThumb.alt = def?.name ?? unit.typeId;
     this.unitNameEl.textContent = `${unit.isArmy ? '★ ' : ''}${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
@@ -592,6 +585,7 @@ export class HudController {
       for (const u of stack) {
         const b = document.createElement('button');
         b.className = `hud-btn ${u.id === unit.id ? 'hud-btn-primary' : ''}`;
+        b.setAttribute('aria-pressed', String(u.id === unit.id));
         b.textContent = `${UNITS_BY_ID[u.typeId]?.name ?? u.typeId} (${u.hp})`;
         b.addEventListener('click', () => this.actions.onSelectUnit(u.id));
         this.stackTabsEl.appendChild(b);

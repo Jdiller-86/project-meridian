@@ -93,6 +93,23 @@ export async function prepareScene(scene) {
   }
   if (scene === 'defeat' || scene === 'victory')
     state.winner = { civId: scene === 'defeat' ? rival.id : human.id, victoryType: 'economic' };
+  if (scene === 'unit-cycle') {
+    const warrior = Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior');
+    state.units = Object.fromEntries([
+      { ...warrior, id: 'rider', typeId: 'horseman', movesLeft: 2, pos: { x: 20, y: 14 } },
+      { ...warrior, id: 'guard', fortified: true, pos: { x: 23, y: 14 } },
+      { ...warrior, id: 'settler', typeId: 'settler', pos: { x: 25, y: 15 } },
+    ].map(u => [u.id, u]));
+    for (const tile of state.map.tiles) {
+      if (tile.y === 14 && tile.x >= 20 && tile.x <= 23) {
+        tile.terrain = 'grassland';
+        delete tile.hasRoad;
+        delete tile.hasRailroad;
+      }
+    }
+    human.visibleBitset.fill(-1);
+    human.exploredBitset.fill(-1);
+  }
   if (scene === 'frontier') {
     home.pos = { x: 0, y: 1 };
     const second = {

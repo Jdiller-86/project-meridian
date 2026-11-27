@@ -2,6 +2,7 @@ import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
 import { CodexModal } from './ui/CodexModal.js';
 import { chooseCampaign } from './ui/startMenu.js';
+import { awaitsOrders, nextReadyUnit } from './ui/unitSelection.js';
 import './style.css';
 import './ui/startMenu.css';
 import { bindInterfaceFeedback } from './ui/interfaceFeedback.js';
@@ -62,7 +63,19 @@ async function bootstrap(): Promise<void> {
   const dispatch = (cmd: GameCommand) => {
     if (busy) return;
     const res = applyCommand(state, cmd);
+    const current = selectedUnitId ? state.units[selectedUnitId] : undefined;
+    const remaining = current && res.nextState.units[current.id];
+    const finished = current && (remaining
+      ? current.movesLeft > 0 && remaining.movesLeft <= 0
+      : res.events.some(ev => ev.type === 'COMBAT_RESOLVED' && ev.attackerId === current.id));
+    if (finished) {
+      selectedUnitId = nextReadyUnit(res.nextState, current.id, Object.keys(state.units))?.id ?? null;
+    }
     syncAll(res.nextState, res.events);
+    if (finished && selectedUnitId) {
+      const { x, y } = state.units[selectedUnitId]!.pos;
+      mapView.panToTile(x, y);
+    }
     return res.events;
   };
 
@@ -120,15 +133,16 @@ async function bootstrap(): Promise<void> {
     }, 'Could not start the campaign. Check browser storage and try again.');
   });
 
+  const selectUnit = (unitId: string | null, centerPos?: GridCoord) => {
+    if (unitId && unitId !== selectedUnitId) sound.tap();
+    selectedUnitId = unitId;
+    mapView.setSelectedUnit(unitId);
+    if (centerPos) mapView.panToTile(centerPos.x, centerPos.y);
+    hud.setState(state, selectedUnitId);
+  };
   hud = new HudController(state, {
     dispatch,
-    onSelectUnit(unitId, centerPos) {
-      if (unitId && unitId !== selectedUnitId) sound.tap();
-      selectedUnitId = unitId;
-      mapView.setSelectedUnit(unitId);
-      if (centerPos) mapView.panToTile(centerPos.x, centerPos.y);
-      hud.setState(state, selectedUnitId);
-    },
+    onSelectUnit: selectUnit,
     onToggleMove: () => mapView.toggleMoveMode(),
     async onEndTurn() {
       if (busy) return;
@@ -188,6 +202,10 @@ async function bootstrap(): Promise<void> {
           }
           syncAll(result.nextState);
         }
+        if (!state.winner && !awaitsOrders(selectedUnitId ? state.units[selectedUnitId] : undefined)) {
+          const next = nextReadyUnit(state, selectedUnitId);
+          if (next) selectUnit(next.id, next.pos);
+        }
         if (!autosaveFailed)
           await saveGameState('autosave', state).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
@@ -233,12 +251,7 @@ async function bootstrap(): Promise<void> {
     onHover: (info) => hud.updateHover(info),
     onMoveModeChange: (active) => hud.updateMoveMode(active),
     onZoomChange: (zoom) => hud.updateZoom(zoom),
-    onSelectUnit: (unitId) => {
-      if (unitId && unitId !== selectedUnitId) sound.tap();
-      selectedUnitId = unitId;
-      mapView.setSelectedUnit(unitId);
-      hud.setState(state, selectedUnitId);
-    },
+    onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),
     onMoveUnit: (unitId, path) => {
       dispatch({ type: 'MOVE_UNIT', unitId, path, moveStack: hud.moveStack });

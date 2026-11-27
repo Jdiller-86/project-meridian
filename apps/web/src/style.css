@@ -1142,6 +1142,33 @@ cartography-dropdown { display: inline-block; min-width: 0; }
   background: #333436;
 }
 .unit-bar #unit-stats, .unit-bar .stack-toggle, .minimap-frame summary { color: #fff1d8; }
+#unit-bar {
+  padding: 8px 12px;
+  box-shadow: 0 3px 11px #21180d73, inset 0 0 0 1px #c39a5f;
+}
+#unit-bar .unit-thumb {
+  width: 62px;
+  height: 68px;
+  padding: 2px;
+  border: 1px solid #9c804e;
+  border-radius: 2px;
+  background: #e6d3aa;
+}
+#unit-caption {
+  color: #f4d48c;
+  font: 650 0.72rem/1 var(--font-display);
+  letter-spacing: .08em;
+}
+#unit-bar .unit-header { flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 12px; }
+#unit-name { font-size: 1.22rem; line-height: 1.12; }
+@media (max-width: 700px), (max-height: 560px) {
+  #unit-bar { padding: 5px 8px; }
+  #unit-bar .unit-thumb { width: 44px; height: 50px; }
+  #unit-name { font-size: 1.05rem; }
+}
+@media (max-width: 700px) {
+  #unit-bar { margin-bottom: 22px; max-height: 34dvh; overflow-y: auto; }
+}
 .setup-pair .setup-field { flex: 1; min-width: 0; }
 #hud .hud-btn:not(.icon-control), dialog .hud-btn:not(.icon-control), .stack-tabs button {
   --button-texture: var(--button-art);

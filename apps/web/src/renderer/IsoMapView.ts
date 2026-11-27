@@ -591,7 +591,8 @@ export class IsoMapView {
         sprite.y - height * sprite.anchor.y + inkTop * sprite.scale.y - 2,
       );
       shadow.position.set(sprite.x, tween ? sprite.y : footY);
-      if (unit.id === this.selectedUnitId) this.selectionRing.position.copyFrom(shadow.position);
+      if (unit.id === this.selectedUnitId || (this.selectedUnitId && unit.cargoUnitIds.includes(this.selectedUnitId)))
+        this.selectionRing.position.copyFrom(shadow.position);
     }
     for (const [id, tween] of this.activeTweens) {
       if (now >= tween.startTime + tween.duration) this.activeTweens.delete(id);
@@ -619,7 +620,7 @@ export class IsoMapView {
     }
     const pulse = this.atmosphere.visible ? Math.sin(now * 0.003) : 0;
     this.selectionRing.alpha = 0.88 + 0.12 * pulse;
-    this.selectionRing.scale.set(0.5 + 0.015 * pulse);
+    this.selectionRing.scale.set(0.63 + 0.015 * pulse);
   }
 
   toggleGrid(): boolean {
@@ -1145,6 +1146,8 @@ export class IsoMapView {
     if (!force && bounds === this.windowKey) return;
     this.windowKey = bounds;
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
+    const selected = this.selectedUnitId ? this.state.units[this.selectedUnitId] : undefined;
+    const markedId = selected?.transportId ?? selected?.id;
 
     const activeTileKeys = new Set<string>();
     const markedRows = new Set<string>();
@@ -1630,7 +1633,8 @@ export class IsoMapView {
         }
 
         if (unitsHere.length > 0) {
-          const topUnit = unitsHere.find((u) => u.id === this.selectedUnitId) ?? unitsHere[0]!;
+          const topUnit = unitsHere.find((u) => u.id === markedId) ?? unitsHere[0]!;
+          const active = topUnit.id === markedId;
           activeUnitKeys.add(key);
 
           let uShadow = this.unitShadows.get(key);
@@ -1644,11 +1648,11 @@ export class IsoMapView {
             footY = sy + TILE_H * (city ? 0.72 : 0.62);
           uShadow.position.set(footX, footY);
           uShadow.clear().ellipse(0, 0, 16, 7).fill({ color: 0x14100c, alpha: 0.34 });
-          if (topUnit.id !== this.selectedUnitId)
+          if (!active)
             uShadow.stroke({ color: this.civColor(topUnit.ownerCivId), width: 2.4 });
           uShadow.zIndex = (gx + gy) * 10 + 4;
 
-          if (topUnit.id === this.selectedUnitId) {
+          if (active) {
             this.selectionRing.position.set(footX, footY);
             this.selectionRing.zIndex = (gx + gy) * 10 + 4.5;
             this.selectionRing.visible = true;
@@ -1679,7 +1683,9 @@ export class IsoMapView {
           }
           unitSprite.zIndex = (gx + gy) * 10 + 5;
 
-          const badgeText = `${topUnit.isArmy ? '★ARMY ' : ''}${unitsHere.length > 1 ? `×${unitsHere.length} ` : ''}${topUnit.hp}/${topUnit.maxHp}`;
+          const labelled = active && selected ? selected : topUnit;
+          const title = active ? '◆ ' + UNITS_BY_ID[labelled.typeId]!.name + ' ' : '';
+          const badgeText = `${title}${labelled.isArmy ? '★ARMY ' : ''}${unitsHere.length > 1 ? `×${unitsHere.length} ` : ''}${labelled.hp}/${labelled.maxHp}`;
           let uBadge = this.unitBadges.get(key);
           if (!uBadge) {
             uBadge = new Text({
@@ -1699,6 +1705,8 @@ export class IsoMapView {
           } else {
             uBadge.text = badgeText;
           }
+          uBadge.tint = active ? 0xffdc83 : 0xffffff;
+          uBadge.scale.set(active ? 1.2 : 1);
           this.visibleUnits.push({
             unit: topUnit,
             sprite: unitSprite,
