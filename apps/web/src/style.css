@@ -497,14 +497,14 @@ body,
   position: absolute;
   bottom: 16px;
   right: 20px;
-  width: 84px;
-  height: 84px;
+  width: 96px;
+  height: 96px;
   pointer-events: auto;
   background: #4b351e;
-  border: 2px solid #c59b56;
+  border: 3px solid #f1cb78;
   border-radius: 50%;
   cursor: var(--cursor-action);
-  box-shadow: 0 4px 10px #2418097d;
+  box-shadow: 0 0 0 2px #604623, 0 4px 10px #24180988;
   display: grid;
   place-items: center;
 }
@@ -514,13 +514,13 @@ body,
 }
 .end-turn span {
   position: absolute;
-  bottom: -1px;
+  bottom: -3px;
   color: #2b190c;
   background: #e1bf78;
   border: 1px solid #b28a50;
   border-radius: 5px;
-  padding: 2px 8px;
-  font: 600 0.78rem var(--font-display);
+  padding: 4px 8px;
+  font: 700 1rem/1.2 var(--font-display);
   white-space: nowrap;
 }
 .end-turn:hover {
@@ -963,9 +963,9 @@ body,
     flex-wrap: wrap;
   }
   .end-turn {
-    width: 65px;
-    height: 65px;
-    right: 20px;
+    width: 76px;
+    height: 76px;
+    right: 22px;
     bottom: 13px;
   }
   .folio {
@@ -1299,7 +1299,7 @@ input::-webkit-search-cancel-button { appearance: none; margin: 0; }
   #city-modal .modal-header { position: sticky; top: 0; background: #f3e6cb; z-index: 1; }
 }
 @media (min-width: 701px) and (max-width: 1080px) {
-  .hud-bottom { padding-right: 96px; }
+  .hud-bottom { padding-right: 116px; }
   .unit-bar { max-width: 100%; min-width: 0; }
 }
 @media (max-width: 650px), (max-height: 480px) {
