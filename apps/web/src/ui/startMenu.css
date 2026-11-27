@@ -6,18 +6,8 @@
   display: grid;
   align-items: center;
   color: #262d2a;
-  background: #e9d7b2 url('/assets/title/chart.webp') center / cover no-repeat;
+  background: #fadeb1 url('/assets/title/chart.webp') center / cover no-repeat;
   isolation: isolate;
-}
-@media (min-aspect-ratio: 1/1) {
-  .start-menu::before {
-    content: '';
-    position: fixed;
-    z-index: -1;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(90deg, #f2dfb73b 6%, #efdcafbf 29%, #e9d2a700 56%);
-  }
 }
 .start-menu::after {
   content: '';
@@ -28,7 +18,7 @@
 }
 .start-folio {
   width: min(39vw, 550px);
-  margin: 40px 0 40px 6vw;
+  margin: 40px 0 40px 3.75vw;
   text-align: center;
 }
 .start-device {
@@ -121,24 +111,23 @@
 #campaign-choices small { display: block; font: 500 14px/1.2 var(--font-body); }
 #start-status { margin: 12px auto 0; max-width: 32ch; font-size: 16px; }
 #start-status:empty { display: none; }
-@media (max-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 6/5) {
   .start-menu {
-    background-position: 73% top;
-    background-size: auto 57%;
-    align-items: end;
+    background: #fadeb1;
+    grid-template-rows: minmax(90px, 1fr) auto;
   }
-  .start-folio::before {
+  .start-menu::before {
     content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -54px calc((100vw - 100%) / -2) -7vh;
-    background: linear-gradient(transparent, #ead8b5 58px, #eddfc4);
+    grid-row: 1;
+    align-self: stretch;
+    background: url('/assets/title/chart.webp') 84% 50% / cover no-repeat;
+    mask-image: linear-gradient(#000 82%, transparent);
   }
-  .start-folio { position: relative; isolation: isolate; width: min(83%, 410px); margin: 0 auto max(6vh, 30px); }
+  .start-folio { grid-row: 2; width: min(83%, 410px); margin: 0 auto max(6vh, 30px); }
   #start-title { font-size: clamp(48px, 11vw, 78px); margin: 5px 0 18px; }
   .start-device img { width: 54px; }
 }
-@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 540px) and (min-aspect-ratio: 6/5) {
   .start-folio { width: min(42vw, 420px); margin-block: 19px; }
   .start-device img { width: 43px; }
   #start-title { font-size: clamp(38px, 6vw, 60px); margin: 2px 0 10px; }
