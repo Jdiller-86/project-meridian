@@ -28,10 +28,30 @@ async function bootstrap(): Promise<void> {
   if (!container) throw new Error('Missing #app container');
 
   bindInterfaceFeedback();
+  const music = document.querySelector<HTMLAudioElement>('#soundtrack')!;
+  const sound = new SoundManager(music);
+  const titleSound = document.getElementById('start-sound')!;
+  const mute = document.getElementById('btn-mute')!;
+  const updateSound = () => {
+    const icon = '/assets/ui/controls/frames/ctrl_audio_' + (sound.muted ? 'mute' : 'on') + '.png';
+    mute.querySelector('img')!.src = titleSound.querySelector('img')!.src = icon;
+    mute.setAttribute('aria-pressed', String(sound.muted));
+    mute.dataset.tip = sound.muted ? 'Enable game sounds' : 'Mute game sounds';
+    titleSound.querySelector('span')!.textContent = sound.muted ? 'Enable sound' : music.paused ? 'Play theme' : 'Mute sound';
+  };
+  titleSound.onclick = () => {
+    if (!sound.muted && music.paused) sound.unlock();
+    else sound.toggle();
+    updateSound();
+  };
+  mute.onclick = () => { sound.toggle(); updateSound(); };
+  music.addEventListener('play', updateSound);
+  music.addEventListener('pause', updateSound);
+  updateSound();
   const setup = new NewGameModal();
   const codex = new CodexModal();
   let { state, autosaveFailed } = await chooseCampaign(setup, codex);
-  const sound = new SoundManager();
+  sound.setEra(state.civs.find(c => c.isHuman)!.era);
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = null;
 
@@ -42,6 +62,7 @@ async function bootstrap(): Promise<void> {
   const syncAll = (nextState: GameState, events: SimEvent[] = []) => {
     sound.play(events);
     state = nextState;
+    sound.setEra(state.civs.find(c => c.isHuman)!.era);
     for (const ev of events) {
       if (
         ev.type === 'ARMY_FORMED' &&
@@ -261,22 +282,13 @@ async function bootstrap(): Promise<void> {
     },
   });
   const grid = document.getElementById('btn-grid')!,
-    effects = document.getElementById('btn-effects')!,
-    mute = document.getElementById('btn-mute')!;
+    effects = document.getElementById('btn-effects')!;
   grid.onclick = () => grid.setAttribute('aria-pressed', String(mapView.toggleGrid()));
   effects.onclick = () => {
     const on = effects.getAttribute('aria-pressed') !== 'true';
     effects.setAttribute('aria-pressed', String(on));
     mapView.setEffects(on);
   };
-  const updateMute = (muted: boolean) => {
-    mute.setAttribute('aria-pressed', String(muted));
-    mute.dataset.tip = muted ? 'Enable game sounds' : 'Mute game sounds';
-    mute.querySelector('img')!.src =
-      '/assets/ui/controls/frames/ctrl_audio_' + (muted ? 'mute' : 'on') + '.png';
-  };
-  updateMute(sound.muted);
-  mute.onclick = () => updateMute(sound.toggle());
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('#tech-modal,#codex-modal,#advisor-council')) {
     dialog.addEventListener('toggle', () => {
       if (dialog.open) sound.rustle();

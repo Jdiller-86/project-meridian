@@ -1,32 +1,94 @@
 import type { SimEvent } from '@meridian/sim-core';
 
+const playlists = {
+  title: ['empires-beyond-the-horizon'],
+  1: ['cradle-of-dawn'],
+  2: ['court-and-countryside', 'feudal-lands'],
+  3: ['iron-and-steam', 'wheels-of-progress'],
+  4: ['information-age', 'global-network'],
+} as const;
+
 export class SoundManager {
   private context?: AudioContext;
+  private score: keyof typeof playlists = 'title';
+  private track = 0;
+  private fadeFrame = 0;
   muted = false;
-  constructor() {
+  constructor(private readonly music: HTMLAudioElement) {
     try {
       this.muted = localStorage.getItem('meridian-muted') === 'true';
     } catch {
       /* Storage is optional. */
     }
-    const unlock = () => {
-      if (this.muted || !window.AudioContext) return;
-      try {
-        this.context ??= new AudioContext();
-        if (this.context.state !== 'running') void this.context.resume().catch(() => {});
-      } catch {
-        /* Play silently on devices without an audio output. */
-      }
+    this.music.onended = () => {
+      if (this.fadeFrame) return;
+      this.track = (this.track + 1) % playlists[this.score].length;
+      this.startTrack();
     };
-    window.addEventListener('pointerdown', unlock, { capture: true });
-    window.addEventListener('keydown', unlock, { capture: true });
-    this.unlock = unlock;
+    this.startTrack();
+    const interact = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('#start-sound, #btn-mute')) return;
+      this.unlock();
+    };
+    window.addEventListener('click', interact, { capture: true });
+    window.addEventListener('keydown', interact, { capture: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.music.pause();
+      else this.playMusic();
+    });
   }
-  private readonly unlock: () => void;
+
+  private playMusic() {
+    if (!this.muted && !document.hidden && this.music.paused)
+      void this.music.play().catch(() => { /* Retry on the next user gesture if autoplay is blocked. */ });
+  }
+
+  private startTrack() {
+    const list = playlists[this.score];
+    this.fadeFrame = 0;
+    this.music.pause();
+    this.music.src = '/assets/music/' + list[this.track] + '.mp3';
+    this.music.loop = list.length === 1;
+    this.music.volume = 0.55;
+    this.playMusic();
+  }
+
+  setEra(era: 1 | 2 | 3 | 4) {
+    if (this.score === era) return;
+    this.score = era;
+    this.track = 0;
+    cancelAnimationFrame(this.fadeFrame);
+    if (this.music.paused || this.muted || document.hidden) {
+      this.startTrack();
+      return;
+    }
+    const start = performance.now(), volume = this.music.volume;
+    const fade = (now: number) => {
+      const remaining = Math.max(0, 1 - (now - start) / 600);
+      this.music.volume = volume * remaining;
+      if (remaining > 0) this.fadeFrame = requestAnimationFrame(fade);
+      else this.startTrack();
+    };
+    this.fadeFrame = requestAnimationFrame(fade);
+  }
+
+  unlock() {
+    this.playMusic();
+    if (this.muted || !window.AudioContext) return;
+    try {
+      this.context ??= new AudioContext();
+      if (this.context.state !== 'running') void this.context.resume().catch(() => {});
+    } catch {
+      /* Play silently on devices without an audio output. */
+    }
+  }
   toggle() {
     this.muted = !this.muted;
     if (!this.muted) this.unlock();
-    else if (this.context) void this.context.suspend().catch(() => {});
+    else {
+      this.music.pause();
+      if (this.context) void this.context.suspend().catch(() => {});
+    }
     try {
       localStorage.setItem('meridian-muted', String(this.muted));
     } catch {

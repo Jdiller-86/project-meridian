@@ -37,8 +37,24 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const cached = await cache.match(request.mode === 'navigate' ? '/index.html' : request);
-    return cached || fetch(request);
+    // This cache holds one representation per static file. Module loads can send
+    // an Origin header that differs from the installation request.
+    const cached = await cache.match(request.mode === 'navigate' ? '/index.html' : request, { ignoreVary: true });
+    if (!cached) return fetch(request);
+    // Media players seek by byte range, including when the whole song is cached offline.
+    const range = request.headers.get('Range');
+    if (!range || !new URL(request.url).pathname.startsWith('/assets/music/')) return cached;
+    const match = /^bytes=([0-9]*)-([0-9]*)$/.exec(range);
+    if (!match || (!match[1] && !match[2])) return cached;
+    const body = await cached.blob();
+    const start = match[1] ? Number(match[1]) : Math.max(0, body.size - Number(match[2]));
+    const end = match[1] && match[2] ? Math.min(Number(match[2]), body.size - 1) : body.size - 1;
+    if (start > end || start >= body.size)
+      return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + body.size } });
+    return new Response(body.slice(start, end + 1), { status: 206, headers: {
+      'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Content-Length': String(end - start + 1),
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + body.size,
+    } });
   })());
 });
 `,
