@@ -31,6 +31,19 @@ async function bootstrap(): Promise<void> {
   bindInterfaceFeedback();
   const music = document.querySelector<HTMLAudioElement>('#soundtrack')!;
   const sound = new SoundManager(music);
+  document.addEventListener('close', (event) => {
+    if (event.target instanceof Element && event.target.matches('dialog, #diplomacy, #victory-drawer'))
+      sound.paper('close');
+  }, true);
+  document.addEventListener('toggle', (event) => {
+    const menu = event.target;
+    if (!(menu instanceof HTMLElement)) return;
+    if (event.newState === 'open' && menu.matches('#tech-modal, #codex-modal, #advisor-council'))
+      sound.paper('open');
+    if (event.newState === 'closed' && !menu.closest('dialog:not([open])') &&
+        menu.matches('#header-actions, #stack-roster, .cartography-list, .minimap-frame'))
+      sound.paper('close');
+  }, true);
   const titleSound = document.getElementById('start-sound')!;
   const mute = document.getElementById('btn-mute')!;
   const updateSound = () => {
@@ -278,11 +291,6 @@ async function bootstrap(): Promise<void> {
     },
   });
   attachMapSettings(mapView);
-  for (const dialog of document.querySelectorAll<HTMLDialogElement>('#tech-modal,#codex-modal,#advisor-council')) {
-    dialog.addEventListener('toggle', () => {
-      if (dialog.open) sound.rustle();
-    });
-  }
   busy = false;
   document.getElementById('start-menu')!.hidden = true;
   container.inert = false;

@@ -347,7 +347,9 @@ export class HudController {
     const drawer = document.getElementById('diplomacy')!;
     const toggle = document.getElementById('btn-diplomacy')!;
     const close = () => {
+      if (drawer.classList.contains('hidden')) return;
       drawer.classList.add('hidden');
+      drawer.dispatchEvent(new Event('close'));
       toggle.setAttribute('aria-expanded', 'false');
       (toggle.getClientRects().length ? toggle : document.getElementById('btn-actions'))?.focus();
     };

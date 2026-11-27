@@ -155,18 +155,28 @@ export class SoundManager {
   tap() {
     this.tone(380, 0.055, 'triangle', 0.085, 0, 130);
   }
-  rustle() {
+  paper(action: 'open' | 'close') {
     const ctx = this.context;
-    if (this.muted || ctx?.state !== 'running') return;
-    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.14), ctx.sampleRate),
-      samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++)
-      samples[i] = (Math.random() * 2 - 1) * Math.sin((i / samples.length) * Math.PI) ** 2 * 0.075;
+    if (this.muted || this.effectsVolume === 0 || ctx?.state !== 'running') return;
+    const closing = action === 'close';
+    const duration = closing ? .07 : .14;
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / ctx.sampleRate;
+      // A quick paper-edge tap with a faint brush as the sheet settles.
+      const envelope = closing
+        ? Math.min(1, t / .002) * Math.exp(-t / .009) * .15 +
+          Math.sin(Math.PI * t / duration) ** 4 * .012
+        : Math.sin(Math.PI * t / duration) ** 2 * .075;
+      samples[i] = (Math.random() * 2 - 1) * envelope;
+    }
     const source = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter();
     source.buffer = buffer;
     filter.type = 'bandpass';
-    filter.frequency.value = 2100;
+    filter.frequency.setValueAtTime(closing ? 2450 : 2100, ctx.currentTime);
+    if (closing) filter.frequency.exponentialRampToValueAtTime(1250, ctx.currentTime + duration);
     filter.Q.value = 0.8;
     source.connect(filter).connect(this.effectsBus!);
     source.onended = () => {

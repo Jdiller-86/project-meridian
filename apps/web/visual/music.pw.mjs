@@ -62,3 +62,48 @@ test('title and era recordings play, advance, and respect the saved sound prefer
     await playing(initial === first ? second : first);
   }
 });
+
+test('menu dismissals play one brief paper tap through the effects volume', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.paperCues = [];
+    const outputs = new WeakMap();
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (destination, ...args) {
+      outputs.set(this, destination);
+      return connect.call(this, destination, ...args);
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const bus = outputs.get(outputs.get(this));
+      if (bus instanceof GainNode) window.paperCues.push({ length: this.buffer.duration, gain: bus.gain.value });
+      return start.apply(this, args);
+    };
+  });
+  await page.goto('/');
+  const cues = () => page.evaluate(() => window.paperCues);
+  await page.locator('#start-settings').click();
+  await page.locator('#effects-volume').press('ArrowLeft');
+  await page.locator('#settings button[aria-label="Close settings"]').click();
+  await expect.poll(cues).toHaveLength(1);
+  const [tap] = await cues();
+  expect(tap.gain).toBeCloseTo(.99);
+  expect(tap.length).toBeLessThan(.1);
+
+  await page.locator('#start-codex').click();
+  await expect.poll(cues).toHaveLength(2);
+  expect((await cues())[1].length).toBeGreaterThan(tap.length);
+  await page.keyboard.press('Escape');
+  await expect.poll(cues).toHaveLength(3);
+  expect((await cues())[2].length).toBe(tap.length);
+
+  await page.locator('#start-sound').click();
+  await page.locator('#start-codex').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#codex-modal')).not.toBeVisible();
+  await page.locator('#start-sound').click();
+  await page.locator('#start-settings').click();
+  await page.locator('#effects-volume').press('Home');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settings')).not.toBeVisible();
+  await expect.poll(cues).toHaveLength(3);
+});

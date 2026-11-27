@@ -43,6 +43,7 @@ export class VictoryPanel {
   close() {
     if (this.drawer.hidden) return;
     this.drawer.hidden = true;
+    this.drawer.dispatchEvent(new Event('close'));
     this.toggle.setAttribute('aria-expanded', 'false');
     (this.toggle.getClientRects().length ? this.toggle : document.getElementById('btn-actions'))?.focus();
   }
