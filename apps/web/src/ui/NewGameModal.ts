@@ -18,7 +18,8 @@ const rollSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 export class NewGameModal {
   private readonly dialog = document.querySelector<HTMLDialogElement>('#campaign-setup')!;
   private readonly player = this.dialog.querySelector<CartographyDropdown>('#setup-player')!;
-  constructor(start: (settings: CampaignSettings) => void) {
+  private start?: (settings: CampaignSettings) => void;
+  constructor() {
     const form = this.dialog.querySelector('form')!;
     const seed = form.querySelector<HTMLInputElement>('[name=seed]')!;
     this.player.configure(
@@ -54,7 +55,7 @@ export class NewGameModal {
       if (!form.reportValidity()) return;
       const [width, height] = sizes[size.value as keyof typeof sizes];
       this.dialog.close();
-      start({
+      this.start?.({
         player: this.player.value,
         width,
         height,
@@ -64,7 +65,8 @@ export class NewGameModal {
       });
     };
   }
-  open(currentPlayer: string) {
+  open(currentPlayer: string, start: (settings: CampaignSettings) => void) {
+    this.start = start;
     this.player.value = currentPlayer;
     this.preview();
     this.dialog.showModal();

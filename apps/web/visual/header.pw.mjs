@@ -1,3 +1,4 @@
+import { enterCampaign } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 for (const [width, height] of [
@@ -13,7 +14,7 @@ for (const [width, height] of [
   test(`header art and controls at ${width}×${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    await page.locator('#hud:not([inert])').waitFor();
+    await enterCampaign(page);
     const header = page.locator('.hud-topbar');
     const screenshot = await header.screenshot({ path: info.outputPath('header.png') });
     const error = await page.evaluate(async (png) => {

@@ -1,6 +1,9 @@
 import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
+import { CodexModal } from './ui/CodexModal.js';
+import { chooseCampaign } from './ui/startMenu.js';
 import './style.css';
+import './ui/startMenu.css';
 import { bindInterfaceFeedback } from './ui/interfaceFeedback.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
@@ -24,12 +27,9 @@ async function bootstrap(): Promise<void> {
   if (!container) throw new Error('Missing #app container');
 
   bindInterfaceFeedback();
-  let autosaveFailed = false;
-  const saved = await loadGameState('autosave').catch(() => {
-    autosaveFailed = true;
-    return null;
-  });
-  let state: GameState = saved ?? createInitialGameState(2026, 36, 36, 6);
+  const setup = new NewGameModal();
+  const codex = new CodexModal();
+  let { state, autosaveFailed } = await chooseCampaign(setup, codex);
   const sound = new SoundManager();
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = null;
@@ -108,7 +108,7 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const setup = new NewGameModal(({ seed, width, height, opponents, player, difficulty }) => {
+  const newCampaign = () => setup.open(state.civs.find(c => c.isHuman)!.templateId, ({ seed, width, height, opponents, player, difficulty }) => {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty);
       await saveGameState('autosave', fresh);
@@ -219,9 +219,13 @@ async function bootstrap(): Promise<void> {
       }, 'Could not read the manual save.');
     },
     onNewGame() {
-      if (!busy) setup.open(state.civs.find((c) => c.isHuman)!.templateId);
+      if (!busy) newCampaign();
     },
-  });
+  }, codex);
+  document.getElementById('btn-main-menu')!.onclick = () => storageAction(async () => {
+    await saveGameState('autosave', state);
+    location.reload();
+  }, 'Could not save your campaign. You are still on the map.');
 
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   mapView = await IsoMapView.create(container, state, {
@@ -266,23 +270,25 @@ async function bootstrap(): Promise<void> {
     });
   }
   busy = false;
+  document.getElementById('start-menu')!.hidden = true;
+  container.inert = false;
+  hudRoot.hidden = false;
   hud.setState(state, selectedUnitId);
   hud.setBusy(false);
   hudRoot.inert = false;
+  container.querySelector('canvas')?.focus({ preventScroll: true });
   if (autosaveFailed)
     hud.showToast(
-      'Autosave unavailable. Use Load for a manual save, or New to restart autosaving.',
+      'Autosave unavailable. Use Save to try a manual save.',
     );
 }
 
 void bootstrap().catch((error) => {
   console.error('Game startup failed', error);
-  const message = document.createElement('p');
+  const message = document.getElementById('start-status')!;
   message.setAttribute('role', 'alert');
-  message.className = 'startup-error';
   message.textContent =
     'The map could not start. Check that graphics acceleration is enabled and reload.';
-  document.getElementById('app')!.replaceChildren(message);
 });
 
 // Packaged webviews ship their own asset updates with the native application.

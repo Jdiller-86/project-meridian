@@ -10,11 +10,24 @@
     <link rel="icon" href="/assets/ui/icons/frames/victory.png" />
   </head>
   <body>
-    <main id="app" aria-label="Game map">
+    <section id="start-menu" class="start-menu" aria-labelledby="start-title">
+      <div class="start-folio">
+        <div class="start-device" aria-hidden="true"><img src="/assets/title/rose.webp" width="96" height="96" alt="" /></div>
+        <h1 id="start-title"><span>Project</span>Meridian</h1>
+        <nav id="campaign-choices" aria-label="Campaign menu" inert>
+          <button id="start-continue" class="start-order" hidden>Continue campaign <small></small></button>
+          <button id="start-new" class="start-order">New campaign</button>
+          <button id="start-manual" class="start-link" hidden>Load manual save <small></small></button>
+          <button id="start-codex" class="start-link"><img src="/assets/ui/codex/frames/codex_button.png" alt="" />Meridian Codex</button>
+        </nav>
+        <p id="start-status" role="status">Opening the atlas…</p>
+      </div>
+    </section>
+    <main id="app" aria-label="Game map" inert>
     <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. With a unit selected, M chooses a destination and Enter issues the order.</p>
     <span id="map-position" role="status" class="sr-only"></span>
     </main>
-    <div id="hud" inert>
+    <div id="hud" hidden inert>
       <!-- Top Strategy Bar -->
       <header class="hud-topbar">
         <div class="topbar-group">
@@ -40,7 +53,7 @@
           <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
           <button id="btn-save" class="hud-btn icon-control" aria-label="Save game" data-tip="Save game"><img src="/assets/ui/controls/frames/ctrl_save.png" alt="" /></button>
           <button id="btn-load" class="hud-btn icon-control" aria-label="Load saved game" data-tip="Load saved game"><img src="/assets/ui/controls/frames/ctrl_load.png" alt="" /></button>
-          <button id="btn-new" class="hud-btn icon-control" aria-label="New campaign" data-tip="New campaign"><img src="/assets/ui/controls/frames/ctrl_new_game.png" alt="" /></button>
+          <button id="btn-main-menu" class="hud-btn icon-control" aria-label="Main menu" data-tip="Save and return to main menu"><img src="/assets/title/rose.webp" alt="" /></button>
 
         </div>
       </header>

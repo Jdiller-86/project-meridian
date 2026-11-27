@@ -67,6 +67,10 @@ try {
   await call('Page.navigate', { url: base + '/?desktop' });
   const visible = expr => until(() => js(expr), expr);
   const click = id => js('document.getElementById(' + JSON.stringify(id) + ').click()');
+  await visible('!!document.querySelector("#campaign-choices:not([inert])")');
+  await click('start-new');
+  await visible('document.querySelector("#campaign-setup").open');
+  await js('document.querySelector("#campaign-setup form").requestSubmit()');
   await visible('!!document.querySelector("canvas") && !document.querySelector("#hud").inert');
   await click('btn-codex');
   await visible('document.querySelector("#codex-modal").open');

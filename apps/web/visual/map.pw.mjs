@@ -1,16 +1,17 @@
+import { enterCampaign } from './enter-campaign.mjs';
 import { test, expect } from '@playwright/test';
 
 for (const scene of ['capital', 'unoccupied', 'frontier']) {
   test('painted ownership boundary follows the save: ' + scene, async ({ page }, info) => {
     await page.goto('/');
-    await page.locator('#hud:not([inert])').waitFor();
+    await enterCampaign(page);
     const samples = await page.evaluate(
       async (name) => (await import('/visual/scenes.js')).prepareScene(name),
       scene,
     );
     expect(samples.length).toBeGreaterThan(100);
     await page.reload();
-    await page.locator('#hud:not([inert])').waitFor();
+    await enterCampaign(page);
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
@@ -28,7 +29,7 @@ for (const scene of ['capital', 'unoccupied', 'frontier']) {
           kind,
         );
         await page.reload();
-        await page.locator('#hud:not([inert])').waitFor();
+        await enterCampaign(page);
         await page.evaluate(
           () =>
             new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -89,13 +90,13 @@ test('a plains pass preserves its playable interior between mountain ridges', as
   const canvas = page.locator('#app canvas');
   const shots = [];
   for (const scene of ['pass', 'open-pass']) {
-    await page.locator('#hud:not([inert])').waitFor();
+    await enterCampaign(page);
     await page.evaluate(
       async (name) => (await import('/visual/scenes.js')).prepareScene(name),
       scene,
     );
     await page.reload();
-    await page.locator('#hud:not([inert])').waitFor();
+    await enterCampaign(page);
     shots.push(
       (await canvas.screenshot({ style: '#hud { visibility:hidden }' })).toString('base64'),
     );
@@ -137,7 +138,7 @@ test('the minimap and keyboard stop at all four corners of a fresh square campai
   page,
 }) => {
   await page.goto('/');
-  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
   const mini = await page.locator('#minimap').boundingBox();
   // Each diamond tip on the minimap is an actual corner tile.
   for (const [u, v, key, x, y] of [
@@ -160,10 +161,10 @@ test('one cloud field crosses parchment and surveyed terrain and stops at the ma
   page,
 }) => {
   await page.goto('/');
-  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('clouds'));
   await page.reload();
-  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
   const canvas = page.locator('#app canvas');
   const capture = async () =>
     (await canvas.screenshot({ style: '#hud{visibility:hidden}' })).toString('base64');

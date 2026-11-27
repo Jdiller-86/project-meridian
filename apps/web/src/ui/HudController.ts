@@ -111,7 +111,6 @@ export class HudController {
     () => this.actions.dispatch({ type: 'LAUNCH_SPACESHIP', civId: this.human.id }),
     () => this.actions.onNewGame(),
   );
-  private readonly codex = new CodexModal();
   private readonly techTree = new TechTreeModal(
     (civId, techId) => this.actions.dispatch({ type: 'SELECT_TECH', civId, techId }),
     (key) => this.codex.open(key),
@@ -125,7 +124,7 @@ export class HudController {
   private toastTimer = 0;
   private readonly toastEl = document.getElementById('hud-toast')!;
 
-  constructor(initialState: GameState, actions: HudActions) {
+  constructor(initialState: GameState, actions: HudActions, private readonly codex: CodexModal) {
     this.state = initialState;
     this.actions = actions;
     this.council = new AdvisorCouncil(actions.dispatch, () => this.state, destination => {
@@ -352,7 +351,6 @@ export class HudController {
     document.getElementById('btn-save')!.addEventListener('click', () => this.actions.onSave());
     document.getElementById('endgame-load')!.onclick = () => this.actions.onLoad();
     document.getElementById('btn-load')!.addEventListener('click', () => this.actions.onLoad());
-    document.getElementById('btn-new')!.addEventListener('click', () => this.actions.onNewGame());
 
     this.nextUnitBtn.addEventListener('click', () => {
       const ready = Object.values(this.state.units).filter(

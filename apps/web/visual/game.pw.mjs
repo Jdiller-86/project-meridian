@@ -1,14 +1,15 @@
+import { enterCampaign } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 async function start(page, scene) {
   await page.goto('/');
-  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
   await page.evaluate(
     async (name) => (await import('/visual/scenes.js')).prepareScene(name),
     scene,
   );
   await page.reload();
-  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
 }
 
 test('city production, loyalty, diplomacy and trade controls', async ({ page }) => {
@@ -77,7 +78,7 @@ test('newly founded city opens from its map tile', async ({ page }) => {
 
 test('every illustrated Codex entry opens with decodable artwork', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
   await page.locator('#btn-codex').click();
   let entries = 0;
   for (const category of await page.locator('.codex-tabs button').all()) {
@@ -189,9 +190,10 @@ test('council orders change the campaign once and show their outcome', async ({ 
 
 test('invalid seed, populated search and tooltips use game controls', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
   await page.locator('#btn-actions').click();
-  await page.locator('#btn-new').click();
+  await page.locator('#btn-main-menu').click();
+  await page.locator('#start-new').click();
   const seed = page.locator('#campaign-seed');
   await seed.fill('-1');
   await page.getByRole('button', { name: 'Start campaign' }).click();
@@ -200,6 +202,7 @@ test('invalid seed, populated search and tooltips use game controls', async ({ p
   await page.getByRole('button', { name: 'Roll seed' }).click();
   await expect(page.locator('#campaign-seed-error')).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await enterCampaign(page);
   await page.locator('#btn-codex').hover();
   await expect(page.getByRole('tooltip')).toContainText('F1');
   await page.locator('#btn-codex').click();
