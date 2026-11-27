@@ -20,6 +20,7 @@ for (const entry of await readdir(dist, { recursive: true, withFileTypes: true }
   // Keep alternate atlas formats and historical art available online for reference.
   if (path !== 'sw.js' && !/^assets\/(terrain|terrain_suite|cities\/ancient_city)\//.test(path) &&
       !/^assets\/ui\/(actions|codex|controls|eras|icons|techs)\/atlas\.(json|png)$/.test(path) &&
+      !/^assets\/landmarks\/atlas\./.test(path) &&
       !path.startsWith('assets/ui/tactical/frames/') && !path.startsWith('assets/terrain_connected/roads/atlas.') &&
       !/^assets\/terrain_connected\/(ground|features|fog_cartography)\//.test(path)) files.push(path);
 }

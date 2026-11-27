@@ -1,0 +1,592 @@
+{
+  "frames": {
+    "horses": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 180,
+        "h": 91
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 91
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 91
+      }
+    },
+    "cattle": {
+      "frame": {
+        "x": 192,
+        "y": 4,
+        "w": 180,
+        "h": 95
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 95
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 95
+      }
+    },
+    "ivory": {
+      "frame": {
+        "x": 380,
+        "y": 4,
+        "w": 180,
+        "h": 106
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 106
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 106
+      }
+    },
+    "fish": {
+      "frame": {
+        "x": 568,
+        "y": 4,
+        "w": 180,
+        "h": 99
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 99
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 99
+      }
+    },
+    "wheat": {
+      "frame": {
+        "x": 756,
+        "y": 4,
+        "w": 180,
+        "h": 117
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 117
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 117
+      }
+    },
+    "silk": {
+      "frame": {
+        "x": 944,
+        "y": 4,
+        "w": 180,
+        "h": 121
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 121
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 121
+      }
+    },
+    "spices": {
+      "frame": {
+        "x": 4,
+        "y": 148,
+        "w": 180,
+        "h": 117
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 117
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 117
+      }
+    },
+    "dye": {
+      "frame": {
+        "x": 192,
+        "y": 148,
+        "w": 180,
+        "h": 124
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 124
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 124
+      }
+    },
+    "wine": {
+      "frame": {
+        "x": 380,
+        "y": 148,
+        "w": 180,
+        "h": 114
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 114
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 114
+      }
+    },
+    "coal": {
+      "frame": {
+        "x": 568,
+        "y": 148,
+        "w": 180,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 96
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 96
+      }
+    },
+    "iron": {
+      "frame": {
+        "x": 756,
+        "y": 148,
+        "w": 180,
+        "h": 90
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 90
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 90
+      }
+    },
+    "gold_ore": {
+      "frame": {
+        "x": 944,
+        "y": 148,
+        "w": 180,
+        "h": 93
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 93
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 93
+      }
+    },
+    "gems": {
+      "frame": {
+        "x": 4,
+        "y": 292,
+        "w": 180,
+        "h": 90
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 90
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 90
+      }
+    },
+    "stone": {
+      "frame": {
+        "x": 192,
+        "y": 292,
+        "w": 180,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 96
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 96
+      }
+    },
+    "saltpeter": {
+      "frame": {
+        "x": 380,
+        "y": 292,
+        "w": 180,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 100
+      }
+    },
+    "oil": {
+      "frame": {
+        "x": 568,
+        "y": 292,
+        "w": 180,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 94
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 94
+      }
+    },
+    "ruined_arch": {
+      "frame": {
+        "x": 756,
+        "y": 292,
+        "w": 180,
+        "h": 111
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 111
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 111
+      }
+    },
+    "ancient_ruins": {
+      "frame": {
+        "x": 944,
+        "y": 292,
+        "w": 180,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 100
+      }
+    },
+    "fallen_columns": {
+      "frame": {
+        "x": 4,
+        "y": 436,
+        "w": 180,
+        "h": 93
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 93
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 93
+      }
+    },
+    "barbarian_camp": {
+      "frame": {
+        "x": 192,
+        "y": 436,
+        "w": 180,
+        "h": 111
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 111
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 111
+      }
+    },
+    "farm": {
+      "frame": {
+        "x": 380,
+        "y": 436,
+        "w": 180,
+        "h": 109
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 109
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 109
+      }
+    },
+    "woodcutters": {
+      "frame": {
+        "x": 568,
+        "y": 436,
+        "w": 180,
+        "h": 106
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 106
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 106
+      }
+    },
+    "mine": {
+      "frame": {
+        "x": 756,
+        "y": 436,
+        "w": 180,
+        "h": 112
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 112
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 112
+      }
+    },
+    "fishery": {
+      "frame": {
+        "x": 944,
+        "y": 436,
+        "w": 180,
+        "h": 129
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 129
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 129
+      }
+    },
+    "pasture": {
+      "frame": {
+        "x": 4,
+        "y": 580,
+        "w": 180,
+        "h": 120
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 120
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 120
+      }
+    },
+    "trading_post": {
+      "frame": {
+        "x": 192,
+        "y": 580,
+        "w": 180,
+        "h": 130
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 130
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 130
+      }
+    },
+    "tundra_pasture": {
+      "frame": {
+        "x": 380,
+        "y": 580,
+        "w": 180,
+        "h": 129
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 129
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 129
+      }
+    },
+    "offshore_oil": {
+      "frame": {
+        "x": 568,
+        "y": 580,
+        "w": 180,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 66
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 66
+      }
+    },
+    "trading_barge": {
+      "frame": {
+        "x": 756,
+        "y": 580,
+        "w": 180,
+        "h": 87
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 87
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 87
+      }
+    }
+  },
+  "meta": {
+    "image": "atlas.webp",
+    "scale": "1",
+    "size": {
+      "w": 1128,
+      "h": 720
+    }
+  }
+}

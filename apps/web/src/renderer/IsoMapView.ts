@@ -12,6 +12,7 @@ import {
   Application,
   Assets,
   Container,
+  Color,
   Graphics,
   Matrix,
   NineSliceSprite,
@@ -25,7 +26,6 @@ import {
 } from 'pixi.js';
 import {
   CIVS_BY_ID,
-  IMPROVEMENTS,
   IMPROVEMENTS_BY_ID,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
@@ -62,7 +62,12 @@ const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artille
 interface CityAtlas extends SpritesheetData {
   frames: Record<string, SpritesheetFrameData & { chimney: GridCoord; diamondWidth: number }>;
 }
-const ruinFrames = ['ancient_ruins.png', 'ruined_arch.png', 'fallen_columns.png'];
+const ruinFrames = ['ancient_ruins', 'ruined_arch', 'fallen_columns'];
+// Watercolor paper takes on the local light, especially under trees and water.
+const siteLight: Record<TerrainType, number> = {
+  grassland: 0xe4e2c1, plains: 0xf1dfb7, forest: 0xc4c5a4, hills: 0xe2d6bd,
+  mountain: 0xd7d3c5, desert: 0xf4dfbb, tundra: 0xe2e0d8, coast: 0xc4dce0, ocean: 0xb2cdd6,
+};
 function setUnitFrame(sprite: Sprite, texture: Texture, height: number) {
   sprite.texture = texture;
   sprite.scale.set(height / texture.orig.height);
@@ -182,7 +187,7 @@ export class IsoMapView {
   private readonly actors = new Container();
   private readonly unitLabels = new Container();
   private labelZoom = 0;
-  private readonly hoverGraphic: Sprite;
+  private readonly hoverGraphic: Graphics;
   private readonly pathMarkers = new Container();
   private readonly cloudMask = new Graphics();
   private readonly borderCasing = new Graphics();
@@ -261,8 +266,7 @@ export class IsoMapView {
     private readonly chrome: Texture[],
     private readonly atmosphere: AmbientWorldLayer,
     private readonly citySheet: Spritesheet<CityAtlas>,
-    private readonly landmarkSheet: Spritesheet,
-    private readonly improvements: Record<string, Texture>,
+    private readonly siteSheet: Spritesheet,
     private readonly armySheet: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
@@ -339,9 +343,10 @@ export class IsoMapView {
     this.selectionRing.visible = false;
     this.actors.addChild(this.selectionRing);
 
-    this.hoverGraphic = new Sprite(tactical.textures['tile_frame_gold.png']);
-    this.hoverGraphic.anchor.set(0.5);
-    this.hoverGraphic.setSize(TILE_W, TILE_H);
+    const tileOutline = [-TILE_W / 2, 0, 0, -TILE_H / 2, TILE_W / 2, 0, 0, TILE_H / 2];
+    this.hoverGraphic = new Graphics()
+      .poly(tileOutline).stroke({ color: 0x423a26, width: 2.2, alpha: .52, join: 'round' })
+      .poly(tileOutline).stroke({ color: 0xffe5ad, width: 1, alpha: .88, join: 'round' });
 
     this.hoverGraphic.visible = false;
     this.world.addChild(this.hoverGraphic);
@@ -402,7 +407,7 @@ export class IsoMapView {
     const atlas = <S extends SpritesheetData = SpritesheetData>(path: string) =>
       Assets.load<Spritesheet<S>>({
         src: '/assets/' + path + '/atlas.json',
-        data: { cachePrefix: path + '/' },
+        data: { cachePrefix: path + '/', textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') } },
       });
     const [
       terrain,
@@ -415,8 +420,7 @@ export class IsoMapView {
       clouds,
       wildlife,
       cities,
-      landmarks,
-      improvements,
+      sites,
       armies,
       units,
     ] = await Promise.all([
@@ -442,9 +446,7 @@ export class IsoMapView {
       atlas('ambient/clouds'),
       atlas('ambient/wildlife'),
       atlas<CityAtlas>('cities'),
-      atlas('landmarks'),
-      Promise.all(IMPROVEMENTS.map(async ({id}) =>
-        [id, await Assets.load<Texture>('/assets/improvements/' + id + '.webp')] as const)),
+      atlas('terrain_connected/sites'),
       atlas('armies'),
       Promise.all(UNIT_LIST.map(async ({ id }) => [id, await atlas('units/' + id)] as const)),
     ]);
@@ -465,8 +467,7 @@ export class IsoMapView {
       chrome,
       new AmbientWorldLayer(clouds, wildlife),
       cities,
-      landmarks,
-      Object.fromEntries(improvements),
+      sites,
       armies,
       Object.fromEntries(units),
       callbacks,
@@ -1096,7 +1097,7 @@ export class IsoMapView {
 
     const { sx, sy } = gridToIso(displayX, picked.y);
     this.hoverGraphic.position.set(sx, sy + TILE_H / 2);
-    this.hoverGraphic.zIndex = (displayX + picked.y) * 10 + 0.8;
+    this.hoverGraphic.zIndex = (displayX + picked.y) * 10 - .2;
     this.hoverGraphic.visible = true;
 
     this.clearRoute();
@@ -1401,22 +1402,35 @@ export class IsoMapView {
         const variant = this.variants[gy * width + gx]!;
         const resource = this.revealedResource(tile);
         const links = visibleRoadLinks(tile, knownTile);
-        const shoulder = links && !city && isRelief(terrain) ? roadShoulder(links, variant) : undefined;
-        const woodland = shoulder && terrain === 'forest';
-        const forestClearing = tile.hasRuins && terrain === 'forest' && !shoulder;
+        const sites: string[] = [];
+        if (!city) {
+          if (tile.hasRuins) sites.push(ruinFrames[tileArtHash(gx, gy, this.state.seed) % ruinFrames.length]!);
+          if (tile.hasBarbarianCamp) sites.push('barbarian_camp');
+          if (tile.improvement === 'pasture' && terrain === 'tundra') sites.push('tundra_pasture');
+          else if (tile.improvement === 'trading_post' && water) sites.push('trading_barge');
+          else if (tile.improvement) sites.push(tile.improvement);
+          if (resource) sites.push(water && resource.id === 'oil' ? 'offshore_oil' : resource.id);
+        }
+        const shoulder = links && !city && (isRelief(terrain) || sites.length)
+          ? roadShoulder(links, variant) : undefined;
+        const woodland = terrain === 'forest' && (!!shoulder || sites.length > 0);
+        // Work in tile-local coordinates so each wrapped copy uses the same clearing.
+        const side = (tileArtHash(gx, gy, this.state.seed) & 1) ? 1 : -1;
+        // Choose the near shoulder so the trees can recede behind the painting.
+        const clearingX = shoulder ? (shoulder.y < 0 ? -shoulder.x : shoulder.x) : (isRelief(terrain) ? 16 : 5) * side;
+        const clearingY = shoulder ? Math.abs(shoulder.y) : isRelief(terrain) ? 8 : 2;
         let branches = 0;
         if (links) {
           // Keep a mountain supply spur at the toe, and take the low side of a hill.
           const bank = terrain === 'mountain' ? .85 : terrain === 'hills' ? .58 : variant % 2 ? .33 : -.29;
-          const bendX = city ? 0 : shoulder ? shoulder.x * bank : 4 * Math.sin(gx * 3 + gy);
-          const bendY = city ? 0 : shoulder ? shoulder.y * bank : 2.8 * Math.cos(gx - gy * 3);
+          const bendX = city ? 0 : shoulder && isRelief(terrain) ? shoulder.x * bank : 4 * Math.sin(gx * 3 + gy);
+          const bendY = city ? 0 : shoulder && isRelief(terrain) ? shoulder.y * bank : 2.8 * Math.cos(gx - gy * 3);
           branches = this.roadArt.draw(gy * width + gx, sx, sy + TILE_H / 2, links, bendX, bendY, vis === 'EXPLORED', !!tile.hasRailroad);
         }
 
         if (isRelief(terrain) && !city) {
-          // Keep a wooded lane wooded on both sides, even at a resource clearing.
-          const stands = woodland ? 2 : 1;
-          const junction = branches >= 3;
+          // A site opens a glade. Keep its canopy behind the site and the lane.
+          const stands = woodland && shoulder && !sites.length ? 2 : 1;
           for (let i = 0; i < stands; i++) {
             const reliefKey = i ? key + '/bank' : key;
             activeRelief.add(reliefKey);
@@ -1428,18 +1442,25 @@ export class IsoMapView {
               relief.anchor.set(0.5);
               this.reliefSprites.set(reliefKey, relief);
             }
-            // Let the larger clump lean into the lane while the opposite bank
-            // recedes. Scale the offset too, keeping each crown inside its diamond.
-            let scale = shoulder ? 0.83 : forestClearing ? 0.8 : 1, side = -0.37;
-            if (woodland) {
-              scale = i && resource ? 0.48 : junction ? 0.59 : i ? 0.67 : 0.8;
-              side = junction ? (i ? 1 : -1) : i ? 0.78 : -0.44;
+            let scale = shoulder ? .83 : 1;
+            let offsetX = -.37 * (shoulder?.x ?? 0), offsetY = -.37 * (shoulder?.y ?? 0);
+            if (sites.length > 1) {
+              scale = woodland ? .57 : .66;
+              offsetX = .25 * clearingX;
+              offsetY = -13;
+            } else if (sites.length) {
+              scale = woodland ? .72 : .78;
+              offsetX = -.76 * clearingX;
+              offsetY = -.52 * clearingY - 4;
+            } else if (woodland && shoulder) {
+              scale = branches >= 3 ? .59 : i ? .67 : .8;
+              const bank = branches >= 3 ? (i ? 1 : -1) : i ? .78 : -.44;
+              offsetX = bank * shoulder.x;
+              offsetY = bank * shoulder.y;
             }
             relief.texture = art;
             relief.setSize(TILE_W * scale, TILE_H * scale);
-            const lift = forestClearing ? 4 : woodland && i && resource ? 3 : 0;
-            relief.position.set(sx + side * (shoulder?.x ?? 0) + (forestClearing ? 12 : 0),
-              sy + TILE_H / 2 + side * (shoulder?.y ?? 0) - lift);
+            relief.position.set(sx + offsetX, sy + TILE_H / 2 + offsetY);
             relief.zIndex = row * 10;
             relief.tint = tileSprite.tint;
           }
@@ -1470,7 +1491,7 @@ export class IsoMapView {
           if (tile.terrain === 'coast') this.atmosphere.coast.push(point);
           if (!water) this.atmosphere.land.push(point);
           const species = wildlifeByTerrain[terrain];
-          if (species && !city && !unitsHere.length && !tile.resource && !tile.improvement && !tile.hasRuins && !tile.hasBarbarianCamp) {
+          if (species && !city && !unitsHere.length && !resource && !tile.improvement && !tile.hasRuins && !tile.hasBarbarianCamp) {
             this.atmosphere.terrainWildlife.sites.set(gy * width + gx, { ...point, species });
           }
         }
@@ -1574,56 +1595,33 @@ export class IsoMapView {
             .stroke({ color, width: 2, alpha: 0.85 });
         }
 
-        const landmarks: Texture[] = [];
-        if (tile.improvement && !city) landmarks.push(this.improvements[tile.improvement]!);
-        const ruin = tile.hasRuins
-          ? this.landmarkSheet.textures[ruinFrames[tileArtHash(gx, gy, this.state.seed) % ruinFrames.length]!]
-          : undefined;
-        if (ruin) landmarks.push(ruin);
-        if (tile.hasBarbarianCamp)
-          landmarks.push(this.landmarkSheet.textures['barbarian_camp.png']!);
-        const resourceTexture =
-          resource && !city
-            ? this.landmarkSheet.textures[
-                (resource.id === 'iron' ? 'iron_mine' : resource.id) + '.png'
-              ]
-            : undefined;
-        if (resourceTexture) landmarks.push(resourceTexture);
-        landmarks.forEach((texture, index) => {
+        sites.forEach((name, index) => {
+          const texture = this.siteSheet.textures[name]!;
           const spriteKey = key + '/' + index;
           activePinKeys.add(spriteKey);
           let sprite = this.landmarkSprites.get(spriteKey);
           if (!sprite) {
-            sprite = new Sprite(texture);
+            sprite = this.world.addChild(new Sprite(texture));
+            sprite.anchor.set(.5, .76);
             this.landmarkSprites.set(spriteKey, sprite);
-            this.world.addChild(sprite);
           }
           sprite.texture = texture;
-          const crowded = unitsHere.length > 0 || landmarks.length > 1;
-          const isRuin = texture === ruin;
-          const roadside = texture === resourceTexture || (isRuin && !crowded);
-          const size = texture === resourceTexture ? (crowded ? 35 : shoulder ? 39 : 50) : crowded ? 46 : isRuin ? 60 : 68;
-          sprite.width = sprite.height = size;
-          sprite.anchor.set(0.5, texture.defaultAnchor?.y ?? 0.9);
-          let offset = unitsHere.length ? -index * 36 : (index - (landmarks.length - 1) / 2) * 32;
-          let foot = TILE_H * (unitsHere.length ? 0.54 : 0.64);
-          if (shoulder && roadside) {
-            offset = shoulder.x;
-            foot = TILE_H / 2 + shoulder.y + size * (sprite.anchor.y - 0.5);
-          } else if (!crowded && tile.hasRoad && roadside) {
-            // Leave the junction clear. A diagonal road can use either side vertex.
-            const links = tile.roadLinks ?? 0;
-            if (!(links & (1 << 7))) offset = 30;
-            else if (!(links & (1 << 3))) offset = -30;
-            else foot += 12;
-          } else if (isRuin && !crowded && (terrain === 'forest' || terrain === 'hills')) {
-            offset = -17;
-            foot += 5;
-          }
-          const besideUnit = unitsHere.length && !(shoulder && texture === resourceTexture);
-          sprite.position.set(sx + offset - (besideUnit ? 16 : 0), sy + foot);
-          sprite.tint = vis === 'EXPLORED' ? 0xb8a68e : 0xffffff;
-          sprite.zIndex = row * 10 + 1;
+          // Paired subjects share a footprint, e.g. ore beside the mine mouth.
+          const paired = sites.length > 1;
+          const isResource = !!resource && index === sites.length - 1;
+          const spread = sites.length > 2 ? 13 : 17;
+          const column = paired ? (index % 2 ? 1 : -1) : 0;
+          const offsetX = (paired ? clearingX * .42 : clearingX) + column * spread;
+          const offsetY = paired
+            ? 8 + column * 3 + Math.floor(index / 2) * 9
+            : clearingY;
+          const width = isResource ? (paired ? 30 : 45) : (paired ? 41 : 54);
+          sprite.scale.set(width * (unitsHere.length ? .84 : 1) / texture.orig.width);
+          // Occupied sites still show beside the unit's feet.
+          const flank = unitsHere.length && !paired ? (offsetX < 0 ? -13 : 13) : 0;
+          sprite.position.set(sx + offsetX + flank, sy + TILE_H / 2 + offsetY);
+          sprite.tint = vis === 'EXPLORED' ? Color.shared.setValue(siteLight[terrain]).multiply(tileSprite.tint).toNumber() : siteLight[terrain];
+          sprite.zIndex = row * 10 + 1 + offsetY / TILE_H;
         });
 
         if (city) {
