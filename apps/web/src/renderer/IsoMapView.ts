@@ -694,7 +694,7 @@ export class IsoMapView {
         this.camera.stop();
       }
       this.isDragging = pointers.size > 0;
-      if (!this.isDragging) canvas.style.cursor = 'grab';
+      if (!this.isDragging) canvas.style.cursor = 'var(--cursor-map)';
     };
     canvas.addEventListener('pointerleave', () => {
       this.hoverPoint = undefined;
@@ -767,7 +767,7 @@ export class IsoMapView {
       const tapped = overMap && tapStart && distance(tapStart, p) <= slop(e);
       tapStart = null;
       this.isDragging = pointers.size > 0;
-      if (!this.isDragging) canvas.style.cursor = 'grab';
+      if (!this.isDragging) canvas.style.cursor = 'var(--cursor-map)';
       if (!tapped && !pointers.size && !this.reducedMotion.matches)
         this.camera.release(e.timeStamp);
       if (tapped) {
@@ -817,7 +817,7 @@ export class IsoMapView {
       pointers.clear();
       tapStart = null;
       this.isDragging = false;
-      canvas.style.cursor = 'grab';
+      canvas.style.cursor = 'var(--cursor-map)';
     });
     window.addEventListener('keydown', (e) => {
       if (
@@ -968,7 +968,7 @@ export class IsoMapView {
     this.hoverGraphic.visible = false;
     this.clearRoute();
     this.pathLabel.visible = false;
-    this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'grab';
+    this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'var(--cursor-map)';
     this.callbacks.onHover?.(null);
   }
 
@@ -1005,7 +1005,7 @@ export class IsoMapView {
     this.clearRoute();
     this.pathLabel.visible = false;
     let combatPreview: CombatPreview | null = null;
-    let nextCursor = this.isDragging ? 'grabbing' : 'grab';
+    let nextCursor = this.isDragging ? 'grabbing' : 'var(--cursor-map)';
 
     const selectedUnit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
     const showPathPreview = Boolean(selectedUnit && (this.isRightPreview || this.moveMode));
@@ -1016,7 +1016,7 @@ export class IsoMapView {
       const route = findPath(this.state, selectedUnit.id, target);
       if (attack) combatPreview = previewCombat(this.state, selectedUnit.id, target);
       if (route?.path.length) {
-        nextCursor = attack ? 'crosshair' : 'pointer';
+        nextCursor = attack ? 'crosshair' : 'var(--cursor-action)';
         this.drawRoute(selectedUnit, route.path, attack);
         this.pathLabel.text = attack ? 'ATK' : Number(route.totalCost.toFixed(2)) + ' MP';
         this.pathLabel.position.set(sx, sy + TILE_H / 2 - 17);
@@ -1030,7 +1030,7 @@ export class IsoMapView {
         Object.values(this.state.cities).some(
           (c) => c.ownerCivId === this.humanId && c.pos.x === picked.x && c.pos.y === picked.y,
         );
-      if (hasUnitOrCity) nextCursor = 'pointer';
+      if (hasUnitOrCity) nextCursor = 'var(--cursor-action)';
     }
     this.app.canvas.style.cursor = nextCursor;
 
@@ -1038,8 +1038,8 @@ export class IsoMapView {
     if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
     if (tile.hasRuins) details.push('Ancient Ruins');
     const resource = this.revealedResource(tile);
-    if (resource) details.push(resource.name + (tile.connectedResource ? ' · Connected' : ''));
-    if (tile.hasRoad) details.push(tile.hasRailroad ? 'Railroad · ⅓ move' : 'Road · ½ move');
+    if (resource) details.push(resource.name + (tile.connectedResource ? ' Â· Connected' : ''));
+    if (tile.hasRoad) details.push(tile.hasRailroad ? 'Railroad Â· â…“ move' : 'Road Â· Â½ move');
     if (tile.ownerCivId)
       details.push(
         CIVS_BY_ID[this.state.civs.find((c) => c.id === tile.ownerCivId)!.templateId]?.name ??
@@ -1054,7 +1054,7 @@ export class IsoMapView {
       terrain: tile.terrain,
       terrainName: terrainDef?.name ?? tile.terrain,
       ...yields,
-      featureText: details.length > 0 ? details.join(' • ') : null,
+      featureText: details.length > 0 ? details.join(' â€¢ ') : null,
       combatPreview,
     });
   }
@@ -1518,7 +1518,7 @@ export class IsoMapView {
             if (city.loyalty < 100 && city.loyaltyLoss) {
               const warning = new Text({
                 resolution: this.textResolution,
-                text: 'Loyalty falling · ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
+                text: 'Loyalty falling Â· ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
                 style: {
                   fontSize: 11,
                   fill: 0xffe2a9,
@@ -1561,7 +1561,7 @@ export class IsoMapView {
               const letters = Array.from(city.name);
               let count = Math.floor((letters.length * 164) / nameTxt.width);
               do {
-                nameTxt.text = letters.slice(0, count--).join('') + '…';
+                nameTxt.text = letters.slice(0, count--).join('') + 'â€¦';
               } while (nameTxt.width > 164 && count > 0);
             }
             const paperScale = 0.18;
@@ -1684,8 +1684,8 @@ export class IsoMapView {
           unitSprite.zIndex = (gx + gy) * 10 + 5;
 
           const labelled = active && selected ? selected : topUnit;
-          const title = active ? '◆ ' + UNITS_BY_ID[labelled.typeId]!.name + ' ' : '';
-          const badgeText = `${title}${labelled.isArmy ? '★ARMY ' : ''}${unitsHere.length > 1 ? `×${unitsHere.length} ` : ''}${labelled.hp}/${labelled.maxHp}`;
+          const title = active ? 'â—† ' + UNITS_BY_ID[labelled.typeId]!.name + ' ' : '';
+          const badgeText = `${title}${labelled.isArmy ? 'â˜…ARMY ' : ''}${unitsHere.length > 1 ? `Ã—${unitsHere.length} ` : ''}${labelled.hp}/${labelled.maxHp}`;
           let uBadge = this.unitBadges.get(key);
           if (!uBadge) {
             uBadge = new Text({

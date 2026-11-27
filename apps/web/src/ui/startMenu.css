@@ -60,7 +60,7 @@
 }
 #campaign-choices { display: grid; justify-items: center; gap: 10px; }
 #campaign-choices button {
-  cursor: pointer;
+  cursor: var(--cursor-action);
   font-family: var(--font-display);
   color: #283934;
 }
