@@ -14,6 +14,8 @@ import {
   calculateRushBuyCost,
   completeCityProduction,
   getAvailableBuilds,
+  cityWorkforce,
+  startWorldBank,
   isProductionAvailable,
   getProductionItemCost,
   resolveEndTurn,
@@ -463,33 +465,61 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
-    case 'SET_PRODUCTION': {
-      const city = nextState.cities[cmd.cityId];
-      if (!city) return reject(nextState, cmd.type, 'City not found');
-      if (!isProductionAvailable(getAvailableBuilds(nextState, city), cmd))
-        return reject(nextState, cmd.type, 'Production item not available');
-      if (city.productionQueue[0]?.id === cmd.id) return { nextState: state, events: [] };
-      if (cmd.id === 'world_bank' || city.productionQueue[0]?.id === 'world_bank') {
-        city.productionProgress = 0;
-        delete city.bankTurns;
+    case 'TOGGLE_WORK_TILE': {
+      const city = nextState.cities[cmd.cityId]!;
+      const { plots, workers } = cityWorkforce(nextState, city);
+      const plot = plots.find(p => p.tile.x === cmd.tile.x && p.tile.y === cmd.tile.y);
+      if (!plot) return reject(state, cmd.type, 'Choose a plot in this city’s territory');
+      if (plot.locked) {
+        city.lockedTiles = city.lockedTiles.filter(p => p.x !== cmd.tile.x || p.y !== cmd.tile.y);
+      } else {
+        if (plots.filter(p => p.locked).length >= workers)
+          return reject(state, cmd.type, 'Release a pinned citizen first');
+        city.lockedTiles = [...city.lockedTiles, { x: cmd.tile.x, y: cmd.tile.y }];
       }
-      city.productionQueue = [{ kind: cmd.kind, id: cmd.id }];
-      return {
-        nextState,
-        events: [
-          { type: 'PRODUCTION_SET', cityId: city.id, itemId: cmd.id },
-          ...(cmd.id === 'world_bank'
-            ? [
-                {
-                  type: 'GLOBAL_ALERT' as const,
-                  civId: active.id,
-                  project: 'world_bank' as const,
-                  turn: state.turn + BUILDINGS_BY_ID.world_bank!.cost - 1,
-                },
-              ]
-            : []),
-        ],
-      };
+      return { nextState, events: [{ type: 'WORK_TILE_CHANGED', cityId: city.id, tile: { ...cmd.tile } }] };
+    }
+    case 'EDIT_QUEUE':
+    case 'QUEUE_PRODUCTION':
+    case 'SET_PRODUCTION': {
+      const city = nextState.cities[cmd.cityId]!;
+      const queue = city.productionQueue;
+      const oldHead = queue[0]?.id;
+      let event: SimEvent = { type: 'QUEUE_CHANGED', cityId: city.id };
+      if (cmd.type === 'EDIT_QUEUE') {
+        const { index, action } = cmd;
+        if (!Number.isInteger(index) || !queue[index]) return reject(state, cmd.type, 'Order is missing');
+        if (action === 'remove') queue.splice(index, 1);
+        else {
+          const other = index + (action === 'earlier' ? -1 : 1);
+          if (!queue[other]) return reject(state, cmd.type, 'Order is already at the end of the list');
+          [queue[index], queue[other]] = [queue[other]!, queue[index]!];
+        }
+      } else {
+        if (!isProductionAvailable(getAvailableBuilds(nextState, city), cmd))
+          return reject(state, cmd.type, 'Production item not available');
+        const item = { kind: cmd.kind, id: cmd.id };
+        if (cmd.type === 'QUEUE_PRODUCTION') {
+          if (item.kind !== 'unit' && queue.some(order => order.id === item.id))
+            return reject(state, cmd.type, 'Already in the queue');
+          queue.push(item);
+        } else {
+          if (oldHead === item.id) return { nextState: state, events: [] };
+          // An immediate order replaces the current project, retaining later orders.
+          city.productionQueue = [item, ...queue.slice(1).filter(order => item.kind === 'unit' || order.id !== item.id)];
+          event = { type: 'PRODUCTION_SET', cityId: city.id, itemId: item.id };
+        }
+      }
+      const newHead = city.productionQueue[0]?.id;
+      const events: SimEvent[] = [event];
+      if (oldHead !== newHead) {
+        if (newHead === 'world_bank') events.push(startWorldBank(city, state.turn));
+        else if (oldHead === 'world_bank') {
+          city.productionProgress = 0;
+          delete city.bankTurns;
+        }
+      }
+      return { nextState, events };
     }
 
     case 'RUSH_BUY': {
@@ -524,6 +554,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       ];
       const completedEv = completeCityProduction(nextState, city, civ);
       if (completedEv) events.push(completedEv);
+      if (city.productionQueue[0]?.id === 'world_bank') events.push(startWorldBank(city, state.turn));
       return { nextState, events };
     }
 

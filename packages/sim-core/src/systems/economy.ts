@@ -112,49 +112,38 @@ export function tileYields(
   return { food, prod, trade };
 }
 
-export function computeCityYields(state: GameState, city: City): CityYields {
-  const { width, tiles } = state.map;
-  const civ = state.civs.find((c) => c.id === city.ownerCivId)!;
-  const centerTile = tiles[getTileIndex(city.pos.x, city.pos.y, width)]!;
-  const centerYield = tileYields(centerTile, civ, city);
+export function cityWorkforce(state: GameState, city: City) {
+  const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const plots = state.map.tiles.filter(t => t.ownerCityId === city.id &&
+    (t.x !== city.pos.x || t.y !== city.pos.y)).map(tile => {
+    const yields = tileYields(tile, civ, city);
+    const { food, prod, trade } = yields;
+    const score = city.focus === 'balanced' ? food * 1.4 + prod * 1.3 + trade :
+      food + prod + trade + 2 * (city.focus === 'food' ? food : city.focus === 'production' ? prod : trade);
+    const locked = city.lockedTiles.some(p => p.x === tile.x && p.y === tile.y);
+    return { tile, yields, score, locked };
+  });
+  plots.sort((a, b) => Number(b.locked) - Number(a.locked) || b.score - a.score);
+  const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
+  const happyCap = 3 + luxuries.length + buildingBonus(city.buildings, 'happiness');
+  return { plots, happyCap, workers: Math.min(city.population, happyCap, plots.length) };
+}
 
+export function computeCityYields(state: GameState, city: City, workforce = cityWorkforce(state, city)): CityYields {
+  const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const center = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
+  const centerYield = tileYields(center, civ, city);
   let food = Math.max(2, centerYield.food);
   let prod = Math.max(1, centerYield.prod);
   let trade = Math.max(1, centerYield.trade);
   const culture = cultureOutput(state, city);
-
-  const candidateTiles = tiles.filter(
-    (t) => t.ownerCityId === city.id && !(t.x === wrapX(city.pos.x, width) && t.y === city.pos.y),
-  );
-
-  const scoreTile = (t: Tile): number => {
-    const y = tileYields(t, civ, city);
-    switch (city.focus) {
-      case 'food':
-        return y.food * 3 + y.prod + y.trade;
-      case 'production':
-        return y.prod * 3 + y.food + y.trade;
-      case 'trade':
-        return y.trade * 3 + y.food + y.prod;
-      case 'balanced':
-      default:
-        return y.food * 1.4 + y.prod * 1.3 + y.trade;
-    }
-  };
-
-  candidateTiles.sort((a, b) => scoreTile(b) - scoreTile(a));
-
-  const luxuries = RESOURCE_LIST.filter(
-    (r) => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0,
-  );
-  const happyCap = 3 + luxuries.length + buildingBonus(city.buildings, 'happiness');
-  const workingCitizens = Math.min(city.population, happyCap, candidateTiles.length);
+  const { plots, workers, happyCap } = workforce;
   let coastScience = 0,
     coastalGold = 0;
   const effects = CIVS_BY_ID[civ.templateId]?.effects;
-  for (let i = 0; i < workingCitizens; i++) {
-    const y = tileYields(candidateTiles[i]!, civ, city);
-    if (candidateTiles[i]!.terrain === 'coast') {
+  for (let i = 0; i < workers; i++) {
+    const { tile, yields: y } = plots[i]!;
+    if (tile.terrain === 'coast') {
       coastScience += effects?.coastScience ?? 0;
       if (civ.era === 4) coastalGold += effects?.coastGold ?? 0;
     }
@@ -272,6 +261,13 @@ export function getAvailableTechs(state: GameState, civId: string): TechDef[] {
   return TECH_LIST.filter(
     (t) => !unlocked.has(t.id) && t.prerequisites.every((p) => unlocked.has(p)),
   );
+}
+
+export function startWorldBank(city: City, firstTurn: number): SimEvent {
+  city.productionProgress = 0;
+  delete city.bankTurns;
+  return { type: 'GLOBAL_ALERT', civId: city.ownerCivId, project: 'world_bank',
+    turn: firstTurn + BUILDINGS_BY_ID.world_bank!.cost - 1 };
 }
 
 export function completeCityProduction(
@@ -437,6 +433,8 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
       }
     }
 
+    if (activeItem?.id !== 'world_bank' && city.productionQueue[0]?.id === 'world_bank')
+      events.push(startWorldBank(city, state.turn + 1));
     city.cultureTotal += yields.culture;
     civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + yields.culture;
   }

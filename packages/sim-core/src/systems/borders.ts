@@ -150,6 +150,10 @@ export function rebuildBorders(state: GameState): void {
         tiles[i]!.ownerCityId = city.id;
       }
   }
+  for (const city of cities) {
+    if (city.lockedTiles.length) city.lockedTiles = city.lockedTiles.filter(p =>
+      tiles[getTileIndex(p.x, p.y, width)]?.ownerCityId === city.id);
+  }
   connectResources(state, cities);
   const railOwners = new Set(
     state.civs

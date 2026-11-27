@@ -73,14 +73,15 @@ export const mechanicsGuides: Guide[] = [
     sections: [
       ['Found a city', 'Move a settler onto land outside foreign borders, at least three steps from every city, counting diagonals. Choose Found City. The settler becomes the settlement. Training a replacement requires a city of at least two people and takes one population when completed.'],
       ['Feed the population', 'The city center provides yields automatically. Each citizen consumes two food per turn. A surplus fills the growth meter. Set Focus to Food when growth stalls, or Production when a build matters more.'],
-      ['Check happiness', 'Focus chooses which nearby tiles your citizens work. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
+      ['Check happiness', 'Pin a plot in the Citizens ledger to reserve a worker there. The governor uses your focus to assign everyone else. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
     ],
     related: ['units/settler', 'buildings/granary', 'mechanics/production', 'mechanics/roads'],
   },
   {
     id: 'production', name: 'Production and rush-buying', illustration: ['actions', 'rush_buy'],
-    introduction: 'Open a city and pick a unit, building or wonder. Production from that city advances the selected project each turn.',
+    introduction: 'Open a city and add units, buildings or wonders to its queue. The city works on the first order and starts the next one after completion.',
     sections: [
+      ['Plan the queue', 'Add repeat units or a single copy of each building. Use the arrows to reorder projects or remove an order. Ordinary production stays with the city when priorities change. Moving the World Bank into or out of first place restarts its timed construction.'],
       ['Check the requirements', 'Research opens new choices. Some units also require a strategic resource, and ships require a city beside coast. If a required resource is lost during training, production on that unit pauses until supply returns.'],
       ['Spend gold', 'Rush-Buy finishes an ordinary unit or building immediately. The price follows the production still needed, with an extra charge for starting from zero. Let the city do a turn of work first if the purchase can wait. Wonders must be built over time.'],
     ],

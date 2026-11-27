@@ -37,6 +37,38 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Trade', exact: true })).toBeHidden();
 });
 
+for (const width of [390, 1280]) {
+  test('city queue, territory assignments and holdings survive reopening at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await start(page, 'orders');
+    const open = () => page.getByRole('button', { name: /Loyalty falling/ }).click();
+    await open();
+    const city = page.locator('#city-modal');
+    await city.getByRole('button', { name: 'Queue Warrior', exact: true }).click();
+    await city.getByRole('button', { name: 'Queue Temple', exact: true }).click();
+    const queue = city.locator('#city-queue li');
+    await expect(queue).toHaveCount(3);
+    await city.getByRole('button', { name: 'Move Temple earlier' }).click();
+    await expect(queue.nth(1)).toContainText('Temple');
+    await queue.last().getByRole('button', { name: 'Remove Warrior' }).click();
+    await city.getByRole('button', { name: 'Citizens', exact: true }).click();
+    const pin = city.locator('#city-plots button').last();
+    const name = await pin.getAttribute('aria-label');
+    await pin.click();
+    await expect(city.getByRole('button', { name: name.replace('Pin', 'Unpin'), exact: true })).toBeVisible();
+    await expect(city.locator('#city-workers')).toContainText('1 pinned');
+    await city.getByRole('button', { name: 'Holdings', exact: true }).click();
+    await expect(city.locator('#city-survey')).toContainText('Connected resources');
+    expect(await city.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await open();
+    await expect(queue).toHaveCount(2);
+    await city.locator('#btn-rush-buy').click();
+    await expect(city.locator('#city-active-prod')).toContainText('Temple');
+    await expect(queue).toHaveCount(1);
+  });
+}
+
 test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await start(page, 'orders');
   await page.getByRole('button', { name: /Army ready to merge/ }).click();

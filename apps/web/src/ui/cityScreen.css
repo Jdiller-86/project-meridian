@@ -1,0 +1,88 @@
+#city-modal {
+  width: min(1010px, 96vw);
+  max-height: min(92dvh, 900px);
+  overflow: auto;
+  color-scheme: light;
+  color: #332718;
+  background: #f4e8cf;
+  border: 3px double #715335;
+  box-shadow: 0 18px 70px #160f0ad9;
+  scrollbar-color: #9c8158 #f1e4c9;
+}
+#city-modal [hidden] { display: none !important; }
+.city-folio { font: 1rem/1.35 var(--font-body); }
+.city-mast { position: relative; display: flex; align-items: end; min-height: clamp(110px, 16vh, 155px); isolation: isolate; }
+.city-panorama { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.city-mast::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,#f5e6c6 0%,#f5e6c6eb 23%,#f5e6c633 55%,transparent 76%); z-index: -1; }
+.city-heading { padding: 15px clamp(14px, 3vw, 30px); }
+.city-heading p { margin: 0; font-size: .95rem; font-weight: 600; }
+#city-modal-title { margin: 0 0 3px; font: 600 clamp(2rem,5vw,3.4rem)/1.12 var(--font-display); color: #253c35; overflow-wrap: anywhere; }
+#btn-close-city { position: absolute; right: 8px; top: 6px; }
+#city-yields { margin: 0; display: grid; grid-template-columns: repeat(5,1fr); background: #e8d7b5; border-block: 1px solid #9f855c; }
+#city-yields div { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; justify-content: center; align-items: center; column-gap: 8px; padding: 6px 2px; border-inline-end: 1px solid #bba582; }
+#city-yields div:last-child { border: 0; }
+#city-yields img { grid-row: span 2; width: 27px; height: 27px; object-fit: contain; }
+#city-yields dt { font-size: .8rem; font-weight: 600; }
+#city-yields dd { margin: 0; color: #24453e; font: 700 1.14rem/1.05 var(--font-body); }
+.city-sections { display: flex; padding-inline: clamp(6px,2.5vw,24px); gap: 4px; border-bottom: 1px solid #ab9169; background: #f5ead5; }
+.city-sections button { display: flex; align-items: center; justify-content: center; gap: 7px; background: transparent; color: #514332; border: 0; border-bottom: 3px solid transparent; min-height: 46px; padding-inline: clamp(8px,2vw,21px); font: 650 1rem var(--font-display); cursor: var(--cursor-action); }
+.city-sections button[aria-pressed=true] { color: #233f36; border-bottom-color: #356154; }
+.city-sections img { width: 31px; height: 31px; object-fit: contain; }
+.city-pages { min-height: 255px; }
+.city-spread { display: grid; grid-template-columns: minmax(0,.88fr) minmax(0,1.22fr); }
+.city-column { min-width: 0; padding: clamp(12px,2vw,24px); }
+.city-column + .city-column { border-inline-start: 1px solid #c6b490; background: #fffaed47; }
+.city-column h3 { margin: 0 0 10px; font: 650 1.25rem var(--font-display); color: #2e4137; }
+.city-column h4 { font: 650 1.04rem var(--font-display); margin: 0; }
+.city-column p { margin: 5px 0 11px; }
+.city-column-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.city-column-heading h3 { margin: 0; }
+.city-column cartography-dropdown { max-width: 100%; }
+.city-note, .city-entry small, #city-active-prod small { font-size: .9rem; color: #5c4931; }
+#city-active-prod > small { color: #4d5742; font-weight: 700; }
+#city-active-prod h4 { margin: 2px 0 8px; font-size: 1.35rem; }
+#city-modal progress { display: block; width: 100%; height: 10px; margin-block: 8px; accent-color: #3c6354; }
+#city-queue { padding: 0; margin: 12px 0; list-style: none; }
+#city-queue li { display: grid; grid-template-columns: auto minmax(0,1fr) repeat(3,auto); align-items: center; gap: 3px; padding: 5px 0; border-top: 1px solid #bba582; }
+#city-queue li > span { font: 600 .78rem var(--font-display); color: #786346; margin-right: 4px; }
+#city-modal #city-queue button { min-width: 32px; min-height: 32px; padding-inline: 3px; font-size: 1rem; }
+.city-entry { display: flex; align-items: center; gap: 10px; padding-block: 8px; border-bottom: 1px solid #c7b797; }
+.city-entry > img { flex: none; width: 42px; height: 42px; object-fit: contain; }
+.city-entry > div:first-of-type { flex: 1; min-width: 0; }
+.city-entry strong, .city-entry small { display: block; }
+.city-entry strong { font-weight: 700; }
+.city-price { flex: none; text-align: right; }
+.city-price small { margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+#city-modal button:disabled { opacity: .58; cursor: default; }
+#city-growth .city-entry > img, #city-survey .city-entry:first-child > img { width: 60px; height: 60px; }
+@media (min-width: 701px) {
+  .city-pages { max-height: max(240px, 49dvh); overflow: auto; }
+}
+@media (max-width: 700px) {
+  #city-modal { width: 96vw; max-height: 94dvh; }
+  .city-mast::before { background: linear-gradient(90deg,#f5e6c6f5,#f5e6c6e8 49%,#f5e6c62b 86%); }
+  #city-yields div { display: flex; flex-direction: column; gap: 1px; padding-block: 4px; }
+  #city-yields img { width: 19px; height: 19px; }
+  #city-yields dt { font-size: .75rem; }
+  .city-sections { position: sticky; top: 0; z-index: 2; padding-inline: 0; gap: 0; }
+  .city-sections button { flex: 1; min-width: 0; font: 700 .95rem var(--font-body); padding-inline: 2px; gap: 4px; }
+  .city-sections img { width: 23px; height: 23px; }
+  .city-spread { display: block; }
+  .city-column + .city-column { border-inline-start: 0; border-top: 1px solid #bca782; }
+}
+@media (pointer: coarse) {
+  #city-modal #city-queue button, #city-modal .city-entry button { min-height: 44px; min-width: 38px; }
+}
+
+
+#city-territory { position: relative; max-width: 340px; margin: 12px auto; }
+#city-modal .city-land {
+  position: absolute; display: grid; place-items: center; border: 0; padding: 0;
+  clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);
+  background: transparent bottom center / 100% auto no-repeat; cursor: var(--cursor-action);
+}
+#city-modal .city-land:disabled { opacity: 1; cursor: default; }
+.city-land img { width: 75%; height: 85%; object-fit: contain; }
+.city-land span { background: #254239; border: 1px solid #f4dc9d; color: #ffedba; border-radius: 50%; padding: 0 3px; font-size: 11px; }
+.city-land[aria-pressed=true] span { background: #79501b; }
+.city-land:focus-visible::after { content: ''; position: absolute; inset: 30%; border: 3px solid #2a2119; background: #ffe9a2aa; }

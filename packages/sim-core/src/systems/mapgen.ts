@@ -487,6 +487,8 @@ export function restoreGameState(saved: GameState): GameState {
         Number.isSafeInteger(c.population) &&
         c.population > 0 &&
         Array.isArray(c.lockedTiles) &&
+        c.lockedTiles.every(p => p && Number.isInteger(p.x) && p.x >= 0 && p.x < saved.map.width &&
+          Number.isInteger(p.y) && p.y >= 0 && p.y < saved.map.height) &&
         Array.isArray(c.buildings) &&
         c.buildings.every((id) => Object.hasOwn(BUILDINGS_BY_ID, id)) &&
         Array.isArray(c.productionQueue) &&

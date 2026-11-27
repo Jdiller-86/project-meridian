@@ -114,7 +114,7 @@ for (const b of BUILDING_LIST)
     category: 'buildings',
     name: b.name,
     kind: eras[b.era - 1] + ' ' + b.kind,
-    image: art('codex', 'cat_buildings'),
+    image: '/assets/city-ledger/projects/' + b.id + '.webp',
     description: b.description,
     facts: facts({
       [b.id === 'world_bank' ? 'Construction turns' : 'Production']: b.cost,

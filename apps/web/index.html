@@ -229,25 +229,50 @@
       </div>
     </dialog>
 
-    <!-- City Modal -->
     <dialog id="city-modal" aria-labelledby="city-modal-title">
-      <div class="modal-card">
-        <div class="modal-header">
-          <h2 id="city-modal-title">
-            <span class="city-population-seal" data-tip="Population"><span class="sr-only">Population </span><span id="city-population"></span></span>
-            <span id="city-name"></span>
-          </h2>
-          <button id="btn-close-city" class="hud-btn icon-control" aria-label="Close city" data-tip="Close city"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
+      <div class="city-folio">
+        <header class="city-mast">
+          <img id="city-panorama" class="city-panorama" alt="" />
+          <div class="city-heading">
+            <p id="city-context"></p>
+            <h2 id="city-modal-title"><span class="sr-only">Population <span id="city-population"></span> </span><span id="city-name"></span></h2>
+            <p id="city-standing"></p>
+          </div>
+          <button id="btn-close-city" class="hud-btn icon-control" aria-label="Close city"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
+        </header>
+        <dl id="city-yields" aria-label="City yields per turn"></dl>
+        <nav class="city-sections" aria-label="City management">
+          <button type="button" data-section="production" aria-controls="production-page" aria-pressed="true"><img src="/assets/city-ledger/production.webp" alt="" />Production</button>
+          <button type="button" data-section="citizens" aria-controls="citizens-page" aria-pressed="false"><img src="/assets/city-ledger/citizens.webp" alt="" />Citizens</button>
+          <button type="button" data-section="holdings" aria-controls="holdings-page" aria-pressed="false"><img src="/assets/city-ledger/buildings.webp" alt="" />Holdings</button>
+        </nav>
+        <div id="city-pages" class="city-pages">
+          <section id="production-page" class="city-spread">
+            <div class="city-column">
+              <h3>Production queue</h3>
+              <div id="city-active-prod"></div>
+              <button id="btn-rush-buy" class="hud-btn hud-btn-gold"></button>
+              <p id="city-rush-note" class="city-note"></p>
+              <ol id="city-queue" aria-label="Production orders"></ol>
+            </div>
+            <div class="city-column">
+              <div class="city-column-heading"><h3>Build catalogue</h3><cartography-dropdown id="city-filter"></cartography-dropdown></div>
+              <div id="city-build-list"></div>
+            </div>
+          </section>
+          <section id="citizens-page" class="city-spread" hidden>
+            <div class="city-column"><h3>Population &amp; growth</h3><div id="city-growth"></div>
+              <div class="city-column-heading"><h4>Governor focus</h4><cartography-dropdown id="city-focus"></cartography-dropdown></div>
+              <div id="city-territory" role="group" aria-label="City territory and worker assignments"></div>
+              <p class="city-note">Pin a plot to assign a citizen. The governor assigns the remaining workers by focus.</p>
+            </div>
+            <div class="city-column"><h3>Workable land</h3><p id="city-workers" class="city-note"></p><div id="city-plots"></div></div>
+          </section>
+          <section id="holdings-page" class="city-spread" hidden>
+            <div class="city-column"><h3>Buildings &amp; wonders</h3><div id="city-buildings"></div></div>
+            <div class="city-column"><h3>City survey</h3><div id="city-survey"></div></div>
+          </section>
         </div>
-        <div id="city-yields" class="city-yields"></div>
-        <div class="city-focus-row">
-          <span>Focus</span><cartography-dropdown id="city-focus"></cartography-dropdown>
-        </div>
-        <div class="city-prod-active">
-          <span id="city-active-prod">Producing: Warrior (0/15)</span>
-          <button id="btn-rush-buy" class="hud-btn hud-btn-gold">Rush-Buy</button>
-        </div>
-        <div id="city-build-list" class="modal-list"></div>
       </div>
     </dialog>
 

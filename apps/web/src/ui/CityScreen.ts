@@ -1,0 +1,271 @@
+import { BUILDINGS_BY_ID, CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import {
+  calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
+  getProductionItemCost, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
+} from '@meridian/sim-core';
+import { CartographyDropdown } from './CartographyDropdown.js';
+import { art, eras } from './codexEntries.js';
+import { unitPortrait } from './unitArt.js';
+import './cityScreen.css';
+
+type Order = City['productionQueue'][number];
+const asset = (name: string) => '/assets/city-ledger/' + name + '.webp';
+const id = (name: string) => document.getElementById(name)!;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function image(src: string) {
+  const img = el('img');
+  img.src = src;
+  img.alt = '';
+  return img;
+}
+function progress(label: string, value: number, max: number) {
+  const bar = el('progress');
+  bar.max = max;
+  bar.value = value;
+  bar.setAttribute('aria-label', label);
+  return bar;
+}
+function action(text: string, label: string, key: string, click: () => void) {
+  const btn = el('button', text);
+  btn.type = 'button';
+  btn.className = 'hud-btn';
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
+  btn.dataset.cityAction = key;
+  btn.onclick = click;
+  return btn;
+}
+function entry(name: string, detail: string, src?: string) {
+  const row = el('div');
+  row.className = 'city-entry';
+  if (src) row.append(image(src));
+  const copy = el('div');
+  copy.append(el('strong', name), el('small', detail));
+  row.append(copy);
+  return row;
+}
+function orderName(order: Order) {
+  return (order.kind === 'unit' ? UNITS_BY_ID[order.id] : BUILDINGS_BY_ID[order.id])!.name;
+}
+
+export class CityScreen {
+  private cityId = '';
+  private section = 'production';
+  private readonly dialog = document.querySelector<HTMLDialogElement>('#city-modal')!;
+  private readonly focus = document.querySelector<CartographyDropdown>('#city-focus')!;
+  private readonly filter = document.querySelector<CartographyDropdown>('#city-filter')!;
+
+  constructor(private readonly dispatch: (cmd: GameCommand) => unknown, private readonly state: () => GameState) {
+    id('btn-close-city').onclick = () => this.dialog.close();
+    this.dialog.onclick = e => { if (e.target === this.dialog) this.dialog.close(); };
+    for (const btn of this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')) {
+      btn.onclick = () => {
+        this.section = btn.dataset.section!;
+        this.render();
+        id('city-pages').scrollTop = 0;
+      };
+    }
+    this.focus.configure('City focus', [['balanced', 'Balanced'], ['food', 'Food'], ['production', 'Production'], ['trade', 'Trade']]);
+    this.focus.onchange = () => this.dispatch({ type: 'SET_CITY_FOCUS', cityId: this.cityId, focus: this.focus.value as City['focus'] });
+    this.filter.configure('Filter build catalogue', [['all', 'All projects'], ['unit', 'Units'], ['building', 'Buildings'], ['wonder', 'Wonders & projects']]);
+    this.filter.onchange = () => this.render();
+    id('btn-rush-buy').onclick = () => this.dispatch({ type: 'RUSH_BUY', cityId: this.cityId });
+  }
+
+  open(cityId: string) {
+    this.cityId = cityId;
+    this.section = 'production';
+    this.filter.value = 'all';
+    if (!this.dialog.open) this.dialog.showModal();
+    this.render();
+    this.dialog.scrollTop = 0;
+    id('city-pages').scrollTop = 0;
+  }
+
+  render() {
+    if (!this.dialog.open) return;
+    const state = this.state();
+    const city = state.cities[this.cityId];
+    const civ = state.civs.find(c => c.isHuman);
+    if (!city || !civ || city.ownerCivId !== civ.id) { this.dialog.close(); return; }
+    const last = (document.activeElement as HTMLElement | null)?.dataset.cityAction;
+    const workforce = cityWorkforce(state, city);
+    const y = computeCityYields(state, city, workforce);
+    const era = eras[civ.era - 1]!;
+    (id('city-panorama') as HTMLImageElement).src = asset(era.toLowerCase());
+    id('city-name').textContent = city.name;
+    id('city-context').textContent = (city.isCapital ? 'Capital' : 'City') + ' · ' + era + ' era';
+    id('city-population').textContent = String(city.population);
+    id('city-standing').textContent = 'Population ' + city.population + ' · Loyalty ' + city.loyalty + '/100' +
+      (city.loyaltyLoss ? ' (−' + city.loyaltyLoss + '/turn)' : '');
+    const stats = [
+      ['food', 'Food surplus', y.netFood], ['production', 'Production', y.prod],
+      ['gold', 'Net gold', y.gold], ['science', 'Science', y.science], ['culture', 'Culture', y.culture],
+    ] as const;
+    id('city-yields').replaceChildren(...stats.map(([icon, label, value]) => {
+      const block = el('div'), term = el('dt', label), amount = el('dd', (value > 0 ? '+' : '') + value);
+      block.append(image(art('icons', icon)), term, amount);
+      return block;
+    }));
+    for (const btn of this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')) {
+      const selected = btn.dataset.section === this.section;
+      btn.setAttribute('aria-pressed', String(selected));
+      id(btn.getAttribute('aria-controls')!).hidden = !selected;
+    }
+    if (this.section === 'production') this.production(state, city, civ, y.prod);
+    else if (this.section === 'citizens') this.citizens(city, workforce, y);
+    else this.holdings(state, city);
+    if (last && (document.activeElement === document.body || document.activeElement === this.dialog)) {
+      const replacement = this.dialog.querySelector<HTMLButtonElement>('[data-city-action="' + CSS.escape(last) + '"]:not(:disabled)');
+      (replacement ?? this.dialog.querySelector<HTMLButtonElement>('[data-section][aria-pressed=true]'))?.focus({ preventScroll: true });
+    }
+  }
+
+  private production(state: GameState, city: City, civ: Civilization, output: number) {
+    const avail = getAvailableBuilds(state, city);
+    const head = city.productionQueue[0];
+    const current = id('city-active-prod');
+    const rush = id('btn-rush-buy') as HTMLButtonElement;
+    current.replaceChildren();
+    rush.hidden = !head;
+    id('city-rush-note').textContent = '';
+    if (!head) current.append(el('p', 'No active production. Add a project from the catalogue.'));
+    else {
+      const cost = getProductionItemCost(head.kind, head.id, civ);
+      const fixed = head.id === 'world_bank';
+      const rate = fixed ? 1 : output * (head.id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
+      const left = Math.max(1, Math.ceil((cost - city.productionProgress) / rate));
+      const ready = isProductionAvailable(avail, head);
+      current.append(el('small', 'Producing'), el('h4', orderName(head)),
+        progress('City production', city.productionProgress, cost),
+        el('p', Math.floor(city.productionProgress) + ' / ' + cost + (fixed ? ' turns' : ' production') + ' · ' +
+          (!ready ? 'Paused' : rate <= 0 ? 'No production' : left + (left === 1 ? ' turn remaining' : ' turns remaining'))));
+      const price = calculateRushBuyCost(cost, city.productionProgress,
+        head.kind === 'unit' && civ.era === 4 ? CIVS_BY_ID[civ.templateId]?.effects.unitRushDiscount : 0);
+      rush.textContent = 'Rush buy · ' + price + ' gold';
+      rush.hidden = head.kind === 'wonder';
+      rush.disabled = !ready || civ.gold < price;
+      id('city-rush-note').textContent = !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
+        fixed ? 'Moving the World Bank out of first place resets its construction time.' :
+        head.kind === 'wonder' ? 'This project must be built over time.' : 'Treasury · ' + civ.gold + ' gold';
+    }
+    id('city-queue').replaceChildren(...city.productionQueue.map((order, index, queue) => {
+      const item = el('li');
+      item.append(el('span', String(index + 1).padStart(2, '0')), el('strong', orderName(order)));
+      for (const [op, symbol] of [['earlier', '↑'], ['later', '↓'], ['remove', '×']] as const) {
+        const label = op === 'remove' ? 'Remove ' + orderName(order) : 'Move ' + orderName(order) + ' ' + op;
+        const btn = action(symbol, label, op + index, () => this.dispatch({ type: 'EDIT_QUEUE', cityId: city.id, index, action: op }));
+        btn.disabled = (op === 'earlier' && index === 0) || (op === 'later' && index === queue.length - 1);
+        item.append(btn);
+      }
+      return item;
+    }));
+    const list = id('city-build-list');
+    list.replaceChildren();
+    for (const def of [...avail.units, ...avail.buildings]) {
+      const kind = 'attack' in def ? 'unit' : def.kind === 'building' ? 'building' : 'wonder';
+      if (this.filter.value !== 'all' && this.filter.value !== kind) continue;
+      const cost = getProductionItemCost(kind, def.id, civ);
+      const detail = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move : def.description;
+      const row = entry(def.name, detail, kind === 'unit' ? unitPortrait(def.id) : asset('projects/' + def.id));
+      const choice = el('div');
+      choice.className = 'city-price';
+      choice.append(el('small', cost + (def.id === 'world_bank' ? ' turns' : ' prod.')));
+      const queued = kind !== 'unit' && city.productionQueue.some(p => p.id === def.id);
+      const btn = action(queued ? 'Queued' : 'Add', 'Queue ' + def.name, 'add-' + def.id, () =>
+        this.dispatch({ type: 'QUEUE_PRODUCTION', cityId: city.id, kind, id: def.id }));
+      btn.disabled = queued;
+      choice.append(btn);
+      row.append(choice);
+      list.append(row);
+    }
+    if (!list.childElementCount) list.append(el('p', 'No eligible projects in this category.'));
+  }
+
+  private citizens(city: City, workforce: ReturnType<typeof cityWorkforce>, y: ReturnType<typeof computeCityYields>) {
+    const needed = foodToGrow(city.population);
+    const turns = y.netFood > 0 ? Math.max(1, Math.ceil((needed - city.foodProgress) / y.netFood)) : 0;
+    const growth = entry('Population ' + city.population, turns ? 'Next citizen in ' + turns + (turns === 1 ? ' turn' : ' turns') : 'Growth stalled', asset('citizens'));
+    id('city-growth').replaceChildren(growth, progress('Population growth', city.foodProgress, needed),
+      el('p', Math.floor(city.foodProgress) + ' / ' + needed + ' food stored'),
+      el('p', y.food + ' food harvested · ' + city.population * 2 + ' consumed per turn'),
+      el('p', 'Happiness supports ' + workforce.happyCap + ' workers.'));
+    this.focus.value = city.focus;
+    id('city-workers').textContent = workforce.workers + ' working · ' + city.lockedTiles.length + ' pinned · City center worked automatically';
+    const pinsFull = city.lockedTiles.length >= workforce.workers;
+    const state = this.state();
+    const width = state.map.width;
+    const center = state.map.tiles[city.pos.y * width + city.pos.x]!;
+    const cells = [center, ...workforce.plots.map(p => p.tile)].map(tile => {
+      let dx = tile.x - city.pos.x;
+      if (dx > width / 2) dx -= width;
+      if (dx < -width / 2) dx += width;
+      const dy = tile.y - city.pos.y;
+      return { tile, x: dx - dy, y: dx + dy };
+    });
+    const xs = cells.map(c => c.x), ys = cells.map(c => c.y);
+    const left = Math.min(...xs), top = Math.min(...ys);
+    const cols = Math.max(...xs) - left + 2, rows = Math.max(...ys) - top + 2;
+    const territory = id('city-territory');
+    territory.style.aspectRatio = (2 * cols) + ' / ' + rows;
+    territory.replaceChildren(...cells.map(({ tile, x, y }, i) => {
+      const plot = workforce.plots[i - 1];
+      const coord = tile.x + ', ' + tile.y;
+      const pinned = plot?.locked ?? false;
+      const label = i === 0 ? 'City center' : (pinned ? 'Unpin' : 'Pin') + ' ' + tile.terrain + ' at ' + coord;
+      const tileButton = action('', label, 'map-' + tile.x + '-' + tile.y, () =>
+        this.dispatch({ type: 'TOGGLE_WORK_TILE', cityId: city.id, tile: { x: tile.x, y: tile.y } }));
+      tileButton.className = 'city-land';
+      tileButton.disabled = i === 0 || (!pinned && pinsFull);
+      tileButton.style.left = (100 * (x - left) / cols) + '%';
+      tileButton.style.top = (100 * (y - top) / rows) + '%';
+      tileButton.style.width = (200 / cols) + '%';
+      tileButton.style.height = (200 / rows) + '%';
+      tileButton.style.backgroundImage = 'url(/assets/terrain_connected/portraits/' + tile.terrain + '.png)';
+      if (i === 0) {
+        const era = state.civs.find(c => c.id === city.ownerCivId)!.era;
+        tileButton.append(image('/assets/cities/frames/city_era_' + era + '.png'));
+      } else {
+        tileButton.setAttribute('aria-pressed', String(pinned));
+        if (i <= workforce.workers || pinned) tileButton.append(el('span', pinned ? '◆' : '●'));
+      }
+      return tileButton;
+    }));
+    id('city-plots').replaceChildren(...workforce.plots.map(({tile, yields, locked}, i) => {
+      const coord = tile.x + ', ' + tile.y;
+      const status = i < workforce.workers ? 'Working' : 'Idle';
+      const row = entry(TERRAIN_BY_ID[tile.terrain]!.name + ' · ' + coord,
+        status + ' · ' + yields.food + ' food · ' + yields.prod + ' production · ' + yields.trade + ' trade',
+        '/assets/terrain_connected/portraits/' + tile.terrain + '.png');
+      const btn = action(locked ? 'Unpin' : 'Pin', (locked ? 'Unpin' : 'Pin') + ' plot ' + coord, 'plot-' + tile.x + '-' + tile.y, () =>
+        this.dispatch({ type: 'TOGGLE_WORK_TILE', cityId: city.id, tile: {x: tile.x, y: tile.y} }));
+      btn.disabled = !locked && pinsFull;
+      btn.setAttribute('aria-pressed', String(locked));
+      row.append(btn);
+      return row;
+    }));
+  }
+
+  private holdings(state: GameState, city: City) {
+    const inventory = [...city.buildings, ...(city.wonders ?? [])];
+    const buildings = id('city-buildings');
+    buildings.replaceChildren(...inventory.map(key => {
+      const def = BUILDINGS_BY_ID[key]!;
+      return entry(def.name, def.description + (def.maintenance ? ' · ' + def.maintenance + ' gold upkeep' : ''), asset('projects/' + key));
+    }));
+    if (!inventory.length) buildings.append(el('p', 'No completed buildings or wonders yet.'));
+    const tiles = state.map.tiles.filter(t => t.ownerCityId === city.id);
+    const resources = new Set(tiles.filter(t => t.connectedResource && t.resource).map(t => RESOURCES_BY_ID[t.resource!]!.name));
+    const garrison = Object.values(state.units).filter(u => u.ownerCivId === city.ownerCivId && !u.transportId && u.pos.x === city.pos.x && u.pos.y === city.pos.y);
+    id('city-survey').replaceChildren(
+      entry('Territory', tiles.length + ' plots · ' + Math.floor(city.cultureTotal) + ' accumulated culture', asset('survey')),
+      entry('Connected resources', [...resources].join(', ') || 'No connected resources'),
+      entry('Garrison', garrison.map(u => UNITS_BY_ID[u.typeId]!.name + (u.isArmy ? ' army' : '')).join(', ') || 'No stationed units'),
+      entry('Building upkeep', city.buildings.reduce((sum, key) => sum + (BUILDINGS_BY_ID[key]?.maintenance ?? 0), 0) + ' gold per turn'),
+    );
+  }
+}

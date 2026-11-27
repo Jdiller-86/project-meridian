@@ -169,6 +169,8 @@ All four victory clocks are visible in a top-right **Victory Progress** drawer f
 
 Locked art direction: **Hand-Inked Painted Cartography**—2:1 isometric watercolor/gouache tiles with crisp dark ink outlines, warm sunlit readability, and rich environmental animation so the map feels alive even while you think.
 
+For city screens and new illustrations, use the [main menu coastal painting](../apps/web/public/assets/title/chart.webp) as the color and brushwork reference. Draw on the everyday detail of the *Frog and Toad* books. Lay in open watercolor washes of warm paper, olive, clay red, and muted teal. Give nearby rooflines, tools, and boat silhouettes a crisp painted edge. Use a few fine brown strokes for joints, rigging, and faces, and let distant hills soften into the paper. Check silhouettes at the size they appear in the game.
+
 ### Mandatory Animated Map Details (v1)
 
 | Layer | Animated Detail | Implementation Method |
