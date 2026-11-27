@@ -54,8 +54,11 @@ test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await page.getByRole('button', { name: /Army ready to merge/ }).click();
   await page.locator('#btn-form-army').click();
   await expect(page.locator('#unit-name')).toContainText('Warrior Army');
+  await expect(page.locator('#unit-thumb')).toHaveAttribute('src', '/assets/armies/portraits/warrior.webp');
+  await page.locator('#unit-thumb').evaluate(img => img.decode());
   await page.locator('#btn-fortify').click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
+  await expect(page.locator('#unit-thumb')).toHaveAttribute('src', /\/units\/galley\//);
 });
 
 test('a wounded unit can rest, pass orders and wake without recovering spent movement', async ({ page }) => {

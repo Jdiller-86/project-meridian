@@ -608,8 +608,8 @@ export class HudController {
     const status = unitStatus(unit);
     this.unitStatusEl.textContent = status === 'Ready' ? 'Ready for orders' : status;
     this.unitPositionEl.textContent = `Tile (${unit.pos.x}, ${unit.pos.y})`;
-    this.unitThumb.src = unitPortrait(unit.typeId);
-    this.unitThumb.alt = def?.name ?? unit.typeId;
+    this.unitThumb.src = unitPortrait(unit.typeId, unit.isArmy);
+    this.unitThumb.alt = '';
     this.unitNameEl.textContent = `${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
     this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
 
@@ -625,7 +625,7 @@ export class HudController {
         row.type = 'button';
         row.setAttribute('aria-pressed', String(u.id === unit.id));
         const portrait = document.createElement('img');
-        portrait.src = unitPortrait(u.typeId);
+        portrait.src = unitPortrait(u.typeId, u.isArmy);
         portrait.alt = '';
         const name = UNITS_BY_ID[u.typeId]?.name ?? u.typeId;
         const detail = document.createElement('small');

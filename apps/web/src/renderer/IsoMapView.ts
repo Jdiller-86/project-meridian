@@ -257,6 +257,7 @@ export class IsoMapView {
     private readonly atmosphere: AmbientWorldLayer,
     citySheet: Spritesheet,
     private readonly landmarkSheet: Spritesheet,
+    private readonly armySheet: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
   ) {
@@ -410,6 +411,7 @@ export class IsoMapView {
       wildlife,
       cities,
       landmarks,
+      armies,
       units,
     ] = await Promise.all([
       TerrainGround.load(),
@@ -435,6 +437,7 @@ export class IsoMapView {
       atlas('ambient/wildlife'),
       atlas('cities'),
       atlas('landmarks'),
+      atlas('armies'),
       Promise.all(UNIT_LIST.map(async ({ id }) => [id, await atlas('units/' + id)] as const)),
     ]);
     await Promise.all([
@@ -455,6 +458,7 @@ export class IsoMapView {
       new AmbientWorldLayer(clouds, wildlife),
       cities,
       landmarks,
+      armies,
       Object.fromEntries(units),
       callbacks,
     );
@@ -624,6 +628,13 @@ export class IsoMapView {
     this.app.ticker.add(tick);
   }
 
+  private unitFrame(unit: Unit, pose: 'idle' | 'move' | 'attack', dir: FacingDir): Texture {
+    const sheet = this.unitSheets[unit.typeId] ?? this.unitSheets['warrior']!;
+    const frame = pose + '_' + dir + '.png';
+    return (unit.isArmy && this.armySheet.textures[unit.typeId + '_' + frame])
+      || sheet.textures[frame] || sheet.textures['idle_' + dir + '.png'] || sheet.textures['idle_se.png']!;
+  }
+
   private updateAmbientAndTweens(): void {
     const now = performance.now();
 
@@ -636,9 +647,8 @@ export class IsoMapView {
           footX + (tween.fromIso.sx - tween.toIso.sx) * remaining,
           footY + (tween.fromIso.sy - tween.toIso.sy) * remaining,
         );
-        const frame =
-          this.unitSheets[unit.typeId]?.textures[(t < 1 ? 'move_' : 'idle_') + tween.dir + '.png'];
-        if (frame && !this.attacks.has(unit.id)) setUnitFrame(sprite, frame, height);
+        if (!this.attacks.has(unit.id))
+          setUnitFrame(sprite, this.unitFrame(unit, t < 1 ? 'move' : 'idle', tween.dir), height);
       } else if (
         this.effects &&
         !this.reducedMotion.matches &&
@@ -1756,13 +1766,8 @@ export class IsoMapView {
           }
 
           const dir = this.unitFacing.get(topUnit.id) ?? 'se';
-          const sheet = this.unitSheets[topUnit.typeId] ?? this.unitSheets['warrior']!;
           const attack = this.attacks.get(topUnit.id);
-          const tex =
-            (attack && sheet.textures['attack_' + attack.dir + '.png']) ??
-            sheet.textures[`idle_${dir}.png`] ??
-            sheet.textures['idle_se.png'] ??
-            Object.values(sheet.textures)[0]!;
+          const tex = this.unitFrame(topUnit, attack ? 'attack' : 'idle', attack?.dir ?? dir);
           let unitSprite = this.unitSprites.get(key);
           if (!unitSprite) {
             unitSprite = new Sprite(tex);
@@ -1771,8 +1776,8 @@ export class IsoMapView {
             this.actors.addChild(unitSprite);
           }
           const domain = UNITS_BY_ID[topUnit.typeId]!.domain;
-          const height =
-            (domain !== 'land' ? 78 : heavyUnits.has(topUnit.typeId) ? 74 : 62) * (city ? 0.85 : 1);
+          const singleHeight = domain !== 'land' ? 78 : heavyUnits.has(topUnit.typeId) ? 74 : 62;
+          const height = (singleHeight + (topUnit.isArmy ? 14 : 0)) * (city ? 0.85 : 1);
           setUnitFrame(unitSprite, tex, height);
           unitSprite.tint = topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : 0xffffff;
           if (!this.activeTweens.has(topUnit.id)) {

@@ -29,6 +29,22 @@ it('shows a shipped map painting for each terrain article', async () => {
   }
 });
 
+it('ships a distinct army portrait and all twelve formation frames for each combat unit', async () => {
+  const { UNIT_LIST } = await import('@meridian/content');
+  const { unitPortrait } = await import('../src/ui/unitArt.js');
+  const { existsSync, readFileSync } = await import('node:fs');
+  const root = new URL('../public/', import.meta.url);
+  const atlas = JSON.parse(readFileSync(new URL('assets/armies/atlas.json', root), 'utf8'));
+  expect(existsSync(new URL('assets/armies/' + atlas.meta.image, root))).toBe(true);
+  for (const { id } of UNIT_LIST.filter(unit => unit.attack > 0)) {
+    expect(unitPortrait(id, true)).not.toBe(unitPortrait(id));
+    expect(existsSync(new URL(unitPortrait(id, true).slice(1), root))).toBe(true);
+    for (const pose of ['idle', 'move', 'attack'])
+      for (const dir of ['ne', 'nw', 'se', 'sw'])
+        expect(atlas.frames).toHaveProperty([id + '_' + pose + '_' + dir + '.png']);
+  }
+});
+
 it('uses a distinct shipped map illustration for every Codex resource', async () => {
   const { existsSync, readFileSync } = await import('node:fs');
   const root = new URL('../public/assets/landmarks/', import.meta.url);
