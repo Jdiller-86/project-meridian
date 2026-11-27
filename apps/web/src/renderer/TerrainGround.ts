@@ -69,6 +69,8 @@ export class TerrainGround {
     const cell = this.cells.get(key);
     if (cell?.signature === signature) return cell.texture;
 
+    const woods = types.map(t => Number(t === biome.forest));
+    const wooded = woods.some(Boolean);
     const materials = types.map((t) => (t < 6 ? t : 0));
     const hiddenNeighbors = types.flatMap((_, i) =>
       unexplored & (1 << i) ? [[(i % 3) - 1, Math.floor(i / 3) - 1] as const] : [],
@@ -147,6 +149,15 @@ export class TerrainGround {
         r /= total;
         g /= total;
         b /= total;
+        // Moss and leaf litter extend beneath the canopy and through woodland lanes.
+        if (wooded) {
+          const canopy = (woods[n]! * (1 - fx) + woods[n + 1]! * fx) * (1 - fy) +
+            (woods[n + 3]! * (1 - fx) + woods[n + 4]! * fx) * fy;
+          const shade = canopy * (.84 + .16 * sin(4096 * gx - 312 * gy));
+          r *= 1 - .18 * shade;
+          g *= 1 - .21 * shade;
+          b *= 1 - .10 * shade;
+        }
         // The stone bed and the inked relief share the same geographic footprint.
         if (highland > 0 && water < 0.5) {
           const stone = texel + pigmentOffsets[3]!;

@@ -8,12 +8,16 @@ out = root / "relief"
 out.mkdir(exist_ok=True)
 width, height = 256, 128
 variants = 6
-atlas = Image.new("RGBA", (width * variants, height * 3))
+atlas = Image.new("RGBA", (width * variants, height * 4))
 frames = {}
-for row, terrain in enumerate(("forest", "hills", "mountain")):
+roadside = Image.open(root / "features/roadside.png").convert("RGBA")
+for row, terrain in enumerate(("forest", "hills", "mountain", "roadside")):
     for col in range(variants):
         name = f"{terrain}_{col}.png"
-        source = Image.open(root / "features/frames" / name).convert("RGBA")
+        if terrain == "roadside":
+            source = roadside.crop((col*256, 0, (col+1)*256, 256))
+        else:
+            source = Image.open(root / "features/frames" / name).convert("RGBA")
         # Map relief uses a low side elevation. In the diamond's diagonal axes,
         # fitting the visible silhouette is an ordinary bounding-box calculation.
         elevation = .80 if terrain == "hills" else .90

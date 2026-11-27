@@ -69,9 +69,14 @@ it('connects same-owner cities across a wrapped road and rejects broken or hosti
   for (const x of [31, 0, 1]) {
     const t = state.map.tiles[row + x]!;
     t.hasRoad = true;
+    delete t.roadLinks; // Legacy save with implicit cardinal connections.
     t.ownerCivId = a!.ownerCivId;
   }
   const paths = () => tradeRoutes(state).map((route) => route.map((p) => p.x));
+  expect(paths()).toEqual([[31, 0, 1]]);
+  state.map.tiles[row]!.roadLinks = 0;
+  expect(paths()).toEqual([]);
+  state.map.tiles[row]!.roadLinks = 17;
   expect(paths()).toEqual([[31, 0, 1]]);
   state.map.tiles[row]!.hasRoad = false;
   expect(paths()).toEqual([]);

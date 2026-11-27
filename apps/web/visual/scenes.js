@@ -38,6 +38,65 @@ export async function unitMarkerScene() {
   };
 }
 
+// Capture one tile and its shared edges in the production renderer, with and
+// without its road. Keep the terrain and canopy identical between captures.
+export async function roadSurfaceScene() {
+  const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const { Rectangle } = await import('pixi.js');
+  const state = createInitialGameState(2026, 28, 28, 2);
+  state.cities = {};
+  state.units = {};
+  const player = state.civs.find(c => c.isHuman);
+  player.visibleBitset.fill(-1);
+  player.exploredBitset.fill(-1);
+  for (const t of state.map.tiles) {
+    t.terrain = 'grassland';
+    for (const key of ['hasRoad', 'roadLinks', 'hasRuins', 'hasBarbarianCamp', 'ownerCivId', 'resource']) delete t[key];
+  }
+  const at = (x, y) => state.map.tiles[y * state.map.width + x];
+  for (let y = 11; y <= 15; y++) for (let x = 11; x <= 15; x++) {
+    at(x, y).hasRoad = true;
+    at(x, y).roadLinks = 255;
+  }
+  const view = await IsoMapView.create(document.getElementById('app'), state);
+  view.app.ticker.stop();
+  view.setEffects(false);
+  view.panToTile(13, 13);
+  view.camera.tick(10, true);
+  view.world.position.set(view.camera.x, view.camera.y);
+  const frame = new Rectangle(view.app.screen.width / 2 - 72, view.app.screen.height / 2 - 40, 144, 80);
+  const read = () => view.app.renderer.extract.pixels({ target: view.app.stage, frame, resolution: 1 }).pixels;
+  return (terrain, links) => {
+    const tile = at(13, 13);
+    tile.terrain = terrain;
+    tile.roadLinks = links;
+    tile.resource = terrain === 'forest' ? 'spices' : undefined;
+    view.renderVisibleWindow(true);
+    view.app.render();
+    const on = read();
+    view.roadArt.visible = false;
+    const off = read();
+    view.roadArt.visible = true;
+    const changed = (x, y) => {
+      const i = 4 * ((40 + y) * 144 + 72 + x);
+      return [0, 1, 2].some(k => Math.abs(on[i+k] - off[i+k]) > 8);
+    };
+    let ink = 0;
+    for (let y = -30; y <= 30; y++) for (let x = -60; x <= 60; x++) {
+      if (Math.abs(x) + 2*Math.abs(y) < 60 && changed(x, y)) ink++;
+    }
+    const center = 13 * state.map.width + 13;
+    const paired = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]].every(([dx, dy], dir) => {
+      const from = view.roadArt.pointOnArm(center, dir, 0);
+      const to = view.roadArt.pointOnArm(center + dy * state.map.width + dx, (dir + 4) % 8, 0);
+      return from && to && from.x === to.x && from.y === to.y;
+    });
+    return { ink, paired, center: changed(0, 0), edges: [[32,16],[0,32],[-32,16],[-64,0],
+      [-32,-16],[0,-32],[32,-16],[64,0]].map(([x,y]) =>
+        [-1,0,1].every(d => changed(x + d * Math.sign(x), y + d * Math.sign(y)))) };
+  };
+}
+
 // These saves live only in the audit browser's isolated IndexedDB.
 export async function prepareScene(scene) {
   const state = createInitialGameState(2026, 44, 28, 6);

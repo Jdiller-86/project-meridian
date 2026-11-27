@@ -1,5 +1,6 @@
+import { visibleRoadLinks } from './tradeRoutes.js';
 import { unitStatus } from '../ui/unitSelection.js';
-import { roadMask, RoadArt, terrainVariants } from './cartography.js';
+import { roadShoulder, RoadArt, terrainVariants } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
@@ -171,7 +172,7 @@ export class IsoMapView {
   private readonly unitSheets: Record<string, Spritesheet>;
 
   private readonly tileSprites = new Map<string, Sprite>();
-  private readonly roads = new Map<string, Container>();
+  private readonly roadWaterMask = new Sprite();
   private readonly landmarkSprites = new Map<string, Sprite>();
   private readonly cityShadows = new Map<string, Sprite>();
   private readonly cityFooting = cityFooting();
@@ -270,7 +271,10 @@ export class IsoMapView {
     );
     this.chart.mask = this.chartBounds;
     this.atmosphere.cloudLayer.mask = this.cloudMask;
-    this.world.addChild(this.sea.clip, this.sea, this.atmosphere);
+    this.sea.clip.updateLocalTransform();
+    this.roadWaterMask.setFromMatrix(this.sea.clip.localTransform);
+    this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.roadArt, this.atmosphere);
+    this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
     this.yieldGraphic = new Graphics();
     this.yieldGraphic.zIndex = 18000;
@@ -389,7 +393,9 @@ export class IsoMapView {
         src: '/assets/ui/tactical/territory-rule.png',
         data: { autoGenerateMipmaps: true },
       }),
-      atlas('terrain_connected/roads'),
+      Assets.load<Texture>({
+        src: '/assets/terrain_connected/roads/earth.png', data: { addressMode: 'repeat' },
+      }),
       Promise.all(
         ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon', 'unit-marker'].map(
           (name) => Assets.load<Texture>({
@@ -632,7 +638,7 @@ export class IsoMapView {
           height: this.app.screen.height / this.zoom,
       };
       if (this.sea.visible) this.sea.tick(dt, view);
-      this.atmosphere.tick(dt, elapsed > 20, view, this.state);
+      this.atmosphere.tick(dt, elapsed > 20, view, this.state, this.roadArt);
     }
     const pulse = this.atmosphere.visible ? Math.sin(now * 0.003) : 0;
     this.selectionRing.alpha = 0.88 + 0.12 * pulse;
@@ -1168,14 +1174,12 @@ export class IsoMapView {
 
     const activeTileKeys = new Set<string>();
     const markedRows = new Set<string>();
-    const activeRoads = new Set<string>();
+    this.roadArt.clear();
     const { tiles, width, height } = this.state.map;
-    const knownRoad = (x: number, y: number) => {
-      if (x < 0 || x >= width || y < 0 || y >= height) return false;
-      return (
-        !!tiles[getTileIndex(x, y, width)]?.hasRoad &&
-        getTileVisibility(humanCiv, x, y, width) !== 'UNEXPLORED'
-      );
+    const knownTile = (x: number, y: number) => {
+      if (x < 0 || x >= width || y < 0 || y >= height ||
+          getTileVisibility(humanCiv, x, y, width) === 'UNEXPLORED') return undefined;
+      return tiles[getTileIndex(x, y, width)];
     };
     const chartWidth = ((width + height) * TILE_W) / 2;
     const chartHeight = ((width + height) * TILE_H) / 2;
@@ -1295,21 +1299,49 @@ export class IsoMapView {
         tileSprite.zIndex = -1000000 + row;
         tileSprite.tint = vis === 'EXPLORED' ? 0xc7b99e : 0xffffff;
 
+        const variant = this.variants[gy * width + gx]!;
+        const resource = this.revealedResource(tile);
+        const links = visibleRoadLinks(tile, knownTile);
+        const shoulder = links && !city && isRelief(terrain) ? roadShoulder(links, variant) : undefined;
+        const woodland = shoulder && terrain === 'forest';
+        let branches = 0;
+        if (links) {
+          // Keep a mountain supply spur at the toe, and take the low side of a hill.
+          const bank = terrain === 'mountain' ? .85 : terrain === 'hills' ? .58 : variant % 2 ? .33 : -.29;
+          const bendX = city ? 0 : shoulder ? shoulder.x * bank : 4 * Math.sin(gx * 3 + gy);
+          const bendY = city ? 0 : shoulder ? shoulder.y * bank : 2.8 * Math.cos(gx - gy * 3);
+          branches = this.roadArt.draw(gy * width + gx, sx, sy + TILE_H / 2, links, bendX, bendY, vis === 'EXPLORED', !!tile.hasRailroad);
+        }
+
         if (isRelief(terrain) && !city) {
-          activeRelief.add(key);
-          const variant = this.variants[gy * width + gx]!;
-          const art = this.features.textures[`${terrain}_${variant}.png`]!;
-          let relief = this.reliefSprites.get(key);
-          if (!relief) {
-            relief = this.world.addChild(new Sprite(art));
-            relief.anchor.set(0.5, 0);
-            this.reliefSprites.set(key, relief);
+          // Keep a wooded lane wooded on both sides, even at a resource clearing.
+          const stands = woodland ? 2 : 1;
+          const junction = branches >= 3;
+          for (let i = 0; i < stands; i++) {
+            const reliefKey = i ? key + '/bank' : key;
+            activeRelief.add(reliefKey);
+            const artName = woodland ? `roadside_${(variant + i * 3) % 6}` : `${terrain}_${variant}`;
+            const art = this.features.textures[artName + '.png']!;
+            let relief = this.reliefSprites.get(reliefKey);
+            if (!relief) {
+              relief = this.world.addChild(new Sprite(art));
+              relief.anchor.set(0.5);
+              this.reliefSprites.set(reliefKey, relief);
+            }
+            // Let the larger clump lean into the lane while the opposite bank
+            // recedes. Scale the offset too, keeping each crown inside its diamond.
+            let scale = shoulder ? 0.83 : 1, side = -0.37;
+            if (woodland) {
+              scale = i && resource ? 0.48 : junction ? 0.59 : i ? 0.67 : 0.8;
+              side = junction ? (i ? 1 : -1) : i ? 0.78 : -0.44;
+            }
+            relief.texture = art;
+            relief.setSize(TILE_W * scale, TILE_H * scale);
+            relief.position.set(sx + side * (shoulder?.x ?? 0),
+              sy + TILE_H / 2 + side * (shoulder?.y ?? 0) - (woodland && i && resource ? 3 : 0));
+            relief.zIndex = row * 10;
+            relief.tint = tileSprite.tint;
           }
-          relief.texture = art;
-          relief.setSize(TILE_W, TILE_H);
-          relief.position.set(sx, sy);
-          relief.zIndex = row * 10;
-          relief.tint = tileSprite.tint;
         }
         const unitsHere = (unitsByCoord.get(coordKey) ?? []).filter(
           (u) => u.ownerCivId === humanCiv.id || vis === 'VISIBLE',
@@ -1407,36 +1439,6 @@ export class IsoMapView {
           }
         }
 
-        if (tile.hasRoad) {
-          const mask = roadMask(gx, gy, knownRoad);
-          let diagonals = 0;
-          for (const [i, dx, dy] of [
-            [1, 1, 1],
-            [3, -1, 1],
-            [5, -1, -1],
-            [7, 1, -1],
-          ] as const) {
-            if ((tile.roadLinks ?? 0) & (1 << i) && knownRoad(gx + dx, gy + dy))
-              diagonals |= 1 << i;
-          }
-          if (mask || diagonals) {
-            activeRoads.add(key);
-            const signature = mask + '/' + diagonals;
-            let road = this.roads.get(key);
-            if (!road || road.label !== signature) {
-              road?.destroy({ children: true });
-              road = this.roadArt.draw(mask, diagonals, !!((gx + gy) % 2));
-              road.label = signature;
-              road.position.set(sx, sy + TILE_H / 2);
-              road.zIndex = row * 10 + 0.25;
-              this.roads.set(key, road);
-              this.world.addChild(road);
-            }
-            road.tint = tile.hasRailroad ? 0x9caeb9 : 0xffffff;
-            road.alpha = vis === 'EXPLORED' ? 0.74 : 1;
-          }
-        }
-
         // Optional tile-yield pips (toggled via Y)
         if (this.showYields) {
           const ownerCity = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
@@ -1475,7 +1477,6 @@ export class IsoMapView {
             .stroke({ color, width: 2, alpha: 0.85 });
         }
 
-        const resource = this.revealedResource(tile);
         const landmarks: Texture[] = [];
         if (tile.hasRuins) landmarks.push(this.landmarkSheet.textures['ancient_ruins.png']!);
         if (tile.hasBarbarianCamp)
@@ -1498,19 +1499,23 @@ export class IsoMapView {
           }
           sprite.texture = texture;
           const crowded = unitsHere.length > 0 || landmarks.length > 1;
-          const size = texture === resourceTexture ? (crowded ? 35 : 50) : crowded ? 46 : 68;
+          const size = texture === resourceTexture ? (crowded ? 35 : shoulder ? 39 : 50) : crowded ? 46 : 68;
           sprite.width = sprite.height = size;
           sprite.anchor.set(0.5, texture.defaultAnchor?.y ?? 0.9);
           let offset = unitsHere.length ? -index * 36 : (index - (landmarks.length - 1) / 2) * 32;
           let foot = TILE_H * (unitsHere.length ? 0.54 : 0.64);
-          if (!crowded && tile.hasRoad && texture === resourceTexture) {
+          if (shoulder && texture === resourceTexture) {
+            offset = shoulder.x;
+            foot = TILE_H / 2 + shoulder.y + size * (sprite.anchor.y - 0.5);
+          } else if (!crowded && tile.hasRoad && texture === resourceTexture) {
             // Leave the junction clear. A diagonal road can use either side vertex.
             const links = tile.roadLinks ?? 0;
             if (!(links & (1 << 7))) offset = 30;
             else if (!(links & (1 << 3))) offset = -30;
             else foot += 12;
           }
-          sprite.position.set(sx + offset - (unitsHere.length ? 16 : 0), sy + foot);
+          const besideUnit = unitsHere.length && !(shoulder && texture === resourceTexture);
+          sprite.position.set(sx + offset - (besideUnit ? 16 : 0), sy + foot);
           sprite.tint = vis === 'EXPLORED' ? 0xb8a68e : 0xffffff;
           sprite.zIndex = (gx + gy) * 10 + 1;
         });
@@ -1764,6 +1769,7 @@ export class IsoMapView {
     }
 
     this.sea.clip.texture.source.update();
+    this.roadWaterMask.texture = this.sea.clip.texture;
     this.placeUnitLabels();
 
     const cleanup = <T extends Container>(map: Map<string, T>, active: Set<string>) => {
@@ -1778,7 +1784,6 @@ export class IsoMapView {
     cleanup(this.reliefSprites, activeRelief);
     cleanup(this.tileSprites, activeTileKeys);
     cleanup(this.groundMarks, markedRows);
-    cleanup(this.roads, activeRoads);
     cleanup(this.landmarkSprites, activePinKeys);
     cleanup(this.cityShadows, activeCityKeys);
     cleanup(this.citySprites, activeCityKeys);

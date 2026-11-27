@@ -6,7 +6,23 @@ import {
   type GridCoord,
 } from '@meridian/sim-core';
 
-// Follow the same cardinal connections and explicit diagonal links as the painted road layer.
+type RoadTile = GameState['map']['tiles'][number];
+export function visibleRoadLinks(tile: RoadTile, knownTile: (x: number, y: number) => RoadTile | undefined) {
+  let links = 0;
+  if (!tile.hasRoad) return links;
+  for (const [i, [dx, dy]] of ROAD_DIRECTIONS.entries()) {
+    const next = knownTile(tile.x + dx, tile.y + dy);
+    if (!next?.hasRoad) continue;
+    const a = tile.roadLinks, b = next.roadLinks;
+    // Before explicit links were saved, adjacent cardinal road tiles connected.
+    if (a === undefined && b === undefined && i % 2) continue;
+    if (a !== undefined && !(a & (1 << i))) continue;
+    if (b !== undefined && !(b & (1 << ((i + 4) % 8)))) continue;
+    links |= 1 << i;
+  }
+  return links;
+}
+
 export function tradeRoutes(state: GameState): GridCoord[][] {
   const { width, height, tiles } = state.map;
   const cities = new Map(
@@ -33,13 +49,15 @@ export function tradeRoutes(state: GameState): GridCoord[][] {
         }
         continue; // A cart reaching this station starts its next leg here.
       }
+      const links = visibleRoadLinks(tile, (x, y) =>
+        y >= 0 && y < height ? tiles[getTileIndex(x, y, width)] : undefined,
+      );
       for (const [dir, [dx, dy]] of ROAD_DIRECTIONS.entries()) {
         const y = tile.y + dy;
-        if (y < 0 || y >= height || (dir % 2 && !((tile.roadLinks ?? 0) & (1 << dir)))) continue;
+        if (!(links & (1 << dir))) continue;
         const next = getTileIndex(wrapX(tile.x + dx, width), y, width);
         const road = tiles[next]!;
         if (
-          !road.hasRoad ||
           parent.has(next) ||
           (road.ownerCivId && road.ownerCivId !== city.ownerCivId)
         )

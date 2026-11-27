@@ -1,4 +1,4 @@
-import { Container, Rectangle, Sprite, Texture, type Spritesheet } from 'pixi.js';
+import { Container, Graphics, GraphicsPath, Matrix, type Texture } from 'pixi.js';
 import {
   getTileIndex,
   ROAD_DIRECTIONS,
@@ -39,50 +39,96 @@ export function terrainVariants({ map, seed }: GameState) {
   return variants;
 }
 
-export function roadMask(x: number, y: number, hasRoad: (x: number, y: number) => boolean) {
-  let mask = 0;
-  for (let i = 0; i < 4; i++) {
-    const [dx, dy] = ROAD_DIRECTIONS[2 * i]!;
-    if (hasRoad(x + dx, y + dy)) mask |= 1 << i;
+const exits = ROAD_DIRECTIONS.map(([dx, dy]) => ({
+  x: (dx - dy) * TILE_W / 4, y: (dx + dy) * TILE_H / 4,
+}));
+
+function cubic(start: number, control1: number, control2: number, end: number, t: number) {
+  const u = 1 - t;
+  return u ** 3 * start + 3 * u * u * t * control1 + 3 * u * t * t * control2 + t ** 3 * end;
+}
+// Pick opposite shoulders with clearance from every visible arm of the junction.
+// Coordinates are relative to the tile center, in the same projection as RoadArt.
+export function roadShoulder(links: number, variant: number) {
+  const candidates = [[25, 0], [15, -6], [0, -12], [-15, -6]] as const;
+  let best = { x: 0, y: 0 }, bestGap = -1;
+  for (let n = 0; n < candidates.length; n++) {
+    const [x, y] = candidates[(n + variant) % candidates.length]!;
+    let gap = Infinity;
+    for (const [i, e] of exits.entries()) {
+      if (links & (1 << i)) gap = Math.min(gap, Math.abs(x * e.y - y * e.x) / Math.hypot(e.x, e.y));
+    }
+    if (gap > bestGap) {
+      bestGap = gap;
+      best = { x, y };
+    }
   }
-  return mask;
+  return best;
 }
 
-// Each cardinal junction reaches the shared tile edges. Diagonal links reuse
-// a half-stroke from the same painted atlas.
-export class RoadArt {
-  private readonly diagonal: Texture;
-  constructor(private readonly sheet: Spritesheet) {
-    const stroke = sheet.textures['road_nw_se.png']!;
-    const f = stroke.frame;
-    this.diagonal = new Texture({
-      source: stroke.source,
-      frame: new Rectangle(f.x + f.width / 2, f.y, f.width / 2, f.height),
-    });
+// Ink the verges of the whole network first, then paint all the roadbeds.
+// Shared endpoints have the same position and tangent on both tiles.
+export class RoadArt extends Container {
+  // The cart wheels and the painted ruts use the same curve from tile edge to hub.
+  private readonly armPoints = new Map<number, (t: number) => { x: number; y: number }>();
+  pointOnArm(tile: number, dir: number, t: number) {
+    return this.armPoints.get(tile * 8 + dir)?.(t);
   }
 
-  draw(mask: number, diagonalLinks: number, alternate: boolean) {
-    const layer = new Container();
-    if (mask) {
-      const frame = mask === 15 && alternate ? 16 : mask;
-      const sprite = new Sprite(this.sheet.textures['tile_' + frame + '.png']!);
-      sprite.anchor.set(0.5);
-      sprite.width = TILE_W * 1.06;
-      sprite.height = TILE_H * 1.06;
-      layer.addChild(sprite);
+  private readonly verges = this.addChild(new Graphics());
+  private readonly beds = this.addChild(new Graphics());
+  private readonly ruts = this.addChild(new Graphics());
+  private readonly paperScale = new Matrix().scale(0.42, 0.42);
+
+  constructor(private readonly pigment: Texture) {
+    super();
+    this.zIndex = -400_000;
+    this.eventMode = 'none';
+  }
+
+  clear() {
+    this.armPoints.clear();
+    this.verges.clear();
+    this.beds.clear();
+    this.ruts.clear();
+  }
+
+  draw(tile: number, cx: number, cy: number, links: number, bendX: number, bendY: number, explored: boolean, rail: boolean) {
+    const arms = [...exits.entries()].filter(([dir]) => links & (1 << dir));
+    const hubX = cx + bendX, hubY = cy + bendY;
+    const path = new GraphicsPath();
+    for (const [i, [dir, e]] of arms.entries()) {
+      // For a two-arm bend, ease through the hub along their common tangent.
+      const other = arms.length === 2 ? arms[1 - i]?.[1] : undefined;
+      const tx = other ? (e.x - other.x) * .16 : e.x * .32;
+      const ty = other ? (e.y - other.y) * .16 : e.y * .32;
+      const point = (t: number) => ({
+        x: cx + cubic(e.x, .66 * e.x, bendX + tx, bendX, t),
+        y: cy + cubic(e.y, .66 * e.y, bendY + ty, bendY, t),
+      });
+      this.armPoints.set(tile * 8 + dir, point);
+      path.moveTo(cx + e.x, cy + e.y).bezierCurveTo(
+        cx + .66 * e.x, cy + .66 * e.y, hubX + tx, hubY + ty, hubX, hubY,
+      );
+      // Short, broken pencil ruts follow the approach and stop before the fork.
+      // Evaluate the same cubic as the roadbed so the pen never cuts a corner.
+      for (const side of [-1, 1]) {
+        const normal = side * 1.05 / Math.hypot(e.x, e.y);
+        for (let k = 0; k <= 3; k++) {
+          const t = (side < 0 ? .09 : .28) + k * .11;
+          const center = point(t);
+          const x = center.x - normal * e.y, y = center.y + normal * e.x;
+          if (k === 0) this.ruts.moveTo(x, y);
+          else this.ruts.lineTo(x, y);
+        }
+      }
     }
-    // Explicit corner-to-corner connections meet at the tile vertex on the eight-way grid.
-    for (let dir = 1; dir < 8; dir += 2) {
-      if (!(diagonalLinks & (1 << dir))) continue;
-      const [dx, dy] = ROAD_DIRECTIONS[dir]!;
-      const x = ((dx - dy) * TILE_W) / 4,
-        y = ((dx + dy) * TILE_H) / 4;
-      const sprite = new Sprite(this.diagonal);
-      sprite.pivot.set(0, 69);
-      sprite.scale.set(Math.hypot(x, y) / Math.hypot(138, 69));
-      sprite.rotation = Math.atan2(y, x) - Math.atan2(69, 138);
-      layer.addChild(sprite);
-    }
-    return layer;
+    this.verges.path(path).stroke({ width: 5.4, color: explored ? 0x85745a : 0xa0875c, cap: 'round' });
+    this.beds.path(path).stroke({
+      width: 4.1, texture: this.pigment, textureSpace: 'global', matrix: this.paperScale,
+      color: rail ? 0x9caeb9 : explored ? 0xc7b99e : 0xe3d8bf, cap: 'round',
+    });
+    this.ruts.stroke({ width: .58, color: rail ? 0x62636a : 0x846440, alpha: .47, cap: 'round' });
+    return arms.length;
   }
 }

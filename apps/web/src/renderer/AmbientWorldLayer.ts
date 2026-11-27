@@ -1,13 +1,13 @@
 import { Container, MeshPlane, Sprite, type Spritesheet } from 'pixi.js';
 import {
   getTileVisibility,
-  gridToIso,
+  ROAD_DIRECTIONS,
   isoToGrid,
-  TILE_H,
   TILE_W,
   type GameState,
 } from '@meridian/sim-core';
 import type { MapViewport } from '../ui/Minimap.js';
+import type { RoadArt } from './cartography.js';
 import { tradeRoutes } from './tradeRoutes.js';
 import { TerrainWildlife } from './TerrainWildlife.js';
 import { WhaleBreach } from './WhaleBreach.js';
@@ -120,7 +120,7 @@ export class AmbientWorldLayer extends Container {
     s.scale.set(scale);
     return this.addChild(s);
   }
-  tick(dt: number, overBudget: boolean, v: MapViewport, state: GameState) {
+  tick(dt: number, overBudget: boolean, v: MapViewport, state: GameState, roads: RoadArt) {
     this.age += dt;
     if (overBudget) this.throttleUntil = this.age + 1;
     const slow = this.age < this.throttleUntil;
@@ -268,11 +268,12 @@ export class AmbientWorldLayer extends Container {
       if (!visible(a.x, a.y) || !visible(b.x, b.y)) continue;
       const dx = b.x - a.x;
       if (Math.abs(dx) > 1) continue;
-      const gx = a.x + dx * f,
-        gy = a.y + (b.y - a.y) * f;
-      const { sx, sy } = gridToIso(gx, gy);
-      const p = { x: sx, y: sy + TILE_H / 2 };
-      if (!inView(p, v)) continue;
+      const dy = b.y - a.y;
+      const dirIndex = ROAD_DIRECTIONS.findIndex(([x, y]) => x === dx && y === dy);
+      const tile = f < .5 ? a : b;
+      const p = roads.pointOnArm(tile.y * state.map.width + tile.x,
+        f < .5 ? dirIndex : (dirIndex + 4) % 8, Math.abs(2 * f - 1));
+      if (!p || !inView(p, v)) continue;
       const cart = this.carts[used] ?? (this.carts[used] = this.sprite('trade_cart_ne', 0.23));
       const dir = loop < last ? 1 : -1;
       const right = (dx - (b.y - a.y)) * dir >= 0;
