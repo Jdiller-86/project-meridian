@@ -33,6 +33,7 @@ function fixture() {
     egypt = s.cities.city_egypt_1!;
   rome.pos = { x: 0, y: 10 };
   egypt.pos = { x: 12, y: 10 };
+  rebuildBorders(s);
   const tile = (x: number, y: number) => s.map.tiles[getTileIndex(x, y, s.map.width)]!;
   return { s, rome, egypt, tile };
 }

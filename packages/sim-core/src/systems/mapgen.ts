@@ -10,7 +10,7 @@ import {
 } from '@meridian/content';
 import { rebuildBorders } from './borders.js';
 import { updateContacts } from './diplomacy.js';
-import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
+import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type {
   City,
@@ -33,6 +33,26 @@ function createEmptyBitset(tileCount: number): number[] {
 
 function isPassableLand(terrain: TerrainType): boolean {
   return terrain !== 'ocean' && terrain !== 'coast' && terrain !== 'mountain';
+}
+
+// Interpolate a coarse grid of seeded samples. The last column blends into the first.
+function regionalField(width: number, height: number, spacing: number, rng: { rngState: number }) {
+  const cols = Math.max(2, Math.round(width / spacing));
+  const rows = Math.max(1, Math.round(height / spacing));
+  const samples = Array.from({ length: cols * (rows + 1) }, () => nextRandom(rng));
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  const blend = (a: number, b: number, t: number) => a + (b - a) * t;
+  const offset = nextRandom(rng) * cols;
+  return (x: number, y: number) => {
+    const gx = (x * cols / width + offset) % cols;
+    const gy = y * rows / height;
+    const col = Math.floor(gx), row = Math.floor(gy);
+    const right = (col + 1) % cols;
+    const tx = smooth(gx - col);
+    const top = blend(samples[row * cols + col]!, samples[row * cols + right]!, tx);
+    const bottom = blend(samples[(row + 1) * cols + col]!, samples[(row + 1) * cols + right]!, tx);
+    return blend(top, bottom, smooth(gy - row));
+  };
 }
 
 export function createInitialGameState(
@@ -93,8 +113,10 @@ export function createInitialGameState(
     );
   }
 
-  const elevations = new Float64Array(tileCount);
-  const moisture = new Float64Array(tileCount);
+  const moisture = regionalField(width, height, 7, rng);
+  const relief = regionalField(width, height, 5, rng);
+  const detail = regionalField(width, height, 3, rng);
+  const tiles: Tile[] = new Array(tileCount);
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -107,31 +129,25 @@ export function createInitialGameState(
         const blob = Math.exp(-distSq * 1.1);
         if (blob > maxBlob) maxBlob = blob;
       }
-      const noise = (nextRandom(rng) - 0.5) * 0.24;
+      const local = detail(x, y) - 0.5;
       const polarFade = y <= 1 || y >= height - 2 ? -0.35 : 0;
-      elevations[y * width + x] = maxBlob + noise + polarFade;
-      moisture[y * width + x] = nextRandom(rng);
-    }
-  }
-
-  const tiles: Tile[] = new Array(tileCount);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const idx = y * width + x;
-      const elev = elevations[idx] ?? 0;
-      const moist = moisture[idx] ?? 0.5;
+      const coastHeight = maxBlob + local * 0.27 + polarFade;
+      const upland = 0.68 * relief(x, y) + 0.32 * maxBlob + 0.08 * local;
+      const latitude = Math.abs(2 * (y + 0.5) / height - 1) + 0.16 * local;
+      const wet = moisture(x, y) + 0.18 * local;
 
       let terrain: TerrainType;
-      if (elev < 0.34) terrain = 'ocean';
-      else if (elev < 0.44) terrain = 'coast';
-      else if (y === 0 || y === height - 1) terrain = 'tundra';
-      else if (elev > 0.88) terrain = 'mountain';
-      else if (elev > 0.74) terrain = 'hills';
-      else if (moist > 0.68) terrain = 'forest';
-      else if (moist < 0.18) terrain = 'desert';
-      else if (moist > 0.42) terrain = 'grassland';
-      else terrain = 'plains';
+      if (coastHeight < 0.34) terrain = 'ocean';
+      else if (coastHeight < 0.44) terrain = 'coast';
+      else if (upland > 0.75) terrain = 'mountain';
+      else if (upland > 0.62) terrain = 'hills';
+      else if (latitude > 0.68) terrain = 'tundra';
+      else if (wet > 0.64) terrain = 'forest';
+      else if (wet < 0.32 && latitude < 0.56) terrain = 'desert';
+      else if (wet < 0.47) terrain = 'plains';
+      else terrain = 'grassland';
 
+      const idx = getTileIndex(x, y, width);
       tiles[idx] = {
         x,
         y,
@@ -149,43 +165,32 @@ export function createInitialGameState(
     }
   }
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const tile = tiles[y * width + x]!;
-      if (tile.terrain !== 'ocean') continue;
-      const touchesLand = getNeighbors8({ x, y }, width, height).some((n) => {
-        const nt = tiles[getTileIndex(n.x, n.y, width)]!;
-        return nt.terrain !== 'ocean' && nt.terrain !== 'coast';
-      });
-      if (touchesLand) tile.terrain = 'coast';
-    }
-  }
-
-  const findLandNear = (targetX: number, targetY: number, preferFertile = true): GridCoord => {
-    const cx0 = wrapX(Math.round(targetX), width);
-    const cy0 = Math.max(2, Math.min(height - 3, Math.round(targetY)));
-    for (let r = 0; r < Math.max(width, height); r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        const cy = cy0 + dy;
-        if (cy < 2 || cy >= height - 2) continue;
-        for (let dx = -r; dx <= r; dx++) {
-          const cx = wrapX(cx0 + dx, width);
-          const t = tiles[getTileIndex(cx, cy, width)]!;
-          if (preferFertile && (t.terrain === 'grassland' || t.terrain === 'plains')) {
-            return { x: cx, y: cy };
-          }
-          if (!preferFertile && isPassableLand(t.terrain)) {
-            return { x: cx, y: cy };
-          }
-        }
+  // Pick a nearby playable site before adding starting resources. A fertile pocket
+  // enclosed by a mountain range is a poor capital even if the city tile is good.
+  const anchors = civCount > 2 ? starts : continents.slice(0, 2).map(c => ({
+    x: Math.round(c.cx), y: Math.round(c.cy),
+  }));
+  const capitals: GridCoord[] = [];
+  const minSpacing = Math.min(8, Math.floor(width / Math.ceil(civCount / 2)) - 1, Math.floor(height / 3));
+  const hasRoom = (site: Tile) => {
+    const visited = new Set<Tile>([site]);
+    for (const tile of visited) {
+      for (const n of getNeighbors8(tile, width, height)) {
+        const neighbor = tiles[getTileIndex(n.x, n.y, width)]!;
+        if (isPassableLand(neighbor.terrain)) visited.add(neighbor);
       }
+      if (visited.size >= 24) return true;
     }
-    tiles[getTileIndex(cx0, cy0, width)]!.terrain = 'grassland';
-    return { x: cx0, y: cy0 };
+    return false;
   };
-
-  const capitals =
-    civCount > 2 ? starts : continents.slice(0, 2).map((c) => findLandNear(c.cx, c.cy));
+  for (const anchor of anchors) {
+    const sites = tiles.filter(t => t.y >= 2 && t.y < height - 2 && isPassableLand(t.terrain) &&
+      capitals.every(c => chebyshevDistance(c, t, width) >= minSpacing));
+    sites.sort((a, b) => chebyshevDistance(anchor, a, width) - chebyshevDistance(anchor, b, width));
+    const site = sites.find(t => (t.terrain === 'grassland' || t.terrain === 'plains') && hasRoom(t))
+      ?? sites.find(hasRoom) ?? sites[0] ?? anchor;
+    capitals.push({ x: site.x, y: site.y });
+  }
   const romePos = capitals[0]!;
   const cities: Record<string, City> = {};
   const units: Record<string, Unit> = {};
@@ -234,30 +239,13 @@ export function createInitialGameState(
     civ.culturalMilestones = civ.greatPeople;
     const neighbors = getNeighbors8(pos, width, height);
     const tileAt = (p: GridCoord) => tiles[getTileIndex(p.x, p.y, width)]!;
-    tileAt(pos).terrain = 'plains';
-    for (const tile of tiles) {
-      if (
-        chebyshevDistance(pos, tile, width) === 2 &&
-        (tile.terrain === 'hills' || tile.terrain === 'mountain') &&
-        moisture[getTileIndex(tile.x, tile.y, width)]! < 0.35
-      ) {
-        tile.terrain = tile.terrain === 'hills' ? 'grassland' : 'plains';
-      }
+    const ring = neighbors.map(tileAt);
+    const fertile = (tile: Tile) => tile.terrain === 'grassland' || tile.terrain === 'plains';
+    if (!fertile(tileAt(pos))) tileAt(pos).terrain = 'plains';
+    // Keep the starting units mobile and guarantee food without repainting the entire city radius.
+    for (const tile of ring.slice(0, 2)) {
+      if (!isPassableLand(tile.terrain)) tile.terrain = tile.terrain === 'mountain' ? 'hills' : 'plains';
     }
-    neighbors.forEach((n, j) => {
-      tileAt(n).terrain = (
-        [
-          'grassland',
-          'forest',
-          'plains',
-          'hills',
-          'grassland',
-          'forest',
-          'plains',
-          'grassland',
-        ] as const
-      )[j]!;
-    });
     const cityId = 'city_' + def.id + '_1';
     const wonders = def.effects.startingWonders;
     cities[cityId] = {
@@ -282,20 +270,39 @@ export function createInitialGameState(
       spawn('unit_' + def.id + '_warrior_' + j, civ.id, 'warrior', neighbors[0]!);
     spawn('unit_' + def.id + '_settler_1', civ.id, 'settler', neighbors[1]!);
     const luxury = RESOURCE_LIST.filter((r) => r.category === 'luxury')[i]!;
-    const luxuryTile = tileAt(neighbors[2]!);
-    luxuryTile.terrain = luxury.validTerrains[0]!;
+    const luxuryTile = ring.find(t => isPassableLand(t.terrain) && luxury.validTerrains.includes(t.terrain)) ?? ring[2]!;
+    if (!isPassableLand(luxuryTile.terrain) || !luxury.validTerrains.includes(luxuryTile.terrain)) luxuryTile.terrain = luxury.validTerrains[0]!;
     luxuryTile.resource = luxury.id;
-    for (const [offset, id] of [
-      [2, 'horses'],
-      [-2, 'iron'],
-    ] as const) {
-      const tile = tileAt({ x: pos.x + offset, y: pos.y });
-      tile.terrain = id === 'iron' ? 'hills' : 'plains';
+    let foodPlots = ring.filter(fertile).length;
+    for (const tile of ring) {
+      if (foodPlots >= 2) break;
+      if (fertile(tile) || tile.resource) continue;
+      tile.terrain = 'grassland';
+      foodPlots++;
+    }
+    const exits = ring.filter(t => isPassableLand(t.terrain));
+    const outerRing = tiles.filter(t => chebyshevDistance(pos, t, width) === 2 &&
+      exits.some(exit => chebyshevDistance(exit, t, width) === 1));
+    for (const id of ['horses', 'iron'] as const) {
+      const valid = RESOURCES_BY_ID[id]!.validTerrains;
+      const tile = outerRing.find(t => !t.resource && isPassableLand(t.terrain) && valid.includes(t.terrain))
+        ?? outerRing.find(t => !t.resource && isPassableLand(t.terrain))
+        ?? outerRing.find(t => !t.resource)!;
+      if (!valid.includes(tile.terrain) || !isPassableLand(tile.terrain)) tile.terrain = valid[0]!;
       tile.resource = id;
     }
     for (const n of [pos, ...neighbors]) tileAt(n).ownerCivId = civ.id;
     return civ;
   });
+  // Starting resources and spawn tiles can extend a shoreline.
+  for (const tile of tiles) {
+    if (tile.terrain !== 'ocean') continue;
+    const touchesLand = getNeighbors8(tile, width, height).some(n => {
+      const terrain = tiles[getTileIndex(n.x, n.y, width)]!.terrain;
+      return terrain !== 'ocean' && terrain !== 'coast';
+    });
+    if (touchesLand) tile.terrain = 'coast';
+  }
   const barbarians = civilization('barbarians');
   barbarians.gold = 0;
   barbarians.activeTechId = null;

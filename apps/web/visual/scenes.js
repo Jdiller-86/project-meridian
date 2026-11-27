@@ -5,6 +5,7 @@ import {
   pairKey,
   rebuildBorders,
   setBit,
+  updateContacts,
 } from '@meridian/sim-core';
 import { CIVS_BY_ID } from '@meridian/content';
 import { saveGameState } from '../src/storage/saveStore.ts';
@@ -204,6 +205,11 @@ export async function prepareScene(scene) {
     human.visibleBitset.fill(0);
     human.exploredBitset.fill(0);
     for (const [i, tile] of state.map.tiles.entries()) {
+      // Sample the survey grid over plain ground, clear of resource art and old borders.
+      tile.terrain = 'plains';
+      tile.resource = null;
+      tile.ownerCivId = tile.ownerCityId = null;
+      tile.hasRuins = tile.hasBarbarianCamp = tile.hasRoad = tile.hasRailroad = false;
       if (tile.x >= 3) setBit(human.visibleBitset, i);
       if (tile.x >= 2) setBit(human.exploredBitset, i);
     }
@@ -266,12 +272,14 @@ export async function prepareScene(scene) {
     for (const tile of state.map.tiles) {
       if (tile.y === 14 && tile.x >= 20 && tile.x <= 23) {
         tile.terrain = 'grassland';
+        tile.hasRuins = tile.hasBarbarianCamp = false;
         delete tile.hasRoad;
         delete tile.hasRailroad;
       }
     }
     human.visibleBitset.fill(-1);
     human.exploredBitset.fill(-1);
+    updateContacts(state);
   }
   if (scene === 'frontier' || scene === 'coastal-frontier') {
     const coastal = scene === 'coastal-frontier';

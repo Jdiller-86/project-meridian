@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
-import { getTileIndex } from '../src/grid/iso.js';
+import { chebyshevDistance, getNeighbors8, getTileIndex } from '../src/grid/iso.js';
 import { createInitialGameState } from '../src/systems/mapgen.js';
 
 describe('Ancient Era mapgen & applyCommand', () => {
@@ -12,6 +12,51 @@ describe('Ancient Era mapgen & applyCommand', () => {
     expect(stateA.map.height).toBe(22);
     expect(stateA.map.tiles).toHaveLength(32 * 22);
     expect(stateA).toEqual(stateB);
+  });
+
+  it('groups lowland biomes across the map and its wrapping seam', () => {
+    const lowlands = new Set(['desert', 'plains', 'grassland', 'forest', 'tundra']);
+    let pairs = 0, matches = 0, seamPairs = 0, seamMatches = 0;
+    const totals = new Map<string, number>();
+    for (const width of [28, 36, 44]) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const { tiles } = createInitialGameState(seed, width, width, 2 + seed % 5).map;
+        for (const tile of tiles) {
+          if (!lowlands.has(tile.terrain)) continue;
+          totals.set(tile.terrain, (totals.get(tile.terrain) ?? 0) + 1);
+          for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+            const other = tiles[getTileIndex((tile.x + dx) % width, tile.y + dy, width)];
+            if (!other || !lowlands.has(other.terrain)) continue;
+            const match = Number(tile.terrain === other.terrain);
+            pairs++;
+            matches += match;
+            if (tile.x + dx === width) { seamPairs++; seamMatches += match; }
+          }
+        }
+      }
+    }
+    expect(matches / pairs).toBeGreaterThan(0.65);
+    expect(seamMatches / seamPairs).toBeGreaterThan(0.60);
+    for (const terrain of lowlands) expect(totals.get(terrain) ?? 0).toBeGreaterThan(100);
+  });
+
+  it('puts capitals on traversable land with reachable strategic resources', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map, cities } = createInitialGameState(seed, 28, 28, 6);
+      for (const city of Object.values(cities)) {
+        const reachable = new Set([map.tiles[getTileIndex(city.pos.x, city.pos.y, map.width)]!]);
+        for (const tile of reachable) {
+          for (const n of getNeighbors8(tile, map.width, map.height)) {
+            const next = map.tiles[getTileIndex(n.x, n.y, map.width)]!;
+            if (!['mountain', 'coast', 'ocean'].includes(next.terrain)) reachable.add(next);
+          }
+        }
+        expect(reachable.size).toBeGreaterThanOrEqual(24);
+        for (const resource of ['horses', 'iron']) {
+          expect([...reachable].some(t => t.resource === resource && chebyshevDistance(t, city.pos, map.width) <= 2)).toBe(true);
+        }
+      }
+    }
   });
 
   it('places Rome capital and Warrior on valid passable land tiles', () => {
