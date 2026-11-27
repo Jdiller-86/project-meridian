@@ -20,7 +20,7 @@
           <button id="start-continue" class="start-order" hidden>Continue campaign <small></small></button>
           <button id="start-new" class="start-order">New campaign</button>
           <button id="start-settings" class="start-order" aria-haspopup="dialog">Settings</button>
-          <button id="start-manual" class="start-link" hidden>Load manual save <small></small></button>
+          <button id="start-manual" class="start-link" aria-haspopup="dialog"><img src="/assets/ui/controls/frames/ctrl_load.png" alt="" />Load game</button>
           <button id="start-codex" class="start-link"><img src="/assets/ui/codex/frames/codex_button.png" alt="" />Meridian Codex</button>
         </nav>
         <p id="start-status" role="status">Opening the atlas…</p>
@@ -169,6 +169,15 @@
         <footer><button class="hud-btn hud-btn-primary" value="guided" autofocus>Play tutorial</button><button class="hud-btn" value="skip">Skip tutorial</button></footer>
       </form>
     </dialog>
+    <dialog id="save-library" class="folio" aria-labelledby="save-heading">
+      <div class="folio-body">
+        <header class="modal-header"><h2 id="save-heading">Load game</h2><button type="button" class="hud-btn icon-control" data-close aria-label="Close saved games"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
+        <form id="new-save" hidden><label>Save name<input id="save-name" maxlength="80" required autocomplete="off" /></label><button class="hud-btn hud-btn-primary">Create save</button></form>
+        <ul id="save-list" aria-label="Saved games"></ul>
+        <p id="save-message" role="status"></p>
+        <footer><button type="button" id="save-import" class="hud-btn">Import file</button><input id="save-file" type="file" accept=".json,application/json" hidden /></footer>
+      </div>
+    </dialog>
     <dialog id="settings" class="folio" aria-labelledby="settings-title">
       <form method="dialog" class="folio-body">
         <header class="folio-header"><h2 id="settings-title">Settings</h2><button class="hud-btn icon-control" aria-label="Close settings"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
@@ -205,7 +214,7 @@
             <h4 class="civ-trait"></h4><p class="civ-description"></p><dl></dl>
           </section></div>
         </div>
-        <footer><span>Starting replaces the current autosave.</span><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
+        <footer><span>Each campaign has its own autosave.</span><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
       </form>
     </dialog>
     <dialog id="endgame" class="folio" aria-labelledby="endgame-title">

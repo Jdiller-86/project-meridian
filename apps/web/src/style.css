@@ -1439,3 +1439,18 @@ input[aria-invalid=true] { outline: 2px solid #913d2c; outline-offset: 1px; }
 @media (forced-colors: active) {
   #hud :focus-visible, dialog :focus-visible { outline-color: Highlight; }
 }
+
+#save-library { width: min(620px, 96vw); }
+#save-library .folio-body { max-height: 88dvh; overflow-y: auto; }
+#save-library .modal-header { display: flex; justify-content: space-between; align-items: center; }
+#new-save:not([hidden]), .save-row, .save-actions { display: flex; gap: 8px; align-items: center; }
+#new-save { margin-block: 12px; align-items: end; }
+#new-save label { flex: 1; min-width: 0; font-weight: 600; }
+#save-name { display: block; width: 100%; box-sizing: border-box; padding: 6px; font: inherit; color: inherit; background: #fff5de; border: 1px solid #a3885b; }
+#save-list { padding: 0; margin: 12px 0; list-style: none; }
+.save-row { border-top: 1px solid #b6a078; padding-block: 10px; justify-content: space-between; flex-wrap: wrap; }
+.save-row strong, .save-row small { display: block; overflow-wrap: anywhere; }
+.save-row small { margin-top: 2px; }
+.save-actions { flex-wrap: wrap; }
+#save-message:empty { display: none; }
+#save-library footer { border-top: 1px solid #b6a078; padding-top: 10px; }

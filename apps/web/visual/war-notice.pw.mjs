@@ -47,8 +47,10 @@ test('an existing wartime save opens with a war report, including on manual relo
   await expect(notice).not.toContainText('Barbarians');
   await notice.getByRole('button', { name: 'Acknowledge' }).click();
   await page.locator('#btn-save').click();
+  await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();
   await expect(page.locator('#hud-toast')).toHaveText('Game saved');
   await page.locator('#btn-load').click();
+  await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
   await expect(notice).toContainText('You are at war with Rome');
   await page.keyboard.press('Escape');
   await expect(notice).toBeHidden();

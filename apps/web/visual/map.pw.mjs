@@ -222,9 +222,11 @@ test('a unit on the opposite side of the seam can be selected and ordered onto t
   await expect(page.locator('#unit-name')).toHaveText('Warrior');
   await page.mouse.click(656, 482);
   await page.locator('#btn-save').click();
+  await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();
   await expect(page.locator('#hud-toast')).toHaveText('Game saved');
   expect(await page.evaluate(async () => {
-    const s = await (await import('/src/storage/saveStore.ts')).loadGameState('manual');
+    const {listSaves, loadGameState} = await import('/src/storage/saveStore.ts');
+    const s = await loadGameState((await listSaves()).find(slot => slot.id !== slot.campaignId).id);
     return Object.values(s.units)[0].pos;
   })).toEqual({x: 0, y: 15});
 });

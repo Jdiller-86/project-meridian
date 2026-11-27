@@ -40,12 +40,13 @@ test('title and era recordings play, advance, and respect the saved sound prefer
     [4, 'information-age', 'global-network'],
   ]) {
     await page.evaluate(async era => {
-      const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
-      const state = await loadGameState('autosave');
+      const { listSaves, loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+      const state = await loadGameState((await listSaves()).find(slot => slot.id === slot.campaignId).id);
       state.civs.find(c => c.isHuman).era = era;
       await saveGameState('manual', state);
     }, era);
     await page.locator('#btn-load').click();
+    await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
     await page.locator('#decision-map').click();
     await expect.poll(() => music.evaluate((audio, tracks) => tracks.some(t => audio.currentSrc.endsWith(t + '.mp3')) && !audio.paused, [first, second])).toBe(true);
     const initial = await music.evaluate(a => a.currentSrc.split('/').pop().replace('.mp3', ''));

@@ -34,9 +34,11 @@ for (const width of [390, 1440]) {
     const save = page.locator('#btn-save');
     if (!await save.isVisible()) await page.locator('#btn-actions').click();
     await save.click();
+    await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();
     await expect(page.locator('#hud-toast')).toHaveText('Game saved');
     await page.reload();
     await page.locator('#start-manual').click();
+    await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
     await page.locator('#btn-history').click();
     await expect(page.locator('#event-history')).toContainText(name + ' built');
   });

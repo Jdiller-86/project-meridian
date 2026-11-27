@@ -99,6 +99,9 @@ try {
   await visible('document.querySelector("#event-history").open && document.querySelector(".chronicle-pages").textContent.includes("Rome founded")');
   await js('document.querySelector("#event-history button").click()');
   await click('btn-save');
+  await visible('document.querySelector("#save-library[open] .folio-body:not([inert])")');
+  await js('document.querySelector("#save-name").value = "Smoke checkpoint"');
+  await js('document.querySelector("#new-save").requestSubmit()');
   await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
   await click('btn-end-turn');
   await js('if(document.querySelector("#turn-decisions").open) document.querySelector("#decision-end").click()');
@@ -107,7 +110,9 @@ try {
     return js('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');
   }, 'turn two after acknowledging campaign events');
   await click('btn-load');
-  await visible('document.querySelector("#hud-toast").textContent === "Loaded manual save" && document.querySelector("#hud-turn").textContent === "1"');
+  await visible('document.querySelector("#save-list [data-kind=manual] .save-actions button")');
+  await js('document.querySelector("#save-list [data-kind=manual] .save-actions button").click()');
+  await visible('document.querySelector("#hud-toast").textContent === "Loaded Smoke checkpoint" && document.querySelector("#hud-turn").textContent === "1"');
   assert.deepEqual(errors, []);
   await call('Page.navigate', { url: 'about:blank' });
   await until(() => launcher.exitCode === 0, 'launcher to exit after the last tab closed', 20000);

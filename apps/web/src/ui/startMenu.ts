@@ -1,52 +1,69 @@
-import { CIVS_BY_ID } from '@meridian/content';
-import { createInitialGameState, type GameState } from '@meridian/sim-core';
-import { loadCampaign, saveGameState, type CampaignSave } from '../storage/saveStore.js';
+import { createInitialGameState } from '@meridian/sim-core';
+import { listSaves, loadCampaign, newSlot, saveGameState, type CampaignSave, type SaveInfo } from '../storage/saveStore.js';
+import { openSaveLibrary } from './saveLibrary.js';
 import { openingHistory } from './eventHistory.js';
 import type { CodexModal } from './CodexModal.js';
 import type { NewGameModal } from './NewGameModal.js';
-
-type AutosaveStatus = 'ready' | 'unreadable' | 'write-failed';
 
 export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
   const choices = document.getElementById('campaign-choices')!;
   const status = document.getElementById('start-status')!;
   const resume = document.querySelector<HTMLButtonElement>('#start-continue')!;
-  const manual = document.querySelector<HTMLButtonElement>('#start-manual')!;
-  const fresh = document.querySelector<HTMLButtonElement>('#start-new')!;
-  const [autoSlot, manualSlot] = await Promise.allSettled([
-    loadCampaign('autosave'), loadCampaign('manual'),
-  ]);
-  const auto = autoSlot.status === 'fulfilled' ? autoSlot.value : null;
-  const saved = manualSlot.status === 'fulfilled' ? manualSlot.value : null;
-  const describe = (button: HTMLButtonElement, state: GameState) => {
-    const human = state.civs.find(c => c.isHuman)!;
-    const name = CIVS_BY_ID[human.templateId]?.name ?? human.templateId;
-    button.querySelector('small')!.textContent = name + ' · Turn ' + state.turn;
-    button.hidden = false;
-  };
-  if (auto) describe(resume, auto.state);
-  if (saved) describe(manual, saved.state);
-  status.textContent = autoSlot.status === 'rejected' || manualSlot.status === 'rejected'
-    ? 'A save could not be read. You can still start a new campaign.' : '';
+  let latest: SaveInfo | undefined;
+  async function refresh() {
+    try {
+      latest = (await listSaves()).find(s => s.id === s.campaignId && s.turn > 0);
+      resume.hidden = !latest;
+      if (latest) resume.querySelector('small')!.textContent = latest.civilization + ' · Turn ' + latest.turn;
+      status.textContent = '';
+    } catch { status.textContent = 'Saved games are unavailable. You can still start a new campaign.'; }
+  }
+  await refresh();
   choices.inert = false;
-  return new Promise<CampaignSave & { autosaveStatus: AutosaveStatus }>((resolve) => {
-    const enter = (campaign: CampaignSave, autosaveStatus: AutosaveStatus) => {
+  return new Promise<CampaignSave & {campaignId: string; autosaveReady: boolean}>(resolve => {
+    const enter = (game: CampaignSave, campaignId: string, autosaveReady = true) => {
       choices.inert = true;
       status.textContent = 'Opening campaign…';
-      resolve({ ...campaign, autosaveStatus });
+      resolve({...game, campaignId, autosaveReady});
     };
-    if (auto) resume.onclick = () => enter(auto, 'ready');
-    if (saved) manual.onclick = () => enter(saved, autoSlot.status === 'rejected' ? 'unreadable' : 'ready');
+    resume.onclick = async () => {
+      if (!latest) return;
+      choices.inert = true;
+      try {
+        const game = await loadCampaign(latest.id);
+        if (!game) throw new Error('Missing save');
+        enter(game, latest.campaignId);
+      } catch {
+        await refresh();
+        choices.inert = false;
+        status.textContent = 'Could not open this campaign. Choose Load game to select another save.';
+      }
+    };
+    document.getElementById('start-manual')!.onclick = async () => {
+      const {choice} = await openSaveLibrary('load');
+      choices.inert = true;
+      if (choice) {
+        const {info, game} = choice;
+        // Continue reopens the chosen position, even when switching campaigns from the title.
+        const ready = await saveGameState(info.campaignId, game.state, game.history, game.tutorial)
+          .then(() => true, () => false);
+        enter(game, info.campaignId, ready);
+        return;
+      }
+      await refresh();
+      choices.inert = false;
+    };
     document.getElementById('start-codex')!.onclick = () => codex.open();
-    fresh.onclick = () => setup.open(async s => {
+    document.getElementById('start-new')!.onclick = () => setup.open(async s => {
       choices.inert = true;
       status.textContent = 'Charting the world…';
-      const game = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
-        { worldType: s.worldType, startingForces: s.startingForces });
-      const history = openingHistory(game);
+      const state = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
+        {worldType:s.worldType, startingForces:s.startingForces});
+      const history = openingHistory(state);
       const tutorial = s.guided ? 'map' : undefined;
-      const written = await saveGameState('autosave', game, history, tutorial).then(() => true, () => false);
-      enter({ state: game, history, tutorial }, written ? 'ready' : 'write-failed');
+      const id = newSlot('campaign');
+      const ready = await saveGameState(id, state, history, tutorial).then(() => true, () => false);
+      enter({state, history, tutorial}, id, ready);
     });
   });
 }

@@ -17,6 +17,7 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await expect(journal).toContainText('Future discoveries');
   await journal.getByRole('button', { name: 'Close event history' }).click();
   await toolbar(page, 'btn-save');
+  await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();
   await expect(page.locator('#hud-toast')).toHaveText('Game saved');
   await page.locator('#btn-end-turn').click();
   await page.locator('#decision-end').click();
@@ -35,6 +36,7 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await journal.locator('header > img').evaluate(img => img.decode());
   await page.keyboard.press('Escape');
   await toolbar(page, 'btn-load');
+  await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
   await page.locator('#btn-history').click();
   await expect(journal).toContainText('Future discoveries');
   await expect(journal).not.toContainText('Pottery');
