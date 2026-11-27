@@ -1,6 +1,6 @@
 import { visibleRoadLinks } from './tradeRoutes.js';
 import { unitStatus } from '../ui/unitSelection.js';
-import { roadShoulder, RoadArt, terrainVariants } from './cartography.js';
+import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
@@ -51,6 +51,7 @@ import {
 } from '@meridian/sim-core';
 
 const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
+const ruinFrames = ['ancient_ruins.png', 'ruined_arch.png', 'fallen_columns.png'];
 function setUnitFrame(sprite: Sprite, texture: Texture, height: number) {
   sprite.texture = texture;
   sprite.scale.set(height / texture.orig.height);
@@ -1374,6 +1375,7 @@ export class IsoMapView {
         const links = visibleRoadLinks(tile, knownTile);
         const shoulder = links && !city && isRelief(terrain) ? roadShoulder(links, variant) : undefined;
         const woodland = shoulder && terrain === 'forest';
+        const forestClearing = tile.hasRuins && terrain === 'forest' && !shoulder;
         let branches = 0;
         if (links) {
           // Keep a mountain supply spur at the toe, and take the low side of a hill.
@@ -1400,15 +1402,16 @@ export class IsoMapView {
             }
             // Let the larger clump lean into the lane while the opposite bank
             // recedes. Scale the offset too, keeping each crown inside its diamond.
-            let scale = shoulder ? 0.83 : 1, side = -0.37;
+            let scale = shoulder ? 0.83 : forestClearing ? 0.8 : 1, side = -0.37;
             if (woodland) {
               scale = i && resource ? 0.48 : junction ? 0.59 : i ? 0.67 : 0.8;
               side = junction ? (i ? 1 : -1) : i ? 0.78 : -0.44;
             }
             relief.texture = art;
             relief.setSize(TILE_W * scale, TILE_H * scale);
-            relief.position.set(sx + side * (shoulder?.x ?? 0),
-              sy + TILE_H / 2 + side * (shoulder?.y ?? 0) - (woodland && i && resource ? 3 : 0));
+            const lift = forestClearing ? 4 : woodland && i && resource ? 3 : 0;
+            relief.position.set(sx + side * (shoulder?.x ?? 0) + (forestClearing ? 12 : 0),
+              sy + TILE_H / 2 + side * (shoulder?.y ?? 0) - lift);
             relief.zIndex = row * 10;
             relief.tint = tileSprite.tint;
           }
@@ -1548,7 +1551,10 @@ export class IsoMapView {
         }
 
         const landmarks: Texture[] = [];
-        if (tile.hasRuins) landmarks.push(this.landmarkSheet.textures['ancient_ruins.png']!);
+        const ruin = tile.hasRuins
+          ? this.landmarkSheet.textures[ruinFrames[tileArtHash(gx, gy, this.state.seed) % ruinFrames.length]!]
+          : undefined;
+        if (ruin) landmarks.push(ruin);
         if (tile.hasBarbarianCamp)
           landmarks.push(this.landmarkSheet.textures['barbarian_camp.png']!);
         const resourceTexture =
@@ -1569,20 +1575,25 @@ export class IsoMapView {
           }
           sprite.texture = texture;
           const crowded = unitsHere.length > 0 || landmarks.length > 1;
-          const size = texture === resourceTexture ? (crowded ? 35 : shoulder ? 39 : 50) : crowded ? 46 : 68;
+          const isRuin = texture === ruin;
+          const roadside = texture === resourceTexture || (isRuin && !crowded);
+          const size = texture === resourceTexture ? (crowded ? 35 : shoulder ? 39 : 50) : crowded ? 46 : isRuin ? 60 : 68;
           sprite.width = sprite.height = size;
           sprite.anchor.set(0.5, texture.defaultAnchor?.y ?? 0.9);
           let offset = unitsHere.length ? -index * 36 : (index - (landmarks.length - 1) / 2) * 32;
           let foot = TILE_H * (unitsHere.length ? 0.54 : 0.64);
-          if (shoulder && texture === resourceTexture) {
+          if (shoulder && roadside) {
             offset = shoulder.x;
             foot = TILE_H / 2 + shoulder.y + size * (sprite.anchor.y - 0.5);
-          } else if (!crowded && tile.hasRoad && texture === resourceTexture) {
+          } else if (!crowded && tile.hasRoad && roadside) {
             // Leave the junction clear. A diagonal road can use either side vertex.
             const links = tile.roadLinks ?? 0;
             if (!(links & (1 << 7))) offset = 30;
             else if (!(links & (1 << 3))) offset = -30;
             else foot += 12;
+          } else if (isRuin && !crowded && (terrain === 'forest' || terrain === 'hills')) {
+            offset = -17;
+            foot += 5;
           }
           const besideUnit = unitsHere.length && !(shoulder && texture === resourceTexture);
           sprite.position.set(sx + offset - (besideUnit ? 16 : 0), sy + foot);

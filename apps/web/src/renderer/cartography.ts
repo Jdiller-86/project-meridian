@@ -7,6 +7,12 @@ import {
   type GameState,
 } from '@meridian/sim-core';
 
+export function tileArtHash(x: number, y: number, seed: number): number {
+  let hash = Math.imul(x ^ seed, 0x85ebca6b) ^ Math.imul(y, 0xc2b2ae35);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+  return (hash ^ (hash >>> 15)) >>> 0;
+}
+
 // Prefer a different painting from adjacent tiles of the same biome. Assign
 // variants across the whole wrapped map so panning never changes the artwork.
 export function terrainVariants({ map, seed }: GameState) {
@@ -26,9 +32,7 @@ export function terrainVariants({ map, seed }: GameState) {
       }
     }
     // Break up bands of repeating profiles on long valleys and wooded ridges.
-    let hash = Math.imul(tile.x ^ seed, 0x85ebca6b) ^ Math.imul(tile.y, 0xc2b2ae35);
-    hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
-    const first = ((hash ^ (hash >>> 15)) >>> 0) % counts.length;
+    const first = tileArtHash(tile.x, tile.y, seed) % counts.length;
     let best = first;
     for (let step = 1; step < counts.length; step++) {
       const variant = (first + step) % counts.length;
