@@ -210,7 +210,10 @@
     <dialog id="city-modal" aria-labelledby="city-modal-title">
       <div class="modal-card">
         <div class="modal-header">
-          <h2 id="city-modal-title">Rome (Pop 1)</h2>
+          <h2 id="city-modal-title">
+            <span class="city-population-seal" data-tip="Population"><span class="sr-only">Population </span><span id="city-population"></span></span>
+            <span id="city-name"></span>
+          </h2>
           <button id="btn-close-city" class="hud-btn icon-control" aria-label="Close city" data-tip="Close city"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
         </div>
         <div id="city-yields" class="city-yields"></div>

@@ -1,5 +1,4 @@
 import { unitStatus } from '../ui/unitSelection.js';
-import { civInk } from '../ui/civInk.js';
 import { roadMask, RoadArt, terrainVariants } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
@@ -376,8 +375,11 @@ export class IsoMapView {
       atlas('ui/tactical'),
       atlas('terrain_connected/roads'),
       Promise.all(
-        ['city_ribbon', 'progress_track', 'progress_fill', 'population', 'population-inlay'].map(
-          (name) => Assets.load<Texture>('/assets/ui/chrome/' + name + '.png'),
+        ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon'].map(
+          (name) => Assets.load<Texture>({
+            src: '/assets/ui/chrome/' + name + '.png',
+            data: { autoGenerateMipmaps: name.startsWith('city-seal') },
+          }),
         ),
       ),
       atlas('ambient/clouds'),
@@ -1516,7 +1518,7 @@ export class IsoMapView {
             if (city.loyalty < 100 && city.loyaltyLoss) {
               const warning = new Text({
                 resolution: this.textResolution,
-                text: 'Loyalty falling Â· ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
+                text: 'Loyalty falling · ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
                 style: {
                   fontSize: 11,
                   fill: 0xffe2a9,
@@ -1535,8 +1537,8 @@ export class IsoMapView {
               text: String(city.population),
               style: {
                 fontFamily: ['Source Sans 3 Variable', 'Georgia', 'serif'],
-                fontSize: 11.5,
-                fill: civInk(color),
+                fontSize: 13,
+                fill: 0xfff3d5,
                 fontWeight: 'bold',
               },
             });
@@ -1553,13 +1555,13 @@ export class IsoMapView {
               },
             });
             nameTxt.anchor.set(0, 0.5);
-            const badgeWidth = Math.max(19, popTxt.width + 8);
+            const badgeWidth = Math.max(25, popTxt.width / 0.68);
             // Keep glyph proportions intact and extend the paper between its folded ends.
             if (nameTxt.width > 164) {
               const letters = Array.from(city.name);
               let count = Math.floor((letters.length * 164) / nameTxt.width);
               do {
-                nameTxt.text = letters.slice(0, count--).join('') + 'â€¦';
+                nameTxt.text = letters.slice(0, count--).join('') + '…';
               } while (nameTxt.width > 164 && count > 0);
             }
             const paperScale = 0.18;
@@ -1576,26 +1578,19 @@ export class IsoMapView {
             ribbon.scale.set(paperScale);
             banner.addChildAt(ribbon, 0);
             const left = -(badgeWidth + 3 + nameTxt.width) / 2;
-            // Fixed metal edges around a stretchable enamel field keep multi-digit counts legible.
+            // The seal and its owner-colored ribbons share an anchor at the center of the enamel.
             for (const [texture, tint] of [
               [this.chrome[3]!, 0xffffff],
               [this.chrome[4]!, color],
             ] as const) {
-              const shield = new NineSliceSprite({
-                texture,
-                leftWidth: 30,
-                rightWidth: 30,
-                topHeight: 0,
-                bottomHeight: 0,
-                width: badgeWidth * 6.4,
-                height: 128,
-              });
-              shield.scale.set(1 / 6.4);
-              shield.position.set(left, -14.5);
-              shield.tint = tint;
-              banner.addChild(shield);
+              const seal = new Sprite(texture);
+              seal.anchor.set(0.5, 0.45);
+              seal.scale.set(badgeWidth / texture.orig.width);
+              seal.position.set(left + badgeWidth / 2, -5);
+              seal.tint = tint;
+              banner.addChild(seal);
             }
-            popTxt.position.set(left + badgeWidth / 2, -5.8);
+            popTxt.position.set(left + badgeWidth / 2, -5);
             banner.addChild(popTxt);
             nameTxt.position.set(left + badgeWidth + 3, -5);
             banner.addChild(nameTxt);

@@ -1096,6 +1096,28 @@ body,
   content: ''; position: absolute; inset: 0; z-index: -1;
   background: var(--civ-color); mask: url('/assets/ui/chrome/population-inlay.png') center / contain no-repeat;
 }
+#city-modal-title { display: flex; align-items: center; gap: .45em; }
+.city-population-seal {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 2em;
+  aspect-ratio: 224 / 256;
+  padding: 0 .4em .23em;
+  background: url('/assets/ui/chrome/city-seal.png') center / 100% 100% no-repeat;
+  color: #fff3d5;
+  font: 700 1.05rem/1 var(--font-body);
+}
+.city-population-seal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--civ-color);
+  mask: url('/assets/ui/chrome/city-seal-ribbon.png') center / 100% 100% no-repeat;
+  mix-blend-mode: multiply;
+}
 .setup-preview h3 {font:600 1.6rem var(--font-display);} .setup-preview h4 {margin:14px 0 3px;}
 .setup-preview dl {margin-top:14px;display:grid;grid-template-columns:auto 1fr;gap:7px 10px;font-size:.9rem;} .setup-preview dt {font-weight:650;}
 #campaign-setup footer {border-top:1px solid #bca275;padding-top:10px;justify-content:space-between;}

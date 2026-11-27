@@ -119,7 +119,8 @@ export class HudController {
     (key) => this.codex.open(key),
   );
   private readonly cityModal = document.querySelector<HTMLDialogElement>('#city-modal')!;
-  private readonly cityTitleEl = document.getElementById('city-modal-title')!;
+  private readonly cityNameEl = document.getElementById('city-name')!;
+  private readonly cityPopulationEl = document.getElementById('city-population')!;
   private readonly cityYieldsEl = document.getElementById('city-yields')!;
   private readonly cityActiveProdEl = document.getElementById('city-active-prod')!;
   private readonly rushBuyBtn = document.getElementById('btn-rush-buy')!;
@@ -652,7 +653,9 @@ export class HudController {
     }
     const civ = this.state.civs.find((c) => c.id === city.ownerCivId)!;
     const yields = computeCityYields(this.state, city);
-    this.cityTitleEl.textContent = `${city.name} (Pop ${city.population})`;
+    this.cityNameEl.textContent = city.name;
+    this.cityPopulationEl.textContent = String(city.population);
+    this.cityPopulationEl.parentElement!.style.setProperty('--civ-color', CIVS_BY_ID[civ.templateId]?.color ?? '#a54e39');
     const loyalty = document.createElement('span');
     loyalty.className = 'yield-stat';
     loyalty.dataset.tip = 'Loyalty';

@@ -15,6 +15,7 @@ async function start(page, scene) {
 test('city production, loyalty, diplomacy and trade controls', async ({ page }) => {
   await start(page, 'orders');
   await page.getByRole('button', { name: /Loyalty falling/ }).click();
+  await expect(page.getByRole('dialog', { name: /Population 1.*Rome/ })).toBeVisible();
   await expect(page.locator('#city-modal')).toContainText('Loyalty 65/100');
   await expect(page.getByRole('progressbar', { name: 'City production' })).toHaveJSProperty(
     'value',
