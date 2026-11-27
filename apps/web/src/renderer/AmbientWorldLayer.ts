@@ -1,4 +1,4 @@
-import { Container, Sprite, type Spritesheet } from 'pixi.js';
+import { Container, MeshPlane, Sprite, type Spritesheet } from 'pixi.js';
 import {
   getTileVisibility,
   gridToIso,
@@ -29,7 +29,7 @@ export class AmbientWorldLayer extends Container {
   readonly water: Point[] = [];
   readonly chimneys: Point[] = [];
   readonly cloudLayer = new Container();
-  private readonly clouds: Sprite[] = [];
+  private readonly clouds: MeshPlane[] = [];
   private readonly flock: { bird: Sprite; shadow: Sprite }[] = [];
   private species = 'hawk';
   private flockOrigin = { x: 0, y: 0 };
@@ -70,27 +70,40 @@ export class AmbientWorldLayer extends Container {
     ) {
       const offset = (mod(row, 2) * spacing) / 2 + this.age * (3.5 + mod(row, 3) * 0.35);
       for (
-        let col = Math.ceil((v.left - offset - 660) / spacing);
-        col <= Math.floor((v.left + v.width - offset + 660) / spacing);
+        let col = Math.ceil((v.left - offset - 700) / spacing);
+        col <= Math.floor((v.left + v.width - offset + 700) / spacing);
         col++
       ) {
         const variant = mod(col + 2 * row, 3);
-        let sprite = this.clouds[used++];
-        if (!sprite) {
-          sprite = new Sprite();
-          sprite.anchor.set(0.5);
-          sprite.alpha = 0.32;
-          sprite.blendMode = 'multiply';
-          this.clouds.push(this.cloudLayer.addChild(sprite));
+        const texture = this.cloudSheet.textures['cloud_shadow_' + variant + '.png']!;
+        let bank = this.clouds[used++];
+        if (!bank) {
+          bank = new MeshPlane({ texture, verticesX: 8, verticesY: 5 });
+          bank.alpha = 0.32;
+          bank.blendMode = 'multiply';
+          this.clouds.push(this.cloudLayer.addChild(bank));
         }
-        sprite.texture = this.cloudSheet.textures['cloud_shadow_' + variant + '.png']!;
+        if (bank.texture !== texture) bank.texture = texture;
+        // Bend different parts of the painted bank on independent, several-minute cycles.
+        // Phase belongs to the world cell so a bank keeps its shape when it re-enters view.
+        const phase = col * 2.39 + row * 1.73;
+        const phaseX = phase + this.age * 0.012;
+        const phaseY = -phase + this.age * 0.016;
+        const { positions, uvs } = bank.geometry;
+        for (let i = 0; i < positions.length; i += 2) {
+          const x = uvs[i]! - 0.5;
+          const y = uvs[i + 1]! - 0.5;
+          positions[i] = x * texture.width + 14 * Math.sin(y * 4.8 + x * 2.2 + phaseX);
+          positions[i + 1] = y * texture.height + 9 * Math.sin(x * 6.2 - y * 2.6 + phaseY);
+        }
+        bank.geometry.getBuffer('aPosition').update();
         const scale = [2.15, 2.55, 2.35][variant]!;
-        sprite.scale.set(mod(col + row, 2) ? -scale : scale, scale * 0.82);
-        sprite.position.set(
+        bank.scale.set(mod(col + row, 2) ? -scale : scale, scale * 0.82);
+        bank.position.set(
           col * spacing + offset,
           row * rowHeight + driftY + 47 * Math.sin(col * 2.4 + row),
         );
-        sprite.visible = true;
+        bank.visible = true;
       }
     }
     for (let i = used; i < this.clouds.length; i++) this.clouds[i]!.visible = false;
