@@ -1,0 +1,52 @@
+import type { SoundManager } from '../audio/SoundManager.js';
+import type { IsoMapView } from '../renderer/IsoMapView.js';
+
+export function bindSettings(sound: SoundManager) {
+  const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
+  const music = dialog.querySelector<HTMLInputElement>('#music-volume')!;
+  const effects = dialog.querySelector<HTMLInputElement>('#effects-volume')!;
+  const ambient = dialog.querySelector<HTMLInputElement>('#settings-effects')!;
+  const grid = dialog.querySelector<HTMLInputElement>('#settings-grid')!;
+  const gridButton = document.getElementById('btn-grid')!;
+  const effectsButton = document.getElementById('btn-effects')!;
+  let map: IsoMapView | undefined;
+  try {
+    const saved = JSON.parse(localStorage.getItem('meridian-settings') ?? '{}');
+    if (Number.isFinite(saved.music)) music.value = String(saved.music);
+    if (Number.isFinite(saved.effects)) effects.value = String(saved.effects);
+    if (typeof saved.ambient === 'boolean') ambient.checked = saved.ambient;
+    if (typeof saved.grid === 'boolean') grid.checked = saved.grid;
+  } catch { /* Use the defaults when storage is unavailable. */ }
+  function applyAudio() {
+    for (const input of [music, effects]) {
+      const value = input.value + '%';
+      dialog.querySelector<HTMLOutputElement>('output[for="' + input.id + '"]')!.value = value;
+      input.setAttribute('aria-valuetext', value);
+    }
+    sound.setVolumes(music.valueAsNumber, effects.valueAsNumber);
+  }
+  function applyMap() {
+    gridButton.setAttribute('aria-pressed', String(grid.checked));
+    effectsButton.setAttribute('aria-pressed', String(ambient.checked));
+    map?.setGrid(grid.checked);
+    map?.setEffects(ambient.checked);
+  }
+  function save() {
+    try {
+      localStorage.setItem('meridian-settings', JSON.stringify({
+        music: music.valueAsNumber, effects: effects.valueAsNumber, ambient: ambient.checked, grid: grid.checked,
+      }));
+    } catch { /* Preferences still apply for this session. */ }
+  }
+  dialog.oninput = event => {
+    if (event.target === music || event.target === effects) applyAudio();
+    else applyMap();
+    save();
+  };
+  gridButton.onclick = () => { grid.checked = !grid.checked; applyMap(); save(); };
+  effectsButton.onclick = () => { ambient.checked = !ambient.checked; applyMap(); save(); };
+  document.getElementById('start-settings')!.onclick = document.getElementById('btn-settings')!.onclick = () => dialog.showModal();
+  applyAudio();
+  applyMap();
+  return (view: IsoMapView) => { map = view; applyMap(); };
+}

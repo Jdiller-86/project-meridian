@@ -9,6 +9,35 @@ import {
 import { CIVS_BY_ID } from '@meridian/content';
 import { saveGameState } from '../src/storage/saveStore.ts';
 
+// Paint an opaque environmental foreground directly behind the Greek starting stack.
+export async function unitMarkerScene() {
+  const { Graphics } = await import('pixi.js');
+  const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const state = createInitialGameState(2026, 36, 36, 2, 'greece');
+  const human = state.civs.find(c => c.isHuman);
+  const unit = Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior');
+  const host = document.getElementById('app');
+  document.getElementById('start-menu').hidden = true;
+  const view = await IsoMapView.create(host, state);
+  view.app.ticker.stop();
+  view.setSelectedUnit(unit.id);
+  const foreground = new Graphics().rect(-6000, -6000, 12000, 12000).fill(0xff00ff);
+  view.atmosphere.visible = true;
+  view.atmosphere.addChild(foreground);
+  return zoom => {
+    view.camera.zoom = view.camera.targetZoom = zoom;
+    view.panToTile(unit.pos.x, unit.pos.y);
+    view.camera.tick(10, true);
+    view.world.position.set(view.camera.x, view.camera.y);
+    view.world.scale.set(zoom);
+    view.renderVisibleWindow(true);
+    view.app.render();
+    const badge = view.visibleUnits.find(e => e.unit.id === unit.id).badge;
+    const { x, y, width, height } = badge.getBounds();
+    return { x: Math.ceil(x + 4), y: Math.ceil(y + 4), width: Math.floor(width - 8), height: Math.floor(height - 8) };
+  };
+}
+
 // These saves live only in the audit browser's isolated IndexedDB.
 export async function prepareScene(scene) {
   const state = createInitialGameState(2026, 44, 28, 6);

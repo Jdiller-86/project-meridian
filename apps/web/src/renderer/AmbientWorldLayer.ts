@@ -10,6 +10,7 @@ import {
 import type { MapViewport } from '../ui/Minimap.js';
 import { tradeRoutes } from './tradeRoutes.js';
 import { TerrainWildlife } from './TerrainWildlife.js';
+import { WhaleBreach } from './WhaleBreach.js';
 
 type Point = { x: number; y: number };
 type Puff = { sprite: Sprite; age: number };
@@ -28,6 +29,7 @@ export class AmbientWorldLayer extends Container {
   readonly land: Point[] = [];
   readonly coast: Point[] = [];
   readonly water: Point[] = [];
+  readonly deepWater: Point[] = [];
   readonly chimneys: Point[] = [];
   readonly cloudLayer = new Container();
   readonly terrainWildlife: TerrainWildlife;
@@ -41,6 +43,7 @@ export class AmbientWorldLayer extends Container {
   private nextFlock = between(6, 12);
   private nextSplash = between(12, 20);
   private splash?: Puff;
+  private whale?: WhaleBreach;
   private nextSmoke = 0.4;
   private smoke: (Puff & { tile: Point })[] = [];
   private carts: Sprite[] = [];
@@ -195,13 +198,24 @@ export class AmbientWorldLayer extends Container {
 
     this.nextSplash -= dt;
     if (this.nextSplash <= 0) {
-      const p = pickVisible(this.water, v);
-      if (p) {
-        const sprite = this.sprite(Math.random() < 0.5 ? 'whale_breach' : 'dolphin_leap', 0.4);
+      const deep = pickVisible(this.deepWater, v);
+      const p = deep && Math.random() < .5 ? deep : pickVisible(this.water, v);
+      if (p && p === deep) {
+        this.whale = this.addChild(new WhaleBreach(this.wildlife.textures['whale_breach.png']!));
+        this.whale.position.copyFrom(p);
+      } else if (p) {
+        const sprite = this.sprite('dolphin_leap', 0.4);
         sprite.position.copyFrom(p);
         this.splash = { sprite, age: 0 };
       }
       this.nextSplash = p ? (slow ? between(17, 20) : between(12, 20)) : 1;
+    }
+    if (this.whale) {
+      this.whale.visible = visiblePoint(this.whale.position);
+      if (this.whale.tick(dt) || !this.deepWater.some(p => p.x === this.whale!.x && p.y === this.whale!.y)) {
+        this.whale.destroy({ children: true });
+        this.whale = undefined;
+      }
     }
     if (this.splash) {
       const splash = this.splash,

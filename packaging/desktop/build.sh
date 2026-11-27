@@ -12,7 +12,7 @@ test -s "$web/dist/index.html"
 # Stage only production files. go:embed bakes them into each executable.
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
-cp main.go go.mod "$stage/"
+cp *.go go.mod "$stage/"
 cp -R "$web/dist" "$stage/dist"
 go_license="$(go env GOROOT)/LICENSE"
 [[ -f "$go_license" ]] || go_license=/usr/share/licenses/golang/LICENSE
@@ -24,7 +24,7 @@ for arch in amd64 arm64; do
     arm64) label=arm64; rpmarch=aarch64 ;;
   esac
   opts=(-trimpath -buildvcs=false -ldflags "-s -w -X main.version=$version")
-  CGO_ENABLED=0 GOARCH=$arch GOOS=windows go build "${opts[@]}" -o "$output/Project-Meridian-$version-Windows-$label.exe" .
+  CGO_ENABLED=0 GOARCH=$arch GOOS=windows go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.version=$version" -o "$output/Project-Meridian-$version-Windows-$label.exe" .
   CGO_ENABLED=0 GOARCH=$arch GOOS=linux go build "${opts[@]}" -o project-meridian .
   tar -czf "$output/Project-Meridian-$version-Linux-$label.tar.gz" project-meridian
   cp "$OLDPWD/project-meridian.desktop" "$OLDPWD/$web/public/icons/meridian-512.png" .

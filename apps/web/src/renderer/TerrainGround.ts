@@ -4,6 +4,7 @@ import type { TerrainType } from '@meridian/sim-core';
 // Paint in grid space, then project the finished material onto the isometric map.
 // A one-texel gutter carries the same landscape across filtered texture edges.
 export const GROUND_SAMPLES = 64;
+export const WATER_SAMPLES = 16;
 const stride = GROUND_SAMPLES + 2;
 const pageSize = 8;
 const biome: Record<TerrainType, number> = {
@@ -32,7 +33,7 @@ const sin = (phase: number) => wave[Math.floor(phase) & 1023]!;
 
 export class TerrainGround {
   private readonly pages = new Map<string, { ctx: CanvasRenderingContext2D; texture: Texture }>();
-  private readonly cells = new Map<number, { signature: number; texture: Texture }>();
+  private readonly cells = new Map<number, { signature: number; texture: Texture; wet?: true | ImageData }>();
   private constructor(private readonly pigments: Uint8ClampedArray) {}
 
   static async load() {
@@ -54,6 +55,13 @@ export class TerrainGround {
     this.pages.clear();
   }
 
+  paintWaterMask(ctx: CanvasRenderingContext2D, x: number, y: number, width: number) {
+    const wet = this.cells.get(y * width + x)?.wet;
+    if (wet === true) ctx.fillRect(x * WATER_SAMPLES, y * WATER_SAMPLES, WATER_SAMPLES, WATER_SAMPLES);
+    else if (wet) ctx.putImageData(wet, x * WATER_SAMPLES, y * WATER_SAMPLES);
+    return Boolean(wet);
+  }
+
   tile(x: number, y: number, width: number, neighbors: TerrainType[], unexplored = 0) {
     const types = neighbors.map((t) => biome[t]);
     const signature = types.reduce((value, t) => value * 9 + t, unexplored);
@@ -66,6 +74,8 @@ export class TerrainGround {
       unexplored & (1 << i) ? [[(i % 3) - 1, Math.floor(i / 3) - 1] as const] : [],
     );
     const waterCorners = materials.map((m) => Number(m === 4 || m === 5));
+    const wet = waterCorners.every(Boolean) && !unexplored ? true :
+      waterCorners.some(Boolean) ? new ImageData(WATER_SAMPLES, WATER_SAMPLES) : undefined;
     const pageKey = Math.floor(x / pageSize) + ',' + Math.floor(y / pageSize);
     let page = this.pages.get(pageKey);
     if (!page) {
@@ -183,6 +193,12 @@ export class TerrainGround {
           coverage = smooth(clamp((Math.sqrt(nearest) - edgeWidth + 0.026) / 0.052));
         }
         image.data[out + 3] = 255 * coverage;
+        // Sample the same painted shoreline and fog feather as the ground, not a tile-shaped mask.
+        if (wet && wet !== true && i % 4 === 3 && j % 4 === 3) {
+          const k = 4 * ((j >> 2) * WATER_SAMPLES + (i >> 2));
+          wet.data[k] = wet.data[k + 1] = wet.data[k + 2] = 255;
+          wet.data[k + 3] = 255 * coverage * smooth(clamp((water - .59) / .22));
+        }
       }
     page.ctx.putImageData(image, ox, oy);
     page.texture.source.update();
@@ -192,7 +208,7 @@ export class TerrainGround {
         source: page.texture.source,
         frame: new Rectangle(ox + 1, oy + 1, GROUND_SAMPLES, GROUND_SAMPLES),
       });
-    this.cells.set(key, { signature, texture });
+    this.cells.set(key, { signature, texture, wet });
     return texture;
   }
 }

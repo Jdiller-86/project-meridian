@@ -1,3 +1,4 @@
+import { bindSettings } from './ui/settings.js';
 import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
 import { CodexModal } from './ui/CodexModal.js';
@@ -37,17 +38,12 @@ async function bootstrap(): Promise<void> {
     mute.querySelector('img')!.src = titleSound.querySelector('img')!.src = icon;
     mute.setAttribute('aria-pressed', String(sound.muted));
     mute.dataset.tip = sound.muted ? 'Enable game sounds' : 'Mute game sounds';
-    titleSound.querySelector('span')!.textContent = sound.muted ? 'Enable sound' : music.paused ? 'Play theme' : 'Mute sound';
+    titleSound.setAttribute('aria-pressed', String(sound.muted));
+    titleSound.title = mute.dataset.tip;
   };
-  titleSound.onclick = () => {
-    if (!sound.muted && music.paused) sound.unlock();
-    else sound.toggle();
-    updateSound();
-  };
-  mute.onclick = () => { sound.toggle(); updateSound(); };
-  music.addEventListener('play', updateSound);
-  music.addEventListener('pause', updateSound);
+  titleSound.onclick = mute.onclick = () => { sound.toggle(); updateSound(); };
   updateSound();
+  const attachMapSettings = bindSettings(sound);
   const setup = new NewGameModal();
   const codex = new CodexModal();
   let { state, autosaveFailed } = await chooseCampaign(setup, codex);
@@ -281,14 +277,7 @@ async function bootstrap(): Promise<void> {
       dispatch({ type: 'ATTACK_TILE', attackerId, target });
     },
   });
-  const grid = document.getElementById('btn-grid')!,
-    effects = document.getElementById('btn-effects')!;
-  grid.onclick = () => grid.setAttribute('aria-pressed', String(mapView.toggleGrid()));
-  effects.onclick = () => {
-    const on = effects.getAttribute('aria-pressed') !== 'true';
-    effects.setAttribute('aria-pressed', String(on));
-    mapView.setEffects(on);
-  };
+  attachMapSettings(mapView);
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('#tech-modal,#codex-modal,#advisor-council')) {
     dialog.addEventListener('toggle', () => {
       if (dialog.open) sound.rustle();

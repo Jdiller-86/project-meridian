@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
@@ -27,18 +28,36 @@ const playURL = "http://" + host + "/?desktop"
 var version = "dev"
 
 func openGame() error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", playURL)
-	default:
-		cmd = exec.Command("xdg-open", playURL)
+	browsers := []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome", "microsoft-edge-stable"}
+	if runtime.GOOS == "windows" {
+		browsers = nil
+		for _, application := range []string{"Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"} {
+			for _, root := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
+				if dir := os.Getenv(root); dir != "" {
+					browsers = append(browsers, filepath.Join(dir, application))
+				}
+			}
+		}
 	}
-	if err := cmd.Start(); err != nil {
+	config, err := os.UserConfigDir()
+	if err != nil {
 		return err
 	}
-	go cmd.Wait()
-	return nil
+	for _, browser := range browsers {
+		path, err := exec.LookPath(browser)
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(path, "--app="+playURL, "--start-fullscreen", "--no-first-run",
+			"--disable-features=msEdgeFirstRunExperience", "--autoplay-policy=no-user-gesture-required",
+			"--user-data-dir="+filepath.Join(config, "Project Meridian", "Player"))
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		go cmd.Wait()
+		return nil
+	}
+	return errors.New("install Chromium, Microsoft Edge, or Google Chrome to open the fullscreen game window")
 }
 
 func run(openBrowser bool) error {
@@ -115,7 +134,7 @@ func run(openBrowser bool) error {
 	fmt.Println(signature, playURL)
 	if openBrowser {
 		if err := openGame(); err != nil {
-			fmt.Fprintln(os.Stderr, "Open the address above in your browser:", err)
+			return err
 		}
 	}
 	err = server.Serve(listener)
@@ -129,6 +148,7 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "print the game URL without opening a browser")
 	flag.Parse()
 	if err := run(!*noBrowser); err != nil {
+		showLaunchError(err)
 		log.Fatal(err)
 	}
 }

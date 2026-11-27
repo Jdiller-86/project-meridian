@@ -3,7 +3,7 @@ Version: %{release_version}
 Release: 1
 Summary: Project Meridian offline strategy game
 License: LicenseRef-Proprietary
-Requires: xdg-utils
+Requires: (chromium or google-chrome-stable or microsoft-edge-stable)
 Source0: project-meridian
 Source1: project-meridian.desktop
 Source2: meridian-512.png
@@ -13,7 +13,7 @@ AutoReqProv: no
 
 %description
 A four-era isometric strategy campaign with all game assets included.
-Launch Project Meridian from the Games menu to play in your web browser.
+Launch Project Meridian from the Games menu to play in a fullscreen game window.
 
 %install
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/project-meridian

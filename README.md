@@ -8,7 +8,7 @@ A four-era isometric strategy game. Download the package for your computer from 
 | Fedora | Open the `.rpm` in Software, install it, then launch **Project Meridian** from Applications. |
 | Other desktop Linux | Extract the `.tar.gz` and open the `project-meridian` executable. |
 
-The launcher opens the complete game in your default browser and runs offline. Use a browser with graphics acceleration enabled. Saves stay in that browser’s profile. Close the game tabs to stop the launcher automatically after ten seconds. On Windows, keep the launcher console open while playing.
+The desktop game opens fullscreen in its own window. The game and soundtrack are bundled and run offline. Windows uses installed Edge or Chrome. Linux uses installed Chromium, Chrome or Edge. Press **Alt+F4** to close the window. Desktop saves and preferences persist in the game’s own local profile. Saves from earlier browser-based releases remain in the browser profile where you played them.
 
 ## Development documents
 

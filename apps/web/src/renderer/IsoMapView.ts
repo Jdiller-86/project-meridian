@@ -3,6 +3,7 @@ import { roadMask, RoadArt, terrainVariants } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
+import { WaterSurface } from './WaterSurface.js';
 import { wildlifeByTerrain } from './TerrainWildlife.js';
 import { CameraMotion } from './CameraMotion.js';
 import {
@@ -143,7 +144,10 @@ export class IsoMapView {
   private state: GameState;
   private variants: Uint8Array;
   private readonly world: Container;
+  private readonly sea = new WaterSurface();
   private readonly actors = new Container();
+  private readonly unitLabels = new Container();
+  private labelZoom = 0;
   private readonly hoverGraphic: Sprite;
   private readonly pathMarkers = new Container();
   private readonly cloudMask = new Graphics();
@@ -176,12 +180,12 @@ export class IsoMapView {
   private readonly cityBannerSig = new Map<string, string>();
   private readonly unitShadows = new Map<string, Graphics>();
   private readonly unitSprites = new Map<string, Sprite>();
-  private readonly unitBadges = new Map<string, Text>();
+  private readonly unitBadges = new Map<string, Container>();
 
   private readonly visibleUnits: {
     unit: Unit;
     sprite: Sprite;
-    badge: Text;
+    badge: Container;
     badgeOffset: number;
     shadow: Graphics;
     footX: number;
@@ -249,6 +253,8 @@ export class IsoMapView {
     this.actors.sortableChildren = true;
     this.actors.zIndex = 12000;
     this.world.addChild(this.borderCasing, this.borderInk, this.actors);
+    this.unitLabels.zIndex = 100000;
+    this.world.addChild(this.unitLabels);
     this.chart = new TilingSprite({ texture: parchment });
     this.chart.zIndex = -2000000;
     this.mapFrame.zIndex = this.chart.zIndex - 1;
@@ -261,7 +267,7 @@ export class IsoMapView {
     );
     this.chart.mask = this.chartBounds;
     this.atmosphere.cloudLayer.mask = this.cloudMask;
-    this.world.addChild(this.atmosphere);
+    this.world.addChild(this.sea.clip, this.sea, this.atmosphere);
 
     this.yieldGraphic = new Graphics();
     this.yieldGraphic.zIndex = 18000;
@@ -382,7 +388,7 @@ export class IsoMapView {
       }),
       atlas('terrain_connected/roads'),
       Promise.all(
-        ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon'].map(
+        ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon', 'unit-marker'].map(
           (name) => Assets.load<Texture>({
             src: '/assets/ui/chrome/' + name + '.png',
             data: { autoGenerateMipmaps: name.startsWith('city-seal') },
@@ -612,29 +618,27 @@ export class IsoMapView {
       }
     this.atmosphere.visible = this.effects && !this.reducedMotion.matches;
     this.atmosphere.cloudLayer.visible = this.atmosphere.visible;
+    this.sea.visible = this.atmosphere.visible && this.sea.hasWater;
     if (this.atmosphere.visible) {
       const elapsed = this.app.ticker.elapsedMS;
-      this.atmosphere.tick(
-        Math.min(250, elapsed) / 1000,
-        elapsed > 20,
-        {
+      const dt = Math.min(250, elapsed) / 1000;
+      const view = {
           left: -this.world.x / this.zoom,
           top: -this.world.y / this.zoom,
           width: this.app.screen.width / this.zoom,
           height: this.app.screen.height / this.zoom,
-        },
-        this.state,
-      );
+      };
+      if (this.sea.visible) this.sea.tick(dt, view);
+      this.atmosphere.tick(dt, elapsed > 20, view, this.state);
     }
     const pulse = this.atmosphere.visible ? Math.sin(now * 0.003) : 0;
     this.selectionRing.alpha = 0.88 + 0.12 * pulse;
     this.selectionRing.scale.set(0.63 + 0.015 * pulse);
   }
 
-  toggleGrid(): boolean {
-    this.showGrid = !this.showGrid;
+  setGrid(enabled: boolean) {
+    this.showGrid = enabled;
     this.dirty = true;
-    return this.showGrid;
   }
   setEffects(enabled: boolean) {
     this.effects = enabled;
@@ -1046,8 +1050,8 @@ export class IsoMapView {
     if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
     if (tile.hasRuins) details.push('Ancient Ruins');
     const resource = this.revealedResource(tile);
-    if (resource) details.push(resource.name + (tile.connectedResource ? ' Â· Connected' : ''));
-    if (tile.hasRoad) details.push(tile.hasRailroad ? 'Railroad Â· â…“ move' : 'Road Â· Â½ move');
+    if (resource) details.push(resource.name + (tile.connectedResource ? ' / Connected' : ''));
+    if (tile.hasRoad) details.push(tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
     if (tile.ownerCivId)
       details.push(
         CIVS_BY_ID[this.state.civs.find((c) => c.id === tile.ownerCivId)!.templateId]?.name ??
@@ -1062,7 +1066,7 @@ export class IsoMapView {
       terrain: tile.terrain,
       terrainName: terrainDef?.name ?? tile.terrain,
       ...yields,
-      featureText: details.length > 0 ? details.join(' â€¢ ') : null,
+      featureText: details.length > 0 ? details.join(' / ') : null,
       combatPreview,
     });
   }
@@ -1151,7 +1155,10 @@ export class IsoMapView {
     const maxGy = Math.min(this.state.map.height - 1, Math.max(...corners.map((c) => c.y)) + 2);
 
     const bounds = [minGx, maxGx, minGy, maxGy].join(',');
-    if (!force && bounds === this.windowKey) return;
+    if (!force && bounds === this.windowKey) {
+      if (this.labelZoom !== this.zoom) this.placeUnitLabels();
+      return;
+    }
     this.windowKey = bounds;
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
     const selected = this.selectedUnitId ? this.state.units[this.selectedUnitId] : undefined;
@@ -1218,6 +1225,8 @@ export class IsoMapView {
       this.atmosphere.chimneys.length =
         0;
     this.atmosphere.water.length = 0;
+    this.atmosphere.deepWater.length = 0;
+    const waterMask = this.sea.beginMask(width, height);
     this.atmosphere.terrainWildlife.sites.clear();
     this.borderCasing.clear();
     this.borderInk.clear();
@@ -1258,6 +1267,7 @@ export class IsoMapView {
             }
           }
         const texture = this.ground.tile(gx, gy, width, neighbors, unexplored);
+        if (this.ground.paintWaterMask(waterMask, gx, gy, width)) this.sea.hasWater = true;
         let tileSprite = this.tileSprites.get(key);
         if (!tileSprite) {
           tileSprite = this.world.addChild(new Sprite(texture));
@@ -1314,7 +1324,10 @@ export class IsoMapView {
         }
         if (vis === 'VISIBLE') {
           const point = { x: sx, y: sy + TILE_H / 2 };
-          if (water) this.atmosphere.water.push(point);
+          if (water && !unitsHere.length && !city) {
+            this.atmosphere.water.push(point);
+            if (terrain === 'ocean') this.atmosphere.deepWater.push(point);
+          }
           if (tile.terrain === 'coast') this.atmosphere.coast.push(point);
           if (!water) this.atmosphere.land.push(point);
           const species = wildlifeByTerrain[terrain];
@@ -1700,69 +1713,52 @@ export class IsoMapView {
           unitSprite.zIndex = (gx + gy) * 10 + 5;
 
           const labelled = active && selected ? selected : topUnit;
-          const title = active ? UNITS_BY_ID[labelled.typeId]!.name + ' ' : '';
-          const stackSize = unitsHere.length > 1 ? `×${unitsHere.length} ` : '';
-          const condition = labelled.ownerCivId === humanCiv.id ? '\n' + unitStatus(labelled) : '';
-          const badgeText = `${title}${labelled.isArmy ? '★ ' : ''}${stackSize}${labelled.hp}/${labelled.maxHp}${condition}`;
+          const identity = [active && UNITS_BY_ID[labelled.typeId]!.name, labelled.isArmy && 'Army',
+            unitsHere.length > 1 && `${unitsHere.length} units`].filter(Boolean).join(' · ');
+          const health = `HP ${labelled.hp}/${labelled.maxHp}`;
+          const status = labelled.ownerCivId === humanCiv.id ? unitStatus(labelled) : '';
+          const badgeText = [identity, [health, status].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
           let uBadge = this.unitBadges.get(key);
           if (!uBadge) {
-            uBadge = new Text({
-              resolution: this.textResolution,
-              text: badgeText,
-              style: {
-                fontSize: 11,
-                align: 'center',
-                fill: 0xfefae0,
-                fontWeight: 'bold',
-                fontFamily: ['Source Sans 3 Variable', 'sans-serif'],
-                stroke: { color: 0x1a120b, width: 2.3, join: 'round' },
-              },
+            uBadge = new Container();
+            const plate = new NineSliceSprite({
+              texture: this.chrome[5]!, leftWidth: 13, rightWidth: 13, topHeight: 13, bottomHeight: 13,
             });
-            uBadge.anchor.set(0.5, 1);
+            plate.scale.set(.25);
+            const label = new Text({
+              resolution: this.textResolution,
+              style: { fontSize: 14, lineHeight: 16, fill: 0xffffff, align: 'center', fontWeight: 'bold', fontFamily: ['Source Sans 3 Variable', 'sans-serif'] },
+            });
+            label.anchor.set(.5, 1);
+            uBadge.addChild(plate, label);
             this.unitBadges.set(key, uBadge);
-            this.actors.addChild(uBadge);
-          } else {
-            uBadge.text = badgeText;
+            this.unitLabels.addChild(uBadge);
           }
-          uBadge.tint = active ? 0xffdc83 : 0xffffff;
-          uBadge.scale.set(active ? 1.2 : 1);
-          const inkTop = tex.trim?.y ?? tex.orig.height * 0.04;
+          const [plate, label] = uBadge.children as [NineSliceSprite, Text];
+          label.text = badgeText;
+          label.tint = active ? 0xffdc83 : 0xfff4da;
+          label.y = -4;
+          const plateWidth = label.width + 16, plateHeight = label.height + 8;
+          plate.width = plateWidth * 4;
+          plate.height = plateHeight * 4;
+          plate.position.set(-plateWidth / 2, -plateHeight);
           this.visibleUnits.push({
             unit: topUnit,
             sprite: unitSprite,
             badge: uBadge,
-            badgeOffset: -height * unitSprite.anchor.y + inkTop * unitSprite.scale.y - 2,
+            badgeOffset: 0,
             shadow: uShadow,
             footX,
             footY,
             height,
           });
-          uBadge.zIndex = (gx + gy) * 10 + 7;
+          uBadge.zIndex = active ? 1 : 0;
         }
       }
     }
 
-    // Place nearby labels once per map redraw. They follow their units between redraws.
-    const placed: { left: number; right: number; top: number; bottom: number }[] = [];
-    this.visibleUnits.sort((a, b) => (b.footY + b.badgeOffset) - (a.footY + a.badgeOffset));
-    for (const entry of this.visibleUnits) {
-      const { footX, footY, badge } = entry;
-      const halfWidth = badge.width / 2;
-      const left = footX - halfWidth, right = footX + halfWidth;
-      const labelHeight = badge.height;
-      let bottom = footY + entry.badgeOffset;
-      for (;;) {
-        const overlap = placed.find(box =>
-          left < box.right + 2 && right + 2 > box.left &&
-          bottom > box.top - 2 && bottom - labelHeight < box.bottom + 2,
-        );
-        if (!overlap) break;
-        bottom = overlap.top - 2;
-      }
-      entry.badgeOffset = bottom - footY;
-      badge.position.set(entry.sprite.x, entry.sprite.y + entry.badgeOffset);
-      placed.push({ left, right, top: bottom - labelHeight, bottom });
-    }
+    this.sea.clip.texture.source.update();
+    this.placeUnitLabels();
 
     const cleanup = <T extends Container>(map: Map<string, T>, active: Set<string>) => {
       for (const [k, obj] of map) {
@@ -1786,5 +1782,29 @@ export class IsoMapView {
     cleanup(this.unitShadows, activeUnitKeys);
     cleanup(this.unitSprites, activeUnitKeys);
     cleanup(this.unitBadges, activeUnitKeys);
+  }
+
+  private placeUnitLabels() {
+    this.labelZoom = this.zoom;
+    const gap = 3 / this.zoom;
+    const placed: { left: number; right: number; top: number; bottom: number }[] = [];
+    this.visibleUnits.sort((a, b) => b.badge.zIndex - a.badge.zIndex || b.footY - a.footY);
+    for (const entry of this.visibleUnits) {
+      const { footX, footY, sprite, badge, height } = entry;
+      badge.scale.set(1 / this.zoom);
+      const left = footX - badge.width / 2, right = footX + badge.width / 2;
+      const inkTop = sprite.texture.trim?.y ?? sprite.texture.orig.height * .04;
+      let bottom = footY - height * sprite.anchor.y + inkTop * sprite.scale.y - gap;
+      const labelHeight = badge.height;
+      for (;;) {
+        const overlap = placed.find(box => left < box.right + gap && right + gap > box.left &&
+          bottom > box.top - gap && bottom - labelHeight < box.bottom + gap);
+        if (!overlap) break;
+        bottom = overlap.top - gap;
+      }
+      entry.badgeOffset = bottom - footY;
+      badge.position.set(sprite.x, sprite.y + entry.badgeOffset);
+      placed.push({ left, right, top: bottom - labelHeight, bottom });
+    }
   }
 }

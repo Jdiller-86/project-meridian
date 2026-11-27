@@ -578,7 +578,7 @@ export class HudController {
     this.unitPositionEl.textContent = `Tile (${unit.pos.x}, ${unit.pos.y})`;
     this.unitThumb.src = unitPortrait(unit.typeId);
     this.unitThumb.alt = def?.name ?? unit.typeId;
-    this.unitNameEl.textContent = `${unit.isArmy ? '★ ' : ''}${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
+    this.unitNameEl.textContent = `${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
     this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
 
     const stack = Object.values(this.state.units).filter(

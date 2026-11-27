@@ -10,9 +10,14 @@ const playlists = {
 
 export class SoundManager {
   private context?: AudioContext;
+  private effectsBus?: GainNode;
+  private musicVolume = .55;
+  private effectsVolume = 1;
   private score: keyof typeof playlists = 'title';
   private track = 0;
   private fadeFrame = 0;
+  private repeats = 0;
+  private restTimer?: number;
   muted = false;
   constructor(private readonly music: HTMLAudioElement) {
     try {
@@ -22,8 +27,18 @@ export class SoundManager {
     }
     this.music.onended = () => {
       if (this.fadeFrame) return;
-      this.track = (this.track + 1) % playlists[this.score].length;
-      this.startTrack();
+      if (this.repeats > 0) {
+        this.repeats--;
+        this.music.currentTime = 0;
+        this.playMusic();
+        return;
+      }
+      this.restTimer = window.setTimeout(() => {
+        this.restTimer = undefined;
+        const count = playlists[this.score].length;
+        if (count > 1) this.track = (this.track + 1 + Math.floor(Math.random() * (count - 1))) % count;
+        this.startTrack();
+      }, 120_000 + Math.random() * 60_000);
     };
     this.startTrack();
     const interact = (event: Event) => {
@@ -39,7 +54,7 @@ export class SoundManager {
   }
 
   private playMusic() {
-    if (!this.muted && !document.hidden && this.music.paused)
+    if (this.restTimer === undefined && !this.muted && !document.hidden && this.music.paused)
       void this.music.play().catch(() => { /* Retry on the next user gesture if autoplay is blocked. */ });
   }
 
@@ -48,15 +63,18 @@ export class SoundManager {
     this.fadeFrame = 0;
     this.music.pause();
     this.music.src = '/assets/music/' + list[this.track] + '.mp3';
-    this.music.loop = list.length === 1;
-    this.music.volume = 0.55;
+    this.music.loop = this.score === 'title';
+    this.repeats = this.score !== 'title' && Math.random() < 0.5 ? 1 : 0;
+    this.music.volume = this.musicVolume;
     this.playMusic();
   }
 
   setEra(era: 1 | 2 | 3 | 4) {
     if (this.score === era) return;
     this.score = era;
-    this.track = 0;
+    clearTimeout(this.restTimer);
+    this.restTimer = undefined;
+    this.track = Math.floor(Math.random() * playlists[era].length);
     cancelAnimationFrame(this.fadeFrame);
     if (this.music.paused || this.muted || document.hidden) {
       this.startTrack();
@@ -77,10 +95,21 @@ export class SoundManager {
     if (this.muted || !window.AudioContext) return;
     try {
       this.context ??= new AudioContext();
+      if (!this.effectsBus) {
+        this.effectsBus = this.context.createGain();
+        this.effectsBus.gain.value = this.effectsVolume;
+        this.effectsBus.connect(this.context.destination);
+      }
       if (this.context.state !== 'running') void this.context.resume().catch(() => {});
     } catch {
       /* Play silently on devices without an audio output. */
     }
+  }
+  setVolumes(music: number, effects: number) {
+    this.musicVolume = music / 100;
+    this.effectsVolume = effects / 100;
+    this.music.volume = this.musicVolume;
+    if (this.effectsBus) this.effectsBus.gain.value = this.effectsVolume;
   }
   toggle() {
     this.muted = !this.muted;
@@ -115,7 +144,7 @@ export class SoundManager {
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.connect(gain).connect(this.effectsBus!);
     oscillator.start(start);
     oscillator.stop(start + duration);
     oscillator.onended = () => {
@@ -139,7 +168,7 @@ export class SoundManager {
     filter.type = 'bandpass';
     filter.frequency.value = 2100;
     filter.Q.value = 0.8;
-    source.connect(filter).connect(ctx.destination);
+    source.connect(filter).connect(this.effectsBus!);
     source.onended = () => {
       source.disconnect();
       filter.disconnect();

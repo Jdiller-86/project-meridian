@@ -1,6 +1,33 @@
 import { expect, test } from '@playwright/test';
 import { enterCampaign } from './enter-campaign.mjs';
 
+test('Settings sits directly below New campaign and keeps sound and map preferences', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const settings = page.locator('#start-new + #start-settings');
+  const a = await page.locator('#start-new').boundingBox();
+  const b = await settings.boundingBox();
+  expect([b.x, b.width]).toEqual([a.x, a.width]);
+  expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+  await expect(page.locator('#start-sound')).toHaveText('');
+  await settings.click();
+  const volume = page.locator('#music-volume');
+  await volume.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await expect(volume).toHaveAttribute('aria-valuetext', '1%');
+  await page.locator('#settings-grid').check();
+  await page.locator('#settings-effects').uncheck();
+  await page.reload();
+  await enterCampaign(page);
+  await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btn-effects')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#btn-settings').click();
+  await expect(volume).toHaveValue('1');
+  await page.getByRole('button', { name: 'Close settings' }).click();
+  await expect(page.locator('#settings')).toBeHidden();
+});
+
 test('title opens the Codex, cancels setup, and distinguishes manual saves from the current turn', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

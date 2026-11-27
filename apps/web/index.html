@@ -12,13 +12,14 @@
   <body>
     <audio id="soundtrack" preload="none"></audio>
     <section id="start-menu" class="start-menu" aria-labelledby="start-title">
-      <button id="start-sound" class="start-link"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /><span>Play theme</span></button>
+      <button id="start-sound" class="start-link" aria-label="Mute game sounds" aria-pressed="false"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
       <div class="start-folio">
         <div class="start-device" aria-hidden="true"><img src="/assets/title/rose.webp" width="96" height="96" alt="" /></div>
         <h1 id="start-title"><span>Project</span>Meridian</h1>
         <nav id="campaign-choices" aria-label="Campaign menu" inert>
           <button id="start-continue" class="start-order" hidden>Continue campaign <small></small></button>
           <button id="start-new" class="start-order">New campaign</button>
+          <button id="start-settings" class="start-order" aria-haspopup="dialog">Settings</button>
           <button id="start-manual" class="start-link" hidden>Load manual save <small></small></button>
           <button id="start-codex" class="start-link"><img src="/assets/ui/codex/frames/codex_button.png" alt="" />Meridian Codex</button>
         </nav>
@@ -48,6 +49,7 @@
             <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
           </div>
           <span class="map-switches" role="group" aria-label="Map and sound">
+            <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
             <button id="btn-grid" class="hud-btn icon-control" aria-pressed="false" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" /></button>
             <button id="btn-effects" class="hud-btn icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" /></button>
             <button id="btn-mute" class="hud-btn icon-control" aria-pressed="false" aria-label="Mute game sounds" data-tip="Mute game sounds"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
@@ -149,6 +151,21 @@
       </footer>
     </div>
 
+    <dialog id="settings" class="folio" aria-labelledby="settings-title">
+      <form method="dialog" class="folio-body">
+        <header class="folio-header"><h2 id="settings-title">Settings</h2><button class="hud-btn icon-control" aria-label="Close settings"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
+        <fieldset><legend>Sound</legend>
+          <label for="music-volume">Music volume <output for="music-volume">55%</output></label>
+          <input id="music-volume" type="range" min="0" max="100" value="55" />
+          <label for="effects-volume">Sound effects volume <output for="effects-volume">100%</output></label>
+          <input id="effects-volume" type="range" min="0" max="100" value="100" />
+        </fieldset>
+        <fieldset><legend>Map</legend>
+          <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
+          <label><input type="checkbox" id="settings-grid" /> Tile grid</label>
+        </fieldset>
+      </form>
+    </dialog>
     <dialog id="campaign-setup" class="folio" aria-labelledby="setup-title">
       <form class="folio-body">
         <header class="modal-header"><h2 id="setup-title">New campaign</h2><button type="button" class="hud-btn icon-control" data-close aria-label="Close campaign setup" data-tip="Close campaign setup"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
