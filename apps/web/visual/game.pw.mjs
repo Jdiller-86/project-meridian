@@ -86,14 +86,18 @@ test('every illustrated Codex entry opens with decodable artwork', async ({ page
     await items.first().click();
     const count = await items.count();
     for (let i = 0; i < count; i++) {
-      const opened = await items.nth(i).evaluate(async button => {
+      const opened = await items.nth(i).evaluate(async (button) => {
         button.click();
         const article = document.querySelector('.codex-layout article');
         const images = [...article.querySelectorAll('img')];
-        await Promise.all(images.map(image => image.decode()));
+        await Promise.all(images.map((image) => image.decode()));
         const heading = article.querySelector('h3');
-        return heading?.getClientRects().length > 0 && button.textContent.includes(heading.textContent)
-          && images.length > 0 && images.every(image => image.naturalWidth > 0);
+        return (
+          heading?.getClientRects().length > 0 &&
+          button.textContent.includes(heading.textContent) &&
+          images.length > 0 &&
+          images.every((image) => image.naturalWidth > 0)
+        );
       });
       expect(opened).toBe(true);
       entries++;
@@ -148,3 +152,61 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+test('council orders change the campaign once and show their outcome', async ({ page }) => {
+  await start(page, 'council');
+  await page.locator('#btn-advisors').click();
+  const dialog = page.locator('#advisor-council');
+  await expect(dialog.getByRole('button', { name: 'Listen' })).toHaveCount(0);
+  const order = dialog.locator('#advice-order');
+  await dialog.getByRole('button', { name: 'Science', exact: true }).click();
+  await expect(order).toHaveText('Research Pottery');
+  await order.click();
+  await expect(dialog.locator('#advice-receipt')).toContainText('Order issued');
+  await expect(order).toBeHidden();
+  await expect(page.locator('#btn-tech')).toContainText('Pottery');
+  await dialog.getByRole('button', { name: 'Trade', exact: true }).click();
+  await expect(order).toContainText('35 gold');
+  await order.click();
+  await expect(page.locator('#hud-gold')).toContainText('465');
+  await expect(order).toHaveText('Build Temple in Rome');
+  await dialog.getByRole('button', { name: 'Foreign', exact: true }).click();
+  await expect(order).toContainText('Buy Silk');
+  const speaker = dialog.getByRole('button', {name:'Foreign',exact:true});
+  const selectedStyle = () => speaker.evaluate(b => [getComputedStyle(b).backgroundColor,getComputedStyle(b).color]);
+  await page.mouse.move(0,0);
+  const selected = await selectedStyle();
+  await speaker.hover();
+  expect(await selectedStyle()).toEqual(selected);
+
+  await order.click();
+  await expect(page.locator('#hud-gold')).toContainText('460');
+  await expect(order).toContainText('Offer alliance');
+  await order.click();
+  await expect(dialog.locator('#advice-message')).toContainText('alliance');
+  await expect(order).toBeHidden();
+});
+
+test('invalid seed, populated search and tooltips use game controls', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#hud:not([inert])').waitFor();
+  await page.locator('#btn-actions').click();
+  await page.locator('#btn-new').click();
+  const seed = page.locator('#campaign-seed');
+  await seed.fill('-1');
+  await page.getByRole('button', { name: 'Start campaign' }).click();
+  await expect(page.locator('#campaign-seed-error')).toBeVisible();
+  await expect(seed).toBeFocused();
+  await page.getByRole('button', { name: 'Roll seed' }).click();
+  await expect(page.locator('#campaign-seed-error')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.locator('#btn-codex').hover();
+  await expect(page.getByRole('tooltip')).toContainText('F1');
+  await page.locator('#btn-codex').click();
+  const search = page.getByRole('searchbox');
+  await search.fill('warrior');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Clear search' })).toBeHidden();
+});

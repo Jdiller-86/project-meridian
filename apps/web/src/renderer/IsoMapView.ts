@@ -374,8 +374,8 @@ export class IsoMapView {
       atlas('ui/tactical'),
       atlas('terrain_connected/roads'),
       Promise.all(
-        ['city_ribbon', 'progress_track', 'progress_fill'].map((name) =>
-          Assets.load<Texture>('/assets/ui/chrome/' + name + '.png'),
+        ['city_ribbon', 'progress_track', 'progress_fill', 'population', 'population-inlay'].map(
+          (name) => Assets.load<Texture>('/assets/ui/chrome/' + name + '.png'),
         ),
       ),
       atlas('ambient/clouds'),
@@ -1512,8 +1512,6 @@ export class IsoMapView {
             this.cityBannerSig.set(key, sig);
             banner = new Container();
             banner.pivot.y = -16; // Hang the ribbon below the front gate.
-            const bg = new Graphics();
-            banner.addChild(bg);
             if (city.loyalty < 100 && city.loyaltyLoss) {
               const warning = new Text({
                 resolution: this.textResolution,
@@ -1534,10 +1532,14 @@ export class IsoMapView {
             const popTxt = new Text({
               resolution: this.textResolution,
               text: String(city.population),
-              style: { fontSize: 10, fill: civInk(color), fontWeight: 'bold' },
+              style: {
+                fontFamily: ['Source Sans 3 Variable', 'Georgia', 'serif'],
+                fontSize: 11.5,
+                fill: civInk(color),
+                fontWeight: 'bold',
+              },
             });
             popTxt.anchor.set(0.5);
-            banner.addChild(popTxt);
 
             const nameTxt = new Text({
               resolution: this.textResolution,
@@ -1550,7 +1552,7 @@ export class IsoMapView {
               },
             });
             nameTxt.anchor.set(0, 0.5);
-            const badgeWidth = Math.max(14, popTxt.width + 5);
+            const badgeWidth = Math.max(19, popTxt.width + 8);
             // Keep glyph proportions intact and extend the paper between its folded ends.
             if (nameTxt.width > 164) {
               const letters = Array.from(city.name);
@@ -1573,8 +1575,27 @@ export class IsoMapView {
             ribbon.scale.set(paperScale);
             banner.addChildAt(ribbon, 0);
             const left = -(badgeWidth + 3 + nameTxt.width) / 2;
-            bg.roundRect(left, -12, badgeWidth, 14, 4).fill(color);
-            popTxt.position.set(left + badgeWidth / 2, -5);
+            // Fixed metal edges around a stretchable enamel field keep multi-digit counts legible.
+            for (const [texture, tint] of [
+              [this.chrome[3]!, 0xffffff],
+              [this.chrome[4]!, color],
+            ] as const) {
+              const shield = new NineSliceSprite({
+                texture,
+                leftWidth: 30,
+                rightWidth: 30,
+                topHeight: 0,
+                bottomHeight: 0,
+                width: badgeWidth * 6.4,
+                height: 128,
+              });
+              shield.scale.set(1 / 6.4);
+              shield.position.set(left, -14.5);
+              shield.tint = tint;
+              banner.addChild(shield);
+            }
+            popTxt.position.set(left + badgeWidth / 2, -5.8);
+            banner.addChild(popTxt);
             nameTxt.position.set(left + badgeWidth + 3, -5);
             banner.addChild(nameTxt);
 

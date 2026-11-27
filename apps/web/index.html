@@ -19,16 +19,16 @@
       <header class="hud-topbar">
         <div class="topbar-group">
           <h1 class="wordmark">Meridian</h1>
-          <span class="hud-badge">Turn <strong id="hud-turn">1</strong></span>
-          <span class="topbar-stat" title="Treasury and net gold per turn"><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="Gold" /> <strong id="hud-gold">—</strong></span>
-          <span class="topbar-stat" title="Science per turn"><img class="medal" src="/assets/ui/icons/frames/science.png" alt="Science" /> <strong id="hud-science">—</strong></span>
+          <span class="turn-counter"><img src="/assets/ui/chrome/turn-hourglass.png" width="24" height="28" alt="" /><span>Turn</span> <strong id="hud-turn">1</strong></span>
+          <span class="topbar-stat" data-tip="Treasury and net gold per turn"><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="Gold" /> <strong id="hud-gold">—</strong></span>
+          <span class="topbar-stat" data-tip="Science per turn"><img class="medal" src="/assets/ui/icons/frames/science.png" alt="Science" /> <strong id="hud-science">—</strong></span>
           <button id="btn-tech" class="hud-btn">Tech: Pottery (0/25)</button>
         </div>
         <button id="btn-actions" class="hud-btn" popovertarget="header-actions">Menu</button>
         <div id="header-actions" class="topbar-group" role="group" aria-label="Game actions">
           <div class="header-reference">
             <button id="btn-advisors" class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
-            <button id="btn-codex" class="hud-btn" title="Meridian Codex (F1 or ?)"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
+            <button id="btn-codex" class="hud-btn" data-tip="Meridian Codex (F1 or ?)" aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
             <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
             <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
           </div>
@@ -142,7 +142,7 @@
             <div class="setup-pair"><div class="setup-field">AI opponents<cartography-dropdown id="setup-opponents"></cartography-dropdown></div>
             <div class="setup-field">Difficulty<cartography-dropdown id="setup-difficulty"></cartography-dropdown></div></div>
             <p id="difficulty-help">Chieftain gives you 50 extra starting gold. Emperor gives it to each rival. Prince starts everyone equally.</p>
-            <label>Map seed <span class="seed-row"><input name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
+            <label>Map seed <span class="seed-row"><input id="campaign-seed" name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
           </section>
           <section class="setup-preview" aria-label="Civilization traits" aria-live="polite">
             <header><span class="civ-banner" aria-hidden="true"></span><div><h3 class="civ-name"></h3><p class="civ-leader"></p></div></header>
@@ -161,12 +161,13 @@
     </dialog>
     <dialog id="advisor-council" class="folio" aria-labelledby="council-title">
       <div class="folio-body">
-        <header class="modal-header"><h2 id="council-title">High Council</h2><span id="council-turn"></span><button class="hud-btn icon-control" data-close aria-label="Close High Council" data-tip="Close council"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
+        <header class="modal-header"><h2 id="council-title">High Council</h2><span class="council-date"><img src="/assets/ui/chrome/turn-hourglass.png" width="16" height="19" alt="" /><span id="council-turn"></span></span><button class="hud-btn icon-control" data-close aria-label="Close High Council" data-tip="Close council"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <nav id="council-offices" aria-label="Choose an advisor"></nav>
         <article class="council-brief" aria-labelledby="advice-heading" aria-live="polite">
           <h3 id="advice-heading"></h3><p id="advice-message"></p><p id="advice-reply" hidden></p>
         </article>
-        <footer class="council-orders"><button id="advice-action" class="hud-btn"></button><button id="advice-listen" class="hud-btn" hidden>Listen</button><button id="advice-next" class="hud-btn hud-btn-primary">Next speaker</button></footer>
+        <p id="advice-receipt" role="status"></p>
+        <footer class="council-orders"><button id="advice-order" class="hud-btn hud-btn-gold" hidden></button><button id="advice-action" class="hud-btn"></button><button id="advice-next" class="hud-btn hud-btn-primary">Next speaker</button></footer>
       </div>
     </dialog>
     <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
@@ -181,7 +182,7 @@
         <header class="modal-header"><h2 id="codex-title">Meridian Codex</h2><button class="hud-btn icon-control" data-close aria-label="Close Codex" data-tip="Close Codex"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <div class="codex-layout">
           <aside class="codex-sidebar">
-            <input type="search" placeholder="Search all entries" aria-label="Search all Codex entries" />
+            <div class="codex-search"><input type="search" placeholder="Search all entries" aria-label="Search all Codex entries" /><button type="button" id="codex-clear" aria-label="Clear search" hidden><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></div>
             <nav class="codex-tabs" aria-label="Codex categories"></nav>
             <nav class="codex-index" aria-label="Codex entries"></nav>
           </aside>

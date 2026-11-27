@@ -1,6 +1,7 @@
 import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
 import './style.css';
+import { bindInterfaceFeedback } from './ui/interfaceFeedback.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
@@ -22,6 +23,7 @@ async function bootstrap(): Promise<void> {
   const container = document.getElementById('app');
   if (!container) throw new Error('Missing #app container');
 
+  bindInterfaceFeedback();
   let autosaveFailed = false;
   const saved = await loadGameState('autosave').catch(() => {
     autosaveFailed = true;
@@ -61,6 +63,7 @@ async function bootstrap(): Promise<void> {
     if (busy) return;
     const res = applyCommand(state, cmd);
     syncAll(res.nextState, res.events);
+    return res.events;
   };
 
   async function storageAction(action: () => Promise<void>, failure: string) {

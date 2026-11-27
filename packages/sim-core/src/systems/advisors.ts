@@ -1,8 +1,19 @@
-import { CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { chebyshevDistance } from '../grid/iso.js';
-import type { GameState } from '../state/types.js';
-import { atWar, relation } from './diplomacy.js';
 import {
+  BUILDINGS_BY_ID,
+  CIVS_BY_ID,
+  RESOURCE_LIST,
+  TECHS_BY_ID,
+  UNITS_BY_ID,
+} from '@meridian/content';
+import type { PlayerCommand } from '../commands/types.js';
+import { getTileMoveCost } from './pathfinding.js';
+import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
+import type { GameState } from '../state/types.js';
+import { atWar, availableResource, relation } from './diplomacy.js';
+import {
+  calculateRushBuyCost,
+  getProductionItemCost,
+  getAvailableBuilds,
   computeCityYields,
   computeEmpireIncome,
   getAvailableTechs,
@@ -16,6 +27,7 @@ export interface Advice {
   heading: string;
   message: string;
   reply?: { office: AdvisorOffice; message: string };
+  order?: { label: string; command: PlayerCommand };
   action?: { label: string; destination: AdvisorDestination };
 }
 
@@ -84,7 +96,9 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     };
 
   const tech = human.activeTechId ? TECHS_BY_ID[human.activeTechId] : undefined;
-  const available = getAvailableTechs(state, human.id);
+  const available = getAvailableTechs(state, human.id).sort(
+    (a, b) => researchCost(human, a, state) - researchCost(human, b, state),
+  );
   const cost = tech ? researchCost(human, tech, state) : 0;
   const turns =
     income.science > 0 ? Math.ceil(Math.max(0, cost - human.techProgress) / income.science) : 0;
@@ -160,7 +174,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
         terms.status === 'war'
           ? `The court of ${name} remains at war with us. Give me leave and I shall lay terms of peace before them.`
           : deal
-            ? `Our agreement with ${name} covers ${deal.resource} through turn ${deal.expires - 1}. I would settle our next terms before it expires.`
+            ? `Our ${terms.status === 'alliance' ? 'alliance and trade agreement' : 'trade agreement'} with ${name} covers ${deal.resource} through turn ${deal.expires - 1}. I would settle our next terms before it expires.`
             : terms.status === 'alliance'
               ? `Our alliance with ${name} stands. Their embassy would be a fitting place to open trade talks.`
               : `We are at peace with ${name}. I recommend sounding out their envoy about trade.`,
@@ -177,5 +191,266 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
       office: 'military',
       message: 'I will keep the watch while your messengers ride.',
     };
-  return { military, science, trade, foreign, attitude };
+  const reports = { military, science, trade, foreign, attitude };
+  if (state.winner || state.civs[state.activeCivIndex]?.id !== human.id) return reports;
+
+  function propose(report: Advice, reason: string, label: string, command: PlayerCommand) {
+    report.message += ' ' + reason;
+    report.order = { label, command };
+  }
+  if (tech && tech.unlocks.length) {
+    const first = tech.unlocks[0]!;
+    const benefit = BUILDINGS_BY_ID[first] ?? UNITS_BY_ID[first];
+    if (benefit)
+      science.message += ` Keep the scholars on ${tech.name} to unlock the ${benefit.name}.`;
+  }
+  if (!tech && available.length) {
+    const next = available[0]!;
+    const unlock = next.unlocks
+      .map((id) => BUILDINGS_BY_ID[id]?.name ?? UNITS_BY_ID[id]?.name)
+      .filter(Boolean);
+    science.message =
+      `At ${researchCost(human, next, state)} research points, ${next.name} is our shortest available inquiry.` +
+      (unlock.length ? ` It opens the way to ${unlock.join(', ')}.` : '');
+    science.order = {
+      label: 'Research ' + next.name,
+      command: { type: 'SELECT_TECH', civId: human.id, techId: next.id },
+    };
+  }
+
+  const soldiers = units.filter(
+    (u) =>
+      u.ownerCivId === human.id &&
+      !u.transportId &&
+      UNITS_BY_ID[u.typeId]!.domain === 'land' &&
+      UNITS_BY_ID[u.typeId]!.attack > 0,
+  );
+  const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    chebyshevDistance(a, b, state.map.width);
+  const post =
+    threatened ??
+    unsteady ??
+    cities.find((c) => !soldiers.some((u) => distance(c.pos, u.pos) === 0));
+  if (post) {
+    const guard = soldiers.find(
+      (u) => distance(u.pos, post.pos) === 0 && !u.fortified && u.movesLeft > 0,
+    );
+    const reinforcement = soldiers.find(
+      (u) =>
+        !u.fortified &&
+        u.movesLeft > 0 &&
+        distance(u.pos, post.pos) === 1 &&
+        !cities.some((c) => distance(c.pos, u.pos) === 0),
+    );
+    const report = post === unsteady ? attitude : military;
+    if (post === threatened && guard) {
+      propose(
+        military,
+        `Fortify the ${UNITS_BY_ID[guard.typeId]!.name} already in ${post.name}. This uses its remaining movement.`,
+        'Fortify garrison',
+        { type: 'FORTIFY_UNIT', unitId: guard.id },
+      );
+    } else if (
+      reinforcement &&
+      getTileVisibility(human, post.pos.x, post.pos.y, state.map.width) === 'VISIBLE' &&
+      !units.some((u) => u.ownerCivId !== human.id && distance(u.pos, post.pos) === 0) &&
+      getTileMoveCost(
+        state.map.tiles[getTileIndex(post.pos.x, post.pos.y, state.map.width)]!,
+        UNITS_BY_ID[reinforcement.typeId]!,
+        human.unlockedTechs,
+      ) !== null
+    ) {
+      const unit = UNITS_BY_ID[reinforcement.typeId]!.name;
+      propose(
+        report,
+        `Bring the ${unit} at (${reinforcement.pos.x}, ${reinforcement.pos.y}) into ${post.name} this turn to strengthen its garrison.`,
+        'Garrison ' + post.name,
+        { type: 'MOVE_UNIT', unitId: reinforcement.id, path: [{ ...post.pos }] },
+      );
+    } else if (threatened && !post.productionQueue.length) {
+      const defender = getAvailableBuilds(state, post)
+        .units.filter((u) => u.domain === 'land' && u.attack > 0)
+        .sort((a, b) => b.defense - a.defense || a.cost - b.cost)[0];
+      if (defender)
+        propose(
+          military,
+          `The workshops stand idle. Commission a ${defender.name} for the defense of ${post.name}.`,
+          'Train ' + defender.name,
+          { type: 'SET_PRODUCTION', cityId: post.id, kind: 'unit', id: defender.id },
+        );
+    }
+  }
+
+  // A garrison that already occupies the threatened town can prepare in place.
+  if (!military.order && ready && UNITS_BY_ID[ready.typeId]!.attack > 0) {
+    const garrison = cities.find((c) => distance(ready.pos, c.pos) === 0);
+    if (garrison)
+      propose(
+        military,
+        `Keep the ${UNITS_BY_ID[ready.typeId]!.name} in ${garrison.name} and fortify it for defense. This uses its remaining movement.`,
+        'Fortify in ' + garrison.name,
+        { type: 'FORTIFY_UNIT', unitId: ready.id },
+      );
+  }
+  if (!rival && !threatened) {
+    const { width, height, tiles } = state.map;
+    const scout = soldiers.find(
+      (u) => !u.fortified && u.movesLeft > 0 && !cities.some((c) => distance(c.pos, u.pos) === 0),
+    );
+    if (scout) {
+      let best = 0;
+      for (const step of getNeighbors8(scout.pos, width, height)) {
+        if (
+          getTileVisibility(human, step.x, step.y, width) !== 'VISIBLE' ||
+          visibleHostiles.some((u) => distance(step, u.pos) <= 1) ||
+          units.some((u) => u.ownerCivId !== human.id && distance(step, u.pos) === 0) ||
+          Object.values(state.cities).some(
+            (c) => c.ownerCivId !== human.id && distance(step, c.pos) === 0,
+          ) ||
+          getTileMoveCost(
+            tiles[getTileIndex(step.x, step.y, width)]!,
+            UNITS_BY_ID[scout.typeId]!,
+            human.unlockedTechs,
+          ) === null
+        )
+          continue;
+        let unmapped = 0;
+        for (let y = Math.max(0, step.y - 2); y <= Math.min(height - 1, step.y + 2); y++)
+          for (let x = step.x - 2; x <= step.x + 2; x++)
+            if (getTileVisibility(human, x, y, width) === 'UNEXPLORED') unmapped++;
+        if (unmapped <= best) continue;
+        best = unmapped;
+        foreign.message = `Our envoys have yet to make contact. Send the ${UNITS_BY_ID[scout.typeId]!.name} to (${step.x}, ${step.y}). From there our scouts can chart new ground.`;
+        foreign.order = {
+          label: `Scout (${step.x}, ${step.y})`,
+          command: { type: 'MOVE_UNIT', unitId: scout.id, path: [step] },
+        };
+      }
+    }
+  }
+
+  if (town && !attitude.order) {
+    const before = computeCityYields(state, town);
+    const food = computeCityYields(state, { ...town, focus: 'food' });
+    if (
+      food.netFood > before.netFood &&
+      (before.netFood < 0 ||
+        (food.prod >= before.prod && food.gold >= before.gold && town.population < before.happyCap))
+    ) {
+      propose(
+        attitude,
+        `Food focus would bring the city's food balance from ${before.netFood} to ${food.netFood} per turn.`,
+        'Prioritize food in ' + town.name,
+        { type: 'SET_CITY_FOCUS', cityId: town.id, focus: 'food' },
+      );
+    } else if ((town === crowded || town === unsteady) && !town.productionQueue.length) {
+      const effect = town === unsteady ? 'loyaltyPerTurn' : 'happiness';
+      const build = getAvailableBuilds(state, town).buildings.find(
+        (b) => b.kind === 'building' && b.effects[effect],
+      );
+      if (build)
+        propose(
+          attitude,
+          `Commission the ${build.name} in ${town.name}. ${build.description}`,
+          'Build ' + build.name,
+          { type: 'SET_PRODUCTION', cityId: town.id, kind: 'building', id: build.id },
+        );
+    }
+  }
+
+  if (city) {
+    const before = computeCityYields(state, city);
+    const commerce = computeCityYields(state, { ...city, focus: 'trade' });
+    const active = city.productionQueue[0];
+    if (
+      commerce.gold > before.gold &&
+      commerce.netFood >= Math.max(0, before.netFood) &&
+      commerce.prod >= before.prod
+    ) {
+      propose(
+        trade,
+        `Trade focus in ${city.name} would earn ${commerce.gold - before.gold} more gold each turn at the current food and production levels.`,
+        'Prioritize trade in ' + city.name,
+        { type: 'SET_CITY_FOCUS', cityId: city.id, focus: 'trade' },
+      );
+    } else if (!active) {
+      const build = getAvailableBuilds(state, city)
+        .buildings.filter((b) => b.kind === 'building')
+        .sort(
+          (a, b) =>
+            (b.effects.tradeMultiplier ?? 0) - (a.effects.tradeMultiplier ?? 0) || a.cost - b.cost,
+        )[0];
+      if (build)
+        propose(
+          trade,
+          `I recommend the ${build.name}. ${build.description} Its upkeep is ${build.maintenance} gold per turn.`,
+          'Build ' + build.name + ' in ' + city.name,
+          { type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: build.id },
+        );
+    } else if (active.kind !== 'wonder' && income.gold >= 0) {
+      const cost = getProductionItemCost(active.kind, active.id, human);
+      const price = calculateRushBuyCost(
+        cost,
+        city.productionProgress,
+        active.kind === 'unit' && human.era === 4
+          ? CIVS_BY_ID[human.templateId]!.effects.unitRushDiscount
+          : 0,
+      );
+      if (price > human.gold)
+        trade.message += ` Let ${city.name} finish its current commission through production. Rushing it would cost ${price} gold, ${price - human.gold} more than the treasury holds.`;
+      const valid =
+        active.kind !== 'unit' ||
+        getAvailableBuilds(state, city).units.some((u) => u.id === active.id);
+      if (
+        valid &&
+        price > 0 &&
+        price <= human.gold &&
+        cost - city.productionProgress > before.prod
+      ) {
+        const item = (
+          active.kind === 'unit' ? UNITS_BY_ID[active.id] : BUILDINGS_BY_ID[active.id]
+        )!;
+        propose(
+          trade,
+          `Finish the ${item.name} in ${city.name} now for ${price} gold. The treasury would retain ${human.gold - price}.`,
+          `Rush ${item.name} · ${price} gold`,
+          { type: 'RUSH_BUY', cityId: city.id },
+        );
+      }
+    }
+  }
+
+  if (rival) {
+    const pair = relation(state, human.id, rival.id);
+    const parties = { civId: human.id, targetCivId: rival.id };
+    const name = CIVS_BY_ID[rival.templateId]!.name;
+    if (pair.status === 'war')
+      foreign.order = {
+        label: 'Offer peace to ' + name,
+        command: { type: 'OFFER_PEACE', ...parties },
+      };
+    else if (pair.status === 'peace' && pair.deals.some((d) => d.expires > state.turn)) {
+      propose(
+        foreign,
+        'The trade agreement gives us grounds for a formal alliance.',
+        'Offer alliance to ' + name,
+        { type: 'OFFER_ALLIANCE', ...parties },
+      );
+    } else {
+      const luxury = RESOURCE_LIST.find(
+        (r) =>
+          r.category === 'luxury' &&
+          availableResource(state, human.id, r.id) === 0 &&
+          availableResource(state, rival.id, r.id, false) > 0,
+      );
+      if (luxury && human.gold >= 5)
+        propose(
+          foreign,
+          `Buy ${luxury.name} from ${name} for 5 gold. Its arrival would raise the happiness cap in each of our cities.`,
+          'Buy ' + luxury.name + ' · 5 gold',
+          { type: 'TRADE_DEAL', ...parties, buy: true, resource: luxury.id, gold: 5 },
+        );
+    }
+  }
+  return reports;
 }

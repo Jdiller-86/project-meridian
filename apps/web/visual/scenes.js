@@ -64,7 +64,8 @@ export async function prepareScene(scene) {
       if (tile.x >= 2) setBit(human.exploredBitset, i);
     }
   }
-  if (scene === 'orders') {
+  if (scene === 'orders' || scene === 'council') {
+    if (scene === 'council') human.activeTechId = null;
     human.gold = 500;
     rival.gold = 500;
     rival.resources = { silk: 2 };

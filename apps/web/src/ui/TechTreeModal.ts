@@ -156,7 +156,7 @@ export class TechTreeModal {
       });
       const choose = document.createElement('button');
       choose.className = 'tech-choice';
-      choose.title = (status === 'Available' ? 'Research ' : 'Read about ') + tech.name;
+      choose.dataset.tip = (status === 'Available' ? 'Research ' : 'Read about ') + tech.name;
 
       choose.onclick = () => {
         if (status === 'Available') this.select(civ.id, tech.id);
@@ -197,7 +197,7 @@ export class TechTreeModal {
       for (const key of unlocks.get(tech.id)!) {
         const b = document.createElement('button');
         b.textContent = entries.get(key)!.name;
-        b.title = 'Open in Meridian Codex';
+        b.dataset.tip = 'Open in Meridian Codex';
         b.dataset.entry = key;
         b.onclick = () => this.openEntry(key);
         links.append(b);

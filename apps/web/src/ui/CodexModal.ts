@@ -29,7 +29,7 @@ export class CodexModal {
         ),
       );
       button.setAttribute('aria-label', name);
-      button.title = name;
+      button.dataset.tip = name;
       button.dataset.category = id;
       button.onclick = () => {
         this.category = id as Category;
@@ -38,6 +38,11 @@ export class CodexModal {
       };
       this.tabs.append(button);
     }
+    document.getElementById('codex-clear')!.onclick = () => {
+      this.search.value = '';
+      this.refresh();
+      this.search.focus();
+    };
     this.search.oninput = () => this.refresh();
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
       this.dialog.close();
@@ -70,6 +75,7 @@ export class CodexModal {
   }
 
   private refresh(): void {
+    document.getElementById('codex-clear')!.hidden = !this.search.value;
     const query = this.search.value.trim().toLowerCase();
     const items = [...entries.values()]
       .filter((e) =>

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { councilBriefing, createInitialGameState } from '../src/index.js';
+import { applyCommand, pairKey, councilBriefing, createInitialGameState } from '../src/index.js';
 
 it('reads the human campaign without changing it or revealing hidden hostiles', () => {
   const s = createInitialGameState(2026, 44, 28, 6);
@@ -22,4 +22,42 @@ it('reads the human campaign without changing it or revealing hidden hostiles', 
   city.loyaltyLoss = 3;
   expect(councilBriefing(s).military.action?.destination).toEqual({ cityId: city.id });
   expect(councilBriefing(s).attitude.heading).toBe('A restless city');
+});
+
+it('issues legal, campaign-specific orders and withdraws them when the conditions change', () => {
+  const s = createInitialGameState(2026, 36, 36, 4);
+  const human = s.civs.find((c) => c.isHuman)!;
+  const city = Object.values(s.cities).find((c) => c.ownerCivId === human.id)!;
+  const rival = s.civs.find((c) => c !== human && c.templateId !== 'barbarians')!;
+  const soldier = Object.values(s.units).find(
+    (u) => u.ownerCivId === human.id && u.typeId === 'warrior',
+  )!;
+  s.units = { [soldier.id]: soldier };
+  soldier.pos = { x: city.pos.x + 1, y: city.pos.y };
+  city.productionQueue = [];
+  human.activeTechId = null;
+  human.visibleBitset.fill(-1);
+  s.diplomacy[pairKey(human.id, rival.id)] = { status: 'war', met: true, deals: [], contested: 0 };
+  const reports = councilBriefing(s);
+  for (const [report, type] of [
+    [reports.science, 'SELECT_TECH'],
+    [reports.military, 'MOVE_UNIT'],
+    [reports.trade, 'SET_PRODUCTION'],
+    [reports.foreign, 'OFFER_PEACE'],
+  ] as const) {
+    const cmd = report.order!.command;
+    expect(cmd.type).toBe(type);
+    const { nextState, events } = applyCommand(s, cmd);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.some((e) => e.type === 'COMMAND_REJECTED')).toBe(false);
+    expect(
+      Object.values(councilBriefing(nextState)).some(
+        (r) => JSON.stringify(r.order?.command) === JSON.stringify(cmd),
+      ),
+    ).toBe(false);
+  }
+  city.loyaltyLoss = 4;
+  expect(councilBriefing(s).attitude.order?.command.type).toBe('MOVE_UNIT');
+  s.activeCivIndex = s.civs.indexOf(rival);
+  expect(Object.values(councilBriefing(s)).every((r) => !r.order)).toBe(true);
 });

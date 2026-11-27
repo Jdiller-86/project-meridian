@@ -43,7 +43,7 @@ function medal(set: string, id: string, label = ''): HTMLImageElement {
 function yieldMedal(id: string, label: string, value: string | number) {
   const stat = document.createElement('span');
   stat.className = 'yield-stat';
-  stat.title = label;
+  stat.dataset.tip = label;
   stat.append(medal('icons', id, label + ' '), String(value));
   return stat;
 }
@@ -57,7 +57,7 @@ function meter(label: string, value: number, max: number) {
 }
 
 export interface HudActions {
-  dispatch: (cmd: GameCommand) => void;
+  dispatch: (cmd: GameCommand) => SimEvent[] | undefined;
   onSelectUnit: (unitId: string | null, centerPos?: GridCoord) => void;
   onToggleMove: () => void;
   onEndTurn: () => void;
@@ -128,7 +128,7 @@ export class HudController {
   constructor(initialState: GameState, actions: HudActions) {
     this.state = initialState;
     this.actions = actions;
-    this.council = new AdvisorCouncil(() => this.state, destination => {
+    this.council = new AdvisorCouncil(actions.dispatch, () => this.state, destination => {
       if (destination === 'research') this.techTree.open(this.state);
       else if (destination === 'diplomacy') {
         const dip = document.getElementById('btn-diplomacy')!;
@@ -503,6 +503,7 @@ export class HudController {
     const offers = new CartographyDropdown().configure('Trade resource', resources);
     const trade = document.createElement('form');
     const gold = document.createElement('input');
+    gold.id = 'trade-price';
     gold.type = 'number';
     gold.min = '1';
     gold.value = '5';
@@ -511,6 +512,7 @@ export class HudController {
     const limitPrice = () => {
       gold.max = String(offers.value.startsWith('buy/') ? human.gold : rival.gold);
       gold.value = String(Math.min(Number(gold.max), Math.max(1, gold.valueAsNumber || 1)));
+      if (gold.hasAttribute('aria-invalid')) gold.dispatchEvent(new Event('input', {bubbles:true}));
     };
     offers.onchange = limitPrice;
     limitPrice();
@@ -556,7 +558,7 @@ export class HudController {
       this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
     }
 
-    this.techBtn.title = this.techBtn.textContent?.trim() ?? 'Research';
+    this.techBtn.dataset.tip = this.techBtn.textContent?.trim() ?? 'Research';
     this.techTree.render(this.state);
     const readyUnits = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === this.human.id && u.movesLeft > 0 && !u.fortified,
@@ -656,7 +658,7 @@ export class HudController {
     this.cityTitleEl.textContent = `${city.name} (Pop ${city.population})`;
     const loyalty = document.createElement('span');
     loyalty.className = 'yield-stat';
-    loyalty.title = 'Loyalty';
+    loyalty.dataset.tip = 'Loyalty';
     if ((city.loyaltyLoss ?? 0) > 0) loyalty.append(medal('actions', 'loyalty_warn', 'Falling '));
     loyalty.append('Loyalty ' + city.loyalty + '/100', meter('City loyalty', city.loyalty, 100));
     this.cityYieldsEl.replaceChildren(
@@ -695,11 +697,12 @@ export class HudController {
       const treasury = this.state.civs.find((c) => c.id === city.ownerCivId)!.gold;
       const rush = this.rushBuyBtn as HTMLButtonElement;
       rush.disabled = active.kind === 'wonder' || treasury < rushGold;
-      rush.title = rush.disabled
+      rush.dataset.tip = rush.disabled
         ? active.kind === 'wonder'
           ? 'Wonders cannot be rushed'
           : `Requires ${rushGold} gold. Treasury: ${treasury}.`
         : '';
+      rush.setAttribute('aria-description', rush.dataset.tip);
       this.rushBuyBtn.classList.remove('hidden');
     } else {
       this.cityActiveProdEl.textContent = 'No active production';

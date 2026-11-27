@@ -44,6 +44,7 @@ export class NewGameModal {
     this.player.onchange = () => this.preview();
     this.dialog.querySelector<HTMLButtonElement>('[data-roll]')!.onclick = () => {
       seed.value = String(rollSeed());
+      seed.dispatchEvent(new Event('input', {bubbles:true}));
       seed.focus();
     };
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
@@ -71,7 +72,7 @@ export class NewGameModal {
   private preview() {
     const civ = CIVS_BY_ID[this.player.value]!;
     const badge = this.dialog.querySelector<HTMLElement>('.civ-banner')!;
-    badge.style.backgroundColor = civ.color;
+    badge.style.setProperty('--civ-color', civ.color);
     badge.style.color = civInk(civ.color);
     badge.textContent = civ.name.slice(0, 1);
     this.dialog.querySelector('.civ-name')!.textContent = civ.name;
