@@ -16,6 +16,7 @@ import {
   completeCityProduction,
   getAvailableBuilds,
   cityWorkforce,
+  growthPlots,
   startWorldBank,
   isProductionAvailable,
   getProductionItemCost,
@@ -449,6 +450,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         lockedTiles: [],
       };
 
+      delete tile.improvement;
       rebuildBorders(nextState);
       delete nextState.units[settler.id];
       for (const player of nextState.civs) recomputeVisibility(nextState, player.id);
@@ -464,6 +466,14 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
+    case 'IMPROVE_TILE': {
+      const city = nextState.cities[cmd.cityId]!;
+      const plot = growthPlots(nextState, city).find(p => p.tile.x === cmd.tile.x && p.tile.y === cmd.tile.y);
+      if (!plot) return reject(state, cmd.type, 'No growth improvement is available on that tile');
+      tiles[getTileIndex(plot.tile.x, plot.tile.y, width)] = { ...plot.tile, improvement: plot.improvement.id };
+      city.pendingImprovements = city.pendingImprovements! - 1;
+      return { nextState, events: [{ type: 'TILE_IMPROVED', cityId: city.id, tile: {x: plot.tile.x, y: plot.tile.y}, improvement: plot.improvement.id }] };
+    }
     case 'TOGGLE_WORK_TILE': {
       const city = nextState.cities[cmd.cityId]!;
       const { plots, workers } = cityWorkforce(nextState, city);

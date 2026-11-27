@@ -1,7 +1,7 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   productionRecommendations, calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
-  getProductionItemCost, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
+  getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { art, entries, eras, wonderKey } from './codexEntries.js';
@@ -11,6 +11,8 @@ import './cityScreen.css';
 
 type Order = City['productionQueue'][number];
 const asset = (name: string) => '/assets/city-ledger/' + name + '.webp';
+const improvementArt = (key: string) => '/assets/improvements/' + key + '.webp';
+const yieldNames = {food: 'food', prod: 'production', trade: 'trade'};
 const id = (name: string) => document.getElementById(name)!;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
   const node = document.createElement(tag);
@@ -56,6 +58,8 @@ function orderName(order: Order) {
 export class CityScreen {
   private cityId = '';
   private section = 'production';
+  private planning = false;
+  private previewPlot = '';
   private readonly dialog = document.querySelector<HTMLDialogElement>('#city-modal')!;
   private readonly focus = document.querySelector<CartographyDropdown>('#city-focus')!;
   private readonly filter = document.querySelector<CartographyDropdown>('#city-filter')!;
@@ -74,12 +78,20 @@ export class CityScreen {
     this.focus.onchange = () => this.dispatch({ type: 'SET_CITY_FOCUS', cityId: this.cityId, focus: this.focus.value as City['focus'] });
     this.filter.configure('Filter build catalogue', [['all', 'All projects'], ['unit', 'Units'], ['building', 'Buildings'], ['wonder', 'Wonders & projects']]);
     this.filter.onchange = () => this.render();
+    id('growth-mode').onclick = () => {
+      this.planning = !this.planning;
+      this.previewPlot = '';
+      this.render();
+    };
     id('btn-rush-buy').onclick = () => this.dispatch({ type: 'RUSH_BUY', cityId: this.cityId });
   }
 
-  open(cityId: string) {
+  open(cityId: string, growth = false) {
     this.cityId = cityId;
-    this.section = 'production';
+    this.section = growth ? 'citizens' : 'production';
+    this.planning = growth;
+    this.previewPlot = '';
+    id('growth-result').textContent = '';
     this.filter.value = 'all';
     if (!this.dialog.open) this.dialog.showModal();
     this.render();
@@ -209,6 +221,42 @@ export class CityScreen {
     const pinsFull = city.lockedTiles.length >= workforce.workers;
     const state = this.state();
     const width = state.map.width;
+    const choices = growthPlots(state, city, workforce.plots);
+    const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+    const planning = this.planning && choices.length > 0;
+    const remaining = city.pendingImprovements ?? 0;
+    id('city-growth').hidden = planning;
+    id('city-growth-heading').textContent = planning ? 'Develop a rural tile' : 'Population & growth';
+    id('growth-plan').hidden = !remaining;
+    id('growth-title').textContent = remaining === 1 ? 'One growth improvement available' : remaining + ' growth improvements available';
+    id('growth-help').textContent = !choices.length ? 'Your choice is saved until an eligible plot becomes available.' :
+      'Choose a plot beside the city center or another improvement. Preview its yield before building.';
+    id('growth-mode').hidden = !choices.length;
+    id('growth-mode').textContent = planning ? 'View worker assignments' : 'Choose an improvement';
+    id('city-governor').hidden = id('worker-help').hidden = planning;
+    id('city-plots-title').textContent = planning ? 'Available improvements' : 'Workable land';
+    if (planning) id('city-workers').textContent = 'Preview a plot on the map or in the list.';
+    const options = new Map(choices.map(p => [p.tile, p.improvement]));
+    const preview = (key: string) => {
+      this.previewPlot = key;
+      this.render();
+      id('growth-preview').querySelector('button')?.focus();
+    };
+    const panel = id('growth-preview');
+    panel.replaceChildren();
+    const selected = planning && choices.find(p => this.previewPlot === p.tile.x + ', ' + p.tile.y);
+    panel.hidden = !selected;
+    if (selected) {
+      const {tile, improvement} = selected;
+      const before = workforce.plots.find(p => p.tile === tile)!.yields[improvement.yield];
+      panel.append(entry(improvement.name + ' · ' + this.previewPlot,
+        before + ' → ' + (before + improvement.bonus) + ' ' + yieldNames[improvement.yield] + ' per turn when worked',
+        improvementArt(improvement.id)), action('Build ' + improvement.name, 'Build ' + improvement.name, 'build-improvement', () => {
+          this.dispatch({type: 'IMPROVE_TILE', cityId: city.id, tile: {x: tile.x, y: tile.y}});
+          if (this.state().map.tiles[tile.y * width + tile.x]?.improvement === improvement.id)
+            id('growth-result').textContent = improvement.name + ' built at ' + tile.x + ', ' + tile.y + '.';
+        }));
+    }
     const center = state.map.tiles[city.pos.y * width + city.pos.x]!;
     const cells = [center, ...workforce.plots.map(p => p.tile)].map(tile => {
       let dx = tile.x - city.pos.x;
@@ -226,31 +274,54 @@ export class CityScreen {
       const plot = workforce.plots[i - 1];
       const coord = tile.x + ', ' + tile.y;
       const pinned = plot?.locked ?? false;
-      const label = i === 0 ? 'City center' : (pinned ? 'Unpin' : 'Pin') + ' ' + tile.terrain + ' at ' + coord;
+      const option = options.get(tile);
+      const label = i === 0 ? 'City center' : planning ? (option ? 'Preview ' + option.name : 'Unavailable') + ' at ' + coord :
+        (pinned ? 'Unpin' : 'Pin') + ' ' + tile.terrain + ' at ' + coord;
       const tileButton = action('', label, 'map-' + tile.x + '-' + tile.y, () =>
-        this.dispatch({ type: 'TOGGLE_WORK_TILE', cityId: city.id, tile: { x: tile.x, y: tile.y } }));
+        planning ? preview(coord) : this.dispatch({ type: 'TOGGLE_WORK_TILE', cityId: city.id, tile: { x: tile.x, y: tile.y } }));
       tileButton.className = 'city-land';
-      tileButton.disabled = i === 0 || (!pinned && pinsFull);
+      tileButton.disabled = i === 0 || (planning ? !option : !pinned && pinsFull);
       tileButton.style.left = (100 * (x - left) / cols) + '%';
       tileButton.style.top = (100 * (y - top) / rows) + '%';
       tileButton.style.width = (200 / cols) + '%';
       tileButton.style.height = (200 / rows) + '%';
       tileButton.style.backgroundImage = 'url(/assets/terrain_connected/portraits/' + tile.terrain + '.png)';
       if (i === 0) {
-        const era = state.civs.find(c => c.id === city.ownerCivId)!.era;
-        tileButton.append(image('/assets/cities/frames/city_era_' + era + '.png'));
+        tileButton.append(image('/assets/cities/frames/city_era_' + civ.era + '.png'));
+      } else if (planning) {
+        tileButton.setAttribute('aria-pressed', String(!!option && coord === this.previewPlot));
+        if (option) {
+          const marker = image(improvementArt(option.id));
+          marker.className = 'proposed-improvement';
+          tileButton.append(marker, el('span', coord === this.previewPlot ? '✓' : '+'));
+        }
+        else if (tile.improvement) tileButton.append(image(improvementArt(tile.improvement)));
       } else {
+        if (tile.improvement) tileButton.append(image(improvementArt(tile.improvement)));
         tileButton.setAttribute('aria-pressed', String(pinned));
         if (i <= workforce.workers || pinned) tileButton.append(el('span', pinned ? '◆' : '●'));
       }
       return tileButton;
     }));
-    id('city-plots').replaceChildren(...workforce.plots.map(({tile, yields, locked}, i) => {
+    id('city-plots').replaceChildren(...workforce.plots.flatMap(({tile, yields, locked}, i) => {
       const coord = tile.x + ', ' + tile.y;
+      if (planning) {
+        const option = options.get(tile);
+        if (!option) return [];
+        const resource = tile.resource && RESOURCES_BY_ID[tile.resource];
+        const terrain = TERRAIN_BY_ID[tile.terrain]!.name;
+        const site = resource && (!resource.revealTech || civ.unlockedTechs.includes(resource.revealTech))
+          ? terrain + ' · ' + resource.name : terrain;
+        const row = entry(option.name + ' · ' + coord, site + ' · +' +
+          option.bonus + ' ' + yieldNames[option.yield] + ' when worked', improvementArt(option.id));
+        row.append(action('Preview', 'Preview ' + option.name + ' at ' + coord, 'preview-' + coord, () => preview(coord)));
+        return [row];
+      }
       const status = i < workforce.workers ? 'Working' : 'Idle';
       const row = entry(TERRAIN_BY_ID[tile.terrain]!.name + ' · ' + coord,
-        status + ' · ' + yields.food + ' food · ' + yields.prod + ' production · ' + yields.trade + ' trade',
-        '/assets/terrain_connected/portraits/' + tile.terrain + '.png');
+        (tile.improvement ? IMPROVEMENTS_BY_ID[tile.improvement]!.name + ' · ' : '') + status + ' · ' +
+          yields.food + ' food · ' + yields.prod + ' production · ' + yields.trade + ' trade',
+        tile.improvement ? improvementArt(tile.improvement) : '/assets/terrain_connected/portraits/' + tile.terrain + '.png');
       const btn = action(locked ? 'Unpin' : 'Pin', (locked ? 'Unpin' : 'Pin') + ' plot ' + coord, 'plot-' + tile.x + '-' + tile.y, () =>
         this.dispatch({ type: 'TOGGLE_WORK_TILE', cityId: city.id, tile: {x: tile.x, y: tile.y} }));
       btn.disabled = !locked && pinsFull;

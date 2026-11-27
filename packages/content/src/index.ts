@@ -2,6 +2,7 @@ import { z } from 'zod';
 import difficulties from '../data/difficulties.json' with { type: 'json' };
 import healingJson from '../data/healing.json' with { type: 'json' };
 import terrainJson from '../data/terrain.json' with { type: 'json' };
+import improvementsJson from '../data/improvements.json' with { type: 'json' };
 import unitsJson from '../data/units.json' with { type: 'json' };
 import techsJson from '../data/techs.json' with { type: 'json' };
 import buildingsJson from '../data/buildings.json' with { type: 'json' };
@@ -11,6 +12,8 @@ import {
   BuildingDefSchema,
   CivDefSchema,
   ResourceDefSchema,
+  ResourceIdSchema,
+  TerrainIdSchema,
   TechDefSchema,
   TerrainDefSchema,
   UnitDefSchema,
@@ -58,6 +61,12 @@ function indexById<T extends { id: string }>(items: readonly T[]): Record<string
 }
 
 export const TERRAIN_BY_ID: Record<string, TerrainDef> = indexById(TERRAIN_LIST);
+export const IMPROVEMENTS = z.array(z.object({
+  id: z.string().min(1), name: z.string().min(1),
+  terrains: z.array(TerrainIdSchema), resources: z.array(ResourceIdSchema),
+  yield: z.enum(['food', 'prod', 'trade']), bonus: z.number().int().positive(),
+})).parse(improvementsJson);
+export const IMPROVEMENTS_BY_ID = indexById(IMPROVEMENTS);
 export const UNITS_BY_ID: Record<string, UnitDef> = indexById(UNIT_LIST);
 export const TECHS_BY_ID: Record<string, TechDef> = indexById(TECH_LIST);
 export const BUILDINGS_BY_ID: Record<string, BuildingDef> = indexById(BUILDING_LIST);

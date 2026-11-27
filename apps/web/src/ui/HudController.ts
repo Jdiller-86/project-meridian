@@ -15,6 +15,7 @@ import {
 } from '@meridian/content';
 import {
   getAvailableTechs,
+  growthPlots,
   canEmbark,
   getMoveGroup,
   healingPerTurn,
@@ -180,7 +181,14 @@ export class HudController {
         visit: () => this.techTree.open(this.state, this.decisions.open) });
     }
     for (const city of Object.values(this.state.cities)) {
-      if (city.ownerCivId !== this.human.id || city.productionQueue.length) continue;
+      if (city.ownerCivId !== this.human.id) continue;
+      if (city.pendingImprovements && growthPlots(this.state, city).length) {
+        choices.push({ icon: 'food', label: 'Choose a tile improvement', detail: city.name, visit: () => {
+          this.actions.onSelectUnit(null, city.pos);
+          this.cities.open(city.id, true);
+        } });
+      }
+      if (city.productionQueue.length) continue;
       choices.push({ icon: 'production', label: 'Choose production', detail: city.name, visit: () => {
         this.actions.onSelectUnit(null, city.pos);
         this.openCityModal(city.id);
@@ -249,7 +257,8 @@ export class HudController {
       }).classList.add('war-status');
     }
     for (const choice of this.pendingChoices())
-      add(choice.icon === 'science' ? 'Choose tech' : choice.detail + ' · City idle', choice.visit);
+      add(choice.icon === 'science' ? 'Choose tech' : choice.detail +
+        (choice.icon === 'food' ? ' · Choose improvement' : ' · City idle'), choice.visit);
     for (const city of Object.values(this.state.cities).filter(
       (c) => c.ownerCivId === this.human.id,
     )) {

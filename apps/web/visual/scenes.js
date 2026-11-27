@@ -1,6 +1,7 @@
 import {
   createInitialGameState,
   getTileIndex,
+  foodToGrow,
   getTileVisibility,
   pairKey,
   rebuildBorders,
@@ -106,6 +107,7 @@ export async function prepareScene(scene) {
   human.activeTechId = 'pottery';
   home.productionQueue = [{ kind: 'unit', id: 'warrior' }];
   const rival = state.civs.find((c) => !c.isHuman && c.templateId !== 'barbarians');
+  if (scene === 'city-growth') home.foodProgress = foodToGrow(home.population);
   if (scene === 'seam-orders') {
     home.pos = { x: 0, y: 14 };
     const scout = Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior');

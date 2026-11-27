@@ -83,6 +83,11 @@
 
 
 #city-territory { position: relative; max-width: 340px; margin: 12px auto; }
+#growth-plan, #growth-preview { padding-block: 9px; border-block-start: 1px solid #bba582; }
+#growth-preview .city-entry { border: 0; }
+.city-land > * { grid-area: 1 / 1; }
+.city-land .proposed-improvement { opacity: .72; }
+.city-land .proposed-improvement + span { transform: translateY(55%); }
 #city-modal .city-land {
   position: absolute; display: grid; place-items: center; border: 0; padding: 0;
   clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);

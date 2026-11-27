@@ -331,12 +331,18 @@
             </div>
           </section>
           <section id="citizens-page" class="city-spread" hidden>
-            <div class="city-column"><h3>Population &amp; growth</h3><div id="city-growth"></div>
-              <div class="city-column-heading"><h4>Governor focus</h4><cartography-dropdown id="city-focus"></cartography-dropdown></div>
+            <div class="city-column"><h3 id="city-growth-heading">Population &amp; growth</h3><div id="city-growth"></div>
+              <div id="growth-plan" hidden>
+                <h4 id="growth-title"></h4><p id="growth-help" class="city-note"></p>
+                <button type="button" id="growth-mode" class="hud-btn"></button>
+              </div>
+              <div class="city-column-heading" id="city-governor"><h4>Governor focus</h4><cartography-dropdown id="city-focus"></cartography-dropdown></div>
               <div id="city-territory" role="group" aria-label="City territory and worker assignments"></div>
-              <p class="city-note">Pin a plot to assign a citizen. The governor assigns the remaining workers by focus.</p>
+              <div id="growth-preview" hidden></div>
+              <div id="growth-result" role="status"></div>
+              <p class="city-note" id="worker-help">Pin a plot to assign a citizen. The governor works improved plots first, then uses your focus.</p>
             </div>
-            <div class="city-column"><h3>Workable land</h3><p id="city-workers" class="city-note"></p><div id="city-plots"></div></div>
+            <div class="city-column"><h3 id="city-plots-title">Workable land</h3><p id="city-workers" class="city-note"></p><div id="city-plots"></div></div>
           </section>
           <section id="holdings-page" class="city-spread" hidden>
             <div class="city-column"><h3>Buildings &amp; wonders</h3><div id="city-buildings"></div></div>

@@ -38,6 +38,7 @@ foodToGrow(pop) = 16 + 6 * pop + floor(0.5 * pop^2)
 | 10 &rarr; 11 | 126 | +10 | 13 turns |
 
 - **Food Consumption:** Each population point consumes `2 Food / turn`.
+- Each population gain banks one tile improvement for that city. Placement extends from the city center or an improved plot into eligible owned land or coastal water. The per-tile bonus applies when the plot is worked. Pinned assignments take priority, followed by improved plots and governor focus.
 - **Granary Effect:** Retains `50%` of the food bucket after growth (effectively doubling growth speed) and adds `+1 Food` to worked Grassland/Plains tiles.
 - **Happiness Cap:** Each city starts with `3 Base Happy` + `1 per unique connected Luxury` + building bonuses (Temple `+2`, Cathedral `+3`, Colosseum `+2`). If `pop > happinessCap`, excess citizens become **Unhappy** and produce `0` yields (preventing runaway growth without annoying city-riot popups).
 

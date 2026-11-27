@@ -7,7 +7,7 @@ const lessons = [
   ['capital', 'Found your capital', 'Select your settler, inspect the nearby food and production, then choose Found City on the unit card. You can settle on your starting tile.'],
   ['research', 'Choose a discovery', 'Open research. Select a small advisor portrait for advice, then choose an available technology or civic. Your cities contribute science each turn.'],
   ['production', 'Give the workshop an order', 'Open production. Read the advisor portraits beside a project, then choose Queue. You can add more orders and move them up or down.'],
-  ['workers', 'Put your citizens to work', 'Open Citizens in your city. Compare food, production and trade on the plots. Choose a governor focus or pin a plot to assign a worker.'],
+  ['workers', 'Put your citizens to work', 'Open Citizens to compare plots or pin a worker. Each time the city grows, choose a tile to improve and preview its yield before building.'],
   ['holdings', 'Survey your territory', 'Open Holdings. Connected resources support trade and some units. Culture expands your borders, and a falling loyalty score can cost you a city.'],
   ['units', 'Give a field order', 'Select a ready unit. Move shows reachable tiles. Fortify holds position. Before attacking, check the unit’s owner and treaty status.'],
   ['turn', 'End your turn', 'Choose End Turn. Review any outstanding orders, then let the other civilizations act. Your cities will grow, build and research.'],

@@ -6,6 +6,8 @@ import { availableResource, relation, updateContacts } from './diplomacy.js';
 import {
   CIVS_BY_ID,
   HEALING,
+  IMPROVEMENTS,
+  IMPROVEMENTS_BY_ID,
   buildingBonus,
   RESOURCE_LIST,
   BUILDINGS_BY_ID,
@@ -111,7 +113,10 @@ export function tileYields(
     food += effects?.medievalPlainsFood ?? 0;
     trade += effects?.medievalPlainsTrade ?? 0;
   }
-  return { food, prod, trade };
+  const yields = { food, prod, trade };
+  const improvement = tile.improvement && IMPROVEMENTS_BY_ID[tile.improvement];
+  if (improvement) yields[improvement.yield] += improvement.bonus;
+  return yields;
 }
 
 export function cityWorkforce(state: GameState, city: City) {
@@ -125,10 +130,33 @@ export function cityWorkforce(state: GameState, city: City) {
     const locked = city.lockedTiles.some(p => p.x === tile.x && p.y === tile.y);
     return { tile, yields, score, locked };
   });
-  plots.sort((a, b) => Number(b.locked) - Number(a.locked) || b.score - a.score);
+  plots.sort((a, b) => Number(b.locked) - Number(a.locked) ||
+    Number(!!b.tile.improvement) - Number(!!a.tile.improvement) || b.score - a.score);
   const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
   const happyCap = 3 + luxuries.length + buildingBonus(city.buildings, 'happiness');
   return { plots, happyCap, workers: Math.min(city.population, happyCap, plots.length) };
+}
+
+export function growthPlots(state: GameState, city: City, plots?: ReturnType<typeof cityWorkforce>['plots']) {
+  if (!city.pendingImprovements) return [];
+  const {width, height, tiles} = state.map;
+  const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const centers = new Set(Object.values(state.cities).map(c => getTileIndex(c.pos.x, c.pos.y, width)));
+  return (plots ?? cityWorkforce(state, city).plots).flatMap(({tile}) => {
+    if (tile.improvement || tile.hasBarbarianCamp || tile.hasRuins || tile.terrain === 'mountain' ||
+        tile.terrain === 'ocean' || centers.has(getTileIndex(tile.x, tile.y, width))) return [];
+    const adjacent = getNeighbors8(tile, width, height).some(p => {
+      if (p.x === city.pos.x && p.y === city.pos.y) return true;
+      const neighbor = tiles[getTileIndex(p.x, p.y, width)]!;
+      return neighbor.ownerCityId === city.id && !!neighbor.improvement;
+    });
+    if (!adjacent) return [];
+    const resource = tile.resource && RESOURCES_BY_ID[tile.resource];
+    const visible = resource && (!resource.revealTech || civ.unlockedTechs.includes(resource.revealTech));
+    const improvement = (visible && IMPROVEMENTS.find(i => i.resources.includes(resource.id))) ||
+      IMPROVEMENTS.find(i => i.terrains.includes(tile.terrain));
+    return improvement ? [{tile, improvement}] : [];
+  });
 }
 
 export function computeCityYields(state: GameState, city: City, workforce = cityWorkforce(state, city)): CityYields {
@@ -383,6 +411,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     const needed = foodToGrow(city.population);
     if (city.foodProgress >= needed) {
       city.population += 1;
+      city.pendingImprovements = (city.pendingImprovements ?? 0) + 1;
       city.foodProgress = Math.floor(needed * buildingBonus(city.buildings, 'foodRetention'));
       events.push({ type: 'CITY_GREW', cityId: city.id, population: city.population });
     }

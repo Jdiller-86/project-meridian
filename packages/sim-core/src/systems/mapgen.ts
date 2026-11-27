@@ -5,6 +5,7 @@ import {
   TERRAIN_BY_ID,
   CIV_LIST,
   DIFFICULTIES,
+  IMPROVEMENTS_BY_ID,
   RESOURCE_LIST,
   RESOURCES_BY_ID,
   TECHS_BY_ID,
@@ -478,6 +479,7 @@ export function restoreGameState(saved: GameState): GameState {
         t.x === i % saved.map.width &&
         t.y === Math.floor(i / saved.map.width) &&
         TERRAIN_BY_ID[t.terrain] &&
+        (t.improvement === undefined || Object.hasOwn(IMPROVEMENTS_BY_ID, t.improvement)) &&
         (!t.resource || RESOURCES_BY_ID[t.resource]) &&
         (!t.ownerCivId || owners.has(t.ownerCivId)),
     ) ||
@@ -518,6 +520,7 @@ export function restoreGameState(saved: GameState): GameState {
         Number.isSafeInteger(c.population) &&
         c.population > 0 &&
         Array.isArray(c.lockedTiles) &&
+        (c.pendingImprovements === undefined || (Number.isSafeInteger(c.pendingImprovements) && c.pendingImprovements >= 0)) &&
         c.lockedTiles.every(p => p && Number.isInteger(p.x) && p.x >= 0 && p.x < saved.map.width &&
           Number.isInteger(p.y) && p.y >= 0 && p.y < saved.map.height) &&
         Array.isArray(c.buildings) &&

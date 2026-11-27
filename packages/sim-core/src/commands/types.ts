@@ -23,6 +23,7 @@ export type PlayerCommand =
   | { type: 'QUEUE_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
   | { type: 'EDIT_QUEUE'; cityId: CityId; index: number; action: 'earlier' | 'later' | 'remove' }
   | { type: 'TOGGLE_WORK_TILE'; cityId: CityId; tile: GridCoord }
+  | { type: 'IMPROVE_TILE'; cityId: CityId; tile: GridCoord }
   | { type: 'RUSH_BUY'; cityId: CityId }
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
@@ -59,6 +60,7 @@ export type SimEvent =
   | { type: 'UNIT_FORTIFIED'; unitId: UnitId }
   | { type: 'CITY_FOUNDED'; cityId: CityId; pos: GridCoord; name: string }
   | { type: 'CITY_GREW'; cityId: CityId; population: number }
+  | { type: 'TILE_IMPROVED'; cityId: CityId; tile: GridCoord; improvement: string }
   | { type: 'QUEUE_CHANGED'; cityId: CityId }
   | { type: 'WORK_TILE_CHANGED'; cityId: CityId; tile: GridCoord }
   | { type: 'PRODUCTION_SET'; cityId: CityId; itemId: string }

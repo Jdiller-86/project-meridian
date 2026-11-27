@@ -25,6 +25,8 @@ import {
 } from 'pixi.js';
 import {
   CIVS_BY_ID,
+  IMPROVEMENTS,
+  IMPROVEMENTS_BY_ID,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
   UNITS_BY_ID,
@@ -260,6 +262,7 @@ export class IsoMapView {
     private readonly atmosphere: AmbientWorldLayer,
     private readonly citySheet: Spritesheet<CityAtlas>,
     private readonly landmarkSheet: Spritesheet,
+    private readonly improvements: Record<string, Texture>,
     private readonly armySheet: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
@@ -413,6 +416,7 @@ export class IsoMapView {
       wildlife,
       cities,
       landmarks,
+      improvements,
       armies,
       units,
     ] = await Promise.all([
@@ -439,6 +443,8 @@ export class IsoMapView {
       atlas('ambient/wildlife'),
       atlas<CityAtlas>('cities'),
       atlas('landmarks'),
+      Promise.all(IMPROVEMENTS.map(async ({id}) =>
+        [id, await Assets.load<Texture>('/assets/improvements/' + id + '.webp')] as const)),
       atlas('armies'),
       Promise.all(UNIT_LIST.map(async ({ id }) => [id, await atlas('units/' + id)] as const)),
     ]);
@@ -460,6 +466,7 @@ export class IsoMapView {
       new AmbientWorldLayer(clouds, wildlife),
       cities,
       landmarks,
+      Object.fromEntries(improvements),
       armies,
       Object.fromEntries(units),
       callbacks,
@@ -1127,6 +1134,7 @@ export class IsoMapView {
     const details: string[] = [];
     if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
     if (tile.hasRuins) details.push('Ancient Ruins');
+    if (tile.improvement) details.push(IMPROVEMENTS_BY_ID[tile.improvement]!.name);
     const resource = this.revealedResource(tile);
     if (resource) details.push(resource.name + (tile.connectedResource ? ' / Connected' : ''));
     if (tile.hasRoad) details.push(tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
@@ -1462,7 +1470,7 @@ export class IsoMapView {
           if (tile.terrain === 'coast') this.atmosphere.coast.push(point);
           if (!water) this.atmosphere.land.push(point);
           const species = wildlifeByTerrain[terrain];
-          if (species && !city && !unitsHere.length && !tile.resource && !tile.hasRuins && !tile.hasBarbarianCamp) {
+          if (species && !city && !unitsHere.length && !tile.resource && !tile.improvement && !tile.hasRuins && !tile.hasBarbarianCamp) {
             this.atmosphere.terrainWildlife.sites.set(gy * width + gx, { ...point, species });
           }
         }
@@ -1567,6 +1575,7 @@ export class IsoMapView {
         }
 
         const landmarks: Texture[] = [];
+        if (tile.improvement && !city) landmarks.push(this.improvements[tile.improvement]!);
         const ruin = tile.hasRuins
           ? this.landmarkSheet.textures[ruinFrames[tileArtHash(gx, gy, this.state.seed) % ruinFrames.length]!]
           : undefined;

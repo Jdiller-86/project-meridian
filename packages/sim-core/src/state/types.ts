@@ -41,6 +41,7 @@ export interface Tile {
   x: number;
   y: number;
   terrain: TerrainType;
+  improvement?: string;
   hasRiver: boolean;
   riverEdges: number; // 4-bit mask (N=1, E=2, S=4, W=8)
   resource: ResourceId | null;
@@ -80,6 +81,7 @@ export interface City {
   pos: GridCoord;
   population: number;
   foodProgress: number;
+  pendingImprovements?: number;
   productionQueue: Array<{ kind: 'unit' | 'building' | 'wonder'; id: string }>;
   bankTurns?: number;
   productionProgress: number;

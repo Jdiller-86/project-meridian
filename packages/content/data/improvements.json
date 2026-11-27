@@ -1,0 +1,8 @@
+[
+  { "id": "farm", "name": "Farm", "terrains": ["grassland", "plains"], "resources": ["wheat"], "yield": "food", "bonus": 1 },
+  { "id": "woodcutters", "name": "Woodcutters’ camp", "terrains": ["forest"], "resources": [], "yield": "prod", "bonus": 1 },
+  { "id": "mine", "name": "Mine", "terrains": ["hills"], "resources": ["iron", "coal", "stone", "gold_ore", "gems", "saltpeter"], "yield": "prod", "bonus": 1 },
+  { "id": "fishery", "name": "Fishery", "terrains": ["coast"], "resources": ["fish"], "yield": "food", "bonus": 1 },
+  { "id": "pasture", "name": "Pasture", "terrains": ["tundra"], "resources": ["cattle", "horses"], "yield": "food", "bonus": 1 },
+  { "id": "trading_post", "name": "Trading post", "terrains": ["desert"], "resources": ["spices", "silk", "wine", "dye", "ivory", "oil"], "yield": "trade", "bonus": 1 }
+]

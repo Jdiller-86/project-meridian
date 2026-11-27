@@ -16,6 +16,7 @@ import {
   calculateRushBuyCost,
   getProductionItemCost,
   getAvailableBuilds,
+  growthPlots,
   isProductionAvailable,
   getAvailableTechs,
 } from '../systems/economy.js';
@@ -241,6 +242,11 @@ export function runAiTurn(
             ? 'trade'
             : 'balanced';
       if (focus !== city.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus });
+      while (state.cities[city.id]!.pendingImprovements) {
+        const plot = growthPlots(state, state.cities[city.id]!)[0];
+        if (!plot) break;
+        issue({ type: 'IMPROVE_TILE', cityId: city.id, tile: { x: plot.tile.x, y: plot.tile.y } });
+      }
       if (
         eligible && project.kind === 'building' &&
         ['market', 'bank', 'library', 'factory', 'university'].includes(project.id)

@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, IMPROVEMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
 import { majorEvents, type EventNotice } from './majorEvents.js';
 
@@ -32,6 +32,10 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
       entries.push({turn, title: winner.isHuman ? 'Victory' : 'Defeat', body: CIVS_BY_ID[winner.templateId]!.name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.'});
+    } else if (event.type === 'TILE_IMPROVED') {
+      const city = state.cities[event.cityId];
+      if (city?.ownerCivId === human.id) entries.push({turn, title: IMPROVEMENTS_BY_ID[event.improvement]!.name + ' built',
+        body: city.name + ' improved the plot at (' + event.tile.x + ', ' + event.tile.y + ').'});
     } else if (event.type === 'CITY_GREW' || event.type === 'PRODUCTION_COMPLETED') {
       const city = state.cities[event.cityId];
       if (city?.ownerCivId !== human.id) continue;
