@@ -139,5 +139,5 @@ export function resolveDiplomacy(
       expires: state.turn + TRADE_DURATION,
     });
   }
-  return { type: 'DIPLOMACY_CHANGED', civId, targetCivId };
+  return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId };
 }

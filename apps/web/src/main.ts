@@ -23,6 +23,7 @@ import {
 } from '@meridian/sim-core';
 import { IsoMapView } from './renderer/IsoMapView.js';
 import { loadGameState, saveGameState } from './storage/saveStore.js';
+import { showWarNotice } from './ui/warNotice.js';
 import { HudController } from './ui/HudController.js';
 
 async function bootstrap(): Promise<void> {
@@ -240,6 +241,10 @@ async function bootstrap(): Promise<void> {
               status.textContent =
                 'AI Turns… ' + name + ' · ' + UNITS_BY_ID[unit.typeId]!.name + ' moves';
             syncAll(step.nextState, step.events);
+            for (const event of step.events) {
+              if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'DECLARE_WAR' && event.targetCivId === human.id)
+                await showWarNotice(step.nextState, event.civId);
+            }
             await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED') ? 360 : 230);
           }
           syncAll(result.nextState);
@@ -277,6 +282,7 @@ async function bootstrap(): Promise<void> {
         syncAll(loaded);
         mapView.centerOnHome();
         hud.showToast('Loaded manual save');
+        await showWarNotice(loaded);
         hud.promptDecisions();
       }, 'Could not read the manual save.');
     },
@@ -313,6 +319,7 @@ async function bootstrap(): Promise<void> {
   hud.setBusy(false);
   hudRoot.inert = false;
   container.querySelector('canvas')?.focus({ preventScroll: true });
+  await showWarNotice(state);
   hud.promptDecisions();
   if (autosaveStatus !== 'ready')
     hud.showToast(

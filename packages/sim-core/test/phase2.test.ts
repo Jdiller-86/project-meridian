@@ -312,7 +312,10 @@ describe('Six-civ utility turns and diplomacy', () => {
     expect(applyCommand(traded, trade).events[0]?.type).toBe('COMMAND_REJECTED');
     const allied = applyCommand(traded, { ...war, type: 'OFFER_ALLIANCE' }).nextState;
     expect(relation(allied, civId, targetCivId).status).toBe('alliance');
-    const hostile = applyCommand(allied, war).nextState;
+    const declaration = applyCommand(allied, war);
+    expect(declaration.events).toContainEqual({ type: 'DIPLOMACY_CHANGED', action: 'DECLARE_WAR', civId, targetCivId });
+    const hostile = declaration.nextState;
+    expect(applyCommand(hostile, war).events[0]?.type).toBe('COMMAND_REJECTED');
     expect(relation(hostile, targetCivId, civId).status).toBe('war');
     expect(availableResource(hostile, civId, 'wine')).toBe(1);
     const peace = applyCommand(hostile, { ...war, type: 'OFFER_PEACE' }).nextState;

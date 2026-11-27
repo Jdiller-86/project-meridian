@@ -37,10 +37,10 @@ export class DiplomacyScreen {
     };
   }
 
-  open() {
+  open(id = this.selected) {
     this.dialog.showModal();
     byId('btn-diplomacy').setAttribute('aria-expanded', 'true');
-    this.showCourt(this.selected);
+    this.showCourt(id);
     byId('dip-close').focus({ preventScroll: true });
     this.dialog.querySelector('.dip-book')!.scrollTop = 0;
   }

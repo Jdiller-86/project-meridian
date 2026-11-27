@@ -99,7 +99,7 @@ export async function roadSurfaceScene() {
 
 // These saves live only in the audit browser's isolated IndexedDB.
 export async function prepareScene(scene) {
-  const state = createInitialGameState(2026, 44, 28, 6, scene === 'foreign-standards' ? 'greece' : 'rome');
+  const state = createInitialGameState(2026, 44, 28, 6, ['foreign-standards', 'war-dispatch'].includes(scene) ? 'greece' : 'rome');
   const human = state.civs.find((c) => c.isHuman);
   const home = Object.values(state.cities).find((c) => c.ownerCivId === human.id);
   human.activeTechId = 'pottery';
@@ -125,6 +125,17 @@ export async function prepareScene(scene) {
     const fog = getTileIndex(22, 14, state.map.width);
     human.visibleBitset[fog >>> 5] &= ~(1 << (fog & 31));
     rebuildBorders(state);
+  }
+  if (scene === 'war-dispatch') {
+    state.units = {};
+    human.techProgress = 24;
+    for (const other of state.civs.filter(c => c !== human && c.templateId !== 'barbarians')) {
+      const hostile = ['rome', 'egypt'].includes(other.templateId);
+      state.diplomacy[pairKey(human.id, other.id)] = {
+        met: true, status: 'peace', treaty: !hostile, pastWarTurn: hostile ? state.turn : undefined,
+        contested: 0, deals: [],
+      };
+    }
   }
   if (scene === 'discovery') {
     human.techProgress = 24;

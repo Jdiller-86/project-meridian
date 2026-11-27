@@ -7,6 +7,8 @@ test('identical troops show their civilization and current treaty, including aft
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#hud:not([inert])').waitFor();
+  await expect(page.getByRole('alertdialog')).toContainText('You are at war with Rome');
+  await page.getByRole('button', {name: 'Acknowledge'}).click();
   const forces = page.locator('#hud-forces');
   await page.mouse.move(592, 450);
   await expect(forces).toHaveText('Rome · Warrior · At war');

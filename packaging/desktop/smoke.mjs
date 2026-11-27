@@ -92,7 +92,10 @@ try {
   await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
   await click('btn-end-turn');
   await click('decision-end');
-  await visible('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');
+  await until(async () => {
+    await js('document.querySelector("#war-notice[open] button")?.click()');
+    return js('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');
+  }, 'turn two after acknowledging any incoming declarations');
   await click('btn-load');
   await visible('document.querySelector("#hud-toast").textContent === "Loaded manual save" && document.querySelector("#hud-turn").textContent === "1"');
   assert.deepEqual(errors, []);

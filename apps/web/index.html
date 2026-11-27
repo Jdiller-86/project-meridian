@@ -236,6 +236,14 @@
         <footer class="council-orders"><button id="advice-order" class="hud-btn hud-btn-gold" hidden></button><button id="advice-action" class="hud-btn"></button><button id="advice-next" class="hud-btn hud-btn-primary">Next speaker</button></footer>
       </div>
     </dialog>
+    <dialog id="war-notice" class="folio" role="alertdialog" aria-labelledby="war-title" aria-describedby="war-terms">
+      <form method="dialog" class="folio-body">
+        <h2 id="war-title" tabindex="-1"></h2>
+        <div class="war-courts"></div>
+        <p id="war-terms"></p>
+        <button class="hud-btn hud-btn-primary" type="submit">Acknowledge</button>
+      </form>
+    </dialog>
     <dialog id="turn-decisions" class="folio" aria-labelledby="decision-title">
       <div class="folio-body"><header class="modal-header"><h2 id="decision-title">Your orders</h2><span id="decision-turn"></span></header>
         <div id="decision-list"></div>

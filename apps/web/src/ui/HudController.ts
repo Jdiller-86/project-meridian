@@ -1,4 +1,5 @@
 import { CityScreen } from './CityScreen.js';
+import { wartimeOpponents } from './warNotice.js';
 import { DiplomacyScreen } from './DiplomacyScreen.js';
 import { VictoryPanel } from './VictoryPanel.js';
 import { AdvisorCouncil } from './AdvisorCouncil.js';
@@ -238,7 +239,14 @@ export class HudController {
       button.textContent = label;
       button.onclick = action;
       nav.append(button);
+      return button;
     };
+    for (const rival of wartimeOpponents(this.state, this.human.id)) {
+      add('At war with ' + CIVS_BY_ID[rival.templateId]!.name, () => {
+        this.victory.close();
+        this.diplomacy.open(rival.id);
+      }).classList.add('war-status');
+    }
     for (const choice of this.pendingChoices())
       add(choice.icon === 'science' ? 'Choose tech' : choice.detail + ' · City idle', choice.visit);
     for (const city of Object.values(this.state.cities).filter(
