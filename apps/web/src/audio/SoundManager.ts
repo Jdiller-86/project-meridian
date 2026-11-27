@@ -16,6 +16,8 @@ export class SoundManager {
   private score: keyof typeof playlists = 'title';
   private track = 0;
   private fadeFrame = 0;
+  private musicGain = 0;
+  private switchingTrack = false;
   private repeats = 0;
   private restTimer?: number;
   muted = false;
@@ -25,10 +27,15 @@ export class SoundManager {
     } catch {
       /* Storage is optional. */
     }
+    this.music.onplaying = () => {
+      if (!this.music.paused && !this.switchingTrack && !this.fadeFrame && this.musicGain === 0)
+        this.fadeMusic(1, 3200);
+    };
     this.music.onended = () => {
-      if (this.fadeFrame) return;
-      if (this.repeats > 0) {
-        this.repeats--;
+      if (this.switchingTrack) return this.startTrack();
+      this.pauseMusic();
+      if (this.score === 'title' || this.repeats > 0) {
+        if (this.repeats > 0) this.repeats--;
         this.music.currentTime = 0;
         this.playMusic();
         return;
@@ -48,24 +55,54 @@ export class SoundManager {
     window.addEventListener('click', interact, { capture: true });
     window.addEventListener('keydown', interact, { capture: true });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.music.pause();
+      if (document.hidden) this.pauseMusic();
       else this.playMusic();
     });
   }
 
   private playMusic() {
-    if (this.restTimer === undefined && !this.muted && !document.hidden && this.music.paused)
-      void this.music.play().catch(() => { /* Retry on the next user gesture if autoplay is blocked. */ });
+    if (this.restTimer !== undefined || this.muted || document.hidden || !this.music.paused) return;
+    if (this.switchingTrack) return this.startTrack();
+    this.setMusicGain(0);
+    void this.music.play().catch(() => { /* Retry on the next user gesture if autoplay is blocked. */ });
   }
 
-  private startTrack() {
-    const list = playlists[this.score];
+  private setMusicGain(gain: number) {
+    this.musicGain = gain;
+    this.music.volume = this.musicVolume * gain;
+  }
+
+  private pauseMusic() {
+    cancelAnimationFrame(this.fadeFrame);
     this.fadeFrame = 0;
     this.music.pause();
+    this.setMusicGain(0);
+  }
+
+  private fadeMusic(target: 0 | 1, duration: number) {
+    cancelAnimationFrame(this.fadeFrame);
+    const from = this.musicGain;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      // Ease both ends so the opening notes rise gently and settle at the slider level.
+      const eased = t * t * (3 - 2 * t);
+      this.setMusicGain(from + (target - from) * eased);
+      if (t < 1) this.fadeFrame = requestAnimationFrame(step);
+      else {
+        this.fadeFrame = 0;
+        if (target === 0) this.startTrack();
+      }
+    };
+    this.fadeFrame = requestAnimationFrame(step);
+  }
+
+  private startTrack(): void {
+    const list = playlists[this.score];
+    this.switchingTrack = false;
+    this.pauseMusic();
     this.music.src = '/assets/music/' + list[this.track] + '.mp3';
-    this.music.loop = this.score === 'title';
     this.repeats = this.score !== 'title' && Math.random() < 0.5 ? 1 : 0;
-    this.music.volume = this.musicVolume;
     this.playMusic();
   }
 
@@ -75,19 +112,12 @@ export class SoundManager {
     clearTimeout(this.restTimer);
     this.restTimer = undefined;
     this.track = Math.floor(Math.random() * playlists[era].length);
-    cancelAnimationFrame(this.fadeFrame);
     if (this.music.paused || this.muted || document.hidden) {
       this.startTrack();
       return;
     }
-    const start = performance.now(), volume = this.music.volume;
-    const fade = (now: number) => {
-      const remaining = Math.max(0, 1 - (now - start) / 600);
-      this.music.volume = volume * remaining;
-      if (remaining > 0) this.fadeFrame = requestAnimationFrame(fade);
-      else this.startTrack();
-    };
-    this.fadeFrame = requestAnimationFrame(fade);
+    this.switchingTrack = true;
+    this.fadeMusic(0, 600);
   }
 
   unlock() {
@@ -108,14 +138,14 @@ export class SoundManager {
   setVolumes(music: number, effects: number) {
     this.musicVolume = music / 100;
     this.effectsVolume = effects / 100;
-    this.music.volume = this.musicVolume;
+    this.setMusicGain(this.musicGain);
     if (this.effectsBus) this.effectsBus.gain.value = this.effectsVolume;
   }
   toggle() {
     this.muted = !this.muted;
     if (!this.muted) this.unlock();
     else {
-      this.music.pause();
+      this.pauseMusic();
       if (this.context) void this.context.suspend().catch(() => {});
     }
     try {

@@ -1,6 +1,37 @@
 import { expect, test } from '@playwright/test';
 import { enterCampaign } from './enter-campaign.mjs';
 
+test('music eases up from silence and follows the volume slider throughout the fade', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('meridian-muted', 'true');
+    window.musicStarts = [];
+    document.addEventListener('playing', event => {
+      if (event.target.id === 'soundtrack') window.musicStarts.push(event.target.volume);
+    }, true);
+  });
+  await page.goto('/');
+  await page.locator('#start-sound').click();
+  await page.locator('#start-settings').click();
+  const music = page.locator('#soundtrack');
+  await expect.poll(() => music.evaluate(a => a.volume)).toBeGreaterThan(.01);
+  const { before, after } = await page.locator('#music-volume').evaluate(slider => {
+    const audio = document.getElementById('soundtrack');
+    const before = audio.volume;
+    slider.value = '30';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    return { before, after: audio.volume };
+  });
+  expect(before).toBeLessThan(.55);
+  expect(after).toBeCloseTo(before * .30 / .55, 5);
+  await expect.poll(() => music.evaluate(a => a.volume)).toBe(.30);
+  await page.keyboard.press('Escape');
+  await page.locator('#start-sound').click();
+  await expect(music).toHaveJSProperty('volume', 0);
+  await page.locator('#start-sound').click();
+  await expect.poll(() => page.evaluate(() => window.musicStarts)).toEqual([0, 0]);
+  await expect.poll(() => music.evaluate(a => a.volume)).toBe(.30);
+});
+
 test('title and era recordings play, advance, and respect the saved sound preference', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
