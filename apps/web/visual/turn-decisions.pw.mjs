@@ -16,6 +16,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('option', {name: 'Deity'}).click();
     await expect(page.locator('#difficulty-help')).toContainText('+4 science and production');
     await start.click();
+    await page.getByRole('button', { name: 'Skip tutorial' }).click();
     await expect(page.locator('#unit-name')).toHaveText('Settler');
     await expect(page.locator('#turn-decisions')).toBeHidden();
     await page.locator('#btn-found-city').click();

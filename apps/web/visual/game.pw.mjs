@@ -41,7 +41,7 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   );
   await page.locator('#btn-rush-buy').click();
   await expect(page.locator('#city-active-prod')).toContainText('No active production');
-  await page.locator('#city-build-list button').first().click();
+  await page.locator('#city-build-list [data-city-action^=add-]').first().click();
   await expect(page.locator('#city-active-prod')).toContainText('Producing');
   await page.keyboard.press('Escape');
   await page.locator('#btn-diplomacy').click();

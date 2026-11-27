@@ -11,6 +11,7 @@ export interface CampaignSettings extends CampaignOptions {
   opponents: number;
   difficulty: Difficulty;
   seed: number;
+  guided: boolean;
 }
 const sizes = { Quick: [28, 28], Standard: [36, 36], Large: [44, 44] } as const;
 const worlds: Record<WorldType, string> = {
@@ -87,17 +88,24 @@ export class NewGameModal {
       if (!form.reportValidity()) return;
       if (!this.player.value) { this.player.trigger.focus(); return; }
       const [width, height] = sizes[size.value as keyof typeof sizes];
-      this.dialog.close();
-      this.start?.({
-        player: this.player.value,
-        width,
-        height,
-        opponents: Number(opponents.value),
-        startingForces: forces.value as StartingForces,
-        worldType: world.value as WorldType,
-        difficulty: difficulty.value as Difficulty,
-        seed: seed.value === '' ? rollSeed() : seed.valueAsNumber,
-      });
+      const invitation = document.querySelector<HTMLDialogElement>('#guide-invitation')!;
+      invitation.returnValue = '';
+      invitation.addEventListener('close', () => {
+        if (!invitation.returnValue) { form.querySelector<HTMLButtonElement>('button[type=submit]')!.focus(); return; }
+        this.dialog.close();
+        this.start?.({
+          guided: invitation.returnValue === 'guided',
+          player: this.player.value,
+          width,
+          height,
+          opponents: Number(opponents.value),
+          startingForces: forces.value as StartingForces,
+          worldType: world.value as WorldType,
+          difficulty: difficulty.value as Difficulty,
+          seed: seed.value === '' ? rollSeed() : seed.valueAsNumber,
+        });
+      }, { once: true });
+      invitation.showModal();
     };
   }
   open(start: (settings: CampaignSettings) => void) {

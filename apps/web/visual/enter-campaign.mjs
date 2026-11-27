@@ -21,6 +21,7 @@ export async function enterCampaign(page) {
       await page.getByRole('option', {name: 'Frontier'}).click();
       await page.locator('#campaign-seed').fill('2026');
       await page.getByRole('button', { name: 'Start campaign', exact: true }).click();
+      await page.getByRole('button', { name: 'Skip tutorial' }).click();
     }
   }
   await page.locator('#hud:not([inert])').waitFor();

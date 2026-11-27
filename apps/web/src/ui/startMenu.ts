@@ -44,8 +44,9 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
       const game = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
         { worldType: s.worldType, startingForces: s.startingForces });
       const history = openingHistory(game);
-      const written = await saveGameState('autosave', game, history).then(() => true, () => false);
-      enter({ state: game, history }, written ? 'ready' : 'write-failed');
+      const tutorial = s.guided ? 'map' : undefined;
+      const written = await saveGameState('autosave', game, history, tutorial).then(() => true, () => false);
+      enter({ state: game, history, tutorial }, written ? 'ready' : 'write-failed');
     });
   });
 }

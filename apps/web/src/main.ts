@@ -3,6 +3,7 @@ import { bindSettings } from './ui/settings.js';
 import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
 import { CodexModal } from './ui/CodexModal.js';
+import { CampaignGuide } from './ui/CampaignGuide.js';
 import { chooseCampaign } from './ui/startMenu.js';
 import { awaitsOrders, foundingSettler, nextReadyUnit } from './ui/unitSelection.js';
 import './style.css';
@@ -64,7 +65,8 @@ async function bootstrap(): Promise<void> {
   const attachMapSettings = bindSettings(sound);
   const setup = new NewGameModal();
   const codex = new CodexModal();
-  let { state, history, autosaveStatus } = await chooseCampaign(setup, codex);
+  const campaign = await chooseCampaign(setup, codex);
+  let { state, history, autosaveStatus } = campaign;
   const refreshHistory = bindEventHistory(() => history);
   sound.setEra(state.civs.find(c => c.isHuman)!.era);
   const hudRoot = document.getElementById('hud')!;
@@ -73,6 +75,7 @@ async function bootstrap(): Promise<void> {
   let busy = true;
   let mapView: IsoMapView;
   let hud: HudController;
+  let guide: CampaignGuide;
 
   const syncAll = (nextState: GameState, events: SimEvent[] = []) => {
     refreshHistory();
@@ -95,6 +98,7 @@ async function bootstrap(): Promise<void> {
     }
     mapView.setState(state, events, selectedUnitId);
     hud.setState(state, selectedUnitId, events);
+    guide.observe(events);
   };
 
   const dispatch = (cmd: GameCommand) => {
@@ -171,15 +175,17 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces }) => {
+  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces, guided }) => {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty, { worldType, startingForces });
       const opening = openingHistory(fresh);
-      await saveGameState('autosave', fresh, opening);
+      const lesson = guided ? 'map' : undefined;
+      await saveGameState('autosave', fresh, opening, lesson);
       history = opening;
       selectedUnitId = foundingSettler(fresh)?.id ?? null;
       autosaveStatus = 'ready';
       syncAll(fresh);
+      guide.restore(lesson);
       mapView.centerOnHome();
       hud.showToast('Campaign started');
       hud.promptDecisions();
@@ -268,7 +274,7 @@ async function bootstrap(): Promise<void> {
           if (next) selectUnit(next.id, next.pos);
         }
         if (autosaveStatus !== 'unreadable')
-          await saveGameState('autosave', state, history).catch(() =>
+          await saveGameState('autosave', state, history, guide.progress).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
           );
       } finally {
@@ -281,7 +287,7 @@ async function bootstrap(): Promise<void> {
     },
     onSave() {
       return storageAction(async () => {
-        await saveGameState('manual', state, history);
+        await saveGameState('manual', state, history, guide.progress);
         hud.showToast('Game saved');
       }, 'Save failed. Check browser storage and try again.');
     },
@@ -295,6 +301,7 @@ async function bootstrap(): Promise<void> {
         selectedUnitId = foundingSettler(loaded.state)?.id ?? null;
         history = loaded.history;
         syncAll(loaded.state);
+        guide.restore(loaded.tutorial);
         mapView.centerOnHome();
         hud.showToast('Loaded manual save');
         await showNotices(wartimeSummary(loaded.state));
@@ -306,10 +313,17 @@ async function bootstrap(): Promise<void> {
     },
   }, codex);
   document.getElementById('btn-main-menu')!.onclick = () => storageAction(async () => {
-    await saveGameState('autosave', state, history);
+    await saveGameState('autosave', state, history, guide.progress);
     location.reload();
   }, 'Could not save your campaign. You are still on the map.');
 
+  guide = new CampaignGuide(() => state, id => hud.openCityModal(id), selectUnit,
+    key => codex.open('mechanics/' + key), message => {
+      hud.showToast(message);
+      if (autosaveStatus !== 'unreadable') void storageAction(async () => {
+        await saveGameState('autosave', state, history, guide.progress);
+      }, 'Tutorial ended. Use Save to keep this change.');
+    });
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   const { IsoMapView: MapRenderer } = await import('./renderer/IsoMapView.js');
   mapView = await MapRenderer.create(container, state, {
@@ -336,6 +350,7 @@ async function bootstrap(): Promise<void> {
   hud.setBusy(false);
   hudRoot.inert = false;
   container.querySelector('canvas')?.focus({ preventScroll: true });
+  guide.restore(campaign.tutorial);
   await showNotices(wartimeSummary(state));
   hud.promptDecisions();
   if (autosaveStatus !== 'ready')

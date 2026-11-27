@@ -664,14 +664,14 @@ body,
   background: #f1e1bf; object-fit: cover;
 }
 .tech-card:has(.research-seals) { padding-top: 28px; }
-#research-advice {
+.advisor-advice {
   inset: 0; margin: auto; width: min(350px, 82vw); max-height: 75dvh;
   padding: 16px 18px; color: #392b1c; background: #faf0d8; border: 1px solid #92754b;
   border-radius: 5px; box-shadow: 0 5px 24px #30200f55;
 }
-#research-advice h3 { margin: 0 0 8px; font-family: var(--font-display); }
-#research-advice dt { font-weight: 700; }
-#research-advice dd { margin: 0 0 8px; }
+.advisor-advice h3 { margin: 0 0 8px; font-family: var(--font-display); }
+.advisor-advice dt { font-weight: 700; }
+.advisor-advice dd { margin: 0 0 8px; }
 #turn-decisions { width: min(480px, 96vw); }
 #turn-decisions .folio-body { overflow: auto; }
 #decision-turn { white-space: nowrap; color: #645139; }

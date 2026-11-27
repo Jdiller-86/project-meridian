@@ -2,7 +2,7 @@ import { restoreGameState, type GameState } from '@meridian/sim-core';
 
 import type { HistoryEntry } from '../ui/eventHistory.js';
 
-export interface CampaignSave { state: GameState; history: HistoryEntry[] }
+export interface CampaignSave { state: GameState; history: HistoryEntry[]; tutorial?: string }
 
 const DB_NAME = 'project-meridian-db';
 const STORE_NAME = 'saves';
@@ -47,8 +47,8 @@ async function decompressValue(val: unknown): Promise<string | null> {
   return null;
 }
 
-export async function saveGameState(slot: 'autosave' | 'manual', state: GameState, history: HistoryEntry[] = []): Promise<void> {
-  const payload = await compressString(JSON.stringify({ ...state, eventHistory: history }));
+export async function saveGameState(slot: 'autosave' | 'manual', state: GameState, history: HistoryEntry[] = [], tutorial?: string): Promise<void> {
+  const payload = await compressString(JSON.stringify({ ...state, eventHistory: history, tutorial }));
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -74,13 +74,13 @@ export async function loadCampaign(slot: 'autosave' | 'manual'): Promise<Campaig
     if (raw === undefined) return null;
     const json = await decompressValue(raw);
     if (!json) throw new Error('Unreadable save format');
-    const { eventHistory, ...rawState } = JSON.parse(json);
+    const { eventHistory, tutorial, ...rawState } = JSON.parse(json);
     const game = restoreGameState(rawState);
     if (game.civs.filter((c) => c.isHuman && c.templateId !== 'barbarians').length !== 1)
       throw new Error('No playable civilization');
     const history: HistoryEntry[] = Array.isArray(eventHistory) ? eventHistory.filter(entry =>
       Number.isInteger(entry?.turn) && typeof entry.title === 'string' && typeof entry.body === 'string') : [];
-    return { state: game, history };
+    return { state: game, history, tutorial: typeof tutorial === 'string' ? tutorial : undefined };
   } finally {
     db.close();
   }

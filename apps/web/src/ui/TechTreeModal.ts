@@ -8,7 +8,7 @@ import {
 } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
 
-import { offices, portrait } from './AdvisorCouncil.js';
+import { advisorSeal } from './advisorSeal.js';
 
 const gapX = 52,
   gapY = 16,
@@ -196,31 +196,7 @@ export class TechTreeModal {
       copy.append(label, name, cost);
       choose.append(img, copy);
       const picks = recommendations.filter(pick => pick.techId === tech.id);
-      if (picks.length) {
-        const badge = document.createElement('button');
-        badge.className = 'research-seals';
-        const advisors = picks.map(pick => offices[pick.office]).join(', ');
-        badge.setAttribute('aria-label', tech.name + ' recommended by ' + advisors + '. Read advice.');
-        badge.title = 'Recommended by ' + advisors;
-        const panel = this.dialog.querySelector<HTMLElement>('#research-advice')!;
-        badge.popoverTargetElement = panel;
-        for (const pick of picks) {
-          const face = document.createElement('img');
-          face.src = portrait(pick.office);
-          face.alt = '';
-          badge.append(face);
-        }
-        badge.onclick = () => {
-          panel.querySelector('h3')!.textContent = 'Advice on ' + tech.name;
-          panel.querySelector('dl')!.replaceChildren(...picks.flatMap(pick => {
-            const office = document.createElement('dt'), reason = document.createElement('dd');
-            office.textContent = offices[pick.office] + ' advisor';
-            reason.textContent = pick.reason;
-            return [office, reason];
-          }));
-        };
-        card.append(badge);
-      }
+      if (picks.length) card.append(advisorSeal(tech.name, picks, this.dialog.querySelector('#research-advice')!));
       card.append(choose);
       if (active) {
         const progress = document.createElement('progress');

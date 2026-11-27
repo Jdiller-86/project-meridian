@@ -82,6 +82,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'production', name: 'Production and rush-buying', illustration: ['actions', 'rush_buy'],
     introduction: 'Open a city and add units, buildings or wonders to its queue. The city works on the first order and starts the next one after completion.',
     sections: [
+      ['Consult the council', 'Select the small advisor portraits beside a project to read each recommendation. Queue adds the project to the city’s orders. Reading advice leaves your queue unchanged.'],
       ['Plan the queue', 'Add repeat units or a single copy of each building. Use the arrows to reorder projects or remove an order. Ordinary production stays with the city when priorities change. Moving the World Bank into or out of first place restarts its timed construction.'],
       ['Check the requirements', 'Research opens new choices. Some units also require a strategic resource, and ships require a city beside coast. If a required resource is lost during training, production on that unit pauses until supply returns.'],
       ['Spend gold', 'Rush-Buy finishes an ordinary unit or building immediately. The price follows the production still needed, with an extra charge for starting from zero. Let the city do a turn of work first if the purchase can wait. Wonders must be built over time.'],

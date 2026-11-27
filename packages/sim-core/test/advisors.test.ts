@@ -1,6 +1,6 @@
 import { established } from './established.js';
 import { expect, it } from 'vitest';
-import { applyCommand, pairKey, councilBriefing } from '../src/index.js';
+import { applyCommand, pairKey, councilBriefing, productionRecommendations } from '../src/index.js';
 
 it('reads the human campaign without changing it or revealing hidden hostiles', () => {
   const s = established(2026, 44, 28, 6);
@@ -61,4 +61,21 @@ it('issues legal, campaign-specific orders and withdraws them when the condition
   expect(councilBriefing(s).attitude.order?.command.type).toBe('MOVE_UNIT');
   s.activeCivIndex = s.civs.indexOf(rival);
   expect(Object.values(councilBriefing(s)).every((r) => !r.order)).toBe(true);
+});
+
+it('recommends eligible city projects by office and leaves orders to the player', () => {
+  const state = established(42);
+  const city = state.cities.city_rome_1!;
+  state.civs[0]!.unlockedTechs.push('pottery', 'writing');
+  const before = structuredClone(state);
+  const picks = productionRecommendations(state, city);
+  expect(picks).toContainEqual(expect.objectContaining({ office: 'military', itemId: 'warrior' }));
+  expect(picks).toContainEqual(expect.objectContaining({ office: 'science', itemId: 'library' }));
+  expect(picks).toContainEqual(expect.objectContaining({ office: 'attitude', itemId: 'granary' }));
+  expect(state).toEqual(before);
+  city.productionQueue.push({ kind: 'building', id: 'library' });
+  city.buildings.push('granary');
+  const later = productionRecommendations(state, city);
+  expect(later.some(p => p.itemId === 'library' || p.itemId === 'granary')).toBe(false);
+  expect(new Set(later.map(p => p.office)).size).toBe(later.length);
 });

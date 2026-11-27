@@ -9,7 +9,7 @@ import {
 import type { PlayerCommand } from '../commands/types.js';
 import { getTileMoveCost } from './pathfinding.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
-import type { GameState } from '../state/types.js';
+import type { City, GameState } from '../state/types.js';
 import { atWar, availableResource, relation } from './diplomacy.js';
 import {
   calculateRushBuyCost,
@@ -48,6 +48,59 @@ export function researchRecommendations(state: GameState, civId: string) {
     const tech = available.find(t => t.advice?.[office]);
     if (tech) picks.push({ office, techId: tech.id, reason: tech.advice![office]! });
   }
+  return picks;
+}
+
+export function productionRecommendations(state: GameState, city: City, builds = getAvailableBuilds(state, city)) {
+  const picks: { office: AdvisorOffice; itemId: string; reason: string }[] = [];
+  const queued = new Set(city.productionQueue.map(item => item.id));
+  const buildings = builds.buildings.filter(b => !queued.has(b.id)).sort((a, b) => a.cost - b.cost);
+  const units = builds.units.filter(u => !queued.has(u.id));
+  const pick = (office: AdvisorOffice, item: { id: string } | undefined, reason: string) => {
+    if (item) picks.push({ office, itemId: item.id, reason });
+  };
+  const defender = units.filter(u => u.attack > 0 && u.domain === 'land')
+    .sort((a, b) => b.defense - a.defense || a.cost - b.cost)[0];
+  const walls = buildings.find(b => b.effects.cityDefenseBonus);
+  const guard = Object.values(state.units).some(u => u.ownerCivId === city.ownerCivId && !u.transportId &&
+    u.pos.x === city.pos.x && u.pos.y === city.pos.y && UNITS_BY_ID[u.typeId]!.attack > 0);
+  if (guard && walls) pick('military', walls, 'Walls strengthen the garrison already stationed here.');
+  else pick('military', defender, 'Train a defender to protect the city and its approaches.');
+
+  const space = buildings.find(b => b.kind === 'module' || b.id === 'apollo_program');
+  if (space) pick('science', space, 'This project advances our space program.');
+  else pick('science', buildings.find(b => b.effects.science || b.effects.scienceMultiplier),
+    'Researchers here would bring the next discovery closer.');
+
+  const workedTerrain = new Set(state.map.tiles.filter(t => t.ownerCityId === city.id).map(t => t.terrain));
+  const localTileBonus = (b: typeof buildings[number]) => b.effects.tileBonus?.terrains.some(t => workedTerrain.has(t));
+  const commerce = buildings.find(b => b.id === 'world_bank') ??
+    buildings.find(b => b.effects.tradeMultiplier || (b.effects.tileBonus?.trade && localTileBonus(b)));
+  const investment = commerce ?? buildings.find(b => b.effects.productionMultiplier) ??
+    buildings.find(b => b.effects.happiness || b.effects.foodRetention);
+  if (investment) pick('trade', investment, investment === commerce ? investment.description :
+    investment.effects.productionMultiplier ? 'Increase the output of future projects here.' :
+      'Help this city support more citizens to work its trade-producing land.');
+
+  const embassy = buildings.find(b => b.id === 'united_nations');
+  if (embassy) pick('foreign', embassy, embassy.description);
+  else {
+    const ship = units.filter(u => u.domain === 'naval').sort((a, b) => b.move - a.move || a.cost - b.cost)[0];
+    if (ship) pick('foreign', ship, 'Explore the coast to reach other civilizations.');
+    else if (state.civs.some(c => c.id !== city.ownerCivId && c.templateId !== 'barbarians' && !relation(state, city.ownerCivId, c.id).met)) {
+      const scout = units.filter(u => u.domain === 'land' && u.attack > 0)
+        .sort((a, b) => b.move - a.move || a.cost - b.cost)[0];
+      pick('foreign', scout, 'Send a scout beyond the border to make first contact.');
+    }
+  }
+
+  const loyalty = buildings.find(b => b.effects.loyaltyPerTurn);
+  const growth = buildings.find(b => b.effects.foodRetention || (b.effects.tileBonus?.food && localTileBonus(b)));
+  const happy = buildings.find(b => b.effects.happiness);
+  const civic = ((city.loyaltyLoss ?? 0) > 0 ? loyalty : undefined) ??
+    (city.population >= computeCityYields(state, city).happyCap ? happy : undefined) ??
+    growth ?? happy ?? buildings.find(b => b.effects.culturePerTurn);
+  if (civic) pick('attitude', civic, civic.description);
   return picks;
 }
 
@@ -392,18 +445,14 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
         { type: 'SET_CITY_FOCUS', cityId: city.id, focus: 'trade' },
       );
     } else if (!active) {
-      const build = getAvailableBuilds(state, city)
-        .buildings.filter((b) => b.kind === 'building')
-        .sort(
-          (a, b) =>
-            (b.effects.tradeMultiplier ?? 0) - (a.effects.tradeMultiplier ?? 0) || a.cost - b.cost,
-        )[0];
-      if (build)
+      const recommendation = productionRecommendations(state, city).find(p => p.office === 'trade');
+      const build = recommendation && BUILDINGS_BY_ID[recommendation.itemId];
+      if (build && recommendation)
         propose(
           trade,
-          `I recommend the ${build.name}. ${build.description} Its upkeep is ${build.maintenance} gold per turn.`,
+          `I recommend the ${build.name}. ${recommendation.reason} Its upkeep is ${build.maintenance} gold per turn.`,
           'Build ' + build.name + ' in ' + city.name,
-          { type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: build.id },
+          { type: 'SET_PRODUCTION', cityId: city.id, kind: build.kind === 'building' ? 'building' : 'wonder', id: build.id },
         );
     } else if (active.kind !== 'wonder' && income.gold >= 0) {
       const cost = getProductionItemCost(active.kind, active.id, human);

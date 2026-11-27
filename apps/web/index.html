@@ -68,6 +68,12 @@
         <button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button>
         <div id="victory-tracks"></div>
       </aside>
+      <div id="guide-map-slot"></div>
+      <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
+        <header><strong id="guide-count"></strong><button type="button" id="guide-hide" aria-label="Collapse tutorial" aria-expanded="true">−</button></header>
+        <div id="guide-copy" aria-live="polite"><h3 id="guide-heading"></h3><p id="guide-text"></p></div>
+        <div id="guide-controls"><button type="button" id="guide-action" class="hud-btn hud-btn-primary"></button><button type="button" id="guide-skip" class="hud-btn">Skip lesson</button><button type="button" id="guide-stop" class="hud-btn">End tutorial</button></div>
+      </aside>
       <span id="ai-status" role="status"></span>
       <section class="hud-card hud-tile" id="tile-readout" aria-label="Tile information" tabindex="0" data-empty>
         <div class="hud-row">
@@ -155,6 +161,14 @@
       </footer>
     </div>
 
+    <dialog id="guide-invitation" class="folio" aria-labelledby="guide-invite-title">
+      <form method="dialog" class="folio-body">
+        <img src="/assets/title/field-guide.webp" width="840" height="280" alt="" />
+        <h2 id="guide-invite-title">Play the guided tutorial?</h2>
+        <p>Found a capital, consult your advisors and lead your first turns. You’ll play on the map you just chose.</p>
+        <footer><button class="hud-btn hud-btn-primary" value="guided" autofocus>Play tutorial</button><button class="hud-btn" value="skip">Skip tutorial</button></footer>
+      </form>
+    </dialog>
     <dialog id="settings" class="folio" aria-labelledby="settings-title">
       <form method="dialog" class="folio-body">
         <header class="folio-header"><h2 id="settings-title">Settings</h2><button class="hud-btn icon-control" aria-label="Close settings"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
@@ -168,6 +182,7 @@
           <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
           <label><input type="checkbox" id="settings-grid" /> Tile grid</label>
         </fieldset>
+        <button type="button" class="hud-btn" id="settings-guide" hidden>Guided tutorial</button>
       </form>
     </dialog>
     <dialog id="campaign-setup" class="folio" aria-labelledby="setup-title">
@@ -264,7 +279,7 @@
     <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
       <div class="folio-body">
         <header class="modal-header"><h2 id="tree-title">Technology Tree</h2><button class="hud-btn icon-control" data-close aria-label="Close technology tree" data-tip="Close technology tree"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
-        <aside id="research-advice" popover="auto" aria-labelledby="recommend-title"><h3 id="recommend-title"></h3><dl></dl><button class="hud-btn" type="button" popovertarget="research-advice" popovertargetaction="hide">Close advice</button></aside>
+        <aside id="research-advice" class="advisor-advice" popover="auto" aria-labelledby="recommend-title"><h3 id="recommend-title"></h3><dl></dl><button class="hud-btn" type="button" popovertarget="research-advice" popovertargetaction="hide">Close advice</button></aside>
         <nav class="era-nav" aria-label="Jump to era"></nav>
         <div class="tree-scroll" tabindex="0" aria-label="Technology tree by prerequisite depth"><div class="tree-board"></div></div>
       </div>
@@ -312,6 +327,7 @@
             <div class="city-column">
               <div class="city-column-heading"><h3>Build catalogue</h3><cartography-dropdown id="city-filter"></cartography-dropdown></div>
               <div id="city-build-list"></div>
+              <aside id="production-advice" class="advisor-advice" popover="auto" aria-labelledby="production-advice-title"><h3 id="production-advice-title"></h3><dl></dl><button type="button" class="hud-btn" popovertarget="production-advice" popovertargetaction="hide">Close advice</button></aside>
             </div>
           </section>
           <section id="citizens-page" class="city-spread" hidden>

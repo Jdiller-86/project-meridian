@@ -1,10 +1,11 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
+  productionRecommendations, calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
   getProductionItemCost, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { art, entries, eras, wonderKey } from './codexEntries.js';
+import { advisorSeal } from './advisorSeal.js';
 import { unitPortrait } from './unitArt.js';
 import './cityScreen.css';
 
@@ -128,6 +129,7 @@ export class CityScreen {
 
   private production(state: GameState, city: City, civ: Civilization, output: number) {
     const avail = getAvailableBuilds(state, city);
+    const recommendations = productionRecommendations(state, city, avail);
     const head = city.productionQueue[0];
     const current = id('city-active-prod');
     const rush = id('btn-rush-buy') as HTMLButtonElement;
@@ -181,6 +183,12 @@ export class CityScreen {
         this.dispatch({ type: 'QUEUE_PRODUCTION', cityId: city.id, kind, id: def.id }));
       btn.disabled = queued;
       choice.append(btn);
+      const picks = recommendations.filter(pick => pick.itemId === def.id);
+      if (picks.length) {
+        const seal = advisorSeal(def.name, picks, id('production-advice'));
+        seal.dataset.cityAction = 'advice-' + def.id;
+        choice.prepend(seal);
+      }
       row.append(choice);
       list.append(row);
     }
