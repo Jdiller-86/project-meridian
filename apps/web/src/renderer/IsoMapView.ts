@@ -1,3 +1,4 @@
+import { unitStatus } from '../ui/unitSelection.js';
 import { civInk } from '../ui/civInk.js';
 import { roadMask, RoadArt, terrainVariants } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
@@ -181,6 +182,7 @@ export class IsoMapView {
     unit: Unit;
     sprite: Sprite;
     badge: Text;
+    badgeOffset: number;
     shadow: Graphics;
     footX: number;
     footY: number;
@@ -566,7 +568,7 @@ export class IsoMapView {
   private updateAmbientAndTweens(): void {
     const now = performance.now();
 
-    for (const { unit, sprite, badge, shadow, footX, footY, height } of this.visibleUnits) {
+    for (const { unit, sprite, badge, badgeOffset, shadow, footX, footY, height } of this.visibleUnits) {
       const tween = this.activeTweens.get(unit.id);
       if (tween) {
         const t = Math.min(1, (now - tween.startTime) / tween.duration);
@@ -585,11 +587,7 @@ export class IsoMapView {
       ) {
         sprite.y = footY + Math.sin(now * 0.003 + unit.pos.x) * 2.5;
       }
-      const inkTop = sprite.texture.trim?.y ?? sprite.texture.orig.height * 0.04;
-      badge.position.set(
-        sprite.x,
-        sprite.y - height * sprite.anchor.y + inkTop * sprite.scale.y - 2,
-      );
+      badge.position.set(sprite.x, sprite.y + badgeOffset);
       shadow.position.set(sprite.x, tween ? sprite.y : footY);
       if (unit.id === this.selectedUnitId || (this.selectedUnitId && unit.cargoUnitIds.includes(this.selectedUnitId)))
         this.selectionRing.position.copyFrom(shadow.position);
@@ -1684,15 +1682,18 @@ export class IsoMapView {
           unitSprite.zIndex = (gx + gy) * 10 + 5;
 
           const labelled = active && selected ? selected : topUnit;
-          const title = active ? 'â—† ' + UNITS_BY_ID[labelled.typeId]!.name + ' ' : '';
-          const badgeText = `${title}${labelled.isArmy ? 'â˜…ARMY ' : ''}${unitsHere.length > 1 ? `Ã—${unitsHere.length} ` : ''}${labelled.hp}/${labelled.maxHp}`;
+          const title = active ? UNITS_BY_ID[labelled.typeId]!.name + ' ' : '';
+          const stackSize = unitsHere.length > 1 ? `×${unitsHere.length} ` : '';
+          const condition = labelled.ownerCivId === humanCiv.id ? '\n' + unitStatus(labelled) : '';
+          const badgeText = `${title}${labelled.isArmy ? '★ ' : ''}${stackSize}${labelled.hp}/${labelled.maxHp}${condition}`;
           let uBadge = this.unitBadges.get(key);
           if (!uBadge) {
             uBadge = new Text({
               resolution: this.textResolution,
               text: badgeText,
               style: {
-                fontSize: 10,
+                fontSize: 11,
+                align: 'center',
                 fill: 0xfefae0,
                 fontWeight: 'bold',
                 fontFamily: ['Source Sans 3 Variable', 'sans-serif'],
@@ -1707,10 +1708,12 @@ export class IsoMapView {
           }
           uBadge.tint = active ? 0xffdc83 : 0xffffff;
           uBadge.scale.set(active ? 1.2 : 1);
+          const inkTop = tex.trim?.y ?? tex.orig.height * 0.04;
           this.visibleUnits.push({
             unit: topUnit,
             sprite: unitSprite,
             badge: uBadge,
+            badgeOffset: -height * unitSprite.anchor.y + inkTop * unitSprite.scale.y - 2,
             shadow: uShadow,
             footX,
             footY,
@@ -1719,6 +1722,28 @@ export class IsoMapView {
           uBadge.zIndex = (gx + gy) * 10 + 7;
         }
       }
+    }
+
+    // Place nearby labels once per map redraw. They follow their units between redraws.
+    const placed: { left: number; right: number; top: number; bottom: number }[] = [];
+    this.visibleUnits.sort((a, b) => (b.footY + b.badgeOffset) - (a.footY + a.badgeOffset));
+    for (const entry of this.visibleUnits) {
+      const { footX, footY, badge } = entry;
+      const halfWidth = badge.width / 2;
+      const left = footX - halfWidth, right = footX + halfWidth;
+      const labelHeight = badge.height;
+      let bottom = footY + entry.badgeOffset;
+      for (;;) {
+        const overlap = placed.find(box =>
+          left < box.right + 2 && right + 2 > box.left &&
+          bottom > box.top - 2 && bottom - labelHeight < box.bottom + 2,
+        );
+        if (!overlap) break;
+        bottom = overlap.top - 2;
+      }
+      entry.badgeOffset = bottom - footY;
+      badge.position.set(entry.sprite.x, entry.sprite.y + entry.badgeOffset);
+      placed.push({ left, right, top: bottom - labelHeight, bottom });
     }
 
     const cleanup = <T extends Container>(map: Map<string, T>, active: Set<string>) => {

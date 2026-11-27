@@ -111,18 +111,19 @@
         <details class="minimap-frame hud-card"><summary>Minimap</summary>
           <canvas id="minimap" width="396" height="202" tabindex="0" aria-label="Campaign minimap. Click or drag to pan, or use the arrow keys."></canvas>
         </details>
-        <section class="hud-card unit-bar hidden" id="unit-bar" aria-labelledby="unit-caption unit-name">
+        <section class="hud-card unit-bar hidden" id="unit-bar" aria-labelledby="unit-name">
           <div class="unit-top">
             <img id="unit-thumb" class="unit-thumb" src="/assets/units/warrior/frames/idle_ne.png" alt="" />
             <div class="unit-meta">
-              <span id="unit-caption">Selected unit</span>
-              <div class="unit-header">
-                <strong id="unit-name" aria-live="polite" aria-atomic="true">Warrior</strong>
-                <span id="unit-stats">HP 6/6 • Moves 1</span>
+              <div class="unit-header" aria-live="polite" aria-atomic="true">
+                <strong id="unit-name"></strong>
+                <span id="unit-status"></span>
               </div>
-              <div id="stack-tabs" class="stack-tabs"></div>
+              <span id="unit-stats"></span>
+              <span id="unit-position"></span>
             </div>
           </div>
+          <div id="stack-tabs" class="stack-tabs"></div>
           <div class="unit-actions">
             <label class="stack-toggle">
               <input type="checkbox" id="chk-move-stack" /> <img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Move stack

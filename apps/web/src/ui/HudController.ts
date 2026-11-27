@@ -4,7 +4,7 @@ import { AdvisorCouncil } from './AdvisorCouncil.js';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
-import { awaitsOrders, nextReadyUnit } from './unitSelection.js';
+import { nextReadyUnit, unitStatus } from './unitSelection.js';
 import { art, eras } from './codexEntries.js';
 import {
   CIVS_BY_ID,
@@ -99,6 +99,8 @@ export class HudController {
   private readonly unitThumb = document.getElementById('unit-thumb') as HTMLImageElement;
   private readonly unitNameEl = document.getElementById('unit-name')!;
   private readonly unitStatsEl = document.getElementById('unit-stats')!;
+  private readonly unitStatusEl = document.getElementById('unit-status')!;
+  private readonly unitPositionEl = document.getElementById('unit-position')!;
   private readonly stackTabsEl = document.getElementById('stack-tabs')!;
   private readonly moveStackChk = document.getElementById('chk-move-stack') as HTMLInputElement;
   private readonly openCityBtn = document.getElementById('btn-open-city')!;
@@ -570,8 +572,9 @@ export class HudController {
     }
     this.unitBar.classList.remove('hidden');
     const def = UNITS_BY_ID[unit.typeId];
-    const status = unit.transportId ? 'Embarked' : unit.fortified ? 'Fortified' : awaitsOrders(unit) ? 'Active unit' : 'Out of moves';
-    document.getElementById('unit-caption')!.textContent = status + ' · ' + unit.pos.x + ', ' + unit.pos.y;
+    const status = unitStatus(unit);
+    this.unitStatusEl.textContent = status === 'Ready' ? 'Ready for orders' : status;
+    this.unitPositionEl.textContent = `Tile (${unit.pos.x}, ${unit.pos.y})`;
     this.unitThumb.src = unitPortrait(unit.typeId);
     this.unitThumb.alt = def?.name ?? unit.typeId;
     this.unitNameEl.textContent = `${unit.isArmy ? '★ ' : ''}${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
@@ -586,7 +589,9 @@ export class HudController {
         const b = document.createElement('button');
         b.className = `hud-btn ${u.id === unit.id ? 'hud-btn-primary' : ''}`;
         b.setAttribute('aria-pressed', String(u.id === unit.id));
-        b.textContent = `${UNITS_BY_ID[u.typeId]?.name ?? u.typeId} (${u.hp})`;
+        const stateLabel = document.createElement('span');
+        stateLabel.textContent = unitStatus(u);
+        b.append(`${UNITS_BY_ID[u.typeId]?.name ?? u.typeId} (${u.hp})`, stateLabel);
         b.addEventListener('click', () => this.actions.onSelectUnit(u.id));
         this.stackTabsEl.appendChild(b);
       }

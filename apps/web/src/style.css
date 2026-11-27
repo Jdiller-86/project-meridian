@@ -1175,11 +1175,14 @@ cartography-dropdown { display: inline-block; min-width: 0; }
   border-radius: 2px;
   background: #e6d3aa;
 }
-#unit-caption {
-  color: #f4d48c;
-  font: 650 0.72rem/1 var(--font-display);
-  letter-spacing: .08em;
+#unit-status {
+  color: #ffdf96;
+  font: 700 .95rem/1.15 var(--font-body);
 }
+#unit-position { color: #dfcfaf; font-size: .8rem; }
+.stack-tabs:empty { display: none; }
+#stack-tabs button { flex-direction: column; gap: 1px; }
+#stack-tabs button span { display: block; font: 600 .8rem/1.1 var(--font-body); }
 #unit-bar .unit-header { flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 12px; }
 #unit-name { font-size: 1.22rem; line-height: 1.12; }
 @media (max-width: 700px), (max-height: 560px) {

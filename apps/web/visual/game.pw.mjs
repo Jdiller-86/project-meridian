@@ -43,6 +43,8 @@ test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await page.locator('#transport-orders button').first().click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
   await page.locator('#stack-tabs button').filter({ hasText: 'Warrior' }).click();
+  await expect(page.locator('#unit-status')).toHaveText('Embarked');
+  await expect(page.locator('#stack-tabs button[aria-pressed=true]')).toContainText('Embarked');
   await expect(page.locator('#transport-orders button').first()).toContainText('Land at');
   await page.locator('#transport-orders button').first().click();
   await expect(page.getByRole('button', { name: /Land at/ }).first()).toBeHidden();
@@ -59,6 +61,7 @@ test('the last movement point passes orders and the camera to the next ready uni
   await start(page, 'unit-cycle');
   await page.locator('#btn-next-unit').click();
   await expect(page.locator('#unit-name')).toHaveText('Horseman');
+  await expect(page.locator('#unit-status')).toHaveText('Ready for orders');
   await page.mouse.move(720, 450);
   await expect(page.locator('#hud-coord')).toHaveText('(20, 14)');
   // Move one square east, then a second. The camera stays put until the handoff.
@@ -74,8 +77,13 @@ test('the last movement point passes orders and the camera to the next ready uni
   await expect(page.locator('#btn-next-unit')).toBeHidden();
   await expect(page.locator('#btn-end-turn')).toHaveClass(/hud-btn-ready/);
   await expect(page.locator('#hud-turn')).toHaveText('1');
+  await page.mouse.click(720, 450);
+  await expect(page.locator('#unit-status')).toHaveText('Fortified');
+  await page.mouse.click(720 - 128, 450 - 128);
+  await expect(page.locator('#unit-status')).toHaveText('Out of moves');
   await page.locator('#btn-end-turn').click();
   await expect(page.locator('#unit-name')).toHaveText('Horseman');
+  await expect(page.locator('#unit-status')).toHaveText('Ready for orders');
   await expect(page.locator('#unit-bar')).toBeVisible();
 });
 

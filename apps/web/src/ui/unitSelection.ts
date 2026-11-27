@@ -1,7 +1,13 @@
 import type { GameState, Unit } from '@meridian/sim-core';
 
+export function unitStatus(unit: Unit) {
+  if (unit.transportId) return 'Embarked';
+  if (unit.fortified) return 'Fortified';
+  return unit.movesLeft > 0 ? 'Ready' : 'Out of moves';
+}
+
 export function awaitsOrders(unit: Unit | undefined) {
-  return !!unit && unit.movesLeft > 0 && !unit.fortified && !unit.transportId;
+  return !!unit && unitStatus(unit) === 'Ready';
 }
 
 export function nextReadyUnit(state: GameState, afterId: string | null, order = Object.keys(state.units)) {
