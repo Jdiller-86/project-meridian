@@ -1,6 +1,5 @@
 import { Container, Rectangle, Sprite, Texture, type Spritesheet } from 'pixi.js';
 import {
-  getNeighbors8,
   getTileIndex,
   ROAD_DIRECTIONS,
   TILE_H,
@@ -13,19 +12,26 @@ import {
 export function terrainVariants({ map, seed }: GameState) {
   const variants = new Uint8Array(map.tiles.length);
   for (const [i, tile] of map.tiles.entries()) {
-    const counts = [0, 0, 0];
-    for (const neighbor of getNeighbors8(tile, map.width, map.height)) {
-      const j = getTileIndex(neighbor.x, neighbor.y, map.width);
-      if (j < i && map.tiles[j]!.terrain === tile.terrain) {
+    if (tile.terrain !== 'forest' && tile.terrain !== 'hills' && tile.terrain !== 'mountain') continue;
+    const counts = [0, 0, 0, 0, 0, 0];
+    for (let dy = -2; dy <= 0; dy++) {
+      if (tile.y + dy < 0) continue;
+      for (let dx = -2; dx <= 2; dx++) {
+        const j = getTileIndex(tile.x + dx, tile.y + dy, map.width);
+        if (j >= i || map.tiles[j]!.terrain !== tile.terrain) continue;
+        // Favor a different silhouette most strongly at a shared edge.
+        const distance = Math.abs(dx) + Math.abs(dy);
         const variant = variants[j]!;
-        const sharedEdge = neighbor.x === tile.x || neighbor.y === tile.y;
-        counts[variant] = counts[variant]! + (sharedEdge ? 2 : 1);
+        counts[variant] = counts[variant]! + (distance === 1 ? 8 : distance === 2 ? 3 : 1);
       }
     }
-    const first = (Math.imul(i ^ seed, 2654435761) >>> 16) % 3;
+    // Break up bands of repeating profiles on long valleys and wooded ridges.
+    let hash = Math.imul(tile.x ^ seed, 0x85ebca6b) ^ Math.imul(tile.y, 0xc2b2ae35);
+    hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+    const first = ((hash ^ (hash >>> 15)) >>> 0) % counts.length;
     let best = first;
-    for (let step = 1; step < 3; step++) {
-      const variant = (first + step) % 3;
+    for (let step = 1; step < counts.length; step++) {
+      const variant = (first + step) % counts.length;
       if (counts[variant]! < counts[best]!) best = variant;
     }
     variants[i] = best;

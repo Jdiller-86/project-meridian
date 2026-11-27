@@ -125,8 +125,10 @@ export class TerrainGround {
         weights[materials[n + 1]!]! += fx * (1 - fy);
         weights[materials[n + 3]!]! += (1 - fx) * fy;
         weights[materials[n + 4]!]! += fx * fy;
-        const tx = mirror(1024 * gx - gy * 105);
-        const ty = mirror(1024 * gx + gy * 98 + 4 * sin(1024 * gx - 165 * gy));
+        // Drift the sampling position across the sheet so neighboring fields do not
+        // repeat the same brush marks. Whole cycles in x preserve the wrapped seam.
+        const tx = mirror(1024 * gx - gy * 105 + 16 * sin(1024 * gx + 53 * gy));
+        const ty = mirror(1024 * gx + gy * 98 + 12 * sin(1024 * gx - 165 * gy));
         const texel = (ty * 768 + tx) * 4;
         let r = 0,
           g = 0,

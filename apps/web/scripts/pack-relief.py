@@ -7,15 +7,17 @@ root = Path(__file__).resolve().parents[1] / "public/assets/terrain_connected"
 out = root / "relief"
 out.mkdir(exist_ok=True)
 width, height = 256, 128
-atlas = Image.new("RGBA", (width * 3, height * 3))
+variants = 6
+atlas = Image.new("RGBA", (width * variants, height * 3))
 frames = {}
 for row, terrain in enumerate(("forest", "hills", "mountain")):
-    for col in range(3):
+    for col in range(variants):
         name = f"{terrain}_{col}.png"
         source = Image.open(root / "features/frames" / name).convert("RGBA")
         # Map relief uses a low side elevation. In the diamond's diagonal axes,
         # fitting the visible silhouette is an ordinary bounding-box calculation.
-        source = source.resize((source.width, round(source.height * .72)), Image.Resampling.LANCZOS)
+        elevation = .80 if terrain == "hills" else .90
+        source = source.resize((source.width, round(source.height * elevation)), Image.Resampling.LANCZOS)
         alpha = source.getchannel("A")
         points = [(x + 2*y, x - 2*y) for y in range(source.height)
                   for x in range(source.width) if alpha.getpixel((x, y))]
