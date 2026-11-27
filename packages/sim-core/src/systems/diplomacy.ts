@@ -5,6 +5,8 @@ import type { GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
 import { hasBit } from './visibility.js';
 
+export const TRADE_DURATION = 15;
+
 export const pairKey = (a: string, b: string) => (a < b ? a + '/' + b : b + '/' + a);
 export function relation(state: GameState, a: string, b: string): Relation {
   return state.diplomacy[pairKey(a, b)] ?? { status: 'peace', met: false, contested: 0, deals: [] };
@@ -134,7 +136,7 @@ export function resolveDiplomacy(
       gold: cmd.gold,
       seller: seller.id,
       buyer: buyer.id,
-      expires: state.turn + 15,
+      expires: state.turn + TRADE_DURATION,
     });
   }
   return { type: 'DIPLOMACY_CHANGED', civId, targetCivId };

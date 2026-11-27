@@ -46,7 +46,7 @@
             <button id="btn-advisors" class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
             <button id="btn-codex" class="hud-btn" data-tip="Meridian Codex (F1 or ?)" aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
             <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
-            <button id="btn-diplomacy" class="hud-btn" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
+            <button id="btn-diplomacy" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
           </div>
           <span class="map-switches" role="group" aria-label="Map and sound">
             <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
@@ -62,10 +62,7 @@
         </div>
       </header>
 
-      <aside id="diplomacy" class="hud-card hidden" aria-labelledby="dip-title">
-        <div class="modal-header"><h2 id="dip-title"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</h2><button id="dip-close" class="hud-btn icon-control" aria-label="Close diplomacy" data-tip="Close diplomacy"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></div>
-        <div id="dip-content"></div>
-      </aside>
+
       <aside id="victory-drawer" class="hud-card" aria-labelledby="victory-heading" hidden>
         <header class="modal-header"><h2 id="victory-heading">Victory progress</h2><button class="hud-btn icon-control" id="victory-close" aria-label="Close victory progress" data-tip="Close victory progress"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button>
@@ -197,6 +194,33 @@
         <p id="endgame-status" role="status"></p>
       </div>
     </dialog>
+    <dialog id="diplomacy" class="folio" aria-labelledby="dip-title">
+      <div class="dip-book">
+        <header class="dip-header"><h2 id="dip-title">Diplomacy</h2><span id="dip-date"></span><button id="dip-close" class="hud-btn icon-control" type="button" aria-label="Close diplomacy"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
+        <div id="dip-empty" hidden><img src="/assets/advisors/foreign.webp" alt="" /><div><h3>No foreign contacts yet</h3><p>Explore until a unit, city, or border of another civilization comes into view. Its leader will appear here.</p></div></div>
+        <div id="dip-content">
+          <nav id="dip-contacts" aria-label="Foreign courts"></nav>
+          <div class="dip-audience">
+            <div class="dip-intro">
+              <img id="dip-portrait" alt="" width="164" height="164" />
+              <div><p id="dip-nation"></p><h3 id="dip-leader"></h3><p id="dip-style"></p><strong id="dip-status"></strong><p id="dip-trait"><b></b> <span></span></p></div>
+            </div>
+            <details id="dip-relations"><summary>Relationship <strong id="dip-score"></strong></summary><p id="dip-viewpoint"></p><dl id="dip-factors"></dl></details>
+            <div class="dip-negotiations">
+              <section aria-labelledby="dip-treaties"><h4 id="dip-treaties">Treaties</h4><p id="dip-treaty-note"></p><div class="dip-buttons"><button id="dip-treaty-action" class="hud-btn" type="button"></button><button id="dip-war" class="dip-danger" type="button" aria-controls="dip-war-review">Declare war</button></div>
+                <div id="dip-war-review" hidden><p id="dip-war-terms"></p><div class="dip-buttons"><button id="dip-cancel" class="hud-btn" type="button">Stay at peace</button><button id="dip-confirm" class="dip-danger" type="button">Confirm war</button></div></div>
+              </section>
+              <section aria-labelledby="dip-trade-title"><h4 id="dip-trade-title">Resource trade</h4><p id="dip-trade-note"></p>
+                <form id="dip-form"><div class="dip-fields"><div class="dip-resource-field"><span>Resource</span><cartography-dropdown id="dip-resource"></cartography-dropdown></div><label>Gold price<input id="trade-price" type="number" min="1" step="1" required /></label></div><p id="dip-offer"></p><button id="dip-trade" type="submit" class="hud-btn hud-btn-primary">Sign trade</button></form>
+              </section>
+            </div>
+            <section id="dip-agreements"><h4>Active agreements</h4><ul id="dip-deals"></ul></section>
+            <p id="dip-receipt" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
     <dialog id="advisor-council" class="folio" aria-labelledby="council-title">
       <div class="folio-body">
         <header class="modal-header"><h2 id="council-title">High Council</h2><span class="council-date"><img src="/assets/ui/chrome/turn-hourglass.png" width="16" height="19" alt="" /><span id="council-turn"></span></span><button class="hud-btn icon-control" data-close aria-label="Close High Council" data-tip="Close council"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>

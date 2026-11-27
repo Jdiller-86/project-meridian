@@ -152,6 +152,21 @@ export async function prepareScene(scene) {
       if (tile.x >= 2) setBit(human.exploredBitset, i);
     }
   }
+  if (scene === 'embassies' || scene === 'no-contacts') {
+    state.diplomacy = {};
+    if (scene === 'embassies') {
+      human.gold = 90;
+      human.resources = { iron: 2 };
+      for (const [i, other] of state.civs.filter(c => c !== human && c.templateId !== 'barbarians').slice(0, 4).entries()) {
+        other.gold = 60;
+        other.resources = i === 0 ? {silk: 2} : {};
+        state.diplomacy[pairKey(human.id, other.id)] = {
+          met: true, contested: i === 1 ? 8 : 0, status: i === 2 ? 'war' : 'peace',
+          deals: i === 0 ? [{seller: other.id, buyer: human.id, resource: 'silk', gold: 8, expires: state.turn + 6}] : [],
+        };
+      }
+    }
+  }
   if (scene === 'orders' || scene === 'rest' || scene === 'council') {
     if (scene === 'council') human.activeTechId = null;
     human.gold = 500;

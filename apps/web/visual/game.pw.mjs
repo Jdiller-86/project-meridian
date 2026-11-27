@@ -30,11 +30,65 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await expect(page.locator('#dip-content')).toContainText('Relationship');
   await page.getByRole('combobox', { name: 'Trade resource' }).click();
   await page.getByRole('option', { name: 'Buy Silk' }).click();
-  await page.getByRole('button', { name: 'Trade', exact: true }).click();
-  await expect(page.locator('#dip-content')).toContainText('Importing silk until turn');
-  await page.getByRole('button', { name: 'Declare War' }).click();
-  await expect(page.getByRole('button', { name: 'Propose Peace' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Trade', exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Sign trade', exact: true }).click();
+  await expect(page.locator('#dip-content')).toContainText('Importing Silk');
+  await expect(page.locator('#dip-deals')).toContainText('5 gold paid · 15 turns left');
+  await page.getByRole('button', { name: 'Offer alliance' }).click();
+  await expect(page.locator('#dip-status')).toHaveText('Allied');
+  await page.getByRole('button', { name: 'Declare war', exact: true }).click();
+  await expect(page.locator('#dip-war-terms')).toContainText('breaks your alliance');
+  await page.getByRole('button', { name: 'Stay at peace' }).click();
+  await expect(page.locator('#dip-status')).toHaveText('Allied');
+  await page.getByRole('button', { name: 'Declare war', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm war' }).click();
+  await expect(page.locator('#dip-agreements')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Propose peace' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign trade', exact: true })).toBeHidden();
+});
+
+for (const width of [390, 1280]) {
+  test('diplomacy keeps each court’s terms and agreements separate at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await start(page, 'embassies');
+    if (!(await page.locator('#btn-diplomacy').isVisible())) await page.locator('#btn-actions').click();
+    await page.locator('#btn-diplomacy').click();
+    const screen = page.getByRole('dialog', { name: 'Diplomacy' });
+    const roster = screen.getByRole('navigation', { name: 'Foreign courts' });
+    await expect(roster.getByRole('button')).toHaveCount(4);
+    await expect(roster).not.toContainText('America');
+    await expect(screen.locator('#dip-deals')).toContainText('6 turns left');
+    await roster.getByRole('button', { name: /Greece/ }).click();
+    await expect(screen.locator('#dip-leader')).toHaveText('Pericles');
+    await expect(screen.locator('#dip-portrait')).toHaveAttribute('src', /greece.webp$/);
+    await expect(screen.locator('#dip-agreements')).toBeHidden();
+    await screen.locator('summary').click();
+    await expect(screen.locator('#dip-factors')).toContainText('Close Borders Tension');
+    const price = screen.getByRole('spinbutton', { name: 'Gold price' });
+    await price.fill('61');
+    await screen.getByRole('button', { name: 'Sign trade' }).click();
+    await expect(price).toHaveAttribute('aria-invalid', 'true');
+    await price.fill('12');
+    await expect(screen.locator('#dip-offer')).toHaveText('Greece pays 12 gold now. You supply Iron for 15 turns.');
+    await screen.getByRole('button', { name: 'Sign trade' }).click();
+    await expect(screen.locator('#dip-deals')).toContainText('12 gold received');
+    await roster.getByRole('button', { name: /Mongolia/ }).click();
+    await expect(screen.locator('#dip-form')).toBeHidden();
+    await screen.getByRole('button', { name: 'Propose peace' }).click();
+    await expect(screen.locator('#dip-status')).toHaveText('At peace');
+    await expect(screen.locator('#dip-form')).toBeVisible();
+    expect(await screen.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(screen).toBeHidden();
+    await expect(page.locator(width === 390 ? '#btn-actions' : '#btn-diplomacy')).toBeFocused();
+  });
+}
+
+test('diplomacy shows exploration guidance before first contact', async ({ page }) => {
+  await start(page, 'no-contacts');
+  await page.locator('#btn-diplomacy').click();
+  await expect(page.getByText('No foreign contacts yet')).toBeVisible();
+  await expect(page.locator('#dip-content')).toBeHidden();
+  await expect(page.locator('#dip-portrait')).not.toHaveAttribute('src', /./);
 });
 
 for (const width of [390, 1280]) {

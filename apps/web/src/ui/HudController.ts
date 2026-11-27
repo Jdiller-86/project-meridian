@@ -1,5 +1,5 @@
 import { CityScreen } from './CityScreen.js';
-import { CartographyDropdown, type Choice } from './CartographyDropdown.js';
+import { DiplomacyScreen } from './DiplomacyScreen.js';
 import { VictoryPanel } from './VictoryPanel.js';
 import { AdvisorCouncil } from './AdvisorCouncil.js';
 import { CodexModal } from './CodexModal.js';
@@ -9,20 +9,16 @@ import { nextReadyUnit, unitStatus } from './unitSelection.js';
 import { art, eras } from './codexEntries.js';
 import {
   CIVS_BY_ID,
-  RESOURCE_LIST,
   TECHS_BY_ID,
   UNITS_BY_ID,
 } from '@meridian/content';
 import {
   getAvailableTechs,
-  availableResource,
   canEmbark,
   getMoveGroup,
   healingPerTurn,
   canDisembark,
   getNeighbors8,
-  relationshipFactors,
-  relation,
   computeEmpireIncome,
   researchCost,
   type GameCommand,
@@ -61,6 +57,7 @@ export class HudController {
   private state: GameState;
   private selectedUnitId: string | null = null;
   private readonly cities: CityScreen;
+  private readonly diplomacy: DiplomacyScreen;
   private readonly actions: HudActions;
   private readonly council: AdvisorCouncil;
 
@@ -117,13 +114,17 @@ export class HudController {
   constructor(initialState: GameState, actions: HudActions, private readonly codex: CodexModal) {
     this.state = initialState;
     this.actions = actions;
+    this.diplomacy = new DiplomacyScreen(() => this.state, actions.dispatch);
+    document.getElementById('btn-diplomacy')!.onclick = () => {
+      this.victory.close();
+      this.diplomacy.open();
+    };
     this.cities = new CityScreen(actions.dispatch, () => this.state);
     this.council = new AdvisorCouncil(actions.dispatch, () => this.state, destination => {
       if (destination === 'research') this.techTree.open(this.state);
       else if (destination === 'diplomacy') {
-        const dip = document.getElementById('btn-diplomacy')!;
-        if (dip.getAttribute('aria-expanded') !== 'true') dip.click();
-        document.getElementById('dip-close')!.focus();
+        this.victory.close();
+        this.diplomacy.open();
       } else if ('cityId' in destination) {
         const city = this.state.cities[destination.cityId];
         if (city) {
@@ -324,27 +325,6 @@ export class HudController {
   }
 
   private bindEvents(): void {
-    const drawer = document.getElementById('diplomacy')!;
-    const toggle = document.getElementById('btn-diplomacy')!;
-    const close = () => {
-      if (drawer.classList.contains('hidden')) return;
-      drawer.classList.add('hidden');
-      drawer.dispatchEvent(new Event('close'));
-      toggle.setAttribute('aria-expanded', 'false');
-      (toggle.getClientRects().length ? toggle : document.getElementById('btn-actions'))?.focus();
-    };
-    toggle.onclick = () => {
-      if (!drawer.classList.contains('hidden')) return close();
-      this.victory.close();
-      drawer.classList.remove('hidden');
-      toggle.setAttribute('aria-expanded', 'true');
-      this.renderDiplomacy();
-      document.getElementById('dip-close')!.focus();
-    };
-    document.getElementById('dip-close')!.onclick = close;
-    drawer.onkeydown = (e) => {
-      if (e.key === 'Escape') close();
-    };
     this.endTurnBtn.addEventListener('click', () => this.actions.onEndTurn());
     document.getElementById('btn-save')!.addEventListener('click', () => this.actions.onSave());
     document.getElementById('endgame-load')!.onclick = () => this.actions.onLoad();
@@ -406,124 +386,8 @@ export class HudController {
 
   }
 
-  private renderDiplomacy(): void {
-    const section = document.getElementById('dip-content')!;
-    const human = this.state.civs.find((c) => c.isHuman)!;
-    const met = this.state.civs.filter(
-      (c) => c.id !== human.id && relation(this.state, human.id, c.id).met,
-    );
-    if (!met.length) {
-      section.textContent = 'Explore to meet another civilization.';
-      return;
-    }
-    const previous = section.querySelector<CartographyDropdown>('cartography-dropdown')?.value;
-    const picker = new CartographyDropdown().configure(
-      'Civilization',
-      met.map((c) => [c.id, CIVS_BY_ID[c.templateId]!.name]),
-      previous,
-    );
-    picker.onchange = () => {
-      this.renderDiplomacy();
-      section.querySelector<CartographyDropdown>('cartography-dropdown')?.trigger.focus();
-    };
-    const rival = met.find((c) => c.id === picker.value)!,
-      def = CIVS_BY_ID[rival.templateId]!;
-    const pair = relation(this.state, human.id, rival.id),
-      war = pair.status === 'war';
-    const factors = relationshipFactors(this.state, rival.id, human.id);
-    const score = Object.values(factors).reduce((x, y) => x + y, 0);
-    const signed = (n: number) => (n > 0 ? '+' + n : String(n));
-    const heading = document.createElement('h3');
-    heading.textContent = def.leader + ' · ' + def.personality.style;
-    const status = document.createElement('p');
-    status.className = war ? 'war' : '';
-    status.textContent =
-      pair.status[0]!.toUpperCase() + pair.status.slice(1) + ' · Relationship ' + signed(score);
-    const breakdown = document.createElement('dl');
-    for (const [label, value] of Object.entries(factors)) {
-      const term = document.createElement('dt'),
-        number = document.createElement('dd');
-      term.textContent = label;
-      number.textContent = signed(value);
-      breakdown.append(term, number);
-    }
-    const action = document.createElement('button');
-    action.className = 'hud-btn';
-    action.append(
-      war ? medal('icons', 'diplomacy') : medal('actions', 'attack'),
-      war ? 'Propose Peace' : 'Declare War',
-    );
-    const parties = { civId: human.id, targetCivId: rival.id };
-    action.onclick = () =>
-      this.actions.dispatch({ ...parties, type: war ? 'OFFER_PEACE' : 'DECLARE_WAR' });
-    section.replaceChildren(picker, heading, status, breakdown, action);
-    if (pair.status === 'peace' && pair.deals.some((d) => d.expires > this.state.turn)) {
-      const alliance = document.createElement('button');
-      alliance.className = 'hud-btn';
-      alliance.textContent = 'Offer Alliance';
-      alliance.onclick = () => this.actions.dispatch({ ...parties, type: 'OFFER_ALLIANCE' });
-      section.append(alliance);
-    }
-    for (const deal of pair.deals.filter((d) => d.expires > this.state.turn)) {
-      const line = document.createElement('p');
-      line.textContent =
-        (deal.buyer === human.id ? 'Importing ' : 'Exporting ') +
-        deal.resource +
-        ' until turn ' +
-        deal.expires;
-      section.append(line);
-    }
-    if (war) return;
-    const resources: Choice[] = [];
-    for (const res of RESOURCE_LIST.filter((r) => r.category !== 'bonus'))
-      for (const buy of [true, false]) {
-        const seller = buy ? rival : human,
-          buyer = buy ? human : rival;
-        if (availableResource(this.state, seller.id, res.id, false) < 1 || buyer.gold < 1) continue;
-        resources.push([(buy ? 'buy/' : 'sell/') + res.id, (buy ? 'Buy ' : 'Sell ') + res.name]);
-      }
-    if (!resources.length) return;
-    const offers = new CartographyDropdown().configure('Trade resource', resources);
-    const trade = document.createElement('form');
-    const gold = document.createElement('input');
-    gold.id = 'trade-price';
-    gold.type = 'number';
-    gold.min = '1';
-    gold.value = '5';
-    gold.required = true;
-    gold.setAttribute('aria-label', 'Gold price');
-    const limitPrice = () => {
-      gold.max = String(offers.value.startsWith('buy/') ? human.gold : rival.gold);
-      gold.value = String(Math.min(Number(gold.max), Math.max(1, gold.valueAsNumber || 1)));
-      if (gold.hasAttribute('aria-invalid')) gold.dispatchEvent(new Event('input', {bubbles:true}));
-    };
-    offers.onchange = limitPrice;
-    limitPrice();
-    const price = document.createElement('label');
-    price.append(medal('icons', 'gold', 'Gold price'), gold);
-    const submit = document.createElement('button');
-    submit.className = 'hud-btn';
-    submit.textContent = 'Trade';
-    const terms = document.createElement('p');
-    terms.textContent = '15 turns of supply for a one-time gold payment.';
-    trade.append(terms, offers, price, submit);
-    trade.onsubmit = (e) => {
-      e.preventDefault();
-      const [side, id] = offers.value.split('/');
-      const resource = RESOURCE_LIST.find((r) => r.id === id)!.id;
-      this.actions.dispatch({
-        ...parties,
-        type: 'TRADE_DEAL',
-        buy: side === 'buy',
-        resource,
-        gold: gold.valueAsNumber,
-      });
-    };
-    section.append(trade);
-  }
-
   private render(): void {
-    if (!document.getElementById('diplomacy')!.classList.contains('hidden')) this.renderDiplomacy();
+    this.diplomacy.render();
     const human = this.human;
     this.turnEl.textContent = String(this.state.turn);
     this.victory.render();

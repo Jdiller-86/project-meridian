@@ -26,7 +26,7 @@ Drag the map with one finger or a mouse, or use WASD to pan. Pinch the map, scro
 
 Open a friendly city to manage its production queue, workforce, and holdings. Add projects from the catalogue, move orders earlier or later, or rush the current unit or building with gold. In **Citizens**, pin a plot on the territory map or in the list to assign a worker. The governor fills the other jobs according to city focus. **Holdings** shows completed buildings and wonders, upkeep, connected resources, and the garrison.
 
-Explore to make contact, then open **Diplomacy** for each leader’s relationship breakdown. Resource deals exchange an agreed amount of gold up front for 15 turns of supply. Losing the source or declaring war ends the deal. A frontier city’s warning shows the time left at its current loyalty loss. If it flips, its local garrison changes allegiance with it.
+Explore to make contact, then open **Diplomacy** and choose a court. Each leader’s audience shows your treaty status, their relationship breakdown, and current agreements. Review who pays and who supplies the resource before signing. An active trade agreement at peace unlocks an alliance. Resource deals exchange an agreed amount of gold up front for 15 turns of supply. Losing the source or declaring war ends the deal. A frontier city’s warning shows the time left at its current loyalty loss. If it flips, its local garrison changes allegiance with it.
 
 Run the headless checks from the repository root.
 

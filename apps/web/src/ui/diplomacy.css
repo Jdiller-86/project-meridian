@@ -1,0 +1,75 @@
+#diplomacy { width: min(910px, 96vw); color: #34291c; }
+.dip-book { overflow: auto; max-height: calc(94dvh - 44px); padding: 0 clamp(5px, 1.7vw, 20px) 10px; }
+#diplomacy [hidden] { display: none !important; }
+.dip-header { display: flex; align-items: center; gap: 12px; padding: 3px 0 9px; border-bottom: 1px solid #9d8156; }
+.dip-header h2 { margin: 0; font: 600 clamp(1.6rem, 3vw, 2.15rem)/1.1 var(--font-display); }
+#dip-date { margin-left: auto; color: #645038; font-size: .9rem; }
+#dip-content { display: grid; grid-template-columns: minmax(135px, 22%) minmax(0, 1fr); }
+#dip-contacts { border-right: 1px solid #bda784; padding: 16px 12px 0 0; display: flex; flex-direction: column; gap: 5px; }
+#dip-contacts button { display: flex; align-items: center; width: 100%; gap: 8px; padding: 4px; border: 1px solid transparent; background: transparent; color: #3a3021; text-align: left; cursor: var(--cursor-action); }
+#dip-contacts button[aria-pressed=true] { background: #e3d1ad; border-color: #ad9169; box-shadow: inset 3px 0 #52664d; }
+#dip-contacts img { width: 42px; height: 42px; object-fit: cover; border-radius: 50%; }
+#dip-contacts strong, #dip-contacts small { display: block; }
+#dip-contacts strong { font: 650 .96rem var(--font-display); }
+#dip-contacts small { color: #665139; }
+.dip-audience { min-width: 0; padding: 14px 0 3px clamp(12px,2.2vw,26px); }
+.dip-intro { display: flex; align-items: center; gap: clamp(14px,3vw,30px); }
+#dip-portrait { width: clamp(100px,16vw,166px); height: auto; aspect-ratio: 1; mix-blend-mode: multiply; }
+#dip-nation { font-weight: 700; font-size: .94rem; margin: 0 0 3px; color: #5b4b33; }
+#dip-leader { font: 600 clamp(1.8rem,3.8vw,3rem)/1.05 var(--font-display); margin: 0 0 4px; color: #2f4237; overflow-wrap: anywhere; }
+#dip-style { margin: 0 0 8px; color: #5f4b32; }
+#dip-status { display: inline-block; border-left: 3px solid currentColor; padding-left: 6px; color: #3c5745; }
+#dip-status[data-status=war], .dip-danger { color: #813c2b; }
+#dip-relations { margin: 12px 0 0; border-block: 1px solid #bfa982; padding: 8px 0; }
+#dip-relations summary { width: fit-content; cursor: pointer; font-weight: 650; }
+#dip-score { color: #384f42; margin-left: 5px; font-variant-numeric: tabular-nums; }
+#dip-factors { display: grid; grid-template-columns: 1fr auto; max-width: 370px; gap: 4px 16px; margin: 8px 0 2px; font-size: .9rem; }
+#dip-factors dd { margin: 0; font-variant-numeric: tabular-nums; }
+.dip-negotiations { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 18px; margin-top: 15px; }
+.dip-negotiations h4, #dip-agreements h4, #dip-empty h3 { margin: 0; font: 650 1.2rem var(--font-display); }
+.dip-negotiations p { margin: 6px 0 10px; line-height: 1.35; }
+.dip-buttons { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.dip-danger { min-height: 34px; border: 1px solid #b98c70; padding: 4px 9px; background: #f1dfc1; font-weight: 650; cursor: pointer; }
+#dip-war-review { margin-top: 8px; padding: 7px 9px; border-left: 3px solid #98583f; background: #e8d4ae; }
+.dip-fields { display: flex; gap: 8px; flex-wrap: wrap; }
+.dip-fields label, .dip-resource-field { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-weight: 650; }
+.dip-fields input { width: 5.5em; min-height: 35px; padding: 4px 6px; }
+#dip-offer { font-size: .9rem; color: #53462e; }
+#dip-agreements { border-top: 1px solid #bfa982; margin-top: 13px; padding-top: 10px; }
+#dip-deals { list-style: none; padding: 0; margin: 5px 0; }
+#dip-deals li { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; padding: 3px 0; }
+#dip-deals span { color: #645038; font-size: .91rem; }
+#dip-receipt { color: #354e3d; margin: 9px 0 0; font-weight: 650; }
+#dip-receipt:empty { margin: 0; }
+#dip-empty { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 24px auto; max-width: 540px; }
+#dip-empty img { width: clamp(88px,16vw,145px); mix-blend-mode: multiply; }
+#dip-empty p { margin: 7px 0; }
+@media (max-width: 700px) {
+  .dip-book { max-height: calc(94dvh - 32px); }
+  #dip-content { display: block; }
+  #dip-contacts { flex-direction: row; overflow-x: auto; padding: 8px 1px; border: 0; border-bottom: 1px solid #bda784; }
+  #dip-contacts button { flex: 0 0 auto; width: auto; gap: 5px; }
+  #dip-contacts img { width: 32px; height: 32px; }
+  .dip-audience { padding: 8px 0 0; }
+  .dip-header { position: sticky; top: 0; z-index: 1; background: #f4e7cb; }
+}
+@media (max-width: 500px) {
+  .dip-negotiations { grid-template-columns: 1fr; gap: 12px; }
+  .dip-negotiations section + section { border-top: 1px solid #bfa982; padding-top: 9px; }
+  .dip-buttons button, .dip-fields input, #dip-trade { min-height: 40px; }
+  #dip-date { font-size: .8rem; }
+}
+
+
+#dip-trait { margin: 8px 0 0; font-size: .89rem; line-height: 1.3; color: #54452e; }
+#dip-trait b { font-weight: 700; margin-right: 4px; }
+#dip-portrait { mask-image: radial-gradient(ellipse closest-side, black 79%, transparent 111%); }
+#dip-viewpoint { margin: 9px 0 0; color: #5f4b32; font-size: .9rem; }
+
+@media (max-width: 500px) {
+  #dip-contacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 2px; }
+  #dip-contacts button { flex-direction: column; align-items: center; gap: 1px; padding: 3px 1px; text-align: center; }
+  #dip-contacts strong { font: 650 clamp(.65rem, 2.9vw, .88rem) var(--font-body); }
+  #dip-contacts small { font-size: .69rem; }
+  #dip-contacts button[aria-pressed=true] { box-shadow: inset 0 -2px #52664d; }
+}

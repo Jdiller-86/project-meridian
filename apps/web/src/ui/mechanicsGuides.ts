@@ -119,7 +119,7 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'Discover another civilization’s territory, city or unit to establish contact. Open Diplomacy to see the relationship and available agreements.',
     sections: [
       ['Trade a resource', 'At peace, buy or sell access to a connected strategic resource or luxury for a single gold payment. An agreement lasts up to 15 turns. If the seller loses the supply, the agreement can end early.'],
-      ['War, peace and alliances', 'Declaring war ends trade with that rival. Offer peace to stop hostilities. To form an alliance, first establish peace and keep a trade agreement active with that civilization.'],
+      ['War, peace and alliances', 'Choose a court in Diplomacy and open Relationship to see how its leader views you. Confirming a declaration of war ends trade with that rival. Offer peace to stop hostilities. To form an alliance, first establish peace and keep a trade agreement active with that civilization.'],
     ],
     related: ['mechanics/roads', 'mechanics/combat', 'mechanics/movement'],
   },

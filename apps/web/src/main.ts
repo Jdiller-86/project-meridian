@@ -1,3 +1,4 @@
+import './ui/CartographyDropdown.js';
 import { bindSettings } from './ui/settings.js';
 import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
@@ -32,7 +33,7 @@ async function bootstrap(): Promise<void> {
   const music = document.querySelector<HTMLAudioElement>('#soundtrack')!;
   const sound = new SoundManager(music);
   document.addEventListener('close', (event) => {
-    if (event.target instanceof Element && event.target.matches('dialog, #diplomacy, #victory-drawer'))
+    if (event.target instanceof Element && event.target.matches('dialog, #victory-drawer'))
       sound.paper('close');
   }, true);
   document.addEventListener('toggle', (event) => {
