@@ -2,6 +2,12 @@
 
 Build the web app once from the repository root. Each native wrapper below consumes the same directory. Keep the wrappers outside the pnpm workspace so desktop and mobile tooling stays optional.
 
+## Current desktop releases
+
+Push a verified commit and a new `vMAJOR.MINOR.PATCH` tag. The release workflow builds the web app, Windows executables, Linux archives and Fedora RPMs for x64 and arm64. It checks the asset checksums and plays the packaged Linux x64 game before publishing. The **Verify Windows release** workflow takes the published tag and plays the Windows x64 build in Edge.
+
+The shipped desktop launcher is in `packaging/desktop`. The Tauri and Capacitor instructions below describe alternative wrappers.
+
 ## Static web and PWA
 
 The verification build used Node.js 22.14.0 and pnpm 9.15.9.

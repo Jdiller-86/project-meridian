@@ -238,8 +238,7 @@ export function previewCombat(
           attacker.hp,
           defender.hp,
           pAtkHits,
-          ['horseman', 'knight', 'tank'].includes(attacker.typeId) &&
-            !['horseman', 'knight', 'tank'].includes(defender.typeId),
+          canWithdraw(attacker, defender),
         ) * 100;
 
   return {
@@ -257,6 +256,10 @@ export function previewCombat(
     defenderModifiers: defCalc.modifiers,
     winProbability: winProb,
   };
+}
+
+function canWithdraw(attacker: Unit, defender: Unit) {
+  return !!UNITS_BY_ID[attacker.typeId]?.mounted && !UNITS_BY_ID[defender.typeId]?.mounted;
 }
 
 function awardWinPromotion(unit: Unit): void {
@@ -328,92 +331,45 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
     return events;
   }
 
-  // Non-combat Settler capture
-  if (defender.typeId === 'settler') {
-    const attackerCiv = state.civs.find((c) => c.id === attacker.ownerCivId);
-    if (attackerCiv) attackerCiv.gold += 30;
-    for (const id of defender.cargoUnitIds) delete state.units[id];
-    delete state.units[defender.id];
-    const capturedCityId = selectBestDefender(state, target, attacker.ownerCivId)
-      ? undefined
-      : occupyTile(state, attacker, tile);
-    spendAttack(attacker);
-    recomputeVisibility(state, attacker.ownerCivId);
-    events.push({
-      type: 'COMBAT_RESOLVED',
-      attackerId: attacker.id,
-      defenderId: defender.id,
-      target: { x: wx, y: target.y },
-      attackerHpAfter: attacker.hp,
-      defenderHpAfter: 0,
-      attackerWon: true,
-      goldLooted: 30,
-      capturedCityId,
-    });
-    events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
-    return events;
-  }
+  const settler = defender.typeId === 'settler';
+  spendAttack(attacker);
+  if (!settler) {
+    const atkStr = computeEffectiveStrength(state, attacker, true, tile).strength;
+    const defStr = computeEffectiveStrength(state, defender, false, tile, attacker).strength;
+    const pAtkHits = atkStr / (atkStr + defStr);
 
-  const atkStr = computeEffectiveStrength(state, attacker, true, tile).strength;
-  const defStr = computeEffectiveStrength(state, defender, false, tile, attacker).strength;
-  const pAtkHits = atkStr / (atkStr + defStr);
-
-  let withdrew = false;
-  const isMountedAttacker =
-    attacker.typeId === 'horseman' || attacker.typeId === 'knight' || attacker.typeId === 'tank';
-  const isMountedDefender =
-    defender.typeId === 'horseman' || defender.typeId === 'knight' || defender.typeId === 'tank';
-
-  while (attacker.hp > 0 && defender.hp > 0) {
-    if (nextRandom(state) < pAtkHits) {
-      defender.hp -= 1;
-    } else {
-      attacker.hp -= 1;
-      if (isMountedAttacker && !isMountedDefender && attacker.hp === 1 && defender.hp >= 2) {
-        withdrew = true;
-        break;
+    const withdraw = canWithdraw(attacker, defender);
+    while (attacker.hp > 0 && defender.hp > 0) {
+      if (nextRandom(state) < pAtkHits) {
+        defender.hp--;
+      } else {
+        attacker.hp--;
+        if (withdraw && attacker.hp === 1 && defender.hp >= 2) {
+          return [{
+            type: 'COMBAT_RESOLVED', attackerId: attacker.id, defenderId: defender.id,
+            target: { x: wx, y: target.y }, attackerHpAfter: attacker.hp, defenderHpAfter: defender.hp,
+            attackerWon: false, withdrew: true,
+          }];
+        }
       }
     }
   }
 
-  spendAttack(attacker);
-
-  if (withdrew) {
-    events.push({
-      type: 'COMBAT_RESOLVED',
-      attackerId: attacker.id,
-      defenderId: defender.id,
-      target: { x: wx, y: target.y },
-      attackerHpAfter: attacker.hp,
-      defenderHpAfter: defender.hp,
-      attackerWon: false,
-      withdrew: true,
-    });
-    return events;
-  }
-
-  const attackerWon = defender.hp <= 0;
+  const attackerWon = settler || defender.hp <= 0;
   if (attackerWon) {
     for (const id of defender.cargoUnitIds) delete state.units[id];
     delete state.units[defender.id];
-    awardWinPromotion(attacker);
+    if (!settler) awardWinPromotion(attacker);
 
-    let goldLooted = 0;
-    if (tile.hasBarbarianCamp) {
+    const occupied = !Object.values(state.units).some(u =>
+      u.ownerCivId !== attacker.ownerCivId && u.pos.x === tile.x && u.pos.y === tile.y);
+    const capturedCityId = occupied ? occupyTile(state, attacker, tile) : undefined;
+    let goldLooted = settler ? 30 : 0;
+    if (occupied && tile.hasBarbarianCamp) {
       tile.hasBarbarianCamp = false;
       goldLooted += 25;
-      const civ = state.civs.find((c) => c.id === attacker.ownerCivId);
-      if (civ) civ.gold += 25;
     }
-
-    // Advance into tile if no other enemies remain
-    const remainingEnemy = selectBestDefender(
-      state,
-      { x: wx, y: target.y },
-      attacker.ownerCivId,
-      attacker,
-    );
-    const capturedCityId = remainingEnemy ? undefined : occupyTile(state, attacker, tile);
+    if (goldLooted) state.civs.find(c => c.id === attacker.ownerCivId)!.gold += goldLooted;
 
     recomputeVisibility(state, attacker.ownerCivId);
     events.push({

@@ -4,9 +4,7 @@ import {
   atWar,
   resolveDiplomacy,
   updateContacts,
-  availableResource,
 } from '../systems/diplomacy.js';
-import type { ResourceId } from '../state/types.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
@@ -16,6 +14,7 @@ import {
   calculateRushBuyCost,
   completeCityProduction,
   getAvailableBuilds,
+  isProductionAvailable,
   getProductionItemCost,
   resolveEndTurn,
   maxMoves,
@@ -467,14 +466,8 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     case 'SET_PRODUCTION': {
       const city = nextState.cities[cmd.cityId];
       if (!city) return reject(nextState, cmd.type, 'City not found');
-      const avail = getAvailableBuilds(nextState, city);
-      const valid =
-        cmd.kind === 'unit'
-          ? avail.units.some((u) => u.id === cmd.id)
-          : avail.buildings.some(
-              (b) => b.id === cmd.id && (b.kind === 'building') === (cmd.kind === 'building'),
-            );
-      if (!valid) return reject(nextState, cmd.type, 'Production item not available');
+      if (!isProductionAvailable(getAvailableBuilds(nextState, city), cmd))
+        return reject(nextState, cmd.type, 'Production item not available');
       if (city.productionQueue[0]?.id === cmd.id) return { nextState: state, events: [] };
       if (cmd.id === 'world_bank' || city.productionQueue[0]?.id === 'world_bank') {
         city.productionProgress = 0;
@@ -511,13 +504,8 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
 
       const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
-      if (
-        activeItem.kind === 'unit' &&
-        UNITS_BY_ID[activeItem.id]!.requiredResources.some(
-          (id) => availableResource(state, civ.id, id as ResourceId) < 1,
-        )
-      )
-        return reject(state, cmd.type, 'Resource unavailable');
+      if (!isProductionAvailable(getAvailableBuilds(nextState, city), activeItem))
+        return reject(state, cmd.type, 'Production requirements are no longer met');
       const rushGold = calculateRushBuyCost(
         itemCost,
         city.productionProgress,

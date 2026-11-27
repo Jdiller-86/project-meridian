@@ -259,6 +259,12 @@ export function getAvailableBuilds(
   return { units, buildings };
 }
 
+export function isProductionAvailable(builds: ReturnType<typeof getAvailableBuilds>, item: City['productionQueue'][number]) {
+  return item.kind === 'unit'
+    ? builds.units.some(u => u.id === item.id)
+    : builds.buildings.some(b => b.id === item.id && (b.kind === 'building') === (item.kind === 'building'));
+}
+
 export function getAvailableTechs(state: GameState, civId: string): TechDef[] {
   const civ = state.civs.find((c) => c.id === civId);
   if (!civ) return [];
@@ -406,10 +412,8 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     }
 
     const activeItem = city.productionQueue[0];
-    if (
-      activeItem?.kind === 'wonder' &&
-      !getAvailableBuilds(state, city).buildings.some((b) => b.id === activeItem.id)
-    ) {
+    const available = activeItem && isProductionAvailable(getAvailableBuilds(state, city), activeItem);
+    if (activeItem?.kind === 'wonder' && !available) {
       city.productionQueue.shift();
       city.productionProgress = 0;
       delete city.bankTurns;
@@ -420,13 +424,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
         const completed = completeCityProduction(state, city, civ);
         if (completed) events.push(completed);
       }
-    } else if (
-      activeItem &&
-      (activeItem.kind !== 'unit' ||
-        UNITS_BY_ID[activeItem.id]!.requiredResources.every(
-          (id) => availableResource(state, civId, id as ResourceId) > 0,
-        ))
-    ) {
+    } else if (activeItem && available) {
       city.productionProgress +=
         yields.prod *
         (activeItem.id === 'settler'

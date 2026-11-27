@@ -79,6 +79,23 @@ describe('Culture, supply and frontier loyalty', () => {
     expect(availableResource(s, rome.ownerCivId, 'iron')).toBe(0);
     expect(getAvailableBuilds(s, rome).units.map((u) => u.id)).not.toContain('swordsman');
   });
+  it('keeps the oldest export across trading partners when supply drops', () => {
+    const s = createInitialGameState(2026, 36, 36, 3);
+    const [seller, newer, older] = s.civs;
+    const capital = s.cities['city_' + seller!.templateId + '_1']!;
+    for (const tile of s.map.tiles) tile.resource = null;
+    s.map.tiles[getTileIndex(capital.pos.x, capital.pos.y, s.map.width)]!.resource = 'wine';
+    const trade = (buyer: string, expires: number) => ({
+      met: true, status: 'peace' as const, contested: 0,
+      deals: [{ seller: seller!.id, buyer, resource: 'wine' as const, gold: 1, expires }],
+    });
+    const first = trade(newer!.id, s.turn + 15);
+    const second = trade(older!.id, s.turn + 10);
+    s.diplomacy = { [pairKey(seller!.id, newer!.id)]: first, [pairKey(seller!.id, older!.id)]: second };
+    rebuildBorders(s);
+    expect(first.deals).toHaveLength(0);
+    expect(second.deals).toHaveLength(1);
+  });
   it('settles a pressured frontier peacefully on END_TURN and transfers supply in that command', () => {
     const { s, rome, egypt, tile } = fixture();
     s.units = {};

@@ -38,6 +38,7 @@ export const UnitDefSchema = z.object({
   cost: z.number().int().min(1),
   requiredResources: z.array(z.string().min(1)),
   domain: z.enum(['land', 'naval', 'air']),
+  mounted: z.boolean().optional(),
   ignoresWalls: z.boolean().optional(),
   againstWallsOnly: z.boolean().optional(),
   cityAttackBonus: z.number().positive().optional(),

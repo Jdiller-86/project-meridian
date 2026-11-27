@@ -27,6 +27,7 @@ import {
   computeCityYields,
   computeEmpireIncome,
   getAvailableBuilds,
+  isProductionAvailable,
   researchCost,
   getProductionItemCost,
   type GameCommand,
@@ -732,6 +733,7 @@ export class HudController {
       loyalty,
     );
 
+    const avail = getAvailableBuilds(this.state, city);
     const active = city.productionQueue[0];
     if (active) {
       const cost = getProductionItemCost(active.kind, active.id, civ);
@@ -751,14 +753,14 @@ export class HudController {
         'Rush buy ',
         yieldMedal('gold', 'Gold', rushGold),
       );
-      const treasury = this.state.civs.find((c) => c.id === city.ownerCivId)!.gold;
+      const treasury = civ.gold;
       const rush = this.rushBuyBtn as HTMLButtonElement;
-      rush.disabled = active.kind === 'wonder' || treasury < rushGold;
-      rush.dataset.tip = rush.disabled
-        ? active.kind === 'wonder'
-          ? 'Wonders cannot be rushed'
-          : `Requires ${rushGold} gold. Treasury: ${treasury}.`
-        : '';
+      let reason = '';
+      if (active.kind === 'wonder') reason = 'Wonders cannot be rushed';
+      else if (!isProductionAvailable(avail, active)) reason = 'Production requirements are no longer met';
+      else if (treasury < rushGold) reason = `Requires ${rushGold} gold. Treasury: ${treasury}.`;
+      rush.disabled = !!reason;
+      rush.dataset.tip = reason;
       rush.setAttribute('aria-description', rush.dataset.tip);
       this.rushBuyBtn.classList.remove('hidden');
     } else {
@@ -766,7 +768,6 @@ export class HudController {
       this.rushBuyBtn.classList.add('hidden');
     }
 
-    const avail = getAvailableBuilds(this.state, city);
     this.cityModal.querySelector<CartographyDropdown>('#city-focus')!.value = city.focus;
     const previous = (document.activeElement as HTMLElement | null)?.dataset.build;
     this.cityBuildListEl.replaceChildren();

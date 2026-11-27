@@ -64,6 +64,29 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     expect(resA.nextState).toEqual(resB.nextState);
   });
 
+  it('awards a stacked camp only after the last defender falls, including a captured settler', () => {
+    const state = createInitialGameState(2026);
+    const attacker = state.units.unit_rome_warrior_1!;
+    const second = state.units.unit_rome_warrior_2!;
+    const target = { x: 1, y: 1 };
+    attacker.pos = second.pos = { x: 0, y: 1 };
+    attacker.typeId = 'tank';
+    const tile = state.map.tiles[getTileIndex(1, 1, state.map.width)]!;
+    tile.terrain = 'plains';
+    tile.hasBarbarianCamp = true;
+    state.units.guard = { ...attacker, id: 'guard', pos: target, typeId: 'warrior', hp: 1, ownerCivId: 'civ_barbarians' };
+    state.units.captive = { ...state.units.guard, id: 'captive', typeId: 'settler' };
+    const attack = (id: string) => ({ type: 'ATTACK_TILE' as const, attackerId: id, target });
+    const first = applyCommand(state, attack(attacker.id)).nextState;
+    expect(first.units.guard).toBeUndefined();
+    expect(first.map.tiles[getTileIndex(1, 1, state.map.width)]!.hasBarbarianCamp).toBe(true);
+    expect(first.civs[0]!.gold).toBe(state.civs[0]!.gold);
+    const final = applyCommand(first, attack(second.id)).nextState;
+    expect(final.units[second.id]!.pos).toEqual(target);
+    expect(final.map.tiles[getTileIndex(1, 1, state.map.width)]!.hasBarbarianCamp).toBe(false);
+    expect(final.civs[0]!.gold).toBe(state.civs[0]!.gold + 55);
+  });
+
   it('supports cavalry withdrawal when Horseman drops to 1 HP', () => {
     const state = createInitialGameState(2026);
     const start = { x: 10, y: 10 };

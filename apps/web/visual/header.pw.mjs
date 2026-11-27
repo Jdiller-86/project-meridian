@@ -16,6 +16,9 @@ for (const [width, height] of [
     await page.goto('/');
     await enterCampaign(page);
     const header = page.locator('.hud-topbar');
+    const ribbon = await page.locator('#btn-end-turn span').boundingBox();
+    expect(ribbon.x + ribbon.width).toBeLessThanOrEqual(width);
+    expect((await page.locator('.minimap-frame summary').boundingBox()).height).toBeGreaterThanOrEqual(24);
     const screenshot = await header.screenshot({ path: info.outputPath('header.png') });
     const error = await page.evaluate(async (png) => {
       const load = async (path) => {

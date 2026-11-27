@@ -79,3 +79,21 @@ test('title opens the Codex, cancels setup, and distinguishes manual saves from 
   await enterCampaign(page);
   await expect(page.locator('#hud-turn')).toHaveText('2');
 });
+
+test('a new campaign retries autosave after an interrupted first write', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      IDBObjectStore.prototype.put = put;
+      this.transaction.abort();
+      return put.apply(this, args);
+    };
+  });
+  await enterCampaign(page);
+  await page.locator('#btn-end-turn').click();
+  await expect(page.locator('#hud-turn')).toHaveText('2');
+  await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
+  await page.reload();
+  await expect(page.locator('#start-continue')).toContainText('Turn 2');
+});

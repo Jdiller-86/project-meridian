@@ -1,0 +1,44 @@
+name: Package and publish release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packaging/desktop/go.mod
+          cache: false
+      - name: Verify and build the game
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm build
+      - name: Package desktop and web builds
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y rpm
+          version="${GITHUB_REF_NAME#v}"
+          out="$RUNNER_TEMP/release"
+          bash packaging/desktop/build.sh "$version" "$out"
+          (cd apps/web/dist && zip -qr "$out/Project-Meridian-$version-Web.zip" .)
+          (cd "$out" && sha256sum *.exe *.rpm *.tar.gz *.zip > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - name: Play the Linux package
+        run: |
+          cd "$RUNNER_TEMP"
+          tar -xzf "release/Project-Meridian-${GITHUB_REF_NAME#v}-Linux-x64.tar.gz"
+          node "$GITHUB_WORKSPACE/packaging/desktop/smoke.mjs" "$PWD/project-meridian" "$(command -v google-chrome)" "${GITHUB_REF_NAME#v}"
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/* --verify-tag --generate-notes --title "Project Meridian $GITHUB_REF_NAME"

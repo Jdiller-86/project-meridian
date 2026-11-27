@@ -967,7 +967,7 @@ body,
   .end-turn {
     width: 65px;
     height: 65px;
-    right: 9px;
+    right: 20px;
     bottom: 13px;
   }
   .folio {
@@ -1129,7 +1129,7 @@ body,
 #campaign-setup footer {border-top:1px solid #bca275;padding-top:10px;justify-content:space-between;}
 @media(max-width:600px){.setup-columns {grid-template-columns:1fr;gap:15px;}.setup-preview{border-left:0;border-top:1px solid #c1a779;padding:14px 0 0;}}
 .minimap-frame {pointer-events:auto; flex:none; width:clamp(140px,14vw,202px); padding:3px 6px; color:#483820;}
-.minimap-frame summary {font:600 .85rem var(--font-display); cursor: var(--cursor-action);}
+.minimap-frame summary {display:flex; align-items:center; min-height:24px; font:600 .85rem var(--font-display); cursor: var(--cursor-action);}
 .minimap-frame canvas {width:100%;height:auto;display:block;touch-action:none;cursor:crosshair;}
 #turn-alerts {display:flex;flex-direction:column;align-items:flex-end;gap:4px;overflow-y:auto;max-height:27dvh;pointer-events:auto;}
 #turn-alerts:empty {display:none;}
@@ -1287,6 +1287,7 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button,
 input::-webkit-search-cancel-button { appearance: none; margin: 0; }
 
 .minimap-frame summary { list-style: none; }
+@media (pointer: coarse) { .minimap-frame summary { min-height: 44px; } }
 .minimap-frame summary::-webkit-details-marker { display: none; }
 .minimap-frame summary::before {
   content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 2px;

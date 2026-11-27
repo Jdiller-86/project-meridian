@@ -93,7 +93,7 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 | **Settler** | Ancient | None | 0 | 1 | 2 | 40 | None | Founds a new city (consumes unit; requires Pop >= 2) |
 | **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Early explorer & barbarian fighter |
 | **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Early city garrison (`+50%` city defense) |
-| **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider; withdraws on losing first round |
+| **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider with mounted withdrawal at 1 HP |
 | **Legion / Swordsman** | Ancient | Iron Working | 3 | 2 | 1 | 30 | Iron | Heavy ancient assault infantry |
 | **Galley** | Ancient | Alphabet | 1 | 1 | 3 | 30 | None | Coastal transport (carries 2 land units/armies) |
 | **Pikeman** | Medieval | Feudalism | 1 | 4 | 1 | 35 | None | Anti-cavalry (`+50%` vs. Mounted) |

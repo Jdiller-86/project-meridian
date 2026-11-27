@@ -43,6 +43,7 @@
   },
   {
     "id": "horseman",
+    "mounted": true,
     "name": "Horseman",
     "era": 1,
     "unlockTech": "horseback_riding",
@@ -54,8 +55,7 @@
       "horses"
     ],
     "domain": "land",
-    "role": "Fast raider",
-    "special": "Withdraws on losing first round"
+    "role": "Fast raider"
   },
   {
     "id": "swordsman",
@@ -102,6 +102,7 @@
   },
   {
     "id": "knight",
+    "mounted": true,
     "name": "Knight",
     "era": 2,
     "unlockTech": "chivalry",
@@ -225,6 +226,7 @@
   },
   {
     "id": "tank",
+    "mounted": true,
     "name": "Tank",
     "era": 4,
     "unlockTech": "combustion",

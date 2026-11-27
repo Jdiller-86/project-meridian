@@ -16,6 +16,7 @@ import {
   calculateRushBuyCost,
   getProductionItemCost,
   getAvailableBuilds,
+  isProductionAvailable,
   getAvailableTechs,
 } from '../systems/economy.js';
 import { findPath, getReachableTiles } from '../systems/pathfinding.js';
@@ -218,6 +219,8 @@ export function runAiTurn(
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
       const project = city.productionQueue[0];
+      const available = getAvailableBuilds(state, city);
+      const eligible = project && isProductionAvailable(available, project);
       const focus =
         project?.kind === 'wonder'
           ? 'production'
@@ -228,7 +231,7 @@ export function runAiTurn(
             : 'balanced';
       if (focus !== city.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus });
       if (
-        project?.kind === 'building' &&
+        eligible && project.kind === 'building' &&
         ['market', 'bank', 'library', 'factory', 'university'].includes(project.id)
       ) {
         const price = calculateRushBuyCost(
@@ -242,7 +245,7 @@ export function runAiTurn(
         )
           issue({ type: 'RUSH_BUY', cityId: city.id });
       }
-      const priority = getAvailableBuilds(state, city).buildings.find(
+      const priority = available.buildings.find(
         (b) =>
           b.id === 'world_bank' ||
           b.kind === 'module' ||
@@ -250,7 +253,7 @@ export function runAiTurn(
       );
       if (priority && project?.kind !== 'wonder')
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
-      else if (!project) issue(productionOrder(state, city));
+      else if (!eligible) issue(productionOrder(state, city));
     }
     const threatenedCities = Object.values(state.cities).filter(
       (c) =>

@@ -4,6 +4,8 @@ import { loadGameState, saveGameState } from '../storage/saveStore.js';
 import type { CodexModal } from './CodexModal.js';
 import type { NewGameModal } from './NewGameModal.js';
 
+type AutosaveStatus = 'ready' | 'unreadable' | 'write-failed';
+
 export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
   const choices = document.getElementById('campaign-choices')!;
   const status = document.getElementById('start-status')!;
@@ -26,21 +28,21 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
   status.textContent = autoSlot.status === 'rejected' || manualSlot.status === 'rejected'
     ? 'A save could not be read. You can still start a new campaign.' : '';
   choices.inert = false;
-  return new Promise<{ state: GameState; autosaveFailed: boolean }>((resolve) => {
-    const enter = (state: GameState, autosaveFailed: boolean) => {
+  return new Promise<{ state: GameState; autosaveStatus: AutosaveStatus }>((resolve) => {
+    const enter = (state: GameState, autosaveStatus: AutosaveStatus) => {
       choices.inert = true;
       status.textContent = 'Opening campaign…';
-      resolve({ state, autosaveFailed });
+      resolve({ state, autosaveStatus });
     };
-    if (auto) resume.onclick = () => enter(auto, false);
-    if (saved) manual.onclick = () => enter(saved, autoSlot.status === 'rejected');
+    if (auto) resume.onclick = () => enter(auto, 'ready');
+    if (saved) manual.onclick = () => enter(saved, autoSlot.status === 'rejected' ? 'unreadable' : 'ready');
     document.getElementById('start-codex')!.onclick = () => codex.open();
     fresh.onclick = () => setup.open(auto?.civs.find(c => c.isHuman)?.templateId ?? 'rome', async s => {
       choices.inert = true;
       status.textContent = 'Charting the world…';
       const game = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty);
       const written = await saveGameState('autosave', game).then(() => true, () => false);
-      enter(game, !written);
+      enter(game, written ? 'ready' : 'write-failed');
     });
   });
 }

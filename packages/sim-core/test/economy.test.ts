@@ -18,6 +18,20 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     expect(calculateRushBuyCost(40, 10)).toBe(105); // ceil(30*3.5)=105
   });
 
+  it('pauses inherited production and rejects a rush until the new owner qualifies', () => {
+    const state = createInitialGameState(2026);
+    const city = state.cities.city_rome_1!;
+    city.productionQueue = [{ kind: 'building', id: 'university' }];
+    city.productionProgress = 10;
+    state.civs[0]!.gold = 1000;
+    const rush = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id });
+    expect(rush.events[0]?.type).toBe('COMMAND_REJECTED');
+    expect(rush.nextState.civs[0]!.gold).toBe(1000);
+    const turn = applyCommand(state, { type: 'END_TURN', civId: city.ownerCivId });
+    expect(turn.nextState.cities[city.id]!.productionProgress).toBe(10);
+    expect(turn.nextState.cities[city.id]!.productionQueue).toEqual(city.productionQueue);
+  });
+
   it('founds a city with Settler, claims 3x3 ring, and updates Fog of War', () => {
     const state = createInitialGameState(2026);
     const settler = state.units['unit_rome_settler_1']!;

@@ -1,20 +1,27 @@
 // Run after Vite so every generated JS chunk, font and game atlas is available on first offline launch.
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
-  .filter((entry) => entry.isFile())
-  .map((entry) => relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/'))
-  // The renderer uses packed sheets. Keep the individual terrain and unit frames used by the Codex.
-  .filter((path) => !path.endsWith('.gif') && path !== 'sw.js')
-  .filter((path) => !/^assets\/(terrain_connected|ambient)\/[^/]+\/frames\//.test(path))
-  .filter((path) => !/^assets\/units\/[^/]+\/frames\//.test(path) || /\/idle_(?:ne|se)\.png$/.test(path))
-  .filter((path) => !/^assets\/terrain_connected\/(ground|features|fog_cartography)\//.test(path))
-  .filter((path) => !path.startsWith('assets/terrain_suite/'))
-  .sort();
+const files = [];
+for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile()) continue;
+  const fullPath = join(entry.parentPath, entry.name);
+  const path = relative(dist, fullPath).split(sep).join('/');
+  // The game loads packed sheets. Only the Codex uses individual unit portraits.
+  if (path.endsWith('.gif') ||
+      /^assets\/(terrain_connected|ambient)\/[^/]+\/frames\//.test(path) ||
+      (/^assets\/units\/[^/]+\/frames\//.test(path) && !/\/idle_(ne|se)\.png$/.test(path))) {
+    await unlink(fullPath);
+    continue;
+  }
+  // Standalone terrain sets remain available online for artwork reference.
+  if (path !== 'sw.js' && !path.startsWith('assets/terrain_suite/') &&
+      !/^assets\/terrain_connected\/(ground|features|fog_cartography)\//.test(path)) files.push(path);
+}
+files.sort();
 const hash = createHash('sha256');
 for (const file of files) hash.update(file).update(await readFile(join(dist, file)));
 const cache = 'project-meridian-' + hash.digest('hex').slice(0, 16);

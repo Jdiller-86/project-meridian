@@ -83,6 +83,7 @@ for (const u of UNIT_LIST)
       Movement: u.move,
       Production: u.cost,
       Domain: title(u.domain),
+      Withdrawal: u.mounted ? 'At 1 HP against a non-mounted defender with at least 2 HP' : undefined,
       'Attacks per turn': u.attacksPerTurn,
       'Ignores walls': u.ignoresWalls ? 'Yes' : undefined,
       'Coastal support': u.coastalSupport ? '+' + u.coastalSupport * 100 + '%' : undefined,

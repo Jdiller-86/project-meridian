@@ -98,15 +98,17 @@ function connectResources(state: GameState, cities: City[]): void {
   }
   // An export ends if its source is lost. Allocate older commitments first.
   const committed = new Map<string, number>();
-  for (const pair of Object.values(state.diplomacy))
-    pair.deals = pair.deals.filter((deal) => {
-      const key = deal.seller + '/' + deal.resource,
-        count = committed.get(key) ?? 0;
-      const supply = state.civs.find((c) => c.id === deal.seller)?.resources?.[deal.resource] ?? 0;
-      if (deal.expires <= state.turn || count >= supply) return false;
-      committed.set(key, count + 1);
-      return true;
-    });
+  const pairs = Object.values(state.diplomacy);
+  const deals = pairs.flatMap(pair => pair.deals).sort((a, b) => a.expires - b.expires);
+  const kept = new Set(deals.filter(deal => {
+    const key = deal.seller + '/' + deal.resource;
+    const count = committed.get(key) ?? 0;
+    const supply = state.civs.find(c => c.id === deal.seller)?.resources?.[deal.resource] ?? 0;
+    if (deal.expires <= state.turn || count >= supply) return false;
+    committed.set(key, count + 1);
+    return true;
+  }));
+  for (const pair of pairs) pair.deals = pair.deals.filter(deal => kept.has(deal));
 }
 export function rebuildBorders(state: GameState): void {
   const { width, height, tiles } = state.map;

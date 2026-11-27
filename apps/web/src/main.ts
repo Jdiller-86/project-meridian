@@ -59,7 +59,7 @@ async function bootstrap(): Promise<void> {
   const attachMapSettings = bindSettings(sound);
   const setup = new NewGameModal();
   const codex = new CodexModal();
-  let { state, autosaveFailed } = await chooseCampaign(setup, codex);
+  let { state, autosaveStatus } = await chooseCampaign(setup, codex);
   sound.setEra(state.civs.find(c => c.isHuman)!.era);
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = null;
@@ -156,7 +156,7 @@ async function bootstrap(): Promise<void> {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty);
       await saveGameState('autosave', fresh);
       selectedUnitId = null;
-      autosaveFailed = false;
+      autosaveStatus = 'ready';
       syncAll(fresh);
       mapView.centerOnHome();
       hud.showToast('Campaign started');
@@ -236,7 +236,7 @@ async function bootstrap(): Promise<void> {
           const next = nextReadyUnit(state, selectedUnitId);
           if (next) selectUnit(next.id, next.pos);
         }
-        if (!autosaveFailed)
+        if (autosaveStatus !== 'unreadable')
           await saveGameState('autosave', state).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
           );
@@ -299,7 +299,7 @@ async function bootstrap(): Promise<void> {
   hud.setBusy(false);
   hudRoot.inert = false;
   container.querySelector('canvas')?.focus({ preventScroll: true });
-  if (autosaveFailed)
+  if (autosaveStatus !== 'ready')
     hud.showToast(
       'Autosave unavailable. Use Save to try a manual save.',
     );
