@@ -16,6 +16,17 @@ for (const [width, height] of [
     await page.goto('/');
     await enterCampaign(page);
     const header = page.locator('.hud-topbar');
+    await page.mouse.move(width / 2 - 64, height / 2 + 32);
+    const tile = page.getByRole('region', {name: 'Tile information'});
+    await expect(tile.locator('#hud-coord')).toHaveText(/\(\d+, \d+\)/);
+    const bounds = await tile.boundingBox();
+    expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(1);
+    const top = await header.boundingBox();
+    expect(bounds.y).toBeGreaterThanOrEqual(top.y + top.height);
+    const history = await page.locator('#btn-history').boundingBox();
+    await page.mouse.click(history.x + history.width / 2, history.y + history.height / 2);
+    await expect(page.locator('#event-history')).toBeVisible();
+    await page.keyboard.press('Escape');
     const ribbon = await page.locator('#btn-end-turn span').boundingBox();
     expect(ribbon.x + ribbon.width).toBeLessThanOrEqual(width);
     expect((await page.locator('.minimap-frame summary').boundingBox()).height).toBeGreaterThanOrEqual(24);

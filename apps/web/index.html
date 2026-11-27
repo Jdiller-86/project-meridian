@@ -69,31 +69,29 @@
         <div id="victory-tracks"></div>
       </aside>
       <span id="ai-status" role="status"></span>
-      <!-- Top-Right Tile & Combat Preview -->
-      <aside class="hud-side" tabindex="0" aria-label="Tile and combat information">
-        <div class="hud-card hud-tile" id="tile-readout" data-empty>
-          <div class="hud-row">
-            <span class="hud-label">Tile</span>
-            <span class="hud-value" id="hud-coord">(—, —)</span>
-          </div>
-          <div class="hud-row">
-            <span class="hud-label">Terrain</span>
-            <span class="hud-value" id="hud-terrain">Hover a tile</span>
-          </div>
-          <div class="hud-row">
-            <span class="hud-label">Yields</span>
-            <span class="hud-value" id="hud-yields">—</span>
-          </div>
-          <div class="hud-row" id="hud-forces-row" hidden>
-            <span class="hud-label">Forces</span>
-            <span class="hud-value" id="hud-forces"></span>
-          </div>
-          <div class="hud-row hidden" id="hud-feature-row">
-            <span class="hud-label">Details</span>
-            <span class="hud-value" id="hud-feature">—</span>
-          </div>
+      <section class="hud-card hud-tile" id="tile-readout" aria-label="Tile information" tabindex="0" data-empty>
+        <div class="hud-row">
+          <span class="hud-label">Tile</span>
+          <span class="hud-value" id="hud-coord">(—, —)</span>
         </div>
-
+        <div class="hud-row">
+          <span class="hud-label">Terrain</span>
+          <span class="hud-value" id="hud-terrain">Hover a tile</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-label">Yields</span>
+          <span class="hud-value" id="hud-yields">—</span>
+        </div>
+        <div class="hud-row" id="hud-forces-row" hidden>
+          <span class="hud-label">Forces</span>
+          <span class="hud-value" id="hud-forces"></span>
+        </div>
+        <div class="hud-row hidden" id="hud-feature-row">
+          <span class="hud-label">Details</span>
+          <span class="hud-value" id="hud-feature">—</span>
+        </div>
+      </section>
+      <aside class="hud-side" tabindex="0" aria-label="Combat and turn alerts">
         <div class="hud-card hud-combat hidden" id="combat-preview">
           <div class="combat-title"><img class="medal" src="/assets/ui/actions/frames/attack.png" alt="" />Combat odds <strong id="combat-win">50%</strong></div>
           <div class="hud-row">

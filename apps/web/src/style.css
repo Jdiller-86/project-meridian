@@ -1021,11 +1021,33 @@ body,
 }
 
 .sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;}
-#hud {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;row-gap:6px;}
+#hud {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;row-gap:6px; --tile-height: min(9rem, 30dvh);}
 .hud-topbar {grid-area:1/1;}
-.hud-side {grid-area:2/1;align-self:start;justify-self:end;position:relative;inset:auto;}
-#hud-toast,#ai-status:not(:empty) {grid-area:2/1; position:absolute;top:0;bottom:auto;}
-.hud-bottom {grid-area:3/1;}
+#tile-readout {
+  grid-area: 2 / 1;
+  place-self: start center;
+  width: min(34rem, 100%);
+  min-width: 0;
+  max-height: var(--tile-height);
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 18px;
+}
+#tile-readout .hud-row { align-items: baseline; justify-content: center; gap: 5px; }
+#hud-forces-row, #hud-feature-row { flex-basis: 100%; }
+.hud-side {grid-area:3/1;align-self:start;justify-self:end;position:relative;inset:auto;}
+#hud-toast,#ai-status:not(:empty) {grid-area:3/1; position:absolute;top:0;bottom:auto;}
+.hud-bottom {grid-area:4/1;}
+/* Reserve space on narrow maps so a disappearing hover readout cannot move the alerts under the pointer. */
+@media (max-width: 1099px) {
+  #hud { grid-template-rows: auto var(--tile-height) minmax(0,1fr) auto; }
+}
+@media (min-width: 1100px) {
+  .hud-side { grid-row: 2 / 4; max-width: calc(50% - 17rem - 8px); }
+}
 #ai-status:empty {display:none;}
 .hud-btn:disabled {opacity:.65;cursor:default;}
 .hud-btn[aria-pressed=true] {background:#604420;color:#fff2da;}
@@ -1038,7 +1060,7 @@ body,
 @media(any-pointer:coarse){.era-nav button,.index-link,.codex-tabs button,.codex-index button{min-height:44px;}}
 
 #victory-drawer {
-  grid-area: 2/1; align-self: start; justify-self: end; position: relative; z-index: 9;
+  grid-area: 2 / 1 / 4; align-self: start; justify-self: end; position: relative; z-index: 9;
   width: min(380px, 100%); max-height: 100%; overflow: auto; pointer-events: auto;
   padding: 5px 10px 12px;
 }
