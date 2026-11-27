@@ -9,7 +9,7 @@ import {
 
 import { eras } from './codexEntries.js';
 
-const offices = {
+export const offices = {
   military: 'Military',
   science: 'Science',
   trade: 'Trade',
@@ -17,7 +17,7 @@ const offices = {
   attitude: 'Attitude',
 } satisfies Record<AdvisorOffice, string>;
 const seats = Object.keys(offices) as AdvisorOffice[];
-const portrait = (office: AdvisorOffice) => '/assets/advisors/' + office + '.webp';
+export const portrait = (office: AdvisorOffice) => '/assets/advisors/' + office + '.webp';
 
 export class AdvisorCouncil {
   private readonly dialog = document.querySelector<HTMLDialogElement>('#advisor-council')!;

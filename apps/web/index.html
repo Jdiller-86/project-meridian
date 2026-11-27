@@ -232,9 +232,16 @@
         <footer class="council-orders"><button id="advice-order" class="hud-btn hud-btn-gold" hidden></button><button id="advice-action" class="hud-btn"></button><button id="advice-next" class="hud-btn hud-btn-primary">Next speaker</button></footer>
       </div>
     </dialog>
+    <dialog id="turn-decisions" class="folio" aria-labelledby="decision-title">
+      <div class="folio-body"><header class="modal-header"><h2 id="decision-title">Your orders</h2><span id="decision-turn"></span></header>
+        <div id="decision-list"></div>
+        <footer><button id="decision-map" class="hud-btn" type="button">Back to map</button><button id="decision-end" class="hud-btn" type="button" hidden>End turn anyway</button></footer>
+      </div>
+    </dialog>
     <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
       <div class="folio-body">
         <header class="modal-header"><h2 id="tree-title">Technology Tree</h2><button class="hud-btn icon-control" data-close aria-label="Close technology tree" data-tip="Close technology tree"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
+        <aside id="research-advice" popover="auto" aria-labelledby="recommend-title"><h3 id="recommend-title"></h3><dl></dl><button class="hud-btn" type="button" popovertarget="research-advice" popovertargetaction="hide">Close advice</button></aside>
         <nav class="era-nav" aria-label="Jump to era"></nav>
         <div class="tree-scroll" tabindex="0" aria-label="Technology tree by prerequisite depth"><div class="tree-board"></div></div>
       </div>

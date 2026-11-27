@@ -54,7 +54,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     expect(res.events.some((e) => e.type === 'CITY_FOUNDED')).toBe(true);
     expect(res.nextState.units[settler.id]).toBeUndefined();
     const veii = Object.values(res.nextState.cities).find((c) => c.name === 'Veii');
-    expect(veii).toBeDefined();
+    expect(veii?.productionQueue).toEqual([]);
 
     const rome = res.nextState.civs.find((c) => c.id === 'civ_rome')!;
     expect(getTileVisibility(rome, veii!.pos.x, veii!.pos.y, res.nextState.map.width)).toBe(
@@ -64,6 +64,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
 
   it('immediately spawns unit on RUSH_BUY and rejects locked SET_PRODUCTION', () => {
     const state = createInitialGameState(2026);
+    state.cities.city_rome_1!.productionQueue.push({kind: 'unit', id: 'warrior'});
     state.civs[0]!.gold = 200;
     const rush = applyCommand(state, { type: 'RUSH_BUY', cityId: 'city_rome_1' });
     expect(rush.events.some((e) => e.type === 'PRODUCTION_RUSHED')).toBe(true);

@@ -102,7 +102,17 @@ async function bootstrap(): Promise<void> {
     if (finished) {
       selectedUnitId = nextReadyUnit(res.nextState, current.id, Object.keys(state.units))?.id ?? null;
     }
+    const previousCities = state.cities;
     syncAll(res.nextState, res.events);
+    if (previousCities !== state.cities) {
+      const player = state.civs.find(c => c.isHuman)!;
+      const needsProduction = Object.values(state.cities).some(city => {
+        const before = previousCities[city.id];
+        return city.ownerCivId === player.id && !city.productionQueue.length &&
+          (before?.ownerCivId !== player.id || before.productionQueue.length > 0);
+      });
+      if (needsProduction) hud.promptDecisions();
+    }
     if (finished && selectedUnitId) {
       const { x, y } = state.units[selectedUnitId]!.pos;
       mapView.panToTile(x, y);
@@ -152,7 +162,7 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const newCampaign = () => setup.open(state.civs.find(c => c.isHuman)!.templateId, ({ seed, width, height, opponents, player, difficulty }) => {
+  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty }) => {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty);
       await saveGameState('autosave', fresh);
@@ -161,6 +171,7 @@ async function bootstrap(): Promise<void> {
       syncAll(fresh);
       mapView.centerOnHome();
       hud.showToast('Campaign started');
+      hud.promptDecisions();
     }, 'Could not start the campaign. Check browser storage and try again.');
   });
 
@@ -246,6 +257,7 @@ async function bootstrap(): Promise<void> {
         hud.setBusy(false);
         hudRoot.removeAttribute('aria-busy');
         status.textContent = '';
+        hud.promptDecisions();
       }
     },
     onSave() {
@@ -265,6 +277,7 @@ async function bootstrap(): Promise<void> {
         syncAll(loaded);
         mapView.centerOnHome();
         hud.showToast('Loaded manual save');
+        hud.promptDecisions();
       }, 'Could not read the manual save.');
     },
     onNewGame() {
@@ -300,6 +313,7 @@ async function bootstrap(): Promise<void> {
   hud.setBusy(false);
   hudRoot.inert = false;
   container.querySelector('canvas')?.focus({ preventScroll: true });
+  hud.promptDecisions();
   if (autosaveStatus !== 'ready')
     hud.showToast(
       'Autosave unavailable. Use Save to try a manual save.',

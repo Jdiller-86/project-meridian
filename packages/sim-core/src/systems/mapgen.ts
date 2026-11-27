@@ -217,7 +217,7 @@ export function createInitialGameState(
         (difficulty === 'Emperor' && id !== player)
           ? 50
           : 0),
-      activeTechId: 'pottery',
+      activeTechId: id === player ? null : 'pottery',
       techProgress: 0,
       unlockedTechs: [],
       culturalMilestones: 0,
@@ -268,7 +268,7 @@ export function createInitialGameState(
       pos,
       population: 1,
       foodProgress: 0,
-      productionQueue: [{ kind: 'unit', id: 'warrior' }],
+      productionQueue: civ.isHuman ? [] : [{ kind: 'unit', id: 'warrior' }],
       productionProgress: 0,
       buildings: [],
       wonders: wonders ? [wonders[Math.floor(nextRandom(rng) * wonders.length)]!] : [],

@@ -440,7 +440,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         pos: { x: wx, y: settler.pos.y },
         population: 1,
         foodProgress: 0,
-        productionQueue: [{ kind: 'unit', id: 'warrior' }],
+        productionQueue: civ.isHuman ? [] : [{ kind: 'unit', id: 'warrior' }],
         productionProgress: 0,
         buildings: [],
         cultureTotal: 0,

@@ -3,9 +3,12 @@ import {
   computeEmpireIncome,
   getAvailableTechs,
   researchCost,
+  researchRecommendations,
   type GameState,
 } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
+
+import { offices, portrait } from './AdvisorCouncil.js';
 
 const gapX = 52,
   gapY = 16,
@@ -29,7 +32,7 @@ export class TechTreeModal {
   private readonly scroll = this.dialog.querySelector<HTMLElement>('.tree-scroll')!;
   private readonly nav = this.dialog.querySelector<HTMLElement>('.era-nav')!;
   constructor(
-    private readonly select: (civId: string, techId: string) => void,
+    private readonly select: (civId: string, techId: string) => boolean,
     private readonly openEntry: (key: string) => void,
   ) {
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
@@ -40,13 +43,17 @@ export class TechTreeModal {
   }
   private renderedState?: GameState;
 
-  open(state: GameState) {
+  private prompted = false;
+
+  open(state: GameState, prompted = false) {
+    this.prompted = prompted;
     this.renderedState = undefined;
     this.dialog.showModal();
     this.render(state);
     const civ = state.civs.find((c) => c.isHuman)!;
     const target =
       this.board.querySelector<HTMLElement>('.tech-card.active') ??
+      (prompted ? this.board.querySelector<HTMLElement>('.tech-card.available') : null) ??
       this.board.querySelector<HTMLElement>('[data-era="' + civ.era + '"]');
     if (target)
       this.scroll.scrollTo({
@@ -62,6 +69,8 @@ export class TechTreeModal {
       height = touch ? 174 : 140;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
+    const recommendations = researchRecommendations(state, civ.id);
+    this.dialog.querySelector('#tree-title')!.textContent = this.prompted ? 'Choose research' : 'Technology Tree';
     const { science: scienceGain } = computeEmpireIncome(state, civ);
     const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-tech]')
       ?.dataset.tech;
@@ -159,7 +168,9 @@ export class TechTreeModal {
       choose.dataset.tip = (status === 'Available' ? 'Research ' : 'Read about ') + tech.name;
 
       choose.onclick = () => {
-        if (status === 'Available') this.select(civ.id, tech.id);
+        if (status === 'Available') {
+          if (this.select(civ.id, tech.id) && this.prompted) this.dialog.close();
+        }
         else this.openEntry('techs/' + tech.id);
       };
       const img = document.createElement('img');
@@ -184,6 +195,32 @@ export class TechTreeModal {
             : ' · No income');
       copy.append(label, name, cost);
       choose.append(img, copy);
+      const picks = recommendations.filter(pick => pick.techId === tech.id);
+      if (picks.length) {
+        const badge = document.createElement('button');
+        badge.className = 'research-seals';
+        const advisors = picks.map(pick => offices[pick.office]).join(', ');
+        badge.setAttribute('aria-label', tech.name + ' recommended by ' + advisors + '. Read advice.');
+        badge.title = 'Recommended by ' + advisors;
+        const panel = this.dialog.querySelector<HTMLElement>('#research-advice')!;
+        badge.popoverTargetElement = panel;
+        for (const pick of picks) {
+          const face = document.createElement('img');
+          face.src = portrait(pick.office);
+          face.alt = '';
+          badge.append(face);
+        }
+        badge.onclick = () => {
+          panel.querySelector('h3')!.textContent = 'Advice on ' + tech.name;
+          panel.querySelector('dl')!.replaceChildren(...picks.flatMap(pick => {
+            const office = document.createElement('dt'), reason = document.createElement('dd');
+            office.textContent = offices[pick.office] + ' advisor';
+            reason.textContent = pick.reason;
+            return [office, reason];
+          }));
+        };
+        card.append(badge);
+      }
       card.append(choose);
       if (active) {
         const progress = document.createElement('progress');

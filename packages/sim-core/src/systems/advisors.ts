@@ -31,6 +31,25 @@ export interface Advice {
   action?: { label: string; destination: AdvisorDestination };
 }
 
+function rankedResearch(state: GameState, civ: GameState['civs'][number]) {
+  return getAvailableTechs(state, civ.id).sort(
+    (a, b) => researchCost(civ, a, state) - researchCost(civ, b, state),
+  );
+}
+
+export function researchRecommendations(state: GameState, civId: string) {
+  const civ = state.civs.find(c => c.id === civId);
+  const available = civ ? rankedResearch(state, civ) : [];
+  const picks: { office: AdvisorOffice; techId: string; reason: string }[] = [];
+  if (available[0]) picks.push({ office: 'science', techId: available[0].id,
+    reason: 'This is one of the quickest discoveries our scholars can make now.' });
+  for (const office of ['military', 'trade', 'foreign', 'attitude'] as const) {
+    const tech = available.find(t => t.advice?.[office]);
+    if (tech) picks.push({ office, techId: tech.id, reason: tech.advice![office]! });
+  }
+  return picks;
+}
+
 /** A briefing uses the player's own records, established contacts, and visible units. */
 export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice> {
   const human = state.civs.find((c) => c.isHuman)!;
@@ -96,9 +115,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     };
 
   const tech = human.activeTechId ? TECHS_BY_ID[human.activeTechId] : undefined;
-  const available = getAvailableTechs(state, human.id).sort(
-    (a, b) => researchCost(human, a, state) - researchCost(human, b, state),
-  );
+  const available = rankedResearch(state, human);
   const cost = tech ? researchCost(human, tech, state) : 0;
   const turns =
     income.science > 0 ? Math.ceil(Math.max(0, cost - human.techProgress) / income.science) : 0;

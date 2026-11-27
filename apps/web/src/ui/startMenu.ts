@@ -37,7 +37,7 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
     if (auto) resume.onclick = () => enter(auto, 'ready');
     if (saved) manual.onclick = () => enter(saved, autoSlot.status === 'rejected' ? 'unreadable' : 'ready');
     document.getElementById('start-codex')!.onclick = () => codex.open();
-    fresh.onclick = () => setup.open(auto?.civs.find(c => c.isHuman)?.templateId ?? 'rome', async s => {
+    fresh.onclick = () => setup.open(async s => {
       choices.inert = true;
       status.textContent = 'Charting the world…';
       const game = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty);

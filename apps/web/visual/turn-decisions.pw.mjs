@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+import { chooseCivilization } from './enter-campaign.mjs';
+
+for (const width of [390, 1280]) {
+  test('players choose a civilization and inspect research advice at ' + width, async ({ page }) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/');
+    await page.locator('#start-new').click();
+    const start = page.getByRole('button', {name: 'Start campaign', exact: true});
+    await expect(start).toBeDisabled();
+    await chooseCivilization(page, 'Greece');
+    await start.click();
+    const orders = page.locator('#turn-decisions');
+    await expect(orders).toContainText('Athens');
+    await orders.getByRole('button', {name: /Choose research/}).click();
+    const pottery = page.locator('[data-tech="pottery"]');
+    const badge = pottery.getByRole('button', {name: /recommended by Science/});
+    await badge.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#research-advice')).toContainText('Attitude advisor');
+    await expect(page.locator('#research-advice')).toContainText('granary');
+    await expect(page.locator('[data-tech="alphabet"]')).toHaveClass(/researched/);
+    await expect(page.locator('.tech-card.researched .research-seals, .tech-card.locked .research-seals')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tech-modal')).toBeVisible();
+    await pottery.locator('.tech-choice').click();
+    await expect(orders).not.toContainText('Choose research');
+    await orders.getByRole('button', {name: 'Back to map'}).click();
+    await page.locator('#btn-end-turn').click();
+    await expect(orders).toContainText('Choose production');
+    await expect(orders).toContainText('units await orders');
+    await expect(page.locator('#hud-turn')).toHaveText('1');
+  });
+}
+
+test('completed research and the last build prompt again on return from AI turns', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('discovery'));
+  await page.reload();
+  await page.locator('#start-continue').click();
+  const orders = page.locator('#turn-decisions');
+  await page.locator('#btn-end-turn').click();
+  await expect(orders).not.toContainText('Choose research');
+  await expect(orders).not.toContainText('Choose production');
+  await page.locator('#decision-end').click();
+  await expect(orders).toContainText('Turn 2');
+  await expect(orders).toContainText('Choose research');
+  await expect(orders).toContainText('Choose production');
+  await orders.getByRole('button', {name: /Choose research/}).click();
+  await expect(page.locator('[data-tech="pottery"]')).toHaveClass(/researched/);
+});

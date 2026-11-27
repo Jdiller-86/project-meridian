@@ -17,7 +17,7 @@ export const mechanicsGuides: Guide[] = [
     sections: [
       ['At the capital', 'Open your city to see what it is building. Check Research in the header and choose an available technology. Cities contribute production to their own projects and science to the same discovery.'],
       ['In the field', 'Select a unit and use Move to see its reach. When it spends its last move, the next ready unit becomes active. Read the unit card before giving the next order.'],
-      ['Before you end the turn', 'Open Advisors for a report from the High Council. When a speaker proposes an order, accepting it carries out that action. End Turn collects income, advances projects and gives the other civilizations their turns.'],
+      ['Before you end the turn', 'Choose research for your scholars and production for each idle city. Back to map lets you return to these choices later. End Turn shows any outstanding orders, including units that can still move. You can review them or end the turn anyway.'],
     ],
     related: ['mechanics/movement', 'mechanics/growth', 'mechanics/research', 'mechanics/victory'],
   },
@@ -100,7 +100,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'research', name: 'Research and eras', illustration: ['icons', 'science'],
     introduction: 'Open the technology tree from the header. Choose a card marked Available to direct your empire’s science toward it.',
     sections: [
-      ['Plan a discovery', 'Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
+      ['Plan a discovery', 'Select the small advisor portraits in the corner of an available technology to hear why the council recommends it. Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
       ['Finish and choose again', 'When the science total reaches the cost, you gain the technology. Surplus science carries forward. Choose another discovery to keep research going. A discovery in a later era advances your civilization to that era.'],
     ],
     related: ['buildings/library', 'techs/navigation', 'mechanics/production', 'mechanics/victory'],

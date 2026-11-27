@@ -4,6 +4,7 @@ import { applyCommand, cityWorkforce, computeCityYields, createInitialGameState,
 function campaign() {
   let state = createInitialGameState(2026);
   const id = 'city_rome_1';
+  state = applyCommand(state, { type: 'QUEUE_PRODUCTION', cityId: id, kind: 'unit', id: 'warrior' }).nextState;
   return {
     get state() { return state; },
     get city() { return state.cities[id]!; },

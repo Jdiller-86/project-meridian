@@ -67,6 +67,7 @@ test('title opens the Codex, cancels setup, and distinguishes manual saves from 
   await page.locator('#btn-save').click();
   await expect(page.locator('#hud-toast')).toHaveText('Game saved');
   await page.locator('#btn-end-turn').click();
+  await page.locator('#decision-end').click();
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
   await page.locator('#btn-main-menu').click();
@@ -92,6 +93,7 @@ test('a new campaign retries autosave after an interrupted first write', async (
   });
   await enterCampaign(page);
   await page.locator('#btn-end-turn').click();
+  await page.locator('#decision-end').click();
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
   await page.reload();

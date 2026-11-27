@@ -7,7 +7,11 @@
     "prerequisites": [],
     "unlocks": [
       "granary"
-    ]
+    ],
+    "advice": {
+      "attitude": "A granary will help our first towns grow.",
+      "trade": "Storing grain gives a growing town a steadier food supply."
+    }
   },
   {
     "id": "bronze_working",
@@ -17,7 +21,10 @@
     "prerequisites": [],
     "unlocks": [
       "archer"
-    ]
+    ],
+    "advice": {
+      "military": "Archers give our garrison a ranged defender."
+    }
   },
   {
     "id": "alphabet",
@@ -27,7 +34,10 @@
     "prerequisites": [],
     "unlocks": [
       "galley"
-    ]
+    ],
+    "advice": {
+      "foreign": "Galleys can explore the coast and find other civilizations."
+    }
   },
   {
     "id": "masonry",
@@ -37,7 +47,10 @@
     "prerequisites": [],
     "unlocks": [
       "city_walls"
-    ]
+    ],
+    "advice": {
+      "military": "Walls will strengthen our cities against attack."
+    }
   },
   {
     "id": "horseback_riding",
@@ -49,7 +62,10 @@
     ],
     "unlocks": [
       "horseman"
-    ]
+    ],
+    "advice": {
+      "military": "Horsemen can reach a threatened frontier quickly."
+    }
   },
   {
     "id": "writing",
@@ -61,7 +77,10 @@
     ],
     "unlocks": [
       "library"
-    ]
+    ],
+    "advice": {
+      "foreign": "Writing opens the path to a code of laws for our civilization."
+    }
   },
   {
     "id": "iron_working",
@@ -74,7 +93,10 @@
     "unlocks": [
       "swordsman",
       "iron"
-    ]
+    ],
+    "advice": {
+      "military": "Iron and swordsmen will strengthen our land forces."
+    }
   },
   {
     "id": "mathematics",
@@ -87,7 +109,10 @@
     ],
     "unlocks": [
       "catapult"
-    ]
+    ],
+    "advice": {
+      "military": "Catapults can support a siege."
+    }
   },
   {
     "id": "code_of_laws",
@@ -100,7 +125,10 @@
     "unlocks": [
       "courthouse",
       "republic"
-    ]
+    ],
+    "advice": {
+      "attitude": "Courthouses will help maintain order in our cities."
+    }
   },
   {
     "id": "currency",
@@ -112,7 +140,10 @@
     ],
     "unlocks": [
       "market"
-    ]
+    ],
+    "advice": {
+      "trade": "Markets will expand our cities’ trade."
+    }
   },
   {
     "id": "monarchy",
@@ -124,7 +155,10 @@
     ],
     "unlocks": [
       "monarchy"
-    ]
+    ],
+    "advice": {
+      "foreign": "Studying monarchy lays groundwork for a later pursuit of democracy."
+    }
   },
   {
     "id": "feudalism",
@@ -137,7 +171,10 @@
     ],
     "unlocks": [
       "pikeman"
-    ]
+    ],
+    "advice": {
+      "military": "Pikemen will give our cities another defender."
+    }
   },
   {
     "id": "construction",
@@ -150,7 +187,10 @@
     ],
     "unlocks": [
       "aqueduct"
-    ]
+    ],
+    "advice": {
+      "attitude": "Aqueducts will support larger towns."
+    }
   },
   {
     "id": "chivalry",
@@ -163,7 +203,10 @@
     ],
     "unlocks": [
       "knight"
-    ]
+    ],
+    "advice": {
+      "military": "Knights will strengthen our mounted forces."
+    }
   },
   {
     "id": "engineering",
@@ -189,7 +232,10 @@
     ],
     "unlocks": [
       "caravel"
-    ]
+    ],
+    "advice": {
+      "foreign": "Caravels will extend our reach by sea."
+    }
   },
   {
     "id": "university",
@@ -215,7 +261,10 @@
     ],
     "unlocks": [
       "bank"
-    ]
+    ],
+    "advice": {
+      "trade": "Banks will help us build up our treasury."
+    }
   },
   {
     "id": "gunpowder",
@@ -229,7 +278,10 @@
     "unlocks": [
       "musketman",
       "saltpeter"
-    ]
+    ],
+    "advice": {
+      "military": "Musketmen will strengthen our infantry."
+    }
   },
   {
     "id": "metallurgy",
@@ -241,7 +293,10 @@
     ],
     "unlocks": [
       "cannon"
-    ]
+    ],
+    "advice": {
+      "military": "Cannon will give our armies heavier siege support."
+    }
   },
   {
     "id": "economics",
@@ -254,7 +309,10 @@
     "unlocks": [
       "trading_company",
       "world_bank"
-    ]
+    ],
+    "advice": {
+      "trade": "The Trading Company and World Bank open new economic opportunities."
+    }
   },
   {
     "id": "democracy",
@@ -267,7 +325,10 @@
     ],
     "unlocks": [
       "united_nations"
-    ]
+    ],
+    "advice": {
+      "foreign": "This opens the way to the United Nations."
+    }
   },
   {
     "id": "steam_power",
@@ -281,7 +342,10 @@
     "unlocks": [
       "cruiser",
       "coal"
-    ]
+    ],
+    "advice": {
+      "military": "Cruisers will strengthen our fleet."
+    }
   },
   {
     "id": "rifling",
@@ -294,7 +358,10 @@
     ],
     "unlocks": [
       "rifleman"
-    ]
+    ],
+    "advice": {
+      "military": "Riflemen will modernize our infantry."
+    }
   },
   {
     "id": "industrialization",
@@ -308,7 +375,10 @@
     "unlocks": [
       "factory",
       "artillery"
-    ]
+    ],
+    "advice": {
+      "trade": "Factories can expand the output of our workshops."
+    }
   },
   {
     "id": "medicine",
@@ -321,7 +391,10 @@
     ],
     "unlocks": [
       "hospital"
-    ]
+    ],
+    "advice": {
+      "attitude": "Hospitals will support the growth of our cities."
+    }
   },
   {
     "id": "railroads",
@@ -348,7 +421,10 @@
     "unlocks": [
       "tank",
       "oil"
-    ]
+    ],
+    "advice": {
+      "military": "Oil and tanks will open a new line of armored units."
+    }
   },
   {
     "id": "electricity",
@@ -361,7 +437,10 @@
     ],
     "unlocks": [
       "power_plant"
-    ]
+    ],
+    "advice": {
+      "trade": "Power plants will expand industrial capacity."
+    }
   },
   {
     "id": "flight",
@@ -374,7 +453,10 @@
     ],
     "unlocks": [
       "aircraft"
-    ]
+    ],
+    "advice": {
+      "military": "Aircraft will give us another way to defend our territory."
+    }
   },
   {
     "id": "mass_production",
@@ -387,7 +469,10 @@
     ],
     "unlocks": [
       "infantry"
-    ]
+    ],
+    "advice": {
+      "military": "Modern infantry will strengthen our field armies."
+    }
   },
   {
     "id": "radio",
@@ -400,7 +485,10 @@
     ],
     "unlocks": [
       "broadcast_tower"
-    ]
+    ],
+    "advice": {
+      "attitude": "Broadcast towers will spread our cities’ culture."
+    }
   },
   {
     "id": "nuclear_power",
@@ -413,7 +501,10 @@
     ],
     "unlocks": [
       "nuclear_plant"
-    ]
+    ],
+    "advice": {
+      "trade": "Nuclear plants will power our industrial centers."
+    }
   },
   {
     "id": "rocketry",

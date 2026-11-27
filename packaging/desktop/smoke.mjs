@@ -70,8 +70,18 @@ try {
   await visible('!!document.querySelector("#campaign-choices:not([inert])")');
   await click('start-new');
   await visible('document.querySelector("#campaign-setup").open');
+  await js('document.querySelector("#setup-player [role=combobox]").click()');
+  await js('[...document.querySelectorAll("#setup-player [role=option]")].find(el => el.textContent === "Rome").click()');
   await js('document.querySelector("#campaign-setup form").requestSubmit()');
   await visible('!!document.querySelector("canvas") && !document.querySelector("#hud").inert');
+  await visible('document.querySelector("#turn-decisions").open');
+  await js('document.querySelector("#decision-list button").click()');
+  await js('document.querySelector("[data-tech=pottery] .tech-choice").click()');
+  await visible('document.querySelector("#decision-list").textContent.includes("Choose production") && !document.querySelector("#decision-list").textContent.includes("Choose research")');
+  await js('document.querySelector("#decision-list button").click()');
+  await js('document.querySelector("[data-city-action=add-warrior]").click()');
+  await js('document.querySelector("#city-modal").close()');
+  await visible('!document.querySelector("#turn-decisions").open');
   await click('btn-codex');
   await visible('document.querySelector("#codex-modal").open');
   await js('document.querySelector("#codex-modal [data-close]").click()');
@@ -81,6 +91,7 @@ try {
   await click('btn-save');
   await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
   await click('btn-end-turn');
+  await click('decision-end');
   await visible('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');
   await click('btn-load');
   await visible('document.querySelector("#hud-toast").textContent === "Loaded manual save" && document.querySelector("#hud-turn").textContent === "1"');

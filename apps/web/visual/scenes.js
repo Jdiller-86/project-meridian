@@ -102,7 +102,13 @@ export async function prepareScene(scene) {
   const state = createInitialGameState(2026, 44, 28, 6);
   const human = state.civs.find((c) => c.isHuman);
   const home = Object.values(state.cities).find((c) => c.ownerCivId === human.id);
+  human.activeTechId = 'pottery';
+  home.productionQueue = [{ kind: 'unit', id: 'warrior' }];
   const rival = state.civs.find((c) => !c.isHuman && c.templateId !== 'barbarians');
+  if (scene === 'discovery') {
+    human.techProgress = 24;
+    home.productionProgress = 100;
+  }
   if (scene === 'unoccupied' || scene === 'plain') state.units = {};
   if (scene === 'actors' || scene === 'plain') {
     for (const tile of state.map.tiles) {

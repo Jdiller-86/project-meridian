@@ -24,7 +24,7 @@ export class NewGameModal {
     const seed = form.querySelector<HTMLInputElement>('[name=seed]')!;
     this.player.configure(
       'Civilization',
-      CIV_LIST.map((civ) => [civ.id, civ.name]),
+      [['', 'Choose a civilization'], ...CIV_LIST.map((civ) => [civ.id, civ.name] as const)],
     );
     const size = form.querySelector<CartographyDropdown>('#setup-size')!.configure(
       'Map size',
@@ -53,6 +53,7 @@ export class NewGameModal {
     form.onsubmit = (e) => {
       e.preventDefault();
       if (!form.reportValidity()) return;
+      if (!this.player.value) { this.player.trigger.focus(); return; }
       const [width, height] = sizes[size.value as keyof typeof sizes];
       this.dialog.close();
       this.start?.({
@@ -65,14 +66,18 @@ export class NewGameModal {
       });
     };
   }
-  open(currentPlayer: string, start: (settings: CampaignSettings) => void) {
+  open(start: (settings: CampaignSettings) => void) {
     this.start = start;
-    this.player.value = currentPlayer;
+    this.player.value = '';
     this.preview();
     this.dialog.showModal();
+    this.player.trigger.focus();
   }
   private preview() {
-    const civ = CIVS_BY_ID[this.player.value]!;
+    const civ = CIVS_BY_ID[this.player.value];
+    this.dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled = !civ;
+    this.dialog.querySelector<HTMLElement>('.setup-preview')!.hidden = !civ;
+    if (!civ) return;
     const badge = this.dialog.querySelector<HTMLElement>('.civ-banner')!;
     badge.style.setProperty('--civ-color', civ.color);
     badge.style.color = civInk(civ.color);

@@ -51,11 +51,13 @@ export const UnitDefSchema = z.object({
 });
 export type UnitDef = z.infer<typeof UnitDefSchema>;
 
+export const ResearchOfficeSchema = z.enum(['military', 'trade', 'foreign', 'attitude']);
 export const TechDefSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   cost: z.number().int().min(1),
+  advice: z.partialRecord(ResearchOfficeSchema, z.string().min(1)).optional(),
   prerequisites: z.array(z.string().min(1)),
   unlocks: z.array(z.string().min(1)),
 });

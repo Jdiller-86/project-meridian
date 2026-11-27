@@ -1,4 +1,4 @@
-import { enterCampaign } from './enter-campaign.mjs';
+import { chooseCivilization, enterCampaign } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 async function start(page, scene) {
@@ -247,6 +247,8 @@ test('newly founded city opens from its map tile', async ({ page }) => {
     if (await page.locator('#btn-found-city').isVisible()) break;
   }
   await page.locator('#btn-found-city').click();
+  await expect(page.locator('#turn-decisions')).toContainText('Veii');
+  await page.locator('#decision-map').click();
   await page.locator('#app canvas').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#city-modal')).toContainText('Veii');
@@ -371,6 +373,7 @@ test('invalid seed, populated search and tooltips use game controls', async ({ p
   await page.locator('#btn-main-menu').click();
   await page.locator('#start-new').click();
   const seed = page.locator('#campaign-seed');
+  await chooseCivilization(page);
   await seed.fill('-1');
   await page.getByRole('button', { name: 'Start campaign' }).click();
   await expect(page.locator('#campaign-seed-error')).toBeVisible();

@@ -5,7 +5,7 @@ import { AdvisorCouncil } from './AdvisorCouncil.js';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
-import { nextReadyUnit, unitStatus } from './unitSelection.js';
+import { awaitsOrders, nextReadyUnit, unitStatus } from './unitSelection.js';
 import { art, eras } from './codexEntries.js';
 import {
   CIVS_BY_ID,
@@ -105,7 +105,7 @@ export class HudController {
     () => this.actions.onNewGame(),
   );
   private readonly techTree = new TechTreeModal(
-    (civId, techId) => this.actions.dispatch({ type: 'SELECT_TECH', civId, techId }),
+    (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),
     (key) => this.codex.open(key),
   );
   private toastTimer = 0;
@@ -136,6 +136,15 @@ export class HudController {
         if (unit) this.actions.onSelectUnit(unit.id, unit.pos);
       }
     });
+    document.getElementById('decision-map')!.onclick = () => this.decisions.close();
+    document.getElementById('decision-end')!.onclick = () => {
+      this.decisions.close();
+      this.actions.onEndTurn();
+    };
+    document.addEventListener('close', event => {
+      if (event.target === this.decisions || !(event.target instanceof HTMLDialogElement)) return;
+      if (this.decisions.open || this.deferredPrompt) this.promptDecisions(this.decisions.open && this.reviewingEndTurn);
+    }, true);
     this.updateMoveMode(false);
     this.bindEvents();
   }
@@ -154,6 +163,67 @@ export class HudController {
     this.showEventToast(events);
   }
 
+  private readonly decisions = document.querySelector<HTMLDialogElement>('#turn-decisions')!;
+  private deferredPrompt = false;
+  private reviewingEndTurn = false;
+
+  private pendingChoices() {
+    const choices: { icon: string; label: string; detail: string; visit: () => void }[] = [];
+    if (!this.human.activeTechId) {
+      const count = getAvailableTechs(this.state, this.human.id).length;
+      if (count) choices.push({ icon: 'science', label: 'Choose research',
+        detail: count === 1 ? '1 technology available' : count + ' technologies available',
+        visit: () => this.techTree.open(this.state, this.decisions.open) });
+    }
+    for (const city of Object.values(this.state.cities)) {
+      if (city.ownerCivId !== this.human.id || city.productionQueue.length) continue;
+      choices.push({ icon: 'production', label: 'Choose production', detail: city.name, visit: () => {
+        this.actions.onSelectUnit(null, city.pos);
+        this.openCityModal(city.id);
+      } });
+    }
+    return choices;
+  }
+
+  promptDecisions(endTurn = false) {
+    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman) return;
+    if (document.querySelector('dialog[open]:not(#turn-decisions)')) {
+      this.deferredPrompt = true;
+      return;
+    }
+    this.deferredPrompt = false;
+    const choices = this.pendingChoices();
+    if (endTurn) {
+      const ready = Object.values(this.state.units).filter(u => u.ownerCivId === this.human.id && awaitsOrders(u));
+      if (ready.length) choices.push({ icon: 'movement', label: 'Review units',
+        detail: ready.length + (ready.length === 1 ? ' unit awaits orders.' : ' units await orders.'),
+        visit: () => {
+          this.decisions.close();
+          this.actions.onSelectUnit(ready[0]!.id, ready[0]!.pos);
+        } });
+    }
+    if (!choices.length) {
+      if (this.decisions.open) this.decisions.close();
+      else if (endTurn) this.actions.onEndTurn();
+      return;
+    }
+    this.reviewingEndTurn = endTurn;
+    document.getElementById('decision-turn')!.textContent = 'Turn ' + this.state.turn;
+    document.getElementById('decision-end')!.hidden = !endTurn;
+    const list = document.getElementById('decision-list')!;
+    list.replaceChildren(...choices.map(choice => {
+      const button = document.createElement('button');
+      const label = document.createElement('strong'), detail = document.createElement('small');
+      label.textContent = choice.label;
+      detail.textContent = choice.detail;
+      button.append(choice.icon === 'movement' ? medal('actions', 'move_stack') : medal('icons', choice.icon), label, detail);
+      button.onclick = choice.visit;
+      return button;
+    }));
+    if (!this.decisions.open) this.decisions.showModal();
+    list.querySelector('button')?.focus();
+  }
+
   private alertsState?: GameState;
   private renderAlerts() {
     if (this.alertsState === this.state) return;
@@ -167,8 +237,8 @@ export class HudController {
       button.onclick = action;
       nav.append(button);
     };
-    if (!this.human.activeTechId && getAvailableTechs(this.state, this.human.id).length)
-      add('Choose tech', () => this.techTree.open(this.state));
+    for (const choice of this.pendingChoices())
+      add(choice.icon === 'science' ? 'Choose tech' : choice.detail + ' · City idle', choice.visit);
     for (const city of Object.values(this.state.cities).filter(
       (c) => c.ownerCivId === this.human.id,
     )) {
@@ -176,7 +246,6 @@ export class HudController {
         this.actions.onSelectUnit(null, city.pos);
         this.openCityModal(city.id);
       };
-      if (!city.productionQueue.length) add(city.name + ' · City idle', visit);
       if ((city.loyaltyLoss ?? 0) > 0) add(city.name + ' · Loyalty falling', visit);
     }
     const stacks = new Map<string, number>();
@@ -325,7 +394,7 @@ export class HudController {
   }
 
   private bindEvents(): void {
-    this.endTurnBtn.addEventListener('click', () => this.actions.onEndTurn());
+    this.endTurnBtn.addEventListener('click', () => this.promptDecisions(true));
     document.getElementById('btn-save')!.addEventListener('click', () => this.actions.onSave());
     document.getElementById('endgame-load')!.onclick = () => this.actions.onLoad();
     document.getElementById('btn-load')!.addEventListener('click', () => this.actions.onLoad());
