@@ -1,7 +1,7 @@
 import { enterCampaign } from './enter-campaign.mjs';
 import { test, expect } from '@playwright/test';
 
-for (const scene of ['capital', 'unoccupied', 'frontier']) {
+for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier']) {
   test('painted ownership boundary follows the save: ' + scene, async ({ page }, info) => {
     await page.goto('/');
     await enterCampaign(page);
@@ -22,6 +22,16 @@ for (const scene of ['capital', 'unoccupied', 'frontier']) {
     // Compare two actor-only control scenes to locate actual opaque troop pixels.
     // Unoccupied and mountain-frontier saves independently require the entire perimeter.
     const masks = [];
+    let withoutOrnaments;
+    if (scene === 'coastal-frontier') {
+      const blank = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
+      await page.route('**/territory-rule.png', route =>
+        route.fulfill({ contentType: 'image/png', body: Buffer.from(blank, 'base64') }),
+      );
+      await page.reload();
+      await enterCampaign(page);
+      withoutOrnaments = (await page.locator('#app canvas').screenshot({ style: '#hud { visibility: hidden }' })).toString('base64');
+    }
     if (scene === 'capital')
       for (const kind of ['actors', 'plain']) {
         await page.evaluate(
@@ -41,7 +51,7 @@ for (const scene of ['capital', 'unoccupied', 'frontier']) {
         );
       }
     const missing = await page.evaluate(
-      async ({ samples, png, masks }) => {
+      async ({ samples, png, masks, withoutOrnaments }) => {
         async function pixels(encoded) {
           const image = new Image();
           image.src = 'data:image/png;base64,' + encoded;
@@ -54,10 +64,20 @@ for (const scene of ['capital', 'unoccupied', 'frontier']) {
         }
         const map = await pixels(png);
         const [troops, empty] = await Promise.all(masks.map(pixels));
+        const plainBorder = withoutOrnaments && await pixels(withoutOrnaments);
         const data = map.data;
         const interior = new Map();
         const missing = new Set();
-        for (const { x, y, edge, color, sameCity } of samples) {
+        for (const { x, y, edge, color, sameCity, ornament } of samples) {
+          if (plainBorder && ornament) {
+            let painted = 0;
+            for (let oy = -2; oy <= 2; oy++)
+              for (let ox = -2; ox <= 2; ox++) {
+                const p = 4 * ((Math.floor(ornament.y) + oy) * map.width + Math.floor(ornament.x) + ox);
+                if ([0, 1, 2].some(c => Math.abs(data[p + c] - plainBorder.data[p + c]) > 20)) painted++;
+              }
+            if (painted < 3) missing.add('Missing engraving ' + edge);
+          }
           const rgb = color.match(/\w\w/g).map((n) => parseInt(n, 16));
           let found = false;
           let obscured = false;
@@ -79,7 +99,7 @@ for (const scene of ['capital', 'unoccupied', 'frontier']) {
           if (count >= 14) missing.add('Unexpected interior line ' + edge);
         return [...missing];
       },
-      { samples, png: shot.toString('base64'), masks },
+      { samples, png: shot.toString('base64'), masks, withoutOrnaments },
     );
     expect(missing, 'Tile sides with missing border pixels').toEqual([]);
   });

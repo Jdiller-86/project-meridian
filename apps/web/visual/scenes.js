@@ -110,27 +110,35 @@ export async function prepareScene(scene) {
     human.visibleBitset.fill(-1);
     human.exploredBitset.fill(-1);
   }
-  if (scene === 'frontier') {
-    home.pos = { x: 0, y: 1 };
+  if (scene === 'frontier' || scene === 'coastal-frontier') {
+    const coastal = scene === 'coastal-frontier';
+    home.pos = coastal ? { x: 20, y: 14 } : { x: 0, y: 1 };
     const second = {
       ...home,
       id: 'audit-second',
       name: 'Veii',
       isCapital: false,
-      pos: { x: 3, y: 1 },
+      pos: coastal ? { x: 20, y: 17 } : { x: 3, y: 1 },
     };
     const other = Object.values(state.cities).find((c) => c.ownerCivId === rival.id);
-    other.pos = { x: state.map.width - 3, y: 1 };
+    other.pos = coastal ? { x: 23, y: 14 } : { x: state.map.width - 3, y: 1 };
     state.cities = { [home.id]: home, [second.id]: second, [other.id]: other };
     state.units = {};
-    for (const tile of state.map.tiles)
+    for (const tile of state.map.tiles) {
       tile.terrain = ['forest', 'mountain', 'hills'][(tile.x + tile.y) % 3];
+      if (coastal) {
+        tile.terrain = tile.x > home.pos.x && tile.y > home.pos.y ? 'coast' : 'grassland';
+        delete tile.resource;
+        delete tile.hasRuins;
+        delete tile.hasBarbarianCamp;
+      }
+    }
     human.exploredBitset.fill(-1);
     human.visibleBitset.fill(-1);
     rebuildBorders(state);
   }
   await saveGameState('autosave', state);
-  if (!['capital', 'frontier', 'unoccupied'].includes(scene)) return;
+  if (!['capital', 'frontier', 'coastal-frontier', 'unoccupied'].includes(scene)) return;
   const boundary = [];
   // Walk geographic neighbors; derive the shared side from the two tile centers.
   for (const tile of state.map.tiles) {
@@ -171,6 +179,10 @@ export async function prepareScene(scene) {
           color: internal ? '#efd3a3' : CIVS_BY_ID[civ.templateId].color,
           edge: [tile.x, tile.y, dx, dy].join(','),
           sameCity,
+          ornament: step === 0 && !sameCity ? {
+            x: px - signX * (internal ? 2.5 : 3.75) / Math.sqrt(5),
+            y: py - signY * 2 * (internal ? 2.5 : 3.75) / Math.sqrt(5),
+          } : null,
         });
       }
     }

@@ -218,6 +218,7 @@ export class IsoMapView {
     private readonly features: Spritesheet,
     parchment: Texture,
     private readonly tactical: Spritesheet,
+    private readonly territoryRule: Texture,
     private readonly roadArt: RoadArt,
     private readonly chrome: Texture[],
     private readonly atmosphere: AmbientWorldLayer,
@@ -361,6 +362,7 @@ export class IsoMapView {
       features,
       parchment,
       tactical,
+      territoryRule,
       roads,
       chrome,
       clouds,
@@ -373,6 +375,10 @@ export class IsoMapView {
       atlas('terrain_connected/relief'),
       Assets.load<Texture>('/assets/terrain_connected/chart.webp'),
       atlas('ui/tactical'),
+      Assets.load<Texture>({
+        src: '/assets/ui/tactical/territory-rule.png',
+        data: { autoGenerateMipmaps: true },
+      }),
       atlas('terrain_connected/roads'),
       Promise.all(
         ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon'].map(
@@ -400,6 +406,7 @@ export class IsoMapView {
       features,
       parchment,
       tactical,
+      territoryRule,
       new RoadArt(roads),
       chrome,
       new AmbientWorldLayer(clouds, wildlife),
@@ -1350,6 +1357,16 @@ export class IsoMapView {
                 .lineTo(sx + x2, sy + y2)
                 .stroke({ color: 0x382b20, width: internal ? 3 : shared ? 6 : 4.5, cap: 'round' });
             }
+            // Edges wind clockwise, so the engraved side always faces the city that owns the tile.
+            const edgeX = x2 - x1, edgeY = y2 - y1;
+            const length = Math.hypot(edgeX, edgeY);
+            const ux = edgeX / length, uy = edgeY / length;
+            const ruleInset = shared && !internal ? 2 : 0.7;
+            const ruleHeight = internal ? 6 : 10;
+            this.borderCasing
+              .setTransform(ux, uy, -uy, ux, sx + x1, sy + y1)
+              .texture(this.territoryRule, 0xffffff, 0, ruleInset, length, ruleHeight)
+              .resetTransform();
             if (internal && dx + dy < 0) continue;
             const inset = shared && !internal ? 1.25 / Math.sqrt(5) : 0;
             const bx = sx - (dx - dy) * inset;
