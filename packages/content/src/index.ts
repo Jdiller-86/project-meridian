@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import healingJson from '../data/healing.json' with { type: 'json' };
 import terrainJson from '../data/terrain.json' with { type: 'json' };
 import unitsJson from '../data/units.json' with { type: 'json' };
 import techsJson from '../data/techs.json' with { type: 'json' };
@@ -21,6 +22,13 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+
+export const HEALING = z.object({
+  field: z.number().min(0).max(1),
+  territory: z.number().min(0).max(1),
+  city: z.number().min(0).max(1),
+  restBonusHp: z.number().int().positive(),
+}).parse(healingJson);
 
 export const TERRAIN_LIST: TerrainDef[] = z.array(TerrainDefSchema).parse(terrainJson);
 export const UNIT_LIST: UnitDef[] = z.array(UnitDefSchema).parse(unitsJson);

@@ -3,6 +3,7 @@ import { ECONOMIC_TARGET, checkVictory } from './victory.js';
 import { availableResource, relation, updateContacts } from './diplomacy.js';
 import {
   CIVS_BY_ID,
+  HEALING,
   buildingBonus,
   RESOURCE_LIST,
   BUILDINGS_BY_ID,
@@ -20,7 +21,7 @@ import {
 } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
-import type { City, Civilization, GameState, Tile } from '../state/types.js';
+import type { City, Civilization, GameState, Tile, Unit } from '../state/types.js';
 import { recomputeVisibility } from './visibility.js';
 
 export interface CityYields {
@@ -32,6 +33,14 @@ export interface CityYields {
   culture: number;
   science: number;
   gold: number;
+}
+
+export function healingPerTurn(state: GameState, unit: Unit, resting: boolean): number {
+  const inCity = Object.values(state.cities).some(c => c.ownerCivId === unit.ownerCivId &&
+    c.pos.x === unit.pos.x && c.pos.y === unit.pos.y);
+  const tile = state.map.tiles[getTileIndex(unit.pos.x, unit.pos.y, state.map.width)]!;
+  const rate = inCity ? HEALING.city : tile.ownerCivId === unit.ownerCivId ? HEALING.territory : HEALING.field;
+  return Math.max(1, Math.round(unit.maxHp * rate)) + (resting ? HEALING.restBonusHp : 0);
 }
 
 export function foodToGrow(pop: number): number {
@@ -456,12 +465,12 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     unit.attacksUsed = 0;
     unit.movesLeft = unit.transportId ? 0 : maxMove;
 
-    if (wasIdle && unit.hp < unit.maxHp) {
-      const tile = state.map.tiles[getTileIndex(unit.pos.x, unit.pos.y, state.map.width)];
-      const inCity = civCities.some((c) => c.pos.x === unit.pos.x && c.pos.y === unit.pos.y);
-      const healPct = inCity ? 0.4 : tile?.ownerCivId === civId ? 0.25 : 0.15;
-      const healAmount = Math.max(1, Math.round(unit.maxHp * healPct));
-      unit.hp = Math.min(unit.maxHp, unit.hp + healAmount);
+    if ((wasIdle || unit.resting) && unit.hp < unit.maxHp) {
+      unit.hp = Math.min(unit.maxHp, unit.hp + healingPerTurn(state, unit, !!unit.resting));
+      if (unit.resting && unit.hp === unit.maxHp) {
+        delete unit.resting;
+        events.push({ type: 'UNIT_REST_CHANGED', unitId: unit.id, resting: false });
+      }
     }
   }
 

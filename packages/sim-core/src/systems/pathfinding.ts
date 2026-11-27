@@ -29,16 +29,16 @@ export function getTileMoveCost(
 
 // A group order is for ready units of one movement domain on the leader's tile.
 export function getMoveGroup(state: GameState, leader: Unit): Unit[] {
-  if (leader.transportId || leader.fortified || leader.movesLeft <= 0) return [];
+  if (leader.transportId || leader.resting || leader.fortified || leader.movesLeft <= 0) return [];
   const domain = UNITS_BY_ID[leader.typeId]?.domain;
   return Object.values(state.units).filter(u =>
     u.ownerCivId === leader.ownerCivId && u.pos.x === leader.pos.x && u.pos.y === leader.pos.y &&
-    !u.transportId && !u.fortified && u.movesLeft > 0 && UNITS_BY_ID[u.typeId]?.domain === domain);
+    !u.transportId && !u.resting && !u.fortified && u.movesLeft > 0 && UNITS_BY_ID[u.typeId]?.domain === domain);
 }
 
 export function canEmbark(state: GameState, unit: Unit, ship: Unit): boolean {
   return (
-    !unit.transportId &&
+    !unit.transportId && !unit.resting &&
     unit.movesLeft > 0 &&
     ship.ownerCivId === unit.ownerCivId &&
     UNITS_BY_ID[unit.typeId]?.domain === 'land' &&
@@ -84,7 +84,7 @@ export function findPath(
   goal: GridCoord,
 ): { path: GridCoord[]; totalCost: number } | null {
   const unit = state.units[unitId];
-  if (!unit) return null;
+  if (!unit || unit.resting) return null;
   const unitDef = UNITS_BY_ID[unit.typeId];
   if (!unitDef) return null;
   const civ = state.civs.find((c) => c.id === unit.ownerCivId);
@@ -171,7 +171,7 @@ export interface ReachableTile {
 export function getReachableTiles(state: GameState, unitId: string): Map<string, ReachableTile> {
   const result = new Map<string, ReachableTile>();
   const unit = state.units[unitId];
-  if (!unit || unit.movesLeft <= 0) return result;
+  if (!unit || unit.resting || unit.movesLeft <= 0) return result;
 
   const unitDef = UNITS_BY_ID[unit.typeId];
   if (!unitDef) return result;

@@ -16,6 +16,7 @@ export type PlayerCommand =
   | { type: 'MOVE_UNIT'; unitId: UnitId; path: GridCoord[]; moveStack?: boolean }
   | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord }
   | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
+  | { type: 'REST_UNIT' | 'WAKE_UNIT'; unitId: UnitId }
   | { type: 'FORTIFY_UNIT'; unitId: UnitId }
   | { type: 'FOUND_CITY'; settlerId: UnitId; name?: string }
   | { type: 'SET_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
@@ -50,6 +51,7 @@ export type SimEvent =
       goldLooted?: number;
     }
   | { type: 'ARMY_FORMED'; armyId: UnitId; consumedUnitIds: UnitId[]; tile: GridCoord }
+  | { type: 'UNIT_REST_CHANGED'; unitId: UnitId; resting: boolean }
   | { type: 'UNIT_FORTIFIED'; unitId: UnitId }
   | { type: 'CITY_FOUNDED'; cityId: CityId; pos: GridCoord; name: string }
   | { type: 'CITY_GREW'; cityId: CityId; population: number }

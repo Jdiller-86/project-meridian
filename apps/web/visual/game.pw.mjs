@@ -58,6 +58,25 @@ test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await expect(page.locator('#unit-name')).toHaveText('Galley');
 });
 
+test('a wounded unit can rest, pass orders and wake without recovering spent movement', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, 'rest');
+  await page.getByRole('button', { name: /Army ready to merge/ }).click();
+  await expect(page.locator('#unit-stats')).toContainText('HP 1/6');
+  await page.getByRole('button', { name: 'Rest (+3 HP)', exact: true }).click();
+  await expect(page.locator('#unit-name')).toHaveText('Galley');
+  await expect(page.locator('#btn-rest')).toBeHidden();
+  await page.mouse.click(720 - 64, 450 - 32);
+  await page.getByRole('button', { name: '3 units here' }).click();
+  await page.locator('#stack-tabs button').filter({ hasText: 'Resting' }).click();
+  await expect(page.locator('#unit-status')).toHaveText('Resting · +3 HP/turn');
+  await expect(page.locator('#btn-fortify')).toBeHidden();
+  await page.getByRole('button', { name: 'Wake', exact: true }).click();
+  await expect(page.locator('#unit-status')).toHaveText('Out of moves');
+  await expect(page.locator('#unit-stats')).toContainText('HP 1/6');
+  await expect(page.locator('#btn-rest')).toBeDisabled();
+});
+
 test('group orders are contextual, cancellable and move all ready units just once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await start(page, 'orders');

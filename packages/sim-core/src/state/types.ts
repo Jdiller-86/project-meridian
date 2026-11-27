@@ -66,6 +66,7 @@ export interface Unit {
   veteranTier: 0 | 1 | 2;
   winsCount: number;
   fortified: boolean;
+  resting?: boolean;
   transportId?: UnitId;
   attacksUsed?: number;
   cargoUnitIds: UnitId[];

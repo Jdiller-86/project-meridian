@@ -2,6 +2,7 @@ import type { GameState, Unit } from '@meridian/sim-core';
 
 export function unitStatus(unit: Unit) {
   if (unit.transportId) return 'Embarked';
+  if (unit.resting) return 'Resting';
   if (unit.fortified) return 'Fortified';
   return unit.movesLeft > 0 ? 'Ready' : 'Out of moves';
 }

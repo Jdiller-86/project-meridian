@@ -707,7 +707,7 @@ export class IsoMapView {
 
   toggleMoveMode(group = false): void {
     const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
-    if (!unit || unit.transportId || (group && getMoveGroup(this.state, unit).length < 2)) return;
+    if (!unit || unit.transportId || unit.resting || (group && getMoveGroup(this.state, unit).length < 2)) return;
     this.setMoveMode(group ? 'group' : this.moveMode ? false : 'unit');
   }
 

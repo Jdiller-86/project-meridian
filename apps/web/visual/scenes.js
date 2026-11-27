@@ -152,7 +152,7 @@ export async function prepareScene(scene) {
       if (tile.x >= 2) setBit(human.exploredBitset, i);
     }
   }
-  if (scene === 'orders' || scene === 'council') {
+  if (scene === 'orders' || scene === 'rest' || scene === 'council') {
     if (scene === 'council') human.activeTechId = null;
     human.gold = 500;
     rival.gold = 500;
@@ -175,6 +175,7 @@ export async function prepareScene(scene) {
         i === 3 ? 'coast' : 'grassland';
       return { ...base, id: 'test-unit-' + i, typeId, pos, cargoUnitIds: [] };
     });
+    if (scene === 'rest') units[2].hp = 1;
     const landing = state.map.tiles[getTileIndex(home.pos.x, home.pos.y + 1, state.map.width)];
     landing.terrain = 'grassland';
     landing.hasRoad = landing.hasRailroad = false;

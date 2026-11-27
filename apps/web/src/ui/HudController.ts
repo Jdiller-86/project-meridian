@@ -18,6 +18,7 @@ import {
   availableResource,
   canEmbark,
   getMoveGroup,
+  healingPerTurn,
   canDisembark,
   getNeighbors8,
   relationshipFactors,
@@ -110,6 +111,7 @@ export class HudController {
   private readonly formArmyBtn = document.getElementById('btn-form-army')!;
   private readonly foundCityBtn = document.getElementById('btn-found-city')!;
   private readonly moveBtn = document.getElementById('btn-move')!;
+  private readonly restBtn = document.querySelector<HTMLButtonElement>('#btn-rest')!;
   private readonly fortifyBtn = document.getElementById('btn-fortify')!;
 
   private readonly victory = new VictoryPanel(
@@ -199,6 +201,7 @@ export class HudController {
       if (
         u.ownerCivId !== this.human.id ||
         u.isArmy ||
+        u.resting ||
         u.transportId ||
         u.cargoUnitIds.length ||
         !UNITS_BY_ID[u.typeId]!.attack
@@ -327,6 +330,13 @@ export class HudController {
               ? 'Cavalry withdrew!'
               : 'Unit defeated!',
         );
+      } else if (ev.type === 'UNIT_REST_CHANGED') {
+        const unit = this.state.units[ev.unitId];
+        if (unit?.ownerCivId === this.human.id) {
+          const name = UNITS_BY_ID[unit.typeId]!.name;
+          if (ev.resting) this.showToast(`${name} resting until healed`);
+          else if (unit.hp === unit.maxHp) this.showToast(`${name} fully healed`);
+        }
       } else if (ev.type === 'COMMAND_REJECTED') {
         this.showToast(ev.reason);
       }
@@ -396,6 +406,10 @@ export class HudController {
       document.querySelector<HTMLCanvasElement>('#app canvas')?.focus({ preventScroll: true });
     });
     this.moveBtn.addEventListener('click', () => this.actions.onToggleMove());
+    this.restBtn.addEventListener('click', () => {
+      const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
+      if (unit) this.actions.dispatch({ type: unit.resting ? 'WAKE_UNIT' : 'REST_UNIT', unitId: unit.id });
+    });
     this.fortifyBtn.addEventListener('click', () => {
       if (this.selectedUnitId) {
         this.actions.dispatch({ type: 'FORTIFY_UNIT', unitId: this.selectedUnitId });
@@ -661,15 +675,27 @@ export class HudController {
           });
       }
     }
-    this.moveBtn.classList.toggle('hidden', Boolean(unit.transportId));
-    this.fortifyBtn.classList.toggle('hidden', Boolean(unit.transportId));
+    const unavailable = Boolean(unit.transportId || unit.resting);
+    this.moveBtn.classList.toggle('hidden', unavailable);
+    this.fortifyBtn.classList.toggle('hidden', unavailable);
+    this.restBtn.hidden = Boolean(unit.transportId) || unit.hp >= unit.maxHp;
+    if (!this.restBtn.hidden) {
+      const rate = healingPerTurn(this.state, unit, true);
+      const hint = unit.resting ? 'End rest early. Spent movement stays spent.'
+        : `Spend remaining movement to recover ${rate} HP per turn here until fully healed. Rest gives no fortification bonus.`;
+      this.restBtn.disabled = !unit.resting && unit.movesLeft <= 0;
+      this.restBtn.querySelector('span')!.textContent = unit.resting ? 'Wake' : `Rest (+${rate} HP)`;
+      this.restBtn.dataset.tip = hint;
+      this.restBtn.setAttribute('aria-description', hint);
+      if (unit.resting) this.unitStatusEl.textContent = `Resting · +${rate} HP/turn`;
+    }
     const matchingCount = stack.filter(
-      (u) => !u.transportId && !u.cargoUnitIds.length && u.typeId === unit.typeId && !u.isArmy,
+      (u) => !u.resting && !u.transportId && !u.cargoUnitIds.length && u.typeId === unit.typeId && !u.isArmy,
     ).length;
-    this.formArmyBtn.classList.toggle('hidden', matchingCount < 3 || (def?.attack ?? 0) <= 0);
+    this.formArmyBtn.classList.toggle('hidden', Boolean(unit.resting) || matchingCount < 3 || (def?.attack ?? 0) <= 0);
     this.foundCityBtn.classList.toggle(
       'hidden',
-      unit.typeId !== 'settler' || Boolean(unit.transportId),
+      unit.typeId !== 'settler' || unavailable,
     );
   }
 

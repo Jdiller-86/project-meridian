@@ -172,7 +172,7 @@ export function runAiTurn(
     events.push(...result.events);
     onCommand?.(result);
   };
-  const own = () => Object.values(state.units).filter((u) => u.ownerCivId === civId);
+  const own = () => Object.values(state.units).filter((u) => u.ownerCivId === civId && !u.resting);
   const leader = CIVS_BY_ID[civ.templateId];
   if (leader) {
     if (canLaunch(civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });

@@ -96,6 +96,8 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
           : undefined;
   if (unitId && state.units[unitId]?.transportId && cmd.type !== 'DISEMBARK')
     return reject(state, cmd.type, 'Disembark first');
+  if (unitId && state.units[unitId]?.resting && cmd.type !== 'WAKE_UNIT')
+    return reject(state, cmd.type, 'Wake this unit first');
   const nextState = cloneState(state, cmd);
   const { width, height, tiles } = nextState.map;
 
@@ -322,6 +324,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
           u.pos.y === cmd.tile.y &&
           u.ownerCivId === active.id &&
           u.typeId === cmd.unitTypeId &&
+          !u.resting &&
           !u.isArmy &&
           !u.transportId &&
           !u.cargoUnitIds.length,
@@ -371,6 +374,23 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
+    case 'REST_UNIT':
+    case 'WAKE_UNIT': {
+      const unit = nextState.units[cmd.unitId];
+      if (!unit) return reject(state, cmd.type, 'Unit not found');
+      const resting = cmd.type === 'REST_UNIT';
+      if (resting) {
+        if (unit.hp >= unit.maxHp) return reject(state, cmd.type, 'Unit is at full health');
+        if (unit.movesLeft <= 0) return reject(state, cmd.type, 'No moves left');
+        unit.fortified = false;
+        unit.resting = true;
+        unit.movesLeft = 0;
+      } else {
+        if (!unit.resting) return reject(state, cmd.type, 'Unit is already awake');
+        delete unit.resting;
+      }
+      return { nextState, events: [{ type: 'UNIT_REST_CHANGED', unitId: unit.id, resting }] };
+    }
     case 'FORTIFY_UNIT': {
       const unit = nextState.units[cmd.unitId];
       if (!unit) return reject(nextState, cmd.type, 'Unit not found');

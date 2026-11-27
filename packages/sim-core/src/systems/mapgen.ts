@@ -460,6 +460,8 @@ export function restoreGameState(saved: GameState): GameState {
         id === u.id &&
         UNITS_BY_ID[u.typeId] &&
         Number.isFinite(u.movesLeft) &&
+        (u.resting === undefined || typeof u.resting === 'boolean') &&
+        (!u.resting || (!u.transportId && !u.fortified && u.hp < u.maxHp)) &&
         Number.isFinite(u.hp) &&
         u.hp > 0 &&
         Number.isFinite(u.maxHp) &&

@@ -129,7 +129,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     visibleHostiles.some((u) => chebyshevDistance(c.pos, u.pos, state.map.width) <= 2),
   );
   const ready = units.find(
-    (u) => u.ownerCivId === human.id && !u.transportId && !u.fortified && u.movesLeft > 0,
+    (u) => u.ownerCivId === human.id && !u.transportId && !u.resting && !u.fortified && u.movesLeft > 0,
   );
   const military: Advice = threatened
     ? {
@@ -233,11 +233,11 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     cities.find((c) => !soldiers.some((u) => distance(c.pos, u.pos) === 0));
   if (post) {
     const guard = soldiers.find(
-      (u) => distance(u.pos, post.pos) === 0 && !u.fortified && u.movesLeft > 0,
+      (u) => distance(u.pos, post.pos) === 0 && !u.resting && !u.fortified && u.movesLeft > 0,
     );
     const reinforcement = soldiers.find(
       (u) =>
-        !u.fortified &&
+        !u.resting && !u.fortified &&
         u.movesLeft > 0 &&
         distance(u.pos, post.pos) === 1 &&
         !cities.some((c) => distance(c.pos, u.pos) === 0),
@@ -295,7 +295,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
   if (!rival && !threatened) {
     const { width, height, tiles } = state.map;
     const scout = soldiers.find(
-      (u) => !u.fortified && u.movesLeft > 0 && !cities.some((c) => distance(c.pos, u.pos) === 0),
+      (u) => !u.resting && !u.fortified && u.movesLeft > 0 && !cities.some((c) => distance(c.pos, u.pos) === 0),
     );
     if (scout) {
       let best = 0;
