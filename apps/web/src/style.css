@@ -193,6 +193,7 @@ body,
   margin-bottom: 4px;
 }
 
+#hud-forces { white-space: pre-line; }
 .hud-row {
   display: flex;
   justify-content: space-between;

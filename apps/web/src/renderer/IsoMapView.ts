@@ -1,4 +1,5 @@
 import { visibleRoadLinks } from './tradeRoutes.js';
+import { treatyLabels, unitAllegiance } from '../ui/unitAllegiance.js';
 import { unitStatus } from '../ui/unitSelection.js';
 import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
@@ -67,6 +68,8 @@ class UnitFooting extends Container {
     .fill({ color: 0x14100c, alpha: 0.34 }));
   private readonly ink: Sprite;
   private readonly wash: Sprite;
+  private readonly standard = new Graphics();
+  private standardKey = '';
 
   constructor(tactical: Spritesheet) {
     super();
@@ -76,12 +79,28 @@ class UnitFooting extends Container {
       layer.anchor.set(0.5);
       layer.setSize(46, 22);
     }
+    this.addChild(this.standard);
   }
 
-  setAppearance(active: boolean, color: string) {
+  setAppearance(active: boolean, color: string, treaty?: keyof typeof treatyLabels) {
     this.contact.visible = active;
     this.ink.visible = this.wash.visible = !active;
     this.wash.tint = color;
+    this.standard.visible = !!treaty;
+    if (!treaty || this.standardKey === color + treaty) return;
+    this.standardKey = color + treaty;
+    const ink = 0x463622;
+    const flag = this.standard.clear();
+    flag.moveTo(-17, 0).lineTo(-17, -39).stroke({ color: ink, width: 2.5 });
+    flag.poly([-17, -38, -28, -39, -41, -37, -37, -32, -41, -25, -29, -27, -17, -25])
+      .fill(color).stroke({ color: ink, width: 1.5, join: 'round' });
+    flag.moveTo(-18, -36).lineTo(-28, -37).lineTo(-37, -35).stroke({ color: 0xffedca, width: 1, alpha: .8 });
+    if (treaty === 'war') {
+      for (const [width, stroke] of [[3.5, ink], [1.8, 0xfff2d5]] as const) {
+        flag.moveTo(-32, -35).lineTo(-24, -28).moveTo(-24, -35).lineTo(-32, -28)
+          .stroke({ color: stroke, width, cap: 'round' });
+      }
+    }
   }
 }
 
@@ -117,6 +136,7 @@ export interface HoverInfo {
   prod: number;
   trade: number;
   featureText: string | null;
+  forces: string;
   combatPreview: CombatPreview | null;
 }
 
@@ -513,6 +533,7 @@ export class IsoMapView {
     }
 
     this.refreshReachable();
+    if (this.hoverPoint && !this.isDragging) this.updateHover(this.hoverPoint.x, this.hoverPoint.y);
     this.dirty = true;
   }
 
@@ -1109,11 +1130,22 @@ export class IsoMapView {
     const resource = this.revealedResource(tile);
     if (resource) details.push(resource.name + (tile.connectedResource ? ' / Connected' : ''));
     if (tile.hasRoad) details.push(tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
-    if (tile.ownerCivId)
-      details.push(
-        CIVS_BY_ID[this.state.civs.find((c) => c.id === tile.ownerCivId)!.templateId]?.name ??
-          'Barbarians',
-      );
+    if (tile.ownerCivId) {
+      const owner = this.state.civs.find(c => c.id === tile.ownerCivId);
+      details.push((CIVS_BY_ID[owner?.templateId ?? '']?.name ?? 'Barbarians') + ' territory');
+    }
+
+    const forces = new Map<string, number>();
+    if (this.isVisible(picked.x, picked.y)) {
+      for (const unit of Object.values(this.state.units)) {
+        if (unit.transportId || unit.pos.x !== picked.x || unit.pos.y !== picked.y) continue;
+        const owner = unitAllegiance(this.state, human.id, unit.ownerCivId);
+        const unitName = UNITS_BY_ID[unit.typeId]!.name + (unit.isArmy ? ' Army' : '');
+        const stance = unit.ownerCivId === human.id ? 'Yours' : treatyLabels[owner.treaty];
+        const label = owner.name + ' · ' + unitName + ' · ' + stance;
+        forces.set(label, (forces.get(label) ?? 0) + 1);
+      }
+    }
 
     const city = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
     const yields = tileYields(tile, human, city?.ownerCivId === human.id ? city : undefined);
@@ -1123,6 +1155,7 @@ export class IsoMapView {
       terrain: tile.terrain,
       terrainName: terrainDef?.name ?? tile.terrain,
       ...yields,
+      forces: [...forces].map(([label, count]) => count > 1 ? label + ' ×' + count : label).join('\n'),
       featureText: details.length > 0 ? details.join(' / ') : null,
       combatPreview,
     });
@@ -1732,22 +1765,29 @@ export class IsoMapView {
           banner.zIndex = 20000;
         }
 
-        if (unitsHere.length > 0) {
-          const topUnit = unitsHere.find((u) => u.id === markedId) ?? unitsHere[0]!;
+        if (!unitsHere.length) continue;
+        const owners = [...new Set(unitsHere.map(u => u.ownerCivId))];
+        for (const [i, ownerId] of owners.entries()) {
+          const stack = owners.length === 1 ? unitsHere : unitsHere.filter(u => u.ownerCivId === ownerId);
+          const topUnit = stack.find(u => u.id === markedId) ?? stack[0]!;
+          const unitKey = key + '/' + ownerId;
+          const foreign = ownerId !== humanCiv.id;
+          const allegiance = unitAllegiance(this.state, humanCiv.id, ownerId);
           const active = topUnit.id === markedId;
-          activeUnitKeys.add(key);
+          activeUnitKeys.add(unitKey);
 
-          let footing = this.unitFootings.get(key);
+          let footing = this.unitFootings.get(unitKey);
           if (!footing) {
             footing = new UnitFooting(this.tactical);
-            this.unitFootings.set(key, footing);
+            this.unitFootings.set(unitKey, footing);
             this.actors.addChild(footing);
           }
-          const footX = sx + (city ? 31 : 0),
+          const spacing = Math.min(32, 76 / Math.max(1, owners.length - 1));
+          const footX = sx + (city ? 31 : 0) + (i - (owners.length - 1) / 2) * spacing,
             footY = sy + TILE_H * (city ? 0.74 : 0.62);
           footing.position.set(footX, footY);
           footing.scale.set(city ? 0.82 : 1);
-          footing.setAppearance(active, this.civColor(topUnit.ownerCivId));
+          footing.setAppearance(active, allegiance.color, foreign ? allegiance.treaty : undefined);
           footing.zIndex = (gx + gy) * 10 + 4;
 
           if (active) {
@@ -1761,11 +1801,11 @@ export class IsoMapView {
           const dir = this.unitFacing.get(topUnit.id) ?? 'se';
           const attack = this.attacks.get(topUnit.id);
           const tex = this.unitFrame(topUnit, attack ? 'attack' : 'idle', attack?.dir ?? dir);
-          let unitSprite = this.unitSprites.get(key);
+          let unitSprite = this.unitSprites.get(unitKey);
           if (!unitSprite) {
             unitSprite = new Sprite(tex);
             unitSprite.anchor.set(0.5, 0.9);
-            this.unitSprites.set(key, unitSprite);
+            this.unitSprites.set(unitKey, unitSprite);
             this.actors.addChild(unitSprite);
           }
           const domain = UNITS_BY_ID[topUnit.typeId]!.domain;
@@ -1779,12 +1819,15 @@ export class IsoMapView {
           unitSprite.zIndex = (gx + gy) * 10 + 5;
 
           const labelled = active && selected ? selected : topUnit;
-          const identity = [active && UNITS_BY_ID[labelled.typeId]!.name, labelled.isArmy && 'Army',
-            unitsHere.length > 1 && `${unitsHere.length} units`].filter(Boolean).join(' · ');
+          const unitName = UNITS_BY_ID[labelled.typeId]!.name;
+          const identity = [active && unitName, labelled.isArmy && 'Army',
+            stack.length > 1 && `${stack.length} units`].filter(Boolean).join(' · ');
           const health = `HP ${labelled.hp}/${labelled.maxHp}`;
           const status = labelled.ownerCivId === humanCiv.id ? unitStatus(labelled) : '';
-          const badgeText = [identity, [health, status].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
-          let uBadge = this.unitBadges.get(key);
+          const badgeText = foreign
+            ? [stack.length > 1 ? stack.length + ' units' : unitName + (labelled.isArmy ? ' Army' : ''), health].join(' · ')
+            : [identity, [health, status].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+          let uBadge = this.unitBadges.get(unitKey);
           if (!uBadge) {
             uBadge = new Container();
             const plate = new NineSliceSprite({
@@ -1796,15 +1839,30 @@ export class IsoMapView {
               style: { fontSize: 14, lineHeight: 16, fill: 0xffffff, align: 'center', fontWeight: 'bold', fontFamily: ['Source Sans 3 Variable', 'sans-serif'] },
             });
             label.anchor.set(.5, 1);
-            uBadge.addChild(plate, label);
-            this.unitBadges.set(key, uBadge);
+            const heading = new Text({ resolution: this.textResolution,
+              style: { fontFamily: ['Source Sans 3 Variable', 'sans-serif'], fontSize: 15, fontWeight: 'bold', fill: 0xffffff } });
+            heading.anchor.set(.5, 1);
+            const swatch = new Graphics().roundRect(0, 0, 7, 10, 1).fill(0xffffff);
+            uBadge.addChild(plate, label, heading, swatch);
+            this.unitBadges.set(unitKey, uBadge);
             this.unitLabels.addChild(uBadge);
           }
-          const [plate, label] = uBadge.children as [NineSliceSprite, Text];
+          const [plate, label, heading, swatch] = uBadge.children as [NineSliceSprite, Text, Text, Graphics];
           label.text = badgeText;
           label.tint = active ? 0xffdc83 : 0xfff4da;
           label.y = -4;
-          const plateWidth = label.width + 16, plateHeight = label.height + 8;
+          heading.visible = swatch.visible = foreign;
+          let titleWidth = 0, titleHeight = 0;
+          if (foreign) {
+            heading.text = allegiance.name + ' · ' + treatyLabels[allegiance.treaty];
+            heading.tint = allegiance.treaty === 'war' ? 0xffb4a2 : 0xfff4da;
+            heading.position.set(5, label.y - label.height);
+            titleWidth = heading.width + 12;
+            titleHeight = heading.height;
+            swatch.tint = allegiance.color;
+            swatch.position.set(-titleWidth / 2, heading.y - titleHeight / 2 - 5);
+          }
+          const plateWidth = Math.max(label.width, titleWidth) + 16, plateHeight = label.height + titleHeight + 8;
           plate.width = plateWidth * 4;
           plate.height = plateHeight * 4;
           plate.position.set(-plateWidth / 2, -plateHeight);

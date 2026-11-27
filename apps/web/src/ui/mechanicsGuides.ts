@@ -41,7 +41,7 @@ export const mechanicsGuides: Guide[] = [
   },
   {
     id: 'combat', name: 'Combat and defense', illustration: ['actions', 'attack'],
-    introduction: 'Bring a combat unit with movement remaining next to a hostile target. Check the combat preview for the odds and the bonuses on each side.',
+    introduction: 'A foreign troop’s flag shows its civilization color. Crossed blades mark enemies, and the label names the civilization and your treaty. Bring a combat unit with movement remaining next to a hostile target to check the combat odds.',
     sections: [
       ['Choose your ground', 'The defender benefits from its tile. A warrior defending a forest has better odds than the same warrior on open plains. Fortify adds a defensive bonus, and city walls protect a garrison against most attackers.'],
       ['Attack a settlement', 'Declare war through Diplomacy before attacking another civilization. Barbarians are already hostile. Defeat the defenders to take a city. If several units defend the tile, you may need several attacks.'],

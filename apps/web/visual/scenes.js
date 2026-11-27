@@ -99,12 +99,33 @@ export async function roadSurfaceScene() {
 
 // These saves live only in the audit browser's isolated IndexedDB.
 export async function prepareScene(scene) {
-  const state = createInitialGameState(2026, 44, 28, 6);
+  const state = createInitialGameState(2026, 44, 28, 6, scene === 'foreign-standards' ? 'greece' : 'rome');
   const human = state.civs.find((c) => c.isHuman);
   const home = Object.values(state.cities).find((c) => c.ownerCivId === human.id);
   human.activeTechId = 'pottery';
   home.productionQueue = [{ kind: 'unit', id: 'warrior' }];
   const rival = state.civs.find((c) => !c.isHuman && c.templateId !== 'barbarians');
+  if (scene === 'foreign-standards') {
+    home.pos = { x: 20, y: 14 };
+    state.cities = { [home.id]: home };
+    const warriors = Object.values(state.units).filter(u => u.typeId === 'warrior');
+    state.units = {};
+    for (const [owner, x, y] of [['rome', 19, 15], ['egypt', 21, 13], ['barbarians', 22, 14]]) {
+      const sample = warriors.find(u => u.ownerCivId === 'civ_' + owner) ?? warriors[0];
+      const unit = { ...sample, id: owner + '-test', ownerCivId: 'civ_' + owner, pos: { x, y } };
+      state.units[unit.id] = unit;
+      state.map.tiles[getTileIndex(x, y, state.map.width)].terrain = 'grassland';
+      if (owner !== 'barbarians') state.diplomacy[pairKey(human.id, unit.ownerCivId)] = {
+        met: true, status: owner === 'rome' ? 'war' : 'peace', deals: [], contested: 0,
+      };
+    }
+    human.exploredBitset.fill(-1);
+    human.visibleBitset.fill(-1);
+    // The barbarian is on a surveyed tile outside current sight.
+    const fog = getTileIndex(22, 14, state.map.width);
+    human.visibleBitset[fog >>> 5] &= ~(1 << (fog & 31));
+    rebuildBorders(state);
+  }
   if (scene === 'discovery') {
     human.techProgress = 24;
     home.productionProgress = 100;

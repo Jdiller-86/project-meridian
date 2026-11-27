@@ -71,6 +71,8 @@ export class HudController {
   private readonly coordEl = document.getElementById('hud-coord')!;
   private readonly terrainEl = document.getElementById('hud-terrain')!;
   private readonly yieldsEl = document.getElementById('hud-yields')!;
+  private readonly forcesRow = document.getElementById('hud-forces-row')!;
+  private readonly forcesEl = document.getElementById('hud-forces')!;
   private readonly featureRowEl = document.getElementById('hud-feature-row')!;
   private readonly featureEl = document.getElementById('hud-feature')!;
   private readonly zoomEl = document.getElementById('hud-zoom')!;
@@ -274,6 +276,8 @@ export class HudController {
 
   updateHover(info: HoverInfo | null): void {
     this.tileReadout.toggleAttribute('data-empty', !info);
+    this.forcesRow.hidden = !info?.forces;
+    this.forcesEl.textContent = info?.forces ?? '';
     if (!info) {
       this.coordEl.textContent = '(—, —)';
       this.terrainEl.textContent = 'Uncharted';

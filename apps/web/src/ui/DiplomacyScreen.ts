@@ -5,12 +5,12 @@ import {
 } from '@meridian/sim-core';
 import type { CartographyDropdown, Choice } from './CartographyDropdown.js';
 import { eras } from './codexEntries.js';
+import { treatyLabels } from './unitAllegiance.js';
 import './diplomacy.css';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const signed = (n: number) => n > 0 ? '+' + n : String(n);
 const portrait = (civ: Civilization) => '/assets/diplomacy/' + civ.templateId + '.webp';
-const standing = { war: 'At war', peace: 'At peace', alliance: 'Allied' } as const;
 
 export class DiplomacyScreen {
   private readonly dialog = byId<HTMLDialogElement>('diplomacy');
@@ -96,7 +96,7 @@ export class DiplomacyScreen {
       img.alt = '';
       const name = document.createElement('strong'), status = document.createElement('small');
       name.textContent = CIVS_BY_ID[c.templateId]!.name;
-      status.textContent = standing[relation(state, human.id, c.id).status];
+      status.textContent = treatyLabels[relation(state, human.id, c.id).status];
       const copy = document.createElement('span');
       copy.append(name, status);
       btn.append(img, copy);
@@ -117,7 +117,7 @@ export class DiplomacyScreen {
     byId('dip-style').textContent = def.personality.style + ' · ' + eras[rival.era - 1] + ' era';
     byId('dip-trait').querySelector('b')!.textContent = def.alwaysOnTrait.name;
     byId('dip-trait').querySelector('span')!.textContent = def.alwaysOnTrait.description;
-    byId('dip-status').textContent = standing[pair.status];
+    byId('dip-status').textContent = treatyLabels[pair.status];
     byId('dip-status').dataset.status = pair.status;
     byId('dip-viewpoint').textContent = def.leader + '’s view of your civilization';
     const factors = relationshipFactors(state, rival.id, human.id);
