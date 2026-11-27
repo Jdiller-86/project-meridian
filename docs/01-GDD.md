@@ -171,6 +171,8 @@ Locked art direction: **Hand-Inked Painted Cartography**—2:1 isometric waterco
 
 For city screens and new illustrations, use the [main menu coastal painting](../apps/web/public/assets/title/chart.webp) as the color and brushwork reference. Draw on the everyday detail of the *Frog and Toad* books. Lay in open watercolor washes of warm paper, olive, clay red, and muted teal. Give nearby rooflines, tools, and boat silhouettes a crisp painted edge. Use a few fine brown strokes for joints, rigging, and faces, and let distant hills soften into the paper. Check silhouettes at the size they appear in the game.
 
+Draw the High Council as small, quick character sketches on warm paper. Use a few broken brown lines and flat washes. Give each advisor a gesture that reads at phone size: the captain braces her shield, the naturalist leans over a fern, the merchant weighs his goods, the envoy offers a sealed letter, and the town elder cups a hand to listen. See the [council portraits in play](verification/advisor-portraits/council-1280.jpg).
+
 ### Mandatory Animated Map Details (v1)
 
 | Layer | Animated Detail | Implementation Method |
