@@ -20,8 +20,8 @@ export async function enterCampaign(page) {
     }
   }
   await page.locator('#hud:not([inert])').waitFor();
-  const war = page.locator('#war-notice');
-  if (await war.isVisible()) await war.getByRole('button', {name: 'Acknowledge'}).click();
+  const report = page.locator('#event-notice');
+  if (await report.isVisible()) await report.getByRole('button', {name: 'Acknowledge'}).click();
   const orders = page.locator('#turn-decisions');
   if (fresh) {
     await orders.getByRole('button', { name: /Choose research/ }).click();

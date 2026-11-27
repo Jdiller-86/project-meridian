@@ -1,5 +1,5 @@
 import { CityScreen } from './CityScreen.js';
-import { wartimeOpponents } from './warNotice.js';
+import { wartimeOpponents } from './majorEvents.js';
 import { DiplomacyScreen } from './DiplomacyScreen.js';
 import { VictoryPanel } from './VictoryPanel.js';
 import { AdvisorCouncil } from './AdvisorCouncil.js';
@@ -7,7 +7,7 @@ import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
 import { awaitsOrders, nextReadyUnit, unitStatus } from './unitSelection.js';
-import { art, eras } from './codexEntries.js';
+import { art } from './codexEntries.js';
 import {
   CIVS_BY_ID,
   TECHS_BY_ID,
@@ -357,34 +357,10 @@ export class HudController {
   }
 
   private showEventToast(events: SimEvent[]): void {
-    const advance = events.find((e) => e.type === 'ERA_ADVANCED' && e.civId === this.human.id);
-    if (advance?.type === 'ERA_ADVANCED') {
-      this.showToast('Welcome to the ' + eras[advance.era - 1] + ' Era!');
-      return;
-    }
     for (const ev of events) {
-      if (ev.type === 'GLOBAL_ALERT') {
-        const civ = this.state.civs.find((c) => c.id === ev.civId)!;
-        this.showToast(
-          CIVS_BY_ID[civ.templateId]!.name +
-            (ev.project === 'spaceship'
-              ? ' launched a spaceship. Arrival on turn '
-              : ' began the World Bank. Completion on turn ') +
-            ev.turn +
-            '.',
-        );
-      } else if (ev.type === 'CITY_FLIPPED')
-        this.showToast(this.state.cities[ev.cityId]!.name + ' changed allegiance');
-      else if (ev.type === 'LOYALTY_CHANGED' && ev.loss > 0)
+      if (ev.type === 'LOYALTY_CHANGED' && ev.loss > 0)
         this.showToast(this.state.cities[ev.cityId]!.name + ' · Loyalty falling');
-      else if (ev.type === 'CITY_FOUNDED') this.showToast(`Founded ${ev.name}!`);
-      else if (ev.type === 'ARMY_FORMED') this.showToast('Formed 3x Army!');
-      else if (ev.type === 'TECH_UNLOCKED') {
-        const name = TECHS_BY_ID[ev.techId]?.name ?? ev.techId;
-        this.showToast(`Tech Unlocked: ${name}!`);
-      } else if (ev.type === 'RUINS_EXPLORED') {
-        this.showToast(`Ancient Ruins: ${ev.reward}`);
-      } else if (ev.type === 'COMBAT_RESOLVED') {
+      else if (ev.type === 'COMBAT_RESOLVED' && !ev.capturedCityId) {
         this.showToast(
           ev.attackerWon
             ? 'Victory in combat!'

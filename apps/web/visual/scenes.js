@@ -151,6 +151,7 @@ export async function prepareScene(scene) {
     }
   }
   if (scene === 'discovery') {
+    human.greatPersonCulture = 240;
     human.techProgress = 24;
     home.productionProgress = 100;
   }

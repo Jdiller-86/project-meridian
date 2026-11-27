@@ -1,5 +1,9 @@
 import { restoreGameState, type GameState } from '@meridian/sim-core';
 
+import type { HistoryEntry } from '../ui/eventHistory.js';
+
+export interface CampaignSave { state: GameState; history: HistoryEntry[] }
+
 const DB_NAME = 'project-meridian-db';
 const STORE_NAME = 'saves';
 const DB_VERSION = 1;
@@ -43,8 +47,8 @@ async function decompressValue(val: unknown): Promise<string | null> {
   return null;
 }
 
-export async function saveGameState(slot: 'autosave' | 'manual', state: GameState): Promise<void> {
-  const payload = await compressString(JSON.stringify(state));
+export async function saveGameState(slot: 'autosave' | 'manual', state: GameState, history: HistoryEntry[] = []): Promise<void> {
+  const payload = await compressString(JSON.stringify({ ...state, eventHistory: history }));
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -58,7 +62,7 @@ export async function saveGameState(slot: 'autosave' | 'manual', state: GameStat
   }
 }
 
-export async function loadGameState(slot: 'autosave' | 'manual'): Promise<GameState | null> {
+export async function loadCampaign(slot: 'autosave' | 'manual'): Promise<CampaignSave | null> {
   const db = await openDb();
   try {
     const raw = await new Promise<unknown>((resolve, reject) => {
@@ -70,11 +74,18 @@ export async function loadGameState(slot: 'autosave' | 'manual'): Promise<GameSt
     if (raw === undefined) return null;
     const json = await decompressValue(raw);
     if (!json) throw new Error('Unreadable save format');
-    const game = restoreGameState(JSON.parse(json));
+    const { eventHistory, ...rawState } = JSON.parse(json);
+    const game = restoreGameState(rawState);
     if (game.civs.filter((c) => c.isHuman && c.templateId !== 'barbarians').length !== 1)
       throw new Error('No playable civilization');
-    return game;
+    const history: HistoryEntry[] = Array.isArray(eventHistory) ? eventHistory.filter(entry =>
+      Number.isInteger(entry?.turn) && typeof entry.title === 'string' && typeof entry.body === 'string') : [];
+    return { state: game, history };
   } finally {
     db.close();
   }
+}
+
+export async function loadGameState(slot: 'autosave' | 'manual'): Promise<GameState | null> {
+  return (await loadCampaign(slot))?.state ?? null;
 }

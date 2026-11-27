@@ -61,7 +61,7 @@ export class CodexModal {
       )
         return;
       e.preventDefault();
-      this.open();
+      if (!document.querySelector('#event-notice[open]')) this.open();
     });
   }
 

@@ -34,6 +34,7 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await expect(page.locator('#dip-content')).toContainText('Importing Silk');
   await expect(page.locator('#dip-deals')).toContainText('5 gold paid · 15 turns left');
   await page.getByRole('button', { name: 'Offer alliance' }).click();
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#dip-status')).toHaveText('Allied');
   await page.getByRole('button', { name: 'Declare war', exact: true }).click();
   await expect(page.locator('#dip-war-terms')).toContainText('breaks your alliance');
@@ -41,6 +42,7 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await expect(page.locator('#dip-status')).toHaveText('Allied');
   await page.getByRole('button', { name: 'Declare war', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm war' }).click();
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#dip-agreements')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Propose peace' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign trade', exact: true })).toBeHidden();
@@ -74,6 +76,7 @@ for (const width of [390, 1280]) {
     await roster.getByRole('button', { name: /Mongolia/ }).click();
     await expect(screen.locator('#dip-form')).toBeHidden();
     await screen.getByRole('button', { name: 'Propose peace' }).click();
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
     await expect(screen.locator('#dip-status')).toHaveText('At peace');
     await expect(screen.locator('#dip-form')).toBeVisible();
     expect(await screen.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -139,6 +142,7 @@ test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await start(page, 'orders');
   await page.getByRole('button', { name: /Army ready to merge/ }).click();
   await page.locator('#btn-form-army').click();
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#unit-name')).toContainText('Warrior Army');
   await expect(page.locator('#unit-thumb')).toHaveAttribute('src', '/assets/armies/portraits/warrior.webp');
   await page.locator('#unit-thumb').evaluate(img => img.decode());
@@ -247,6 +251,7 @@ test('newly founded city opens from its map tile', async ({ page }) => {
     if (await page.locator('#btn-found-city').isVisible()) break;
   }
   await page.locator('#btn-found-city').click();
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#turn-decisions')).toContainText('Veii');
   await page.locator('#decision-map').click();
   await page.locator('#app canvas').focus();

@@ -8,6 +8,8 @@ test('incoming declarations interrupt the AI replay before the next turn’s ord
   await page.locator('#start-continue').click();
   await page.locator('#btn-end-turn').click();
   const notice = page.getByRole('alertdialog');
+  await expect(notice.getByRole('heading')).toHaveText('Pottery discovered');
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
   const opponents = [];
   for (let i = 0; i < 2; i++) {
     await expect(notice.getByRole('heading')).toHaveText(/^(Rome|Egypt) declared war on you$/);
@@ -25,6 +27,8 @@ test('incoming declarations interrupt the AI replay before the next turn’s ord
   await page.getByRole('button', {name: 'At war with Rome', exact: true}).click();
   await expect(page.locator('#dip-nation')).toHaveText('Rome');
   await page.locator('#dip-treaty-action').click();
+  await expect(notice.getByRole('heading')).toHaveText('Peace with Rome');
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#dip-status')).toHaveText('At peace');
   await page.locator('#dip-close').click();
   await expect(page.getByRole('button', {name: 'At war with Rome', exact: true})).toHaveCount(0);

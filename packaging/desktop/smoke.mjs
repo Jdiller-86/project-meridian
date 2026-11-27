@@ -88,20 +88,23 @@ try {
   await click('btn-tech');
   await visible('document.querySelector("#tech-modal").open');
   await js('document.querySelector("#tech-modal [data-close]").click()');
+  await click('btn-history');
+  await visible('document.querySelector("#event-history").open && document.querySelector(".chronicle-pages").textContent.includes("Rome founded")');
+  await js('document.querySelector("#event-history button").click()');
   await click('btn-save');
   await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
   await click('btn-end-turn');
   await click('decision-end');
   await until(async () => {
-    await js('document.querySelector("#war-notice[open] button")?.click()');
+    await js('document.querySelector("#event-notice[open] button")?.click()');
     return js('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');
-  }, 'turn two after acknowledging any incoming declarations');
+  }, 'turn two after acknowledging campaign events');
   await click('btn-load');
   await visible('document.querySelector("#hud-toast").textContent === "Loaded manual save" && document.querySelector("#hud-turn").textContent === "1"');
   assert.deepEqual(errors, []);
   await call('Page.navigate', { url: 'about:blank' });
   await until(() => launcher.exitCode === 0, 'launcher to exit after the last tab closed', 20000);
-  console.log('Passed map startup, Codex, tech tree, end turn, save/load, and launcher shutdown.');
+  console.log('Passed map startup, Codex, tech tree, event history, end turn, save/load, and launcher shutdown.');
 } finally {
   ws?.close();
   chrome?.kill();

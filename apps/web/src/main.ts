@@ -22,8 +22,10 @@ import {
   type SimEvent,
 } from '@meridian/sim-core';
 import { IsoMapView } from './renderer/IsoMapView.js';
-import { loadGameState, saveGameState } from './storage/saveStore.js';
-import { showWarNotice } from './ui/warNotice.js';
+import { loadCampaign, saveGameState } from './storage/saveStore.js';
+import { wartimeSummary } from './ui/majorEvents.js';
+import { bindEventHistory, campaignEvents, openingHistory } from './ui/eventHistory.js';
+import { showNotices } from './ui/eventNotice.js';
 import { HudController } from './ui/HudController.js';
 
 async function bootstrap(): Promise<void> {
@@ -61,7 +63,8 @@ async function bootstrap(): Promise<void> {
   const attachMapSettings = bindSettings(sound);
   const setup = new NewGameModal();
   const codex = new CodexModal();
-  let { state, autosaveStatus } = await chooseCampaign(setup, codex);
+  let { state, history, autosaveStatus } = await chooseCampaign(setup, codex);
+  const refreshHistory = bindEventHistory(() => history);
   sound.setEra(state.civs.find(c => c.isHuman)!.era);
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = null;
@@ -71,6 +74,7 @@ async function bootstrap(): Promise<void> {
   let hud: HudController;
 
   const syncAll = (nextState: GameState, events: SimEvent[] = []) => {
+    refreshHistory();
     sound.play(events);
     state = nextState;
     sound.setEra(state.civs.find(c => c.isHuman)!.era);
@@ -103,8 +107,11 @@ async function bootstrap(): Promise<void> {
     if (finished) {
       selectedUnitId = nextReadyUnit(res.nextState, current.id, Object.keys(state.units))?.id ?? null;
     }
+    const { records, notices } = campaignEvents(state, res.nextState, res.events);
+    history.push(...records);
     const previousCities = state.cities;
     syncAll(res.nextState, res.events);
+    void showNotices(notices);
     if (previousCities !== state.cities) {
       const player = state.civs.find(c => c.isHuman)!;
       const needsProduction = Object.values(state.cities).some(city => {
@@ -166,7 +173,9 @@ async function bootstrap(): Promise<void> {
   const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty }) => {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty);
-      await saveGameState('autosave', fresh);
+      const opening = openingHistory(fresh);
+      await saveGameState('autosave', fresh, opening);
+      history = opening;
       selectedUnitId = null;
       autosaveStatus = 'ready';
       syncAll(fresh);
@@ -198,14 +207,20 @@ async function bootstrap(): Promise<void> {
         hudRoot.setAttribute('aria-busy', 'true');
         const human = state.civs.find((c) => c.isHuman)!;
         const end = applyCommand(state, { type: 'END_TURN', civId: human.id });
+        const { records, notices } = campaignEvents(state, end.nextState, end.events);
+        history.push(...records);
         syncAll(end.nextState, end.events);
+        await showNotices(notices);
         while (!state.winner && !state.civs[state.activeCivIndex]!.isHuman) {
           await wait(20);
           const active = state.civs[state.activeCivIndex]!;
           const name = CIVS_BY_ID[active.templateId]?.name ?? 'Barbarians';
           status.textContent = 'AI Turns… ' + name;
-          const steps: CommandResult[] = [];
+          const steps: (CommandResult & ReturnType<typeof campaignEvents>)[] = [];
+          let previous = state;
           const result = runAiTurn(state, (step) => {
+            const { notices, records } = campaignEvents(previous, step.nextState, step.events);
+            previous = step.nextState;
             const observer = step.nextState.civs.find((c) => c.isHuman)!;
             const visible = (p: GridCoord) =>
               getTileVisibility(observer, p.x, p.y, state.map.width) === 'VISIBLE';
@@ -232,7 +247,7 @@ async function bootstrap(): Promise<void> {
                   return false;
               }
             });
-            if (shown.length) steps.push({ nextState: step.nextState, events: shown });
+            if (shown.length || records.length) steps.push({ nextState: step.nextState, events: shown, notices, records });
           });
           for (const step of steps) {
             const movement = step.events.find((e) => e.type === 'UNIT_MOVED');
@@ -240,11 +255,9 @@ async function bootstrap(): Promise<void> {
             if (unit)
               status.textContent =
                 'AI Turns… ' + name + ' · ' + UNITS_BY_ID[unit.typeId]!.name + ' moves';
+            history.push(...step.records);
             syncAll(step.nextState, step.events);
-            for (const event of step.events) {
-              if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'DECLARE_WAR' && event.targetCivId === human.id)
-                await showWarNotice(step.nextState, event.civId);
-            }
+            await showNotices(step.notices);
             await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED') ? 360 : 230);
           }
           syncAll(result.nextState);
@@ -254,7 +267,7 @@ async function bootstrap(): Promise<void> {
           if (next) selectUnit(next.id, next.pos);
         }
         if (autosaveStatus !== 'unreadable')
-          await saveGameState('autosave', state).catch(() =>
+          await saveGameState('autosave', state, history).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
           );
       } finally {
@@ -267,22 +280,23 @@ async function bootstrap(): Promise<void> {
     },
     onSave() {
       return storageAction(async () => {
-        await saveGameState('manual', state);
+        await saveGameState('manual', state, history);
         hud.showToast('Game saved');
       }, 'Save failed. Check browser storage and try again.');
     },
     onLoad() {
       return storageAction(async () => {
-        const loaded = await loadGameState('manual');
+        const loaded = await loadCampaign('manual');
         if (!loaded) {
           hud.showToast('No manual save found');
           return;
         }
         selectedUnitId = null;
-        syncAll(loaded);
+        history = loaded.history;
+        syncAll(loaded.state);
         mapView.centerOnHome();
         hud.showToast('Loaded manual save');
-        await showWarNotice(loaded);
+        await showNotices(wartimeSummary(loaded.state));
         hud.promptDecisions();
       }, 'Could not read the manual save.');
     },
@@ -291,7 +305,7 @@ async function bootstrap(): Promise<void> {
     },
   }, codex);
   document.getElementById('btn-main-menu')!.onclick = () => storageAction(async () => {
-    await saveGameState('autosave', state);
+    await saveGameState('autosave', state, history);
     location.reload();
   }, 'Could not save your campaign. You are still on the map.');
 
@@ -319,7 +333,7 @@ async function bootstrap(): Promise<void> {
   hud.setBusy(false);
   hudRoot.inert = false;
   container.querySelector('canvas')?.focus({ preventScroll: true });
-  await showWarNotice(state);
+  await showNotices(wartimeSummary(state));
   hud.promptDecisions();
   if (autosaveStatus !== 'ready')
     hud.showToast(

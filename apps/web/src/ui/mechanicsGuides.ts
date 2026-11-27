@@ -17,6 +17,7 @@ export const mechanicsGuides: Guide[] = [
     sections: [
       ['At the capital', 'Open your city to see what it is building. Check Research in the header and choose an available technology. Cities contribute production to their own projects and science to the same discovery.'],
       ['In the field', 'Select a unit and use Move to see its reach. When it spends its last move, the next ready unit becomes active. Read the unit card before giving the next order.'],
+      ['Major events', 'Discoveries, declarations of war and other milestones pause play. Select Acknowledge or press Escape to read the next report and return to your orders. Open Event history beside the map to revisit reports by turn.'],
       ['Before you end the turn', 'Choose research for your scholars and production for each idle city. Back to map lets you return to these choices later. End Turn shows any outstanding orders, including units that can still move. You can review them or end the turn anyway.'],
     ],
     related: ['mechanics/movement', 'mechanics/growth', 'mechanics/research', 'mechanics/victory'],

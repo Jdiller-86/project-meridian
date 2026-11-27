@@ -21,6 +21,8 @@ test('identical troops show their civilization and current treaty, including aft
   await page.locator('[data-court="civ_egypt"]').click();
   await page.locator('#dip-war').click();
   await page.locator('#dip-confirm').click();
+  await expect(page.getByRole('alertdialog')).toContainText('You declared war on Egypt');
+  await page.getByRole('button', {name: 'Acknowledge'}).click();
   await page.locator('#dip-close').click();
   await page.mouse.move(848, 450);
   await expect(forces).toHaveText('Egypt · Warrior · At war');

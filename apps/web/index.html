@@ -105,6 +105,7 @@
             <span id="combat-def-str">1.0</span>
           </div>
         </div>
+        <button id="btn-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img src="/assets/events/chronicle.webp" alt="" />Event history</button>
         <nav id="turn-alerts" aria-label="Turn alerts"></nav>
       </aside>
 
@@ -194,7 +195,7 @@
     <dialog id="endgame" class="folio" aria-labelledby="endgame-title">
       <div class="folio-body"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt="" />
         <h2 id="endgame-title">Victory</h2><p id="endgame-summary"></p>
-        <h3>Your empire</h3><div id="empire-stats"></div><button id="new-campaign" class="hud-btn hud-btn-primary">New Campaign</button> <button id="endgame-load" class="hud-btn">Load saved game</button>
+        <h3>Your empire</h3><div id="empire-stats"></div><button id="new-campaign" class="hud-btn hud-btn-primary">New Campaign</button> <button id="endgame-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history">Event history</button> <button id="endgame-load" class="hud-btn">Load saved game</button>
         <p id="endgame-status" role="status"></p>
       </div>
     </dialog>
@@ -236,11 +237,18 @@
         <footer class="council-orders"><button id="advice-order" class="hud-btn hud-btn-gold" hidden></button><button id="advice-action" class="hud-btn"></button><button id="advice-next" class="hud-btn hud-btn-primary">Next speaker</button></footer>
       </div>
     </dialog>
-    <dialog id="war-notice" class="folio" role="alertdialog" aria-labelledby="war-title" aria-describedby="war-terms">
+    <dialog id="event-history" class="folio" aria-labelledby="history-title">
+      <div class="folio-body">
+        <header class="chronicle-header"><img src="/assets/events/chronicle.webp" alt="" /><h2 id="history-title">Event history</h2><button class="hud-btn icon-control" aria-label="Close event history"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
+        <div class="chronicle-pages" tabindex="0" role="region" aria-labelledby="history-title"></div>
+      </div>
+    </dialog>
+    <dialog id="event-notice" class="folio" role="alertdialog" aria-labelledby="event-title" aria-describedby="event-body">
       <form method="dialog" class="folio-body">
-        <h2 id="war-title" tabindex="-1"></h2>
-        <div class="war-courts"></div>
-        <p id="war-terms"></p>
+        <small hidden></small>
+        <h2 id="event-title" tabindex="-1"></h2>
+        <div class="event-art"></div>
+        <p id="event-body"></p>
         <button class="hud-btn hud-btn-primary" type="submit">Acknowledge</button>
       </form>
     </dialog>

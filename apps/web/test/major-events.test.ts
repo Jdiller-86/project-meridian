@@ -1,0 +1,71 @@
+import { expect, it } from 'vitest';
+import { createInitialGameState, pairKey, type SimEvent } from '@meridian/sim-core';
+import { majorEvents } from '../src/ui/majorEvents.js';
+
+import { campaignEvents } from '../src/ui/eventHistory.js';
+
+function campaign() {
+  const before = createInitialGameState(2026, 44, 28, 6, 'rome');
+  const state = structuredClone(before);
+  const human = state.civs.find(civ => civ.isHuman)!;
+  const rival = state.civs.find(civ => civ.templateId === 'egypt')!;
+  const home = Object.values(state.cities).find(city => city.ownerCivId === human.id)!;
+  return { before, state, human, rival, home };
+}
+
+it('pairs an era with its discovery and groups Great People earned together', () => {
+  const { before, state, human } = campaign();
+  const events: SimEvent[] = [
+    { type: 'ERA_ADVANCED', civId: human.id, era: 2 },
+    { type: 'TECH_UNLOCKED', civId: human.id, techId: 'monarchy' },
+    { type: 'GREAT_PERSON', civId: human.id },
+    { type: 'GREAT_PERSON', civId: human.id },
+  ];
+  const reports = majorEvents(before, state, events);
+  expect(reports.map(report => report.title)).toEqual(['The Medieval Era begins', '2 Great People emerge']);
+  expect(reports[0]!.body).toContain('Monarchy');
+  expect(reports[1]!.body).toContain('2 cultural milestones');
+});
+
+it('announces new contact once and keeps private research and everyday production quiet', () => {
+  const { before, state, human, rival, home } = campaign();
+  const pair = pairKey(human.id, rival.id);
+  before.diplomacy[pair] = { met: false, status: 'peace', deals: [], contested: 0 };
+  state.diplomacy[pair] = { ...before.diplomacy[pair], met: true };
+  const events: SimEvent[] = [
+    { type: 'TECH_UNLOCKED', civId: rival.id, techId: 'pottery' },
+    { type: 'GREAT_PERSON', civId: rival.id },
+    { type: 'PRODUCTION_COMPLETED', cityId: home.id, kind: 'unit', id: 'warrior' },
+    { type: 'CITY_GREW', cityId: home.id, population: 2 },
+  ];
+  expect(majorEvents(before, state, events).map(n => n.title)).toEqual(['First contact with Egypt']);
+  expect(majorEvents(state, state, events)).toEqual([]);
+});
+
+it('reports city loss through combat or loyalty, and gives the endgame priority', () => {
+  const { before, state, human, rival, home } = campaign();
+  home.ownerCivId = rival.id;
+  const capture: SimEvent = { type: 'COMBAT_RESOLVED', attackerId: 'invader', defenderId: null, target: home.pos,
+    attackerHpAfter: 10, defenderHpAfter: 0, attackerWon: true, capturedCityId: home.id };
+  const flip: SimEvent = { type: 'CITY_FLIPPED', cityId: home.id, from: human.id, to: rival.id };
+  for (const event of [capture, flip]) {
+    expect(majorEvents(before, state, [event])[0]).toMatchObject({ title: 'Rome lost', urgent: true, body: expect.stringContaining('Egypt') });
+  }
+  state.winner = { civId: rival.id, victoryType: 'domination' };
+  const { notices, records } = campaignEvents(before, state, [capture, { type: 'VICTORY', ...state.winner }]);
+  expect(notices).toEqual([]);
+  expect(records.map(entry => entry.title)).toEqual(['Rome lost', 'Defeat']);
+});
+
+it('announces public wonders without revealing an unmet builder and shows project deadlines', () => {
+  const { before, state, human, rival } = campaign();
+  const city = Object.values(state.cities).find(c => c.ownerCivId === rival.id)!;
+  delete state.diplomacy[pairKey(human.id, rival.id)];
+  const reports = majorEvents(before, state, [
+    { type: 'PRODUCTION_COMPLETED', cityId: city.id, kind: 'wonder', id: 'united_nations' },
+    { type: 'GLOBAL_ALERT', civId: rival.id, project: 'spaceship', turn: 77 },
+  ]);
+  expect(reports[0]!.body).toContain('A distant civilization');
+  expect(reports[0]!.body).not.toContain(city.name);
+  expect(reports[1]).toMatchObject({ body: expect.stringContaining('turn 77'), urgent: true });
+});

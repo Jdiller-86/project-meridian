@@ -1,0 +1,96 @@
+import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import type { GameState, SimEvent } from '@meridian/sim-core';
+import { majorEvents, type EventNotice } from './majorEvents.js';
+
+export interface HistoryEntry {
+  turn: number;
+  title: string;
+  body: string;
+}
+
+export function openingHistory(state: GameState): HistoryEntry[] {
+  const human = state.civs.find(c => c.isHuman)!;
+  const capital = Object.values(state.cities).find(city => city.isCapital && city.ownerCivId === human.id)!;
+  return [{ turn: state.turn, title: capital.name + ' founded', body: capital.name + ' became your capital.' }];
+}
+
+export function campaignEvents(before: GameState, state: GameState, events: SimEvent[]) {
+  const reports: EventNotice[] = majorEvents(before, state, events);
+  const turn = before.turn;
+  const entries = reports.map(({ title, body }) => ({ turn, title, body }));
+  const human = state.civs.find(c => c.isHuman)!;
+  for (const event of events) {
+    if (event.type === 'VICTORY') {
+      const winner = state.civs.find(c => c.id === event.civId)!;
+      const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
+      entries.push({turn, title: winner.isHuman ? 'Victory' : 'Defeat', body: CIVS_BY_ID[winner.templateId]!.name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.'});
+    } else if (event.type === 'CITY_GREW' || event.type === 'PRODUCTION_COMPLETED') {
+      const city = state.cities[event.cityId];
+      if (city?.ownerCivId !== human.id) continue;
+      if (event.type === 'CITY_GREW') {
+        entries.push({turn, title: city.name + ' grew', body: 'Population reached ' + event.population + '.'});
+      } else if (event.kind !== 'wonder') {
+        const unit = event.kind === 'unit';
+        const name = (unit ? UNITS_BY_ID[event.id] : BUILDINGS_BY_ID[event.id])!.name;
+        entries.push({turn, title: name + (unit ? ' trained' : ' completed'), body: (unit ? 'Trained in ' : 'Built in ') + city.name + '.'});
+      }
+    } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'TRADE_DEAL' &&
+        (event.civId === human.id || event.targetCivId === human.id)) {
+      const rival = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;
+      entries.push({turn, title: 'Trade agreement signed', body: 'Your civilization signed a trade agreement with ' + CIVS_BY_ID[rival.templateId]!.name + '.'});
+    } else if (event.type === 'COMBAT_RESOLVED' && !event.capturedCityId) {
+      const attacker = before.units[event.attackerId];
+      const defender = event.defenderId ? before.units[event.defenderId] : undefined;
+      if (attacker?.ownerCivId !== human.id && defender?.ownerCivId !== human.id) continue;
+      const withdrew = event.withdrew;
+      const won = (attacker?.ownerCivId === human.id) === event.attackerWon;
+      entries.push({turn, title: withdrew ? 'Cavalry withdrew' : won ? 'Battle won' : 'Battle lost',
+        body: 'Battle at (' + event.target.x + ', ' + event.target.y + ').'});
+    }
+  }
+  return { notices: state.winner ? [] : reports, records: entries };
+}
+
+export function bindEventHistory(read: () => HistoryEntry[]) {
+  const dialog = document.querySelector<HTMLDialogElement>('#event-history')!;
+  const scroll = dialog.querySelector<HTMLElement>('.chronicle-pages')!;
+  function render() {
+    const entries = read();
+    const fragment = document.createDocumentFragment();
+    let group: HTMLOListElement | undefined;
+    let turn: number | undefined;
+    for (let index = entries.length - 1; index >= 0; index--) {
+      const entry = entries[index]!;
+      if (entry.turn !== turn || !group) {
+        turn = entry.turn;
+        const heading = document.createElement('h3');
+        heading.textContent = 'Turn ' + turn;
+        group = document.createElement('ol');
+        fragment.append(heading, group);
+      }
+      const item = document.createElement('li');
+      const title = document.createElement('strong');
+      title.textContent = entry.title;
+      const body = document.createElement('p');
+      body.textContent = entry.body;
+      item.append(title, body);
+      group.append(item);
+    }
+    if (!entries.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'Future discoveries, battles, and city reports will appear here.';
+      fragment.append(empty);
+    }
+    scroll.replaceChildren(fragment);
+  }
+  function open() {
+    render();
+    dialog.showModal();
+    scroll.scrollTop = 0;
+    dialog.querySelector('button')!.focus();
+  }
+  document.getElementById('btn-history')!.onclick = open;
+  document.getElementById('endgame-history')!.onclick = open;
+  dialog.querySelector('button')!.onclick = () => dialog.close();
+  return () => { if (dialog.open) render(); };
+}
