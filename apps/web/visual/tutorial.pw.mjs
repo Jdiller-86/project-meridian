@@ -30,7 +30,10 @@ test('the field guide teaches a live campaign through its first turn on a phone'
   await page.screenshot({path:info.outputPath('production-advice.png')});
   await page.keyboard.press('Escape');
   await expect(city).toBeVisible();
-  await city.getByRole('button', {name:'Queue Warrior',exact:true}).click();
+  const scout = city.locator('.city-entry').filter({has: page.getByRole('button', {name:'Queue Scout',exact:true})});
+  await expect(scout).toContainText('Moves 3 · +1 sight');
+  await scout.locator('img').first().evaluate(img => img.decode());
+  await scout.getByRole('button', {name:'Queue Scout',exact:true}).click();
   await expect(guide).toContainText('Put your citizens to work');
   await action.click();
   await expect(city.locator('#citizens-page')).toBeVisible();
@@ -41,8 +44,8 @@ test('the field guide teaches a live campaign through its first turn on a phone'
   await action.click();
   await expect(guide).toContainText('Give a field order');
   await action.click();
-  await expect(page.locator('#codex-modal article h3')).toHaveText('Movement and exploration');
-  await action.click();
+  await expect(page.locator('#unit-name')).toHaveText('Warrior');
+  await page.locator('#btn-fortify').click();
   await action.click();
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(guide).toContainText('Read the battlefield');

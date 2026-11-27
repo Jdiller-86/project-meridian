@@ -13,7 +13,7 @@ import {
 describe('@meridian/content datasets', () => {
   it('loads expected counts across all four eras', () => {
     expect(TERRAIN_LIST).toHaveLength(9);
-    expect(UNIT_LIST).toHaveLength(18);
+    expect(UNIT_LIST).toHaveLength(19);
     expect(TECH_LIST).toHaveLength(36);
     expect(BUILDING_LIST).toHaveLength(24);
     expect(RESOURCE_LIST).toHaveLength(16);

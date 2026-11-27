@@ -553,6 +553,10 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       ];
       const completedEv = completeCityProduction(nextState, city, civ);
       if (completedEv) events.push(completedEv);
+      if (activeItem.kind === 'unit') {
+        recomputeVisibility(nextState, civ.id);
+        updateContacts(nextState);
+      }
       if (city.productionQueue[0]?.id === 'world_bank') events.push(startWorldBank(city, state.turn));
       return { nextState, events };
     }

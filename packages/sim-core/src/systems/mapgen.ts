@@ -68,7 +68,7 @@ export function createInitialGameState(
   civCount = width >= 44 ? 6 : 2,
   player = 'rome',
   difficulty: Difficulty = 'Prince',
-  options: CampaignOptions = { worldType: 'Continents', startingForces: 'Settler' },
+  options: CampaignOptions = { worldType: 'Continents', startingForces: 'Escorted' },
 ): GameState {
   if (civCount < 2 || civCount > 6 || !Number.isInteger(civCount))
     throw new Error('Expected 2–6 civilizations');
@@ -290,6 +290,7 @@ export function createInitialGameState(
       spawn('unit_' + def.id + '_settler_1', civ, 'settler', neighbors[1]!);
     } else {
       spawn('unit_' + def.id + '_settler_1', civ, 'settler', pos);
+      if (startingForces === 'Escorted') spawn('unit_' + def.id + '_warrior_1', civ, 'warrior', neighbors[0]!);
     }
     const luxury = RESOURCE_LIST.filter((r) => r.category === 'luxury')[i]!;
     const luxuryTile = ring.find(t => isPassableLand(t.terrain) && luxury.validTerrains.includes(t.terrain)) ?? ring[2]!;

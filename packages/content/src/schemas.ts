@@ -35,6 +35,7 @@ export const UnitDefSchema = z.object({
   attack: z.number().int().min(0),
   defense: z.number().int().min(0),
   move: z.number().int().min(1),
+  sightBonus: z.number().int().positive().optional(),
   cost: z.number().int().min(1),
   requiredResources: z.array(z.string().min(1)),
   domain: z.enum(['land', 'naval', 'air']),

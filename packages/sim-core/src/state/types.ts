@@ -130,7 +130,7 @@ export interface Relation {
 export type { Difficulty } from '@meridian/content';
 export const WORLD_TYPES = ['Continents', 'Pangaea', 'Archipelago', 'Frontier'] as const;
 export type WorldType = typeof WORLD_TYPES[number];
-export const STARTING_FORCES = ['Settler', 'Established'] as const;
+export const STARTING_FORCES = ['Escorted', 'Settler', 'Established'] as const;
 export type StartingForces = typeof STARTING_FORCES[number];
 export interface CampaignOptions {
   worldType: WorldType;

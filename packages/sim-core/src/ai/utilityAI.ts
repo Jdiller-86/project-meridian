@@ -99,6 +99,17 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
   const candidates: { cmd: PlayerCommand; score: number }[] = [];
   for (const unit of builds.units) {
     const settler = unit.canFoundCity;
+    if (unit.sightBonus) {
+      if (civ.era !== 1 || !city.isCapital || threat > 0 || own.some(u => u.typeId === unit.id)) continue;
+      const hasEscort = own.some(u => UNITS_BY_ID[u.typeId]!.attack > 0);
+      const seekingContact = s.civs.some(c => c.id !== civ.id && c.templateId !== 'barbarians' &&
+        !isEliminated(s, c) && !relation(s, civ.id, c.id).met);
+      if (hasEscort && seekingContact) candidates.push({
+        score: 2.5 * personality.expansion,
+        cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: unit.id },
+      });
+      continue;
+    }
     if (settler && !needSettler) continue;
     if (!settler && own.length >= cities.length * 3 + 4 && threat <= garrison) continue;
     const base = settler ? 2.2 : 1 + unit.defense * 0.33 + unit.attack * 0.25;
@@ -269,7 +280,7 @@ export function runAiTurn(
         anchor.isArmy ||
         anchor.transportId ||
         anchor.cargoUnitIds.length ||
-        anchor.typeId === 'settler' ||
+        UNITS_BY_ID[anchor.typeId]!.attack === 0 ||
         reserved.has(anchor.id) ||
         !state.units[anchor.id]
       )
@@ -344,7 +355,7 @@ export function runAiTurn(
         }
       }
       if (attacked || !state.units[u.id]?.movesLeft) continue;
-      const targets = Object.values(state.cities).filter(
+      const targets = UNITS_BY_ID[u.typeId]!.attack === 0 ? [] : Object.values(state.cities).filter(
         (c) =>
           atWar(state, civId, c.ownerCivId) &&
           hasBit(

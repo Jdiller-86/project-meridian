@@ -27,9 +27,9 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'Select Move, then choose a highlighted destination. A unit can step in eight directions, including diagonally.',
     sections: [
       ['Read the route', 'The cost depends on the tile you enter. Forests and hills slow a land unit. Even with a fraction of a move left, it can still step onto one adjacent passable tile. Mountains block land travel.'],
-      ['Scout from a hill', 'A unit normally sees two tiles in each direction. On hills it sees three. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units. Enter ruins to collect gold or research progress.'],
+      ['Scout from a hill', 'Most units see two tiles in each direction, or three from hills. Scouts see three tiles on ordinary ground and four from hills. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units. Enter ruins to collect gold or research progress.'],
     ],
-    related: ['terrain/hills', 'terrain/forest', 'mechanics/roads', 'mechanics/groups'],
+    related: ['units/scout', 'terrain/hills', 'terrain/forest', 'mechanics/roads', 'mechanics/groups'],
   },
   {
     id: 'groups', name: 'Group orders and armies', illustration: ['actions', 'form_army'],
@@ -72,7 +72,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'growth', name: 'Founding and growing cities', illustration: ['actions', 'found_city'],
     introduction: 'Choose a site for its nearby tiles. Citizens work those tiles for food, production and trade as the settlement grows.',
     sections: [
-      ['Found a city', 'Move a settler onto land outside foreign borders, at least three steps from every city, counting diagonals. Choose Found City. The settler becomes the settlement. In a lone-settler start, this first city is your capital. Training a replacement requires a city of at least two people and takes one population when completed.'],
+      ['Found a city', 'Move a settler onto land outside foreign borders, at least three steps from every city, counting diagonals. Choose Found City. The settler becomes the settlement. Your first city is your capital. Training a replacement requires a city of at least two people and takes one population when completed.'],
       ['Feed the population', 'The city center provides yields automatically. Each citizen consumes two food per turn. A surplus fills the growth meter. Set Focus to Food when growth stalls, or Production when a build matters more.'],
       ['Check happiness', 'Pin a plot in the Citizens ledger to reserve a worker there. The governor uses your focus to assign everyone else. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
     ],

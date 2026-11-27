@@ -1,3 +1,4 @@
+import { UNITS_BY_ID } from '@meridian/content';
 import { getTileIndex, wrapX } from '../grid/iso.js';
 import type { CivId, Civilization, GameState } from '../state/types.js';
 
@@ -57,7 +58,7 @@ export function recomputeVisibility(state: GameState, civId: CivId): void {
   for (const unit of Object.values(state.units)) {
     if (unit.transportId || unit.ownerCivId !== civId) continue;
     const tile = tiles[getTileIndex(unit.pos.x, unit.pos.y, width)];
-    const radius = tile?.terrain === 'hills' ? 3 : 2;
+    const radius = (tile?.terrain === 'hills' ? 3 : 2) + (UNITS_BY_ID[unit.typeId]!.sightBonus ?? 0);
     revealRadius(state, civ, unit.pos.x, unit.pos.y, radius);
   }
 

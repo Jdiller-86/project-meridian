@@ -88,7 +88,7 @@ export function productionRecommendations(state: GameState, city: City, builds =
     const ship = units.filter(u => u.domain === 'naval').sort((a, b) => b.move - a.move || a.cost - b.cost)[0];
     if (ship) pick('foreign', ship, 'Explore the coast to reach other civilizations.');
     else if (state.civs.some(c => c.id !== city.ownerCivId && c.templateId !== 'barbarians' && !relation(state, city.ownerCivId, c.id).met)) {
-      const scout = units.filter(u => u.domain === 'land' && u.attack > 0)
+      const scout = units.filter(u => u.domain === 'land' && !u.canFoundCity)
         .sort((a, b) => b.move - a.move || a.cost - b.cost)[0];
       pick('foreign', scout, 'Send a scout beyond the border to make first contact.');
     }

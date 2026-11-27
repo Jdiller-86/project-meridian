@@ -86,12 +86,13 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 - **Combat Resolution:** When attacking a stacked tile, the defender with the highest effective Defense automatically defends first. Attacking displays a live pre-combat preview showing **Attacker Effective Strength**, **Defender Effective Strength**, **Modifiers**, and **Estimated Win %**.
 - **Veterancy & Promotions:** Winning 2 combats promotes a unit to **Veteran** (`+50%` strength). Winning 4 combats promotes to **Elite** (`+75%` strength + 1 special trait such as *March*, *Blitz*, *Infiltration*, or *Guerrilla*).
 
-### Core Unit Roster (v1 Launch)
+### Core Unit Roster
 
 | Unit | Era | Unlock Tech | Atk | Def | Move | Cost | Req. Resource | Role / Special |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Settler** | Ancient | None | 0 | 1 | 2 | 40 | None | Founds a new city (consumes unit; requires Pop >= 2) |
-| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Early explorer & barbarian fighter |
+| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Starting escort and early defender |
+| **Scout** | Ancient | None | 0 | 1 | 3 | 12 | None | Frontier exploration, +1 sight on all terrain |
 | **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Early city garrison (`+50%` city defense) |
 | **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider with mounted withdrawal at 1 HP |
 | **Legion / Swordsman** | Ancient | Iron Working | 3 | 2 | 1 | 30 | Iron | Heavy ancient assault infantry |

@@ -21,6 +21,7 @@ const worlds: Record<WorldType, string> = {
   Frontier: 'Broad stretches of land grow around the starting regions.',
 };
 const openings: Record<StartingForces, string> = {
+  Escorted: 'Choose a capital site with your settler. Your warrior starts beside it, ready to explore or guard the approach.',
   Settler: 'Begin with one settler. Choose where to found your capital.',
   Established: 'Begin with a capital, three warriors, and a settler.',
 };
@@ -46,7 +47,7 @@ export class NewGameModal {
       'World type', Object.keys(worlds).map(name => [name, name]), 'Continents',
     );
     const forces = form.querySelector<CartographyDropdown>('#setup-forces')!.configure(
-      'Starting forces', [['Settler', 'Lone settler'], ['Established', 'Established empire']],
+      'Starting forces', [['Escorted', 'Settler and warrior'], ['Settler', 'Lone settler'], ['Established', 'Established empire']],
     );
     const opponents = form.querySelector<CartographyDropdown>('#setup-opponents')!.configure(
       'AI opponents',

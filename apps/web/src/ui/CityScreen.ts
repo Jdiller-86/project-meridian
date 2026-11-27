@@ -173,7 +173,8 @@ export class CityScreen {
       const kind = 'attack' in def ? 'unit' : def.kind === 'building' ? 'building' : 'wonder';
       if (this.filter.value !== 'all' && this.filter.value !== kind) continue;
       const cost = getProductionItemCost(kind, def.id, civ);
-      const detail = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move : def.description;
+      const detail = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move +
+        (def.sightBonus ? ' · +' + def.sightBonus + ' sight' : '') : def.description;
       const row = entry(def.name, detail, kind === 'unit' ? unitPortrait(def.id) : asset('projects/' + def.id));
       const choice = el('div');
       choice.className = 'city-price';

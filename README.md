@@ -20,7 +20,7 @@ The desktop game opens fullscreen in its own window. The game and soundtrack are
 
 ## Run from source
 
-Run `pnpm dev` and open the local URL. From the title screen, choose **New campaign**, continue your autosave, or open a manual save. The compass in the campaign header saves your progress and returns to the title. A new campaign starts with one settler. Move to a site or choose **Found City** immediately to establish your capital. **Established empire** starts each civilization with a capital, a settler, and three warriors.
+Run `pnpm dev` and open the local URL. From the title screen, choose **New campaign**, continue your autosave, or open a manual save. The compass in the campaign header saves your progress and returns to the title. By default, each civilization starts with a settler and a warrior on neighboring tiles. Choose **Found City** to establish your capital. You can immediately train a **Scout** for 12 production. It has three movement points and sees one tile farther than a warrior. **Lone settler** gives you an unescorted start. **Established empire** starts each civilization with a capital, a settler, and three warriors.
 
 After setup, choose **Play tutorial** for a guided campaign or **Skip tutorial** to play independently. The field guide follows your actual orders and resumes with your saved game. You can collapse it, skip a lesson, end it, or reopen it from in-game Settings.
 

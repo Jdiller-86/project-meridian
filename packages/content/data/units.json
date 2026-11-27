@@ -25,7 +25,22 @@
     "cost": 15,
     "requiredResources": [],
     "domain": "land",
-    "role": "Early explorer and barbarian fighter"
+    "role": "Escorts settlers and defends the early frontier"
+  },
+  {
+    "id": "scout",
+    "name": "Scout",
+    "era": 1,
+    "unlockTech": null,
+    "attack": 0,
+    "defense": 1,
+    "move": 3,
+    "sightBonus": 1,
+    "cost": 12,
+    "requiredResources": [],
+    "domain": "land",
+    "role": "Explores the frontier and makes first contact",
+    "special": "Sees one tile farther, even on hills. Defends when attacked"
   },
   {
     "id": "archer",

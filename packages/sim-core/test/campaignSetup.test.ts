@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CIV_LIST, DIFFICULTIES, type Difficulty } from '@meridian/content';
 import { createInitialGameState, restoreGameState, applyCommand, computeCityYields, computeEffectiveStrength, runAiTurn, isEliminated,
-  victoryProgress, getNeighbors8, getTileIndex, pairKey, relation, type WorldType } from '../src/index.js';
+  victoryProgress, getNeighbors8, getTileIndex, getTileVisibility, recomputeVisibility, pairKey, relation, type WorldType } from '../src/index.js';
 
 describe('campaign settings', () => {
   it.each(CIV_LIST.map((c) => c.id))('starts and restores a playable %s campaign', (player) => {
@@ -11,6 +11,15 @@ describe('campaign settings', () => {
     expect(state.civs).toHaveLength(5);
     expect(state.civs[0]?.gold).toBe(25);
     expect(state.civs[1]?.gold).toBe(75);
+    expect(Object.keys(state.cities)).toHaveLength(0);
+    for (const civ of state.civs.filter(c => c.templateId !== 'barbarians')) {
+      const units = Object.values(state.units).filter(u => u.ownerCivId === civ.id);
+      expect(units.map(u => u.typeId).sort()).toEqual(['settler', 'warrior']);
+      const settler = units.find(u => u.typeId === 'settler')!;
+      const warrior = units.find(u => u.typeId === 'warrior')!;
+      expect(getNeighbors8(settler.pos, state.map.width, state.map.height)).toContainEqual(warrior.pos);
+      expect(['mountain', 'coast', 'ocean']).not.toContain(state.map.tiles[getTileIndex(warrior.pos.x, warrior.pos.y, state.map.width)]!.terrain);
+    }
     const restored = restoreGameState(JSON.parse(JSON.stringify(state)));
     expect(restored).toEqual(createInitialGameState(0, 32, 22, 4, player, 'Emperor'));
     const result = applyCommand(restored, { type: 'END_TURN', civId: state.civs[0]!.id });
@@ -43,6 +52,26 @@ it('begins unclaimed with one settler each, then founds real capitals with their
   for (let i = 0; i < 3; i++) state = runAiTurn(state).nextState;
   expect(Object.values(state.cities).filter(c => c.isCapital)).toHaveLength(4);
   expect(state.winner).toBeNull();
+});
+
+it('trains a Scout in a fresh capital and reveals its extra ring immediately, including on hills', () => {
+  const opening = fresh();
+  const founded = applyCommand(opening, { type: 'FOUND_CITY', settlerId: 'unit_egypt_settler_1' }).nextState;
+  const city = founded.cities.city_egypt_1!;
+  const queued = applyCommand(founded, { type: 'QUEUE_PRODUCTION', cityId: city.id, kind: 'unit', id: 'scout' }).nextState;
+  queued.civs[0]!.gold = 100;
+  const trained = applyCommand(queued, { type: 'RUSH_BUY', cityId: city.id });
+  const scout = Object.values(trained.nextState.units).find(u => u.typeId === 'scout')!;
+  expect(scout).toMatchObject({ pos: city.pos, ownerCivId: city.ownerCivId, movesLeft: 3 });
+  expect(trained.events).toContainEqual(expect.objectContaining({ type: 'PRODUCTION_COMPLETED', spawnedUnitId: scout.id }));
+  const state = trained.nextState, human = state.civs[0]!, width = state.map.width;
+  const east = (n: number) => getTileVisibility(human, (city.pos.x + n) % width, city.pos.y, width);
+  expect(east(3)).toBe('VISIBLE');
+  expect(east(4)).not.toBe('VISIBLE');
+  state.map.tiles[getTileIndex(city.pos.x, city.pos.y, width)]!.terrain = 'hills';
+  recomputeVisibility(state, human.id);
+  expect(east(4)).toBe('VISIBLE');
+  expect(restoreGameState(structuredClone(state)).units[scout.id]).toEqual(scout);
 });
 
 it('generates distinct, repeatable landmasses across world scripts', () => {
