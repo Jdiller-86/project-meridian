@@ -12,14 +12,14 @@ export class CodexModal {
   private readonly tabs = this.dialog.querySelector<HTMLElement>('.codex-tabs')!;
   private readonly list = this.dialog.querySelector<HTMLElement>('.codex-index')!;
   private readonly article = this.dialog.querySelector<HTMLElement>('article')!;
-  private category: Category = 'units';
-  private key = 'units/warrior';
+  private category: Category = 'mechanics';
+  private key = 'mechanics/turns';
 
   constructor() {
     for (const [id, name] of Object.entries(categories)) {
       const button = element('button');
       const icon = element('img');
-      icon.src = art('codex', 'cat_' + id);
+      icon.src = art('codex', id === 'mechanics' ? 'codex_button' : 'cat_' + id);
       icon.alt = '';
       button.append(
         icon,
@@ -43,7 +43,10 @@ export class CodexModal {
       this.refresh();
       this.search.focus();
     };
-    this.search.oninput = () => this.refresh();
+    this.search.oninput = () => {
+      this.key = '';
+      this.refresh();
+    };
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
       this.dialog.close();
     this.dialog.addEventListener('click', (e) => {
@@ -77,13 +80,20 @@ export class CodexModal {
   private refresh(): void {
     document.getElementById('codex-clear')!.hidden = !this.search.value;
     const query = this.search.value.trim().toLowerCase();
-    const items = [...entries.values()]
-      .filter((e) =>
-        query
-          ? (e.name + ' ' + e.kind).toLowerCase().includes(query)
-          : e.category === this.category,
-      )
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const terms = query.split(/\s+/);
+    const items = [...entries.values()].filter((entry) => {
+      if (!query) return entry.category === this.category;
+      const text = [entry.name, entry.kind];
+      if (entry.sections) text.push(entry.description, ...entry.sections.flat());
+      const searchable = text.join(' ').toLowerCase();
+      return terms.every((word) => searchable.includes(word));
+    });
+    if (query || this.category !== 'mechanics')
+      items.sort((a, b) => {
+        const byTitleMatch = Number(b.name.toLowerCase().includes(query))
+          - Number(a.name.toLowerCase().includes(query));
+        return byTitleMatch || a.name.localeCompare(b.name);
+      });
     if (!items.some((e) => e.key === this.key)) this.key = items[0]?.key ?? '';
     this.tabs
       .querySelectorAll('button')
@@ -93,7 +103,7 @@ export class CodexModal {
     this.list.replaceChildren();
     for (const entry of items) {
       const b = element('button', entry.name);
-      b.append(element('small', entry.kind));
+      if (query || entry.category !== 'mechanics') b.append(element('small', entry.kind));
       b.dataset.entry = entry.key;
       b.setAttribute('aria-current', String(entry.key === this.key));
       b.onclick = () => {
@@ -117,6 +127,7 @@ export class CodexModal {
     this.article.scrollTop = 0;
     const entry = entries.get(this.key);
     if (!entry) return;
+    this.article.dataset.category = entry.category;
     const hero = element('header'),
       portrait = element('img'),
       title = element('div');
@@ -126,6 +137,11 @@ export class CodexModal {
     hero.append(portrait, title);
     this.article.append(hero);
     if (entry.description) this.article.append(element('p', entry.description));
+    for (const [heading, body] of entry.sections ?? []) {
+      const section = element('section');
+      section.append(element('h4', heading), element('p', body));
+      this.article.append(section);
+    }
     const dl = element('dl');
     for (const [label, value] of entry.facts) dl.append(element('dt', label), element('dd', value));
     if (dl.childElementCount) this.article.append(dl);

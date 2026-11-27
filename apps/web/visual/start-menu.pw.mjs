@@ -1,6 +1,28 @@
 import { expect, test } from '@playwright/test';
 import { enterCampaign } from './enter-campaign.mjs';
 
+for (const width of [390, 1280]) {
+  test('Codex guides support search and round trips to the catalog at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await page.locator('#start-codex').click();
+    const codex = page.getByRole('dialog', { name: 'Meridian Codex' });
+    const article = codex.locator('article');
+    await expect(article.getByRole('heading', { name: 'Playing a turn' })).toBeVisible();
+    await codex.getByRole('searchbox').fill('happiness cap');
+    await codex.locator('.codex-index').getByRole('button', { name: /Founding and growing cities/ }).click();
+    await expect(article.getByRole('heading', { name: 'Check happiness' })).toBeVisible();
+    await article.getByRole('button', { name: 'Settler', exact: true }).click();
+    await expect(article.getByRole('heading', { name: 'Settler', exact: true })).toBeVisible();
+    await article.getByRole('button', { name: 'Founding and growing cities' }).click();
+    await expect(article.getByRole('heading', { name: 'Found a city' })).toBeVisible();
+    await expect(codex.getByRole('button', { name: 'Game mechanics', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(await article.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(codex).toBeHidden();
+  });
+}
+
 test('Settings sits directly below New campaign and keeps sound and map preferences', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

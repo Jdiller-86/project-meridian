@@ -1,0 +1,136 @@
+import { BUILDINGS_BY_ID, HEALING } from '@meridian/content';
+import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET } from '@meridian/sim-core';
+
+interface Guide {
+  id: string;
+  name: string;
+  illustration: [string, string];
+  introduction: string;
+  sections: [string, string][];
+  related: string[];
+}
+
+export const mechanicsGuides: Guide[] = [
+  {
+    id: 'turns', name: 'Playing a turn', illustration: ['actions', 'end_turn'],
+    introduction: 'Give your cities work, choose a discovery, then decide where your units are needed.',
+    sections: [
+      ['At the capital', 'Open your city to see what it is building. Check Research in the header and choose an available technology. Cities contribute production to their own projects and science to the same discovery.'],
+      ['In the field', 'Select a unit and use Move to see its reach. When it spends its last move, the next ready unit becomes active. Read the unit card before giving the next order.'],
+      ['Before you end the turn', 'Open Advisors for a report from the High Council. When a speaker proposes an order, accepting it carries out that action. End Turn collects income, advances projects and gives the other civilizations their turns.'],
+    ],
+    related: ['mechanics/movement', 'mechanics/growth', 'mechanics/research', 'mechanics/victory'],
+  },
+  {
+    id: 'movement', name: 'Movement and exploration', illustration: ['codex', 'cat_terrain'],
+    introduction: 'Select Move, then choose a highlighted destination. A unit can step in eight directions, including diagonally.',
+    sections: [
+      ['Read the route', 'The cost depends on the tile you enter. Forests and hills slow a land unit. Even with a fraction of a move left, it can still step onto one adjacent passable tile. Mountains block land travel.'],
+      ['Scout from a hill', 'A unit normally sees two tiles in each direction. On hills it sees three. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units. Enter ruins to collect gold or research progress.'],
+    ],
+    related: ['terrain/hills', 'terrain/forest', 'mechanics/roads', 'mechanics/groups'],
+  },
+  {
+    id: 'groups', name: 'Group orders and armies', illustration: ['actions', 'form_army'],
+    introduction: 'Several units can share a tile. You can march them together or combine three matching fighters into a single army.',
+    sections: [
+      ['March together', 'Open the unit count on the selected unit’s card and choose Move units together. The route must be within reach of every member. Only ready units of the same movement domain join. For an attack, select an individual unit.'],
+      ['Form an army', 'Gather three combat units of the same type on one tile and choose Form Army. Wake resting units and unload any cargo first. The three units become one army with triple base strength and the best veteran rank among them.'],
+    ],
+    related: ['mechanics/combat', 'mechanics/healing', 'mechanics/transport'],
+  },
+  {
+    id: 'combat', name: 'Combat and defense', illustration: ['actions', 'attack'],
+    introduction: 'Bring a combat unit with movement remaining next to a hostile target. Check the combat preview for the odds and the bonuses on each side.',
+    sections: [
+      ['Choose your ground', 'The defender benefits from its tile. A warrior defending a forest has better odds than the same warrior on open plains. Fortify adds a defensive bonus, and city walls protect a garrison against most attackers.'],
+      ['Attack a settlement', 'Declare war through Diplomacy before attacking another civilization. Barbarians are already hostile. Defeat the defenders to take a city. If several units defend the tile, you may need several attacks.'],
+    ],
+    related: ['terrain/forest', 'buildings/city_walls', 'mechanics/groups', 'mechanics/healing', 'mechanics/diplomacy'],
+  },
+  {
+    id: 'healing', name: 'Rest, healing and fortification', illustration: ['actions', 'rest'],
+    introduction: 'A wounded unit can hold a defensive position or spend its remaining moves to recover faster.',
+    sections: [
+      ['Rest a wounded unit', `Choose Rest while the unit has movement left. Rest ends fortification and adds ${HEALING.restBonusHp} HP to each turn of healing. The unit leaves the ready-unit rotation until it reaches full health or you choose Wake. Waking it does not refund spent movement.`],
+      ['Hold a position', 'Fortify spends the unit’s remaining movement and strengthens its defense. Fortified units heal each turn. A unit that keeps its full movement allowance also heals.'],
+      ['Pick a recovery site', 'Healing is fastest in one of your cities, followed by your territory, then the field. A badly wounded defender can recover sooner if you rotate it back to the city.'],
+    ],
+    related: ['mechanics/combat', 'mechanics/movement'],
+  },
+  {
+    id: 'transport', name: 'Ships and transport', illustration: ['techs', 'navigation'],
+    introduction: 'Build a ship in a city next to coast. Galleys and caravels can carry land units across water.',
+    sections: [
+      ['Board and sail', 'Select a land unit with movement left on or beside a friendly ship with an empty cargo space. Choose Board, then move the ship. Research Navigation to sail from coastal waters into the open ocean.'],
+      ['Land the passengers', 'Select a passenger and choose Land at the coordinates of an offered shore tile. Each passenger disembarks separately and spends its movement for the turn.'],
+    ],
+    related: ['units/galley', 'units/caravel', 'techs/navigation', 'terrain/coast', 'terrain/ocean'],
+  },
+  {
+    id: 'growth', name: 'Founding and growing cities', illustration: ['actions', 'found_city'],
+    introduction: 'Choose a site for its nearby tiles. Citizens work those tiles for food, production and trade as the settlement grows.',
+    sections: [
+      ['Found a city', 'Move a settler onto land outside foreign borders, at least three steps from every city, counting diagonals. Choose Found City. The settler becomes the settlement. Training a replacement requires a city of at least two people and takes one population when completed.'],
+      ['Feed the population', 'The city center provides yields automatically. Each citizen consumes two food per turn. A surplus fills the growth meter. Set Focus to Food when growth stalls, or Production when a build matters more.'],
+      ['Check happiness', 'Focus chooses which nearby tiles your citizens work. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
+    ],
+    related: ['units/settler', 'buildings/granary', 'mechanics/production', 'mechanics/roads'],
+  },
+  {
+    id: 'production', name: 'Production and rush-buying', illustration: ['actions', 'rush_buy'],
+    introduction: 'Open a city and pick a unit, building or wonder. Production from that city advances the selected project each turn.',
+    sections: [
+      ['Check the requirements', 'Research opens new choices. Some units also require a strategic resource, and ships require a city beside coast. If a required resource is lost during training, production on that unit pauses until supply returns.'],
+      ['Spend gold', 'Rush-Buy finishes an ordinary unit or building immediately. The price follows the production still needed, with an extra charge for starting from zero. Let the city do a turn of work first if the purchase can wait. Wonders must be built over time.'],
+    ],
+    related: ['mechanics/roads', 'mechanics/research', 'buildings/library', 'mechanics/victory'],
+  },
+  {
+    id: 'roads', name: 'Resources, roads and railroads', illustration: ['codex', 'cat_terrain'],
+    introduction: 'A worked resource tile can improve city yields. Strategic resources and luxuries also supply your empire when connected.',
+    sections: [
+      ['Secure a supply', 'Claim the resource inside your borders and discover its reveal technology if required. A route forms automatically from a friendly city when it can reach the resource without crossing foreign territory. Iron can unlock unit production, while a luxury can raise the happiness cap.'],
+      ['Travel the route', 'Entering a road tile costs a land unit half a move. Research Railroads and secure coal to upgrade roads in your territory. Entering a rail tile costs one third of a move.'],
+    ],
+    related: ['resources/iron', 'resources/coal', 'techs/railroads', 'mechanics/borders', 'mechanics/diplomacy'],
+  },
+  {
+    id: 'research', name: 'Research and eras', illustration: ['icons', 'science'],
+    introduction: 'Open the technology tree from the header. Choose a card marked Available to direct your empire’s science toward it.',
+    sections: [
+      ['Plan a discovery', 'Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
+      ['Finish and choose again', 'When the science total reaches the cost, you gain the technology. Surplus science carries forward. Choose another discovery to keep research going. A discovery in a later era advances your civilization to that era.'],
+    ],
+    related: ['buildings/library', 'techs/navigation', 'mechanics/production', 'mechanics/victory'],
+  },
+  {
+    id: 'borders', name: 'Culture, borders and loyalty', illustration: ['icons', 'culture'],
+    introduction: 'Cities accumulate culture. As a city’s influence grows, its borders can reach more land and bring new tiles into use.',
+    sections: [
+      ['Influence a contested tile', 'Nearby cities compete through cultural pressure. Distance weakens a claim. Build a Temple in a border city to increase its culture output and strengthen its claim over time.'],
+      ['Keep a city loyal', 'A non-capital city can lose loyalty when one rival controls at least four neighboring tiles and produces more culture across its empire. Station combat units in the city or build a Courthouse to reduce the loss. At zero loyalty the city and its local garrison change sides.'],
+    ],
+    related: ['buildings/temple', 'buildings/courthouse', 'mechanics/roads', 'mechanics/victory'],
+  },
+  {
+    id: 'diplomacy', name: 'Diplomacy and trade', illustration: ['icons', 'diplomacy'],
+    introduction: 'Discover another civilization’s territory, city or unit to establish contact. Open Diplomacy to see the relationship and available agreements.',
+    sections: [
+      ['Trade a resource', 'At peace, buy or sell access to a connected strategic resource or luxury for a single gold payment. An agreement lasts up to 15 turns. If the seller loses the supply, the agreement can end early.'],
+      ['War, peace and alliances', 'Declaring war ends trade with that rival. Offer peace to stop hostilities. To form an alliance, first establish peace and keep a trade agreement active with that civilization.'],
+    ],
+    related: ['mechanics/roads', 'mechanics/combat', 'mechanics/movement'],
+  },
+  {
+    id: 'victory', name: 'Winning the game', illustration: ['icons', 'victory'],
+    introduction: 'Open Victory during a campaign to compare civilizations and check what your chosen victory still requires.',
+    sections: [
+      ['Domination', 'Control at least three quarters of all cities, or capture and hold the starting capital of every rival civilization.'],
+      ['Spaceflight', `Build the Apollo Program and every spaceship module. With Space Flight researched, choose Launch spaceship in Victory. Your ship wins on arrival ${ARRIVAL_TURNS} turns after launch.`],
+      ['Economic victory', `Save ${ECONOMIC_TARGET.toLocaleString('en-US')} gold, then build the World Bank in your capital. Keep that treasury through its ${BUILDINGS_BY_ID.world_bank!.cost} turns of construction. Spending below the target interrupts the project.`],
+      ['Cultural victory', `Earn ${CULTURAL_TARGET} milestones and hold the United Nations wonder. Completing wonders, earning Great People through culture and gaining cities through loyalty flips all contribute milestones.`],
+    ],
+    related: ['buildings/apollo_program', 'techs/space_flight', 'buildings/world_bank', 'buildings/united_nations'],
+  },
+];

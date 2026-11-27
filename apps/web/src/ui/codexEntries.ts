@@ -1,4 +1,5 @@
 import { unitPortrait } from './unitArt.js';
+import { mechanicsGuides } from './mechanicsGuides.js';
 import {
   BUILDING_LIST,
   CIV_LIST,
@@ -10,6 +11,7 @@ import {
 
 export const eras = ['Ancient', 'Medieval', 'Industrial', 'Modern'] as const;
 export const categories = {
+  mechanics: 'Game mechanics',
   units: 'Units',
   buildings: 'Buildings',
   techs: 'Technologies',
@@ -38,6 +40,7 @@ export interface CodexEntry {
   kind: string;
   image: string;
   description: string;
+  sections?: [string, string][];
   facts: [string, string][];
   links: LinkGroup[];
 }
@@ -50,6 +53,20 @@ const facts = (values: Record<string, string | number | undefined>): [string, st
     .map(([k, v]) => [k, String(v)]);
 function add(entry: CodexEntry) {
   entries.set(entry.key, entry);
+}
+
+for (const guide of mechanicsGuides) {
+  add({
+    key: 'mechanics/' + guide.id,
+    category: 'mechanics',
+    name: guide.name,
+    kind: categories.mechanics,
+    image: art(...guide.illustration),
+    description: guide.introduction,
+    sections: guide.sections,
+    facts: [],
+    links: [group('Related reading', guide.related)],
+  });
 }
 
 for (const u of UNIT_LIST)
@@ -266,4 +283,17 @@ for (const r of RESOURCE_LIST) {
       ),
     ],
   });
+}
+
+for (const guide of mechanicsGuides) {
+  for (const key of guide.related) {
+    const entry = entries.get(key)!;
+    if (entry.category === 'mechanics') continue;
+    let guides = entry.links.find((g) => g.label === categories.mechanics);
+    if (!guides) {
+      guides = group(categories.mechanics, []);
+      entry.links.push(guides);
+    }
+    guides.keys.push('mechanics/' + guide.id);
+  }
 }

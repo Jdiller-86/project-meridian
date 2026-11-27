@@ -810,6 +810,17 @@ body,
   width: 31px;
   height: 31px;
 }
+.codex-tabs [data-category='mechanics'] {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-inline: 8px;
+}
+.codex-tabs [data-category='mechanics'] span {
+  font-size: 0.93rem;
+}
 .codex-tabs span {
   font: 600 10px var(--font-body);
   color: #4c3822;
@@ -854,6 +865,9 @@ body,
   padding-bottom: 8px;
   border-bottom: 1px solid #ad905b;
   margin-bottom: 12px;
+}
+.codex-layout article section p {
+  line-height: 1.45;
 }
 .codex-layout article header img {
   width: clamp(64px, 9vw, 112px);
@@ -988,6 +1002,9 @@ body,
   }
   .codex-layout article header {
     display: block;
+  }
+  .codex-layout article[data-category='mechanics'] header {
+    display: flex;
   }
   .codex-layout article header img {
     height: 62px;
