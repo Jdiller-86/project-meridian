@@ -45,7 +45,11 @@
 #city-queue { padding: 0; margin: 12px 0; list-style: none; }
 #city-queue li { display: grid; grid-template-columns: auto minmax(0,1fr) repeat(3,auto); align-items: center; gap: 3px; padding: 5px 0; border-top: 1px solid #bba582; }
 #city-queue li > span { font: 600 .78rem var(--font-display); color: #786346; margin-right: 4px; }
-#city-modal #city-queue button { min-width: 32px; min-height: 32px; padding-inline: 3px; font-size: 1rem; }
+#city-modal #city-queue button {
+  display: grid; place-items: center; box-sizing: border-box;
+  width: var(--queue-button-size, 36px); height: var(--queue-button-size, 36px);
+  padding: 0; font-size: 1rem; line-height: 1;
+}
 .city-entry { display: flex; align-items: center; gap: 10px; padding-block: 8px; border-bottom: 1px solid #c7b797; }
 .city-entry > img { flex: none; width: 42px; height: 42px; object-fit: contain; }
 .city-entry > div:first-of-type { flex: 1; min-width: 0; }
@@ -72,8 +76,9 @@
   .city-spread { display: block; }
   .city-column + .city-column { border-inline-start: 0; border-top: 1px solid #bca782; }
 }
-@media (pointer: coarse) {
-  #city-modal #city-queue button, #city-modal .city-entry button { min-height: 44px; min-width: 38px; }
+@media (any-pointer: coarse) {
+  #city-queue { --queue-button-size: 44px; }
+  #city-modal .city-entry button { min-height: 44px; min-width: 38px; }
 }
 
 

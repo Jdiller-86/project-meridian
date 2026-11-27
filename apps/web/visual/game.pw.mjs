@@ -123,6 +123,17 @@ for (const width of [390, 1280]) {
     await city.getByRole('button', { name: 'Queue Temple', exact: true }).click();
     const queue = city.locator('#city-queue li');
     await expect(queue).toHaveCount(3);
+    for (const button of await queue.getByRole('button').all()) {
+      const { width, height, offset } = await button.evaluate(el => {
+        const frame = el.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const symbol = range.getBoundingClientRect();
+        return { width: frame.width, height: frame.height, offset: symbol.left + symbol.width / 2 - (frame.left + frame.width / 2) };
+      });
+      expect(width).toBe(height);
+      expect(Math.abs(offset)).toBeLessThan(1);
+    }
     await city.getByRole('button', { name: 'Move Temple earlier' }).click();
     await expect(queue.nth(1)).toContainText('Temple');
     await queue.last().getByRole('button', { name: 'Remove Warrior' }).click();
