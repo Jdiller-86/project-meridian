@@ -191,6 +191,46 @@
         "x": 0.5,
         "y": 0.5
       }
+    },
+    "range-move.png": {
+      "frame": {
+        "x": 4,
+        "y": 260,
+        "w": 248,
+        "h": 248
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 248,
+        "h": 248
+      },
+      "sourceSize": {
+        "w": 248,
+        "h": 248
+      }
+    },
+    "range-attack.png": {
+      "frame": {
+        "x": 260,
+        "y": 260,
+        "w": 248,
+        "h": 248
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 248,
+        "h": 248
+      },
+      "sourceSize": {
+        "w": 248,
+        "h": 248
+      }
     }
   },
   "meta": {
@@ -200,7 +240,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 512,
-      "h": 256
+      "h": 512
     },
     "scale": "1"
   }

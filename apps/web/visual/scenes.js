@@ -361,3 +361,66 @@ export async function prepareScene(scene) {
   }
   return boundary;
 }
+
+// Exercise the production range overlay on both sides of the map seam.
+export async function movementWashScene() {
+  const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const { gridToIso } = await import('@meridian/sim-core');
+  const state = createInitialGameState(2026, 28, 28, 2, 'rome', 'Prince', {worldType:'Frontier', startingForces:'Established'});
+  const player = state.civs.find(c => c.isHuman);
+  const rival = state.civs.find(c => !c.isHuman && c.templateId !== 'barbarians');
+  const soldier = Object.values(state.units).find(u => u.ownerCivId === player.id && u.typeId === 'warrior');
+  const enemy = Object.values(state.units).find(u => u.ownerCivId === rival.id && u.typeId === 'warrior');
+  const {width, tiles} = state.map;
+  const y = 14;
+  soldier.pos = {x:0, y};
+  enemy.pos = {x:1, y};
+  soldier.movesLeft = 1;
+  state.units = {[soldier.id]:soldier, [enemy.id]:enemy};
+  state.cities = {};
+  state.diplomacy[pairKey(player.id,rival.id)] = {met:true, status:'war', deals:[], contested:0};
+  player.visibleBitset.fill(-1);
+  player.exploredBitset.fill(-1);
+  for (let dy=-3; dy<=3; dy++) for (let dx=-3; dx<=3; dx++) {
+    const tile = tiles[getTileIndex(dx, y+dy, width)];
+    Object.assign(tile, {terrain:'grassland', ownerCivId:null, resource:null, improvement:undefined,
+      hasRoad:dy === -1, roadLinks:undefined, hasRuins:false, hasBarbarianCamp:false});
+  }
+  tiles[getTileIndex(0,y-1,width)].terrain='forest';
+  tiles[getTileIndex(-1,y+1,width)].resource='wheat';
+  tiles[getTileIndex(1,y+1,width)].terrain='ocean';
+  const host=document.getElementById('app');
+  document.getElementById('start-menu').hidden=true;
+  const view=await IsoMapView.create(host,state);
+  view.app.ticker.stop();
+  view.setEffects(false);
+  const zoom=1.65;
+  view.camera.zoom=view.camera.targetZoom=zoom;
+  const {sx,sy}=gridToIso(0,y);
+  view.world.position.set(view.app.screen.width/2-sx*zoom,view.app.screen.height/2-(sy+32)*zoom);
+  view.world.scale.set(zoom);
+  function draw() {
+    view.renderVisibleWindow(true);
+    view.app.render();
+    const stamps={};
+    for (const marks of view.groundMarks.values()) for (const {action,data} of marks.context.instructions) {
+      if (action !== 'texture') continue;
+      const name = ['move','attack'].find(kind=>view.tactical.textures['range-'+kind+'.png']===data.image);
+      if (name) stamps[data.transform.tx+','+data.transform.ty]=name;
+    }
+    return stamps;
+  }
+  view.setSelectedUnit(soldier.id);
+  const shown=draw();
+  const coord=(x,dy)=>{const p=gridToIso(x,y+dy); return p.sx+','+p.sy;};
+  const fog=getTileIndex(1,y,width);
+  player.visibleBitset[fog>>>5] &= ~(1<<(fog&31));
+  const hidden=draw();
+  view.setSelectedUnit(null);
+  const cleared=draw();
+  setBit(player.visibleBitset,fog);
+  view.setSelectedUnit(soldier.id);
+  draw();
+  return {move:shown[coord(-1,0)], attack:shown[coord(1,0)], water:!!shown[coord(1,1)],
+    hidden:!!hidden[coord(1,0)], cleared:Object.keys(cleared).length};
+}

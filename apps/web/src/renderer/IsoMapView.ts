@@ -1589,15 +1589,13 @@ export class IsoMapView {
         }
 
         if (marks && reach && (!reach.isAttackTarget || vis === 'VISIBLE')) {
-          const color = reach.isAttackTarget ? 0xa02d24 : 0x346e76;
-          marks
-            .moveTo(sx, sy)
-            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
-            .lineTo(sx, sy + TILE_H)
-            .lineTo(sx - TILE_W / 2, sy + TILE_H / 2)
-            .closePath()
-            .fill({ color, alpha: 0.22 })
-            .stroke({ color, width: 2, alpha: 0.85 });
+          const attack = reach.isAttackTarget;
+          const wash = this.tactical.textures[attack ? 'range-attack.png' : 'range-move.png']!;
+          // The two columns of this transform are the tile's SE and SW edges.
+          marks.setTransform(TILE_W / 2, TILE_H / 2, -TILE_W / 2, TILE_H / 2, sx, sy)
+            .setFillStyle({alpha: .72})
+            .texture(wash, attack ? 0xefaf96 : 0x80b8b9, 0, 0, 1, 1)
+            .resetTransform();
         }
 
         sites.forEach((name, index) => {
