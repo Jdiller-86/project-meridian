@@ -116,6 +116,7 @@
   },
   {
     "id": "code_of_laws",
+    "kind": "civic",
     "name": "Code of Laws",
     "era": 1,
     "cost": 65,
@@ -147,6 +148,7 @@
   },
   {
     "id": "monarchy",
+    "kind": "civic",
     "name": "Monarchy",
     "era": 2,
     "cost": 120,
@@ -162,6 +164,7 @@
   },
   {
     "id": "feudalism",
+    "kind": "civic",
     "name": "Feudalism",
     "era": 2,
     "cost": 135,
@@ -316,6 +319,7 @@
   },
   {
     "id": "democracy",
+    "kind": "civic",
     "name": "Democracy",
     "era": 3,
     "cost": 410,

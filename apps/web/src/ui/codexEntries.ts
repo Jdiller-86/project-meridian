@@ -231,7 +231,7 @@ for (const t of TECH_LIST) {
     key: techKey(t.id),
     category: 'techs',
     name: t.name,
-    kind: eras[t.era - 1] + ' technology',
+    kind: eras[t.era - 1] + ' ' + t.kind,
     image: art('techs', t.id),
     description: '',
     facts: facts({ 'Science cost': t.cost }),

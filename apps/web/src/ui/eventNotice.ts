@@ -22,7 +22,23 @@ export function showNotices(notices: EventNotice[]): Promise<void> {
     const notice = items[index]!;
     heading.textContent = notice.title;
     dialog.toggleAttribute('data-urgent', Boolean(notice.urgent));
-    dialog.querySelector('p')!.textContent = notice.body;
+    const kind = dialog.querySelector<HTMLElement>('#event-kind')!;
+    kind.textContent = notice.reveal ?? '';
+    kind.hidden = !notice.reveal;
+    dialog.toggleAttribute('data-reveal', Boolean(notice.reveal));
+    const body = dialog.querySelector('#event-body')!;
+    body.textContent = notice.body;
+    const rewards = dialog.querySelector<HTMLElement>('#event-rewards')!;
+    rewards.hidden = !notice.rewards?.items.length;
+    rewards.querySelector('strong')!.textContent = notice.rewards?.label ?? '';
+    rewards.querySelector('ul')!.replaceChildren(...(notice.rewards?.items ?? []).map(item => {
+      const entry = document.createElement('li');
+      const image = document.createElement('img');
+      image.alt = '';
+      image.src = item.image;
+      entry.append(image, item.name);
+      return entry;
+    }));
     showPosition();
     dialog.querySelector('.event-art')!.replaceChildren(...notice.pictures.map(picture => {
       const figure = document.createElement('figure');
@@ -37,7 +53,8 @@ export function showNotices(notices: EventNotice[]): Promise<void> {
       }
       return figure;
     }));
-    heading.focus();
+    dialog.querySelector('.folio-body')!.scrollTop = 0;
+    heading.focus({ preventScroll: true });
   }
   const done = new Promise<void>(resolve => {
     function acknowledge(event: Event) {

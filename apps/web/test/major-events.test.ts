@@ -22,9 +22,19 @@ it('pairs an era with its discovery and groups Great People earned together', ()
     { type: 'GREAT_PERSON', civId: human.id },
   ];
   const reports = majorEvents(before, state, events);
-  expect(reports.map(report => report.title)).toEqual(['The Medieval Era begins', '2 Great People emerge']);
-  expect(reports[0]!.body).toContain('Monarchy');
+  expect(reports.map(report => report.title)).toEqual(['Monarchy established', '2 Great People emerge']);
+  expect(reports[0]).toMatchObject({ reveal: 'Civic completed', body: expect.stringContaining('Rome enters the Medieval Era'),
+    rewards: { label: 'Leads to', items: expect.arrayContaining([expect.objectContaining({ name: 'Feudalism' })]) } });
+  expect(reports[0]!.body).toContain('Legions');
   expect(reports[1]!.body).toContain('2 cultural milestones');
+});
+
+it('illustrates a building even when it has the same name as the completed technology', () => {
+  const { before, state, human } = campaign();
+  const { notices, records } = campaignEvents(before, state, [{ type: 'TECH_UNLOCKED', civId: human.id, techId: 'university' }]);
+  expect(notices[0]).toMatchObject({ reveal: 'Technology completed', rewards: { label: 'Unlocks',
+    items: expect.arrayContaining([{ name: 'University', image: '/assets/city-ledger/projects/university.webp' }]) } });
+  expect(records[0]!.body).toContain('University');
 });
 
 it('announces new contact once and keeps private research and everyday production quiet', () => {

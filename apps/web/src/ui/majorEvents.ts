@@ -8,6 +8,8 @@ export interface EventNotice {
   body: string;
   pictures: Illustration[];
   urgent?: boolean;
+  reveal?: 'Technology completed' | 'Civic completed' | 'Civilization discovered';
+  rewards?: { label: 'Unlocks' | 'Leads to'; items: { name: string; image: string }[] };
 }
 
 const list = new Intl.ListFormat('en');
@@ -38,7 +40,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
   for (const civ of rivals) {
     if (!relation(before, player, civ.id).met && relation(state, player, civ.id).met) {
       const rival = nation(state, civ.id);
-      notices.push({ title: 'First contact with ' + rival.name, body: rival.leader + ' can now be reached through Diplomacy.', pictures: [portrait(rival)] });
+      notices.push({ reveal: 'Civilization discovered', title: 'First contact with ' + rival.name, body: rival.leader + ' can now be reached through Diplomacy.', pictures: [portrait(rival)] });
     }
   }
   const advance = events.find(e => e.type === 'ERA_ADVANCED' && e.civId === player);
@@ -55,11 +57,23 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       case 'TECH_UNLOCKED': {
         if (event.civId !== player) break;
         const tech = TECHS_BY_ID[event.techId]!;
-        const names = (unlocks.get(tech.id) ?? []).map(key => entries.get(key)!.name).filter(name => name !== tech.name);
-        const era = advance?.type === 'ERA_ADVANCED' && tech.era === advance.era ? eras[advance.era - 1] : undefined;
-        const detail = names.length ? list.format(names) + (names.length === 1 ? ' is now available.' : ' are now available.') : 'Your scholars have completed their research.';
-        report(era ? 'The ' + era + ' Era begins' : tech.name + ' discovered', (era ? 'You discovered ' + tech.name + '. ' : '') + detail,
-          era ? art('eras', 'era_' + era.toLowerCase()) : art('techs', tech.id));
+        const unlocked = (unlocks.get(tech.id) ?? []).filter(key => key !== 'unlocks/' + tech.id);
+        const leadsTo = Object.values(TECHS_BY_ID).filter(next => next.prerequisites.includes(tech.id));
+        const keys = unlocked.length ? unlocked : leadsTo.map(next => 'techs/' + next.id);
+        const era = eras[tech.era - 1]!;
+        const civ = nation(state, player);
+        const entersEra = advance?.type === 'ERA_ADVANCED' && tech.era === advance.era;
+        notices.push({
+          reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
+          title: tech.name + (tech.kind === 'civic' ? ' established' : ' discovered'),
+          body: entersEra ? civ.name + ' enters the ' + era + ' Era. ' +
+            civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : '',
+          pictures: [{ src: art('techs', tech.id) }],
+          rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
+            const { name, image } = entries.get(key)!;
+            return { name, image };
+          }) },
+        });
         break;
       }
       case 'GREAT_PERSON':

@@ -17,7 +17,12 @@ export function openingHistory(state: GameState): HistoryEntry[] {
 export function campaignEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const reports: EventNotice[] = majorEvents(before, state, events);
   const turn = before.turn;
-  const entries = reports.map(({ title, body }) => ({ turn, title, body }));
+  const entries = reports.map(({ title, body, rewards }) => {
+    const summary = rewards?.items.length
+      ? rewards.label + ' ' + new Intl.ListFormat('en').format(rewards.items.map(item => item.name)) + '.'
+      : '';
+    return { turn, title, body: [body, summary].filter(Boolean).join(' ') };
+  });
   const human = state.civs.find(c => c.isHuman)!;
   for (const event of events) {
     if (event.type === 'VICTORY') {

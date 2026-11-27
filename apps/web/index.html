@@ -241,12 +241,14 @@
         <div class="chronicle-pages" tabindex="0" role="region" aria-labelledby="history-title"></div>
       </div>
     </dialog>
-    <dialog id="event-notice" class="folio" role="alertdialog" aria-labelledby="event-title" aria-describedby="event-body">
+    <dialog id="event-notice" class="folio" role="alertdialog" aria-labelledby="event-kind event-title" aria-describedby="event-body event-rewards">
       <form method="dialog" class="folio-body">
         <small hidden></small>
+        <span id="event-kind" hidden></span>
         <h2 id="event-title" tabindex="-1"></h2>
         <div class="event-art"></div>
         <p id="event-body"></p>
+        <div id="event-rewards" hidden><strong></strong><ul></ul></div>
         <button class="hud-btn hud-btn-primary" type="submit">Acknowledge</button>
       </form>
     </dialog>

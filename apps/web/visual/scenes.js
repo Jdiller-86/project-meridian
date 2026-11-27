@@ -150,6 +150,10 @@ export async function prepareScene(scene) {
       };
     }
   }
+  if (scene === 'civic-discovery') {
+    human.activeTechId = 'monarchy';
+    human.techProgress = 119;
+  }
   if (scene === 'discovery') {
     human.greatPersonCulture = 240;
     human.techProgress = 24;

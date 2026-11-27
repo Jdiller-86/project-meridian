@@ -53,6 +53,7 @@ export type UnitDef = z.infer<typeof UnitDefSchema>;
 
 export const ResearchOfficeSchema = z.enum(['military', 'trade', 'foreign', 'attitude']);
 export const TechDefSchema = z.object({
+  kind: z.enum(['technology', 'civic']).default('technology'),
   id: z.string().min(1),
   name: z.string().min(1),
   era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),

@@ -45,7 +45,9 @@ test('completed research and the last build prompt again on return from AI turns
   await page.locator('#decision-end').click();
   const report = page.getByRole('alertdialog');
   await expect(report.getByRole('heading')).toHaveText('Pottery discovered');
-  await expect(report).toContainText('Granary');
+  await expect(report).toContainText('Technology completed');
+  await expect(report.getByRole('listitem')).toHaveText('Granary');
+  await report.getByRole('listitem').locator('img').evaluate(img => img.decode());
   await expect(report).toContainText('1 of 2');
   await page.keyboard.press('F1');
   await expect(page.locator('#codex-modal')).toBeHidden();
@@ -61,4 +63,23 @@ test('completed research and the last build prompt again on return from AI turns
   await expect(orders).toContainText('Choose production');
   await orders.getByRole('button', {name: /Choose research/}).click();
   await expect(page.locator('[data-tech="pottery"]')).toHaveClass(/researched/);
+});
+
+test('a civic completion names the new government and its era bonus before research orders', async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('civic-discovery'));
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-end-turn').click();
+  await page.locator('#decision-end').click();
+  const report = page.getByRole('alertdialog');
+  await expect(report).toHaveAccessibleName('Civic completed Monarchy established');
+  await expect(report).toContainText('Rome enters the Medieval Era');
+  await expect(report).toContainText('Legions');
+  await expect(report.getByRole('list')).toContainText('Feudalism');
+  await expect(report.getByRole('heading')).toBeFocused();
+  await expect(page.locator('#turn-decisions')).toBeHidden();
+  await report.getByRole('button', {name: 'Acknowledge'}).click();
+  await expect(page.locator('#turn-decisions')).toContainText('Choose research');
 });
