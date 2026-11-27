@@ -216,10 +216,15 @@ test('a unit on the opposite side of the seam can be selected and ordered onto t
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('seam-orders'));
   await page.reload();
   await enterCampaign(page);
+  const canvas = page.locator('#app canvas');
+  await page.mouse.move(656, 482);
+  await expect(canvas).toHaveCSS('cursor', /chart-pointer.*2 2, grab/);
   await page.mouse.move(656, 418);
   await expect(page.locator('#hud-coord')).toHaveText('(43, 14)');
+  await expect(canvas).toHaveCSS('cursor', /chart-select.*2 2, pointer/);
   await page.mouse.click(656, 418);
   await expect(page.locator('#unit-name')).toHaveText('Warrior');
+  await expect(canvas).toHaveCSS('cursor', /chart-select.*2 2, pointer/);
   await page.mouse.click(656, 482);
   await page.locator('#btn-save').click();
   await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();

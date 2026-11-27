@@ -794,7 +794,7 @@ export class IsoMapView {
         this.camera.stop();
       }
       this.isDragging = pointers.size > 0;
-      if (!this.isDragging) canvas.style.cursor = 'var(--cursor-map)';
+      if (!this.isDragging) this.clearHover();
     };
     canvas.addEventListener('pointerleave', () => {
       this.hoverPoint = undefined;
@@ -858,9 +858,13 @@ export class IsoMapView {
     canvas.addEventListener('pointerup', (e) => {
       const p = localPoint(e);
       const overMap = document.elementFromPoint(e.clientX, e.clientY) === canvas;
+      // Re-evaluate the pointer even when the release stays on the same tile.
+      this.hoverKey = '';
       if (previewPointer === e.pointerId) {
         endPreview();
         if (overMap && e.button === 2) this.handleMoveOrAttackAt(p.x, p.y);
+        if (overMap) this.updateHover(p.x, p.y);
+        else this.clearHover();
         return;
       }
       if (!pointers.delete(e.pointerId)) return;
@@ -916,7 +920,8 @@ export class IsoMapView {
       pointers.clear();
       tapStart = null;
       this.isDragging = false;
-      canvas.style.cursor = 'var(--cursor-map)';
+      this.hoverPoint = undefined;
+      this.clearHover();
     });
     window.addEventListener('keydown', (e) => {
       if (

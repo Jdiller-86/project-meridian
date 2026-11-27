@@ -13,7 +13,7 @@
 #campaign-guide header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #guide-count { color: #466052; font-size: .83rem; }
 #guide-hide { font: 700 1.15rem var(--font-body); color: #3d4f3f; min-width: 32px; min-height: 30px;
-  border: 0; background: transparent; cursor: pointer; }
+  border: 0; background: transparent; cursor: var(--cursor-action); }
 #campaign-guide h3 { margin: 0; color: #283e35; font: 650 1.11rem/1.2 var(--font-display); }
 #campaign-guide p { margin: 3px 0 7px; }
 #guide-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }

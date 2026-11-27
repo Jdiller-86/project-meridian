@@ -20,20 +20,20 @@
 
 @media (any-pointer: fine) and (forced-colors: none) {
   :root {
-    --quill: url('/assets/ui/cursors/quill.png');
-    --quill-ready: url('/assets/ui/cursors/quill-ready.png');
-    --cursor-action: var(--quill-ready) 1 30, pointer;
-    --cursor-map: var(--quill) 1 30, grab;
-    cursor: var(--quill) 1 30, auto;
+    --pointer-image: url('/assets/ui/cursors/chart-pointer.png');
+    --select-image: url('/assets/ui/cursors/chart-select.png');
+    --cursor-action: var(--select-image) 2 2, pointer;
+    --cursor-map: var(--pointer-image) 2 2, grab;
+    cursor: var(--pointer-image) 2 2, auto;
   }
-  @supports (cursor: image-set(url('') 1x) 1 30, auto) {
+  @supports (cursor: image-set(url('') 1x) 2 2, auto) {
     :root {
-      --quill: image-set(url('/assets/ui/cursors/quill.png') 1x, url('/assets/ui/cursors/quill@2x.png') 2x);
-      --quill-ready: image-set(url('/assets/ui/cursors/quill-ready.png') 1x, url('/assets/ui/cursors/quill-ready@2x.png') 2x);
+      --pointer-image: image-set(url('/assets/ui/cursors/chart-pointer.png') 1x, url('/assets/ui/cursors/chart-pointer@2x.png') 2x);
+      --select-image: image-set(url('/assets/ui/cursors/chart-select.png') 1x, url('/assets/ui/cursors/chart-select@2x.png') 2x);
     }
   }
   :where(button:enabled, a[href], summary, input[type=checkbox]) { cursor: var(--cursor-action); }
-  :where(input[type=text], input[type=search], input[type=number], textarea) { cursor: text; }
+  :where(input:not([type]), input[type=text], input[type=search], input[type=number], textarea) { cursor: text; }
 }
 
 * {
@@ -657,7 +657,7 @@ body,
 }
 .research-seals {
   position: absolute; top: 1px; right: 4px; display: flex; align-items: center;
-  min-height: 30px; border: 0; padding: 1px 2px; background: transparent; cursor: pointer;
+  min-height: 30px; border: 0; padding: 1px 2px; background: transparent; cursor: var(--cursor-action);
 }
 .research-seals img {
   width: 25px; height: 25px; border-radius: 50%; border: 1px solid #92754b;
@@ -679,7 +679,7 @@ body,
 #decision-list button {
   display: grid; grid-template-columns: 38px 1fr; gap: 0 10px; align-items: center;
   padding: 9px 7px; text-align: left; color: #392b1c; background: transparent;
-  border: 0; border-top: 1px solid #bba784; cursor: pointer;
+  border: 0; border-top: 1px solid #bba784; cursor: var(--cursor-action);
 }
 #decision-list button:hover, #decision-list button:focus-visible { background: #efe0bb; }
 #decision-list img { grid-row: span 2; width: 36px; height: 36px; object-fit: contain; }
