@@ -55,6 +55,29 @@ function setUnitFrame(sprite: Sprite, texture: Texture, height: number) {
   sprite.scale.set(height / texture.orig.height);
 }
 
+class UnitFooting extends Container {
+  private readonly contact = this.addChild(new Graphics().ellipse(0, 0, 16, 7)
+    .fill({ color: 0x14100c, alpha: 0.34 }));
+  private readonly ink: Sprite;
+  private readonly wash: Sprite;
+
+  constructor(tactical: Spritesheet) {
+    super();
+    this.ink = this.addChild(new Sprite(tactical.textures['unit_ring_ink.png']));
+    this.wash = this.addChild(new Sprite(tactical.textures['unit_ring_wash.png']));
+    for (const layer of [this.ink, this.wash]) {
+      layer.anchor.set(0.5);
+      layer.setSize(46, 22);
+    }
+  }
+
+  setAppearance(active: boolean, color: string) {
+    this.contact.visible = active;
+    this.ink.visible = this.wash.visible = !active;
+    this.wash.tint = color;
+  }
+}
+
 const tileEdges = [
   [0, -1, 'ne', 0, 0, TILE_W / 2, TILE_H / 2],
   [1, 0, 'se', TILE_W / 2, TILE_H / 2, 0, TILE_H],
@@ -179,7 +202,7 @@ export class IsoMapView {
   private readonly citySprites = new Map<string, Sprite>();
   private readonly cityBanners = new Map<string, Container>();
   private readonly cityBannerSig = new Map<string, string>();
-  private readonly unitShadows = new Map<string, Graphics>();
+  private readonly unitFootings = new Map<string, UnitFooting>();
   private readonly unitSprites = new Map<string, Sprite>();
   private readonly unitBadges = new Map<string, Container>();
 
@@ -188,7 +211,7 @@ export class IsoMapView {
     sprite: Sprite;
     badge: Container;
     badgeOffset: number;
-    shadow: Graphics;
+    footing: UnitFooting;
     footX: number;
     footY: number;
     height: number;
@@ -593,7 +616,7 @@ export class IsoMapView {
   private updateAmbientAndTweens(): void {
     const now = performance.now();
 
-    for (const { unit, sprite, badge, badgeOffset, shadow, footX, footY, height } of this.visibleUnits) {
+    for (const { unit, sprite, badge, badgeOffset, footing, footX, footY, height } of this.visibleUnits) {
       const tween = this.activeTweens.get(unit.id);
       if (tween) {
         const t = Math.min(1, (now - tween.startTime) / tween.duration);
@@ -613,9 +636,9 @@ export class IsoMapView {
         sprite.y = footY + Math.sin(now * 0.003 + unit.pos.x) * 2.5;
       }
       badge.position.set(sprite.x, sprite.y + badgeOffset);
-      shadow.position.set(sprite.x, tween ? sprite.y : footY);
+      footing.position.set(sprite.x, tween ? sprite.y : footY);
       if (unit.id === this.selectedUnitId || (this.selectedUnitId && unit.cargoUnitIds.includes(this.selectedUnitId)))
-        this.selectionRing.position.copyFrom(shadow.position);
+        this.selectionRing.position.copyFrom(footing.position);
     }
     for (const [id, tween] of this.activeTweens) {
       if (now >= tween.startTime + tween.duration) this.activeTweens.delete(id);
@@ -1677,20 +1700,17 @@ export class IsoMapView {
           const active = topUnit.id === markedId;
           activeUnitKeys.add(key);
 
-          let uShadow = this.unitShadows.get(key);
-          if (!uShadow) {
-            uShadow = new Graphics();
-            uShadow.ellipse(0, 0, 16, 7).fill({ color: 0x14100c, alpha: 0.34 });
-            this.unitShadows.set(key, uShadow);
-            this.actors.addChild(uShadow);
+          let footing = this.unitFootings.get(key);
+          if (!footing) {
+            footing = new UnitFooting(this.tactical);
+            this.unitFootings.set(key, footing);
+            this.actors.addChild(footing);
           }
           const footX = sx + (city ? 24 : 0),
             footY = sy + TILE_H * (city ? 0.72 : 0.62);
-          uShadow.position.set(footX, footY);
-          uShadow.clear().ellipse(0, 0, 16, 7).fill({ color: 0x14100c, alpha: 0.34 });
-          if (!active)
-            uShadow.stroke({ color: this.civColor(topUnit.ownerCivId), width: 2.4 });
-          uShadow.zIndex = (gx + gy) * 10 + 4;
+          footing.position.set(footX, footY);
+          footing.setAppearance(active, this.civColor(topUnit.ownerCivId));
+          footing.zIndex = (gx + gy) * 10 + 4;
 
           if (active) {
             this.selectionRing.position.set(footX, footY);
@@ -1758,7 +1778,7 @@ export class IsoMapView {
             sprite: unitSprite,
             badge: uBadge,
             badgeOffset: 0,
-            shadow: uShadow,
+            footing,
             footX,
             footY,
             height,
@@ -1790,7 +1810,7 @@ export class IsoMapView {
     cleanup(this.cityBanners, activeCityKeys);
     for (const key of this.cityBannerSig.keys())
       if (!activeCityKeys.has(key)) this.cityBannerSig.delete(key);
-    cleanup(this.unitShadows, activeUnitKeys);
+    cleanup(this.unitFootings, activeUnitKeys);
     cleanup(this.unitSprites, activeUnitKeys);
     cleanup(this.unitBadges, activeUnitKeys);
   }
