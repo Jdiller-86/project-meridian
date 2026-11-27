@@ -1,12 +1,12 @@
+import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import { getTileIndex } from '../src/grid/iso.js';
 import { computeExactWinProbability, previewCombat } from '../src/systems/combat.js';
-import { createInitialGameState } from '../src/systems/mapgen.js';
 
 describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
   it('merges 3 identical Warriors into a 10-HP Army', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const w1 = state.units['unit_rome_warrior_1']!;
     const res = applyCommand(state, {
       type: 'FORM_ARMY',
@@ -28,7 +28,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     expect(computeExactWinProbability(6, 6, 0.5)).toBeCloseTo(0.5, 5);
     expect(computeExactWinProbability(6, 6, 0.75)).toBeGreaterThan(0.85);
 
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const w1 = state.units['unit_rome_warrior_1']!;
     const target = { x: (w1.pos.x + 1) % state.map.width, y: w1.pos.y };
     state.map.tiles[getTileIndex(target.x, target.y, state.map.width)]!.terrain = 'grassland';
@@ -65,7 +65,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
   });
 
   it('awards a stacked camp only after the last defender falls, including a captured settler', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const attacker = state.units.unit_rome_warrior_1!;
     const second = state.units.unit_rome_warrior_2!;
     const target = { x: 1, y: 1 };
@@ -88,7 +88,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
   });
 
   it('supports cavalry withdrawal when Horseman drops to 1 HP', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const start = { x: 10, y: 10 };
     const target = { x: 11, y: 10 };
     state.map.tiles[getTileIndex(target.x, target.y, state.map.width)]!.terrain = 'hills';

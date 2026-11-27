@@ -40,6 +40,7 @@ export type PlayerCommand =
 export type GameCommand = PlayerCommand | { type: 'AI_CHOICE'; choices: PlayerCommand[] };
 
 export type SimEvent =
+  | { type: 'CIV_ELIMINATED'; civId: CivId }
   | { type: 'UNIT_MOVED'; unitId: UnitId; from: GridCoord; to: GridCoord; path: GridCoord[] }
   | {
       type: 'COMBAT_RESOLVED';

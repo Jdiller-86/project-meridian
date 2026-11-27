@@ -72,8 +72,13 @@ try {
   await visible('document.querySelector("#campaign-setup").open');
   await js('document.querySelector("#setup-player [role=combobox]").click()');
   await js('[...document.querySelectorAll("#setup-player [role=option]")].find(el => el.textContent === "Rome").click()');
+  await js('document.querySelector("#campaign-seed").value = "42"');
   await js('document.querySelector("#campaign-setup form").requestSubmit()');
   await visible('!!document.querySelector("canvas") && !document.querySelector("#hud").inert');
+  await visible('document.querySelector("#unit-name").textContent === "Settler"');
+  await click('btn-found-city');
+  await visible('document.querySelector("#event-notice").open');
+  await js('document.querySelector("#event-notice button").click()');
   await visible('document.querySelector("#turn-decisions").open');
   await js('document.querySelector("#decision-list button").click()');
   await js('document.querySelector("[data-tech=pottery] .tech-choice").click()');
@@ -94,7 +99,7 @@ try {
   await click('btn-save');
   await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
   await click('btn-end-turn');
-  await click('decision-end');
+  await js('if(document.querySelector("#turn-decisions").open) document.querySelector("#decision-end").click()');
   await until(async () => {
     await js('document.querySelector("#event-notice[open] button")?.click()');
     return js('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');

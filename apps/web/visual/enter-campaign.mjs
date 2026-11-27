@@ -15,6 +15,10 @@ export async function enterCampaign(page) {
       await page.locator('#start-new').click();
       fresh = true;
       await chooseCivilization(page);
+      await page.getByRole('combobox', {name: 'Starting forces'}).click();
+      await page.getByRole('option', {name: 'Established empire'}).click();
+      await page.getByRole('combobox', {name: 'World type'}).click();
+      await page.getByRole('option', {name: 'Frontier'}).click();
       await page.locator('#campaign-seed').fill('2026');
       await page.getByRole('button', { name: 'Start campaign', exact: true }).click();
     }

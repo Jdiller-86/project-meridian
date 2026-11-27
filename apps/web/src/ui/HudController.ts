@@ -18,6 +18,7 @@ import {
   canEmbark,
   getMoveGroup,
   healingPerTurn,
+  isEliminated,
   canDisembark,
   getNeighbors8,
   computeEmpireIncome,
@@ -172,7 +173,7 @@ export class HudController {
 
   private pendingChoices() {
     const choices: { icon: string; label: string; detail: string; visit: () => void }[] = [];
-    if (!this.human.activeTechId) {
+    if (!this.human.activeTechId && Object.values(this.state.cities).some(c => c.ownerCivId === this.human.id)) {
       const count = getAvailableTechs(this.state, this.human.id).length;
       if (count) choices.push({ icon: 'science', label: 'Choose research',
         detail: count === 1 ? '1 technology available' : count + ' technologies available',
@@ -189,7 +190,7 @@ export class HudController {
   }
 
   promptDecisions(endTurn = false) {
-    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman) return;
+    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman || isEliminated(this.state, this.human)) return;
     if (document.querySelector('dialog[open]:not(#turn-decisions)')) {
       this.deferredPrompt = true;
       return;
@@ -233,7 +234,7 @@ export class HudController {
     this.alertsState = this.state;
     const nav = document.getElementById('turn-alerts')!;
     nav.replaceChildren();
-    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman) return;
+    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman || isEliminated(this.state, this.human)) return;
     const add = (label: string, action: () => void) => {
       const button = document.createElement('button');
       button.textContent = label;

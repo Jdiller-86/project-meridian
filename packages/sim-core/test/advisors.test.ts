@@ -1,8 +1,9 @@
+import { established } from './established.js';
 import { expect, it } from 'vitest';
-import { applyCommand, pairKey, councilBriefing, createInitialGameState } from '../src/index.js';
+import { applyCommand, pairKey, councilBriefing } from '../src/index.js';
 
 it('reads the human campaign without changing it or revealing hidden hostiles', () => {
-  const s = createInitialGameState(2026, 44, 28, 6);
+  const s = established(2026, 44, 28, 6);
   const h = s.civs.find((c) => c.isHuman)!;
   const city = Object.values(s.cities).find((c) => c.ownerCivId === h.id)!;
   const hostile = Object.values(s.units).find((u) => u.ownerCivId === 'civ_barbarians')!;
@@ -25,7 +26,7 @@ it('reads the human campaign without changing it or revealing hidden hostiles', 
 });
 
 it('issues legal, campaign-specific orders and withdraws them when the conditions change', () => {
-  const s = createInitialGameState(2026, 36, 36, 4);
+  const s = established(2026, 36, 36, 4);
   const human = s.civs.find((c) => c.isHuman)!;
   const city = Object.values(s.cities).find((c) => c.ownerCivId === human.id)!;
   const rival = s.civs.find((c) => c !== human && c.templateId !== 'barbarians')!;

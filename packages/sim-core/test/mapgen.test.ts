@@ -1,12 +1,12 @@
+import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../src/grid/iso.js';
-import { createInitialGameState } from '../src/systems/mapgen.js';
 
 describe('Ancient Era mapgen & applyCommand', () => {
   it('generates deterministic 32x22 worlds for the same seed', () => {
-    const stateA = createInitialGameState(2026);
-    const stateB = createInitialGameState(2026);
+    const stateA = established(2026);
+    const stateB = established(2026);
 
     expect(stateA.map.width).toBe(32);
     expect(stateA.map.height).toBe(22);
@@ -20,7 +20,7 @@ describe('Ancient Era mapgen & applyCommand', () => {
     const totals = new Map<string, number>();
     for (const width of [28, 36, 44]) {
       for (let seed = 1; seed <= 12; seed++) {
-        const { tiles } = createInitialGameState(seed, width, width, 2 + seed % 5).map;
+        const { tiles } = established(seed, width, width, 2 + seed % 5).map;
         for (const tile of tiles) {
           if (!lowlands.has(tile.terrain)) continue;
           totals.set(tile.terrain, (totals.get(tile.terrain) ?? 0) + 1);
@@ -42,7 +42,7 @@ describe('Ancient Era mapgen & applyCommand', () => {
 
   it('puts capitals on traversable land with reachable strategic resources', () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const { map, cities } = createInitialGameState(seed, 28, 28, 6);
+      const { map, cities } = established(seed, 28, 28, 6);
       for (const city of Object.values(cities)) {
         const reachable = new Set([map.tiles[getTileIndex(city.pos.x, city.pos.y, map.width)]!]);
         for (const tile of reachable) {
@@ -60,7 +60,7 @@ describe('Ancient Era mapgen & applyCommand', () => {
   });
 
   it('places Rome capital and Warrior on valid passable land tiles', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const city = state.cities['city_rome_1']!;
     const warrior = state.units['unit_rome_warrior_1']!;
 
@@ -76,7 +76,7 @@ describe('Ancient Era mapgen & applyCommand', () => {
   });
 
   it('applies commands without mutating input state', () => {
-    const initial = createInitialGameState(2026);
+    const initial = established(2026);
     const res1 = applyCommand(initial, {
       type: 'SET_CITY_FOCUS',
       cityId: 'city_rome_1',

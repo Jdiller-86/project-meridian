@@ -1,3 +1,4 @@
+import { isEliminated } from './victory.js';
 import {
   BUILDINGS_BY_ID,
   CIVS_BY_ID,
@@ -170,7 +171,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
 
   const contacts = state.civs.filter(
     (c) =>
-      c.id !== human.id && c.templateId !== 'barbarians' && relation(state, human.id, c.id).met,
+      c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c) && relation(state, human.id, c.id).met,
   );
   const rival = contacts.find((c) => atWar(state, human.id, c.id)) ?? contacts[0];
   let foreign: Advice = {

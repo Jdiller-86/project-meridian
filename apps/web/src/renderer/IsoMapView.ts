@@ -717,7 +717,8 @@ export class IsoMapView {
   centerOnHome(): void {
     const home =
       Object.values(this.state.cities).find((c) => c.ownerCivId === this.humanId && c.isCapital) ??
-      Object.values(this.state.cities).find((c) => c.ownerCivId === this.humanId);
+      Object.values(this.state.cities).find((c) => c.ownerCivId === this.humanId) ??
+      Object.values(this.state.units).find((u) => u.ownerCivId === this.humanId);
     const target = home
       ? home.pos
       : { x: Math.floor(this.state.map.width / 2), y: Math.floor(this.state.map.height / 2) };

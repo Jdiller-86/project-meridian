@@ -1,3 +1,4 @@
+import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import {
@@ -6,7 +7,7 @@ import {
   computeEmpireIncome,
   foodToGrow,
 } from '../src/systems/economy.js';
-import { createInitialGameState, restoreGameState } from '../src/systems/mapgen.js';
+import { restoreGameState } from '../src/systems/mapgen.js';
 import { getTileVisibility } from '../src/systems/visibility.js';
 
 describe('Economy, City Founding, Fog of War, and Save/Load', () => {
@@ -19,7 +20,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
   });
 
   it('pauses inherited production and rejects a rush until the new owner qualifies', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const city = state.cities.city_rome_1!;
     city.productionQueue = [{ kind: 'building', id: 'university' }];
     city.productionProgress = 10;
@@ -33,7 +34,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
   });
 
   it('founds a city with Settler, claims 3x3 ring, and updates Fog of War', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const settler = state.units['unit_rome_settler_1']!;
     // Starting settler is adjacent to Rome; spacing rule rejects founding within 2 tiles
     const tooClose = applyCommand(state, {
@@ -63,7 +64,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
   });
 
   it('immediately spawns unit on RUSH_BUY and rejects locked SET_PRODUCTION', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     state.cities.city_rome_1!.productionQueue.push({kind: 'unit', id: 'warrior'});
     state.civs[0]!.gold = 200;
     const rush = applyCommand(state, { type: 'RUSH_BUY', cityId: 'city_rome_1' });
@@ -81,7 +82,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
   });
 
   it('advances production, tech, and preserves JSON round-trip equality', () => {
-    let state = createInitialGameState(2026);
+    let state = established(2026);
     for (let i = 0; i < 3; i++) {
       const activeCiv = state.civs[state.activeCivIndex]!;
       state = applyCommand(state, { type: 'END_TURN', civId: activeCiv.id }).nextState;
@@ -94,7 +95,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
 });
 
 it('collects trade and researches from population and the palace independently', () => {
-  const state = createInitialGameState(2026);
+  const state = established(2026);
   const civ = state.civs[0]!,
     city = state.cities.city_rome_1!;
   city.population = 4;
@@ -117,7 +118,7 @@ it('collects trade and researches from population and the palace independently',
 });
 
 it('loads legacy allocations without changing the save or applying the retired rate', () => {
-  const fresh = createInitialGameState(2026);
+  const fresh = established(2026);
   const old = structuredClone(fresh);
   Object.assign(old.civs[0]!, { scienceRate: 0 });
   const loaded = restoreGameState(old);

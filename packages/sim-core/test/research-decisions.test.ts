@@ -1,9 +1,10 @@
+import { established } from './established.js';
 import { expect, it } from 'vitest';
 import { TECH_LIST } from '@meridian/content';
-import { applyCommand, createInitialGameState, getAvailableTechs, researchRecommendations } from '../src/index.js';
+import { applyCommand, getAvailableTechs, researchRecommendations } from '../src/index.js';
 
 it('leaves research and capital production to the human player', () => {
-  const state = createInitialGameState(2026);
+  const state = established(2026);
   const human = state.civs.find(c => c.isHuman)!;
   expect(human.activeTechId).toBeNull();
   expect(state.cities.city_rome_1!.productionQueue).toEqual([]);
@@ -16,7 +17,7 @@ it('leaves research and capital production to the human player', () => {
 });
 
 it('updates advice as discoveries change and retires it when the archive is complete', () => {
-  const state = createInitialGameState(2026);
+  const state = established(2026);
   const human = state.civs[0]!;
   human.unlockedTechs.push('pottery', 'bronze_working');
   const legal = getAvailableTechs(state, human.id).map(t => t.id);

@@ -1,5 +1,6 @@
+import { campaignHandicap } from './handicap.js';
 import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
-import { ECONOMIC_TARGET, checkVictory } from './victory.js';
+import { ECONOMIC_TARGET, checkVictory, isEliminated, removeDefeatedForces } from './victory.js';
 import { availableResource, relation, updateContacts } from './diplomacy.js';
 import {
   CIVS_BY_ID,
@@ -131,6 +132,7 @@ export function cityWorkforce(state: GameState, city: City) {
 
 export function computeCityYields(state: GameState, city: City, workforce = cityWorkforce(state, city)): CityYields {
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const bonus = campaignHandicap(state, civ).cityYield;
   const center = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
   const centerYield = tileYields(center, civ, city);
   let food = Math.max(2, centerYield.food);
@@ -173,7 +175,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
 
   return {
     happyCap,
-    science: Math.floor(
+    science: bonus + Math.floor(
       (city.population +
         (city.isCapital ? 2 : 0) +
         coastScience +
@@ -186,7 +188,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
       city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
-    prod,
+    prod: prod + bonus,
     trade,
     culture,
   };
@@ -340,7 +342,7 @@ export function researchCost(civ: Civilization, tech: TechDef, state: GameState)
       r.id !== civ.id &&
       r.templateId !== 'barbarians' &&
       relation(state, civ.id, r.id).met &&
-      r.unlockedTechs.includes(tech.id),
+      r.unlockedTechs.includes(tech.id) && !isEliminated(state, r),
   );
   return Math.ceil((tech.cost * (1 - discount) * (10 - Math.min(3, rivals.length))) / 10);
 }
@@ -450,6 +452,10 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     const loyalty = resolveLoyalty(state, civId);
     if (loyalty.some((e) => e.type === 'CITY_FLIPPED')) rebuildBorders(state);
     events.push({ type: 'BORDERS_CHANGED' }, ...loyalty);
+    if (isEliminated(state, civ)) {
+      removeDefeatedForces(state, civ);
+      events.push({ type: 'CIV_ELIMINATED', civId });
+    }
   }
 
   // 7. Unit Refresh & Idle Healing
@@ -476,10 +482,11 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   events.push(...checkVictory(state, civ));
 
   // 8. Advance active civ / turn
-  const nextIndex = (state.activeCivIndex + 1) % state.civs.length;
-  if (nextIndex === 0) {
-    state.turn += 1;
-  }
+  let nextIndex = state.activeCivIndex;
+  do {
+    nextIndex = (nextIndex + 1) % state.civs.length;
+    if (nextIndex === 0) state.turn++;
+  } while (nextIndex !== state.activeCivIndex && isEliminated(state, state.civs[nextIndex]!));
   state.activeCivIndex = nextIndex;
   const nextCiv = state.civs[nextIndex]!;
   events.push({

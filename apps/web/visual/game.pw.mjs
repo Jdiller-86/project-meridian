@@ -397,3 +397,23 @@ test('invalid seed, populated search and tooltips use game controls', async ({ p
   await expect(search).toBeFocused();
   await expect(page.getByRole('button', { name: 'Clear search' })).toBeHidden();
 });
+
+test('a conquered civilization disappears from victory and diplomacy in a resumed campaign', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.cities.city_rome_1.ownerCivId = 'civ_greece';
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-victory').click();
+  await expect(page.locator('#victory-tracks h3')).toHaveText(['Greece · You', 'Egypt']);
+  await page.locator('#victory-close').click();
+  await page.locator('#btn-diplomacy').click();
+  await expect(page.locator('#dip-content')).toContainText('Egypt');
+  await expect(page.locator('[data-court="civ_rome"]')).toHaveCount(0);
+});

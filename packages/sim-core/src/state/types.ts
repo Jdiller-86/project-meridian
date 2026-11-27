@@ -127,10 +127,19 @@ export interface Relation {
   treaty?: boolean;
   deals: TradeDeal[];
 }
-export type Difficulty = 'Chieftain' | 'Prince' | 'Emperor';
+export type { Difficulty } from '@meridian/content';
+export const WORLD_TYPES = ['Continents', 'Pangaea', 'Archipelago', 'Frontier'] as const;
+export type WorldType = typeof WORLD_TYPES[number];
+export const STARTING_FORCES = ['Settler', 'Established'] as const;
+export type StartingForces = typeof STARTING_FORCES[number];
+export interface CampaignOptions {
+  worldType: WorldType;
+  startingForces: StartingForces;
+}
 
 export interface GameState {
-  difficulty?: Difficulty;
+  difficulty?: import('@meridian/content').Difficulty;
+  campaignOptions?: CampaignOptions;
   version: number;
   seed: number;
   rngState: number;

@@ -1,6 +1,6 @@
 import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID } from '@meridian/content';
 import {
-  availableResource, relation, relationshipFactors, TRADE_DURATION,
+  availableResource, isEliminated, relation, relationshipFactors, TRADE_DURATION,
   type Civilization, type GameCommand, type GameState, type SimEvent,
 } from '@meridian/sim-core';
 import type { CartographyDropdown, Choice } from './CartographyDropdown.js';
@@ -73,7 +73,7 @@ export class DiplomacyScreen {
     if (!this.dialog.open || state === this.lastState) return;
     this.lastState = state;
     const human = state.civs.find(c => c.isHuman)!;
-    const met = state.civs.filter(c => c.id !== human.id && c.templateId !== 'barbarians' && relation(state, human.id, c.id).met);
+    const met = state.civs.filter(c => c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c) && relation(state, human.id, c.id).met);
     const rival = met.find(c => c.id === this.selected) ?? met[0];
     byId('dip-content').hidden = !rival;
     byId('dip-empty').hidden = !!rival;

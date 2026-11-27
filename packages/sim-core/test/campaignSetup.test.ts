@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { CIV_LIST } from '@meridian/content';
-import { createInitialGameState, restoreGameState, applyCommand } from '../src/index.js';
+import { CIV_LIST, DIFFICULTIES, type Difficulty } from '@meridian/content';
+import { createInitialGameState, restoreGameState, applyCommand, computeCityYields, computeEffectiveStrength, runAiTurn, isEliminated,
+  victoryProgress, getNeighbors8, getTileIndex, pairKey, relation, type WorldType } from '../src/index.js';
 
 describe('campaign settings', () => {
   it.each(CIV_LIST.map((c) => c.id))('starts and restores a playable %s campaign', (player) => {
@@ -19,4 +20,123 @@ describe('campaign settings', () => {
     expect(createInitialGameState(4).civs[0]!.gold).toBe(25);
     expect(createInitialGameState(4, 56, 36, 6, 'egypt', 'Chieftain').civs[0]!.gold).toBe(75);
   });
+});
+
+
+const fresh = (worldType: WorldType = 'Continents', difficulty: Difficulty = 'Prince') =>
+  createInitialGameState(42, 36, 36, 4, 'egypt', difficulty, { worldType, startingForces: 'Settler' });
+
+it('begins unclaimed with one settler each, then founds real capitals with their national bonuses', () => {
+  let state = fresh();
+  expect(Object.values(state.cities)).toHaveLength(0);
+  expect(state.map.tiles.every(t => t.ownerCivId === null)).toBe(true);
+  for (const civ of state.civs.slice(0, -1)) {
+    expect(isEliminated(state, civ)).toBe(false);
+    expect(Object.values(state.units).filter(u => u.ownerCivId === civ.id).map(u => u.typeId)).toEqual(['settler']);
+  }
+  expect(restoreGameState(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  state = applyCommand(state, {type: 'FOUND_CITY', settlerId: 'unit_egypt_settler_1'}).nextState;
+  expect(state.cities.city_egypt_1).toMatchObject({isCapital: true, name: 'Thebes'});
+  expect(state.cities.city_egypt_1!.wonders).toHaveLength(1);
+  expect(victoryProgress(state, state.civs[0]!).domination).toBeLessThan(1);
+  state = applyCommand(state, {type: 'END_TURN', civId: 'civ_egypt'}).nextState;
+  for (let i = 0; i < 3; i++) state = runAiTurn(state).nextState;
+  expect(Object.values(state.cities).filter(c => c.isCapital)).toHaveLength(4);
+  expect(state.winner).toBeNull();
+});
+
+it('generates distinct, repeatable landmasses across world scripts', () => {
+  for (const world of ['Pangaea', 'Continents', 'Archipelago'] as const) {
+    for (const seed of [0, 3, 42, 2026]) {
+      const generate = () => createInitialGameState(seed, 36, 36, 6, 'rome', 'Prince',
+        { worldType: world, startingForces: 'Settler' });
+      const {map} = generate();
+      expect(generate().map).toEqual(map);
+      const land = new Set(map.tiles.filter(t => t.terrain !== 'ocean' && t.terrain !== 'coast'));
+      const sizes: number[] = [];
+      for (const start of land) {
+        const region = new Set([start]);
+        land.delete(start);
+        for (const tile of region) {
+          for (const n of getNeighbors8(tile, map.width, map.height)) {
+            const neighbor = map.tiles[getTileIndex(n.x, n.y, map.width)]!;
+            if (land.delete(neighbor)) region.add(neighbor);
+          }
+        }
+        if (region.size >= 20) sizes.push(region.size);
+      }
+      expect(sizes.length, world + ' seed ' + seed).toBe(world === 'Pangaea' ? 1 : world === 'Continents' ? 2 : 6);
+    }
+  }
+});
+
+it('applies each handicap to city production and research on the appropriate side', () => {
+  const make = (difficulty: Difficulty) => createInitialGameState(42, 36, 36, 2, 'rome', difficulty,
+    {worldType: 'Continents', startingForces: 'Established'});
+  const even = make('Prince');
+  for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[]) {
+    const state = make(difficulty), level = DIFFICULTIES[difficulty];
+    for (const civ of state.civs.slice(0, -1)) {
+      const city = state.cities['city_' + civ.templateId + '_1']!;
+      const expected = computeCityYields(even, even.cities[city.id]!);
+      const actual = computeCityYields(state, city);
+      const eligible = level.beneficiary === (civ.isHuman ? 'player' : 'rival');
+      const bonus = eligible ? level.cityYield : 0;
+      expect(civ.gold).toBe(25 + (eligible ? level.startingGold : 0));
+      const warrior = state.units['unit_' + civ.templateId + '_warrior_1']!;
+      const strength = computeEffectiveStrength(state, warrior, true, state.map.tiles[0]!).strength;
+      const base = computeEffectiveStrength(even, warrior, true, even.map.tiles[0]!).strength;
+      expect(strength / base).toBeCloseTo(1 + (eligible ? level.strengthPercent / 100 : 0));
+      expect(actual.prod - expected.prod).toBe(bonus);
+      expect(actual.science - expected.science).toBe(bonus);
+    }
+  }
+});
+
+it('retires Rome when its final city falls, even with a settler elsewhere, and skips its turn', () => {
+  const state = createInitialGameState(42, 36, 36, 4, 'egypt', 'Prince',
+    {worldType: 'Frontier', startingForces: 'Established'});
+  const rome = state.civs[1]!;
+  const target = state.cities.city_rome_1!.pos;
+  const army = state.units.unit_egypt_warrior_1!;
+  army.pos = getNeighbors8(target, 36, 36)[0]!;
+  state.diplomacy[pairKey(army.ownerCivId, rome.id)] = {
+    ...relation(state, army.ownerCivId, rome.id), met: true, status: 'war',
+  };
+  const result = applyCommand(state, {type: 'ATTACK_TILE', attackerId: army.id, target});
+  expect(result.events).toContainEqual({type: 'CIV_ELIMINATED', civId: rome.id});
+  expect(isEliminated(result.nextState, rome)).toBe(true);
+  expect(Object.values(result.nextState.units).some(u => u.ownerCivId === rome.id)).toBe(false);
+  const advanced = applyCommand(result.nextState, {type: 'END_TURN', civId: army.ownerCivId});
+  expect(advanced.nextState.activeCivIndex).toBe(2);
+  // A save written by an earlier release can still contain the defeated army.
+  state.cities.city_rome_1!.ownerCivId = army.ownerCivId;
+  expect(Object.values(restoreGameState(state).units).some(u => u.ownerCivId === rome.id)).toBe(false);
+});
+
+it('eliminates a civilization if its founding settler is lost before it can settle', () => {
+  const state = fresh();
+  const rome = state.civs[1]!;
+  const settler = state.units.unit_rome_settler_1!;
+  const attacker = state.units.unit_egypt_settler_1!;
+  attacker.typeId = 'warrior';
+  attacker.pos = getNeighbors8(settler.pos, 36, 36)[0]!;
+  settler.hp = 1;
+  state.diplomacy[pairKey(attacker.ownerCivId, rome.id)] = {
+    ...relation(state, attacker.ownerCivId, rome.id), met: true, status: 'war',
+  };
+  const result = applyCommand(state, {type: 'ATTACK_TILE', attackerId: attacker.id, target: settler.pos});
+  expect(result.events).toContainEqual({type: 'CIV_ELIMINATED', civId: rome.id});
+  expect(isEliminated(result.nextState, rome)).toBe(true);
+});
+
+it('leaves every settler room to found even on a crowded small continent', () => {
+  const state = createInitialGameState(1, 28, 28, 5);
+  const settlers = Object.values(state.units).filter(u => u.typeId === 'settler');
+  for (const settler of settlers) {
+    state.activeCivIndex = state.civs.findIndex(c => c.id === settler.ownerCivId);
+    const result = applyCommand(state, {type: 'FOUND_CITY', settlerId: settler.id});
+    expect(result.events.some(event => event.type === 'CITY_FOUNDED')).toBe(true);
+    Object.assign(state, result.nextState);
+  }
 });

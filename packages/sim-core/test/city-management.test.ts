@@ -1,8 +1,9 @@
+import { established } from './established.js';
 import { expect, it } from 'vitest';
-import { applyCommand, cityWorkforce, computeCityYields, createInitialGameState, restoreGameState, type GameCommand } from '../src/index.js';
+import { applyCommand, cityWorkforce, computeCityYields, restoreGameState, type GameCommand } from '../src/index.js';
 
 function campaign() {
-  let state = createInitialGameState(2026);
+  let state = established(2026);
   const id = 'city_rome_1';
   state = applyCommand(state, { type: 'QUEUE_PRODUCTION', cityId: id, kind: 'unit', id: 'warrior' }).nextState;
   return {

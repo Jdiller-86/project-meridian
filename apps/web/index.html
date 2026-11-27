@@ -176,16 +176,19 @@
         <div class="setup-columns">
           <section class="setup-fields" aria-label="Campaign settings">
             <div class="setup-field">Civilization<cartography-dropdown id="setup-player"></cartography-dropdown></div>
-            <div class="setup-field">Map size<cartography-dropdown id="setup-size"></cartography-dropdown></div>
-            <div class="setup-pair"><div class="setup-field">AI opponents<cartography-dropdown id="setup-opponents"></cartography-dropdown></div>
-            <div class="setup-field">Difficulty<cartography-dropdown id="setup-difficulty"></cartography-dropdown></div></div>
-            <p id="difficulty-help">Chieftain gives you 50 extra starting gold. Emperor gives it to each rival. Prince starts everyone equally.</p>
+            <div class="setup-field">Starting forces<cartography-dropdown id="setup-forces"></cartography-dropdown><p id="forces-help"></p></div>
+            <div class="setup-pair"><div class="setup-field">World type<cartography-dropdown id="setup-world"></cartography-dropdown></div>
+            <div class="setup-field">Map size<cartography-dropdown id="setup-size"></cartography-dropdown></div></div>
+            <div><div class="setup-pair"><div class="setup-field">AI opponents<cartography-dropdown id="setup-opponents"></cartography-dropdown></div>
+            <div class="setup-field">Difficulty<cartography-dropdown id="setup-difficulty"></cartography-dropdown></div></div><p id="difficulty-help"></p></div>
             <label>Map seed <span class="seed-row"><input id="campaign-seed" name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
           </section>
+          <div class="setup-reference">
+          <figure class="setup-chart"><img class="world-plate" src="/assets/worlds/continents.webp" alt="" width="528" height="180"/><figcaption id="world-help"></figcaption></figure>
           <section class="setup-preview" aria-label="Civilization traits" aria-live="polite">
             <header><span class="civ-banner" aria-hidden="true"></span><div><h3 class="civ-name"></h3><p class="civ-leader"></p></div></header>
             <h4 class="civ-trait"></h4><p class="civ-description"></p><dl></dl>
-          </section>
+          </section></div>
         </div>
         <footer><span>Starting replaces the current autosave.</span><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
       </form>

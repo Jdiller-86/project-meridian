@@ -3,17 +3,16 @@ import { createInitialGameState, runAiTurn } from '../src/index.js';
 
 // Deterministic benchmark campaigns cover all four victory paths under the independent economy.
 it.each([
-  { seed: 2022, path: 'domination' },
-  { seed: 2004, path: 'tech' },
-  { seed: 2024, path: 'economic' },
-  { seed: 2021, path: 'cultural' },
-])(
+  { seed: 2033, path: 'domination', worldType: 'Frontier', startingForces: 'Settler' },
+  { seed: 2067, path: 'tech', worldType: 'Continents', startingForces: 'Settler' },
+  { seed: 2002, path: 'economic', worldType: 'Continents', startingForces: 'Settler' },
+  { seed: 2000, path: 'cultural', worldType: 'Frontier', startingForces: 'Established' },
+] as const)(
   'plays a fresh campaign through $path victory within 120–160 turns',
-  ({ seed, path }) => {
-    let state = createInitialGameState(seed, 44, 28, 6);
-    // Keep benchmark opening orders identical across all four seeded campaigns.
+  ({ seed, path, worldType, startingForces }) => {
+    let state = createInitialGameState(seed, 44, 28, 6, 'rome', 'Prince', {worldType, startingForces});
     state.civs[0]!.activeTechId = 'pottery';
-    state.cities.city_rome_1!.productionQueue.push({ kind: 'unit', id: 'warrior' });
+    state.cities.city_rome_1?.productionQueue.push({ kind: 'unit', id: 'warrior' });
     for (const civ of state.civs) civ.isHuman = false;
     while (!state.winner && state.turn <= 160) {
       const result = runAiTurn(state);

@@ -58,7 +58,7 @@ it('cancels a destination immediately on grab or the first pan key', () => {
 });
 
 it('connects same-owner cities across a wrapped road and rejects broken or hostile links', () => {
-  const state = createInitialGameState(1, 32, 22, 3);
+  const state = createInitialGameState(1, 32, 22, 3, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   const [a, b] = Object.values(state.cities);
   a!.pos = { x: 31, y: 5 };
   b!.pos = { x: 1, y: 5 };

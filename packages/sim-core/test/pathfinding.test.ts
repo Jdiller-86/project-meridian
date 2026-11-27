@@ -1,12 +1,12 @@
+import { established } from './established.js';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import { describe, expect, it } from 'vitest';
-import { createInitialGameState } from '../src/systems/mapgen.js';
 import { findPath, getReachableTiles } from '../src/systems/pathfinding.js';
 import { getTileIndex } from '../src/grid/iso.js';
 
 describe('8-directional A* pathfinding', () => {
   it('finds shortest path across cylindrical x wrap seam', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const { width, tiles } = state.map;
 
     // Clear a land bridge at y = 10 across x = 30, 31, 0, 1
@@ -23,7 +23,7 @@ describe('8-directional A* pathfinding', () => {
   });
 
   it('blocks impassable mountains and restricts Galleys to coast until Navigation', () => {
-    const state = createInitialGameState(2026);
+    const state = established(2026);
     const { width, tiles } = state.map;
 
     tiles[getTileIndex(5, 5, width)]!.terrain = 'grassland';
@@ -58,7 +58,7 @@ describe('8-directional A* pathfinding', () => {
 });
 
 it('keeps a group together at the shortest movement allowance and leaves other units in place', () => {
-  const s = createInitialGameState(2026);
+  const s = established(2026);
   const lead = s.units.unit_rome_warrior_1!;
   const start = { x: 5, y: 5 },
     path = [
@@ -97,7 +97,7 @@ it('keeps a group together at the shortest movement allowance and leaves other u
 });
 
 it('keeps neutral occupants out of attack highlights and charges the same terrain cost as the preview', () => {
-  const s = createInitialGameState(2026),
+  const s = established(2026),
     unit = s.units.unit_rome_warrior_1!;
   s.units = { [unit.id]: unit };
   unit.pos = { x: 5, y: 5 };
@@ -117,7 +117,7 @@ it('keeps neutral occupants out of attack highlights and charges the same terrai
 });
 
 it('discovers the same terrain and rivals on a route as on individual steps', () => {
-  const state = createInitialGameState(2026);
+  const state = established(2026);
   const unit = state.units.unit_rome_warrior_1!,
     rival = state.units.unit_egypt_warrior_1!;
   state.units = { [unit.id]: unit, [rival.id]: rival };

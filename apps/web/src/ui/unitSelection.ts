@@ -1,5 +1,11 @@
 import type { GameState, Unit } from '@meridian/sim-core';
 
+export function foundingSettler(state: GameState) {
+  const human = state.civs.find(c => c.isHuman);
+  if (!human || Object.values(state.cities).some(c => c.ownerCivId === human.id)) return;
+  return Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'settler');
+}
+
 export function unitStatus(unit: Unit) {
   if (unit.transportId) return 'Embarked';
   if (unit.resting) return 'Resting';

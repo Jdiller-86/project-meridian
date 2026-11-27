@@ -4,7 +4,7 @@ import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
 import { CodexModal } from './ui/CodexModal.js';
 import { chooseCampaign } from './ui/startMenu.js';
-import { awaitsOrders, nextReadyUnit } from './ui/unitSelection.js';
+import { awaitsOrders, foundingSettler, nextReadyUnit } from './ui/unitSelection.js';
 import './style.css';
 import './ui/startMenu.css';
 import { bindInterfaceFeedback } from './ui/interfaceFeedback.js';
@@ -14,6 +14,7 @@ import {
   applyCommand,
   createInitialGameState,
   getTileVisibility,
+  isEliminated,
   runAiTurn,
   type CommandResult,
   type GridCoord,
@@ -67,7 +68,7 @@ async function bootstrap(): Promise<void> {
   const refreshHistory = bindEventHistory(() => history);
   sound.setEra(state.civs.find(c => c.isHuman)!.era);
   const hudRoot = document.getElementById('hud')!;
-  let selectedUnitId: string | null = null;
+  let selectedUnitId: string | null = foundingSettler(state)?.id ?? null;
 
   let busy = true;
   let mapView: IsoMapView;
@@ -170,13 +171,13 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty }) => {
+  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces }) => {
     void storageAction(async () => {
-      const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty);
+      const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty, { worldType, startingForces });
       const opening = openingHistory(fresh);
       await saveGameState('autosave', fresh, opening);
       history = opening;
-      selectedUnitId = null;
+      selectedUnitId = foundingSettler(fresh)?.id ?? null;
       autosaveStatus = 'ready';
       syncAll(fresh);
       mapView.centerOnHome();
@@ -211,7 +212,7 @@ async function bootstrap(): Promise<void> {
         history.push(...records);
         syncAll(end.nextState, end.events);
         await showNotices(notices);
-        while (!state.winner && !state.civs[state.activeCivIndex]!.isHuman) {
+        while (!state.winner && !isEliminated(state, human) && !state.civs[state.activeCivIndex]!.isHuman) {
           await wait(20);
           const active = state.civs[state.activeCivIndex]!;
           const name = CIVS_BY_ID[active.templateId]?.name ?? 'Barbarians';
@@ -291,7 +292,7 @@ async function bootstrap(): Promise<void> {
           hud.showToast('No manual save found');
           return;
         }
-        selectedUnitId = null;
+        selectedUnitId = foundingSettler(loaded.state)?.id ?? null;
         history = loaded.history;
         syncAll(loaded.state);
         mapView.centerOnHome();
@@ -329,6 +330,7 @@ async function bootstrap(): Promise<void> {
   document.getElementById('start-menu')!.hidden = true;
   container.inert = false;
   hudRoot.hidden = false;
+  mapView.setSelectedUnit(selectedUnitId);
   hud.setState(state, selectedUnitId);
   hud.setBusy(false);
   hudRoot.inert = false;

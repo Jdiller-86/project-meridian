@@ -1,10 +1,10 @@
 import { civInk } from './civInk.js';
 import { CartographyDropdown } from './CartographyDropdown.js';
-import { CIV_LIST, CIVS_BY_ID } from '@meridian/content';
-import type { Difficulty } from '@meridian/sim-core';
+import { CIV_LIST, CIVS_BY_ID, DIFFICULTIES } from '@meridian/content';
+import type { CampaignOptions, Difficulty, StartingForces, WorldType } from '@meridian/sim-core';
 import { eras } from './codexEntries.js';
 
-export interface CampaignSettings {
+export interface CampaignSettings extends CampaignOptions {
   player: string;
   width: number;
   height: number;
@@ -13,6 +13,16 @@ export interface CampaignSettings {
   seed: number;
 }
 const sizes = { Quick: [28, 28], Standard: [36, 36], Large: [44, 44] } as const;
+const worlds: Record<WorldType, string> = {
+  Continents: 'Two large continents separated by open ocean.',
+  Pangaea: 'One great landmass shared by all civilizations.',
+  Archipelago: 'Six main islands, with sea crossings between them.',
+  Frontier: 'Broad stretches of land grow around the starting regions.',
+};
+const openings: Record<StartingForces, string> = {
+  Settler: 'Begin with one settler. Choose where to found your capital.',
+  Established: 'Begin with a capital, three warriors, and a settler.',
+};
 const rollSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
 export class NewGameModal {
@@ -31,17 +41,39 @@ export class NewGameModal {
       Object.entries(sizes).map(([name, [w, h]]) => [name, name + ' · ' + w + ' × ' + h]),
       'Standard',
     );
+    const world = form.querySelector<CartographyDropdown>('#setup-world')!.configure(
+      'World type', Object.keys(worlds).map(name => [name, name]), 'Continents',
+    );
+    const forces = form.querySelector<CartographyDropdown>('#setup-forces')!.configure(
+      'Starting forces', [['Settler', 'Lone settler'], ['Established', 'Established empire']],
+    );
     const opponents = form.querySelector<CartographyDropdown>('#setup-opponents')!.configure(
       'AI opponents',
-      ['3', '4', '5'].map((n) => [n, n]),
+      ['1', '2', '3', '4', '5'].map((n) => [n, n]),
       '5',
     );
     const difficulty = form.querySelector<CartographyDropdown>('#setup-difficulty')!.configure(
       'Difficulty',
-      ['Chieftain', 'Prince', 'Emperor'].map((d) => [d, d]),
+      Object.keys(DIFFICULTIES).map((d) => [d, d]),
       'Prince',
     );
     difficulty.trigger.setAttribute('aria-describedby', 'difficulty-help');
+    world.trigger.setAttribute('aria-describedby', 'world-help');
+    forces.trigger.setAttribute('aria-describedby', 'forces-help');
+    const describe = () => {
+      const level = DIFFICULTIES[difficulty.value as Difficulty];
+      const bonus = level.cityYield;
+      form.querySelector('#difficulty-help')!.textContent = bonus
+        ? (level.beneficiary === 'player' ? 'You receive ' : 'Each rival receives ') +
+          level.startingGold + ' extra starting gold, +' + bonus +
+          ' science and production per city each turn, and +' + level.strengthPercent + '% unit strength.'
+        : 'You and your rivals start on equal terms.';
+      form.querySelector('#forces-help')!.textContent = openings[forces.value as StartingForces];
+      form.querySelector('#world-help')!.textContent = worlds[world.value as WorldType];
+      form.querySelector<HTMLImageElement>('.world-plate')!.src = '/assets/worlds/' + world.value.toLowerCase() + '.webp';
+    };
+    difficulty.onchange = world.onchange = forces.onchange = describe;
+    describe();
     this.player.onchange = () => this.preview();
     this.dialog.querySelector<HTMLButtonElement>('[data-roll]')!.onclick = () => {
       seed.value = String(rollSeed());
@@ -61,6 +93,8 @@ export class NewGameModal {
         width,
         height,
         opponents: Number(opponents.value),
+        startingForces: forces.value as StartingForces,
+        worldType: world.value as WorldType,
         difficulty: difficulty.value as Difficulty,
         seed: seed.value === '' ? rollSeed() : seed.valueAsNumber,
       });

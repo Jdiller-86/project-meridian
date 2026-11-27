@@ -14,7 +14,7 @@ import { saveGameState } from '../src/storage/saveStore.ts';
 export async function unitMarkerScene() {
   const { Graphics } = await import('pixi.js');
   const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
-  const state = createInitialGameState(2026, 36, 36, 2, 'greece');
+  const state = createInitialGameState(2026, 36, 36, 2, 'greece', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   const human = state.civs.find(c => c.isHuman);
   const unit = Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior');
   const host = document.getElementById('app');
@@ -44,7 +44,7 @@ export async function unitMarkerScene() {
 export async function roadSurfaceScene() {
   const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
   const { Rectangle } = await import('pixi.js');
-  const state = createInitialGameState(2026, 28, 28, 2);
+  const state = createInitialGameState(2026, 28, 28, 2, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   state.cities = {};
   state.units = {};
   const player = state.civs.find(c => c.isHuman);
@@ -100,7 +100,7 @@ export async function roadSurfaceScene() {
 
 // These saves live only in the audit browser's isolated IndexedDB.
 export async function prepareScene(scene) {
-  const state = createInitialGameState(2026, 44, 28, 6, ['foreign-standards', 'war-dispatch'].includes(scene) ? 'greece' : 'rome');
+  const state = createInitialGameState(2026, 44, 28, 6, ['foreign-standards', 'war-dispatch'].includes(scene) ? 'greece' : 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   const human = state.civs.find((c) => c.isHuman);
   const home = Object.values(state.cities).find((c) => c.ownerCivId === human.id);
   human.activeTechId = 'pottery';
@@ -121,7 +121,6 @@ export async function prepareScene(scene) {
   }
   if (scene === 'foreign-standards') {
     home.pos = { x: 20, y: 14 };
-    state.cities = { [home.id]: home };
     const warriors = Object.values(state.units).filter(u => u.typeId === 'warrior');
     state.units = {};
     for (const [owner, x, y] of [['rome', 19, 15], ['egypt', 21, 13], ['barbarians', 22, 14]]) {

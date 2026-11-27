@@ -1,5 +1,5 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
-import { relation, type GameState, type SimEvent } from '@meridian/sim-core';
+import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
 
 type Illustration = { src: string; caption?: string };
@@ -21,11 +21,12 @@ function portrait(civ: ReturnType<typeof nation>): Illustration {
 }
 export function wartimeOpponents(state: GameState, playerId: string) {
   return state.civs.filter(civ => civ.id !== playerId && civ.templateId !== 'barbarians' &&
-    relation(state, playerId, civ.id).status === 'war');
+    !isEliminated(state, civ) && relation(state, playerId, civ.id).status === 'war');
 }
 export function wartimeSummary(state: GameState): EventNotice[] {
   if (state.winner) return [];
   const player = state.civs.find(civ => civ.isHuman)!;
+  if (isEliminated(state, player)) return [];
   const rivals = wartimeOpponents(state, player.id).map(civ => nation(state, civ.id));
   return rivals.length ? [{ title: 'You are at war with ' + list.format(rivals.map(civ => civ.name)),
     body: 'Your units and cities are open to attack.', pictures: rivals.map(portrait), urgent: true }] : [];
@@ -91,6 +92,12 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const body = war ? 'Your units and cities are open to attack. Trade agreements with ' + rival.name + ' have ended.'
           : alliance ? 'Your civilizations have entered an alliance.' : 'Hostilities between your civilizations have ended.';
         notices.push({ title, body, pictures: [portrait(rival)], urgent: war });
+        break;
+      }
+      case 'CIV_ELIMINATED': {
+        if (event.civId === player || !relation(state, player, event.civId).met) break;
+        const rival = nation(state, event.civId);
+        notices.push({ title: rival.name + ' eliminated', body: rival.name + ' is out of the campaign.', pictures: [portrait(rival)] });
         break;
       }
       case 'CITY_FLIPPED':

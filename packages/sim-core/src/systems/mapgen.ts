@@ -3,16 +3,20 @@ import {
   CIVS_BY_ID,
   TERRAIN_BY_ID,
   CIV_LIST,
+  DIFFICULTIES,
   RESOURCE_LIST,
   RESOURCES_BY_ID,
   TECHS_BY_ID,
   UNITS_BY_ID,
 } from '@meridian/content';
+import { campaignHandicap } from './handicap.js';
+import { isEliminated, removeDefeatedForces } from './victory.js';
 import { rebuildBorders } from './borders.js';
 import { updateContacts } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type {
+  CampaignOptions,
   City,
   Civilization,
   Difficulty,
@@ -22,6 +26,7 @@ import type {
   Tile,
   Unit,
 } from '../state/types.js';
+import { WORLD_TYPES, STARTING_FORCES } from '../state/types.js';
 import { recomputeVisibility } from './visibility.js';
 
 const DEFAULT_WIDTH = 32;
@@ -62,12 +67,16 @@ export function createInitialGameState(
   civCount = width >= 44 ? 6 : 2,
   player = 'rome',
   difficulty: Difficulty = 'Prince',
+  options: CampaignOptions = { worldType: 'Continents', startingForces: 'Settler' },
 ): GameState {
   if (civCount < 2 || civCount > 6 || !Number.isInteger(civCount))
     throw new Error('Expected 2–6 civilizations');
   const playerDef = CIV_LIST.find((c) => c.id === player);
-  if (!playerDef || !['Chieftain', 'Prince', 'Emperor'].includes(difficulty))
+  if (!playerDef || !Object.hasOwn(DIFFICULTIES, difficulty))
     throw new Error('Invalid campaign settings');
+  const { worldType, startingForces } = options;
+  if (!WORLD_TYPES.includes(worldType) ||
+      !STARTING_FORCES.includes(startingForces)) throw new Error('Invalid world or start');
   const roster = [playerDef, ...CIV_LIST.filter((c) => c !== playerDef)].slice(0, civCount);
   const rng = { rngState: seed | 0 };
   const tileCount = width * height;
@@ -111,6 +120,28 @@ export function createInitialGameState(
         ry: height * 0.31,
       })),
     );
+  }
+
+  if (worldType !== 'Frontier') {
+    continents.length = 0;
+    const phase = nextRandom(rng);
+    const addLand = (x: number, y: number, rx: number, ry: number) => continents.push({
+      cx: ((x + phase) % 1) * width, cy: y * height, rx: rx * width, ry: ry * height,
+    });
+    if (worldType === 'Pangaea') {
+      for (let i = 0; i < 4; i++)
+        addLand(i * 0.175, 0.44 + nextRandom(rng) * 0.12, 0.23, 0.32 + nextRandom(rng) * 0.08);
+    } else if (worldType === 'Continents') {
+      for (const x of [0, 0.5]) {
+        addLand(x, 0.36, 0.205, 0.28);
+        addLand(x + nextRandom(rng) * 0.07, 0.62, 0.205, 0.28);
+      }
+    } else {
+      for (let row = 0; row < 2; row++)
+        for (let col = 0; col < 3; col++)
+          addLand(col / 3 + row * 0.12, 0.29 + row * 0.42 + nextRandom(rng) * 0.04,
+            0.13 + nextRandom(rng) * 0.02, 0.17 + nextRandom(rng) * 0.03);
+    }
   }
 
   const moisture = regionalField(width, height, 7, rng);
@@ -167,7 +198,7 @@ export function createInitialGameState(
 
   // Pick a nearby playable site before adding starting resources. A fertile pocket
   // enclosed by a mountain range is a poor capital even if the city tile is good.
-  const anchors = civCount > 2 ? starts : continents.slice(0, 2).map(c => ({
+  const anchors = worldType !== 'Frontier' || civCount > 2 ? starts : continents.slice(0, 2).map(c => ({
     x: Math.round(c.cx), y: Math.round(c.cy),
   }));
   const capitals: GridCoord[] = [];
@@ -184,11 +215,15 @@ export function createInitialGameState(
     return false;
   };
   for (const anchor of anchors) {
-    const sites = tiles.filter(t => t.y >= 2 && t.y < height - 2 && isPassableLand(t.terrain) &&
-      capitals.every(c => chebyshevDistance(c, t, width) >= minSpacing));
+    const spacing = (tile: Tile) => capitals.reduce((d, capital) =>
+      Math.min(d, chebyshevDistance(capital, tile, width)), Infinity);
+    const land = tiles.filter(t => t.y >= 2 && t.y < height - 2 && isPassableLand(t.terrain));
+    const sites = land.filter(t => spacing(t) >= minSpacing);
     sites.sort((a, b) => chebyshevDistance(anchor, a, width) - chebyshevDistance(anchor, b, width));
     const site = sites.find(t => (t.terrain === 'grassland' || t.terrain === 'plains') && hasRoom(t))
-      ?? sites.find(hasRoom) ?? sites[0] ?? anchor;
+      ?? sites.find(hasRoom)
+      ?? land.filter(t => spacing(t) > 2).sort((a, b) => spacing(b) - spacing(a)).find(hasRoom)
+      ?? sites[0] ?? anchor;
     capitals.push({ x: site.x, y: site.y });
   }
   const romePos = capitals[0]!;
@@ -216,12 +251,7 @@ export function createInitialGameState(
       templateId: id,
       isHuman: id === player,
       era: 1,
-      gold:
-        25 +
-        ((difficulty === 'Chieftain' && id === player) ||
-        (difficulty === 'Emperor' && id !== player)
-          ? 50
-          : 0),
+      gold: 25 + campaignHandicap({difficulty, campaignOptions: options}, {isHuman: id === player, templateId: id}).startingGold,
       activeTechId: id === player ? null : 'pottery',
       techProgress: 0,
       unlockedTechs: [],
@@ -246,29 +276,33 @@ export function createInitialGameState(
     for (const tile of ring.slice(0, 2)) {
       if (!isPassableLand(tile.terrain)) tile.terrain = tile.terrain === 'mountain' ? 'hills' : 'plains';
     }
-    const cityId = 'city_' + def.id + '_1';
-    const wonders = def.effects.startingWonders;
-    cities[cityId] = {
-      id: cityId,
-      name: def.cityNames[0]!,
-      ownerCivId: civ.id,
-      isCapital: true,
-      pos,
-      population: 1,
-      foodProgress: 0,
-      productionQueue: civ.isHuman ? [] : [{ kind: 'unit', id: 'warrior' }],
-      productionProgress: 0,
-      buildings: [],
-      wonders: wonders ? [wonders[Math.floor(nextRandom(rng) * wonders.length)]!] : [],
-      cultureTotal: 0,
-      borderLevel: 1,
-      loyalty: 100,
-      focus: 'balanced',
-      lockedTiles: [],
-    };
-    for (let j = 1; j <= 3; j++)
-      spawn('unit_' + def.id + '_warrior_' + j, civ.id, 'warrior', neighbors[0]!);
-    spawn('unit_' + def.id + '_settler_1', civ.id, 'settler', neighbors[1]!);
+    if (startingForces === 'Established') {
+      const cityId = 'city_' + def.id + '_1';
+      const wonders = def.effects.startingWonders;
+      cities[cityId] = {
+        id: cityId,
+        name: def.cityNames[0]!,
+        ownerCivId: civ.id,
+        isCapital: true,
+        pos,
+        population: 1,
+        foodProgress: 0,
+        productionQueue: civ.isHuman ? [] : [{ kind: 'unit', id: 'warrior' }],
+        productionProgress: 0,
+        buildings: [],
+        wonders: wonders ? [wonders[Math.floor(nextRandom(rng) * wonders.length)]!] : [],
+        cultureTotal: 0,
+        borderLevel: 1,
+        loyalty: 100,
+        focus: 'balanced',
+        lockedTiles: [],
+      };
+      for (let j = 1; j <= 3; j++)
+        spawn('unit_' + def.id + '_warrior_' + j, civ.id, 'warrior', neighbors[0]!);
+      spawn('unit_' + def.id + '_settler_1', civ.id, 'settler', neighbors[1]!);
+    } else {
+      spawn('unit_' + def.id + '_settler_1', civ.id, 'settler', pos);
+    }
     const luxury = RESOURCE_LIST.filter((r) => r.category === 'luxury')[i]!;
     const luxuryTile = ring.find(t => isPassableLand(t.terrain) && luxury.validTerrains.includes(t.terrain)) ?? ring[2]!;
     if (!isPassableLand(luxuryTile.terrain) || !luxury.validTerrains.includes(luxuryTile.terrain)) luxuryTile.terrain = luxury.validTerrains[0]!;
@@ -291,6 +325,7 @@ export function createInitialGameState(
       if (!valid.includes(tile.terrain) || !isPassableLand(tile.terrain)) tile.terrain = valid[0]!;
       tile.resource = id;
     }
+    // Reserve the founding site and its approaches while placing ruins and camps.
     for (const n of [pos, ...neighbors]) tileAt(n).ownerCivId = civ.id;
     return civ;
   });
@@ -381,6 +416,7 @@ export function createInitialGameState(
   const state: GameState = {
     version: 2,
     difficulty,
+    campaignOptions: { ...options },
     seed,
     rngState: rng.rngState,
     nextEntitySeq: 100,
@@ -408,6 +444,10 @@ export function restoreGameState(saved: GameState): GameState {
   if (
     !saved ||
     ![1, 2].includes(saved.version) ||
+    (saved.difficulty !== undefined && !Object.hasOwn(DIFFICULTIES, saved.difficulty)) ||
+    (saved.campaignOptions !== undefined && (!saved.campaignOptions ||
+      !WORLD_TYPES.includes(saved.campaignOptions.worldType) ||
+      !STARTING_FORCES.includes(saved.campaignOptions.startingForces))) ||
     !Number.isSafeInteger(saved.map?.width) ||
     saved.map.width < 1 ||
     !Number.isSafeInteger(saved.map.height) ||
@@ -530,7 +570,7 @@ export function restoreGameState(saved: GameState): GameState {
       )
     )
       throw new Error('Invalid diplomacy data');
-    if (!saved.civs.some((c) => 'scienceRate' in c)) return saved;
+    if (!saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
   }
   const state = structuredClone(saved);
   for (const civ of state.civs) Reflect.deleteProperty(civ, 'scienceRate');
@@ -540,6 +580,12 @@ export function restoreGameState(saved: GameState): GameState {
     rebuildBorders(state);
     for (const civ of state.civs) recomputeVisibility(state, civ.id);
     updateContacts(state);
+  }
+  for (const civ of state.civs) {
+    if (isEliminated(state, civ)) {
+      removeDefeatedForces(state, civ);
+      recomputeVisibility(state, civ.id);
+    }
   }
   return state;
 }

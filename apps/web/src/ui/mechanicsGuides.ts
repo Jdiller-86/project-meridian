@@ -45,7 +45,7 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'A foreign troop’s flag shows its civilization color. Crossed blades mark enemies, and the label names the civilization and your treaty. Bring a combat unit with movement remaining next to a hostile target to check the combat odds.',
     sections: [
       ['Choose your ground', 'The defender benefits from its tile. A warrior defending a forest has better odds than the same warrior on open plains. Fortify adds a defensive bonus, and city walls protect a garrison against most attackers.'],
-      ['Attack a settlement', 'Declare war through Diplomacy before attacking another civilization. When a rival declares war on you, play pauses for its declaration. Select an At war alert on the map to visit that rival’s court. Barbarians are already hostile. Defeat the defenders to take a city. If several units defend the tile, you may need several attacks.'],
+      ['Attack a settlement', 'Declare war through Diplomacy before attacking another civilization. When a rival declares war on you, play pauses for its declaration. Select an At war alert on the map to visit that rival’s court. Barbarians are already hostile. Defeat the defenders to take a city. If several units defend the tile, you may need several attacks. Taking an established civilization’s last city eliminates it and disbands its remaining forces.'],
     ],
     related: ['terrain/forest', 'buildings/city_walls', 'mechanics/groups', 'mechanics/healing', 'mechanics/diplomacy'],
   },
@@ -72,7 +72,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'growth', name: 'Founding and growing cities', illustration: ['actions', 'found_city'],
     introduction: 'Choose a site for its nearby tiles. Citizens work those tiles for food, production and trade as the settlement grows.',
     sections: [
-      ['Found a city', 'Move a settler onto land outside foreign borders, at least three steps from every city, counting diagonals. Choose Found City. The settler becomes the settlement. Training a replacement requires a city of at least two people and takes one population when completed.'],
+      ['Found a city', 'Move a settler onto land outside foreign borders, at least three steps from every city, counting diagonals. Choose Found City. The settler becomes the settlement. In a lone-settler start, this first city is your capital. Training a replacement requires a city of at least two people and takes one population when completed.'],
       ['Feed the population', 'The city center provides yields automatically. Each citizen consumes two food per turn. A surplus fills the growth meter. Set Focus to Food when growth stalls, or Production when a build matters more.'],
       ['Check happiness', 'Pin a plot in the Citizens ledger to reserve a worker there. The governor uses your focus to assign everyone else. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
     ],
@@ -128,7 +128,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'victory', name: 'Winning the game', illustration: ['icons', 'victory'],
     introduction: 'Open Victory during a campaign to compare civilizations and check what your chosen victory still requires.',
     sections: [
-      ['Domination', 'Control at least three quarters of all cities, or capture and hold the starting capital of every rival civilization.'],
+      ['Domination', 'Once all surviving civilizations have settled, control at least three quarters of all cities. You can also hold every rival’s original capital or be the last surviving civilization.'],
       ['Spaceflight', `Build the Apollo Program and every spaceship module. With Space Flight researched, choose Launch spaceship in Victory. Your ship wins on arrival ${ARRIVAL_TURNS} turns after launch.`],
       ['Economic victory', `Save ${ECONOMIC_TARGET.toLocaleString('en-US')} gold, then build the World Bank in your capital. Keep that treasury through its ${BUILDINGS_BY_ID.world_bank!.cost} turns of construction. Spending below the target interrupts the project.`],
       ['Cultural victory', `Earn ${CULTURAL_TARGET} milestones and hold the United Nations wonder. Completing wonders, earning Great People through culture and gaining cities through loyalty flips all contribute milestones.`],

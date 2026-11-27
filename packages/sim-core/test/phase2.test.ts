@@ -1,10 +1,10 @@
+import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { CIV_LIST, UNITS_BY_ID } from '@meridian/content';
 import {
   applyCommand,
   availableResource,
   chebyshevDistance,
-  createInitialGameState,
   getAvailableBuilds,
   getNeighbors8,
   getTileIndex,
@@ -22,7 +22,7 @@ import {
 } from '../src/index.js';
 
 function fixture() {
-  const s = createInitialGameState(2026);
+  const s = established(2026);
   for (const t of s.map.tiles) {
     t.terrain = 'plains';
     t.resource = null;
@@ -81,7 +81,7 @@ describe('Culture, supply and frontier loyalty', () => {
     expect(getAvailableBuilds(s, rome).units.map((u) => u.id)).not.toContain('swordsman');
   });
   it('keeps the oldest export across trading partners when supply drops', () => {
-    const s = createInitialGameState(2026, 36, 36, 3);
+    const s = established(2026, 36, 36, 3);
     const [seller, newer, older] = s.civs;
     const capital = s.cities['city_' + seller!.templateId + '_1']!;
     for (const tile of s.map.tiles) tile.resource = null;
@@ -162,7 +162,7 @@ describe('Culture, supply and frontier loyalty', () => {
     tile(ring[3]!.x, ring[3]!.y).ownerCivId = egypt.ownerCivId;
     resolveLoyalty(s, rome.ownerCivId);
     expect(rome.loyaltyLoss).toBe(3);
-    const guard = createInitialGameState(2).units.unit_rome_warrior_1!;
+    const guard = established(2).units.unit_rome_warrior_1!;
     s.units[guard.id] = { ...guard, pos: rome.pos };
     resolveLoyalty(s, rome.ownerCivId);
     expect(rome.loyalty).toBe(97);
@@ -184,7 +184,7 @@ describe('Culture, supply and frontier loyalty', () => {
 describe('Six-civ utility turns and diplomacy', () => {
   it('seeds balanced, spaced starts, revealed luxuries, hidden strategics, camps and ruins', () => {
     for (const n of [4, 5, 6]) {
-      const s = createInitialGameState(7, 44, 28, n),
+      const s = established(7, 44, 28, n),
         cities = Object.values(s.cities);
       expect(cities).toHaveLength(n);
       expect(new Set(CIV_LIST.map((c) => c.color)).size).toBe(6);
@@ -257,7 +257,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     rome.population = 3;
     s.civs[0]!.unlockedTechs.push('bronze_working');
     expect(productionOrder(s, rome)).toMatchObject({ id: 'settler' });
-    const enemy = createInitialGameState(2).units.unit_barb_1!;
+    const enemy = established(2).units.unit_barb_1!;
     enemy.pos = { x: 1, y: 10 };
     s.units[enemy.id] = enemy;
     recomputeVisibility(s, rome.ownerCivId);
@@ -328,13 +328,13 @@ describe('Six-civ utility turns and diplomacy', () => {
 });
 
 it('resumes the same AI turn after a save round trip', () => {
-  const { nextState } = runAiTurn(createInitialGameState(2026));
+  const { nextState } = runAiTurn(established(2026));
   const restored = restoreGameState(JSON.parse(JSON.stringify(nextState)));
   expect(runAiTurn(restored)).toEqual(runAiTurn(nextState));
 });
 
 it('rejects newer and incomplete save formats before playing a turn', () => {
-  const s = createInitialGameState(2026);
+  const s = established(2026);
   expect(() => restoreGameState({ ...s, version: 3 })).toThrow();
   expect(() => restoreGameState({ ...s, map: { ...s.map, tiles: [] } })).toThrow();
   const city = s.cities.city_rome_1!;

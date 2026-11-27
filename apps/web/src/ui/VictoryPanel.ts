@@ -1,6 +1,7 @@
 import { CIVS_BY_ID } from '@meridian/content';
 import {
   canLaunch,
+  isEliminated,
   CULTURAL_TARGET,
   ECONOMIC_TARGET,
   MODULES,
@@ -56,19 +57,19 @@ export class VictoryPanel {
   render() {
     const state = this.state(),
       human = state.civs.find((c) => c.isHuman)!;
-    if (state.winner) {
-      const winner = state.civs.find((c) => c.id === state.winner!.civId)!;
+    if (state.winner || isEliminated(state, human)) {
+      const winner = state.civs.find(c => c.id === state.winner?.civId);
       const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
       document.getElementById('endgame-title')!.textContent =
-        winner.id === human.id ? 'Victory' : 'Defeat';
+        winner?.id === human.id ? 'Victory' : 'Defeat';
       document.getElementById('endgame-summary')!.textContent =
-        CIVS_BY_ID[winner.templateId]!.name +
+        state.winner && winner ? CIVS_BY_ID[winner.templateId]!.name +
         ' won ' +
         (state.winner.victoryType === 'economic' ? 'an ' : 'a ') +
         labels[state.winner.victoryType].toLowerCase() +
         ' victory on turn ' +
         (state.victoryTurn ?? state.turn) +
-        '.';
+        '.' : 'Your civilization has been eliminated on turn ' + state.turn + '.';
       document.getElementById('empire-stats')!.replaceChildren(
         ...[
           [cities.length, 'Cities'],
@@ -94,7 +95,7 @@ export class VictoryPanel {
     content.replaceChildren();
     for (const civ of state.civs.filter(
       (c) =>
-        c.templateId !== 'barbarians' && (c.id === human.id || relation(state, human.id, c.id).met),
+        c.templateId !== 'barbarians' && !isEliminated(state, c) && (c.id === human.id || relation(state, human.id, c.id).met),
     )) {
       const section = element('section');
       section.append(

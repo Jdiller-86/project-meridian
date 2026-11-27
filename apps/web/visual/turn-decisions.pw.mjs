@@ -9,7 +9,17 @@ for (const width of [390, 1280]) {
     const start = page.getByRole('button', {name: 'Start campaign', exact: true});
     await expect(start).toBeDisabled();
     await chooseCivilization(page, 'Greece');
+    await expect(page.getByRole('combobox', {name: 'Starting forces'})).toHaveText('Lone settler');
+    await page.getByRole('combobox', {name: 'World type'}).click();
+    await page.getByRole('option', {name: 'Archipelago'}).click();
+    await page.getByRole('combobox', {name: 'Difficulty'}).click();
+    await page.getByRole('option', {name: 'Deity'}).click();
+    await expect(page.locator('#difficulty-help')).toContainText('+4 science and production');
     await start.click();
+    await expect(page.locator('#unit-name')).toHaveText('Settler');
+    await expect(page.locator('#turn-decisions')).toBeHidden();
+    await page.locator('#btn-found-city').click();
+    await page.getByRole('button', {name:'Acknowledge'}).click();
     const orders = page.locator('#turn-decisions');
     await expect(orders).toContainText('Athens');
     await orders.getByRole('button', {name: /Choose research/}).click();
@@ -28,7 +38,7 @@ for (const width of [390, 1280]) {
     await orders.getByRole('button', {name: 'Back to map'}).click();
     await page.locator('#btn-end-turn').click();
     await expect(orders).toContainText('Choose production');
-    await expect(orders).toContainText('units await orders');
+    await expect(orders).not.toContainText('Review units');
     await expect(page.locator('#hud-turn')).toHaveText('1');
   });
 }

@@ -1,3 +1,4 @@
+import { campaignHandicap } from './handicap.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
@@ -54,7 +55,8 @@ export function computeEffectiveStrength(
     modifiers.push({ label: 'Army (3x)', value: 3.0 });
   }
 
-  let modPct = 0;
+  let modPct = campaignHandicap(state, civ).strengthPercent / 100;
+  if (modPct) modifiers.push({label: state.difficulty!, value: modPct});
   if (unit.veteranTier === 1) {
     modPct += 0.5;
     modifiers.push({ label: 'Veteran', value: 0.5 });

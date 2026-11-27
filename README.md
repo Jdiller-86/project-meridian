@@ -20,11 +20,15 @@ The desktop game opens fullscreen in its own window. The game and soundtrack are
 
 ## Run from source
 
-Run `pnpm dev` and open the local URL. From the title screen, choose **New campaign**, continue your autosave, or open a manual save. The compass in the campaign header saves your progress and returns to the title. The standard campaign uses a 36 × 36 map. Setup also offers 28 × 28 and 44 × 44 maps. Existing saves retain their original dimensions and opponents.
+Run `pnpm dev` and open the local URL. From the title screen, choose **New campaign**, continue your autosave, or open a manual save. The compass in the campaign header saves your progress and returns to the title. A new campaign starts with one settler. Move to a site or choose **Found City** immediately to establish your capital. **Established empire** starts each civilization with a capital, a settler, and three warriors.
+
+Choose Continents, Pangaea, Archipelago, or Frontier, a map size of 28, 36, or 44 tiles per side, and one to five opponents. The eight difficulty levels run from Settler to Deity. Prince gives both sides equal footing. Setup shows the exact treasury, city output, and unit strength bonuses for the selected level. Existing saves keep their original map and difficulty bonuses.
 
 Drag the map with one finger or a mouse, or use WASD to pan. Scroll east or west to circle the world. The zoom-out limit adjusts to your window so each location appears only once. Pinch the map, scroll with two fingers on a trackpad, or turn the mouse wheel to zoom around the pointer. Tap or click a friendly unit to select it, then tap a highlighted destination to move or attack. Choose **Move** (or press **M**) to target a friendly stack or a more distant tile. On a shared tile, open the unit count to select a unit or move ready units of the same domain together. Choose a highlighted destination or press **Esc** to cancel the group order. Wounded units can **Rest** for 1 extra HP per turn. Rest spends the remaining movement and ends automatically at full health. Choose **Wake** to give orders sooner. With a mouse, hold the right button to preview an order and release to issue it. Press **Y** to toggle yields.
 
-Choose your civilization at setup. At the start of a turn, **Your orders** lists available research and cities waiting for production. Select the portraits on a technology card to read each advisor’s recommendation. **Back to map** defers the decision. **End Turn** lets you review outstanding orders or proceed with them open.
+Taking an established civilization’s last city eliminates it, disbands its forces, and removes it from Victory and Diplomacy. Before settlement, losing the founding settler also eliminates a civilization.
+
+At the start of a turn, **Your orders** lists available research and cities waiting for production. Select the portraits on a technology card to read each advisor’s recommendation. **Back to map** defers the decision. **End Turn** lets you review outstanding orders or proceed with them open.
 
 Open a friendly city to manage its production queue, workforce, and holdings. Add projects from the catalogue, move orders earlier or later, or rush the current unit or building with gold. In **Citizens**, pin a plot on the territory map or in the list to assign a worker. The governor fills the other jobs according to city focus. **Holdings** shows completed buildings and wonders, upkeep, connected resources, and the garrison.
 

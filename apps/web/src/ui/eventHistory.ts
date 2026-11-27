@@ -1,5 +1,5 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import type { GameState, SimEvent } from '@meridian/sim-core';
+import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
 import { majorEvents, type EventNotice } from './majorEvents.js';
 
 export interface HistoryEntry {
@@ -10,7 +10,8 @@ export interface HistoryEntry {
 
 export function openingHistory(state: GameState): HistoryEntry[] {
   const human = state.civs.find(c => c.isHuman)!;
-  const capital = Object.values(state.cities).find(city => city.isCapital && city.ownerCivId === human.id)!;
+  const capital = Object.values(state.cities).find(city => city.isCapital && city.ownerCivId === human.id);
+  if (!capital) return [{ turn: state.turn, title: 'The first settlers', body: 'Your settlers set out to found a capital.' }];
   return [{ turn: state.turn, title: capital.name + ' founded', body: capital.name + ' became your capital.' }];
 }
 
@@ -25,7 +26,9 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
   });
   const human = state.civs.find(c => c.isHuman)!;
   for (const event of events) {
-    if (event.type === 'VICTORY') {
+    if (event.type === 'CIV_ELIMINATED' && event.civId === human.id) {
+      entries.push({turn, title: 'Defeat', body: 'Your civilization was eliminated.'});
+    } else if (event.type === 'VICTORY') {
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
       entries.push({turn, title: winner.isHuman ? 'Victory' : 'Defeat', body: CIVS_BY_ID[winner.templateId]!.name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.'});
@@ -53,7 +56,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         body: 'Battle at (' + event.target.x + ', ' + event.target.y + ').'});
     }
   }
-  return { notices: state.winner ? [] : reports, records: entries };
+  return { notices: state.winner || isEliminated(state, human) ? [] : reports, records: entries };
 }
 
 export function bindEventHistory(read: () => HistoryEntry[]) {

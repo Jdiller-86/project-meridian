@@ -1,4 +1,4 @@
-import { ARRIVAL_TURNS, canLaunch } from '../systems/victory.js';
+import { ARRIVAL_TURNS, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
 import {
   atWar,
@@ -269,10 +269,17 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       );
       if (!opponent || !atWar(nextState, active.id, opponent.ownerCivId))
         return reject(state, cmd.type, 'Declare war first');
+      const defendingCiv = state.civs.find(c => c.id === opponent.ownerCivId)!;
       const wasCamp = tile.hasBarbarianCamp;
       const events = resolveCombat(nextState, cmd.attackerId, cmd.target);
       if (events.length === 0) {
         return reject(nextState, cmd.type, 'No valid combat target on tile');
+      }
+      for (const contender of [active, defendingCiv]) {
+        if (!isEliminated(state, contender) && isEliminated(nextState, contender)) {
+          removeDefeatedForces(nextState, contender);
+          events.push({ type: 'CIV_ELIMINATED', civId: contender.id });
+        }
       }
       if (
         wasCamp &&
@@ -431,18 +438,22 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         cmd.name ?? civDef?.cityNames[existingCount] ?? `Colony ${existingCount + 1}`;
 
       nextState.nextEntitySeq += 1;
-      const cityId = `city_${civ.templateId}_${nextState.nextEntitySeq}`;
+      const originalCapital = 'city_' + civ.templateId + '_1';
+      const firstCapital = !nextState.cities[originalCapital];
+      const cityId = firstCapital ? originalCapital : `city_${civ.templateId}_${nextState.nextEntitySeq}`;
+      const wonders = firstCapital && civDef?.effects.startingWonders;
       nextState.cities[cityId] = {
         id: cityId,
         name: cityName,
         ownerCivId: civ.id,
-        isCapital: existingCount === 0,
+        isCapital: firstCapital || existingCount === 0,
         pos: { x: wx, y: settler.pos.y },
         population: 1,
         foodProgress: 0,
         productionQueue: civ.isHuman ? [] : [{ kind: 'unit', id: 'warrior' }],
         productionProgress: 0,
         buildings: [],
+        wonders: wonders ? [wonders[Math.floor(nextRandom(nextState) * wonders.length)]!] : [],
         cultureTotal: 0,
         borderLevel: 1,
         loyalty: 100,

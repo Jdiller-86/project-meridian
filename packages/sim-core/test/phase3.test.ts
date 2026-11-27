@@ -1,8 +1,8 @@
+import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/content';
 import {
   applyCommand,
-  createInitialGameState,
   computeEffectiveStrength,
   getTileIndex,
   pairKey,
@@ -18,7 +18,7 @@ import {
   type PlayerCommand,
 } from '../src/index.js';
 
-const setup = () => createInitialGameState(2026, 44, 28, 6);
+const setup = () => established(2026, 44, 28, 6);
 const rome = 'civ_rome',
   capital = 'city_rome_1';
 function issue(s: GameState, cmd: PlayerCommand) {

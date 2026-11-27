@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import difficulties from '../data/difficulties.json' with { type: 'json' };
 import healingJson from '../data/healing.json' with { type: 'json' };
 import terrainJson from '../data/terrain.json' with { type: 'json' };
 import unitsJson from '../data/units.json' with { type: 'json' };
@@ -22,6 +23,15 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+
+export type Difficulty = keyof typeof difficulties;
+const handicap = z.object({
+  beneficiary: z.enum(['player', 'rival', 'none']),
+  startingGold: z.number().int().nonnegative(),
+  cityYield: z.number().int().nonnegative(),
+  strengthPercent: z.number().int().nonnegative(),
+});
+export const DIFFICULTIES = z.record(z.enum(Object.keys(difficulties) as Difficulty[]), handicap).parse(difficulties);
 
 export const HEALING = z.object({
   field: z.number().min(0).max(1),

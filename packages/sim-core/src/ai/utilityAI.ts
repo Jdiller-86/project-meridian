@@ -1,4 +1,4 @@
-import { canLaunch } from '../systems/victory.js';
+import { canLaunch, isEliminated } from '../systems/victory.js';
 import {
   TECHS_BY_ID,
   CIVS_BY_ID,
@@ -175,11 +175,11 @@ export function runAiTurn(
   };
   const own = () => Object.values(state.units).filter((u) => u.ownerCivId === civId && !u.resting);
   const leader = CIVS_BY_ID[civ.templateId];
-  if (leader) {
+  if (leader && !isEliminated(state, civ)) {
     if (canLaunch(civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);
-      if (!pair.met || other.id === civId || other.templateId === 'barbarians') continue;
+      if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
       const score = Object.values(relationshipFactors(state, civId, other.id)).reduce(
         (a, b) => a + b,
         0,

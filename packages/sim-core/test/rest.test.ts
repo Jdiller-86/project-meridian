@@ -1,9 +1,10 @@
+import { established } from './established.js';
 import { expect, it } from 'vitest';
 import { HEALING } from '@meridian/content';
-import { applyCommand, createInitialGameState, getMoveGroup, getReachableTiles, healingPerTurn, restoreGameState } from '../src/index.js';
+import { applyCommand, getMoveGroup, getReachableTiles, healingPerTurn, restoreGameState } from '../src/index.js';
 
 function campaign() {
-  const state = createInitialGameState(2026);
+  const state = established(2026);
   const unit = state.units.unit_rome_warrior_1!;
   unit.pos = { ...Object.values(state.cities).find(c => c.ownerCivId === unit.ownerCivId)!.pos };
   unit.hp = 1;

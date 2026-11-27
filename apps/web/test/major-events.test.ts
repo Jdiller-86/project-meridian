@@ -5,7 +5,7 @@ import { majorEvents } from '../src/ui/majorEvents.js';
 import { campaignEvents } from '../src/ui/eventHistory.js';
 
 function campaign() {
-  const before = createInitialGameState(2026, 44, 28, 6, 'rome');
+  const before = createInitialGameState(2026, 44, 28, 6, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   const state = structuredClone(before);
   const human = state.civs.find(civ => civ.isHuman)!;
   const rival = state.civs.find(civ => civ.templateId === 'egypt')!;

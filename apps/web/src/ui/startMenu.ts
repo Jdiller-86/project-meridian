@@ -41,7 +41,8 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
     fresh.onclick = () => setup.open(async s => {
       choices.inert = true;
       status.textContent = 'Charting the world…';
-      const game = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty);
+      const game = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
+        { worldType: s.worldType, startingForces: s.startingForces });
       const history = openingHistory(game);
       const written = await saveGameState('autosave', game, history).then(() => true, () => false);
       enter({ state: game, history }, written ? 'ready' : 'write-failed');
