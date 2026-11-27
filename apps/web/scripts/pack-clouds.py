@@ -14,7 +14,7 @@ for name, entry in sheet["frames"].items():
     # penumbra varies in opacity; terrain receives one even shadow inside it.
     density = cloud.getchannel("A").filter(ImageFilter.GaussianBlur(7))
     mask = density.point(lambda a: max(0, min(255, (a - 68) * 11)))
-    cloud.putalpha(mask.filter(ImageFilter.GaussianBlur(2)))
+    cloud.putalpha(mask.filter(ImageFilter.GaussianBlur(4)))
     frame = entry["frame"]
     atlas.paste(cloud, (frame["x"], frame["y"]))
 atlas.save(root / "atlas.png", optimize=True)

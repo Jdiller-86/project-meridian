@@ -33,12 +33,6 @@ export function terrainVariants({ map, seed }: GameState) {
   return variants;
 }
 
-export function fogFrame(wrappedX: number, y: number) {
-  const hash = (Math.imul(wrappedX, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
-  const roll = hash % 100;
-  return roll < 65 ? (roll % 2 ? 3 : 0) : [1, 2, 4, 5][roll % 4]!;
-}
-
 export function roadMask(x: number, y: number, hasRoad: (x: number, y: number) => boolean) {
   let mask = 0;
   for (let i = 0; i < 4; i++) {

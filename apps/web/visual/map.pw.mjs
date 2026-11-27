@@ -83,3 +83,140 @@ for (const scene of ['capital', 'unoccupied', 'frontier']) {
     expect(missing, 'Tile sides with missing border pixels').toEqual([]);
   });
 }
+
+test('a plains pass preserves its playable interior between mountain ridges', async ({ page }) => {
+  await page.goto('/');
+  const canvas = page.locator('#app canvas');
+  const shots = [];
+  for (const scene of ['pass', 'open-pass']) {
+    await page.locator('#hud:not([inert])').waitFor();
+    await page.evaluate(
+      async (name) => (await import('/visual/scenes.js')).prepareScene(name),
+      scene,
+    );
+    await page.reload();
+    await page.locator('#hud:not([inert])').waitFor();
+    shots.push(
+      (await canvas.screenshot({ style: '#hud { visibility:hidden }' })).toString('base64'),
+    );
+  }
+  const [plains, ridge] = await page.evaluate(async (pair) => {
+    const pixels = await Promise.all(
+      pair.map(async (png) => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + png;
+        await img.decode();
+        const ctx = document.createElement('canvas').getContext('2d');
+        ctx.canvas.width = img.width;
+        ctx.canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, img.width, img.height);
+      }),
+    );
+    return [2, 3].map((offset) => {
+      const x = innerWidth / 2 + 64 * offset,
+        y = innerHeight / 2 + 32 * offset;
+      let changed = 0;
+      for (let dy = -13; dy <= 13; dy++)
+        for (let dx = -28; dx <= 28; dx++) {
+          if (Math.abs(dx) / 64 + Math.abs(dy) / 32 > 0.5) continue;
+          const idx = 4 * ((y + dy) * pixels[0].width + x + dx);
+          if (
+            [0, 1, 2].some((c) => Math.abs(pixels[0].data[idx + c] - pixels[1].data[idx + c]) > 3)
+          )
+            changed++;
+        }
+      return changed;
+    });
+  }, shots);
+  expect(plains).toBe(0);
+  expect(ridge).toBeGreaterThan(300);
+});
+
+test('the minimap and keyboard stop at all four corners of a fresh square campaign', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('#hud:not([inert])').waitFor();
+  const mini = await page.locator('#minimap').boundingBox();
+  // Each diamond tip on the minimap is an actual corner tile.
+  for (const [u, v, key, x, y] of [
+    [0.5, 0.01, 'ArrowUp', 0, 0],
+    [0.99, 0.5, 'ArrowRight', 35, 0],
+    [0.5, 0.99, 'ArrowDown', 35, 35],
+    [0.01, 0.5, 'ArrowLeft', 0, 35],
+  ]) {
+    await page.mouse.click(mini.x + mini.width * u, mini.y + mini.height * v);
+    await page.waitForTimeout(450);
+    await page.locator('#app canvas').focus();
+    await page.keyboard.down(key);
+    await page.waitForTimeout(220);
+    await page.keyboard.up(key);
+    await expect(page.locator('#map-position')).toContainText('Tile ' + x + ', ' + y + '.');
+  }
+});
+
+test('one cloud field crosses parchment and surveyed terrain and stops at the map border', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('#hud:not([inert])').waitFor();
+  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('clouds'));
+  await page.reload();
+  await page.locator('#hud:not([inert])').waitFor();
+  const canvas = page.locator('#app canvas');
+  const capture = async () =>
+    (await canvas.screenshot({ style: '#hud{visibility:hidden}' })).toString('base64');
+  const clear = await capture();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  const shadow = await capture();
+  const result = await page.evaluate(
+    async ([clear, shadow]) => {
+      const images = await Promise.all(
+        [clear, shadow].map(async (png) => {
+          const img = new Image();
+          img.src = 'data:image/png;base64,' + png;
+          await img.decode();
+          const ctx = document.createElement('canvas').getContext('2d');
+          ctx.canvas.width = img.width;
+          ctx.canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          return ctx.getImageData(0, 0, img.width, img.height).data;
+        }),
+      );
+      const opacity = (x, y) => {
+        const i = 4 * (y * innerWidth + x);
+        return (images[0][i] - images[1][i]) / Math.max(1, images[0][i]);
+      };
+      const counts = { unknown: 0, explored: 0, visible: 0, outside: 0, joins: 0 };
+      for (let y = 6; y < innerHeight - 6; y += 2)
+        for (let x = 6; x < innerWidth - 6; x += 2) {
+          const gx = 2.5 + (x - innerWidth / 2) / 128 + (y - innerHeight / 2) / 64;
+          const gy = 8.5 - (x - innerWidth / 2) / 128 + (y - innerHeight / 2) / 64;
+          if (opacity(x, y) < 0.065) continue;
+          if (gx < -0.12 || gy < -0.12) counts.outside++;
+          if (gy < 0.12 || gx < 0.12) continue;
+          if (gx < 2) counts.unknown++;
+          else if (gx < 3) counts.explored++;
+          else counts.visible++;
+          if (
+            gx > 1.97 &&
+            gx < 2 &&
+            opacity(x + 6, y) > 0.065 &&
+            Math.abs(opacity(x + 6, y) - opacity(x, y)) < 0.04
+          )
+            counts.joins++;
+        }
+      return counts;
+    },
+    [clear, shadow],
+  );
+  expect(result.unknown).toBeGreaterThan(100);
+  expect(result.explored).toBeGreaterThan(100);
+  expect(result.visible).toBeGreaterThan(100);
+  expect(result.joins).toBeGreaterThan(5);
+  expect(result.outside).toBe(0);
+});

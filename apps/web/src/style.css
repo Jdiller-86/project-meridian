@@ -1251,3 +1251,31 @@ input::-webkit-search-cancel-button { appearance: none; margin: 0; }
   .hud-topbar .topbar-stat + .topbar-stat { grid-area: 2 / 2 / 3 / 4; justify-self: end; }
   #header-actions:popover-open { inset-block-start: 82px; max-height: calc(100dvh - 94px); }
 }
+
+
+#advisor-council { width: min(900px, 96vw); }
+#advisor-council .folio-body { overflow-y: auto; max-height: calc(94dvh - 44px); padding: 6px 14px 16px; }
+#advisor-council .modal-header { align-items: center; gap: 12px; }
+#council-turn { margin-left: auto; color: #604831; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#council-offices { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: clamp(3px,1vw,10px); padding-block: 4px; }
+.council-seal { border-radius: 50%; }
+#council-offices button { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 3px; min-width: 0; border: 1px solid #ae9571; background: #e4cca2; color: #402e19; font: 650 clamp(.8rem,1.6vw,1.05rem) var(--font-display); line-height: 1.9; }
+#council-offices button:hover { background: #f1d6a0; }
+#council-offices [aria-pressed=true] { background: #51382a; border-color: #61442c; color: #fff0ce; box-shadow: inset 0 0 0 1px #d4af6b; }
+#council-offices img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.council-brief { border-block: 1px solid #af9262; padding: 15px 0; }
+.council-brief h3 { font: 600 clamp(1.4rem,3vw,1.85rem)/1.1 var(--font-display); margin: 0; }
+.council-brief p { margin: 10px 0 0; max-width: 65ch; font-size: 1.08rem; line-height: 1.48; }
+#advice-reply { font-style: italic; color: #664b30; }
+.council-orders { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#advice-next { margin-left: auto; }
+.council-orders [hidden] { display: none; }
+@media (max-width: 540px) {
+  #advisor-council .folio-body { padding: 2px 4px 8px; max-height: calc(94dvh - 22px); }
+  #advisor-council .modal-header { gap: 5px; }
+  #advisor-council .modal-header h2 { font-size: 1.4rem; }
+  #council-turn { font-size: .79rem; }
+  #council-offices button { padding: 1px; font-size: clamp(.64rem, 2.7vw,.84rem); }
+  .council-brief { padding-block: 10px; }
+  .council-brief p { font-size: 1rem; }
+}

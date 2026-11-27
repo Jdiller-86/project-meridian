@@ -164,19 +164,14 @@ export class Minimap {
     }
     ctx.closePath();
     ctx.clip();
-    const copy = Math.floor(
-      ((v.left + v.width / 2) / TILE_W + (v.top + v.height / 2) / TILE_H) / width,
-    );
-    for (let n = copy - 1; n <= copy + 1; n++) {
-      const x = this.offset.x + (v.left - (n * width * TILE_W) / 2) * s,
-        y = this.offset.y + (v.top - (n * width * TILE_H) / 2) * s;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#49351e';
-      ctx.strokeRect(x, y, v.width * s, v.height * s);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#f2cf78';
-      ctx.strokeRect(x, y, v.width * s, v.height * s);
-    }
+    const x = this.offset.x + v.left * s,
+      y = this.offset.y + v.top * s;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#49351e';
+    ctx.strokeRect(x, y, v.width * s, v.height * s);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#f2cf78';
+    ctx.strokeRect(x, y, v.width * s, v.height * s);
     ctx.restore();
   }
 }

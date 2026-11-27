@@ -54,14 +54,18 @@ export class TerrainGround {
     this.pages.clear();
   }
 
-  tile(x: number, y: number, width: number, neighbors: TerrainType[]) {
+  tile(x: number, y: number, width: number, neighbors: TerrainType[], unexplored = 0) {
     const types = neighbors.map((t) => biome[t]);
-    const signature = types.reduce((value, t) => value * 9 + t, 0);
+    const signature = types.reduce((value, t) => value * 9 + t, unexplored);
     const key = y * width + x;
     const cell = this.cells.get(key);
     if (cell?.signature === signature) return cell.texture;
 
     const materials = types.map((t) => (t < 6 ? t : 0));
+    const hiddenNeighbors = types.flatMap((_, i) =>
+      unexplored & (1 << i) ? [[(i % 3) - 1, Math.floor(i / 3) - 1] as const] : [],
+    );
+    const waterCorners = materials.map((m) => Number(m === 4 || m === 5));
     const pageKey = Math.floor(x / pageSize) + ',' + Math.floor(y / pageSize);
     let page = this.pages.get(pageKey);
     if (!page) {
@@ -89,23 +93,28 @@ export class TerrainGround {
           row = Math.floor(ay);
         const txCell = ax - col,
           tyCell = ay - row;
-        const fx = smooth(txCell),
-          fy = smooth(tyCell),
-          n = row * 3 + col;
-        const h00 = elevations[types[n]!]!,
-          h10 = elevations[types[n + 1]!]!;
-        const h01 = elevations[types[n + 3]!]!,
-          h11 = elevations[types[n + 4]!]!;
-        const highland = (h00 * (1 - fx) + h10 * fx) * (1 - fy) + (h01 * (1 - fx) + h11 * fx) * fy;
-        const slope =
-          ((h10 - h00) * (1 - fy) + (h11 - h01) * fy) * 6 * txCell * (1 - txCell) +
-          ((h01 - h00) * (1 - fx) + (h11 - h10) * fx) * 6 * tyCell * (1 - tyCell);
+        const shoreX = smooth(txCell),
+          shoreY = smooth(tyCell);
+        const n = row * 3 + col;
+
+        const water =
+          (waterCorners[n]! * (1 - shoreX) + waterCorners[n + 1]! * shoreX) * (1 - shoreY) +
+          (waterCorners[n + 3]! * (1 - shoreX) + waterCorners[n + 4]! * shoreX) * shoreY;
+        // Keep the interior of a land tile its own pigment. Open the transition
+        // band at water so beaches and coves can follow the coastline.
+        const coastal = smooth(clamp(water * 4));
+        const landX = smooth(clamp((u + 0.5 - col + 0.2 * (ax - u - 0.5) - 0.29) / 0.42));
+        const landY = smooth(clamp((v + 0.5 - row + 0.2 * (ay - v - 0.5) - 0.29) / 0.42));
+        const fx = landX + (shoreX - landX) * coastal,
+          fy = landY + (shoreY - landY) * coastal;
+        const highland =
+          (elevations[types[n]!]! * (1 - fx) + elevations[types[n + 1]!]! * fx) * (1 - fy) +
+          (elevations[types[n + 3]!]! * (1 - fx) + elevations[types[n + 4]!]! * fx) * fy;
         weights.fill(0);
         weights[materials[n]!]! += (1 - fx) * (1 - fy);
         weights[materials[n + 1]!]! += fx * (1 - fy);
         weights[materials[n + 3]!]! += (1 - fx) * fy;
         weights[materials[n + 4]!]! += fx * fy;
-        const water = weights[4]! + weights[5]!;
         const tx = mirror(1024 * gx - gy * 105);
         const ty = mirror(1024 * gx + gy * 98 + 4 * sin(1024 * gx - 165 * gy));
         const texel = (ty * 768 + tx) * 4;
@@ -116,7 +125,7 @@ export class TerrainGround {
         for (let t = 0; t < 6; t++) {
           const weight = weights[t]!;
           if (!weight) continue;
-          const w = weight ** 4,
+          const w = weight * weight,
             p = texel + pigmentOffsets[t]!;
           r += this.pigments[p]! * w;
           g += this.pigments[p + 1]! * w;
@@ -126,15 +135,14 @@ export class TerrainGround {
         r /= total;
         g /= total;
         b /= total;
-        // Carry the sunlit slope and its stony foot through the ground on both sides
-        // of the logical tile. A saddle between peaks shares this same elevation field.
+        // The stone bed and the inked relief share the same geographic footprint.
         if (highland > 0 && water < 0.5) {
           const stone = texel + pigmentOffsets[3]!;
           const amount = highland * highland * 0.68;
-          const light = 1 + slope * 0.11;
-          r = (r * (1 - amount) + (this.pigments[stone]! + 27) * amount) * light;
-          g = (g * (1 - amount) + (this.pigments[stone + 1]! + 7) * amount) * light;
-          b = (b * (1 - amount) + (this.pigments[stone + 2]! - 12) * amount) * light;
+
+          r = r * (1 - amount) + (this.pigments[stone]! + 27) * amount;
+          g = g * (1 - amount) + (this.pigments[stone + 1]! + 7) * amount;
+          b = b * (1 - amount) + (this.pigments[stone + 2]! - 12) * amount;
         }
         if (water > 0.28 && water < 0.75) {
           const sand = texel + pigmentOffsets[2]!,
@@ -162,7 +170,19 @@ export class TerrainGround {
         image.data[out] = r;
         image.data[out + 1] = g;
         image.data[out + 2] = b;
-        image.data[out + 3] = 255;
+        let coverage = 1;
+        if (unexplored && (u < 0.16 || v < 0.16 || u > 0.84 || v > 0.84)) {
+          let nearest = 1;
+          for (const [dx, dy] of hiddenNeighbors) {
+            const du = Math.max(0, dx - u, u - dx - 1),
+              dv = Math.max(0, dy - v, v - dy - 1);
+            nearest = Math.min(nearest, du * du + dv * dv);
+          }
+          const edgeWidth =
+            0.055 + 0.026 * sin(4096 * gx + 517 * gy) + 0.011 * sin(12288 * gx - 905 * gy);
+          coverage = smooth(clamp((Math.sqrt(nearest) - edgeWidth + 0.026) / 0.052));
+        }
+        image.data[out + 3] = 255 * coverage;
       }
     page.ctx.putImageData(image, ox, oy);
     page.texture.source.update();

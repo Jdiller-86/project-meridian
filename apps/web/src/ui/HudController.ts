@@ -1,5 +1,6 @@
 import { CartographyDropdown, type Choice } from './CartographyDropdown.js';
 import { VictoryPanel } from './VictoryPanel.js';
+import { AdvisorCouncil } from './AdvisorCouncil.js';
 import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
@@ -70,6 +71,7 @@ export class HudController {
   private selectedUnitId: string | null = null;
   private openCityId: string | null = null;
   private readonly actions: HudActions;
+  private readonly council: AdvisorCouncil;
 
   private readonly turnEl = document.getElementById('hud-turn')!;
   private readonly goldEl = document.getElementById('hud-gold')!;
@@ -126,6 +128,23 @@ export class HudController {
   constructor(initialState: GameState, actions: HudActions) {
     this.state = initialState;
     this.actions = actions;
+    this.council = new AdvisorCouncil(() => this.state, destination => {
+      if (destination === 'research') this.techTree.open(this.state);
+      else if (destination === 'diplomacy') {
+        const dip = document.getElementById('btn-diplomacy')!;
+        if (dip.getAttribute('aria-expanded') !== 'true') dip.click();
+        document.getElementById('dip-close')!.focus();
+      } else if ('cityId' in destination) {
+        const city = this.state.cities[destination.cityId];
+        if (city) {
+          this.actions.onSelectUnit(null, city.pos);
+          this.openCityModal(city.id);
+        }
+      } else {
+        const unit = this.state.units[destination.unitId];
+        if (unit) this.actions.onSelectUnit(unit.id, unit.pos);
+      }
+    });
     this.updateMoveMode(false);
     this.bindEvents();
   }
@@ -143,6 +162,7 @@ export class HudController {
     this.selectedUnitId = selectedUnitId;
     this.render();
     this.renderAlerts();
+    this.council.refresh();
     this.showEventToast(events);
   }
 

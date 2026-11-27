@@ -1,3 +1,5 @@
+import { gridToIso, TILE_H, TILE_W } from '@meridian/sim-core';
+
 type Point = { x: number; y: number };
 const PAN_KEYS: Record<string, readonly [number, number]> = {
   a: [1, 0],
@@ -87,6 +89,31 @@ export class CameraMotion {
     if (!this.keys.size) this.stop();
     this.keys.add(key);
     return true;
+  }
+  // Limit the viewport center in tile space so all four sloping edges are reachable.
+  constrain(viewWidth: number, viewHeight: number, width: number, height: number) {
+    const limit = (x: number, y: number, zoom: number) => {
+      const sx = (viewWidth / 2 - x) / zoom;
+      const sy = (viewHeight / 2 - y) / zoom;
+      const gx = sx / TILE_W + sy / TILE_H;
+      const gy = sy / TILE_H - sx / TILE_W;
+      if (gx >= 0.5 && gx <= width - 0.5 && gy >= 0.5 && gy <= height - 0.5) return;
+      const p = gridToIso(
+        Math.max(0.5, Math.min(width - 0.5, gx)),
+        Math.max(0.5, Math.min(height - 0.5, gy)),
+      );
+      return { x: viewWidth / 2 - p.sx * zoom, y: viewHeight / 2 - p.sy * zoom };
+    };
+    const actual = limit(this.x, this.y, this.zoom);
+    if (actual) {
+      this.x = actual.x;
+      this.y = actual.y;
+    }
+    const target = limit(this.targetX, this.targetY, this.targetZoom);
+    if (target) {
+      this.targetX = target.x;
+      this.targetY = target.y;
+    }
   }
   tick(dt: number, reducedMotion: boolean) {
     const k = damp(reducedMotion ? 38 : this.rate, dt);

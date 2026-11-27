@@ -101,3 +101,50 @@ test('every illustrated Codex entry opens with decodable artwork', async ({ page
   }
   expect(entries).toBeGreaterThan(90);
 });
+
+for (const width of [390, 1280]) {
+  test('High Council hears five reports and acts on them at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await start(page, 'orders');
+    const open = async () => {
+      if (!(await page.locator('#btn-advisors').isVisible()))
+        await page.locator('#btn-actions').click();
+      await page.locator('#btn-advisors').click();
+    };
+    await open();
+    const seats = page.locator('#council-offices button');
+    expect(await seats.allTextContents()).toEqual([
+      'Military',
+      'Science',
+      'Trade',
+      'Foreign',
+      'Attitude',
+    ]);
+    expect(
+      await seats.locator('img').evaluateAll(async (imgs) => {
+        await Promise.all(imgs.map((i) => i.decode()));
+        return imgs.every((i) => i.naturalWidth >= 400 && i.naturalHeight === i.naturalWidth);
+      }),
+    ).toBe(true);
+    for (let i = 0; i < 5; i++) {
+      await expect(seats.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#advice-message')).not.toBeEmpty();
+      if (i === 4) await expect(page.locator('#advice-message')).toContainText('falling 5');
+      await page.locator('#advice-next').click();
+    }
+    await expect(page.locator('#advisor-council')).toBeHidden();
+    for (const [seat, selector] of [
+      ['Science', '#tech-modal'],
+      ['Foreign', '#diplomacy'],
+      ['Attitude', '#city-modal'],
+      ['Military', '#unit-name'],
+    ]) {
+      await open();
+      await seats.filter({ hasText: seat }).click();
+      await page.locator('#advice-action').click();
+      await expect(page.locator(selector)).toBeVisible();
+      if (seat === 'Foreign') await page.locator('#dip-close').click();
+      else if (seat !== 'Military') await page.keyboard.press('Escape');
+    }
+  });
+}

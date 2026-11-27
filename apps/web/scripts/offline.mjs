@@ -12,7 +12,7 @@ const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
   .filter((path) => !path.endsWith('.gif') && path !== 'sw.js')
   .filter((path) => !/^assets\/(terrain_connected|ambient)\/[^/]+\/frames\//.test(path))
   .filter((path) => !/^assets\/units\/[^/]+\/frames\//.test(path) || /\/idle_(?:ne|se)\.png$/.test(path))
-  .filter((path) => !/^assets\/terrain_connected\/ground\//.test(path))
+  .filter((path) => !/^assets\/terrain_connected\/(ground|features|fog_cartography)\//.test(path))
   .filter((path) => !path.startsWith('assets/terrain_suite/'))
   .sort();
 const hash = createHash('sha256');

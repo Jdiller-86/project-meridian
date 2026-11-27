@@ -9,6 +9,7 @@ export * from './systems/visibility.js';
 export * from './systems/pathfinding.js';
 export * from './systems/combat.js';
 export * from './systems/economy.js';
+export * from './systems/advisors.js';
 export * from './systems/borders.js';
 export * from './systems/diplomacy.js';
 export * from './ai/utilityAI.js';

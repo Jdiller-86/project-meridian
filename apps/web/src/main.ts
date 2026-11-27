@@ -27,7 +27,7 @@ async function bootstrap(): Promise<void> {
     autosaveFailed = true;
     return null;
   });
-  let state: GameState = saved ?? createInitialGameState(2026, 44, 28, 6);
+  let state: GameState = saved ?? createInitialGameState(2026, 36, 36, 6);
   const sound = new SoundManager();
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = null;
@@ -83,7 +83,7 @@ async function bootstrap(): Promise<void> {
   const menu = document.getElementById('btn-actions')!;
   const reference = actions.querySelector('.header-reference')!;
   const compact = matchMedia('(max-width: 1379px)');
-  const tablet = matchMedia('(min-width: 900px) and (max-width: 1379px)');
+  const tablet = matchMedia('(min-width: 1130px) and (max-width: 1379px)');
   const layoutActions = () => {
     if (tablet.matches) menu.before(reference);
     else actions.prepend(reference);
@@ -257,7 +257,7 @@ async function bootstrap(): Promise<void> {
   };
   updateMute(sound.muted);
   mute.onclick = () => updateMute(sound.toggle());
-  for (const dialog of document.querySelectorAll<HTMLDialogElement>('#tech-modal,#codex-modal')) {
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>('#tech-modal,#codex-modal,#advisor-council')) {
     dialog.addEventListener('toggle', () => {
       if (dialog.open) sound.rustle();
     });

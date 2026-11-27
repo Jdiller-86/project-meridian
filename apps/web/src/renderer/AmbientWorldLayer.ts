@@ -5,7 +5,6 @@ import {
   isoToGrid,
   TILE_H,
   TILE_W,
-  wrapX,
   type GameState,
 } from '@meridian/sim-core';
 import type { MapViewport } from '../ui/Minimap.js';
@@ -31,7 +30,6 @@ export class AmbientWorldLayer extends Container {
   readonly chimneys: Point[] = [];
   readonly cloudLayer = new Container();
   private readonly clouds: Sprite[] = [];
-  private cloudPositionsReady = false;
   private readonly flock: { bird: Sprite; shadow: Sprite }[] = [];
   private species = 'hawk';
   private flockOrigin = { x: 0, y: 0 };
@@ -50,21 +48,52 @@ export class AmbientWorldLayer extends Container {
   private throttleUntil = 0;
 
   constructor(
-    cloudSheet: Spritesheet,
+    private readonly cloudSheet: Spritesheet,
     private readonly wildlife: Spritesheet,
   ) {
     super();
     this.cloudLayer.zIndex = 13000;
     this.eventMode = 'none';
-    for (let i = 0; i < 9; i++) {
-      const sprite = new Sprite(cloudSheet.textures['cloud_shadow_' + (i % 3) + '.png']!);
-      sprite.anchor.set(0.5);
-      const scale = [2.15, 2.55, 2.35][i % 3]!;
-      sprite.scale.set(i % 2 ? -scale : scale, scale * 0.82);
-      sprite.alpha = 0.35;
-      sprite.blendMode = 'multiply';
-      this.clouds.push(this.cloudLayer.addChild(sprite));
+  }
+
+  // Draw the visible part of a world-space wind field. Panning neither restarts the
+  // wind nor transfers a bank from one edge of the viewport to the other.
+  private drawClouds(v: MapViewport) {
+    const rowHeight = 470,
+      spacing = 970,
+      driftY = this.age * 0.8;
+    let used = 0;
+    for (
+      let row = Math.floor((v.top - driftY - 320) / rowHeight);
+      row <= Math.ceil((v.top + v.height - driftY + 320) / rowHeight);
+      row++
+    ) {
+      const offset = (mod(row, 2) * spacing) / 2 + this.age * (3.5 + mod(row, 3) * 0.35);
+      for (
+        let col = Math.ceil((v.left - offset - 660) / spacing);
+        col <= Math.floor((v.left + v.width - offset + 660) / spacing);
+        col++
+      ) {
+        const variant = mod(col + 2 * row, 3);
+        let sprite = this.clouds[used++];
+        if (!sprite) {
+          sprite = new Sprite();
+          sprite.anchor.set(0.5);
+          sprite.alpha = 0.32;
+          sprite.blendMode = 'multiply';
+          this.clouds.push(this.cloudLayer.addChild(sprite));
+        }
+        sprite.texture = this.cloudSheet.textures['cloud_shadow_' + variant + '.png']!;
+        const scale = [2.15, 2.55, 2.35][variant]!;
+        sprite.scale.set(mod(col + row, 2) ? -scale : scale, scale * 0.82);
+        sprite.position.set(
+          col * spacing + offset,
+          row * rowHeight + driftY + 47 * Math.sin(col * 2.4 + row),
+        );
+        sprite.visible = true;
+      }
     }
+    for (let i = used; i < this.clouds.length; i++) this.clouds[i]!.visible = false;
   }
   private sprite(name: string, scale: number) {
     const s = new Sprite(this.wildlife.textures[name + '.png']!);
@@ -76,26 +105,7 @@ export class AmbientWorldLayer extends Container {
     this.age += dt;
     if (overBudget) this.throttleUntil = this.age + 1;
     const slow = this.age < this.throttleUntil;
-    for (const [i, c] of this.clouds.entries()) {
-      const row = Math.floor(i / 3);
-      // Wrap each bank beyond the screen edge. Shared periods keep neighboring
-      // silhouettes spaced apart as the wind carries them across the map.
-      const width = v.width + 1100,
-        height = v.height + 510;
-      const left = v.left - 550,
-        top = v.top - 255;
-      if (!this.cloudPositionsReady) {
-        c.position.set(
-          left + width * mod(((i % 3) + 0.6 + row * 0.57) / 3, 1),
-          top + (height * (row + 0.5 + 0.2 * Math.sin(i * 2.4))) / 3,
-        );
-      }
-      c.position.set(
-        left + mod(c.x + dt * (3.5 + row * 0.35) - left, width),
-        top + mod(c.y + dt * 0.8 - top, height),
-      );
-    }
-    this.cloudPositionsReady = true;
+    this.drawClouds(v);
 
     if (this.previous !== state) {
       this.previous = state;
@@ -103,9 +113,11 @@ export class AmbientWorldLayer extends Container {
     }
     const human = state.civs.find((c) => c.isHuman)!;
     const visible = (x: number, y: number) =>
+      x >= 0 &&
+      x < state.map.width &&
       y >= 0 &&
       y < state.map.height &&
-      getTileVisibility(human, wrapX(x, state.map.width), y, state.map.width) === 'VISIBLE';
+      getTileVisibility(human, x, y, state.map.width) === 'VISIBLE';
     const visiblePoint = (p: Point) => {
       const tile = isoToGrid(p.x, p.y);
       return inView(p, v) && visible(tile.x, tile.y);
@@ -213,9 +225,6 @@ export class AmbientWorldLayer extends Container {
       }
     }
 
-    // Choose the nearest world copy and suppress carts on concealed road segments.
-    const { width } = state.map;
-    const cameraX = (v.left + v.width / 2) / TILE_W + (v.top + v.height / 2) / TILE_H - 0.5;
     let used = 0;
     for (const [i, path] of this.routes.entries()) {
       const last = path.length - 1;
@@ -226,10 +235,11 @@ export class AmbientWorldLayer extends Container {
       const a = path[step]!,
         b = path[step + 1]!;
       if (!visible(a.x, a.y) || !visible(b.x, b.y)) continue;
-      const dx = wrapX(b.x - a.x + width / 2, width) - width / 2;
+      const dx = b.x - a.x;
+      if (Math.abs(dx) > 1) continue;
       const gx = a.x + dx * f,
         gy = a.y + (b.y - a.y) * f;
-      const { sx, sy } = gridToIso(gx + Math.round((cameraX - gx) / width) * width, gy);
+      const { sx, sy } = gridToIso(gx, gy);
       const p = { x: sx, y: sy + TILE_H / 2 };
       if (!inView(p, v)) continue;
       const cart = this.carts[used] ?? (this.carts[used] = this.sprite('trade_cart_ne', 0.23));

@@ -79,3 +79,31 @@ it('connects same-owner cities across a wrapped road and rejects broken or hosti
   b!.ownerCivId = 'rival';
   expect(paths()).toEqual([]);
 });
+
+it('bounds current and pending transforms after fling, pinch and resize on rectangular saves', () => {
+  const camera = new CameraMotion();
+  camera.grab(0);
+  camera.drag(9500, -8000, 16);
+  camera.release(16);
+  camera.zoomBetween({ x: 17, y: 500 }, { x: 601, y: 20 }, 0.45, true);
+  for (const [w, h] of [
+    [1400, 800],
+    [390, 844],
+  ] as const) {
+    for (let i = 0; i < 80; i++) {
+      camera.tick(1 / 60, false);
+      camera.constrain(w, h, 44, 28);
+      for (const [x, y, z] of [
+        [camera.x, camera.y, camera.zoom],
+        [camera.targetX, camera.targetY, camera.targetZoom],
+      ] as const) {
+        const sx = (w / 2 - x) / z,
+          sy = (h / 2 - y) / z;
+        expect(sx / 128 + sy / 64).toBeGreaterThanOrEqual(0.5 - 1e-7);
+        expect(sx / 128 + sy / 64).toBeLessThanOrEqual(43.5 + 1e-7);
+        expect(sy / 64 - sx / 128).toBeGreaterThanOrEqual(0.5 - 1e-7);
+        expect(sy / 64 - sx / 128).toBeLessThanOrEqual(27.5 + 1e-7);
+      }
+    }
+  }
+});

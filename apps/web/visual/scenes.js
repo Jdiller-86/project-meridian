@@ -4,6 +4,7 @@ import {
   getTileVisibility,
   pairKey,
   rebuildBorders,
+  setBit,
 } from '@meridian/sim-core';
 import { CIVS_BY_ID } from '@meridian/content';
 import { saveGameState } from '../src/storage/saveStore.ts';
@@ -19,6 +20,48 @@ export async function prepareScene(scene) {
     for (const tile of state.map.tiles) {
       delete tile.ownerCivId;
       delete tile.ownerCityId;
+    }
+  }
+  if (scene === 'pass' || scene === 'open-pass') {
+    home.pos = { x: 20, y: 15 };
+    state.units = {};
+    state.cities = { [home.id]: home };
+    human.visibleBitset.fill(-1);
+    human.exploredBitset.fill(-1);
+    for (const tile of state.map.tiles) {
+      const dx = tile.x - home.pos.x - 2,
+        dy = tile.y - home.pos.y;
+      tile.terrain =
+        scene === 'pass' &&
+        (tile.x !== home.pos.x || tile.y !== home.pos.y) &&
+        Math.abs(dx) <= 3 &&
+        Math.abs(dy) <= 3 &&
+        dx !== 0
+          ? 'mountain'
+          : 'plains';
+      for (const feature of [
+        'hasRoad',
+        'hasRuins',
+        'hasBarbarianCamp',
+        'hasRiver',
+        'riverEdges',
+        'roadLinks',
+        'resource',
+        'ownerCityId',
+        'ownerCivId',
+      ])
+        delete tile[feature];
+    }
+  }
+  if (scene === 'clouds') {
+    home.pos = { x: 2, y: 8 };
+    state.cities = { [home.id]: home };
+    state.units = {};
+    human.visibleBitset.fill(0);
+    human.exploredBitset.fill(0);
+    for (const [i, tile] of state.map.tiles.entries()) {
+      if (tile.x >= 3) setBit(human.visibleBitset, i);
+      if (tile.x >= 2) setBit(human.exploredBitset, i);
     }
   }
   if (scene === 'orders') {
@@ -79,7 +122,7 @@ export async function prepareScene(scene) {
     )
       continue;
     const w = state.map.width;
-    const x = ((tile.x - home.pos.x + w * 1.5) % w) - w / 2;
+    const x = tile.x - home.pos.x;
     const y = tile.y - home.pos.y;
     const cx = innerWidth / 2 + (x - y) * 64;
     const cy = innerHeight / 2 + (x + y) * 32;
@@ -89,7 +132,9 @@ export async function prepareScene(scene) {
       [0, 1],
       [0, -1],
     ]) {
-      const neighbor = state.map.tiles[getTileIndex(tile.x + dx, tile.y + dy, w)];
+      const nx = tile.x + dx;
+      const neighbor =
+        nx >= 0 && nx < w ? state.map.tiles[getTileIndex(nx, tile.y + dy, w)] : undefined;
       const sameCity = neighbor?.ownerCityId === tile.ownerCityId;
       const civ = state.civs.find((c) => c.id === tile.ownerCivId);
       const internal = neighbor?.ownerCivId === tile.ownerCivId;

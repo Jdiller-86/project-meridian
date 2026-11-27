@@ -12,7 +12,7 @@ export interface CampaignSettings {
   difficulty: Difficulty;
   seed: number;
 }
-const sizes = { Quick: [32, 22], Standard: [44, 28], Large: [56, 36] } as const;
+const sizes = { Quick: [28, 28], Standard: [36, 36], Large: [44, 44] } as const;
 const rollSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
 export class NewGameModal {
