@@ -156,13 +156,13 @@ export class IsoMapView {
   private readonly chart: TilingSprite;
   private readonly chartBounds = new Graphics();
   private readonly mapFrame = new Graphics();
+  private readonly tileGrid = new Graphics();
   private readonly pathGraphic: Graphics;
   private readonly pathLabel: Text;
   private readonly selectionRing: Sprite;
   private readonly yieldGraphic: Graphics;
   private readonly fxContainer: Container;
 
-  private showGrid = false;
   private readonly groundMarks = new Map<string, Graphics>();
   private effects = true;
   private readonly attacks = new Map<string, { dir: FacingDir; until: number }>();
@@ -253,6 +253,9 @@ export class IsoMapView {
     this.actors.sortableChildren = true;
     this.actors.zIndex = 12000;
     this.world.addChild(this.borderCasing, this.borderInk, this.actors);
+    this.tileGrid.zIndex = 10000;
+    this.tileGrid.visible = false;
+    this.world.addChild(this.tileGrid);
     this.unitLabels.zIndex = 100000;
     this.world.addChild(this.unitLabels);
     this.chart = new TilingSprite({ texture: parchment });
@@ -637,8 +640,7 @@ export class IsoMapView {
   }
 
   setGrid(enabled: boolean) {
-    this.showGrid = enabled;
-    this.dirty = true;
+    this.tileGrid.visible = enabled;
   }
   setEffects(enabled: boolean) {
     this.effects = enabled;
@@ -1188,6 +1190,17 @@ export class IsoMapView {
       const outline = corners.flatMap((p) => [p.sx, p.sy]);
       this.chartBounds.clear().poly(outline).fill(0xffffff);
       this.cloudMask.clear().poly(outline).fill(0xffffff);
+      // Each shared edge is inked once. The existing frame supplies the perimeter.
+      const grid = this.tileGrid.clear();
+      for (let x = 1; x < width; x++) {
+        const start = gridToIso(x, 0), end = gridToIso(x, height);
+        grid.moveTo(start.sx, start.sy).lineTo(end.sx, end.sy);
+      }
+      for (let y = 1; y < height; y++) {
+        const start = gridToIso(0, y), end = gridToIso(width, y);
+        grid.moveTo(start.sx, start.sy).lineTo(end.sx, end.sy);
+      }
+      grid.stroke({ color: 0x463322, width: 1, alpha: 0.24 });
       this.mapFrame
         .clear()
         .poly(outline)
@@ -1305,7 +1318,7 @@ export class IsoMapView {
         // owns them and nearer tree crowns can still cover the row behind.
         const reach = this.reachable.get(coordKey);
         let marks: Graphics | undefined;
-        if (this.showGrid || tile.ownerCivId || reach) {
+        if (tile.ownerCivId || reach) {
           const rowKey = String(row);
           markedRows.add(rowKey);
           marks = this.groundMarks.get(rowKey);
@@ -1314,13 +1327,6 @@ export class IsoMapView {
             marks.zIndex = row * 10 + 0.5;
             this.groundMarks.set(rowKey, marks);
           }
-        }
-        if (marks && this.showGrid) {
-          marks
-            .moveTo(sx - TILE_W / 2, sy + TILE_H / 2)
-            .lineTo(sx, sy)
-            .lineTo(sx + TILE_W / 2, sy + TILE_H / 2)
-            .stroke({ color: 0x463322, width: 1, alpha: 0.24 });
         }
         if (vis === 'VISIBLE') {
           const point = { x: sx, y: sy + TILE_H / 2 };

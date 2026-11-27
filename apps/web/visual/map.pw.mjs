@@ -177,6 +177,36 @@ test('the minimap and keyboard stop at all four corners of a fresh square campai
   }
 });
 
+test('tile grid follows both map axes across the fog and ends at the frame', async ({ page }) => {
+  await page.goto('/');
+  await enterCampaign(page);
+  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('clouds'));
+  await page.reload();
+  await enterCampaign(page);
+  const { width, height } = page.viewportSize();
+  // The fixture centers on (2.5, 8.5). Sample edge midpoints, clear interiors and the margin.
+  const points = [[.5, 7], [1, 8.5], [2.5, 7], [4.5, 7], [-.5, 7], [.5, 7.5]];
+  const capture = async () => {
+    const patches = [];
+    for (const [x, y] of points) {
+      patches.push(await page.screenshot({ clip: {
+        x: width / 2 + ((x - 2.5) - (y - 8.5)) * 64 - 3,
+        y: height / 2 + ((x - 2.5) + (y - 8.5)) * 32 - 3,
+        width: 6, height: 6,
+      } }));
+    }
+    return patches;
+  };
+  const off = await capture();
+  await page.keyboard.press('g');
+  await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
+  const on = await capture();
+  expect(on.map((patch, i) => !patch.equals(off[i]))).toEqual([true, true, true, true, false, false]);
+  await page.keyboard.press('g');
+  const restored = await capture();
+  expect(restored.every((patch, i) => patch.equals(off[i]))).toBe(true);
+});
+
 test('one cloud field crosses parchment and surveyed terrain and stops at the map border', async ({
   page,
 }) => {
