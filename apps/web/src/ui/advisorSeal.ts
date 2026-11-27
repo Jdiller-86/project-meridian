@@ -1,7 +1,8 @@
 import type { AdvisorOffice } from '@meridian/sim-core';
 import { offices, portrait } from './AdvisorCouncil.js';
+import { codexLink } from './codexLinks.js';
 
-export function advisorSeal(name: string, picks: { office: AdvisorOffice; reason: string }[], panel: HTMLElement) {
+export function advisorSeal(name: string, picks: { office: AdvisorOffice; reason: string }[], panel: HTMLElement, entryKey: string) {
   const badge = document.createElement('button');
   badge.className = 'research-seals';
   const advisors = picks.map(pick => offices[pick.office]).join(', ');
@@ -15,7 +16,7 @@ export function advisorSeal(name: string, picks: { office: AdvisorOffice; reason
     badge.append(face);
   }
   badge.onclick = () => {
-    panel.querySelector('h3')!.textContent = 'Advice on ' + name;
+    panel.querySelector('h3')!.replaceChildren('Advice on ', codexLink(entryKey, name));
     panel.querySelector('dl')!.replaceChildren(...picks.flatMap(pick => {
       const office = document.createElement('dt'), reason = document.createElement('dd');
       office.textContent = offices[pick.office] + ' advisor';

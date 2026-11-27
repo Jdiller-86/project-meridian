@@ -119,6 +119,12 @@ for (const width of [390, 1280]) {
     const open = () => page.getByRole('button', { name: /Loyalty falling/ }).click();
     await open();
     const city = page.locator('#city-modal');
+    const warrior = city.locator('#city-build-list').getByRole('link', { name: 'Warrior', exact: true });
+    await warrior.click();
+    await expect(page.locator('#codex-modal article h3')).toHaveText('Warrior');
+    await page.keyboard.press('Escape');
+    await expect(warrior).toBeFocused();
+    await expect(city.locator('#city-queue li')).toHaveCount(1);
     await city.getByRole('button', { name: 'Queue Warrior', exact: true }).click();
     await city.getByRole('button', { name: 'Queue Temple', exact: true }).click();
     const queue = city.locator('#city-queue li');

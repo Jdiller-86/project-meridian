@@ -32,7 +32,7 @@ it('illustrates a building even when it has the same name as the completed techn
   const { before, state, human } = campaign();
   const { notices, records } = campaignEvents(before, state, [{ type: 'TECH_UNLOCKED', civId: human.id, techId: 'university' }]);
   expect(notices[0]).toMatchObject({ reveal: 'Technology completed', rewards: { label: 'Unlocks',
-    items: expect.arrayContaining([{ name: 'University', image: '/assets/city-ledger/projects/university.webp' }]) } });
+    items: expect.arrayContaining([{ key: 'buildings/university', name: 'University', image: '/assets/city-ledger/projects/university.webp' }]) } });
   expect(records[0]!.body).toContain('University');
 });
 

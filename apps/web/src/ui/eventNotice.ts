@@ -1,4 +1,5 @@
 import type { EventNotice } from './majorEvents.js';
+import { codexLink } from './codexLinks.js';
 
 let openBatch: { append: (items: EventNotice[]) => void; done: Promise<void> } | undefined;
 
@@ -36,7 +37,9 @@ export function showNotices(notices: EventNotice[]): Promise<void> {
       const image = document.createElement('img');
       image.alt = '';
       image.src = item.image;
-      entry.append(image, item.name);
+      const link = codexLink(item.key, item.name);
+      link.prepend(image);
+      entry.append(link);
       return entry;
     }));
     showPosition();
@@ -45,7 +48,12 @@ export function showNotices(notices: EventNotice[]): Promise<void> {
       const image = document.createElement('img');
       image.src = picture.src;
       image.alt = '';
-      figure.append(image);
+      if (picture.key) {
+        const link = codexLink(picture.key);
+        link.setAttribute('aria-label', link.title);
+        link.replaceChildren(image);
+        figure.append(link);
+      } else figure.append(image);
       if (picture.caption) {
         const caption = document.createElement('figcaption');
         caption.textContent = picture.caption;

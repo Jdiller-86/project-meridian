@@ -796,9 +796,10 @@ export class IsoMapView {
       this.isDragging = pointers.size > 0;
       if (!this.isDragging) this.clearHover();
     };
-    canvas.addEventListener('pointerleave', () => {
+    canvas.addEventListener('pointerleave', (event) => {
       this.hoverPoint = undefined;
-      this.clearHover();
+      const reading = event.relatedTarget instanceof Element && event.relatedTarget.closest('#tile-readout, #combat-preview');
+      this.clearHover(!reading);
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointercancel', cancelPointer);
@@ -1066,13 +1067,13 @@ export class IsoMapView {
     this.callbacks.onSelectUnit?.(null);
   }
 
-  private clearHover() {
+  private clearHover(clearReadout = true) {
     this.hoverKey = '';
     this.hoverGraphic.visible = false;
     this.clearRoute();
     this.pathLabel.visible = false;
     this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'var(--cursor-map)';
-    this.callbacks.onHover?.(null);
+    if (clearReadout) this.callbacks.onHover?.(null);
   }
 
   private updateHover(screenX: number, screenY: number): void {

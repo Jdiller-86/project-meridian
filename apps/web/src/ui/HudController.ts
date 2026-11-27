@@ -8,6 +8,7 @@ import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
 import { awaitsOrders, nextReadyUnit, unitStatus } from './unitSelection.js';
 import { art } from './codexEntries.js';
+import { codexBook } from './codexLinks.js';
 import {
   CIVS_BY_ID,
   TECHS_BY_ID,
@@ -251,10 +252,15 @@ export class HudController {
       return button;
     };
     for (const rival of wartimeOpponents(this.state, this.human.id)) {
-      add('At war with ' + CIVS_BY_ID[rival.templateId]!.name, () => {
+      const alert = add('At war with ' + CIVS_BY_ID[rival.templateId]!.name, () => {
         this.victory.close();
         this.diplomacy.open(rival.id);
-      }).classList.add('war-status');
+      });
+      alert.classList.add('war-status');
+      const row = document.createElement('div');
+      row.className = 'codex-action-row';
+      row.append(alert, codexBook('civs/' + rival.templateId));
+      nav.append(row);
     }
     for (const choice of this.pendingChoices())
       add(choice.icon === 'science' ? 'Choose tech' : choice.detail +
@@ -462,12 +468,14 @@ export class HudController {
     this.goldEl.textContent = `${human.gold} (${income.gold >= 0 ? '+' : '−'}${Math.abs(income.gold)}/turn)`;
     this.scienceEl.textContent = `+${income.science}/turn`;
 
+    this.techBtn.nextElementSibling?.remove();
     if (human.activeTechId) {
       const tech = TECHS_BY_ID[human.activeTechId];
       this.techBtn.replaceChildren(
         medal('techs', human.activeTechId),
         `${tech?.name ?? human.activeTechId} · ${human.techProgress}/${tech ? researchCost(human, tech, this.state) : '?'}`,
       );
+      if (tech) this.techBtn.after(codexBook('techs/' + tech.id));
     } else {
       this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
     }
@@ -521,7 +529,10 @@ export class HudController {
           this.actions.onSelectUnit(u.id);
           this.stackTrigger.focus();
         };
-        this.stackTabsEl.append(row);
+        const actions = document.createElement('div');
+        actions.className = 'codex-action-row';
+        actions.append(row, codexBook('units/' + u.typeId));
+        this.stackTabsEl.append(actions);
       }
       const count = getMoveGroup(this.state, unit).length;
       this.moveGroupBtn.hidden = count < 2;

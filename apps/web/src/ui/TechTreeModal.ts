@@ -6,7 +6,8 @@ import {
   researchRecommendations,
   type GameState,
 } from '@meridian/sim-core';
-import { art, entries, eras, unlocks } from './codexEntries.js';
+import { art, eras, unlocks } from './codexEntries.js';
+import { codexLink } from './codexLinks.js';
 
 import { advisorSeal } from './advisorSeal.js';
 
@@ -166,6 +167,7 @@ export class TechTreeModal {
       const choose = document.createElement('button');
       choose.className = 'tech-choice';
       choose.dataset.tip = (status === 'Available' ? 'Research ' : 'Read about ') + tech.name;
+      choose.setAttribute('aria-label', choose.dataset.tip);
 
       choose.onclick = () => {
         if (status === 'Available') {
@@ -182,8 +184,8 @@ export class TechTreeModal {
         cost = document.createElement('span');
       const science = researchCost(civ, tech, state),
         turns = Math.max(1, Math.ceil((science - civ.techProgress) / scienceGain));
-      label.textContent = (known ? '✓ ' : '') + status;
-      name.textContent = tech.name;
+      label.textContent = status === 'Available' ? 'Choose research' : (known ? '✓ ' : '') + status;
+      name.append(codexLink('techs/' + tech.id));
       cost.textContent =
         (active ? civ.techProgress + '/' : '') +
         science +
@@ -194,10 +196,13 @@ export class TechTreeModal {
             ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns')
             : ' · No income');
       copy.append(label, name, cost);
-      choose.append(img, copy);
+      choose.append(img);
+      const face = document.createElement('div');
+      face.className = 'tech-face';
+      face.append(choose, copy);
       const picks = recommendations.filter(pick => pick.techId === tech.id);
-      if (picks.length) card.append(advisorSeal(tech.name, picks, this.dialog.querySelector('#research-advice')!));
-      card.append(choose);
+      if (picks.length) card.append(advisorSeal(tech.name, picks, this.dialog.querySelector('#research-advice')!, 'techs/' + tech.id));
+      card.append(face);
       if (active) {
         const progress = document.createElement('progress');
         progress.max = science;
@@ -208,12 +213,7 @@ export class TechTreeModal {
       const links = document.createElement('div');
       links.className = 'tech-unlocks';
       for (const key of unlocks.get(tech.id)!) {
-        const b = document.createElement('button');
-        b.textContent = entries.get(key)!.name;
-        b.dataset.tip = 'Open in Meridian Codex';
-        b.dataset.entry = key;
-        b.onclick = () => this.openEntry(key);
-        links.append(b);
+        links.append(codexLink(key));
       }
       card.append(links);
       this.board.append(card);

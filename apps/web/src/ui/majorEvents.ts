@@ -2,14 +2,14 @@ import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
 
-type Illustration = { src: string; caption?: string };
+type Illustration = { src: string; caption?: string; key?: string };
 export interface EventNotice {
   title: string;
   body: string;
   pictures: Illustration[];
   urgent?: boolean;
   reveal?: 'Technology completed' | 'Civic completed' | 'Civilization discovered';
-  rewards?: { label: 'Unlocks' | 'Leads to'; items: { name: string; image: string }[] };
+  rewards?: { label: 'Unlocks' | 'Leads to'; items: { key: string; name: string; image: string }[] };
 }
 
 const list = new Intl.ListFormat('en');
@@ -17,7 +17,7 @@ function nation(state: GameState, id: string) {
   return CIVS_BY_ID[state.civs.find(civ => civ.id === id)!.templateId]!;
 }
 function portrait(civ: ReturnType<typeof nation>): Illustration {
-  return { src: '/assets/diplomacy/' + civ.id + '.webp', caption: civ.leader + ' · ' + civ.name };
+  return { src: '/assets/diplomacy/' + civ.id + '.webp', caption: civ.leader + ' · ' + civ.name, key: 'civs/' + civ.id };
 }
 export function wartimeOpponents(state: GameState, playerId: string) {
   return state.civs.filter(civ => civ.id !== playerId && civ.templateId !== 'barbarians' &&
@@ -70,10 +70,10 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           title: tech.name + (tech.kind === 'civic' ? ' established' : ' discovered'),
           body: entersEra ? civ.name + ' enters the ' + era + ' Era. ' +
             civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : '',
-          pictures: [{ src: art('techs', tech.id) }],
+          pictures: [{ src: art('techs', tech.id), key: 'techs/' + tech.id }],
           rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
             const { name, image } = entries.get(key)!;
-            return { name, image };
+            return { key, name, image };
           }) },
         });
         break;

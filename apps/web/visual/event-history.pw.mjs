@@ -33,6 +33,11 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await expect(journal.getByText('Pottery discovered', {exact: true})).toHaveCount(1);
   await expect(journal).toContainText('A Great Person emerges');
   await expect(journal).toContainText('Warrior trained');
+  const trained = journal.getByRole('link', {name: 'Warrior', exact: true});
+  await trained.click();
+  await expect(page.locator('#codex-modal article h3')).toHaveText('Warrior');
+  await page.keyboard.press('Escape');
+  await expect(trained).toBeFocused();
   await journal.locator('header > img').evaluate(img => img.decode());
   await page.keyboard.press('Escape');
   await toolbar(page, 'btn-load');

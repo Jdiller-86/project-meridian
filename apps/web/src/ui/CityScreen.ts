@@ -198,7 +198,7 @@ export class CityScreen {
       choice.append(btn);
       const picks = recommendations.filter(pick => pick.itemId === def.id);
       if (picks.length) {
-        const seal = advisorSeal(def.name, picks, id('production-advice'));
+        const seal = advisorSeal(def.name, picks, id('production-advice'), (kind === 'unit' ? 'units/' : 'buildings/') + def.id);
         seal.dataset.cityAction = 'advice-' + def.id;
         choice.prepend(seal);
       }

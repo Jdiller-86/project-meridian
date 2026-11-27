@@ -30,6 +30,8 @@
 #event-rewards strong { font: 650 .9rem var(--font-display); }
 #event-rewards ul { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px 15px; margin: 5px 0 0; list-style: none; }
 #event-rewards li { display: flex; align-items: center; gap: 5px; font-weight: 600; }
+#event-rewards a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; }
+.event-art a:has(img) { display: inline-block; border-radius: 50%; }
 #event-rewards img { width: 36px; height: 36px; object-fit: contain; }
 #event-notice button { min-height: 44px; }
 #turn-alerts button.war-status { color: #fff0da; background: #663526; border-color: #c68a61; }

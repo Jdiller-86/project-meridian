@@ -1,4 +1,5 @@
 import { art, categories, entries, type Category } from './codexEntries.js';
+import { bindCodexLinks, codexLink } from './codexLinks.js';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
   const node = document.createElement(tag);
@@ -63,6 +64,7 @@ export class CodexModal {
       e.preventDefault();
       if (!document.querySelector('#event-notice[open]')) this.open();
     });
+    bindCodexLinks(key => this.open(key));
   }
 
   open(key?: string): void {
@@ -71,7 +73,16 @@ export class CodexModal {
       this.category = entries.get(key)!.category;
       this.search.value = '';
     }
-    if (!this.dialog.open) this.dialog.showModal();
+    if (!this.dialog.open) {
+      const origin = document.activeElement;
+      const popover = origin?.closest<HTMLElement>('[popover]:popover-open');
+      this.dialog.showModal();
+      if (popover && origin instanceof HTMLElement) this.dialog.addEventListener('close', () => {
+        if (!origin.isConnected || popover.closest('dialog:not([open])')) return;
+        popover.showPopover();
+        origin.focus({ preventScroll: true });
+      }, { once: true });
+    }
     this.refresh();
     if (!key) this.search.focus();
     else this.article.focus({ preventScroll: true });
@@ -128,6 +139,7 @@ export class CodexModal {
     const entry = entries.get(this.key);
     if (!entry) return;
     this.article.dataset.category = entry.category;
+    this.article.dataset.entry = entry.key;
     const hero = element('header'),
       portrait = element('img'),
       title = element('div');
@@ -150,11 +162,9 @@ export class CodexModal {
       const section = element('section');
       section.append(element('h4', label));
       for (const k of keys) {
-        const b = element('button', entries.get(k)!.name);
-        b.className = 'index-link';
-        b.dataset.entry = k;
-        b.onclick = () => this.open(k);
-        section.append(b);
+        const link = codexLink(k);
+        link.classList.add('index-link');
+        section.append(link);
       }
       this.article.append(section);
     }
