@@ -43,6 +43,7 @@ import {
   getTileVisibility,
   gridToIso,
   isoToGrid,
+  wrapX,
   previewCombat,
   type City,
   type CombatPreview,
@@ -53,6 +54,8 @@ import {
   type Unit,
 } from '@meridian/sim-core';
 
+// The same tile appears one map width farther along the isometric x axis each lap.
+const nearestColumn = (x: number, near: number, width: number) => x + Math.round((near - x) / width) * width;
 const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
 interface CityAtlas extends SpritesheetData {
   frames: Record<string, SpritesheetFrameData & { chimney: GridCoord; diamondWidth: number }>;
@@ -493,13 +496,13 @@ export class IsoMapView {
       if (ev.type === 'UNIT_MOVED') {
         const dir = computeFacing(ev.from, ev.to, this.state.map.width);
         this.unitFacing.set(ev.unitId, dir);
-        if (!animate || Math.abs(ev.from.x - ev.to.x) > this.state.map.width / 2) {
+        if (!animate) {
           this.activeTweens.delete(ev.unitId);
           continue;
         }
         this.activeTweens.set(ev.unitId, {
           unitId: ev.unitId,
-          fromIso: gridToIso(ev.from.x, ev.from.y),
+          fromIso: gridToIso(nearestColumn(ev.from.x, ev.to.x, this.state.map.width), ev.from.y),
           toIso: gridToIso(ev.to.x, ev.to.y),
           dir,
           startTime: performance.now(),
@@ -545,10 +548,16 @@ export class IsoMapView {
     this.dirty = true;
   }
 
+  private displayColumn(x: number) {
+    const center = (this.app.screen.width / 2 - this.camera.x) / TILE_W
+      + (this.app.screen.height / 2 - this.camera.y) / TILE_H;
+    return nearestColumn(x, center / this.zoom - .5, this.state.map.width);
+  }
+
   panToTile(gx: number, gy: number) {
     this.clearHover();
     this.hoverPoint = undefined;
-    const { sx, sy } = gridToIso(gx, gy);
+    const { sx, sy } = gridToIso(this.displayColumn(gx), gy);
     this.camera.glide(
       this.app.screen.width / 2 - sx * this.camera.targetZoom,
       this.app.screen.height / 2 - (sy + TILE_H / 2) * this.camera.targetZoom,
@@ -569,7 +578,7 @@ export class IsoMapView {
   }
 
   private spawnCombatFx(target: GridCoord, attackerWon: boolean, withdrew?: boolean): void {
-    const { sx, sy } = gridToIso(target.x, target.y);
+    const { sx, sy } = gridToIso(this.displayColumn(target.x), target.y);
     const cx = sx;
     const cy = sy + TILE_H * 0.45;
 
@@ -885,7 +894,7 @@ export class IsoMapView {
         );
         document.getElementById('map-position')!.textContent =
           'Tile ' +
-          tile.x +
+          wrapX(tile.x, this.state.map.width) +
           ', ' +
           tile.y +
           '. ' +
@@ -970,13 +979,8 @@ export class IsoMapView {
     const wx = (screenX - this.world.x) / this.zoom;
     const wy = (screenY - this.world.y) / this.zoom;
     const picked = isoToGrid(wx, wy);
-    if (
-      picked.x < 0 ||
-      picked.x >= this.state.map.width ||
-      picked.y < 0 ||
-      picked.y >= this.state.map.height
-    )
-      return;
+    picked.x = wrapX(picked.x, this.state.map.width);
+    if (picked.y < 0 || picked.y >= this.state.map.height) return;
 
     if (this.moveMode === 'group') {
       const unit = this.state.units[this.selectedUnitId]!;
@@ -1017,13 +1021,8 @@ export class IsoMapView {
     const wx = (screenX - this.world.x) / this.zoom;
     const wy = (screenY - this.world.y) / this.zoom;
     const picked = isoToGrid(wx, wy);
-    if (
-      picked.x < 0 ||
-      picked.x >= this.state.map.width ||
-      picked.y < 0 ||
-      picked.y >= this.state.map.height
-    )
-      return;
+    picked.x = wrapX(picked.x, this.state.map.width);
+    if (picked.y < 0 || picked.y >= this.state.map.height) return;
 
     const key = `${picked.x},${picked.y}`;
     const reach = this.reachable.get(key);
@@ -1067,15 +1066,15 @@ export class IsoMapView {
     const wy = (screenY - this.world.y) / this.zoom;
     const picked = isoToGrid(wx, wy);
 
-    const key = [picked.x, picked.y, this.selectedUnitId, this.moveMode, this.isRightPreview].join(
+    const displayX = picked.x;
+    picked.x = wrapX(displayX, this.state.map.width);
+    const key = [displayX, picked.y, this.selectedUnitId, this.moveMode, this.isRightPreview].join(
       '/',
     );
     if (key === this.hoverKey) return;
     this.hoverKey = key;
     const human = this.state.civs.find((c) => c.isHuman)!;
     if (
-      picked.x < 0 ||
-      picked.x >= this.state.map.width ||
       picked.y < 0 ||
       picked.y >= this.state.map.height ||
       getTileVisibility(human, picked.x, picked.y, this.state.map.width) === 'UNEXPLORED'
@@ -1087,9 +1086,9 @@ export class IsoMapView {
     const tile = this.state.map.tiles[getTileIndex(picked.x, picked.y, this.state.map.width)]!;
     const terrainDef = TERRAIN_BY_ID[tile.terrain];
 
-    const { sx, sy } = gridToIso(picked.x, picked.y);
+    const { sx, sy } = gridToIso(displayX, picked.y);
     this.hoverGraphic.position.set(sx, sy + TILE_H / 2);
-    this.hoverGraphic.zIndex = (picked.x + picked.y) * 10 + 0.8;
+    this.hoverGraphic.zIndex = (displayX + picked.y) * 10 + 0.8;
     this.hoverGraphic.visible = true;
 
     this.clearRoute();
@@ -1107,7 +1106,7 @@ export class IsoMapView {
       if (attack) combatPreview = previewCombat(this.state, selectedUnit.id, target);
       if (route?.path.length) {
         nextCursor = attack ? 'crosshair' : 'var(--cursor-action)';
-        this.drawRoute(selectedUnit, route.path, attack);
+        this.drawRoute(selectedUnit, route.path, displayX, attack);
         this.pathLabel.text = attack ? 'ATK' : Number(route.totalCost.toFixed(2)) + ' MP';
         this.pathLabel.position.set(sx, sy + TILE_H / 2 - 17);
         this.pathLabel.visible = true;
@@ -1166,12 +1165,13 @@ export class IsoMapView {
     for (const marker of this.pathMarkers.removeChildren()) marker.destroy();
   }
 
-  private drawRoute(unit: Unit, path: GridCoord[], attack: boolean) {
-    const steps = [unit.pos, ...path];
-    const points = steps.map((step) => {
-      const { sx, sy } = gridToIso(step.x, step.y);
+  private drawRoute(unit: Unit, path: GridCoord[], destinationX: number, attack: boolean) {
+    let column = destinationX;
+    const points = [unit.pos, ...path].reverse().map(step => {
+      column = nearestColumn(step.x, column, this.state.map.width);
+      const { sx, sy } = gridToIso(column, step.y);
       return { x: sx, y: sy + TILE_H / 2 };
-    });
+    }).reverse();
     const mark = (name: string, x: number, y: number, size: number) => {
       const sprite = new Sprite(this.tactical.textures[name + '.png']);
       sprite.anchor.set(0.5);
@@ -1180,7 +1180,6 @@ export class IsoMapView {
       this.pathMarkers.addChild(sprite);
     };
     for (const [i, step] of path.entries()) {
-      if (Math.abs(step.x - steps[i]!.x) > 1) continue;
       const a = points[i]!,
         b = points[i + 1]!;
       const dx = b.x - a.x,
@@ -1239,8 +1238,12 @@ export class IsoMapView {
       isoToGrid((w - this.world.x) / this.zoom, (h - this.world.y) / this.zoom),
     ];
 
-    const minGx = Math.max(0, Math.min(...corners.map((c) => c.x)) - 2);
-    const maxGx = Math.min(this.state.map.width - 1, Math.max(...corners.map((c) => c.x)) + 2);
+    const firstColumn = Math.min(...corners.map(c => c.x));
+    const lastColumn = Math.max(...corners.map(c => c.x));
+    // Even offscreen padding must not create duplicate units, labels or animation targets.
+    const bandStart = Math.floor((firstColumn + lastColumn + 1 - this.state.map.width) / 2);
+    const minGx = Math.max(firstColumn - 2, bandStart);
+    const maxGx = Math.min(lastColumn + 2, bandStart + this.state.map.width - 1);
     const minGy = Math.max(0, Math.min(...corners.map((c) => c.y)) - 2);
     const maxGy = Math.min(this.state.map.height - 1, Math.max(...corners.map((c) => c.y)) + 2);
 
@@ -1259,44 +1262,47 @@ export class IsoMapView {
     this.roadArt.clear();
     const { tiles, width, height } = this.state.map;
     const knownTile = (x: number, y: number) => {
-      if (x < 0 || x >= width || y < 0 || y >= height ||
+      if (y < 0 || y >= height ||
           getTileVisibility(humanCiv, x, y, width) === 'UNEXPLORED') return undefined;
       return tiles[getTileIndex(x, y, width)];
     };
-    const chartWidth = ((width + height) * TILE_W) / 2;
-    const chartHeight = ((width + height) * TILE_H) / 2;
-    const chartLeft = (-height * TILE_W) / 2;
+    const west = Math.floor(minGx / width) * width;
+    const east = (Math.floor(maxGx / width) + 1) * width;
+    const chartWidth = ((east - west + height) * TILE_W) / 2;
+    const chartHeight = ((east - west + height) * TILE_H) / 2;
+    const chartLeft = (west - height) * TILE_W / 2;
     if (this.chart.width !== chartWidth || this.chart.x !== chartLeft) {
       const corners = [
-        gridToIso(0, 0),
-        gridToIso(width, 0),
-        gridToIso(width, height),
-        gridToIso(0, height),
+        gridToIso(west, 0),
+        gridToIso(east, 0),
+        gridToIso(east, height),
+        gridToIso(west, height),
       ];
       const outline = corners.flatMap((p) => [p.sx, p.sy]);
       this.chartBounds.clear().poly(outline).fill(0xffffff);
       this.cloudMask.clear().poly(outline).fill(0xffffff);
       // Each shared edge is inked once. The existing frame supplies the perimeter.
       const grid = this.tileGrid.clear();
-      for (let x = 1; x < width; x++) {
+      for (let x = west; x < east; x++) {
         const start = gridToIso(x, 0), end = gridToIso(x, height);
         grid.moveTo(start.sx, start.sy).lineTo(end.sx, end.sy);
       }
       for (let y = 1; y < height; y++) {
-        const start = gridToIso(0, y), end = gridToIso(width, y);
+        const start = gridToIso(west, y), end = gridToIso(east, y);
         grid.moveTo(start.sx, start.sy).lineTo(end.sx, end.sy);
       }
       grid.stroke({ color: 0x463322, width: 1, alpha: 0.24 });
-      this.mapFrame
-        .clear()
-        .poly(outline)
-        .stroke({ color: 0x332f26, width: 11 })
-        .poly(outline)
-        .stroke({ color: 0xba9a64, width: 6 })
-        .poly(outline)
-        .stroke({ color: 0x564839, width: 2 });
+      this.mapFrame.clear();
+      for (const [color, weight] of [[0x332f26, 11], [0xba9a64, 6], [0x564839, 2]] as const) {
+        for (const y of [0, height]) {
+          const a = gridToIso(west, y), b = gridToIso(east, y);
+          this.mapFrame.moveTo(a.sx, a.sy).lineTo(b.sx, b.sy);
+        }
+        this.mapFrame.stroke({ color, width: weight });
+      }
       this.chart.tileScale.set(1680 / this.chart.texture.width);
-      this.chart.position.set(chartLeft, 0);
+      this.chart.position.set(chartLeft, west * TILE_H / 2);
+      this.chart.tilePosition.set(-chartLeft, -west * TILE_H / 2);
       this.chart.setSize(chartWidth, chartHeight);
     }
     const activePinKeys = new Set<string>();
@@ -1325,6 +1331,9 @@ export class IsoMapView {
         0;
     this.atmosphere.water.length = 0;
     this.atmosphere.deepWater.length = 0;
+    const maskOrigin = gridToIso(minGx, 0);
+    this.sea.clip.position.set(maskOrigin.sx, maskOrigin.sy - .2);
+    this.roadWaterMask.position.copyFrom(this.sea.clip.position);
     const waterMask = this.sea.beginMask(width, height);
     this.atmosphere.terrainWildlife.sites.clear();
     this.borderCasing.clear();
@@ -1334,11 +1343,12 @@ export class IsoMapView {
     this.selectionRing.visible = false;
 
     for (let gy = minGy; gy <= maxGy; gy++) {
-      for (let gx = minGx; gx <= maxGx; gx++) {
+      for (let displayX = minGx; displayX <= maxGx; displayX++) {
+        const gx = wrapX(displayX, width);
         const tile = this.state.map.tiles[getTileIndex(gx, gy, this.state.map.width)]!;
         const vis = getTileVisibility(humanCiv, gx, gy, this.state.map.width);
-        const { sx, sy } = gridToIso(gx, gy);
-        const key = `${gx},${gy}`;
+        const { sx, sy } = gridToIso(displayX, gy);
+        const key = `${displayX},${gy}`;
         if (vis === 'UNEXPLORED') continue;
         activeTileKeys.add(key);
         const coordKey = `${gx},${gy}`;
@@ -1349,16 +1359,14 @@ export class IsoMapView {
         let unexplored = 0;
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) {
-            const nx = gx + dx,
+            const nx = wrapX(gx + dx, width),
               ny = gy + dy;
             if (
-              nx < 0 ||
-              nx >= width ||
               ny < 0 ||
               ny >= height ||
               getTileVisibility(humanCiv, nx, ny, width) === 'UNEXPLORED'
             ) {
-              if (nx >= 0 && nx < width && ny >= 0 && ny < height)
+              if (ny >= 0 && ny < height)
                 unexplored |= 1 << neighbors.length;
               neighbors.push(terrain);
             } else {
@@ -1366,7 +1374,7 @@ export class IsoMapView {
             }
           }
         const texture = this.ground.tile(gx, gy, width, neighbors, unexplored);
-        if (this.ground.paintWaterMask(waterMask, gx, gy, width)) this.sea.hasWater = true;
+        if (this.ground.paintWaterMask(waterMask, gx, gy, width, displayX - minGx)) this.sea.hasWater = true;
         let tileSprite = this.tileSprites.get(key);
         if (!tileSprite) {
           tileSprite = this.world.addChild(new Sprite(texture));
@@ -1377,7 +1385,7 @@ export class IsoMapView {
           this.tileSprites.set(key, tileSprite);
         }
         tileSprite.texture = texture;
-        const row = gx + gy;
+        const row = displayX + gy;
         tileSprite.zIndex = -1000000 + row;
         tileSprite.tint = vis === 'EXPLORED' ? 0xc7b99e : 0xffffff;
 
@@ -1472,8 +1480,6 @@ export class IsoMapView {
             const ny = gy + dy;
             const nx = gx + dx;
             const neighbor =
-              nx >= 0 &&
-              nx < width &&
               ny >= 0 &&
               ny < height &&
               getTileVisibility(humanCiv, nx, ny, width) !== 'UNEXPLORED'
@@ -1607,7 +1613,7 @@ export class IsoMapView {
           const besideUnit = unitsHere.length && !(shoulder && texture === resourceTexture);
           sprite.position.set(sx + offset - (besideUnit ? 16 : 0), sy + foot);
           sprite.tint = vis === 'EXPLORED' ? 0xb8a68e : 0xffffff;
-          sprite.zIndex = (gx + gy) * 10 + 1;
+          sprite.zIndex = row * 10 + 1;
         });
 
         if (city) {
@@ -1630,7 +1636,7 @@ export class IsoMapView {
           citySprite.scale.set(TILE_W * (small ? 0.79 : 0.94) / layout.diamondWidth);
           citySprite.position.set(sx, sy + TILE_H / 2);
           citySprite.tint = vis === 'EXPLORED' ? 0xb8a68e : 0xffffff;
-          citySprite.zIndex = (gx + gy) * 10 + 3;
+          citySprite.zIndex = row * 10 + 3;
           if (vis === 'VISIBLE') {
             const { chimney } = layout;
             this.atmosphere.chimneys.push({
@@ -1788,13 +1794,13 @@ export class IsoMapView {
           footing.position.set(footX, footY);
           footing.scale.set(city ? 0.82 : 1);
           footing.setAppearance(active, allegiance.color, foreign ? allegiance.treaty : undefined);
-          footing.zIndex = (gx + gy) * 10 + 4;
+          footing.zIndex = row * 10 + 4;
 
           if (active) {
             this.selectionRingScale = city ? 0.41 : 0.63;
             this.selectionRing.scale.set(this.selectionRingScale);
             this.selectionRing.position.set(footX, footY);
-            this.selectionRing.zIndex = (gx + gy) * 10 + 4.5;
+            this.selectionRing.zIndex = row * 10 + 4.5;
             this.selectionRing.visible = true;
           }
 
@@ -1816,7 +1822,7 @@ export class IsoMapView {
           if (!this.activeTweens.has(topUnit.id)) {
             unitSprite.position.set(footX, footY);
           }
-          unitSprite.zIndex = (gx + gy) * 10 + 5;
+          unitSprite.zIndex = row * 10 + 5;
 
           const labelled = active && selected ? selected : topUnit;
           const unitName = UNITS_BY_ID[labelled.typeId]!.name;

@@ -105,6 +105,19 @@ export async function prepareScene(scene) {
   human.activeTechId = 'pottery';
   home.productionQueue = [{ kind: 'unit', id: 'warrior' }];
   const rival = state.civs.find((c) => !c.isHuman && c.templateId !== 'barbarians');
+  if (scene === 'seam-orders') {
+    home.pos = { x: 0, y: 14 };
+    const scout = Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior');
+    scout.pos = { x: state.map.width - 1, y: 14 };
+    state.units = { [scout.id]: scout };
+    state.cities = { [home.id]: home };
+    for (const [x, y] of [[43, 14], [0, 14], [0, 15]]) {
+      state.map.tiles[getTileIndex(x, y, state.map.width)].terrain = 'grassland';
+    }
+    human.visibleBitset.fill(-1);
+    human.exploredBitset.fill(-1);
+    rebuildBorders(state);
+  }
   if (scene === 'foreign-standards') {
     home.pos = { x: 20, y: 14 };
     state.cities = { [home.id]: home };
@@ -305,7 +318,7 @@ export async function prepareScene(scene) {
     ]) {
       const nx = tile.x + dx;
       const neighbor =
-        nx >= 0 && nx < w ? state.map.tiles[getTileIndex(nx, tile.y + dy, w)] : undefined;
+        tile.y + dy >= 0 && tile.y + dy < state.map.height ? state.map.tiles[getTileIndex(nx, tile.y + dy, w)] : undefined;
       const sameCity = neighbor?.ownerCityId === tile.ownerCityId;
       const civ = state.civs.find((c) => c.id === tile.ownerCivId);
       const internal = neighbor?.ownerCivId === tile.ownerCivId;

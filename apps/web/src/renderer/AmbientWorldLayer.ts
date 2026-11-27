@@ -3,6 +3,7 @@ import {
   getTileVisibility,
   ROAD_DIRECTIONS,
   isoToGrid,
+  wrapX,
   TILE_W,
   type GameState,
 } from '@meridian/sim-core';
@@ -133,8 +134,6 @@ export class AmbientWorldLayer extends Container {
     }
     const human = state.civs.find((c) => c.isHuman)!;
     const visible = (x: number, y: number) =>
-      x >= 0 &&
-      x < state.map.width &&
       y >= 0 &&
       y < state.map.height &&
       getTileVisibility(human, x, y, state.map.width) === 'VISIBLE';
@@ -266,8 +265,7 @@ export class AmbientWorldLayer extends Container {
       const a = path[step]!,
         b = path[step + 1]!;
       if (!visible(a.x, a.y) || !visible(b.x, b.y)) continue;
-      const dx = b.x - a.x;
-      if (Math.abs(dx) > 1) continue;
+      const dx = wrapX(b.x - a.x + 1, state.map.width) - 1;
       const dy = b.y - a.y;
       const dirIndex = ROAD_DIRECTIONS.findIndex(([x, y]) => x === dx && y === dy);
       const tile = f < .5 ? a : b;

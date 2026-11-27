@@ -85,7 +85,26 @@ it('connects same-owner cities across a wrapped road and rejects broken or hosti
   expect(paths()).toEqual([]);
 });
 
-it('bounds current and pending transforms after fling, pinch and resize on rectangular saves', () => {
+it('keeps every viewport within one circumference after wheel, pinch and resize', () => {
+  for (const width of [28, 36, 44]) {
+    const camera = new CameraMotion();
+    for (const [w, h] of [[390, 844], [5120, 2160], [1920, 1080], [740, 360]] as const) {
+      const center = {x: w / 2, y: h / 2};
+      camera.constrain(w, h, width, 28);
+      for (const pinch of [true, false]) {
+        camera.zoomBetween(center, center, 0.01, pinch);
+        camera.tick(1, true);
+        camera.constrain(w, h, width, 28);
+        for (const zoom of [camera.zoom, camera.targetZoom])
+          expect((w / 128 + h / 64) / zoom + 1).toBeLessThan(width);
+        camera.zoomBetween(center, center, 1.5, pinch);
+        expect(camera.targetZoom).toBeGreaterThan(camera.zoom);
+      }
+    }
+  }
+});
+
+it('limits latitude and visible longitude after fling, pinch and resize on rectangular saves', () => {
   const camera = new CameraMotion();
   camera.grab(0);
   camera.drag(9500, -8000, 16);
@@ -104,8 +123,7 @@ it('bounds current and pending transforms after fling, pinch and resize on recta
       ] as const) {
         const sx = (w / 2 - x) / z,
           sy = (h / 2 - y) / z;
-        expect(sx / 128 + sy / 64).toBeGreaterThanOrEqual(0.5 - 1e-7);
-        expect(sx / 128 + sy / 64).toBeLessThanOrEqual(43.5 + 1e-7);
+        expect((w / 128 + h / 64) / z).toBeLessThan(44);
         expect(sy / 64 - sx / 128).toBeGreaterThanOrEqual(0.5 - 1e-7);
         expect(sy / 64 - sx / 128).toBeLessThanOrEqual(27.5 + 1e-7);
       }

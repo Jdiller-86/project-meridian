@@ -55,10 +55,10 @@ export class TerrainGround {
     this.pages.clear();
   }
 
-  paintWaterMask(ctx: CanvasRenderingContext2D, x: number, y: number, width: number) {
+  paintWaterMask(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, maskX: number) {
     const wet = this.cells.get(y * width + x)?.wet;
-    if (wet === true) ctx.fillRect(x * WATER_SAMPLES, y * WATER_SAMPLES, WATER_SAMPLES, WATER_SAMPLES);
-    else if (wet) ctx.putImageData(wet, x * WATER_SAMPLES, y * WATER_SAMPLES);
+    if (wet === true) ctx.fillRect(maskX * WATER_SAMPLES, y * WATER_SAMPLES, WATER_SAMPLES, WATER_SAMPLES);
+    else if (wet) ctx.putImageData(wet, maskX * WATER_SAMPLES, y * WATER_SAMPLES);
     return Boolean(wet);
   }
 

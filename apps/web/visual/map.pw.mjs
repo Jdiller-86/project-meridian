@@ -182,18 +182,18 @@ test('a plains pass preserves its playable interior between mountain ridges', as
   expect(ridge).toBeGreaterThan(300);
 });
 
-test('the minimap and keyboard stop at all four corners of a fresh square campaign', async ({
+test('the minimap reaches the four corners and horizontal keyboard panning crosses the seam', async ({
   page,
 }) => {
   await page.goto('/');
   await enterCampaign(page);
   const mini = await page.locator('#minimap').boundingBox();
   // Each diamond tip on the minimap is an actual corner tile.
-  for (const [u, v, key, x, y] of [
-    [0.5, 0.01, 'ArrowUp', 0, 0],
-    [0.99, 0.5, 'ArrowRight', 35, 0],
-    [0.5, 0.99, 'ArrowDown', 35, 35],
-    [0.01, 0.5, 'ArrowLeft', 0, 35],
+  for (const [u, v, key, y] of [
+    [0.5, 0.01, 'ArrowUp', 0],
+    [0.99, 0.5, 'ArrowRight', 0],
+    [0.5, 0.99, 'ArrowDown', 35],
+    [0.01, 0.5, 'ArrowLeft', 35],
   ]) {
     await page.mouse.click(mini.x + mini.width * u, mini.y + mini.height * v);
     await page.waitForTimeout(450);
@@ -201,11 +201,68 @@ test('the minimap and keyboard stop at all four corners of a fresh square campai
     await page.keyboard.down(key);
     await page.waitForTimeout(220);
     await page.keyboard.up(key);
-    await expect(page.locator('#map-position')).toContainText('Tile ' + x + ', ' + y + '.');
+    const position = await page.locator('#map-position').textContent();
+    const [, column, latitude] = /Tile (\d+), (\d+)\./.exec(position);
+    expect(Number(latitude)).toBe(y);
+    if (key === 'ArrowRight') expect(Number(column)).toBeLessThan(5);
+    else if (key === 'ArrowLeft') expect(Number(column)).toBeGreaterThan(30);
+    else expect(Number(column)).toBeGreaterThanOrEqual(0);
   }
 });
 
-test('tile grid follows both map axes across the fog and ends at the frame', async ({ page }) => {
+test('a unit on the opposite side of the seam can be selected and ordered onto the next tile', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/');
+  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('seam-orders'));
+  await page.reload();
+  await enterCampaign(page);
+  await page.mouse.move(656, 418);
+  await expect(page.locator('#hud-coord')).toHaveText('(43, 14)');
+  await page.mouse.click(656, 418);
+  await expect(page.locator('#unit-name')).toHaveText('Warrior');
+  await page.mouse.click(656, 482);
+  await page.locator('#btn-save').click();
+  await expect(page.locator('#hud-toast')).toHaveText('Game saved');
+  expect(await page.evaluate(async () => {
+    const s = await (await import('/src/storage/saveStore.ts')).loadGameState('manual');
+    return Object.values(s.units)[0].pos;
+  })).toEqual({x: 0, y: 15});
+});
+
+test('a zoomed-out seam renders each tile, city and unit once after repeated laps', async ({page}) => {
+  await page.setViewportSize({width: 2880, height: 1440});
+  await page.goto('/');
+  const counts = await page.evaluate(async () => {
+    const {prepareScene} = await import('/visual/scenes.js');
+    const {loadGameState} = await import('/src/storage/saveStore.ts');
+    const {IsoMapView} = await import('/src/renderer/IsoMapView.ts');
+    await prepareScene('seam-orders');
+    const state = await loadGameState('autosave');
+    const view = await IsoMapView.create(document.querySelector('#app'), state);
+    view.app.ticker.stop();
+    const camera = view.camera, {width, height} = state.map;
+    const center = {x: innerWidth / 2, y: innerHeight / 2};
+    camera.constrain(innerWidth, innerHeight, width, height);
+    camera.zoomBetween(center, center, 0.01, false);
+    camera.tick(5, true);
+    return [-21, -3, 0, 1, 14].map(lap => {
+      camera.x = camera.targetX = center.x - (lap * width - 14) * 64 * camera.zoom;
+      camera.y = camera.targetY = center.y - (lap * width + 15) * 32 * camera.zoom;
+      camera.constrain(innerWidth, innerHeight, width, height);
+      view.world.position.set(camera.x, camera.y);
+      view.world.scale.set(camera.zoom);
+      view.renderVisibleWindow(true);
+      const tiles = [...view.tileSprites.keys()].map(key => {
+        const [x, y] = key.split(',').map(Number);
+        return ((x % width + width) % width) + ',' + y;
+      });
+      return [tiles.length - new Set(tiles).size, view.cityBanners.size, view.visibleUnits.length];
+    });
+  });
+  for (const lap of counts) expect(lap).toEqual([0, 1, 1]);
+});
+
+test('tile grid follows both map axes across fog and the east-west seam', async ({ page }) => {
   await page.goto('/');
   await enterCampaign(page);
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('clouds'));
@@ -229,7 +286,7 @@ test('tile grid follows both map axes across the fog and ends at the frame', asy
   await page.keyboard.press('g');
   await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
   const on = await capture();
-  expect(on.map((patch, i) => !patch.equals(off[i]))).toEqual([true, true, true, true, false, false]);
+  expect(on.map((patch, i) => !patch.equals(off[i]))).toEqual([true, true, true, true, true, false]);
   await page.keyboard.press('g');
   const restored = await capture();
   expect(restored.every((patch, i) => patch.equals(off[i]))).toBe(true);
@@ -276,7 +333,7 @@ test('one cloud field crosses parchment and surveyed terrain and stops at the ma
           const gx = 2.5 + (x - innerWidth / 2) / 128 + (y - innerHeight / 2) / 64;
           const gy = 8.5 - (x - innerWidth / 2) / 128 + (y - innerHeight / 2) / 64;
           if (opacity(x, y) < 0.065) continue;
-          if (gx < -0.12 || gy < -0.12) counts.outside++;
+          if (gy < -0.12) counts.outside++;
           if (gy < 0.12 || gx < 0.12) continue;
           if (gx < 2) counts.unknown++;
           else if (gx < 3) counts.explored++;

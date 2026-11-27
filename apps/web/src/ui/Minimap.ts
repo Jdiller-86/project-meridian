@@ -2,6 +2,7 @@ import { CIVS_BY_ID } from '@meridian/content';
 import {
   getTileVisibility,
   gridToIso,
+  wrapX,
   TILE_H,
   TILE_W,
   type GameState,
@@ -71,15 +72,15 @@ export class Minimap {
         v = this.viewport;
       if (!d || !v) return;
       e.preventDefault();
-      this.go(v.left + v.width / 2 + d[0]! * TILE_W, v.top + v.height / 2 + d[1]! * TILE_H);
+      this.go(v.left + v.width / 2 + d[0]! * TILE_W, v.top + v.height / 2 + d[1]! * TILE_H, true);
     };
   }
-  private go(sx: number, sy: number) {
+  private go(sx: number, sy: number, keyboard = false) {
     if (!this.state) return;
     const { width, height } = this.state.map;
     const x = sx / TILE_W + sy / TILE_H - 0.5,
       y = sy / TILE_H - sx / TILE_W - 0.5;
-    this.pan({ x: Math.max(0, Math.min(width - 1, x)), y: Math.max(0, Math.min(height - 1, y)) });
+    this.pan({ x: keyboard ? wrapX(x, width) : Math.max(0, Math.min(width - 1, x)), y: Math.max(0, Math.min(height - 1, y)) });
   }
   draw(state: GameState, v: MapViewport) {
     if (state !== this.state) {
@@ -166,12 +167,18 @@ export class Minimap {
     ctx.clip();
     const x = this.offset.x + v.left * s,
       y = this.offset.y + v.top * s;
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#49351e';
-    ctx.strokeRect(x, y, v.width * s, v.height * s);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#f2cf78';
-    ctx.strokeRect(x, y, v.width * s, v.height * s);
+    const firstLap = Math.floor((v.left / TILE_W + v.top / TILE_H) / width);
+    const lastLap = Math.floor(((v.left + v.width) / TILE_W + (v.top + v.height) / TILE_H) / width);
+    for (let lap = firstLap; lap <= lastLap; lap++) {
+      const offset = gridToIso(lap * width, 0);
+      const left = x - offset.sx * s, top = y - offset.sy * s;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#49351e';
+      ctx.strokeRect(left, top, v.width * s, v.height * s);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#f2cf78';
+      ctx.strokeRect(left, top, v.width * s, v.height * s);
+    }
     ctx.restore();
   }
 }

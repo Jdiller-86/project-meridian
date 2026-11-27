@@ -23,6 +23,7 @@ export class CameraMotion {
   targetX = 0;
   targetY = 0;
   targetZoom = 1;
+  private minimumZoom = 0.45;
   private gliding = false;
   private rate = 12;
   private vx = 0;
@@ -72,9 +73,13 @@ export class CameraMotion {
     this.vx = Math.max(-2400, Math.min(2400, this.dragX * decay));
     this.vy = Math.max(-2400, Math.min(2400, this.dragY * decay));
   }
+  private boundedZoom(value: number) {
+    const maximumZoom = this.minimumZoom < 2 ? 2 : this.minimumZoom * 2;
+    return Math.max(this.minimumZoom, Math.min(maximumZoom, value));
+  }
   zoomBetween(from: Point, to: Point, factor: number, pinch: boolean) {
     this.gliding = false;
-    const next = Math.max(0.45, Math.min(2, this.targetZoom * factor));
+    const next = this.boundedZoom(this.targetZoom * factor);
     // A pinch accumulates both moving finger positions. A wheel event anchors
     // to the map point actually displayed under the cursor at event time.
     const ratio = next / (pinch ? this.targetZoom : this.zoom);
@@ -90,29 +95,38 @@ export class CameraMotion {
     this.keys.add(key);
     return true;
   }
-  // Limit the viewport center in tile space so all four sloping edges are reachable.
+  // Project the viewport diagonal onto grid x. Reserve the renderer's overscan on either side.
   constrain(viewWidth: number, viewHeight: number, width: number, height: number) {
+    const columns = Math.max(width / 2, width - 5);
+    this.minimumZoom = Math.max(0.45, (viewWidth / TILE_W + viewHeight / TILE_H) / columns);
+    const centerX = ((viewWidth / 2 - this.x) / TILE_W + (viewHeight / 2 - this.y) / TILE_H) / this.zoom;
+    // Keep rendering coordinates small after many laps, shifting both ends of the camera glide together.
+    const shift = Math.abs(centerX) > 4 * width ? Math.trunc(centerX / width) * width : 0;
     const limit = (x: number, y: number, zoom: number) => {
       const sx = (viewWidth / 2 - x) / zoom;
       const sy = (viewHeight / 2 - y) / zoom;
       const gx = sx / TILE_W + sy / TILE_H;
       const gy = sy / TILE_H - sx / TILE_W;
-      if (gx >= 0.5 && gx <= width - 0.5 && gy >= 0.5 && gy <= height - 0.5) return;
+      const boundedZoom = this.boundedZoom(zoom);
+      if (!shift && zoom === boundedZoom && gy >= 0.5 && gy <= height - 0.5) return;
+      zoom = boundedZoom;
       const p = gridToIso(
-        Math.max(0.5, Math.min(width - 0.5, gx)),
+        gx - shift,
         Math.max(0.5, Math.min(height - 0.5, gy)),
       );
-      return { x: viewWidth / 2 - p.sx * zoom, y: viewHeight / 2 - p.sy * zoom };
+      return { x: viewWidth / 2 - p.sx * zoom, y: viewHeight / 2 - p.sy * zoom, zoom };
     };
     const actual = limit(this.x, this.y, this.zoom);
     if (actual) {
       this.x = actual.x;
       this.y = actual.y;
+      this.zoom = actual.zoom;
     }
     const target = limit(this.targetX, this.targetY, this.targetZoom);
     if (target) {
       this.targetX = target.x;
       this.targetY = target.y;
+      this.targetZoom = target.zoom;
     }
   }
   tick(dt: number, reducedMotion: boolean) {
