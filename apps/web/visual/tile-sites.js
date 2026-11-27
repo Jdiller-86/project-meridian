@@ -16,7 +16,7 @@ export async function inspectTileSites() {
   human.visibleBitset.fill(-1);
   for (const t of state.map.tiles) {
     Object.assign(t, { terrain: 'grassland', resource: null, hasRoad: false, hasRuins: false,
-      hasBarbarianCamp: false, ownerCityId: null, ownerCivId: null });
+      hasBarbarianCamp: false, hasVillage: false, ownerCityId: null, ownerCivId: null });
   }
 
   const host = document.body.appendChild(document.createElement('div'));
@@ -28,10 +28,10 @@ export async function inspectTileSites() {
   const failures = [];
   const drawn = new Set();
   const ruinNames = ['ancient_ruins', 'ruined_arch', 'fallen_columns'];
-  const names = Object.keys(view.siteSheet.textures);
+  const names = Object.keys(view.siteTextures);
   const crops = document.createElement('canvas');
   crops.width = 5 * 224;
-  crops.height = 7 * 132;
+  crops.height = 8 * 132;
   const ctx = crops.getContext('2d');
   ctx.fillStyle = '#f5ead2';
   ctx.fillRect(0, 0, crops.width, crops.height);
@@ -47,7 +47,7 @@ export async function inspectTileSites() {
       const nearby = Math.abs(t.x - x) <= 2 && Math.abs(t.y - y) <= 2;
       const neighbor = terrain === 'coast' && t.y < y - 1 ? 'grassland' : terrain;
       Object.assign(t, { terrain: nearby ? neighbor : 'grassland', resource: null, improvement: undefined,
-        hasRuins: false, hasBarbarianCamp: false, hasRoad: road && t.x === x && nearby,
+        hasRuins: false, hasVillage: false, hasBarbarianCamp: false, hasRoad: road && t.x === x && nearby,
         roadLinks: undefined, hasRailroad: road === 'rail' });
     }
     Object.assign(tile, attributes);
@@ -78,7 +78,7 @@ export async function inspectTileSites() {
       frame: view.app.screen, resolution: 1}).pixels;
     const on = read();
     sprites.forEach((sprite, i) => {
-      if (sprite.texture !== view.siteSheet.textures[expected[i]]) failures.push(label + ' wrong frame');
+      if (sprite.texture !== view.siteTextures[expected[i]]) failures.push(label + ' wrong frame');
       sprite.visible = false;
       const off = read();
       sprite.visible = true;
@@ -109,6 +109,7 @@ export async function inspectTileSites() {
       {hasRuins: true}, [name], {record: true, hover: i === 1});
   }
   draw('Barbarian camp', 'plains', {hasBarbarianCamp: true}, ['barbarian_camp'], {record: true});
+  draw('Village', 'forest', {hasVillage: true}, ['village'], {record: true});
   for (const [r, imp, terrain, road] of [
     ['wheat','farm','plains',true], ['spices','woodcutters','forest',true], ['fish','fishery','coast',false],
     ['iron','mine','hills','rail'], ['cattle','pasture','grassland',true], ['ivory','trading_post','desert',true],

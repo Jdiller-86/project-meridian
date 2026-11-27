@@ -266,7 +266,7 @@ export class IsoMapView {
     private readonly chrome: Texture[],
     private readonly atmosphere: AmbientWorldLayer,
     private readonly citySheet: Spritesheet<CityAtlas>,
-    private readonly siteSheet: Spritesheet,
+    private readonly siteTextures: Record<string, Texture>,
     private readonly armySheet: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
@@ -421,6 +421,7 @@ export class IsoMapView {
       wildlife,
       cities,
       sites,
+      village,
       armies,
       units,
     ] = await Promise.all([
@@ -447,6 +448,7 @@ export class IsoMapView {
       atlas('ambient/wildlife'),
       atlas<CityAtlas>('cities'),
       atlas('terrain_connected/sites'),
+      Assets.load<Texture>({ src: '/assets/events/village.webp', data: { autoGenerateMipmaps: true } }),
       atlas('armies'),
       Promise.all(UNIT_LIST.map(async ({ id }) => [id, await atlas('units/' + id)] as const)),
     ]);
@@ -467,7 +469,7 @@ export class IsoMapView {
       chrome,
       new AmbientWorldLayer(clouds, wildlife),
       cities,
-      sites,
+      { ...sites.textures, village },
       armies,
       Object.fromEntries(units),
       callbacks,
@@ -1141,6 +1143,7 @@ export class IsoMapView {
     const details: string[] = [];
     if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
     if (tile.hasRuins) details.push('Ancient Ruins');
+    if (tile.hasVillage) details.push('Village');
     if (tile.improvement) details.push(IMPROVEMENTS_BY_ID[tile.improvement]!.name);
     const resource = this.revealedResource(tile);
     if (resource) details.push(resource.name + (tile.connectedResource ? ' / Connected' : ''));
@@ -1411,6 +1414,7 @@ export class IsoMapView {
         const sites: string[] = [];
         if (!city) {
           if (tile.hasRuins) sites.push(ruinFrames[tileArtHash(gx, gy, this.state.seed) % ruinFrames.length]!);
+          if (tile.hasVillage) sites.push('village');
           if (tile.hasBarbarianCamp) sites.push('barbarian_camp');
           if (tile.improvement === 'pasture' && terrain === 'tundra') sites.push('tundra_pasture');
           else if (tile.improvement === 'trading_post' && water) sites.push('trading_barge');
@@ -1497,7 +1501,7 @@ export class IsoMapView {
           if (tile.terrain === 'coast') this.atmosphere.coast.push(point);
           if (!water) this.atmosphere.land.push(point);
           const species = wildlifeByTerrain[terrain];
-          if (species && !city && !unitsHere.length && !resource && !tile.improvement && !tile.hasRuins && !tile.hasBarbarianCamp) {
+          if (species && !city && !unitsHere.length && !resource && !tile.improvement && !tile.hasRuins && !tile.hasBarbarianCamp && !tile.hasVillage) {
             this.atmosphere.terrainWildlife.sites.set(gy * width + gx, { ...point, species });
           }
         }
@@ -1600,7 +1604,7 @@ export class IsoMapView {
         }
 
         sites.forEach((name, index) => {
-          const texture = this.siteSheet.textures[name]!;
+          const texture = this.siteTextures[name]!;
           const spriteKey = key + '/' + index;
           activePinKeys.add(spriteKey);
           let sprite = this.landmarkSprites.get(spriteKey);

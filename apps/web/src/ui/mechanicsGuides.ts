@@ -27,7 +27,8 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'Select Move, then choose a highlighted destination. A unit can step in eight directions, including diagonally.',
     sections: [
       ['Read the route', 'The cost depends on the tile you enter. Forests and hills slow a land unit. Even with a fraction of a move left, it can still step onto one adjacent passable tile. Mountains block land travel.'],
-      ['Scout from a hill', 'Most units see two tiles in each direction, or three from hills. Scouts see three tiles on ordinary ground and four from hills. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units. Enter ruins to collect gold or research progress.'],
+      ['Scout from a hill', 'Most units see two tiles in each direction, or three from hills. Scouts see three tiles on ordinary ground and four from hills. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units.'],
+      ['Visit a site', 'Enter a village or ancient ruins to collect gold, science, or an insight that reduces the cost of a specific technology or civic. Occupy a barbarian camp to claim its gold. Your expedition report records the gift in Event history.'],
     ],
     related: ['units/scout', 'terrain/hills', 'terrain/forest', 'mechanics/roads', 'mechanics/groups'],
   },
@@ -89,6 +90,15 @@ export const mechanicsGuides: Guide[] = [
       ['Spend gold', 'Rush-Buy finishes an ordinary unit or building immediately. The price follows the production still needed, with an extra charge for starting from zero. Let the city do a turn of work first if the purchase can wait. Wonders must be built over time.'],
     ],
     related: ['mechanics/roads', 'mechanics/research', 'buildings/library', 'mechanics/victory'],
+  },
+  {
+    id: 'treasury', name: 'Gold', illustration: ['icons', 'gold'],
+    introduction: 'Gold goes into your treasury. The campaign header shows your balance and net income per turn.',
+    sections: [
+      ['Expedition gold', 'Gold from a barbarian camp, village or ancient ruins is added immediately. Your event history records the amount.'],
+      ['Spend gold', 'Use the treasury to rush eligible city production or pay for a resource in Diplomacy.'],
+    ],
+    related: ['mechanics/production', 'mechanics/diplomacy', 'sites/camp', 'sites/village', 'sites/ruins'],
   },
   {
     id: 'roads', name: 'Resources, roads and railroads', illustration: ['codex', 'cat_terrain'],

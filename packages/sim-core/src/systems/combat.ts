@@ -1,3 +1,4 @@
+import { visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
@@ -328,6 +329,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
         attackerWon: true,
         capturedCityId: city.id,
       });
+      events.push(...visitSite(state, attacker.ownerCivId, tile));
       events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
     }
     return events;
@@ -366,12 +368,11 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
     const occupied = !Object.values(state.units).some(u =>
       u.ownerCivId !== attacker.ownerCivId && u.pos.x === tile.x && u.pos.y === tile.y);
     const capturedCityId = occupied ? occupyTile(state, attacker, tile) : undefined;
-    let goldLooted = settler ? 30 : 0;
-    if (occupied && tile.hasBarbarianCamp) {
-      tile.hasBarbarianCamp = false;
-      goldLooted += 25;
-    }
-    if (goldLooted) state.civs.find(c => c.id === attacker.ownerCivId)!.gold += goldLooted;
+    const captiveGold = settler ? 30 : 0;
+    if (captiveGold) state.civs.find(c => c.id === attacker.ownerCivId)!.gold += captiveGold;
+    const discoveries = occupied ? visitSite(state, attacker.ownerCivId, tile) : [];
+    const camp = discoveries.find(e => e.type === 'SITE_DISCOVERED' && e.site === 'camp');
+    const goldLooted = captiveGold + (camp?.type === 'SITE_DISCOVERED' && camp.reward.kind === 'gold' ? camp.reward.amount : 0);
 
     recomputeVisibility(state, attacker.ownerCivId);
     events.push({
@@ -385,6 +386,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
       capturedCityId,
       goldLooted: goldLooted > 0 ? goldLooted : undefined,
     });
+    events.push(...discoveries);
     events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
   } else {
     for (const id of attacker.cargoUnitIds) delete state.units[id];

@@ -75,7 +75,8 @@ export type SimEvent =
   | { type: 'CITY_FOCUS_SET'; cityId: CityId; focus: City['focus'] }
   | { type: 'TECH_SELECTED'; civId: CivId; techId: TechId }
   | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }
-  | { type: 'RUINS_EXPLORED'; civId: CivId; pos: GridCoord; reward: string; gold?: number }
+  | { type: 'SITE_DISCOVERED'; civId: CivId; pos: GridCoord; site: 'camp' | 'village' | 'ruins';
+      reward: { kind: 'gold' | 'science'; amount: number } | { kind: 'insight'; techId: TechId; amount: number } }
   | { type: 'FOG_UPDATED'; civId: CivId }
   | { type: 'BORDERS_CHANGED' }
   | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }

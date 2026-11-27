@@ -390,7 +390,7 @@ export function runAiTurn(
             (c) => distance(state, t.coord, c.pos) < distance(state, u.pos, c.pos),
           );
           const score =
-            (strategic ? 12 : 0) + (tile.hasRuins ? 10 : 0) + (advance ? 5 : 0) + unseen;
+            (strategic ? 12 : 0) + (tile.hasRuins || tile.hasVillage ? 10 : 0) + (advance ? 5 : 0) + unseen;
           return { score, t };
         });
       const best = Math.max(...candidates.map((c) => c.score));

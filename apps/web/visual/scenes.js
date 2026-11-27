@@ -230,7 +230,7 @@ export async function prepareScene(scene) {
       }
     }
   }
-  if (scene === 'orders' || scene === 'rest' || scene === 'council') {
+  if (scene === 'orders' || scene === 'rest' || scene === 'council' || scene.startsWith('expedition-')) {
     if (scene === 'council') human.activeTechId = null;
     human.gold = 500;
     rival.gold = 500;
@@ -258,6 +258,14 @@ export async function prepareScene(scene) {
     landing.terrain = 'grassland';
     landing.hasRoad = landing.hasRailroad = false;
     state.units = Object.fromEntries(units.map((u) => [u.id, u]));
+    if (scene.startsWith('expedition-')) {
+      const site = scene.slice('expedition-'.length);
+      Object.assign(landing, { hasVillage: site === 'village', hasRuins: site === 'ruins', hasBarbarianCamp: site === 'camp' });
+      state.rngState = site === 'village' ? 2 : 1;
+      if (site === 'camp') state.units.guard = {
+        ...units[0], id: 'guard', ownerCivId: 'civ_barbarians', pos: { x: landing.x, y: landing.y }, hp: 1,
+      };
+    }
     human.visibleBitset.fill(-1);
     human.exploredBitset.fill(-1);
   }

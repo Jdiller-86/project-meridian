@@ -3,6 +3,7 @@ import { mechanicsGuides } from './mechanicsGuides.js';
 import {
   BUILDING_LIST,
   CIV_LIST,
+  DISCOVERIES,
   RESOURCE_LIST,
   TECH_LIST,
   TERRAIN_LIST,
@@ -53,6 +54,18 @@ const facts = (values: Record<string, string | number | undefined>): [string, st
     .map(([k, v]) => [k, String(v)]);
 function add(entry: CodexEntry) {
   entries.set(entry.key, entry);
+}
+
+for (const [id, name, image, description] of [
+  ['village', 'Village', '/assets/events/village.webp', 'Enter a friendly village to receive a gift from its people.'],
+  ['ruins', 'Ancient ruins', '/assets/landmarks/frames/ancient_ruins.png', 'Enter the ruins to recover a cache or learn from surviving records.'],
+  ['camp', 'Barbarian camp', '/assets/landmarks/frames/barbarian_camp.png', 'Occupy the camp to claim its treasury. When several defenders share the tile, defeat the last defender to take possession.'],
+] as const) {
+  add({ key: 'sites/' + id, name, image, description, category: 'terrain', kind: 'Exploration site',
+    facts: [['Possible rewards', DISCOVERIES[id].map(r => r.kind === 'insight' ? r.percent + '% off one available discovery' : r.amount + ' ' + r.kind).join(' · ')],
+      ['Claimed by', 'The first civilization to enter. Each site gives one reward.']],
+    links: [group('Field guide', ['mechanics/movement', 'mechanics/research'])],
+  });
 }
 
 for (const guide of mechanicsGuides) {

@@ -143,7 +143,7 @@ export function growthPlots(state: GameState, city: City, plots?: ReturnType<typ
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
   const centers = new Set(Object.values(state.cities).map(c => getTileIndex(c.pos.x, c.pos.y, width)));
   return (plots ?? cityWorkforce(state, city).plots).flatMap(({tile}) => {
-    if (tile.improvement || tile.hasBarbarianCamp || tile.hasRuins || tile.terrain === 'mountain' ||
+    if (tile.improvement || tile.hasBarbarianCamp || tile.hasRuins || tile.hasVillage || tile.terrain === 'mountain' ||
         tile.terrain === 'ocean' || centers.has(getTileIndex(tile.x, tile.y, width))) return [];
     const adjacent = getNeighbors8(tile, width, height).some(p => {
       if (p.x === city.pos.x && p.y === city.pos.y) return true;
@@ -350,7 +350,8 @@ export function researchCost(civ: Civilization, tech: TechDef, state: GameState)
       relation(state, civ.id, r.id).met &&
       r.unlockedTechs.includes(tech.id) && !isEliminated(state, r),
   );
-  return Math.ceil((tech.cost * (1 - discount) * (10 - Math.min(3, rivals.length))) / 10);
+  const cost = Math.ceil((tech.cost * (1 - discount) * (10 - Math.min(3, rivals.length))) / 10);
+  return Math.max(1, cost - (civ.researchBoosts?.[tech.id] ?? 0));
 }
 
 export function computeEmpireIncome(

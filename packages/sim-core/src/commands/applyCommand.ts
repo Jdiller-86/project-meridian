@@ -10,6 +10,7 @@ import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState, GridCoord } from '../state/types.js';
+import { visitSite } from '../systems/discoveries.js';
 import { resolveCombat } from '../systems/combat.js';
 import {
   calculateRushBuyCost,
@@ -151,7 +152,8 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       updateContacts(nextState);
       return {
         nextState,
-        events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: false }],
+        events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: false },
+          ...visitSite(nextState, unit.ownerCivId, tiles[getTileIndex(target.x, target.y, width)]!)],
       };
     }
     case 'MOVE_UNIT': {
@@ -184,7 +186,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         )
           break;
         if (chebyshevDistance(prevPos, { x: wx, y: step.y }, width) !== 1) break;
-        const tile = tiles[getTileIndex(wx, step.y, width)]!;
+        const tile = nextState.map.tiles[getTileIndex(wx, step.y, width)]!;
         const cost = getTileMoveCost(tile, unitDef, unlocked);
         if (cost === null || (traversed.length > 0 && cost > remaining)) break;
 
@@ -211,28 +213,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         recomputeVisibility(nextState, unit.ownerCivId);
         updateContacts(nextState);
 
-        if (tile.hasRuins && civ) {
-          tiles[getTileIndex(wx, step.y, width)] = { ...tile, hasRuins: false };
-          const roll = nextRandom(nextState);
-          if (roll < 0.6) {
-            civ.gold += 35;
-            events.push({
-              type: 'RUINS_EXPLORED',
-              civId: civ.id,
-              pos: { x: wx, y: step.y },
-              reward: '+35 Gold',
-              gold: 35,
-            });
-          } else {
-            civ.techProgress += 15;
-            events.push({
-              type: 'RUINS_EXPLORED',
-              civId: civ.id,
-              pos: { x: wx, y: step.y },
-              reward: '+15 Science',
-            });
-          }
-        }
+        events.push(...visitSite(nextState, unit.ownerCivId, tile));
       }
 
       if (traversed.length === 0) {
@@ -271,7 +252,6 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (!opponent || !atWar(nextState, active.id, opponent.ownerCivId))
         return reject(state, cmd.type, 'Declare war first');
       const defendingCiv = state.civs.find(c => c.id === opponent.ownerCivId)!;
-      const wasCamp = tile.hasBarbarianCamp;
       const events = resolveCombat(nextState, cmd.attackerId, cmd.target);
       if (events.length === 0) {
         return reject(nextState, cmd.type, 'No valid combat target on tile');
@@ -282,41 +262,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
           events.push({ type: 'CIV_ELIMINATED', civId: contender.id });
         }
       }
-      if (
-        wasCamp &&
-        !tile.hasBarbarianCamp &&
-        CIVS_BY_ID[active.templateId]?.effects.convertCamps &&
-        !Object.values(nextState.cities).some((c) => c.pos.x === target.x && c.pos.y === target.y)
-      ) {
-        const id = 'city_' + active.templateId + '_' + ++nextState.nextEntitySeq;
-        const names = CIVS_BY_ID[active.templateId]!.cityNames;
-        const name =
-          names[Object.values(nextState.cities).filter((c) => c.ownerCivId === active.id).length] ??
-          'Camp ' + nextState.nextEntitySeq;
-        nextState.cities[id] = {
-          id,
-          name,
-          pos: target,
-          ownerCivId: active.id,
-          isCapital: false,
-          population: 1,
-          foodProgress: 0,
-          productionQueue: [],
-          productionProgress: 0,
-          buildings: [],
-          cultureTotal: 0,
-          borderLevel: 1,
-          loyalty: 100,
-          focus: 'balanced',
-          lockedTiles: [],
-        };
-        events.push({ type: 'CITY_FOUNDED', cityId: id, pos: target, name });
-      }
-      if (
-        events.some(
-          (e) => (e.type === 'COMBAT_RESOLVED' && e.capturedCityId) || e.type === 'CITY_FOUNDED',
-        )
-      ) {
+      if (events.some(e => e.type === 'COMBAT_RESOLVED' && e.capturedCityId)) {
         rebuildBorders(nextState);
         events.push({ type: 'BORDERS_CHANGED' });
       }

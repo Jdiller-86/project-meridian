@@ -189,7 +189,7 @@ export class TechTreeModal {
       cost.textContent =
         (active ? civ.techProgress + '/' : '') +
         science +
-        ' science' +
+        ' science' + (civ.researchBoosts?.[tech.id] ? ' · ' + civ.researchBoosts[tech.id] + ' saved by insight' : '') +
         (known || status === 'Locked'
           ? ''
           : scienceGain

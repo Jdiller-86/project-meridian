@@ -52,6 +52,7 @@ export interface Tile {
   connectedResource?: boolean;
   hasRailroad: boolean;
   hasRuins: boolean;
+  hasVillage?: boolean;
   hasBarbarianCamp?: boolean;
 }
 
@@ -103,6 +104,7 @@ export interface Civilization {
   gold: number;
   activeTechId: TechId | null;
   techProgress: number;
+  researchBoosts?: Record<string, number>;
   unlockedTechs: TechId[];
   culturalMilestones: number;
   greatPeople?: number;

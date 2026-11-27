@@ -77,11 +77,17 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     state.units.guard = { ...attacker, id: 'guard', pos: target, typeId: 'warrior', hp: 1, ownerCivId: 'civ_barbarians' };
     state.units.captive = { ...state.units.guard, id: 'captive', typeId: 'settler' };
     const attack = (id: string) => ({ type: 'ATTACK_TILE' as const, attackerId: id, target });
-    const first = applyCommand(state, attack(attacker.id)).nextState;
+    const firstAttack = applyCommand(state, attack(attacker.id));
+    const first = firstAttack.nextState;
+    expect(firstAttack.events.some(e => e.type === 'SITE_DISCOVERED')).toBe(false);
     expect(first.units.guard).toBeUndefined();
     expect(first.map.tiles[getTileIndex(1, 1, state.map.width)]!.hasBarbarianCamp).toBe(true);
     expect(first.civs[0]!.gold).toBe(state.civs[0]!.gold);
-    const final = applyCommand(first, attack(second.id)).nextState;
+    const lastAttack = applyCommand(first, attack(second.id));
+    const final = lastAttack.nextState;
+    expect(lastAttack.events.filter(e => e.type === 'SITE_DISCOVERED')).toEqual([{
+      type: 'SITE_DISCOVERED', site: 'camp', civId: attacker.ownerCivId, pos: target, reward: { kind: 'gold', amount: 25 },
+    }]);
     expect(final.units[second.id]!.pos).toEqual(target);
     expect(final.map.tiles[getTileIndex(1, 1, state.map.width)]!.hasBarbarianCamp).toBe(false);
     expect(final.civs[0]!.gold).toBe(state.civs[0]!.gold + 55);

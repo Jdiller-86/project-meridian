@@ -1,0 +1,13 @@
+{
+  "camp": [{ "kind": "gold", "amount": 25 }],
+  "village": [
+    { "kind": "gold", "amount": 25 },
+    { "kind": "science", "amount": 12 },
+    { "kind": "insight", "percent": 40 }
+  ],
+  "ruins": [
+    { "kind": "gold", "amount": 35 },
+    { "kind": "science", "amount": 15 },
+    { "kind": "insight", "percent": 40 }
+  ]
+}

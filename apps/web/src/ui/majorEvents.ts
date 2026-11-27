@@ -8,8 +8,8 @@ export interface EventNotice {
   body: string;
   pictures: Illustration[];
   urgent?: boolean;
-  reveal?: 'Technology completed' | 'Civic completed' | 'Civilization discovered';
-  rewards?: { label: 'Unlocks' | 'Leads to'; items: { key: string; name: string; image: string }[] };
+  reveal?: 'Technology completed' | 'Civic completed' | 'Civilization discovered' | 'Expedition report';
+  rewards?: { label: 'Unlocks' | 'Leads to' | 'Reward'; items: { key: string; name: string; image: string }[] };
 }
 
 const list = new Intl.ListFormat('en');
@@ -115,16 +115,35 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         break;
       }
       case 'CITY_FOUNDED':
-        if (state.cities[event.cityId]?.ownerCivId === player)
+        if (state.cities[event.cityId]?.ownerCivId === player && !events.some(e =>
+          e.type === 'SITE_DISCOVERED' && e.site === 'camp' && e.pos.x === event.pos.x && e.pos.y === event.pos.y))
           report(event.name + ' founded', 'Your settlers have established a new city.', art('actions', 'found_city'));
         break;
       case 'ARMY_FORMED':
         if (state.units[event.armyId]?.ownerCivId === player)
           report('An army takes the field', 'Your units have combined into a single army.', art('actions', 'form_army'));
         break;
-      case 'RUINS_EXPLORED':
-        if (event.civId === player) report('Ancient ruins explored', 'Your expedition recovered ' + event.reward + '.', '/assets/landmarks/frames/ancient_ruins.png');
+      case 'SITE_DISCOVERED': {
+        if (event.civId !== player) break;
+        const { site, reward, pos } = event;
+        const entry = entries.get('sites/' + site)!;
+        const title = { camp: 'Barbarian camp cleared', village: 'Village visited', ruins: 'Ancient ruins explored' }[site];
+        const finding = site === 'camp' ? 'Your expedition secured the camp treasury' : site === 'village'
+          ? (reward.kind === 'gold' ? 'The villagers shared their trading profits' : 'The village elders shared their knowledge')
+          : (reward.kind === 'gold' ? 'Your explorers uncovered a cache of coins' : 'Your explorers recovered a collection of ancient writings');
+        const city = events.find(e => e.type === 'CITY_FOUNDED' && e.pos.x === pos.x && e.pos.y === pos.y);
+        let body = finding + ' at (' + pos.x + ',\u00a0' + pos.y + ').';
+        if (city?.type === 'CITY_FOUNDED') body += ' The camp has become the city of ' + city.name + '.';
+        if (reward.kind === 'science' && !state.civs.find(c => c.id === player)!.activeTechId)
+          body += ' The science is saved for your next research choice.';
+        const item = reward.kind === 'insight'
+          ? { key: 'techs/' + reward.techId, name: TECHS_BY_ID[reward.techId]!.name + ' insight · ' + reward.amount + ' science saved', image: art('techs', reward.techId) }
+          : { key: reward.kind === 'gold' ? 'mechanics/treasury' : 'mechanics/research',
+            name: '+' + reward.amount + ' ' + reward.kind, image: art('icons', reward.kind) };
+        notices.push({ title, body, reveal: 'Expedition report', pictures: [{ src: entry.image, key: entry.key }],
+          rewards: { label: 'Reward', items: [item] } });
         break;
+      }
       case 'PRODUCTION_COMPLETED': {
         if (event.kind === 'unit') break;
         const city = state.cities[event.cityId];

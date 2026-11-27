@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import difficulties from '../data/difficulties.json' with { type: 'json' };
 import healingJson from '../data/healing.json' with { type: 'json' };
+import discoveriesJson from '../data/discoveries.json' with { type: 'json' };
 import terrainJson from '../data/terrain.json' with { type: 'json' };
 import improvementsJson from '../data/improvements.json' with { type: 'json' };
 import unitsJson from '../data/units.json' with { type: 'json' };
@@ -26,6 +27,12 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+
+export const DISCOVERIES = z.record(z.enum(['camp', 'village', 'ruins']), z.array(z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('gold'), amount: z.number().int().positive() }),
+  z.object({ kind: z.literal('science'), amount: z.number().int().positive() }),
+  z.object({ kind: z.literal('insight'), percent: z.number().int().min(1).max(99) }),
+])).min(1).refine(pool => pool.some(reward => reward.kind === 'gold'))).parse(discoveriesJson);
 
 export type Difficulty = keyof typeof difficulties;
 const handicap = z.object({

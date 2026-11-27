@@ -390,6 +390,14 @@ export function createInitialGameState(
     }
   }
 
+  const villageSites = tiles.filter(t => isPassableLand(t.terrain) && !t.ownerCivId &&
+    !t.hasRuins && !t.hasBarbarianCamp && !t.resource);
+  const villageCount = Math.max(2, Math.round(tileCount / 300));
+  for (let i = 0; i < villageCount && villageSites.length; i++) {
+    const index = Math.floor(nextRandom(rng) * villageSites.length);
+    villageSites.splice(index, 1)[0]!.hasVillage = true;
+  }
+
   const state: GameState = {
     version: 2,
     difficulty,
@@ -467,6 +475,9 @@ export function restoreGameState(saved: GameState): GameState {
         c.unlockedTechs.every((id) => TECHS_BY_ID[id]) &&
         (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&
         Number.isFinite(c.techProgress) &&
+        (c.researchBoosts === undefined || (c.researchBoosts !== null && typeof c.researchBoosts === 'object' &&
+          !Array.isArray(c.researchBoosts) && Object.entries(c.researchBoosts).every(([id, points]) =>
+            Object.hasOwn(TECHS_BY_ID, id) && Number.isSafeInteger(points) && points > 0))) &&
         Array.isArray(c.spaceshipModules) && c.spaceshipModules.every(id => BUILDINGS_BY_ID[id]?.kind === 'module') &&
         (c.arrivalTurn === undefined || Number.isSafeInteger(c.arrivalTurn)) &&
         Array.isArray(c.visibleBitset) &&
@@ -479,6 +490,7 @@ export function restoreGameState(saved: GameState): GameState {
         t.x === i % saved.map.width &&
         t.y === Math.floor(i / saved.map.width) &&
         TERRAIN_BY_ID[t.terrain] &&
+        (t.hasVillage === undefined || typeof t.hasVillage === 'boolean') &&
         (t.improvement === undefined || Object.hasOwn(IMPROVEMENTS_BY_ID, t.improvement)) &&
         (!t.resource || RESOURCES_BY_ID[t.resource]) &&
         (!t.ownerCivId || owners.has(t.ownerCivId)),

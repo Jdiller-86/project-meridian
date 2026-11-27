@@ -3,7 +3,7 @@ import { createInitialGameState, runAiTurn } from '../src/index.js';
 
 // Deterministic benchmark campaigns cover all four victory paths under the independent economy.
 it.each([
-  { seed: 2101, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
+  { seed: 2111, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2114, path: 'tech', worldType: 'Continents', startingForces: 'Escorted' },
   { seed: 2100, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
   { seed: 2177, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },

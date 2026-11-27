@@ -51,7 +51,7 @@ export function* codexMentions(text: string) {
       const before = text.slice(0, match.index);
       const after = text.slice(match.index! + match[0].length);
       if (/\b(?:research(?:ing|ed)?\s+|leads to\s+[^.!?]*)$/i.test(before) ||
-        /^\s+(?:discovered|established|research)\b/i.test(after)) key = research;
+        /^\s+(?:discovered|established|research|insight)\b/i.test(after)) key = research;
     }
     yield { key, label: match[0], index: match.index! };
   }
