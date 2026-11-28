@@ -290,7 +290,7 @@ export async function prepareScene(scene) {
     human.exploredBitset.fill(-1);
     updateContacts(state);
   }
-  if (scene === 'frontier' || scene === 'coastal-frontier') {
+  if (scene === 'frontier' || scene === 'coastal-frontier' || scene === 'uncharted-frontier') {
     const coastal = scene === 'coastal-frontier';
     home.pos = coastal ? { x: 20, y: 14 } : { x: 0, y: 1 };
     const second = {
@@ -316,9 +316,20 @@ export async function prepareScene(scene) {
     human.exploredBitset.fill(-1);
     human.visibleBitset.fill(-1);
     rebuildBorders(state);
+    if (scene === 'uncharted-frontier') {
+      // The unknown tiles include the capital's own claim across the seam and unclaimed land.
+      for (const [x, y] of [[-1, 1], [0, 2], [1, 3]]) {
+        const i = getTileIndex(x, y, state.map.width);
+        human.exploredBitset[i >>> 5] &= ~(1 << (i & 31));
+        human.visibleBitset[i >>> 5] &= ~(1 << (i & 31));
+      }
+      // A surveyed tile outside current sight still has a known ownership boundary.
+      const surveyed = getTileIndex(2, 3, state.map.width);
+      human.visibleBitset[surveyed >>> 5] &= ~(1 << (surveyed & 31));
+    }
   }
   await saveGameState('autosave', state);
-  if (!['capital', 'frontier', 'coastal-frontier', 'unoccupied'].includes(scene)) return;
+  if (!['capital', 'frontier', 'coastal-frontier', 'uncharted-frontier', 'unoccupied'].includes(scene)) return;
   const boundary = [];
   // Walk geographic neighbors; derive the shared side from the two tile centers.
   for (const tile of state.map.tiles) {
@@ -342,12 +353,15 @@ export async function prepareScene(scene) {
       const neighbor =
         tile.y + dy >= 0 && tile.y + dy < state.map.height ? state.map.tiles[getTileIndex(nx, tile.y + dy, w)] : undefined;
       const sameCity = neighbor?.ownerCityId === tile.ownerCityId;
+      const unknown = neighbor && getTileVisibility(human, nx, neighbor.y, w) === 'UNEXPLORED';
       const civ = state.civs.find((c) => c.id === tile.ownerCivId);
       const internal = neighbor?.ownerCivId === tile.ownerCivId;
       const shared = neighbor?.ownerCivId && !internal;
       const signX = dx - dy,
         signY = dx + dy;
       for (let step = -9; step <= 9; step++) {
+        // Sample the middle of an unknown-facing side, away from any joining border.
+        if (unknown && step !== 0) continue;
         const t = step / 10;
         const inset = shared ? 1.25 : 0;
         const px = cx + signX * 32 * (1 + t) - (signX * inset) / Math.sqrt(5);
@@ -356,9 +370,10 @@ export async function prepareScene(scene) {
         boundary.push({
           x: px,
           y: py,
-          color: internal ? '#efd3a3' : CIVS_BY_ID[civ.templateId].color,
+          color: internal && !unknown ? '#efd3a3' : CIVS_BY_ID[civ.templateId].color,
           edge: [tile.x, tile.y, dx, dy].join(','),
           sameCity,
+          unknown,
           ornament: step === 0 && !sameCity ? {
             x: px - signX * (internal ? 2.5 : 3.75) / Math.sqrt(5),
             y: py - signY * 2 * (internal ? 2.5 : 3.75) / Math.sqrt(5),

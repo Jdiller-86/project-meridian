@@ -1518,13 +1518,9 @@ export class IsoMapView {
 
           for (const [dx, dy, , x1, y1, x2, y2] of tileEdges) {
             const ny = gy + dy;
-            const nx = gx + dx;
-            const neighbor =
-              ny >= 0 &&
-              ny < height &&
-              getTileVisibility(humanCiv, nx, ny, width) !== 'UNEXPLORED'
-                ? tiles[getTileIndex(nx, ny, width)]
-                : undefined;
+            const neighbor = knownTile(gx + dx, ny);
+            // A survey ends at uncharted land. Only the north and south map edges are certain.
+            if (!neighbor && ny >= 0 && ny < height) continue;
             const internal = neighbor?.ownerCivId === tile.ownerCivId;
             if (
               internal &&

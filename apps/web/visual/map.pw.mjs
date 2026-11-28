@@ -29,7 +29,7 @@ test('every city painting fits its registered 2:1 diamond', async ({ page }) => 
   expect(outside).toEqual([]);
 });
 
-for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier']) {
+for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier', 'uncharted-frontier']) {
   test('painted ownership boundary follows the save: ' + scene, async ({ page }, info) => {
     await page.goto('/');
     await enterCampaign(page);
@@ -38,6 +38,8 @@ for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier']) {
       scene,
     );
     expect(samples.length).toBeGreaterThan(100);
+    if (scene === 'uncharted-frontier')
+      expect(samples.some(sample => sample.unknown && sample.edge === '0,1,-1,0')).toBe(true);
     await page.reload();
     await enterCampaign(page);
     await page.evaluate(
@@ -96,7 +98,7 @@ for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier']) {
         const data = map.data;
         const interior = new Map();
         const missing = new Set();
-        for (const { x, y, edge, color, sameCity, ornament } of samples) {
+        for (const { x, y, edge, color, sameCity, unknown, ornament } of samples) {
           if (plainBorder && ornament) {
             let painted = 0;
             for (let oy = -2; oy <= 2; oy++)
@@ -119,7 +121,9 @@ for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier']) {
                 obscured = true;
               if (rgb.every((value, i) => Math.abs(data[p + i] - value) <= 20)) found = true;
             }
-          if (sameCity) {
+          if (unknown) {
+            if (found) missing.add('Border facing uncharted land ' + edge);
+          } else if (sameCity) {
             if (found) interior.set(edge, (interior.get(edge) ?? 0) + 1);
           } else if (!found && !obscured) missing.add(edge);
         }
@@ -129,7 +133,7 @@ for (const scene of ['capital', 'unoccupied', 'frontier', 'coastal-frontier']) {
       },
       { samples, png: shot.toString('base64'), masks, withoutOrnaments },
     );
-    expect(missing, 'Tile sides with missing border pixels').toEqual([]);
+    expect(missing, 'Unexpected or missing territory borders').toEqual([]);
   });
 }
 
