@@ -173,4 +173,7 @@
 .current-project small { color: #4d5742; font-weight: 700; }
 #city-modal .city-column + .city-column { background: #fff9e93b; }
 @media (max-width: 540px) { #city-modal { border-width: 5px; border-image-width: 5px; } }
-.city-land img.assignment-mark { width: 20px; height: 20px; }
+.city-land .plot-citizen { width: min(42%, 38px); height: 64%; pointer-events: none; }
+.city-land:has(.plot-citizen) .plot-improvement { width: 37%; height: 50%; translate: -42% 0; }
+.city-land .plot-improvement + .plot-citizen { translate: 28% 0; }
+.city-land .plot-pin { position: absolute; left: 76%; top: 50%; translate: 0 -50%; width: min(12%, 13px); height: auto; pointer-events: none; }

@@ -328,12 +328,25 @@ export class CityScreen {
         }
         else if (tile.improvement) tileButton.append(image(improvementArt(tile.improvement)));
       } else {
-        if (tile.improvement) tileButton.append(image(improvementArt(tile.improvement)));
+        const working = i <= workforce.workers;
+        if (tile.improvement) {
+          const site = image(improvementArt(tile.improvement));
+          site.className = 'plot-improvement';
+          tileButton.append(site);
+        }
         tileButton.setAttribute('aria-pressed', String(pinned));
-        if (i <= workforce.workers || pinned) {
-          const mark = image('/assets/ui/folio/' + (pinned ? 'checked' : 'knob') + '.webp');
-          mark.className = 'assignment-mark';
-          tileButton.append(mark);
+        const assignment = working ? (pinned ? 'Working · pinned' : 'Working · governor assigned') : (pinned ? 'Idle · pinned' : 'Idle');
+        tileButton.setAttribute('aria-description', assignment);
+        tileButton.dataset.tip = assignment + ' · ' + label;
+        if (working) {
+          const citizen = image(asset('citizen-worker'));
+          citizen.className = 'plot-citizen';
+          tileButton.append(citizen);
+        }
+        if (pinned) {
+          const pin = image('/assets/ui/folio/checked.webp');
+          pin.className = 'plot-pin';
+          tileButton.append(pin);
         }
       }
       return tileButton;
