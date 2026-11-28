@@ -303,6 +303,55 @@ test('tile grid follows both map axes across fog and the east-west seam', async 
   expect(restored.every((patch, i) => patch.equals(off[i]))).toBe(true);
 });
 
+test('the tile yield switch paints surveyed plots, follows Y, and survives reloading', async ({page}, info) => {
+  await page.setViewportSize({width:1440, height:900});
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('clouds');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const at = (x,y) => state.map.tiles[y * state.map.width + x];
+    at(4,8).terrain = 'mountain';
+    at(3,8).terrain = 'coast';
+    at(3,9).improvement = 'farm';
+    at(3,9).resource = 'wheat';
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await enterCampaign(page);
+  const button = page.getByRole('button',{name:'Tile yields (Y)',exact:true});
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await button.locator('img').evaluate(img => img.decode());
+  const capture = async () => {
+    const patches = [];
+    for (const [x,y] of [[1,9],[2,9],[3,8],[3,9],[4,8],[-1,9]]) {
+      patches.push(await page.screenshot({clip:{
+        x:720 + ((x-2)-(y-8))*64-14, y:450 + ((x-2)+(y-8))*32+8, width:28, height:9
+      }}));
+    }
+    return patches;
+  };
+  const off = await capture();
+  await button.click();
+  await page.mouse.move(1,1);
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  const on = await capture();
+  expect(on.map((patch,i) => !patch.equals(off[i]))).toEqual([false,true,true,true,false,true]);
+  await page.mouse.move(720,514);
+  await expect(page.locator('#hud-yields')).toHaveAttribute('data-values','4/1/1');
+  await page.screenshot({path:info.outputPath('field-survey.png')});
+  await page.reload();
+  await enterCampaign(page);
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  await page.keyboard.press('y');
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  expect((await capture()).every((patch,i) => patch.equals(off[i]))).toBe(true);
+  await page.locator('#btn-settings').click();
+  await expect(page.locator('#settings-yields')).not.toBeChecked();
+  await page.locator('#settings-yields').check();
+  await expect(page.locator('#btn-yields')).toHaveAttribute('aria-pressed','true');
+});
+
 test('one cloud field crosses parchment and surveyed terrain and stops at the map border', async ({
   page,
 }) => {

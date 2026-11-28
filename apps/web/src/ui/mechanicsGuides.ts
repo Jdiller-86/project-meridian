@@ -75,6 +75,7 @@ export const mechanicsGuides: Guide[] = [
     sections: [
       ['Found a city', 'Move a settler onto land outside foreign borders, at least three steps from every city, counting diagonals. Choose Found City. The settler becomes the settlement. Your first city is your capital. Training a replacement requires a city of at least two people and takes one population when completed.'],
       ['Feed the population', 'The city center provides yields automatically. Each citizen consumes two food per turn. A surplus fills the growth meter. Set Focus to Food when growth stalls, or Production when a build matters more.'],
+      ['Compare plots', 'Select the sprout in the map controls or press Y to show tile yields. Each grain, hammer or coin symbol stands for one food, production or trade. Yields of four or more show their total beside one symbol.'],
       ['Improve a tile', 'Each population gain earns one improvement. Choose a tile in your territory beside the city center or another improved tile. Preview the yield, then confirm. Forests support woodcutters, hills support mines, and coasts support fisheries. A known resource can change the choice. Unspent improvements stay with the city.'],
       ['Check happiness', 'Pin a plot in the Citizens ledger to reserve a worker there. The governor fills improved plots first and uses your focus to rank assignments. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
     ],

@@ -6,6 +6,7 @@ import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
 import { WaterSurface } from './WaterSurface.js';
+import { TileYieldOverlay } from './TileYieldOverlay.js';
 import { shipWaterline } from './shipWaterline.js';
 import { wildlifeByTerrain } from './TerrainWildlife.js';
 import { CameraMotion } from './CameraMotion.js';
@@ -202,7 +203,6 @@ export class IsoMapView {
   private readonly pathLabel: Text;
   private readonly selectionRing: Sprite;
   private selectionRingScale = 0.63;
-  private readonly yieldGraphic: Graphics;
   private readonly fxContainer: Container;
 
   private readonly groundMarks = new Map<string, Graphics>();
@@ -233,7 +233,6 @@ export class IsoMapView {
   }[] = [];
   private readonly unitFacing = new Map<string, FacingDir>();
   private readonly activeTweens = new Map<string, MarchTween>();
-  private showYields = false;
 
   private readonly camera = new CameraMotion();
   private windowKey = '';
@@ -266,6 +265,7 @@ export class IsoMapView {
     private readonly tactical: Spritesheet,
     private readonly territoryRule: Texture,
     private readonly roadArt: RoadArt,
+    private readonly yields: TileYieldOverlay,
     private readonly chrome: Texture[],
     private readonly atmosphere: AmbientWorldLayer,
     private readonly citySheet: Spritesheet<CityAtlas>,
@@ -316,9 +316,7 @@ export class IsoMapView {
     this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.roadArt, this.atmosphere);
     this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
-    this.yieldGraphic = new Graphics();
-    this.yieldGraphic.zIndex = 18000;
-    this.world.addChild(this.yieldGraphic);
+    this.world.addChild(this.yields);
 
     this.pathGraphic = new Graphics();
     this.pathGraphic.zIndex = 18000;
@@ -419,6 +417,7 @@ export class IsoMapView {
       tactical,
       territoryRule,
       roads,
+      yields,
       chrome,
       clouds,
       wildlife,
@@ -439,6 +438,7 @@ export class IsoMapView {
       Assets.load<Texture>({
         src: '/assets/terrain_connected/roads/earth.png', data: { addressMode: 'repeat' },
       }),
+      TileYieldOverlay.load(app.renderer),
       Promise.all(
         ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon', 'unit-marker'].map(
           (name) => Assets.load<Texture>({
@@ -469,6 +469,7 @@ export class IsoMapView {
       tactical,
       territoryRule,
       new RoadArt(roads),
+      yields,
       chrome,
       new AmbientWorldLayer(clouds, wildlife),
       cities,
@@ -709,6 +710,11 @@ export class IsoMapView {
 
   setGrid(enabled: boolean) {
     this.tileGrid.visible = enabled;
+  }
+  setYields(enabled: boolean) {
+    if (this.yields.visible === enabled) return;
+    this.yields.visible = enabled;
+    this.dirty = true;
   }
   setEffects(enabled: boolean) {
     this.effects = enabled;
@@ -956,9 +962,9 @@ export class IsoMapView {
           e.target.closest('input, select, textarea, [role=combobox], [contenteditable]'))
       )
         return;
-      if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+      if (['g','y'].includes(e.key.toLowerCase()) && !e.repeat) {
         e.preventDefault();
-        document.getElementById('btn-grid')!.click();
+        document.getElementById(e.key.toLowerCase() === 'g' ? 'btn-grid' : 'btn-yields')!.click();
         return;
       }
       if (this.camera.keyDown(e.key.toLowerCase())) {
@@ -987,11 +993,6 @@ export class IsoMapView {
       }
       if ((e.key === 'm' || e.key === 'M') && this.selectedUnitId) {
         this.toggleMoveMode();
-        return;
-      }
-      if (e.key === 'y' || e.key === 'Y') {
-        this.showYields = !this.showYields;
-        this.dirty = true;
         return;
       }
     });
@@ -1401,7 +1402,7 @@ export class IsoMapView {
     this.borderCasing.clear();
     this.borderInk.clear();
     for (const marks of this.groundMarks.values()) marks.clear();
-    this.yieldGraphic.clear();
+    this.yields.clear();
     this.selectionRing.visible = false;
 
     const destination = this.guideDestination;
@@ -1607,30 +1608,10 @@ export class IsoMapView {
           }
         }
 
-        // Optional tile-yield pips (toggled via Y)
-        if (this.showYields) {
+        if (this.yields.visible) {
           const ownerCity = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
-          const td = tileYields(
-            tile,
-            humanCiv,
-            ownerCity?.ownerCivId === humanCiv.id ? ownerCity : undefined,
-          );
-          if (td) {
-            let px = sx - 12;
-            const py = sy + TILE_H * 0.76;
-            for (let i = 0; i < td.food; i++) {
-              this.yieldGraphic.circle(px, py, 3).fill({ color: 0x52b788 });
-              px += 7;
-            }
-            for (let i = 0; i < td.prod; i++) {
-              this.yieldGraphic.circle(px, py, 3).fill({ color: 0xd97736 });
-              px += 7;
-            }
-            for (let i = 0; i < td.trade; i++) {
-              this.yieldGraphic.circle(px, py, 3).fill({ color: 0xf4d06f });
-              px += 7;
-            }
-          }
+          const amounts = tileYields(tile, humanCiv, ownerCity?.ownerCivId === humanCiv.id ? ownerCity : undefined);
+          this.yields.drawTile(amounts, sx, sy + TILE_H * (city ? .35 : .69));
         }
 
         if (marks && reach && (!reach.isAttackTarget || vis === 'VISIBLE')) {

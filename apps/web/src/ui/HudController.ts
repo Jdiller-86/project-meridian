@@ -43,7 +43,11 @@ function yieldMedal(id: string, label: string, value: string | number) {
   const stat = document.createElement('span');
   stat.className = 'yield-stat';
   stat.dataset.tip = label;
-  stat.append(medal('icons', id, label + ' '), String(value));
+  const icon = document.createElement('img');
+  icon.className = 'medal';
+  icon.src = '/assets/ui/yields/' + id + '.webp';
+  icon.alt = label + ' ';
+  stat.append(icon, String(value));
   return stat;
 }
 
@@ -320,7 +324,7 @@ export class HudController {
       this.yieldsEl.replaceChildren(
         yieldMedal('food', 'Food', info.food),
         yieldMedal('production', 'Production', info.prod),
-        yieldMedal('gold', 'Trade', info.trade),
+        yieldMedal('trade', 'Trade', info.trade),
       );
       this.yieldsEl.dataset.values = signature;
     }

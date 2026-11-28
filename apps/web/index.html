@@ -27,7 +27,7 @@
       </div>
     </section>
     <main id="app" aria-label="Game map" inert>
-    <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. With a unit selected, M chooses a destination and Enter issues the order.</p>
+    <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. Y toggles tile yields. With a unit selected, M chooses a destination and Enter issues the order.</p>
     <span id="map-position" role="status" class="sr-only"></span>
     </main>
     <div id="hud" hidden inert>
@@ -51,6 +51,7 @@
           <span class="map-switches" role="group" aria-label="Map and sound">
             <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
             <button id="btn-grid" class="hud-btn icon-control" aria-pressed="false" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" /></button>
+            <button id="btn-yields" class="hud-btn icon-control" aria-pressed="false" aria-keyshortcuts="Y" aria-label="Tile yields (Y)" data-tip="Tile yields (Y)"><img src="/assets/ui/yields/toggle.webp" alt="" /></button>
             <button id="btn-effects" class="hud-btn icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" /></button>
             <button id="btn-mute" class="hud-btn icon-control" aria-pressed="false" aria-label="Mute game sounds" data-tip="Mute game sounds"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
           </span>
@@ -191,6 +192,7 @@
         <fieldset><legend>Map</legend>
           <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
           <label><input type="checkbox" id="settings-grid" /> Tile grid</label>
+          <label><input type="checkbox" id="settings-yields" /> Tile yields</label>
         </fieldset>
         <button type="button" class="hud-btn" id="settings-guide" hidden>Guided tutorial</button>
       </form>

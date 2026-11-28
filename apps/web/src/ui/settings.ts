@@ -8,6 +8,8 @@ export function bindSettings(sound: SoundManager) {
   const ambient = dialog.querySelector<HTMLInputElement>('#settings-effects')!;
   const grid = dialog.querySelector<HTMLInputElement>('#settings-grid')!;
   const gridButton = document.getElementById('btn-grid')!;
+  const yields = dialog.querySelector<HTMLInputElement>('#settings-yields')!;
+  const yieldButton = document.getElementById('btn-yields')!;
   const effectsButton = document.getElementById('btn-effects')!;
   let map: IsoMapView | undefined;
   try {
@@ -16,6 +18,7 @@ export function bindSettings(sound: SoundManager) {
     if (Number.isFinite(saved.effects)) effects.value = String(saved.effects);
     if (typeof saved.ambient === 'boolean') ambient.checked = saved.ambient;
     if (typeof saved.grid === 'boolean') grid.checked = saved.grid;
+    if (typeof saved.yields === 'boolean') yields.checked = saved.yields;
   } catch { /* Use the defaults when storage is unavailable. */ }
   function applyAudio() {
     for (const input of [music, effects]) {
@@ -27,14 +30,16 @@ export function bindSettings(sound: SoundManager) {
   }
   function applyMap() {
     gridButton.setAttribute('aria-pressed', String(grid.checked));
+    yieldButton.setAttribute('aria-pressed', String(yields.checked));
     effectsButton.setAttribute('aria-pressed', String(ambient.checked));
     map?.setGrid(grid.checked);
+    map?.setYields(yields.checked);
     map?.setEffects(ambient.checked);
   }
   function save() {
     try {
       localStorage.setItem('meridian-settings', JSON.stringify({
-        music: music.valueAsNumber, effects: effects.valueAsNumber, ambient: ambient.checked, grid: grid.checked,
+        music: music.valueAsNumber, effects: effects.valueAsNumber, ambient: ambient.checked, grid: grid.checked, yields: yields.checked,
       }));
     } catch { /* Preferences still apply for this session. */ }
   }
@@ -44,6 +49,7 @@ export function bindSettings(sound: SoundManager) {
     save();
   };
   gridButton.onclick = () => { grid.checked = !grid.checked; applyMap(); save(); };
+  yieldButton.onclick = () => { yields.checked = !yields.checked; applyMap(); save(); };
   effectsButton.onclick = () => { ambient.checked = !ambient.checked; applyMap(); save(); };
   document.getElementById('start-settings')!.onclick = document.getElementById('btn-settings')!.onclick = () => dialog.showModal();
   applyAudio();
