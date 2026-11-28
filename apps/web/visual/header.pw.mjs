@@ -110,6 +110,10 @@ for (const [width, height] of [
     const menu = page.locator('#btn-actions');
     const compact = await menu.isVisible();
     if (compact) await menu.click();
+    const references = header.locator('.header-reference button');
+    await expect(references).toHaveText(['Advisors', 'Victory', 'Diplomacy', 'Codex']);
+    const rightEdges = await references.evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().right));
+    expect(rightEdges.at(-1)).toBe(Math.max(...rightEdges));
     const clipped = await header.locator('button:visible').evaluateAll((buttons) =>
       buttons
         .filter((b) => {
