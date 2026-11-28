@@ -13,6 +13,7 @@ import {
   rebuildBorders,
   getTileMoveCost,
   relationshipFactors,
+  victoryProgress,
   MODULES,
   type GameState,
   type PlayerCommand,
@@ -155,22 +156,17 @@ describe('later eras', () => {
 });
 
 describe('campaign victories through commands', () => {
-  it('wins by controlling every rival capital or three quarters of all cities', () => {
-    for (const capitals of [false, true]) {
-      const s = setup();
-      const cities = Object.values(s.cities);
-      if (capitals) {
-        for (const city of cities) city.ownerCivId = rome;
-        for (let i = 0; i < 5; i++)
-          s.cities['other' + i] = {
-            ...cities[1]!,
-            id: 'other' + i,
-            ownerCivId: 'civ_egypt',
-            isCapital: false,
-          };
-      } else for (const city of cities.slice(0, 5)) city.ownerCivId = rome;
-      expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'domination' });
-    }
+  it.each(['civ_egypt', 'civ_barbarians'])('requires even the last ordinary city held by %s', (owner) => {
+    const s = setup();
+    for (const city of Object.values(s.cities)) city.ownerCivId = rome;
+    const town = {...s.cities[capital]!, id:'outpost', pos:{x:0,y:0}, ownerCivId:owner, isCapital:false};
+    s.cities[town.id] = town;
+    expect(victoryProgress(s,s.civs[0]!).domination).toBe(6/7);
+    expect(issue(s, {type:'END_TURN',civId:rome}).nextState.winner).toBeNull();
+    town.ownerCivId = rome;
+    const result = issue(s, {type:'END_TURN',civId:rome});
+    expect(result.nextState.winner).toEqual({civId:rome,victoryType:'domination'});
+    expect(result.events).toContainEqual({type:'VICTORY',civId:rome,victoryType:'domination'});
   });
   it('builds Apollo and four unique modules, alerts rivals on launch and wins after five turns', () => {
     let s = setup();

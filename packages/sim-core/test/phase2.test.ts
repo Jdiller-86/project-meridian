@@ -313,7 +313,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     expect(res.nextState.units.first!.pos).toEqual(rome.pos);
     expect(res.events.some((e) => e.type === 'UNIT_MOVED' && e.unitId === 'second')).toBe(true);
   });
-  it('records domination when a civilization controls the other founding capitals', () => {
+  it('records domination when both cities belong to one civilization', () => {
     const { s, rome, egypt } = fixture();
     egypt.ownerCivId = rome.ownerCivId;
     const result = applyCommand(s, { type: 'END_TURN', civId: rome.ownerCivId });

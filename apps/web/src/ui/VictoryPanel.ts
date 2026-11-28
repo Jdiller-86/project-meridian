@@ -104,21 +104,11 @@ export class VictoryPanel {
         element('h3', CIVS_BY_ID[civ.templateId]!.name + (civ === human ? ' · You' : '')),
       );
       const owned = cities.filter((c) => c.ownerCivId === civ.id);
-      const rivals = state.civs.filter((c) => c.id !== civ.id && c.templateId !== 'barbarians');
-      const capitals = rivals.filter(
-        (r) => state.cities['city_' + r.templateId + '_1']?.ownerCivId === civ.id,
-      ).length;
+      const progress = victoryProgress(state, civ);
       const bank = owned.find((c) => c.productionQueue[0]?.id === 'world_bank');
       const details = {
-        domination:
-          owned.length +
-          '/' +
-          cities.length +
-          ' cities · ' +
-          capitals +
-          '/' +
-          rivals.length +
-          ' rival capitals',
+        domination: `${owned.length}/${cities.length} cities controlled` +
+          (cities.length > 0 && owned.length === cities.length && progress.domination < 1 ? ' · Rivals still settling' : ''),
         tech:
           civ.arrivalTurn === undefined
             ? civ.unlockedTechs.length +
@@ -149,7 +139,6 @@ export class VictoryPanel {
               ? ' · Build United Nations'
               : ''),
       };
-      const progress = victoryProgress(state, civ);
       for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
         const row = element('p'),
           bar = document.createElement('progress');

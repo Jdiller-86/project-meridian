@@ -157,7 +157,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'victory', name: 'Winning the game', illustration: ['icons', 'victory'],
     introduction: 'Open Victory during a campaign to compare civilizations and check what your chosen victory still requires.',
     sections: [
-      ['Domination', 'Once all surviving civilizations have settled, control at least three quarters of all cities. You can also hold every rival’s original capital or be the last surviving civilization.'],
+      ['Domination', 'Control every city on the map, including ordinary towns and captured capitals. Victory is checked at the end of your turn. Rivals still seeking their first city can keep the campaign alive.'],
       ['Spaceflight', `Build the Apollo Program and every spaceship module. With Space Flight researched, choose Launch spaceship in Victory. Your ship wins on arrival ${ARRIVAL_TURNS} turns after launch.`],
       ['Economic victory', `Save ${ECONOMIC_TARGET.toLocaleString('en-US')} gold, then build the World Bank in your capital. Keep that treasury through its ${BUILDINGS_BY_ID.world_bank!.cost} turns of construction. Spending below the target interrupts the project.`],
       ['Cultural victory', `Earn ${CULTURAL_TARGET} milestones and hold the United Nations wonder. Completing wonders, earning Great People through culture and gaining cities through loyalty flips all contribute milestones.`],

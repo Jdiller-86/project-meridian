@@ -159,7 +159,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 
 All four victory clocks are visible in a top-right **Victory Progress** drawer for every civilization:
 
-1. **Domination Victory:** Control **all rival Capitals** (or hold 75% of all cities on the map).
+1. **Domination Victory:** End your turn controlling **every city on the map**. A surviving rival still seeking its first settlement keeps the campaign in play.
 2. **Technology Victory:** Research **Space Flight** and build + launch the **4 Spaceship Modules** (Fuel, Propulsion, Habitat, Life Support). Launching starts a 5-turn arrival countdown (faster if extra engines are built).
 3. **Economic Victory:** Amass **20,000 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
 4. **Cultural Victory:** Accumulate **20 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.

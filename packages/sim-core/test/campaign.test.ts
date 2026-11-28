@@ -20,6 +20,9 @@ it.each([
       state = result.nextState;
     }
     expect(state.winner?.victoryType).toBe(path);
+    if (path === 'domination') {
+      expect(Object.values(state.cities).every(city => city.ownerCivId === state.winner?.civId)).toBe(true);
+    }
     expect(state.victoryTurn).toBeGreaterThanOrEqual(120);
     expect(state.victoryTurn).toBeLessThanOrEqual(160);
   },

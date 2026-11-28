@@ -26,21 +26,12 @@ export function removeDefeatedForces(state: GameState, civ: Civilization) {
 
 export function victoryProgress(state: GameState, civ: Civilization) {
   const cities = Object.values(state.cities);
-  const owned = cities.filter((c) => c.ownerCivId === civ.id);
-  const rivals = state.civs.filter((c) => c.id !== civ.id && c.templateId !== 'barbarians');
-  const capitals = rivals.filter(
-    (r) => state.cities['city_' + r.templateId + '_1']?.ownerCivId === civ.id,
-  );
-  const awaitingCapital = rivals.some(r => !state.cities['city_' + r.templateId + '_1'] && !isEliminated(state, r));
-  const lastStanding = rivals.every(r => isEliminated(state, r)) && !isEliminated(state, civ);
+  // An opening settler still represents a rival whose first city has yet to be founded.
+  const unsettled = state.civs.filter(r => r.id !== civ.id && r.templateId !== 'barbarians' &&
+    !state.cities['city_' + r.templateId + '_1'] && !isEliminated(state, r)).length;
+  const held = cities.filter(c => c.ownerCivId === civ.id).length;
   return {
-    domination: lastStanding ? 1 : Math.min(
-      1,
-      Math.max(
-        awaitingCapital ? 0 : owned.length / Math.max(1, Math.ceil(cities.length * 0.75)),
-        capitals.length / Math.max(1, rivals.length),
-      ),
-    ),
+    domination: held / Math.max(1, cities.length + unsettled),
     tech: Math.max(
       (0.75 * civ.unlockedTechs.length) / TECH_LIST.length,
       MODULES.filter((id) => civ.spaceshipModules.includes(id)).length / MODULES.length,
