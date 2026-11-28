@@ -3,6 +3,7 @@ import type { SimEvent } from '../commands/types.js';
 import { getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { CivId, GameState, Tile } from '../state/types.js';
+import { nextCityName } from './cityNames.js';
 import { rebuildBorders } from './borders.js';
 import { getAvailableTechs, researchCost } from './economy.js';
 import { recomputeVisibility } from './visibility.js';
@@ -39,7 +40,7 @@ export function visitSite(state: GameState, civId: CivId, tile: Tile): SimEvent[
   const nation = CIVS_BY_ID[civ.templateId]!;
   if (site === 'camp' && nation.effects.convertCamps && !Object.values(state.cities).some(c => c.pos.x === x && c.pos.y === y)) {
     const id = 'city_' + civ.templateId + '_' + ++state.nextEntitySeq;
-    const name = nation.cityNames[Object.values(state.cities).filter(c => c.ownerCivId === civId).length] ?? 'Camp ' + state.nextEntitySeq;
+    const name = nextCityName(state, nation.cityNames, 'Camp', state.nextEntitySeq);
     state.cities[id] = {
       id, name, pos: { x, y }, ownerCivId: civId, isCapital: false, population: 1,
       foodProgress: 0, productionQueue: [], productionProgress: 0, buildings: [],

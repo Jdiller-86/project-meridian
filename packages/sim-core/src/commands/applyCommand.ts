@@ -13,6 +13,7 @@ import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
 import { exploreTurn } from '../systems/exploration.js';
 import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
+import { nextCityName } from '../systems/cityNames.js';
 import { visitSite } from '../systems/discoveries.js';
 import { canShootTarget, recoverSiteDefenses, siteDefense, resolveCombat, selectBestDefender } from '../systems/combat.js';
 import {
@@ -395,7 +396,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         (c) => c.ownerCivId === civ.id,
       ).length;
       const cityName =
-        cmd.name ?? civDef?.cityNames[existingCount] ?? `Colony ${existingCount + 1}`;
+        cmd.name ?? nextCityName(nextState, civDef?.cityNames ?? [], 'Colony', existingCount + 1);
 
       nextState.nextEntitySeq += 1;
       const originalCapital = 'city_' + civ.templateId + '_1';

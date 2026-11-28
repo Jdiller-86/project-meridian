@@ -206,6 +206,8 @@ export const CivDefSchema = z.object({
     modern: z.string().min(1),
   }),
   startingTechs: z.array(z.string().min(1)),
-  cityNames: z.array(z.string().min(1)).min(1),
+  cityNames: z.array(z.string().trim().min(1)).min(16)
+    .refine(names => new Set(names.map(name => name.toLowerCase())).size === names.length,
+      'Capital and colony names must be distinct'),
 });
 export type CivDef = z.infer<typeof CivDefSchema>;
