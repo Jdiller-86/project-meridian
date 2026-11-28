@@ -5,12 +5,12 @@ export function bindInterfaceFeedback() {
   tip.popover = 'manual';
   tip.setAttribute('role', 'tooltip');
   let anchor: HTMLElement | null = null;
-  let priorDescription: string | null = null;
 
   const hide = () => {
     if (tip.matches(':popover-open')) tip.hidePopover();
     if (anchor) {
-      if (priorDescription) anchor.setAttribute('aria-describedby', priorDescription);
+      const remaining = anchor.getAttribute('aria-describedby')?.split(' ').filter(id => id !== tip.id).join(' ');
+      if (remaining) anchor.setAttribute('aria-describedby', remaining);
       else anchor.removeAttribute('aria-describedby');
     }
     anchor = null;
@@ -22,8 +22,7 @@ export function bindInterfaceFeedback() {
     if (anchor === next && tip.textContent === next.dataset.tip) return;
     hide();
     anchor = next;
-    priorDescription = next.getAttribute('aria-describedby');
-    next.setAttribute('aria-describedby', [priorDescription,tip.id].filter(Boolean).join(' '));
+    next.setAttribute('aria-describedby', [next.getAttribute('aria-describedby'),tip.id].filter(Boolean).join(' '));
     (next.closest('dialog[open], :popover-open') ?? document.body).append(tip);
     tip.textContent = next.dataset.tip;
     tip.showPopover();

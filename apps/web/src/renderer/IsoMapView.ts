@@ -244,6 +244,7 @@ export class IsoMapView {
   private isRightPreview = false;
   private moveMode: MoveMode = false;
   private groupPace = 0;
+  private guideDestination?: GridCoord;
   private hoverKey = '';
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private selectedUnitId: string | null = null;
@@ -735,6 +736,26 @@ export class IsoMapView {
     const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
     if (!unit || unit.transportId || unit.resting || (group && getMoveGroup(this.state, unit).length < 2)) return;
     this.setMoveMode(group ? 'group' : this.moveMode ? false : 'unit');
+  }
+
+  setGuideDestination(show: boolean) {
+    const human = this.state.civs.find(c => c.isHuman)!;
+    const occupied = (p: GridCoord) => [...Object.values(this.state.units), ...Object.values(this.state.cities)]
+      .some(actor => actor.pos.x === p.x && actor.pos.y === p.y);
+    const tile = show && this.moveMode ? [...this.reachable.values()].find(({coord, isAttackTarget}) =>
+      !isAttackTarget && getTileVisibility(human, coord.x, coord.y, this.state.map.width) === 'VISIBLE' && !occupied(coord))?.coord : undefined;
+    if (this.guideDestination === tile) return;
+    this.guideDestination = tile;
+    this.dirty = true;
+  }
+
+  guideTileBounds() {
+    if (!this.guideDestination) return;
+    const {x,y} = this.guideDestination;
+    const {sx,sy} = gridToIso(this.displayColumn(x),y);
+    const z = this.world.scale.x, canvas = this.app.canvas.getBoundingClientRect();
+    return new DOMRect(canvas.left + this.world.x + (sx - TILE_W / 2) * z,
+      canvas.top + this.world.y + sy * z, TILE_W * z, TILE_H * z);
   }
 
   private setMoveMode(mode: MoveMode): void {
@@ -1357,6 +1378,7 @@ export class IsoMapView {
     this.yieldGraphic.clear();
     this.selectionRing.visible = false;
 
+    const destination = this.guideDestination;
     for (let gy = minGy; gy <= maxGy; gy++) {
       for (let displayX = minGx; displayX <= maxGx; displayX++) {
         const gx = wrapX(displayX, width);
@@ -1593,6 +1615,10 @@ export class IsoMapView {
             .setFillStyle({alpha: .72})
             .texture(wash, attack ? 0xefaf96 : 0x80b8b9, 0, 0, 1, 1)
             .resetTransform();
+          if (destination?.x === gx && destination.y === gy) {
+            const diamond = [sx,sy+4,sx+TILE_W/2-8,sy+TILE_H/2,sx,sy+TILE_H-4,sx-TILE_W/2+8,sy+TILE_H/2];
+            marks.poly(diamond).stroke({color: 0x344f46, width: 5}).poly(diamond).stroke({color: 0xffe19a, width: 2.5});
+          }
         }
 
         sites.forEach((name, index) => {

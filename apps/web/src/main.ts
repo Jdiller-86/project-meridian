@@ -180,7 +180,7 @@ async function bootstrap(): Promise<void> {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty, { worldType, startingForces });
       const opening = openingHistory(fresh);
-      const lesson = guided ? 'map' : undefined;
+      const lesson = guided ? 'field:' : undefined;
       await saveGameState(campaignId, state, history, guide.progress);
       const id = newSlot('campaign');
       await saveGameState(id, fresh, opening, lesson);
@@ -201,6 +201,7 @@ async function bootstrap(): Promise<void> {
     mapView.setSelectedUnit(unitId);
     if (centerPos) mapView.panToTile(centerPos.x, centerPos.y);
     hud.setState(state, selectedUnitId);
+    guide?.schedule();
   };
   hud = new HudController(state, {
     dispatch,
@@ -320,19 +321,17 @@ async function bootstrap(): Promise<void> {
     location.reload();
   }, 'Could not save your campaign. You are still on the map.');
 
-  guide = new CampaignGuide(() => state, id => hud.openCityModal(id), selectUnit,
-    key => codex.open('mechanics/' + key), message => {
-      hud.showToast(message);
+  guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => {
       void storageAction(async () => {
         await saveGameState(campaignId, state, history, guide.progress);
-      }, 'Tutorial ended. Use Save to keep this change.');
+      }, 'Could not save tutorial preferences. Use Save to try again.');
     });
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   const { IsoMapView: MapRenderer } = await import('./renderer/IsoMapView.js');
   mapView = await MapRenderer.create(container, state, {
-    onViewport: (v) => minimap.draw(state, v),
+    onViewport: (v) => { minimap.draw(state, v); guide.trackTile(); },
     onHover: (info) => hud.updateHover(info),
-    onMoveModeChange: (active) => hud.updateMoveMode(active),
+    onMoveModeChange: (active) => { hud.updateMoveMode(active); guide.schedule(); },
     onZoomChange: (zoom) => hud.updateZoom(zoom),
     onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),

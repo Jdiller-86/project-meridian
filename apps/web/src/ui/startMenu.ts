@@ -60,7 +60,7 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
       const state = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
         {worldType:s.worldType, startingForces:s.startingForces});
       const history = openingHistory(state);
-      const tutorial = s.guided ? 'map' : undefined;
+      const tutorial = s.guided ? 'field:' : undefined;
       const id = newSlot('campaign');
       const ready = await saveGameState(id, state, history, tutorial).then(() => true, () => false);
       enter({state, history, tutorial}, id, ready);

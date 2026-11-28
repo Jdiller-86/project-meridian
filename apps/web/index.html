@@ -70,9 +70,9 @@
       </aside>
       <div id="guide-map-slot"></div>
       <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
-        <header><strong id="guide-count"></strong><button type="button" id="guide-hide" aria-label="Collapse tutorial" aria-expanded="true">−</button></header>
+        <img class="guide-illustration" src="/assets/title/rose.webp" alt="" width="32" height="32" />
         <div id="guide-copy" aria-live="polite"><h3 id="guide-heading"></h3><p id="guide-text"></p></div>
-        <div id="guide-controls"><button type="button" id="guide-action" class="hud-btn hud-btn-primary"></button><button type="button" id="guide-skip" class="hud-btn">Skip lesson</button><button type="button" id="guide-stop" class="hud-btn">End tutorial</button></div>
+        <button type="button" id="guide-skip" aria-label="Dismiss this hint" title="Dismiss this hint"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
       </aside>
       <span id="ai-status" role="status"></span>
       <section class="hud-card hud-tile" id="tile-readout" aria-label="Tile information" tabindex="0" data-empty>
@@ -165,7 +165,7 @@
       <form method="dialog" class="folio-body">
         <img src="/assets/title/field-guide.webp" width="840" height="280" alt="" />
         <h2 id="guide-invite-title">Play the guided tutorial?</h2>
-        <p>Found a capital, consult your advisors and lead your first turns. You’ll play on the map you just chose.</p>
+        <p>Learn as you play. The field guide points out useful controls when you select units, visit cities and make decisions. Turn hints off anytime in Settings.</p>
         <footer><button class="hud-btn hud-btn-primary" value="guided" autofocus>Play tutorial</button><button class="hud-btn" value="skip">Skip tutorial</button></footer>
       </form>
     </dialog>

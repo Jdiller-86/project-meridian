@@ -1,170 +1,200 @@
-import { getAvailableTechs, isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
-import { foundingSettler, nextReadyUnit } from './unitSelection.js';
+import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
+import { awaitsOrders, foundingSettler, nextReadyUnit } from './unitSelection.js';
 import './campaignGuide.css';
 
-const lessons = [
-  ['map', 'Read the map', 'Drag to pan and zoom in to see the land. Toggle the grid to trace the squares your units can cross.'],
-  ['capital', 'Found your capital', 'Select your settler, inspect the nearby food and production, then choose Found City on the unit card. You can settle on your starting tile.'],
-  ['research', 'Choose a discovery', 'Open research. Select a small advisor portrait for advice, then choose an available technology or civic. Your cities contribute science each turn.'],
-  ['production', 'Give the workshop an order', 'Open production. Read the advisor portraits beside a project, then choose Queue. You can add more orders and move them up or down.'],
-  ['workers', 'Put your citizens to work', 'Open Citizens to compare plots or pin a worker. Each time the city grows, choose a tile to improve and preview its yield before building.'],
-  ['holdings', 'Survey your territory', 'Open Holdings. Connected resources support trade and some units. Culture expands your borders, and a falling loyalty score can cost you a city.'],
-  ['units', 'Give a field order', 'Select a ready unit. Move shows reachable tiles. Fortify holds position. Before attacking, check the unit’s owner and treaty status.'],
-  ['turn', 'End your turn', 'Choose End Turn. Review any outstanding orders, then let the other civilizations act. Your cities will grow, build and research.'],
-  ['combat', 'Read the battlefield', 'Consult Combat and defense before committing a unit. Terrain, fortification and garrisons affect the odds. The guide also links to armies and healing.'],
-  ['diplomacy', 'Visit the foreign courts', 'Open Diplomacy. After first contact, select a leader to see treaties, trade and war status. A declaration of war will interrupt play.'],
-  ['council', 'Hear the High Council', 'Visit the council and select an advisor. Read the proposed order and its effects before deciding whether to issue it.'],
-  ['victory', 'Choose a victory path', 'Open Victory to compare domination, technology, economic and cultural progress. Each track shows what your civilization still needs.'],
-  ['history', 'Read your campaign record', 'Open Event history to revisit discoveries, wars and city reports. Your campaign continues when you finish the guide.'],
-] as const;
-
+const lessons = {
+  capital: ['Found your capital', 'Found City settles this square. You can also move your settler first.'],
+  orders: ['Choose your next order', 'Pick any open order. You can return to the map and decide later.'],
+  research: ['Choose a discovery', 'Select an available technology or civic to start research. The small portraits explain each advisor’s recommendation.'],
+  production: ['Give the workshop an order', 'Choose Queue beside a project. Your city builds from the top of its queue.'],
+  workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
+  growth: ['Improve a tile', 'Choose a marked plot to preview its extra yield. Build the improvement when you’re ready.'],
+  holdings: ['Read your city survey', 'The survey lists resources this city connects to your empire.'],
+  units: ['Give a field order', 'Move / attack reveals destinations. You can also fortify this unit to hold its position.'],
+  destination: ['Choose a destination', 'The outlined square is one possible move. Choose it or any other blue-washed tile.'],
+  turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
+  combat: ['Check the odds', 'Compare strengths and the chance of winning before committing to the attack.'],
+  diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
+  council: ['Consult an advisor', 'Select a portrait to hear that advisor’s proposal. You decide whether to issue the order.'],
+  victory: ['Choose a victory path', 'Compare the four tracks to see how far each civilization has come.'],
+  history: ['Revisit an event', 'Your chronicle keeps discoveries, declarations and city reports by turn.'],
+  map: ['Read a map tile', 'The tile readout shows terrain, yields and any forces on the square you inspect.'],
+} as const;
+type Lesson = keyof typeof lessons;
+const oldOrder: Lesson[] = ['map','capital','research','production','workers','holdings','units','turn','combat','diplomacy','council','victory','history'];
 const byId = (id: string) => document.getElementById(id)!;
-const press = (id: string) => byId(id).click();
+const tip = (key: Lesson, targets: string, before?: string) => ({key, targets, before});
 
 export class CampaignGuide {
-  private index = -1;
-  private collapsed = false;
+  private enabled = false;
+  private seen = new Set<Lesson>();
+  private current?: Lesson;
+  private marked: HTMLElement[] = [];
+  private frame = 0;
   private readonly panel = byId('campaign-guide');
-  private readonly action = byId('guide-action') as HTMLButtonElement;
-  get progress() { return lessons[this.index]?.[0]; }
+  get progress() { return this.enabled ? 'field:' + [...this.seen].join(',') : undefined; }
 
-  constructor(private readonly state: () => GameState, private readonly city: (id: string) => void,
-    private readonly selectUnit: (id: string, pos: { x: number; y: number }) => void,
-    private readonly openGuide: (key: string) => void, private readonly finished: (message: string) => void) {
-    byId('guide-skip').onclick = () => this.next();
-    byId('guide-stop').onclick = () => { this.restore(); this.finished('Tutorial ended. Reopen it in Settings.'); };
-    byId('guide-hide').onclick = () => { this.collapsed = !this.collapsed; this.render(); };
+  constructor(private readonly state: () => GameState, private readonly selected: () => string | null,
+    private readonly markMap: (show: boolean) => void, private readonly tileBounds: () => DOMRect | undefined, private readonly save: () => void) {
+    byId('guide-skip').onclick = () => {
+      if (this.current) this.seen.add(this.current);
+      const target = this.marked[0];
+      this.render();
+      target?.focus({preventScroll: true});
+      this.save();
+    };
     byId('settings-guide').hidden = false;
     byId('settings-guide').onclick = () => {
+      this.restore(this.enabled ? undefined : 'field:');
       (byId('settings') as HTMLDialogElement).close();
-      this.restore(this.progress ?? 'map');
+      this.save();
     };
-    const observer = new MutationObserver(() => this.render());
-    for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
-    for (const id of ['victory-drawer', 'citizens-page', 'holdings-page']) observer.observe(byId(id), { attributes: true, attributeFilter: ['hidden'] });
-    observer.observe(byId('hud'), { attributes: true, attributeFilter: ['aria-busy', 'inert'] });
-    byId('btn-grid').addEventListener('click', () => { if (this.progress === 'map') this.next(); });
+    const observer = new MutationObserver(() => this.schedule());
+    for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
+    for (const id of ['victory-drawer','production-page','citizens-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions'])
+      observer.observe(byId(id), {attributes:true, attributeFilter:['hidden','open']});
+    observer.observe(byId('combat-preview'), {attributes:true, attributeFilter:['class']});
+    observer.observe(byId('hud'), {attributes:true, attributeFilter:['inert','aria-busy']});
+    observer.observe(byId('tile-readout'), {attributes:true, attributeFilter:['data-empty']});
+    document.addEventListener('click', event => {
+      if (!this.enabled || !(event.target instanceof Element)) return;
+      if (event.target.closest('#decision-list button')) this.seen.add('orders');
+      if (event.target.closest('#dip-relations summary')) this.seen.add('diplomacy');
+      if (event.target.closest('#council-offices button')) this.seen.add('council');
+      if (event.target.closest('#victory-close')) this.seen.add('victory');
+      this.schedule();
+    }, true);
+    document.addEventListener('close', event => {
+      if (!this.enabled) return;
+      if (event.target === byId('event-history')) this.seen.add('history');
+      if (event.target === byId('city-modal') && this.current === 'holdings') this.seen.add('holdings');
+    }, true);
+    document.addEventListener('toggle', () => this.schedule(), true);
+    window.addEventListener('resize', () => this.schedule());
   }
 
-  restore(step?: string) {
-    this.index = lessons.findIndex(([key]) => key === step);
-    this.collapsed = false;
+  schedule() {
+    if (!this.enabled || this.frame) return;
+    this.frame = requestAnimationFrame(() => { this.frame = 0; this.render(); });
+  }
+
+  restore(saved?: string) {
+    const old = oldOrder.indexOf(saved as Lesson);
+    this.enabled = !!saved?.startsWith('field:') || old >= 0;
+    this.seen = new Set(saved?.startsWith('field:')
+      ? saved.slice(6).split(',').filter((k): k is Lesson => Object.hasOwn(lessons,k))
+      : old >= 0 ? oldOrder.slice(0,old) : []);
     this.render();
   }
 
   observe(events: SimEvent[]) {
-    if (!this.progress) return;
-    const state = this.state();
-    const human = state.civs.find(c => c.isHuman)!;
-    if (this.progress === 'units' && events.some(e =>
-      (e.type === 'UNIT_MOVED' || e.type === 'UNIT_FORTIFIED' || e.type === 'UNIT_REST_CHANGED') &&
-      state.units[e.unitId]?.ownerCivId === human.id)) this.next();
-    else if (this.progress === 'turn' && events.some(e => e.type === 'TURN_ENDED' && e.civId === human.id)) this.next();
-    else this.render();
+    if (!this.enabled) return;
+    const state = this.state(), human = state.civs.find(c => c.isHuman)!;
+    for (const e of events) {
+      if ('cityId' in e && state.cities[e.cityId]?.ownerCivId === human.id) {
+        if (e.type === 'CITY_FOUNDED') this.seen.add('capital');
+        if (e.type === 'PRODUCTION_SET' || (e.type === 'QUEUE_CHANGED' && state.cities[e.cityId]!.productionQueue.length)) this.seen.add('production');
+        if (e.type === 'WORK_TILE_CHANGED') this.seen.add('workers');
+        if (e.type === 'TILE_IMPROVED') this.seen.add('growth');
+      }
+      if (e.type === 'TECH_SELECTED' && e.civId === human.id) this.seen.add('research');
+      if (e.type === 'TURN_ENDED' && e.civId === human.id) this.seen.add('turn');
+      if ('unitId' in e && state.units[e.unitId]?.ownerCivId === human.id) {
+        if (e.type === 'UNIT_MOVED') this.seen.add('destination');
+        if (e.type === 'UNIT_MOVED' || e.type === 'UNIT_FORTIFIED' || e.type === 'UNIT_REST_CHANGED') this.seen.add('units');
+      }
+    }
+    this.schedule();
   }
 
-  private next() {
-    if (this.index < 0) return;
-    this.index++;
-    if (this.index >= lessons.length) {
-      this.restore();
-      this.finished('Tutorial complete. Continue your campaign.');
-      return;
+  private context(dialog?: string) {
+    switch (dialog) {
+      case 'turn-decisions': return tip('orders','#decision-list button','#decision-list');
+      case 'tech-modal': return tip('research','.tech-card.available .tech-choice','.tree-scroll');
+      case 'city-modal':
+        if (!byId('holdings-page').hidden) return tip('holdings','#city-survey','#city-survey');
+        if (!byId('citizens-page').hidden) {
+          if (!byId('growth-preview').hidden) return tip('growth','[data-city-action="build-improvement"]','#growth-preview');
+          if (byId('city-growth').hidden) return tip('growth','#city-territory button:enabled','#city-territory');
+          if (byId('growth-result').textContent) return;
+          return tip('workers','#city-territory button:enabled','#city-territory');
+        }
+        return tip('production','#city-build-list [data-city-action^="add-"]:enabled','#city-build-list');
+      case 'diplomacy': return tip('diplomacy','#dip-relations summary','#dip-relations');
+      case 'advisor-council': return tip('council','#council-offices button','#council-offices');
+      case 'event-history': return tip('history','.chronicle-pages','.chronicle-pages');
+      case undefined: break;
+      default: return;
     }
-    this.collapsed = false;
-    this.render();
+    if (!byId('victory-drawer').hidden) return tip('victory','#victory-tracks','#victory-tracks');
+    if (!byId('combat-preview').classList.contains('hidden')) return tip('combat','#combat-preview');
+    const state = this.state(), selected = this.selected();
+    const unit = selected ? state.units[selected] : undefined;
+    if (awaitsOrders(unit)) {
+      if (byId('btn-move').getAttribute('aria-pressed') === 'true') return tip('destination','#btn-move');
+      if (unit?.typeId === 'settler' && foundingSettler(state)) return tip('capital','#btn-found-city');
+      return tip('units','#btn-move');
+    }
+    if (!nextReadyUnit(state,null)) return tip('turn','#btn-end-turn');
+    if (!unit && !byId('tile-readout').hasAttribute('data-empty')) return tip('map','#tile-readout');
   }
 
   render() {
-    if (!this.progress) { this.panel.hidden = true; return; }
-    const state = this.state();
+    this.marked.forEach(el => {
+      el.removeAttribute('data-guide-target');
+      const ids = (el.getAttribute('aria-describedby') ?? '').split(' ').filter(id => id && id !== 'guide-text');
+      if (ids.length) el.setAttribute('aria-describedby',ids.join(' '));
+      else el.removeAttribute('aria-describedby');
+    });
+    this.marked = [];
+    const hud = byId('hud'), state = this.state();
     const human = state.civs.find(c => c.isHuman)!;
-    const home = Object.values(state.cities).find(c => c.ownerCivId === human.id);
-    if (this.progress && (state.winner || isEliminated(state, human))) this.index = -1;
-    // An established start, an earlier choice, or a loaded save may already satisfy a lesson.
-    while ((this.progress === 'capital' && home) ||
-      (this.progress === 'research' && (human.activeTechId || !getAvailableTechs(state, human.id).length)) ||
-      (this.progress === 'production' && home?.productionQueue.length)) this.index++;
-    const lesson = lessons[this.index];
-    const hud = byId('hud');
-    const open = (id: string) => (byId(id) as HTMLDialogElement).open;
-    // When several dialogs are stacked, keep the instruction inside the one receiving input.
-    const focused = document.activeElement?.closest<HTMLDialogElement>('dialog[open]');
-    const dialog = focused ?? [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1);
-    const drawer = !byId('victory-drawer').hidden;
-    const slot = dialog?.querySelector('header') ?? (drawer ? byId('victory-heading').parentElement : byId('guide-map-slot'));
-    const supported = !dialog || ['turn-decisions','city-modal','tech-modal','codex-modal','diplomacy','advisor-council','event-history'].includes(dialog.id);
-    if (!lesson || !slot || !supported || hud.inert || hud.hasAttribute('aria-busy')) {
-      this.panel.hidden = true;
-      return;
-    }
-    if (slot.nextElementSibling !== this.panel) slot.after(this.panel);
+    const dialog = document.activeElement?.closest('dialog[open]') ?? [...document.querySelectorAll('dialog[open]')].at(-1);
+    const active = this.enabled && !state.winner && !isEliminated(state,human) && !hud.inert && !hud.hasAttribute('aria-busy') &&
+      !document.querySelector(':popover-open:not(#map-tooltip)');
+    const hint = active ? this.context(dialog?.id) : undefined;
+    if (hint && !this.seen.has(hint.key))
+      this.marked = [...document.querySelectorAll<HTMLElement>(hint.targets)].filter(el => el.getClientRects().length > 0);
+    this.current = this.marked.length ? hint?.key : undefined;
+    this.markMap(this.current === 'destination');
+    byId('settings-guide').textContent = this.enabled ? 'Turn off tutorial hints' : 'Turn on tutorial hints';
+    if (!hint || !this.current) { this.panel.hidden = true; return; }
+    const slot = hint.before ? document.querySelector(hint.before)! : byId('guide-map-slot');
+    if (this.panel.nextElementSibling !== slot) slot.before(this.panel);
     this.panel.hidden = false;
-    this.panel.classList.toggle('on-map', !dialog && !drawer);
-    this.panel.classList.toggle('collapsed', this.collapsed);
-    const [key, title, instruction] = lesson;
-    const set = (id: string, value: string) => { if (byId(id).textContent !== value) byId(id).textContent = value; };
-    set('guide-count', 'Field guide · ' + (this.index + 1) + ' of ' + lessons.length);
-    set('guide-heading', title);
-    set('guide-text', instruction);
-    const toggle = byId('guide-hide');
-    toggle.textContent = this.collapsed ? '+' : '−';
-    toggle.setAttribute('aria-label', this.collapsed ? 'Expand tutorial' : 'Collapse tutorial');
-    toggle.setAttribute('aria-expanded', String(!this.collapsed));
-    const button = (label: string, act?: () => void) => {
-      this.action.hidden = !act;
-      this.action.textContent = label;
-      this.action.onclick = act ?? null;
-    };
-    // Use the same controls and command handlers as ordinary play.
-    const map = () => {
-      if (dialog) dialog.close();
-      if (open('turn-decisions')) (byId('turn-decisions') as HTMLDialogElement).close();
-      if (drawer) press('victory-close');
-    };
-    switch (key) {
-      case 'map': button('Toggle map grid', () => { map(); press('btn-grid'); }); break;
-      case 'capital': {
-        const unit = foundingSettler(state);
-        button('Select settler', unit ? () => { map(); this.selectUnit(unit.id, unit.pos); } : undefined);
-        break;
-      }
-      case 'research': button('Open research', open('tech-modal') ? undefined : () => { map(); press('btn-tech'); }); break;
-      case 'production': button('Open production', home && !open('city-modal') ? () => { map(); this.city(home.id); } : undefined); break;
-      case 'workers': case 'holdings': {
-        const section = key === 'workers' ? 'citizens' : 'holdings';
-        if (open('city-modal') && !byId(section + '-page').hidden) button('Continue', () => {
-          if (key === 'holdings') map();
-          this.next();
-        });
-        else button(key === 'workers' ? 'Review citizens' : 'Review holdings', home ? () => {
-          if (!open('city-modal')) { map(); this.city(home.id); }
-          document.querySelector<HTMLButtonElement>('[data-section=' + section + ']')!.click();
-        } : undefined);
-        break;
-      }
-      case 'units': {
-        const unit = nextReadyUnit(state, null);
-        if (unit) button('Select ready unit', () => { map(); this.selectUnit(unit.id, unit.pos); });
-        else if (open('codex-modal')) button('Continue', () => { map(); this.next(); });
-        else {
-          set('guide-text', 'Your units have no orders to give. Read Movement and exploration in the Codex to prepare for your next unit.');
-          button('Read movement guide', () => this.openGuide('movement'));
-        }
-        break;
-      }
-      case 'turn': button('Review end turn', open('turn-decisions') ? undefined : () => { map(); press('btn-end-turn'); }); break;
-      case 'combat':
-        if (open('codex-modal')) button('Continue', () => { map(); this.next(); });
-        else button('Read combat guide', () => { map(); this.openGuide('combat'); });
-        break;
-      case 'council': case 'diplomacy': case 'victory': case 'history': {
-        const visiting = key === 'victory' ? drawer && !dialog : open({ history: 'event-history', council: 'advisor-council', diplomacy: 'diplomacy' }[key]);
-        if (visiting) button(key === 'history' ? 'Finish tutorial' : 'Continue', () => { map(); this.next(); });
-        else button({ council: 'Open council', diplomacy: 'Open diplomacy', victory: 'Open victory', history: 'Open history' }[key],
-          () => { map(); press('btn-' + (key === 'council' ? 'advisors' : key)); });
-        break;
-      }
+    this.panel.classList.toggle('on-map', !hint.before);
+    const [title, instruction] = lessons[this.current];
+    let copy: string = instruction;
+    if (this.current === 'growth' && !byId('growth-preview').hidden)
+      copy = 'Compare the yield change, then choose Build to use this growth opportunity on the selected plot.';
+    if (this.current === 'destination' && !this.tileBounds())
+      copy = 'Choose a blue-washed tile to move, or cancel to give a different order.';
+    if (byId('guide-heading').textContent !== title) byId('guide-heading').textContent = title;
+    if (byId('guide-text').textContent !== copy) byId('guide-text').textContent = copy;
+    for (const el of this.marked) {
+      el.dataset.guideTarget = '';
+      el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'),'guide-text'].filter(Boolean).join(' '));
     }
+    if (!hint.before) {
+      if (this.current === 'destination') this.trackTile();
+      else this.place(this.marked[0]!.getBoundingClientRect());
+    }
+  }
+
+  trackTile() {
+    if (this.current !== 'destination') return;
+    const tile = this.tileBounds();
+    this.place(tile && tile.top >= 0 && tile.bottom <= innerHeight && tile.left >= 0 && tile.right <= innerWidth
+      ? tile : this.marked[0]!.getBoundingClientRect());
+  }
+
+  private place(box: DOMRect) {
+    const center = box.left + box.width / 2;
+    const left = Math.max(8, Math.min(innerWidth - this.panel.offsetWidth - 8, center - this.panel.offsetWidth / 2));
+    const above = box.top >= this.panel.offsetHeight + 20;
+    this.panel.style.left = left + 'px';
+    this.panel.style.top = (above ? box.top - this.panel.offsetHeight - 10 : box.bottom + 10) + 'px';
+    this.panel.style.setProperty('--guide-pointer', Math.max(14, Math.min(this.panel.offsetWidth - 14, center - left)) + 'px');
+    this.panel.dataset.side = above ? 'above' : 'below';
   }
 }
