@@ -22,6 +22,11 @@ for (const [width, height] of [
     const bounds = await tile.boundingBox();
     expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(1);
     const top = await header.boundingBox();
+    const title = await header.locator('.wordmark').boundingBox();
+    if (title && title.width > 1) {
+      // The engraved left cap is a 99 × 141 image scaled to the header height.
+      expect(title.x - top.x).toBeGreaterThanOrEqual(top.height * 99 / 141 + 4);
+    }
     expect(bounds.y).toBeGreaterThanOrEqual(top.y + top.height);
     const history = await page.locator('#btn-history').boundingBox();
     await page.mouse.click(history.x + history.width / 2, history.y + history.height / 2);

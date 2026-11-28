@@ -1241,6 +1241,9 @@ cartography-dropdown { display: inline-block; min-width: 0; }
     url('/assets/ui/chrome/topbar_wood.png') center / auto 100% repeat-x #40291c;
 }
 .hud-topbar :is(.turn-counter, .hud-btn, #btn-tech) { white-space: nowrap; }
+@media (min-width: 1001px) {
+  .hud-topbar .wordmark { margin-inline-start: 2rem; }
+}
 @media (min-width: 1200px) {
   .hud-topbar .topbar-group { flex-wrap: nowrap; }
   .hud-topbar .wordmark { font-size: 1.13rem; padding-right: 7px; }
