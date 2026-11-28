@@ -43,7 +43,7 @@
       </div>
     </section>
     <main id="app" aria-label="Game map" inert>
-    <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. Y toggles tile yields. With a unit selected, M chooses a destination and Enter issues the order.</p>
+    <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. Y toggles tile yields. Q toggles resource icons. With a unit selected, M chooses a destination and Enter issues the order.</p>
     <span id="map-position" role="status" class="sr-only"></span>
     </main>
     <div id="hud" hidden inert>
@@ -143,6 +143,7 @@
           <div class="minimap-layers" role="group" aria-label="Map layers">
             <button type="button" id="btn-grid" class="icon-control" aria-pressed="true" aria-keyshortcuts="G" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" />Grid</button>
             <button type="button" id="btn-yields" class="icon-control" aria-pressed="false" aria-keyshortcuts="Y" aria-label="Tile yields (Y)" data-tip="Tile yields (Y)"><img src="/assets/ui/yields/toggle.webp" alt="" />Yields</button>
+            <button type="button" id="btn-resources" class="icon-control" aria-pressed="false" aria-keyshortcuts="Q" aria-label="Resource icons (Q)" data-tip="Resource icons (Q)"><img src="/assets/ui/resources/toggle.webp" alt="" />Resources</button>
             <button type="button" id="btn-effects" class="icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" />Effects</button>
           </div>
           <details class="minimap-frame hud-card"><summary>Minimap</summary>
@@ -233,6 +234,7 @@
           <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
           <label><input type="checkbox" id="settings-grid" checked /> Tile grid</label>
           <label><input type="checkbox" id="settings-yields" /> Tile yields</label>
+          <label><input type="checkbox" id="settings-resources" /> Resource icons</label>
         </fieldset>
         <button type="button" class="hud-btn" id="settings-guide" hidden>Guided tutorial</button>
       </form>

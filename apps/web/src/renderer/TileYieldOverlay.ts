@@ -26,7 +26,7 @@ export class TileYieldOverlay extends Graphics {
     return new TileYieldOverlay(renderer, icons);
   }
 
-  drawTile({food, prod, trade}: Yields, x: number, y: number) {
+  drawTile({food, prod, trade}: Yields, x: number, y: number, maxWidth: number) {
     if (!food && !prod && !trade) return;
     const key = [food, prod, trade].join('/');
     let stamp = this.stamps.get(key);
@@ -62,7 +62,7 @@ export class TileYieldOverlay extends Graphics {
       this.stamps.set(key, stamp);
       strip.destroy({children: true});
     }
-    const width = Math.min(80, stamp.width);
+    const width = Math.min(maxWidth, stamp.width);
     const height = stamp.height * width / stamp.width;
     this.texture(stamp, 0xffffff, x - width / 2, y - height / 2, width, height);
   }

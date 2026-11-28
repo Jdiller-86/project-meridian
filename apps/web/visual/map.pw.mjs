@@ -1,5 +1,6 @@
 import { enterCampaign } from './enter-campaign.mjs';
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('every city painting fits its registered 2:1 diamond', async ({ page }) => {
   await page.goto('/');
@@ -338,6 +339,106 @@ test('a flying bird paints over a tile yield at their intersection', async ({pag
   const result = await page.evaluate(async () => (await import('/visual/scenes.js')).birdYieldScene());
   expect(result.overlap).toBeGreaterThan(15);
   expect(result.matchesAbove).toBe(true);
+});
+
+test('resource stamps respect survey and discovery, coexist with yields, and persist', async ({page}, info) => {
+  await page.setViewportSize({width:1440, height:900});
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('clouds');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const at = (x,y) => state.map.tiles[y * state.map.width + x];
+    at(1,8).resource = 'silk'; // Uncharted
+    Object.assign(at(2,9), {terrain:'coast',resource:'fish'}); // Surveyed, outside sight
+    at(3,9).resource = 'wheat';
+    at(2,8).resource = 'cattle'; // Beneath the capital
+    Object.assign(at(3,8), {terrain:'hills',resource:'iron'});
+    localStorage.setItem('meridian-settings', JSON.stringify({ambient:false}));
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await enterCampaign(page);
+  const button = page.getByRole('button', {name:'Resource icons (Q)'});
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  const capture = async () => {
+    const patches = [];
+    for (const [x,y] of [[1,8],[2,9],[3,9],[2,8],[3,8],[4,9]]) {
+      patches.push(await page.screenshot({clip:{
+        x:720 + ((x-2)-(y-8))*64 + (x===2 && y===9 ? -32 : 32) - 9,
+        y:450 + ((x-2)+(y-8))*32 + (x===3 && y===9 ? 6 : 0) - 9, width:18, height:18,
+      }}));
+    }
+    return patches;
+  };
+  const before = await capture();
+  await button.click();
+  const after = await capture();
+  expect(after.map((patch,i) => !patch.equals(before[i]))).toEqual([false,true,true,true,false,false]);
+  await page.keyboard.press('y');
+  const together = await capture();
+  for (const i of [1,2,3]) expect(together[i].equals(after[i])).toBe(true);
+  await page.screenshot({path:info.outputPath('resource-map.png'),clip:{x:560,y:362,width:400,height:220}});
+  await page.reload();
+  await enterCampaign(page);
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  await page.keyboard.press('q');
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#btn-yields')).toHaveAttribute('aria-pressed','true');
+  await page.locator('#btn-settings').click();
+  await page.locator('#settings-resources').check();
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  await page.evaluate(async () => {
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.civs.find(c => c.isHuman).unlockedTechs.push('iron_working');
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await enterCampaign(page);
+  expect((await capture())[4].equals(together[4])).toBe(false);
+});
+
+test('every resource has a distinct illustrated stamp on the map', async ({page}, info) => {
+  await page.setViewportSize({width:1440, height:900});
+  await page.goto('/');
+  const resources = JSON.parse(await readFile(new URL('../../../packages/content/data/resources.json', import.meta.url), 'utf8'));
+  const samples = await page.evaluate(async (resources) => {
+    await (await import('/visual/scenes.js')).prepareScene('clouds');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const atlas = await (await fetch('/assets/ui/resources/atlas.json')).json();
+    const state = await loadGameState('autosave');
+    const human = state.civs.find(c => c.isHuman);
+    human.visibleBitset.fill(-1);
+    human.exploredBitset.fill(-1);
+    const samples = resources.map((resource, i) => {
+      if (!atlas.frames[resource.id]) throw new Error('Missing stamp for ' + resource.name);
+      const x = 1 + i % 4, y = 7 + Math.floor(i / 4);
+      const tile = state.map.tiles[y * state.map.width + x];
+      Object.assign(tile, {terrain:resource.validTerrains[0], resource:resource.id});
+      if (resource.revealTech && !human.unlockedTechs.includes(resource.revealTech)) human.unlockedTechs.push(resource.revealTech);
+      return {id:resource.id,x,y};
+    });
+    await saveGameState('autosave', state);
+    return samples;
+  }, resources);
+  await page.reload();
+  await enterCampaign(page);
+  await page.keyboard.press('q');
+  const icons = new Set();
+  for (const {x,y} of samples) {
+    const markX = 720 + ((x-2)-(y-8))*64 + (x===2 && y===9 ? -32 : 32);
+    const markY = 450 + ((x-2)+(y-8))*32 + (x===3 && y===9 ? 6 : 0);
+    const icon = await page.screenshot({clip:{x:markX-8,y:markY-8,width:16,height:16}});
+    icons.add(icon.toString('base64'));
+  }
+  expect(icons.size).toBe(samples.length);
+  await page.screenshot({path:info.outputPath('resource-survey.png'),clip:{x:452,y:343,width:536,height:274}});
+  await page.mouse.move(720,450);
+  await page.mouse.wheel(0,32);
+  await expect(page.locator('#hud-zoom')).toHaveText('0.77x');
+  await page.mouse.move(1,1);
+  await page.screenshot({path:info.outputPath('resource-survey-small.png'),clip:{x:500,y:369,width:440,height:218}});
 });
 
 test('the tile yield switch paints surveyed plots, follows Y, and survives reloading', async ({page}, info) => {

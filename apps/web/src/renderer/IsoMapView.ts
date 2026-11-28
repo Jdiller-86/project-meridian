@@ -202,6 +202,7 @@ export class IsoMapView {
   private readonly chartBounds = new Graphics();
   private readonly mapFrame = new Graphics();
   private readonly tileGrid = new Graphics();
+  private readonly resourceIcons = new Graphics();
   private readonly pathGraphic: Graphics;
   private readonly pathLabel: Text;
   private readonly selectionRing: Sprite;
@@ -266,6 +267,7 @@ export class IsoMapView {
     private readonly territoryRule: Texture,
     private readonly roadArt: RoadArt,
     private readonly yields: TileYieldOverlay,
+    private readonly resourceSheet: Spritesheet,
     private readonly chrome: Texture[],
     private readonly atmosphere: AmbientWorldLayer,
     private readonly citySheet: Spritesheet<CityAtlas>,
@@ -317,7 +319,9 @@ export class IsoMapView {
     this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.roadArt, this.atmosphere);
     this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
-    this.world.addChild(this.yields, this.atmosphere.birdLayer);
+    this.resourceIcons.visible = false;
+    this.resourceIcons.zIndex = this.yields.zIndex;
+    this.world.addChild(this.yields, this.resourceIcons, this.atmosphere.birdLayer);
 
     this.pathGraphic = new Graphics();
     this.pathGraphic.zIndex = 18000;
@@ -411,7 +415,7 @@ export class IsoMapView {
         src: '/assets/' + path + '/atlas.json',
         data: {
           cachePrefix: path + '/',
-          textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') || path.startsWith('units/') || path === 'armies' },
+          textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') || path.startsWith('units/') || path === 'armies' || path === 'ui/resources' },
         },
       });
     const [
@@ -422,6 +426,7 @@ export class IsoMapView {
       territoryRule,
       roads,
       yields,
+      resources,
       chrome,
       clouds,
       wildlife,
@@ -443,6 +448,7 @@ export class IsoMapView {
         src: '/assets/terrain_connected/roads/earth.png', data: { addressMode: 'repeat' },
       }),
       TileYieldOverlay.load(app.renderer),
+      atlas('ui/resources'),
       Promise.all(
         ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon', 'unit-marker'].map(
           (name) => Assets.load<Texture>({
@@ -474,6 +480,7 @@ export class IsoMapView {
       territoryRule,
       new RoadArt(roads),
       yields,
+      resources,
       chrome,
       new AmbientWorldLayer(clouds, wildlife),
       cities,
@@ -761,6 +768,11 @@ export class IsoMapView {
     this.yields.visible = enabled;
     this.dirty = true;
   }
+  setResourceIcons(enabled: boolean) {
+    if (this.resourceIcons.visible === enabled) return;
+    this.resourceIcons.visible = enabled;
+    this.dirty = true;
+  }
   setEffects(enabled: boolean) {
     this.effects = enabled;
     if (!enabled) {
@@ -1042,9 +1054,10 @@ export class IsoMapView {
           e.target.closest('input, select, textarea, [role=combobox], [contenteditable]'))
       )
         return;
-      if (['g','y'].includes(e.key.toLowerCase()) && !e.repeat) {
+      const layer = {g: 'btn-grid', y: 'btn-yields', q: 'btn-resources'}[e.key.toLowerCase()];
+      if (layer && !e.repeat) {
         e.preventDefault();
-        document.getElementById(e.key.toLowerCase() === 'g' ? 'btn-grid' : 'btn-yields')!.click();
+        document.getElementById(layer)!.click();
         return;
       }
       if (this.camera.keyDown(e.key.toLowerCase())) {
@@ -1515,6 +1528,7 @@ export class IsoMapView {
     this.borderInk.clear();
     for (const marks of this.groundMarks.values()) marks.clear();
     this.yields.clear();
+    this.resourceIcons.clear();
     this.selectionRing.visible = false;
 
     const destination = this.guideDestination;
@@ -1720,10 +1734,18 @@ export class IsoMapView {
           }
         }
 
+        let resourceSide = 0;
+        if (this.resourceIcons.visible && resource) {
+          // A city one row north hangs its name ribbon over this tile's right shoulder.
+          resourceSide = citiesByCoord.has(`${gx},${gy - 1}`) ? -1 : 1;
+          const belowRibbon = citiesByCoord.has(`${wrapX(gx - 1, width)},${gy - 1}`);
+          const x = sx + resourceSide * TILE_W / 4, y = sy + TILE_H / 2 + (belowRibbon ? 6 : 0);
+          this.resourceIcons.texture(this.resourceSheet.textures[resource.id]!, 0xffffff, x - 13, y - 13, 26, 26);
+        }
         if (this.yields.visible) {
           const ownerCity = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
           const amounts = tileYields(tile, humanCiv, ownerCity?.ownerCivId === humanCiv.id ? ownerCity : undefined);
-          this.yields.drawTile(amounts, sx, sy + TILE_H * (city ? .35 : .69));
+          this.yields.drawTile(amounts, sx - 11 * resourceSide, sy + TILE_H * (city ? .35 : .69), resourceSide ? 56 : 80);
         }
 
         if (marks && reach && (!reach.isAttackTarget || (vis === 'VISIBLE' && this.moveMode !== 'unit'))) {
