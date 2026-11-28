@@ -1,3 +1,5 @@
 packaging/desktop/*.sh text eol=lf
 packaging/desktop/*.spec text eol=lf
 packaging/desktop/*.desktop text eol=lf
+packaging/hosting/*.sh text eol=lf
+packaging/hosting/*.py text eol=lf

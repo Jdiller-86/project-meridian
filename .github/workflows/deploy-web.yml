@@ -1,0 +1,43 @@
+name: Publish browser game to Hetzner
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: meridian-production-web
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - name: Test and build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -r test
+          pnpm -r build
+          (cd apps/web/dist && zip -qr "$RUNNER_TEMP/meridian-web.zip" .)
+      - name: Publish verified web build
+        env:
+          DEPLOY_KEY: ${{ secrets.MERIDIAN_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ vars.MERIDIAN_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/meridian
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/meridian
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i ~/.ssh/meridian meridian-deploy@meridian.diller.tv \
+            "publish $GITHUB_SHA $GITHUB_RUN_NUMBER" < "$RUNNER_TEMP/meridian-web.zip"
+          curl -fsS --retry 5 --retry-all-errors https://meridian.diller.tv/build.txt | grep -Fx "$GITHUB_SHA"

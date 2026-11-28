@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const files = [];
+const music = [];
 for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
   const fullPath = join(entry.parentPath, entry.name);
@@ -15,6 +16,10 @@ for (const entry of await readdir(dist, { recursive: true, withFileTypes: true }
       /^assets\/(terrain_connected|ambient)\/[^/]+\/frames\//.test(path) ||
       (/^assets\/units\/[^/]+\/frames\//.test(path) && !/\/idle_(ne|se)\.png$/.test(path))) {
     await unlink(fullPath);
+    continue;
+  }
+  if (path.startsWith('assets/music/') && path.endsWith('.mp3')) {
+    music.push(path);
     continue;
   }
   // Keep alternate atlas formats and historical art available online for reference.
@@ -27,33 +32,58 @@ for (const entry of await readdir(dist, { recursive: true, withFileTypes: true }
 files.sort();
 const hash = createHash('sha256');
 for (const file of files) hash.update(file).update(await readFile(join(dist, file)));
+const musicHash = createHash('sha256');
+for (const file of music.sort()) musicHash.update(file).update(await readFile(join(dist, file)));
+const musicCache = 'project-meridian-music-' + musicHash.digest('hex').slice(0, 16);
 const cache = 'project-meridian-' + hash.digest('hex').slice(0, 16);
 await writeFile(
   join(dist, 'sw.js'),
   `
 const CACHE = ${JSON.stringify(cache)};
 const FILES = ${JSON.stringify(files.map((f) => '/' + f))};
+const MUSIC_CACHE = ${JSON.stringify(musicCache)};
+const MUSIC = new Set(${JSON.stringify(music.map(f => '/' + f))});
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(url => new Request(url, {cache:'reload'})))));
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name.startsWith('project-meridian-') && name !== CACHE) await caches.delete(name);
+    for (const name of await caches.keys()) if (name.startsWith('project-meridian-') && name !== CACHE && name !== MUSIC_CACHE) await caches.delete(name);
     await self.clients.claim();
   })());
 });
+// Fetch one complete recording so subsequent byte ranges can be served offline.
+const filling = new Map();
+async function recording(path, event) {
+  const cache = await caches.open(MUSIC_CACHE);
+  if (filling.has(path)) await filling.get(path);
+  const hit = await cache.match(path);
+  if (hit) return hit;
+  const response = await fetch(path);
+  if (response.status === 200) {
+    const stored = cache.put(path, response.clone()).catch(() => {}).finally(() => filling.delete(path));
+    filling.set(path, stored);
+    event.waitUntil(stored);
+  }
+  return response;
+}
+self.addEventListener('message', event => {
+  const path = event.data?.played;
+  if (MUSIC.has(path)) event.waitUntil(recording(path, event).then(response => response.body?.cancel()));
+});
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    // This cache holds one representation per static file. Module loads can send
-    // an Origin header that differs from the installation request.
-    const cached = await cache.match(request.mode === 'navigate' ? '/index.html' : request, { ignoreVary: true });
-    if (!cached) return fetch(request);
-    // Media players seek by byte range, including when the whole song is cached offline.
+    if (!MUSIC.has(url.pathname)) {
+      const cache = await caches.open(CACHE);
+      return await cache.match(request.mode === 'navigate' ? '/index.html' : request, {ignoreVary:true}) || fetch(request);
+    }
+    const cached = await recording(url.pathname, event);
     const range = request.headers.get('Range');
-    if (!range || !new URL(request.url).pathname.startsWith('/assets/music/')) return cached;
+    // The initial open-ended read can stream immediately as a complete HTTP 200 response.
+    if (!range || range === 'bytes=0-' || cached.status !== 200) return cached;
     const match = /^bytes=([0-9]*)-([0-9]*)$/.exec(range);
     if (!match || (!match[1] && !match[2])) return cached;
     const body = await cached.blob();

@@ -425,6 +425,17 @@ if (
   /^https?:$/.test(location.protocol) &&
   'serviceWorker' in navigator
 ) {
+  // A first visit can start playing before the offline worker takes control.
+  if (!navigator.serviceWorker.controller) {
+    const played = new Set<string>();
+    const music = document.querySelector<HTMLAudioElement>('#soundtrack')!;
+    const remember = () => played.add(new URL(music.currentSrc).pathname);
+    music.addEventListener('playing', remember);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      music.removeEventListener('playing', remember);
+      for (const path of played) navigator.serviceWorker.controller?.postMessage({played:path});
+    }, {once:true});
+  }
   void navigator.serviceWorker.register('/sw.js').catch(() => {
     const status = document.getElementById('hud-toast')!;
     status.textContent = 'Offline installation unavailable. The game is available online.';
