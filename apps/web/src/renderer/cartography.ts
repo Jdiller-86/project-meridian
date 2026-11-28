@@ -82,6 +82,7 @@ export class RoadArt extends Container {
   private readonly verges = this.addChild(new Graphics());
   private readonly beds = this.addChild(new Graphics());
   private readonly ruts = this.addChild(new Graphics());
+  private readonly iron = this.addChild(new Graphics());
   private readonly paperScale = new Matrix().scale(0.42, 0.42);
 
   constructor(private readonly pigment: Texture) {
@@ -95,17 +96,22 @@ export class RoadArt extends Container {
     this.verges.clear();
     this.beds.clear();
     this.ruts.clear();
+    this.iron.clear();
   }
 
   draw(tile: number, cx: number, cy: number, links: number, bendX: number, bendY: number, explored: boolean, rail: boolean) {
     const arms = [...exits.entries()].filter(([dir]) => links & (1 << dir));
     const hubX = cx + bendX, hubY = cy + bendY;
     const path = new GraphicsPath();
+    // At a turnout the branch joins the through line on the same pair of rails.
+    const through = rail && arms.length === 3
+      ? arms.find(([dir]) => links & (1 << ((dir + 4) % 8)))?.[1] : undefined;
     for (const [i, [dir, e]] of arms.entries()) {
       // For a two-arm bend, ease through the hub along their common tangent.
       const other = arms.length === 2 ? arms[1 - i]?.[1] : undefined;
-      const tx = other ? (e.x - other.x) * .16 : e.x * .32;
-      const ty = other ? (e.y - other.y) * .16 : e.y * .32;
+      const sign = through && e.x * through.x + e.y * through.y < 0 ? -1 : 1;
+      const tx = through ? through.x * .32 * sign : other ? (e.x - other.x) * .16 : e.x * .32;
+      const ty = through ? through.y * .32 * sign : other ? (e.y - other.y) * .16 : e.y * .32;
       const point = (t: number) => ({
         x: cx + cubic(e.x, .66 * e.x, bendX + tx, bendX, t),
         y: cy + cubic(e.y, .66 * e.y, bendY + ty, bendY, t),
@@ -115,24 +121,39 @@ export class RoadArt extends Container {
         cx + .66 * e.x, cy + .66 * e.y, hubX + tx, hubY + ty, hubX, hubY,
       );
       if (rail) {
-        // Follow the local tangent so sleepers stay square to the rails through bends.
-        const samples = Math.ceil(Math.hypot(e.x,e.y) / 4);
-        const left = new GraphicsPath(), right = new GraphicsPath(), sleepers = new GraphicsPath();
+        const samples = 2 * Math.ceil(Math.hypot(e.x, e.y) / 9);
+        const left = new GraphicsPath(), right = new GraphicsPath();
+        const sleepers = new GraphicsPath(), highlights = new GraphicsPath();
         for (let k = 0; k <= samples; k++) {
-          const t = k/samples, p = point(t), ahead = point(t+.002);
-          const dx = ahead.x-p.x, dy = ahead.y-p.y, len = Math.hypot(dx,dy);
-          const nx = -dy/len, ny = dx/len;
-          if (k % 2 === 1) sleepers.moveTo(p.x-2.8*nx,p.y-2.8*ny).lineTo(p.x+2.8*nx,p.y+2.8*ny);
-          if (k === 0) {
-            left.moveTo(p.x-1.6*nx,p.y-1.6*ny);
-            right.moveTo(p.x+1.6*nx,p.y+1.6*ny);
-          } else {
-            left.lineTo(p.x-1.6*nx,p.y-1.6*ny);
-            right.lineTo(p.x+1.6*nx,p.y+1.6*ny);
+          const t = k / samples, p = point(t);
+          const before = point(t - .001), after = point(t + .001);
+          const dx = after.x - before.x, dy = after.y - before.y, len = Math.hypot(dx, dy);
+          const nx = -dy / len, ny = dx / len;
+          // Keep the gauge fixed at seams. Vary the pencil and timber inside each arm.
+          const grain = tileArtHash(tile, dir, k);
+          const drift = k === 0 || k === samples ? 0 : ((grain & 15) / 15 - .5) * .38;
+          const lx = p.x + (drift - 2.05) * nx, ly = p.y + (drift - 2.05) * ny;
+          const rx = p.x + (drift + 2.05) * nx, ry = p.y + (drift + 2.05) * ny;
+          if (k % 2 === 1) {
+            const end = 3.65 + (grain % 5) * .16;
+            const skew = ((grain >>> 4 & 7) - 3) * .13;
+            sleepers.moveTo(p.x - 3.85 * nx, p.y - 3.85 * ny)
+              .lineTo(p.x + end * nx + skew * ny, p.y + end * ny - skew * nx);
           }
+          if (k === 0) {
+            left.moveTo(lx, ly);
+            right.moveTo(rx, ry);
+          } else {
+            left.lineTo(lx, ly);
+            right.lineTo(rx, ry);
+          }
+          // A few dry strokes on the light-facing iron leave the darker contour legible.
+          if (k % 4 === 1) highlights.moveTo(lx, ly);
+          if (k % 4 === 2) highlights.lineTo(lx, ly);
         }
-        this.ruts.path(sleepers).stroke({width:1.05,color:0x745b42,alpha:.88});
-        this.ruts.path(left).path(right).stroke({width:.85,color:explored ? 0x615b52 : 0x4b5254});
+        this.ruts.path(sleepers).stroke({ width: 1.6, color: explored ? 0x77664e : 0x775638, alpha: .91 });
+        this.iron.path(left).path(right).stroke({ width: 1.04, color: explored ? 0x645e51 : 0x524c40, alpha: .95 });
+        this.iron.path(highlights).stroke({ width: .55, color: 0xd5c19e, alpha: .82 });
         continue;
       }
       // Short, broken pencil ruts follow the approach and stop before the fork.
@@ -148,10 +169,10 @@ export class RoadArt extends Container {
         }
       }
     }
-    this.verges.path(path).stroke({ width: 5.4, color: explored ? 0x85745a : 0xa0875c, cap: 'round' });
+    this.verges.path(path).stroke({ width: rail ? 8.6 : 5.4, color: explored ? 0x85745a : 0xa0875c, alpha: rail ? .55 : 1, cap: 'round' });
     this.beds.path(path).stroke({
-      width: 4.1, texture: this.pigment, textureSpace: 'global', matrix: this.paperScale,
-      color: rail ? 0x9caeb9 : explored ? 0xc7b99e : 0xe3d8bf, cap: 'round',
+      width: rail ? 7.7 : 4.1, texture: this.pigment, textureSpace: 'global', matrix: this.paperScale,
+      color: rail ? (explored ? 0xb2a28b : 0xc7b399) : explored ? 0xc7b99e : 0xe3d8bf, cap: 'round',
     });
     if (!rail) this.ruts.stroke({ width: .58, color: 0x846440, alpha: .47, cap: 'round' });
     return arms.length;

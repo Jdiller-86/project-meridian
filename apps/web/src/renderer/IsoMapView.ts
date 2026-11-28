@@ -1879,7 +1879,7 @@ export class IsoMapView {
             this.landmarkSprites.set(spriteKey, cart);
           }
           cart.texture = texture;
-          cart.scale.set((train ? 62 : 44) / texture.orig.width);
+          cart.scale.set((train ? 74 : 44) / texture.orig.width);
           cart.anchor.set(.5,train ? 108/128 : .76);
           const offset = city || unitsHere.length || convoy.length > 1 ? (index ? 28 : -28) : 0;
           const stopT = offset ? .32 : .85;

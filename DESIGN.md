@@ -16,7 +16,7 @@ Use one identifying piece of dress or one tool. Keep a clear margin around headw
 
 ## Maps and objects
 
-Use the warrior and settler as the drawing reference for all in-game subjects, including vehicles, settlements, vegetation and relief. Block out the silhouette with a few sharp changes of direction. Carry a searching pencil line across a joint or past a corner and leave small gaps in the pigment. Color the shapes by hand with visible strokes or uneven washes. At play size the outline and the colored planes should still read separately. For machinery, establish its direction with the cab, chassis and working end before adding wheel or panel detail.
+Use the warrior and settler as the drawing reference for all in-game subjects, including vehicles, settlements, vegetation and relief. Block out the silhouette with a few sharp changes of direction. Carry a searching pencil line across a joint or past a corner and leave small gaps in the pigment. Color the shapes by hand with visible strokes or uneven washes. At play size the outline and the colored planes should still read separately. For machinery, start from observed proportions. On a steam engine the long boiler, low tender and coupled driving wheels establish its identity. Give the cab roof and footplate a few crisp pencil corners. Let the direction of a sparse brushstroke describe iron or timber.
 
 Use the same ink and pigment in terrain additions. Carry the local ground color into roots, foundations and contact shadows. Let a few grasses interrupt an object’s lower edge. Keep tile additions in the map’s 2:1 isometric perspective. For transparent sprites, check on two actual terrain colors at play zoom. Reserve borders and frames for interface controls.
 
