@@ -1,6 +1,6 @@
 import { established } from './established.js';
 import { expect, it } from 'vitest';
-import { applyCommand, cityWorkforce, computeCityYields, restoreGameState, type GameCommand } from '../src/index.js';
+import { applyCommand, cityWorkforce, computeCityYields, getAvailableBuilds, getTileIndex, restoreGameState, type GameCommand } from '../src/index.js';
 
 function campaign() {
   let state = established(2026);
@@ -50,6 +50,38 @@ it('advances a queue on ordinary completion and preserves its tail for an immedi
   game.order({ type: 'END_TURN', civId: game.city.ownerCivId });
   expect(game.city.buildings).toContain('granary');
   expect(game.city.productionQueue.map(p => p.id)).toEqual(['warrior']);
+});
+
+it('requires Ocean inside the producing city’s own borders to queue or finish a Harbor', () => {
+  const game = campaign(), cityId = game.city.id;
+  const civ = game.state.civs.find(c => c.id === game.city.ownerCivId)!;
+  civ.unlockedTechs.push('alphabet');
+  civ.gold = 1000;
+  for (const tile of game.state.map.tiles.filter(t => t.ownerCityId === cityId)) tile.terrain = 'plains';
+  const coast = game.state.map.tiles.find(t => t.ownerCityId === cityId && t.x !== game.city.pos.x)!;
+  coast.terrain = 'coast';
+  const oceanIndex = getTileIndex((game.city.pos.x + 2) % game.state.map.width, game.city.pos.y, game.state.map.width);
+  const ocean = game.state.map.tiles[oceanIndex]!;
+  Object.assign(ocean, { terrain: 'ocean', ownerCityId: 'other-city', ownerCivId: civ.id });
+  const offersHarbor = () => getAvailableBuilds(game.state, game.city).buildings.some(b => b.id === 'harbor');
+  expect(offersHarbor()).toBe(false);
+  expect(game.add('harbor', 'building')[0]?.type).toBe('COMMAND_REJECTED');
+  const order: GameCommand = { type: 'SET_PRODUCTION', cityId, kind: 'building', id: 'harbor' };
+  expect(game.order(order)[0]?.type).toBe('COMMAND_REJECTED');
+
+  ocean.ownerCityId = cityId;
+  expect(offersHarbor()).toBe(true);
+  expect(game.order(order)[0]?.type).toBe('PRODUCTION_SET');
+  game.city.productionProgress = 50;
+  const endTurn: GameCommand = { type: 'END_TURN', civId: civ.id };
+  expect(applyCommand(game.state, endTurn).nextState.cities[cityId]!.buildings).toContain('harbor');
+  // A border change or an older save can leave a Harbor at the head of an inland queue.
+  game.state.map.tiles[oceanIndex]!.ownerCityId = null;
+  expect(game.order({ type: 'RUSH_BUY', cityId })[0]?.type).toBe('COMMAND_REJECTED');
+  game.order(endTurn);
+  expect(game.city.buildings).not.toContain('harbor');
+  expect(game.city.productionQueue[0]?.id).toBe('harbor');
+  expect(game.city.productionProgress).toBe(50);
 });
 
 it('pins a citizen to owned land, observes capacity, and releases the plot to city focus', () => {

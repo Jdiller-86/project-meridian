@@ -74,6 +74,7 @@
     "name": "Harbor",
     "era": 1,
     "unlockTech": "alphabet",
+    "requiresOwnedTerrain": "ocean",
     "cost": 50,
     "maintenance": 1,
     "effects": {
@@ -85,7 +86,7 @@
         "trade": 1
       }
     },
-    "description": "Grants +1 Food and +1 Trade on worked Coast tiles."
+    "description": "Requires an Ocean tile within this city’s borders. Grants +1 Food and +1 Trade on worked Coast tiles."
   },
   {
     "id": "market",

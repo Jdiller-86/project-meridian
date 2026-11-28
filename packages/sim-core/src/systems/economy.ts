@@ -251,6 +251,7 @@ export function getAvailableBuilds(
   const owned = cities.filter((c) => c.ownerCivId === city.ownerCivId);
   const buildings = BUILDING_LIST.filter((b) => {
     if (b.unlockTech && !unlocked.has(b.unlockTech)) return false;
+    if (b.requiresOwnedTerrain && !state.map.tiles.some(t => t.ownerCityId === city.id && t.terrain === b.requiresOwnedTerrain)) return false;
     if (b.kind === 'building') return !city.buildings.includes(b.id);
     if (b.id === 'world_bank' && (!city.isCapital || (civ?.gold ?? 0) < ECONOMIC_TARGET))
       return false;
