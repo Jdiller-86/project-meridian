@@ -81,8 +81,6 @@ class UnitFooting extends Container {
     .fill({ color: 0x14100c, alpha: 0.34 }));
   private readonly ink: Sprite;
   private readonly wash: Sprite;
-  private readonly standard = new Graphics();
-  private standardKey = '';
 
   constructor(tactical: Spritesheet) {
     super();
@@ -92,28 +90,12 @@ class UnitFooting extends Container {
       layer.anchor.set(0.5);
       layer.setSize(46, 22);
     }
-    this.addChild(this.standard);
   }
 
-  setAppearance(active: boolean, naval: boolean, color: string, treaty?: keyof typeof treatyLabels) {
+  setAppearance(active: boolean, naval: boolean, color: string) {
     this.contact.visible = !naval && active;
     this.ink.visible = this.wash.visible = !naval && !active;
     this.wash.tint = color;
-    this.standard.visible = !!treaty;
-    if (!treaty || this.standardKey === color + treaty) return;
-    this.standardKey = color + treaty;
-    const ink = 0x463622;
-    const flag = this.standard.clear();
-    flag.moveTo(-17, 0).lineTo(-17, -39).stroke({ color: ink, width: 2.5 });
-    flag.poly([-17, -38, -28, -39, -41, -37, -37, -32, -41, -25, -29, -27, -17, -25])
-      .fill(color).stroke({ color: ink, width: 1.5, join: 'round' });
-    flag.moveTo(-18, -36).lineTo(-28, -37).lineTo(-37, -35).stroke({ color: 0xffedca, width: 1, alpha: .8 });
-    if (treaty === 'war') {
-      for (const [width, stroke] of [[3.5, ink], [1.8, 0xfff2d5]] as const) {
-        flag.moveTo(-32, -35).lineTo(-24, -28).moveTo(-24, -35).lineTo(-32, -28)
-          .stroke({ color: stroke, width, cap: 'round' });
-      }
-    }
   }
 }
 
@@ -1828,7 +1810,7 @@ export class IsoMapView {
             footY = sy + TILE_H * (city ? 0.74 : 0.62);
           footing.position.set(footX, footY);
           footing.scale.set(city ? 0.82 : 1);
-          footing.setAppearance(active, naval, allegiance.color, foreign ? allegiance.treaty : undefined);
+          footing.setAppearance(active, naval, allegiance.color);
           footing.zIndex = row * 10 + 4;
 
           if (active && !naval) {

@@ -46,7 +46,7 @@ The visual assessment scores 18/20. The scores are judgments against the tested 
 | --- | --- |
 | Title, world setup and city panoramas | Warm paper, fine broken sepia contours and translucent blue-green or ochre washes. Keep a few crisp edges at the subject. A player should recognize a Pangaea or an island chain from the coastline alone. |
 | Advisors, leaders and event illustrations | Use pose, costume and silhouette to tell people apart. Faces and hands can carry a few darker marks. The event subjects, portraits and signed notices each have a different job. |
-| Units, armies, terrain and landmarks | Inspect under fog, in forests and beside a garrison. Preserve the diamond footing and directional silhouettes. Ownership standards and treaty labels carry information at map zoom. |
+| Units, armies, terrain and landmarks | Inspect under fog, in forests and beside a garrison. Preserve the diamond footing and directional silhouettes. Foreign unit nameplates show the owning civilization and its current relationship at map zoom. |
 | City ledger, technology medals and controls | Keep small artwork simple enough for a queue row or a research card. Bronze and walnut establish the frame. Cinzel carries names and Source Sans 3 carries reading text and values. Use words as well as color for threats and selections. |
 
 [Accessibility checks](screen-checks.csv) · [Desktop screen survey](desktop.jpg) · [Phone screen survey](phone.jpg) · [Artwork generation prompts](artwork-prompts.txt)
