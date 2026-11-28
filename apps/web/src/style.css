@@ -674,7 +674,7 @@ body,
   stroke: #447052;
   stroke-width: 2px;
 }
-.era-heading {
+.tree-board .era-heading {
   position: absolute;
   top: 0;
   display: flex;
@@ -684,7 +684,7 @@ body,
   border-bottom: 1px solid #ab8953;
   font-size: 1.2rem;
 }
-.era-heading img {
+.tree-board .era-heading img {
   width: 50px;
   height: 50px;
 }

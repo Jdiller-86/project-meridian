@@ -21,7 +21,7 @@ export function showEraDispatch(getState: () => GameState, upgrade: (unitId: str
       ' brings ' + nation.name + ' into the ' + era + ' Era. ' + nation.eraBonuses[key] + '.';
   }
   receipt.textContent = '';
-  finish.textContent = arrival ? 'Begin the era' : 'Return to map';
+  finish.textContent = arrival ? 'Continue' : 'Return to map';
   finish.onclick = () => dialog.close();
   function render() {
     const live = getState(), civ = live.civs[live.activeCivIndex]!;

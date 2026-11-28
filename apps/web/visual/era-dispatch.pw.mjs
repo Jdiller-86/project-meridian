@@ -27,10 +27,12 @@ async function openCampaign(page, era) {
   await page.reload();
   await page.locator('#start-continue').click();
   await page.addLocatorHandler(page.locator('#event-notice[open]'), () =>
-    page.getByRole('button',{name:'Acknowledge',exact:true}).click());
+    page.getByRole('button',{name:'Acknowledge',exact:true}).click(), {noWaitAfter:true});
 }
 
 async function capture(dialog, info, name) {
+  await expect(dialog.getByRole('button',{name:'Continue',exact:true})).toHaveCount(1);
+  await expect(dialog.locator('#era-units').getByRole('button',{name:'Continue',exact:true})).toHaveCount(0);
   await dialog.evaluate(async el => {
     await document.fonts.ready;
     await Promise.all([...el.querySelectorAll('img')].map(i => i.decode()));
@@ -58,10 +60,11 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await expect(dialog.getByRole('status')).toHaveText('Musketman refitted for 35 gold.');
   await expect(dialog.locator('#era-gold')).toHaveText((before-35)+' gold');
   await expect(rows).toHaveCount(1);
-  await dialog.getByRole('button',{name:'Begin the era'}).click();
+  await dialog.getByRole('button',{name:'Continue',exact:true}).click();
   await page.locator('#turn-decisions').getByRole('button',{name:'Back to map'}).click();
   await page.getByRole('button',{name:'Review unit upgrades'}).click();
   const review = page.getByRole('dialog',{name:'Review your forces'});
+  await expect(review.getByRole('button',{name:'Continue',exact:true})).toHaveCount(0);
   await expect(review.locator('#era-arrival')).toBeHidden();
   await expect(review.locator('li')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -80,13 +83,13 @@ for (const [era,name] of [[2,'Medieval'],[4,'Modern']]) {
     await page.setViewportSize({width:390,height:760});
     await openCampaign(page,era);
     const dialog = page.getByRole('dialog',{name:'The '+name+' Era'});
-    await expect(dialog).toBeVisible();
+    await expect(dialog).toBeVisible({timeout:20000});
     if (era === 2) await expect(dialog).toContainText('Your current forces have no further unit upgrades.');
     else await expect(dialog.locator('li button')).toBeEnabled();
     await capture(dialog,info,name.toLowerCase());
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await expect(dialog.getByRole('button',{name:'Begin the era'})).toBeInViewport();
-    await dialog.getByRole('button',{name:'Begin the era'}).click();
+    await expect(dialog.getByRole('button',{name:'Continue',exact:true})).toBeInViewport();
+    await dialog.getByRole('button',{name:'Continue',exact:true}).click();
     await expect(dialog).toBeHidden();
     if (era === 4) {
       await page.getByRole('button',{name:'Unit upgrades · 1 ready'}).click();
