@@ -49,7 +49,7 @@ test('title and era recordings play, advance, and respect the saved sound prefer
   const playing = async (track) => {
     await expect.poll(() => music.evaluate((audio, name) =>
       audio.currentSrc.endsWith('/' + name + '.mp3') && !audio.paused &&
-      audio.duration > 120 && audio.currentTime > 0, track),
+      audio.duration > 110 && audio.currentTime > 0, track),
     ).toBe(true);
   };
   // An ordinary menu gesture also unlocks audio in browsers that block autoplay.
@@ -63,13 +63,18 @@ test('title and era recordings play, advance, and respect the saved sound prefer
   await enterCampaign(page);
   await expect(music).toHaveJSProperty('paused', true);
   await page.locator('#btn-mute').click();
-  await playing('cradle-of-dawn');
+  await playing('rome-theme-motif');
+  await music.evaluate(a => { a.currentTime = a.duration - .15; });
+  await expect.poll(() => page.evaluate(() => !!window.endMusicRest)).toBe(true);
+  await expect(music).toHaveJSProperty('paused', true);
 
-  for (const [era, first, second] of [
-    [2, 'court-and-countryside', 'feudal-lands'],
-    [3, 'iron-and-steam', 'wheels-of-progress'],
-    [4, 'information-age', 'global-network'],
+  for (const [era, tracks] of [
+    [1, ['cradle-of-dawn', 'dawn-of-civilization', 'first-fires', 'echoes-of-the-valley']],
+    [2, ['court-and-countryside', 'feudal-lands', 'village-and-hearth', 'realms-and-borders']],
+    [3, ['iron-and-steam', 'wheels-of-progress', 'age-of-machines', 'steam-and-ironworks']],
+    [4, ['information-age', 'global-network', 'digital-horizon', 'skyline-and-silicon']],
   ]) {
+    tracks.push('rome-forum-and-olive-groves-ambience');
     await page.evaluate(async era => {
       const { listSaves, loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
       const state = await loadGameState((await listSaves()).find(slot => slot.id === slot.campaignId).id);
@@ -79,7 +84,7 @@ test('title and era recordings play, advance, and respect the saved sound prefer
     await page.locator('#btn-load').click();
     await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
     await page.locator('#decision-map').click();
-    await expect.poll(() => music.evaluate((audio, tracks) => tracks.some(t => audio.currentSrc.endsWith(t + '.mp3')) && !audio.paused, [first, second])).toBe(true);
+    await expect.poll(() => music.evaluate((audio, tracks) => tracks.some(t => audio.currentSrc.endsWith(t + '.mp3')) && !audio.paused, tracks)).toBe(true);
     const initial = await music.evaluate(a => a.currentSrc.split('/').pop().replace('.mp3', ''));
     await playing(initial);
     await page.evaluate(() => { window.endMusicRest = null; });
@@ -92,7 +97,79 @@ test('title and era recordings play, advance, and respect the saved sound prefer
     await page.locator('#hud-turn').click();
     await expect(music).toHaveJSProperty('paused', true);
     await page.evaluate(() => window.endMusicRest());
-    await playing(initial === first ? second : first);
+    const next = tracks.filter(t => t !== initial);
+    await expect.poll(() => music.evaluate((audio, names) => names.some(t => audio.currentSrc.endsWith('/' + t + '.mp3')) && !audio.paused && audio.currentTime > 0, next)).toBe(true);
+  }
+});
+
+test('each civilization keeps its own ambience through all four eras', async ({page}) => {
+  await page.goto('/');
+  const rotations = await page.evaluate(async () => {
+    const {SoundManager} = await import('/src/audio/SoundManager.ts');
+    localStorage.setItem('meridian-muted', 'true');
+    const audio = document.createElement('audio');
+    audio.preload = 'none';
+    const score = new SoundManager(audio);
+    const filename = () => audio.src.split('/').pop().replace('.mp3', '');
+    const later = window.setTimeout;
+    let rest;
+    window.setTimeout = (callback, ms, ...args) => {
+      if (ms >= 120000 && ms <= 180000) { rest = callback; return 0; }
+      return later(callback, ms, ...args);
+    };
+    const finish = () => {
+      rest = undefined;
+      audio.dispatchEvent(new Event('ended'));
+      if (!rest) audio.dispatchEvent(new Event('ended'));
+      if (!rest) throw Error('Missing quiet interval after ' + filename());
+      rest();
+    };
+    try {
+      const rows = [];
+      for (const templateId of ['america', 'egypt', 'england', 'greece', 'mongolia', 'rome']) {
+        score.setCampaign({era:1, templateId}, 'start');
+        const motif = filename();
+        for (const era of [1, 2, 3, 4]) {
+          const before = filename();
+          score.setCampaign({era, templateId}, 'update');
+          if (filename() !== before) throw Error('Era change cut the current track short');
+          const tracks = [];
+          for (let i = 0; i < 10; i++) { finish(); tracks.push(filename()); }
+          rows.push({templateId, era, motif, tracks});
+        }
+      }
+      return rows;
+    } finally { window.setTimeout = later; }
+  });
+  const eras = [
+    ['cradle-of-dawn', 'dawn-of-civilization', 'echoes-of-the-valley', 'first-fires'],
+    ['court-and-countryside', 'feudal-lands', 'realms-and-borders', 'village-and-hearth'],
+    ['age-of-machines', 'iron-and-steam', 'steam-and-ironworks', 'wheels-of-progress'],
+    ['digital-horizon', 'global-network', 'information-age', 'skyline-and-silicon'],
+  ];
+  const catalogue = new Set(['empires-beyond-the-horizon']);
+  for (const {templateId, era, motif, tracks} of rotations) {
+    expect(motif).toBe(templateId + '-theme-motif');
+    const ambient = tracks.find(t => t.startsWith(templateId + '-') && t.endsWith('-ambience'));
+    expect(ambient).toBeTruthy();
+    const expected = [...eras[era - 1], ambient].sort();
+    expect(tracks.slice(0, 5).sort()).toEqual(expected);
+    expect(tracks.slice(5).sort()).toEqual(expected);
+    expect(tracks[4]).not.toBe(tracks[5]);
+    for (const t of [motif, ...tracks]) catalogue.add(t);
+  }
+  expect(catalogue.size).toBe(29);
+  // Use the actual browser decoder on every recording, including the shorter English motif.
+  for (const track of catalogue) {
+    const seconds = await page.evaluate(async name => {
+      const a = new Audio();
+      a.preload = 'metadata';
+      const ready = new Promise((ok, fail) => { a.onloadedmetadata = ok; a.onerror = fail; });
+      a.src = '/assets/music/' + name + '.mp3';
+      await ready;
+      return a.duration;
+    }, track);
+    expect(seconds, track).toBeGreaterThan(110);
   }
 });
 

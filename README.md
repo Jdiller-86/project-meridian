@@ -10,6 +10,8 @@ A four-era isometric strategy game. Download the package for your computer from 
 
 The desktop game opens fullscreen in its own window. The game and soundtrack are bundled and run offline. Windows uses installed Edge or Chrome. Linux uses installed Chromium, Chrome or Edge. Press **Alt+F4** to close the window. Desktop saves and preferences persist in the game’s own local profile. Saves from earlier browser-based releases remain in the browser profile where you played them.
 
+*Empires Beyond the Horizon* plays on the title screen. Each new campaign opens with the chosen civilization’s motif. During play, four era recordings share a shuffled rotation with that civilization’s ambient theme. Pieces sometimes play twice, followed by two to three minutes of quiet. The music volume and mute controls apply to the entire score.
+
 ## Development documents
 
 - `docs/01-GDD.md` — Game Design Document (core loops, square-grid rules, Civ Rev 2 stacking, 36-tech tree, civs, units, victories, art/animation spec)

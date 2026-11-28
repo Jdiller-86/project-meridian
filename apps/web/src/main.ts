@@ -71,7 +71,7 @@ async function bootstrap(): Promise<void> {
   const campaign = await chooseCampaign(setup, codex);
   let { state, history, campaignId } = campaign;
   const refreshHistory = bindEventHistory(() => history, () => state);
-  sound.setEra(state.civs.find(c => c.isHuman)!.era);
+  sound.setCampaign(state.civs.find(c => c.isHuman)!, campaign.isNew ? 'start' : 'load');
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = foundingSettler(state)?.id ?? null;
 
@@ -80,11 +80,11 @@ async function bootstrap(): Promise<void> {
   let hud: HudController;
   let guide: CampaignGuide;
 
-  const syncAll = (nextState: GameState, events: SimEvent[] = []) => {
+  const syncAll = (nextState: GameState, events: SimEvent[] = [], musicChange: 'start' | 'load' | 'update' = 'update') => {
     sound.play(events);
     state = nextState;
     refreshHistory();
-    sound.setEra(state.civs.find(c => c.isHuman)!.era);
+    sound.setCampaign(state.civs.find(c => c.isHuman)!, musicChange);
     for (const ev of events) {
       if (
         ev.type === 'ARMY_FORMED' &&
@@ -208,7 +208,7 @@ async function bootstrap(): Promise<void> {
       campaignId = id;
       history = opening;
       selectedUnitId = foundingSettler(fresh)?.id ?? null;
-      syncAll(fresh);
+      syncAll(fresh, [], 'start');
       guide.restore();
       mapView.centerOnHome();
       await welcome();
@@ -330,7 +330,7 @@ async function bootstrap(): Promise<void> {
         campaignId = info.campaignId;
         selectedUnitId = foundingSettler(loaded.state)?.id ?? null;
         history = loaded.history;
-        syncAll(loaded.state);
+        syncAll(loaded.state, [], 'load');
         guide.restore(loaded.tutorial);
         mapView.centerOnHome();
         hud.showToast('Loaded ' + info.name);

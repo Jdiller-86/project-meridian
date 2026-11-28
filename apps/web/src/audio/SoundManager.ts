@@ -1,20 +1,26 @@
-import type { SimEvent } from '@meridian/sim-core';
+import type { Civilization, SimEvent } from '@meridian/sim-core';
 
-const playlists = {
-  title: ['empires-beyond-the-horizon'],
-  1: ['cradle-of-dawn'],
-  2: ['court-and-countryside', 'feudal-lands'],
-  3: ['iron-and-steam', 'wheels-of-progress'],
-  4: ['information-age', 'global-network'],
+const eraTracks = {
+  1: ['cradle-of-dawn', 'dawn-of-civilization', 'echoes-of-the-valley', 'first-fires'],
+  2: ['court-and-countryside', 'feudal-lands', 'realms-and-borders', 'village-and-hearth'],
+  3: ['iron-and-steam', 'wheels-of-progress', 'age-of-machines', 'steam-and-ironworks'],
+  4: ['information-age', 'global-network', 'digital-horizon', 'skyline-and-silicon'],
 } as const;
+const civAmbience: Readonly<Record<string, string | undefined>> = {
+  america: 'america-frontier-ambience', egypt: 'egypt-sands-of-the-nile-ambience',
+  england: 'england-pastoral-hills-ambience', greece: 'greece-aegean-breeze-ambience',
+  mongolia: 'mongolia-steppe-wind-ambience', rome: 'rome-forum-and-olive-groves-ambience',
+};
 
 export class SoundManager {
   private context?: AudioContext;
   private effectsBus?: GainNode;
   private musicVolume = .55;
   private effectsVolume = 1;
-  private score: keyof typeof playlists = 'title';
-  private track = 0;
+  private era?: Civilization['era'];
+  private civ = '';
+  private track = 'empires-beyond-the-horizon';
+  private remaining: string[] = [];
   private fadeFrame = 0;
   private musicGain = 0;
   private switchingTrack = false;
@@ -34,7 +40,7 @@ export class SoundManager {
     this.music.onended = () => {
       if (this.switchingTrack) return this.startTrack();
       this.pauseMusic();
-      if (this.score === 'title' || this.repeats > 0) {
+      if (!this.era || this.repeats > 0) {
         if (this.repeats > 0) this.repeats--;
         this.music.currentTime = 0;
         this.playMusic();
@@ -42,8 +48,7 @@ export class SoundManager {
       }
       this.restTimer = window.setTimeout(() => {
         this.restTimer = undefined;
-        const count = playlists[this.score].length;
-        if (count > 1) this.track = (this.track + 1 + Math.floor(Math.random() * (count - 1))) % count;
+        this.track = this.nextAmbient();
         this.startTrack();
       }, 120_000 + Math.random() * 60_000);
     };
@@ -98,20 +103,39 @@ export class SoundManager {
   }
 
   private startTrack(): void {
-    const list = playlists[this.score];
     this.switchingTrack = false;
     this.pauseMusic();
-    this.music.src = '/assets/music/' + list[this.track] + '.mp3';
-    this.repeats = this.score !== 'title' && Math.random() < 0.5 ? 1 : 0;
+    this.music.src = '/assets/music/' + this.track + '.mp3';
+    this.repeats = this.era && !this.track.endsWith('-theme-motif') && Math.random() < 0.5 ? 1 : 0;
     this.playMusic();
   }
 
-  setEra(era: 1 | 2 | 3 | 4) {
-    if (this.score === era) return;
-    this.score = era;
+  private nextAmbient(): string {
+    if (!this.remaining.length) {
+      this.remaining = [...eraTracks[this.era!]];
+      const ambient = civAmbience[this.civ];
+      if (ambient) this.remaining.push(ambient);
+    }
+    const choices = this.remaining.filter(track => track !== this.track);
+    const next = choices[Math.floor(Math.random() * choices.length)]!;
+    this.remaining.splice(this.remaining.indexOf(next), 1);
+    return next;
+  }
+
+  setCampaign({era, templateId}: Pick<Civilization, 'era' | 'templateId'>, transition: 'start' | 'load' | 'update') {
+    const sameCiv = this.civ === templateId;
+    if (transition === 'update' && sameCiv && this.era === era) return;
+    this.era = era;
+    this.civ = templateId;
+    this.remaining = [];
+    if (transition === 'update' && sameCiv) {
+      // Let the phrase or silence finish. The next draw belongs to the new era.
+      this.repeats = 0;
+      return;
+    }
     clearTimeout(this.restTimer);
     this.restTimer = undefined;
-    this.track = Math.floor(Math.random() * playlists[era].length);
+    this.track = transition === 'start' && civAmbience[templateId] ? templateId + '-theme-motif' : this.nextAmbient();
     if (this.music.paused || this.muted || document.hidden) {
       this.startTrack();
       return;
