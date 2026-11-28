@@ -87,7 +87,20 @@ test('title opens the Codex, cancels setup, and distinguishes manual saves from 
   await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
   await page.locator('#btn-main-menu').click();
   await expect(page.locator('#start-continue')).toContainText('Turn 2');
-  await page.locator('#start-manual').click();
+  const load = page.locator('#start-manual');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height: 844});
+    const resume = await page.locator('#start-continue').boundingBox();
+    const tile = await load.boundingBox();
+    const fresh = await page.locator('#start-new').boundingBox();
+    expect([tile.x, tile.width, tile.height]).toEqual([fresh.x, fresh.width, fresh.height]);
+    expect(tile.y).toBeGreaterThanOrEqual(resume.y + resume.height);
+    expect(fresh.y).toBeGreaterThanOrEqual(tile.y + tile.height);
+  }
+  await page.locator('#start-continue').focus();
+  await page.keyboard.press('Tab');
+  await expect(load).toBeFocused();
+  await page.keyboard.press('Enter');
   await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
   await expect(page.locator('#hud-turn')).toBeVisible();
   await expect(page.locator('#hud-turn')).toHaveText('1');
