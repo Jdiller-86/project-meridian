@@ -1,8 +1,17 @@
 import type { SoundManager } from '../audio/SoundManager.js';
 import type { IsoMapView } from '../renderer/IsoMapView.js';
+import { hostedReports, reportsEnabled, setReportsEnabled, sendPendingReports } from '../storage/campaignReport.js';
 
 export function bindSettings(sound: SoundManager) {
   const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
+  const reports = dialog.querySelector<HTMLInputElement>('#settings-reports')!;
+  reports.closest('fieldset')!.hidden = !hostedReports;
+  reports.checked = reportsEnabled();
+  reports.onchange = () => setReportsEnabled(reports.checked);
+  if (hostedReports) {
+    window.addEventListener('online', sendPendingReports);
+    void sendPendingReports();
+  }
   const music = dialog.querySelector<HTMLInputElement>('#music-volume')!;
   const effects = dialog.querySelector<HTMLInputElement>('#effects-volume')!;
   const ambient = dialog.querySelector<HTMLInputElement>('#settings-effects')!;

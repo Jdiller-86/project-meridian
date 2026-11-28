@@ -39,7 +39,7 @@ jobs:
             if curl -s -o /dev/null http://127.0.0.1:47833/; then break; fi
             sleep 1
           done
-          node apps/web/rooms/check.mjs
+          node apps/web/rooms/check.mjs http://127.0.0.1:47833 "$RUNNER_TEMP/test-rooms"
           install -Dm644 apps/web/dist-rooms/rooms.mjs apps/web/dist/.service/rooms.mjs
           (cd apps/web/dist && zip -qr "$RUNNER_TEMP/meridian-web.zip" .)
       - name: Publish verified web build

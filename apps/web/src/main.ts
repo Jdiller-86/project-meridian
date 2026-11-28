@@ -28,6 +28,7 @@ import {
 } from '@meridian/sim-core';
 import type { IsoMapView } from './renderer/IsoMapView.js';
 import { newSlot, saveGameState } from './storage/saveStore.js';
+import { recordCampaign } from './storage/campaignReport.js';
 import { wartimeSummary } from './ui/majorEvents.js';
 import { bindEventHistory, campaignEvents, openingHistory } from './ui/eventHistory.js';
 import { chooseGovernment } from './ui/governmentChoice.js';
@@ -80,6 +81,7 @@ async function bootstrap(): Promise<void> {
   const campaign = await chooseCampaign(setup, codex, resume?.id);
   const shared=campaign.shared;
   let { state, history, campaignId } = campaign;
+  if (!shared) recordCampaign(campaignId,state,history);
   const refreshHistory = bindEventHistory(() => history, () => state);
   sound.setCampaign(state.civs.find(c => c.isHuman)!, campaign.isNew ? 'start' : 'load');
   const hudRoot = document.getElementById('hud')!;
@@ -95,6 +97,9 @@ async function bootstrap(): Promise<void> {
   const syncAll = (nextState: GameState, events: SimEvent[] = [], musicChange: 'start' | 'load' | 'update' = 'update') => {
     sound.play(events);
     state = nextState;
+    if (!shared && (musicChange !== 'update' || events.some(e => e.type === 'VICTORY' ||
+      (e.type === 'CIV_ELIMINATED' && state.civs.some(c => c.isHuman && c.id === e.civId)))))
+      recordCampaign(campaignId,state,history);
     refreshHistory();
     sound.setCampaign(state.civs.find(c => c.isHuman)!, musicChange);
     for (const ev of events) {
@@ -328,6 +333,7 @@ async function bootstrap(): Promise<void> {
           const next = nextReadyUnit(state, selectedUnitId);
           if (next) selectUnit(next.id, next.pos);
         }
+        if (state.turn % 5 === 0 || state.winner || isEliminated(state,human)) recordCampaign(campaignId,state,history);
         await saveGameState(campaignId, state, history, guide.progress).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
           );

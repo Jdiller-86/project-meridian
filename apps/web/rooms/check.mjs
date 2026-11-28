@@ -1,8 +1,30 @@
 // Run against an isolated room service. Each case creates a private campaign.
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 const origin=process.argv[2] || 'http://127.0.0.1:47833';
 const civs=['rome','greece','egypt','america','england','mongolia'];
+const reportToken=randomBytes(24).toString('hex');
+const reportUrl=origin+'/rooms/v1/campaign-report';
+const sendReport=body=>fetch(reportUrl,{method:'POST',headers:{authorization:'Bearer '+reportToken,
+  'content-type':'application/json'},body:JSON.stringify(body)});
+const empire={nation:'rome',era:1,gold:20,cities:1,population:2,units:3,culture:0,government:null,
+  research:null,technologies:[],modules:0};
+const report={build:'v1.50.4',seed:123,difficulty:'Prince',world:'Frontier',start:'Established',
+  width:36,height:36,player:'rome',turn:1,outcome:'playing',winner:null,civs:[empire],discoveries:[],
+  battles:{won:0,lost:0,withdrew:0,shotsHit:0,shotsMissed:0}};
+assert.equal((await fetch(reportUrl)).status,405);
+assert.equal((await sendReport({...report,notes:'unexpected field'})).status,400);
+assert.equal((await sendReport(report)).status,200);
+assert.equal((await sendReport({...report,turn:10,outcome:'economic',winner:'rome'})).status,200);
+assert.equal((await sendReport({...report,turn:5})).status,200);
+assert.equal((await sendReport({...report,turn:10})).status,200);
+if (process.argv[3]) {
+  const id=createHash('sha256').update('report/'+reportToken).digest('hex');
+  const archive=JSON.parse(readFileSync(join(process.argv[3],'campaign-reports',id+'.json'),'utf8'));
+  assert.deepEqual(archive.points.map(p=>[p.turn,p.outcome]),[[1,'playing'],[5,'playing'],[10,'economic']]);
+}
 for (const count of [2,6]) {
   const tokens=Array.from({length:count},()=>randomBytes(24).toString('hex'));
   async function call(path,seat,body,expected=200) {

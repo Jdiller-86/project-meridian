@@ -6,9 +6,11 @@ import { CIV_LIST } from '@meridian/content';
 import { isEliminated, seatPerspective } from '@meridian/sim-core';
 import { startMatch, submitTurn } from '../src/sharedMatch.ts';
 import { ordersSchema } from './orders.mjs';
+import { campaignArchive } from './campaignReports.mjs';
 
 const directory = process.env.ROOM_DIRECTORY || '/var/lib/meridian-rooms';
 mkdirSync(directory,{recursive:true,mode:0o700});
+const storeCampaignReport = campaignArchive(directory);
 const nations = CIV_LIST.map(c => c.id);
 const ttl = 30 * 86400000;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -67,16 +69,18 @@ const server = createServer(async (req,res) => {
     res.end(JSON.stringify(data));
   }
   try {
-    const route = /^\/rooms\/v1\/(create|[A-Z2-9]{6})(?:\/(seats|join|start|turn|play))?$/.exec(req.url);
+    const route = /^\/rooms\/v1\/(create|campaign-report|[A-Z2-9]{6})(?:\/(seats|join|start|turn|play))?$/.exec(req.url);
     if (!route) fail(404,'Unknown room request.');
     const [,code,action] = route;
-    const post = code === 'create' || ['join','start','turn'].includes(action);
+    const report = code === 'campaign-report';
+    if (report && action) fail(404,'Unknown request.');
+    const post = report || code === 'create' || ['join','start','turn'].includes(action);
     if (req.method !== (post ? 'POST' : 'GET')) fail(405,'Unsupported room request.');
     const token = (req.headers.authorization || '').replace(/^Bearer /,'');
     if (!/^[a-f0-9]{48}$/.test(token)) fail(403,'Return using the browser that claimed this seat.');
     const key = digest(token);
     const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
-    limit(ip,180);
+    limit(report ? 'report/'+ip : ip,180);
     let body = {};
     if (post) {
       if (req.headers['content-type'] !== 'application/json') fail(415,'Expected JSON.');
@@ -84,11 +88,15 @@ const server = createServer(async (req,res) => {
       const chunks = [];
       for await (const chunk of req) {
         length += chunk.length;
-        if (length > 96*1024) fail(413,'This order sheet is too large.');
+        if (length > (report ? 16 : 96)*1024) fail(413,'Request is too large.');
         chunks.push(chunk);
       }
       try {body=JSON.parse(Buffer.concat(chunks).toString());} catch {fail(400,'Invalid order sheet.');}
       if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400,'Invalid order sheet.');
+    }
+    if (report) {
+      const status = storeCampaignReport(digest('report/'+token),body,() => limit('new-report/'+ip,12));
+      return reply(status,{accepted:status === 200});
     }
     if (code === 'create' && !action) {
       if (!nations.includes(body.nation)) fail(400,'Choose a civilization.');
