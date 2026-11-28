@@ -16,6 +16,7 @@ for (const [width, height] of [
     await page.goto('/');
     await enterCampaign(page);
     const header = page.locator('.hud-topbar');
+    await expect(header.locator('#hud-year')).toHaveText('4000 BCE');
     await page.mouse.move(width / 2 - 64, height / 2 + 32);
     const tile = page.getByRole('region', {name: 'Tile information'});
     await expect(tile.locator('#hud-coord')).toHaveText(/\(\d+, \d+\)/);
@@ -96,7 +97,7 @@ for (const [width, height] of [
       frame.querySelector('#hud-science').textContent = '+215/turn';
       frame.querySelector('#btn-tech').lastChild.textContent = 'Industrialization · 398/400';
       const bounds = frame.getBoundingClientRect();
-      return [...frame.querySelectorAll('button,strong')]
+      return [...frame.querySelectorAll('button,strong,#hud-year')]
         .filter((element) => {
           if (!element.getClientRects().length) return false;
           const box = element.getBoundingClientRect();

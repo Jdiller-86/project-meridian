@@ -168,6 +168,8 @@ body,
   font-variant-numeric: lining-nums tabular-nums;
 }
 .turn-counter img, .council-date img { object-fit: contain; flex: none; }
+.turn-date { display: grid; gap: 2px; white-space: nowrap; }
+#hud-year { color: #f1d59c; font: 650 .78rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .turn-counter strong { font-size: 1rem; }
 
 

@@ -1,3 +1,4 @@
+import { campaignYear } from './campaignYear.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { governmentBenefit } from './codexEntries.js';
@@ -170,7 +171,7 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
       if (entry.turn !== turn || !group) {
         turn = entry.turn;
         const heading = document.createElement('h3');
-        heading.textContent = 'Turn ' + turn;
+        heading.textContent = 'Turn ' + turn + ' · ' + campaignYear(turn);
         group = document.createElement('ol');
         fragment.append(heading, group);
       }

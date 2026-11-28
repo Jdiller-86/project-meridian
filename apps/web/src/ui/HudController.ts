@@ -1,3 +1,4 @@
+import { campaignYear } from './campaignYear.js';
 import { CityScreen } from './CityScreen.js';
 import { cityOutlook, frontierClaims } from './loyaltySurvey.js';
 import { wartimeOpponents } from './majorEvents.js';
@@ -76,6 +77,7 @@ export class HudController {
   private readonly actions: HudActions;
   private readonly council: AdvisorCouncil;
 
+  private readonly yearEl = document.getElementById('hud-year')!;
   private readonly turnEl = document.getElementById('hud-turn')!;
   private readonly goldEl = document.getElementById('hud-gold')!;
   private readonly scienceEl = document.getElementById('hud-science')!;
@@ -553,6 +555,7 @@ export class HudController {
     this.diplomacy.render();
     const human = this.human;
     this.turnEl.textContent = String(this.state.turn);
+    this.yearEl.textContent = campaignYear(this.state.turn);
     this.victory.render();
     const income = computeEmpireIncome(this.state, human);
     this.goldEl.textContent = `${human.gold} (${income.gold >= 0 ? '+' : '−'}${Math.abs(income.gold)}/turn)`;

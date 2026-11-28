@@ -47,6 +47,7 @@ test('two campaigns keep independent autosaves and named checkpoints', async ({p
   await library(page).screenshot({path:info.outputPath('saved-games.png')});
   await row(page,'After the crossing').getByRole('button',{name:'Load',exact:true}).click();
   await expect(page.locator('#hud-turn')).toHaveText('2');
+  await expect(page.locator('#hud-year')).toHaveText('3900 BCE');
   await page.reload();
   await expect(page.locator('#start-continue')).toContainText('Rome · Turn 2');
 });
