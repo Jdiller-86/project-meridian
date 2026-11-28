@@ -872,7 +872,10 @@ export class IsoMapView {
         this.camera.stop();
       }
       this.isDragging = pointers.size > 0;
-      if (!this.isDragging) this.clearHover();
+      if (!this.isDragging) {
+        delete canvas.dataset.panning;
+        this.clearHover();
+      }
     };
     canvas.addEventListener('pointerleave', (event) => {
       this.hoverPoint = undefined;
@@ -931,7 +934,7 @@ export class IsoMapView {
       }
       tapStart = null;
       this.isDragging = true;
-      canvas.style.cursor = 'grabbing';
+      canvas.dataset.panning = '';
     });
 
     canvas.addEventListener('pointerup', (e) => {
@@ -950,7 +953,7 @@ export class IsoMapView {
       const tapped = overMap && tapStart && distance(tapStart, p) <= slop(e);
       tapStart = null;
       this.isDragging = pointers.size > 0;
-      if (!this.isDragging) canvas.style.cursor = 'var(--cursor-map)';
+      if (!this.isDragging) delete canvas.dataset.panning;
       if (!tapped && !pointers.size && !this.reducedMotion.matches)
         this.camera.release(e.timeStamp);
       if (tapped) {
@@ -960,7 +963,10 @@ export class IsoMapView {
           this.handleTileClick(p.x, p.y);
         }
       }
-      if (!pointers.size && overMap) this.updateHover(p.x, p.y);
+      if (!pointers.size && overMap) {
+        if (e.pointerType !== 'touch') this.hoverPoint = p;
+        this.updateHover(p.x, p.y);
+      } else if (!pointers.size) this.clearHover();
     });
 
     canvas.addEventListener(
@@ -999,6 +1005,7 @@ export class IsoMapView {
       pointers.clear();
       tapStart = null;
       this.isDragging = false;
+      delete canvas.dataset.panning;
       this.hoverPoint = undefined;
       this.clearHover();
     });
@@ -1146,7 +1153,7 @@ export class IsoMapView {
     this.hoverKey = '';
     this.hoverGraphic.visible = false;
     this.clearRoute();
-    this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'var(--cursor-map)';
+    delete this.app.canvas.dataset.hover;
     if (clearReadout) this.callbacks.onHover?.(null);
     this.callbacks.onCombat?.(this.pinnedCombat);
   }
@@ -1172,7 +1179,7 @@ export class IsoMapView {
     if (preview && selectedUnit) this.drawRoute(selectedUnit, displayX, preview);
     if (getTileVisibility(human, picked.x, picked.y, this.state.map.width) === 'UNEXPLORED') {
       this.hoverGraphic.visible = false;
-      this.app.canvas.style.cursor = preview ? 'var(--cursor-action)' : 'var(--cursor-map)';
+      this.app.canvas.dataset.hover = preview ? 'action' : 'map';
       this.callbacks.onHover?.(null);
       this.callbacks.onCombat?.(this.pinnedCombat);
       return;
@@ -1188,7 +1195,7 @@ export class IsoMapView {
 
     const visible = this.isVisible(picked.x, picked.y);
     const attack = visible && this.reachable.get(`${picked.x},${picked.y}`)?.isAttackTarget === true;
-    let nextCursor = this.isDragging ? 'grabbing' : attack ? 'crosshair' : preview ? 'var(--cursor-action)' : 'var(--cursor-map)';
+    let nextCursor = attack ? 'attack' : preview ? 'action' : 'map';
     if (!preview) {
       const hasUnitOrCity =
         Object.values(this.state.units).some(
@@ -1197,9 +1204,9 @@ export class IsoMapView {
         Object.values(this.state.cities).some(
           (c) => c.ownerCivId === this.humanId && c.pos.x === picked.x && c.pos.y === picked.y,
         );
-      if (hasUnitOrCity) nextCursor = 'var(--cursor-action)';
+      if (hasUnitOrCity) nextCursor = 'action';
     }
-    this.app.canvas.style.cursor = nextCursor;
+    this.app.canvas.dataset.hover = nextCursor;
 
     const details: string[] = [];
     if (tile.hasBarbarianCamp) details.push('Barbarian Camp');

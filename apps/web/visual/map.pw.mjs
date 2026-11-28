@@ -225,10 +225,10 @@ test('a unit on the opposite side of the seam can be selected and ordered onto t
   await expect(canvas).toHaveCSS('cursor', /chart-pointer.*2 2, grab/);
   await page.mouse.move(656, 418);
   await expect(page.locator('#hud-coord')).toHaveText('(43, 14)');
-  await expect(canvas).toHaveCSS('cursor', /chart-select.*2 2, pointer/);
+  await expect(canvas).toHaveCSS('cursor', /chart-select.*10 2, pointer/);
   await page.mouse.click(656, 418);
   await expect(page.locator('#unit-name')).toHaveText('Warrior');
-  await expect(canvas).toHaveCSS('cursor', /chart-select.*2 2, pointer/);
+  await expect(canvas).toHaveCSS('cursor', /chart-select.*10 2, pointer/);
   await page.mouse.click(656, 482);
   await page.locator('#btn-save').click();
   await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();
@@ -238,6 +238,34 @@ test('a unit on the opposite side of the seam can be selected and ordered onto t
     const s = await loadGameState((await listSaves()).find(slot => slot.id !== slot.campaignId).id);
     return Object.values(s.units)[0].pos;
   })).toEqual({x: 0, y: 15});
+});
+
+test('map drags use the compass until release, capture loss, or window blur', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('seam-orders'));
+  await page.reload();
+  await enterCampaign(page);
+  const map = page.locator('#app canvas');
+  const pan = /chart-pan.*16 16, grabbing/;
+  await expect(page.locator('#btn-history')).toHaveCSS('cursor', /chart-select.*10 2, pointer/);
+  for (const end of ['release', 'capture loss', 'blur']) {
+    await page.mouse.move(600, 400);
+    await page.mouse.down();
+    await page.mouse.move(602, 400);
+    await expect(map).not.toHaveCSS('cursor', pan);
+    await page.mouse.move(635, 420);
+    await expect(map).toHaveCSS('cursor', pan);
+    if (end === 'capture loss') {
+      await map.evaluate(el => el.releasePointerCapture(1));
+      await page.mouse.move(636, 420);
+    } else if (end === 'blur') {
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    } else {
+      await page.mouse.up();
+    }
+    await expect(map).not.toHaveCSS('cursor', pan);
+    if (end !== 'release') await page.mouse.up();
+  }
 });
 
 test('a zoomed-out seam renders each tile, city and unit once after repeated laps', async ({page}) => {
