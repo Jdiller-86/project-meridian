@@ -68,6 +68,11 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         const body = [given && 'You gave ' + name + ' ' + given + '.', received && name + ' gave you ' + received + '.'].filter(Boolean).join(' ');
         record(given && received ? 'Trade agreement signed' : 'Diplomatic gift', body, [human.id, rival.id]);
       } else record('Trade agreement signed', 'Your civilization signed a trade agreement with ' + name + '.', [human.id, rival.id]);
+    } else if (event.type === 'RANGED_ATTACK_RESOLVED') {
+      const sides = [before.units[event.attackerId]?.ownerCivId, before.units[event.defenderId]?.ownerCivId].filter((id): id is string => !!id);
+      if (sides.includes(human.id)) record(event.damage ? 'Bow shot hit' : 'Bow shot missed',
+        'Target (' + event.target.x + ', ' + event.target.y + ') · ' + event.damage + ' damage · ' +
+        event.defenderHpAfter + ' HP left. ' + combatGround(event.terrain).summary, sides);
     } else if (event.type === 'COMBAT_RESOLVED' && !event.capturedCityId) {
       const attacker = before.units[event.attackerId];
       const defender = event.defenderId ? before.units[event.defenderId] : undefined;

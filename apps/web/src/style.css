@@ -448,6 +448,8 @@ body,
 }
 .combat-ground img { flex: none; object-fit: cover; border: 1px solid #99805a; }
 .combat-ground strong, .combat-ground small { display: block; line-height: 1.2; }
+#combat-fire:not([hidden]) { display: block; pointer-events: auto; margin-top: 4px; min-height: 32px; }
+@media (pointer: coarse) { #combat-fire:not([hidden]) { min-height: 44px; } }
 #hud-yields,
 .city-yields {
   flex-wrap: wrap;

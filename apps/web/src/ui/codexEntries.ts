@@ -97,6 +97,8 @@ for (const u of UNIT_LIST)
     description: [u.role, u.special].filter(Boolean).join('. '),
     facts: facts({
       Attack: u.attack,
+      'Bow range': u.rangedShot && u.rangedShot.range + ' tiles',
+      'Damage on hit': u.rangedShot && u.rangedShot.damage + ' HP',
       Defense: u.defense,
       Movement: u.move,
       Production: u.cost,

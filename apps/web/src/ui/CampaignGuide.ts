@@ -11,7 +11,7 @@ const lessons = {
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
   growth: ['Improve a tile', 'Preview the advisor’s pick or choose another numbered plot. Choose Build to spend one improvement.'],
   holdings: ['Read your city survey', 'The survey lists resources this city connects to your empire.'],
-  units: ['Give a field order', 'Choose Move / attack, then pick a destination on the map. To hold this position, choose Fortify.'],
+  units: ['Give a field order', 'Choose Move for a destination, Attack for an enemy, or Shoot to fire an archer’s bow.'],
   destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
   turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
   combat: ['Check the odds', 'Point to an enemy to see how its terrain affects each side. The odds stay here while a target is in range.'],
@@ -184,6 +184,7 @@ export class CampaignGuide {
       return tip('combat','#combat-preview:not(.hidden)','#combat-preview');
     }
     if (awaitsOrders(unit)) {
+      if (byId('btn-attack').getAttribute('aria-pressed') === 'true') return;
       if (byId('btn-move').getAttribute('aria-pressed') === 'true') return tip('destination','#btn-move');
       if (unit?.typeId === 'settler' && foundingSettler(state)) return tip('capital','#btn-found-city');
       return tip('units','#btn-move');

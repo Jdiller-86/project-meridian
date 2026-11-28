@@ -347,21 +347,21 @@ export function runAiTurn(
                 : 2;
           return {
             t,
-            prob: preview?.winProbability ?? 0,
+            prob: preview?.shot?.hitProbability ?? preview?.winProbability ?? 0,
             priority,
             hostile: owner && atWar(state, civId, owner),
           };
         })
-        .filter((a) => a.hostile && a.prob >= (leader.personality.style === 'Aggressive' ? 50 : 62))
+        .filter((a) => a.hostile && (a.t.shot || a.prob >= (leader.personality.style === 'Aggressive' ? 50 : 62)))
         .sort((a, b) => b.priority - a.priority || b.prob - a.prob);
       let attacked = false;
       for (const { t } of attacks) {
-        if (distance(state, u.pos, t.coord) > 1) {
+        if (!t.shot && distance(state, u.pos, t.coord) > 1) {
           const approach = findPath(state, u.id, t.coord)?.path.slice(0, -1);
           if (approach?.length) issue({ type: 'MOVE_UNIT', unitId: u.id, path: approach });
         }
         const now = state.units[u.id]!;
-        if (now.movesLeft && distance(state, now.pos, t.coord) === 1) {
+        if (now.movesLeft && (t.shot || distance(state, now.pos, t.coord) === 1)) {
           issue({ type: 'ATTACK_TILE', attackerId: u.id, target: t.coord });
           attacked = true;
           break;

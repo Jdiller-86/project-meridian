@@ -55,6 +55,7 @@ import {
   type CombatPreview,
   type GameState,
   type GridCoord,
+  type ReachableTile,
   type SimEvent,
   type TerrainType,
   type Unit,
@@ -144,14 +145,15 @@ export interface CombatReadout {
   odds: CombatPreview;
   target: GridCoord;
   context: string;
+  inRange: boolean;
 }
 
-export type MoveMode = false | 'unit' | 'group';
+export type MoveMode = false | 'unit' | 'group' | 'attack';
 
 export interface IsoMapCallbacks {
   onHover?: (info: HoverInfo | null) => void;
   onCombat?: (readout: CombatReadout | null, inspecting?: boolean) => void;
-  onMoveModeChange?: (mode: MoveMode) => void;
+  onMoveModeChange?: (mode: MoveMode, hasTargets: boolean) => void;
   onViewport?: (v: MapViewport) => void;
   onZoomChange?: (zoom: number) => void;
   onSelectUnit?: (unitId: string | null) => void;
@@ -242,10 +244,7 @@ export class IsoMapView {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private selectedUnitId: string | null = null;
   private pinnedCombat: CombatReadout | null = null;
-  private reachable = new Map<
-    string,
-    { coord: GridCoord; cost: number; isAttackTarget: boolean }
-  >();
+  private reachable = new Map<string, ReachableTile>();
   private dirty = true;
 
   private readonly callbacks: IsoMapCallbacks;
@@ -516,7 +515,7 @@ export class IsoMapView {
           startTime: performance.now(),
           duration: 220,
         });
-      } else if (ev.type === 'COMBAT_RESOLVED') {
+      } else if (ev.type === 'COMBAT_RESOLVED' || ev.type === 'RANGED_ATTACK_RESOLVED') {
         if (
           !this.isDragging &&
           !this.camera.keys.size &&
@@ -534,12 +533,13 @@ export class IsoMapView {
           const dir = computeFacing(attacker.pos, ev.target, this.state.map.width);
           this.unitFacing.set(attacker.id, dir);
           this.attacks.set(attacker.id, { dir, until: performance.now() + 300 });
-          if (ev.defenderId && nextState.units[ev.defenderId]) {
+          if (ev.type === 'COMBAT_RESOLVED' && ev.defenderId && nextState.units[ev.defenderId]) {
             const defenderDir = computeFacing(ev.target, attacker.pos, this.state.map.width);
             this.attacks.set(ev.defenderId, { dir: defenderDir, until: performance.now() + 300 });
           }
         }
-        this.spawnCombatFx(ev.target, ev.attackerWon, ev.withdrew);
+        if (ev.type === 'RANGED_ATTACK_RESOLVED') this.spawnCombatFx(ev.target, ev.damage > 0, ev.damage ? '−' + ev.damage + ' HP' : 'Miss');
+        else this.spawnCombatFx(ev.target, ev.attackerWon, ev.withdrew ? 'Withdrew' : undefined);
       }
     }
 
@@ -582,6 +582,11 @@ export class IsoMapView {
       for (const [key, tile] of this.reachable) if (tile.isAttackTarget) this.reachable.delete(key);
     } else {
       this.reachable = unit ? getReachableTiles(this.state, unit.id) : new Map();
+      if (this.moveMode === 'attack' && unit) {
+        for (const [key,tile] of this.reachable)
+          if (!tile.isAttackTarget || !this.isVisible(tile.coord.x, tile.coord.y) || (UNITS_BY_ID[unit.typeId]?.rangedShot && !tile.shot))
+            this.reachable.delete(key);
+      }
     }
     const previous = this.pinnedCombat;
     this.pinnedCombat = null;
@@ -602,13 +607,17 @@ export class IsoMapView {
     const owner = defender ? unitAllegiance(this.state, this.humanId, defender.ownerCivId) : undefined;
     let context = `In range · ${owner ? owner.name + ' ' : ''}(${target.x}, ${target.y})`;
     if (!inRange) {
+      const attacker = this.state.units[unitId]!;
+      const bow = UNITS_BY_ID[attacker.typeId]?.rangedShot;
       context = owner && owner.treaty !== 'war' ? owner.name + ' · ' + treatyLabels[owner.treaty]
-        : this.moveMode === 'group' ? 'Groups move together. Units attack individually.' : 'Attack unavailable this turn';
+        : this.moveMode === 'group' ? 'Groups move together. Units attack individually.' :
+          bow && odds.shot && chebyshevDistance(attacker.pos, target, this.state.map.width) > bow.range
+            ? 'Outside bow range' : 'Attack unavailable this turn';
     }
-    return {odds, target, context};
+    return {odds, target, context, inRange};
   }
 
-  private spawnCombatFx(target: GridCoord, attackerWon: boolean, withdrew?: boolean): void {
+  private spawnCombatFx(target: GridCoord, attackerWon: boolean, label?: string): void {
     const { sx, sy } = gridToIso(this.displayColumn(target.x), target.y);
     const cx = sx;
     const cy = sy + TILE_H * 0.45;
@@ -628,7 +637,7 @@ export class IsoMapView {
       });
     }
 
-    const labelText = withdrew ? 'Withdrew' : attackerWon ? 'Victory!' : 'Clash!';
+    const labelText = label ?? (attackerWon ? 'Victory!' : 'Clash!');
     const dmgLabel = new Text({
       resolution: this.textResolution,
       text: labelText,
@@ -760,7 +769,14 @@ export class IsoMapView {
   toggleMoveMode(group = false): void {
     const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
     if (!unit || unit.transportId || unit.resting || (group && getMoveGroup(this.state, unit).length < 2)) return;
-    this.setMoveMode(group ? 'group' : this.moveMode ? false : 'unit');
+    this.setMoveMode(group ? 'group' : this.moveMode === 'unit' || this.moveMode === 'group' ? false : 'unit');
+  }
+
+  toggleAttackMode(): void {
+    const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
+    if (!unit || unit.transportId || unit.resting || !unit.movesLeft || !UNITS_BY_ID[unit.typeId]?.attack) return;
+    this.setMoveMode(this.moveMode === 'attack' ? false : 'attack');
+    this.app.canvas.focus({preventScroll:true});
   }
 
   setGuideDestination(show: boolean) {
@@ -790,13 +806,10 @@ export class IsoMapView {
   }
 
   private setMoveMode(mode: MoveMode): void {
-    const redrawRange = mode === 'group' || this.moveMode === 'group';
     this.moveMode = mode;
-    if (redrawRange) {
-      this.refreshReachable();
-      this.dirty = true;
-    }
-    this.callbacks.onMoveModeChange?.(mode);
+    this.refreshReachable();
+    this.dirty = true;
+    this.callbacks.onMoveModeChange?.(mode, !!this.pinnedCombat);
     this.hoverKey = '';
     this.clearRoute();
   }
@@ -806,6 +819,8 @@ export class IsoMapView {
     const reachable = this.reachable.get(target.x + ',' + target.y);
     const seen = this.isVisible(target.x, target.y);
     const attack = seen && reachable?.isAttackTarget === true;
+    if ((this.moveMode === 'attack' && !attack) || (this.moveMode === 'unit' && attack)) return null;
+    if (attack && reachable?.shot) return {path:[target], turns:[1], attack:true, estimate:false, shot:true};
     if (seen && !attack && [...Object.values(this.state.units), ...Object.values(this.state.cities)].some(
       actor => actor.ownerCivId !== civ.id && actor.pos.x === target.x && actor.pos.y === target.y)) return null;
     const route = findPath(this.state, unit.id, target, civ);
@@ -1080,6 +1095,10 @@ export class IsoMapView {
       this.callbacks.onMoveUnit?.(unit.id, route.path, group);
       return;
     }
+    if (route.shot) {
+      this.callbacks.onAttackTile?.(unit.id, picked);
+      return;
+    }
     const approach = route.path.slice(0, -1);
     if (approach.length) this.callbacks.onMoveUnit?.(unit.id, approach, false, false);
     const attacker = this.state.units[unit.id];
@@ -1229,7 +1248,7 @@ export class IsoMapView {
     for (const marker of this.pathMarkers.removeChildren()) marker.destroy();
   }
 
-  private drawRoute(unit: Unit, destinationX: number, {path, turns, attack, estimate}: {path: GridCoord[]; turns: number[]; attack: boolean; estimate: boolean}) {
+  private drawRoute(unit: Unit, destinationX: number, {path, turns, attack, estimate, shot}: {path: GridCoord[]; turns: number[]; attack: boolean; estimate: boolean; shot?: boolean}) {
     let column = destinationX;
     const points = [unit.pos, ...path].reverse().map(step => {
       column = nearestColumn(step.x, column, this.state.map.width);
@@ -1265,13 +1284,13 @@ export class IsoMapView {
         stop.position.set(b.x, b.y - 4);
         this.pathMarkers.addChild(stop);
       }
-      mark(turns[i] === 1 ? 'path_dot_turn' : 'path_dot_far', mid.x, mid.y, 13);
+      if (!shot) mark(turns[i] === 1 ? 'path_dot_turn' : 'path_dot_far', mid.x, mid.y, 13);
     }
     this.pathGraphic.stroke({ color: 0x3a2818, alpha: 0.65, width: 2 });
     const dest = points[points.length - 1]!;
     const later = turns[turns.length - 1]! - 1;
     const eta = later === 0 ? 'This turn' : later === 1 ? 'Next turn' : 'In ' + later + ' turns';
-    this.pathLabel.text = attack ? 'Attack this turn' : estimate ? eta + ' (est.)' : eta;
+    this.pathLabel.text = shot ? 'Shoot from here' : attack ? 'Attack this turn' : estimate ? eta + ' (est.)' : eta;
     this.pathLabel.position.set(dest.x, dest.y - 17);
     this.pathLabel.visible = true;
     this.app.canvas.setAttribute('aria-description', this.pathLabel.text);
@@ -1626,7 +1645,7 @@ export class IsoMapView {
           this.yields.drawTile(amounts, sx, sy + TILE_H * (city ? .35 : .69));
         }
 
-        if (marks && reach && (!reach.isAttackTarget || vis === 'VISIBLE')) {
+        if (marks && reach && (!reach.isAttackTarget || (vis === 'VISIBLE' && this.moveMode !== 'unit'))) {
           const attack = reach.isAttackTarget;
           const wash = this.tactical.textures[attack ? 'range-attack.png' : 'range-move.png']!;
           // The two columns of this transform are the tile's SE and SW edges.

@@ -5,7 +5,8 @@ import type { CombatTerrain, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
-import { recomputeVisibility } from './visibility.js';
+import { getTileVisibility, recomputeVisibility } from './visibility.js';
+import { atWar } from './diplomacy.js';
 
 export interface CombatModifier {
   label: string;
@@ -25,6 +26,17 @@ export interface CombatPreview {
   attackerModifiers: CombatModifier[];
   defenderModifiers: CombatModifier[];
   winProbability: number; // 0 to 100
+  shot?: { hitProbability: number; damage: number };
+}
+
+export function canShootUnit(state: GameState, shooter: Unit, target: Unit): boolean {
+  const shot = UNITS_BY_ID[shooter.typeId]?.rangedShot;
+  if (!shot || shooter.movesLeft <= 0 || shooter.resting || shooter.transportId || target.transportId ||
+      shooter.ownerCivId === target.ownerCivId) return false;
+  const distance = chebyshevDistance(shooter.pos, target.pos, state.map.width);
+  const civ = state.civs.find(c => c.id === shooter.ownerCivId)!;
+  return distance > 0 && distance <= shot.range && atWar(state, civ.id, target.ownerCivId) &&
+    getTileVisibility(civ, target.pos.x, target.pos.y, state.map.width) === 'VISIBLE';
 }
 
 function getCityAt(state: GameState, coord: GridCoord): City | undefined {
@@ -201,7 +213,7 @@ export function computeExactWinProbability(
 function matchup(state: GameState, attacker: Unit, defender: Unit, tile: Tile) {
   const attack = computeEffectiveStrength(state, attacker, true, tile);
   const defense = computeEffectiveStrength(state, defender, false, tile, attacker);
-  const terrain = defender.typeId === 'settler' ? null : {
+  const terrain = defender.typeId === 'settler' && !UNITS_BY_ID[attacker.typeId]?.rangedShot ? null : {
     id: tile.terrain, attackBonus: attack.terrainBonus, defenseBonus: defense.terrainBonus,
   };
   return {attack, defense, terrain, pAtkHits: attack.strength / (attack.strength + defense.strength)};
@@ -246,7 +258,7 @@ export function previewCombat(
   const defDef = UNITS_BY_ID[defender.typeId];
   const {attack: atkCalc, defense: defCalc, terrain, pAtkHits} = matchup(state, attacker, defender, tile);
   const winProb =
-    defender.typeId === 'settler'
+    atkDef.rangedShot ? (defender.hp <= atkDef.rangedShot.damage ? pAtkHits * 100 : 0) : defender.typeId === 'settler'
       ? 100
       : computeExactWinProbability(
           attacker.hp,
@@ -270,6 +282,7 @@ export function previewCombat(
     attackerModifiers: atkCalc.modifiers,
     defenderModifiers: defCalc.modifiers,
     winProbability: winProb,
+    ...(atkDef.rangedShot && {shot: {hitProbability: pAtkHits * 100, damage: Math.min(defender.hp, atkDef.rangedShot.damage)}}),
   };
 }
 
@@ -350,6 +363,19 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
 
   const settler = defender.typeId === 'settler';
   spendAttack(attacker);
+  const shot = UNITS_BY_ID[attacker.typeId]?.rangedShot;
+  if (shot) {
+    const battle = matchup(state, attacker, defender, tile);
+    const damage = nextRandom(state) < battle.pAtkHits ? Math.min(defender.hp, shot.damage) : 0;
+    defender.hp -= damage;
+    if (defender.hp === 0) {
+      for (const id of defender.cargoUnitIds) delete state.units[id];
+      delete state.units[defender.id];
+      if (!settler) awardWinPromotion(attacker);
+    }
+    return [{type:'RANGED_ATTACK_RESOLVED', attackerId, defenderId:defender.id, target:{x:wx,y:target.y},
+      damage, defenderHpAfter:defender.hp, terrain:battle.terrain}];
+  }
   let terrain: CombatTerrain | null = null;
   if (!settler) {
     const battle = matchup(state, attacker, defender, tile);

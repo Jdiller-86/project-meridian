@@ -1,5 +1,6 @@
 import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
 import { atWar } from './diplomacy.js';
+import { canShootUnit } from './combat.js';
 import { getTileVisibility } from './visibility.js';
 import { maxMoves } from './units.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
@@ -192,6 +193,7 @@ export interface ReachableTile {
   coord: GridCoord;
   cost: number;
   isAttackTarget: boolean;
+  shot?: boolean;
 }
 
 // A fresh order can enter one adjacent costly tile with any movement left.
@@ -228,7 +230,7 @@ export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]):
 export function getReachableTiles(state: GameState, unitId: string): Map<string, ReachableTile> {
   const result = new Map<string, ReachableTile>();
   const unit = state.units[unitId];
-  if (!unit || unit.resting || unit.movesLeft <= 0) return result;
+  if (!unit || unit.transportId || unit.resting || unit.movesLeft <= 0) return result;
 
   const unitDef = UNITS_BY_ID[unit.typeId];
   if (!unitDef) return result;
@@ -259,6 +261,8 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
       if (owner) {
         if (
           unitDef.attack > 0 &&
+          (!unitDef.rangedShot || (current.cost === 0 && !Object.values(state.units).some(u =>
+            !u.transportId && u.pos.x === neighbor.x && u.pos.y === neighbor.y && u.ownerCivId !== unit.ownerCivId))) &&
           current.cost < unit.movesLeft &&
           atWar(state, unit.ownerCivId, owner) &&
           !result.has(nKey)
@@ -282,5 +286,10 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
     }
   }
 
+  if (unitDef.rangedShot) {
+    for (const enemy of Object.values(state.units)) {
+      if (canShootUnit(state, unit, enemy)) result.set(key(enemy.pos), {coord:enemy.pos, cost:1, isAttackTarget:true, shot:true});
+    }
+  }
   return result;
 }

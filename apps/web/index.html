@@ -99,7 +99,8 @@
       <aside class="hud-side" tabindex="0" aria-label="Combat and turn alerts">
         <button id="btn-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img src="/assets/events/chronicle.webp" alt="" />Event history</button>
         <div class="hud-card hud-combat hidden" id="combat-preview">
-          <div class="combat-title"><img class="medal" src="/assets/ui/actions/frames/attack.png" alt="" />Chance to win <strong id="combat-win"></strong></div>
+          <div class="combat-title"><img class="medal" src="/assets/ui/actions/frames/attack.png" alt="" /><span id="combat-chance-label">Chance to win</span> <strong id="combat-win"></strong></div>
+          <small id="combat-shot" hidden></small>
           <div class="hud-row">
             <span>Attacker · <span id="combat-atk-name"></span></span>
             <span id="combat-atk-str">1.0</span>
@@ -113,6 +114,7 @@
             <div><strong id="combat-ground-name"></strong><small id="combat-ground-effect"></small></div>
           </div>
           <small id="combat-context" hidden></small>
+          <button type="button" id="combat-fire" class="hud-btn" hidden>Fire shot</button>
         </div>
         <nav id="turn-alerts" aria-label="Turn alerts"></nav>
       </aside>
@@ -154,6 +156,7 @@
           <div class="unit-actions">
             <span id="transport-orders"></span>
             <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
+            <button id="btn-attack" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/ui/tactical/frames/path_dest_attack.png" alt="" /><span>Attack</span></button>
             <button id="btn-auto-explore" type="button" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/city-ledger/survey.webp" alt="" />Auto-explore</button>
             <button id="btn-cancel-route" class="hud-btn" hidden>Cancel route</button>
             <button id="btn-open-city" class="hud-btn hidden">Open City</button>

@@ -56,6 +56,7 @@ export interface HudActions {
   dispatch: (cmd: GameCommand) => SimEvent[] | undefined;
   onSelectUnit: (unitId: string | null, centerPos?: GridCoord) => void;
   onToggleMove: (group?: boolean) => void;
+  onToggleAttack: () => void;
   onEndTurn: () => void;
   onSave: () => void;
   onLoad: () => void;
@@ -88,6 +89,7 @@ export class HudController {
 
   private readonly combatPanel = document.getElementById('combat-preview')!;
   private readonly combatWinEl = document.getElementById('combat-win')!;
+  private readonly fireButton = document.querySelector<HTMLButtonElement>('#combat-fire')!;
   private readonly combatContext = document.getElementById('combat-context')!;
   private readonly combatGroundArt = document.querySelector<HTMLImageElement>('#combat-ground-art')!;
   private readonly combatGroundName = document.getElementById('combat-ground-name')!;
@@ -111,6 +113,7 @@ export class HudController {
   private readonly formArmyBtn = document.getElementById('btn-form-army')!;
   private readonly foundCityBtn = document.getElementById('btn-found-city')!;
   private readonly moveBtn = document.getElementById('btn-move')!;
+  private readonly attackBtn = document.querySelector<HTMLButtonElement>('#btn-attack')!;
   private readonly upgradeBtn = document.querySelector<HTMLButtonElement>('#btn-upgrade')!;
   private readonly autoExploreBtn = document.querySelector<HTMLButtonElement>('#btn-auto-explore')!;
   private readonly cancelRoute = document.getElementById('btn-cancel-route')!;
@@ -347,7 +350,17 @@ export class HudController {
     this.combatPanel.classList.toggle('hidden', !readout);
     if (!readout) return;
     const {odds, context} = readout;
-    const chance = odds.winProbability;
+    const chance = odds.shot?.hitProbability ?? odds.winProbability;
+    document.getElementById('combat-chance-label')!.textContent = odds.shot ? 'Chance to hit' : 'Chance to win';
+    const shotLine = document.getElementById('combat-shot')!;
+    shotLine.hidden = !odds.shot;
+    if (odds.shot) shotLine.textContent = 'On hit: −' + odds.shot.damage + ' HP' +
+      (odds.shot.damage === odds.defenderHp ? ' · Lethal' : '') + ' · No retaliation';
+    this.fireButton.hidden = !odds.shot || !readout.inRange;
+    this.fireButton.onclick = this.fireButton.hidden ? null : () => {
+      if (this.selectedUnitId === odds.attackerId)
+        this.actions.dispatch({type:'ATTACK_TILE', attackerId:odds.attackerId, target:readout.target});
+    };
     this.combatWinEl.textContent = chance > 0 && chance < 1 ? '<1%' : chance > 99 && chance < 100 ? '>99%' : `${Math.round(chance)}%`;
     this.combatContext.textContent = context;
     this.combatContext.hidden = !context;
@@ -363,14 +376,16 @@ export class HudController {
     this.combatGroundEffect.textContent = effect;
   }
 
-  updateMoveMode(mode: MoveMode): void {
-    this.moveBtn.setAttribute('aria-pressed', String(Boolean(mode)));
-    this.moveBtn.replaceChildren(medal('actions', mode === 'group' ? 'move_stack' : 'attack'),
-      mode === 'group' ? 'Cancel group move' : mode ? 'Choose destination…' : 'Move / attack');
+  updateMoveMode(mode: MoveMode, hasTargets = false): void {
+    this.attackBtn.setAttribute('aria-pressed', String(mode === 'attack'));
+    this.moveBtn.setAttribute('aria-pressed', String(mode === 'unit' || mode === 'group'));
+    this.moveBtn.replaceChildren(mode === 'group' ? medal('actions', 'move_stack') : medal('tactical', 'path_dest_move'),
+      mode === 'group' ? 'Cancel group move' : mode === 'unit' ? 'Choose destination…' : 'Move');
     const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
     if (unit) this.unitPositionEl.textContent = mode === 'group'
       ? `Choose a destination for ${getMoveGroup(this.state, unit).length} units`
-      : `Tile (${unit.pos.x}, ${unit.pos.y})`;
+      : mode === 'attack' ? (hasTargets ? 'Choose a red enemy target' : 'No visible enemies in range') :
+        `Tile (${unit.pos.x}, ${unit.pos.y})`;
   }
 
   updateZoom(zoom: number): void {
@@ -398,7 +413,11 @@ export class HudController {
     for (const ev of events) {
       if (ev.type === 'LOYALTY_CHANGED' && ev.loss > 0)
         this.showToast(this.state.cities[ev.cityId]!.name + ' · Loyalty falling');
-      else if (ev.type === 'COMBAT_RESOLVED' && !ev.capturedCityId) {
+      else if (ev.type === 'RANGED_ATTACK_RESOLVED') {
+        if (before.units[ev.attackerId]?.ownerCivId === this.human.id || before.units[ev.defenderId]?.ownerCivId === this.human.id)
+          this.showToast((ev.damage ? 'Bow shot · −' + ev.damage + ' HP' + (ev.defenderHpAfter ? '' : ' · Unit defeated') : 'Bow shot missed') +
+            ' · ' + combatGround(ev.terrain).summary);
+      } else if (ev.type === 'COMBAT_RESOLVED' && !ev.capturedCityId) {
         const attacking = before.units[ev.attackerId]?.ownerCivId === this.human.id;
         if (!attacking && (!ev.defenderId || before.units[ev.defenderId]?.ownerCivId !== this.human.id)) continue;
         const result = ev.withdrew ? 'Cavalry withdrew!' : attacking === ev.attackerWon ? 'Victory in combat!' : 'Unit defeated!';
@@ -470,6 +489,7 @@ export class HudController {
       document.querySelector<HTMLCanvasElement>('#app canvas')?.focus({ preventScroll: true });
     });
     this.moveBtn.addEventListener('click', () => this.actions.onToggleMove());
+    this.attackBtn.onclick = () => this.actions.onToggleAttack();
     this.autoExploreBtn.onclick = () => {
       const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
       if (unit) this.actions.dispatch({ type: 'SET_AUTO_EXPLORE', unitId: unit.id, enabled: !unit.autoExplore });
@@ -637,6 +657,11 @@ export class HudController {
     this.autoExploreBtn.dataset.tip = exploreHint;
     this.autoExploreBtn.setAttribute('aria-description', exploreHint);
     this.moveBtn.classList.toggle('hidden', unavailable);
+    this.attackBtn.hidden = unavailable || !def?.attack;
+    this.attackBtn.disabled = unit.movesLeft <= 0;
+    this.attackBtn.querySelector('span')!.textContent = def?.rangedShot ? 'Shoot · ' + def.rangedShot.range + ' tiles' : 'Attack';
+    this.attackBtn.dataset.tip = def?.rangedShot ? 'Choose a visible enemy within ' + def.rangedShot.range +
+      ' tiles. Fire from this tile without taking return damage.' : 'Choose a red enemy target to attack this turn.';
     this.fortifyBtn.classList.toggle('hidden', unavailable);
     this.restBtn.hidden = Boolean(unit.transportId) || unit.hp >= unit.maxHp;
     if (!this.restBtn.hidden) {

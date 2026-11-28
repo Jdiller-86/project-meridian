@@ -35,6 +35,7 @@ export const UnitDefSchema = z.object({
   era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   unlockTech: z.string().min(1).nullable(),
   attack: z.number().int().min(0),
+  rangedShot: z.object({range: z.number().int().positive(), damage: z.number().int().positive()}).optional(),
   defense: z.number().int().min(0),
   move: z.number().int().min(1),
   sightBonus: z.number().int().positive().optional(),

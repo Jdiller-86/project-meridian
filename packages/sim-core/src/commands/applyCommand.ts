@@ -13,7 +13,7 @@ import type { GameState } from '../state/types.js';
 import { exploreTurn } from '../systems/exploration.js';
 import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
 import { visitSite } from '../systems/discoveries.js';
-import { resolveCombat } from '../systems/combat.js';
+import { canShootUnit, resolveCombat, selectBestDefender } from '../systems/combat.js';
 import {
   calculateRushBuyCost,
   completeCityProduction,
@@ -201,14 +201,16 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (unit.movesLeft <= 0) return reject(nextState, cmd.type, 'No moves left');
       const atkDef = UNITS_BY_ID[unit.typeId];
       if (!atkDef || atkDef.attack <= 0) return reject(nextState, cmd.type, 'Unit cannot attack');
-      if (chebyshevDistance(unit.pos, cmd.target, width) !== 1) {
+      const defender = atkDef.rangedShot && selectBestDefender(nextState, cmd.target, active.id, unit);
+      if (defender && !canShootUnit(nextState, unit, defender)) return reject(state, cmd.type, 'Choose a visible enemy in bow range');
+      if (!defender && chebyshevDistance(unit.pos, cmd.target, width) !== 1) {
         return reject(nextState, cmd.type, 'Target must be adjacent');
       }
       const target = { x: wrapX(cmd.target.x, width), y: cmd.target.y };
       const tile = tiles[getTileIndex(target.x, target.y, width)];
-      if (!tile || getTileMoveCost(tile, atkDef, active.unlockedTechs) === null)
+      if (!tile || (!defender && getTileMoveCost(tile, atkDef, active.unlockedTechs) === null))
         return reject(state, cmd.type, 'Impassable target');
-      const opponent = [...Object.values(nextState.units), ...Object.values(nextState.cities)].find(
+      const opponent = defender || [...Object.values(nextState.units), ...Object.values(nextState.cities)].find(
         (a) => a.pos.x === target.x && a.pos.y === target.y && a.ownerCivId !== active.id,
       );
       if (!opponent || !atWar(nextState, active.id, opponent.ownerCivId))

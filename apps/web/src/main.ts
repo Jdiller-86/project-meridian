@@ -213,6 +213,7 @@ async function bootstrap(): Promise<void> {
     dispatch,
     onSelectUnit: selectUnit,
     onToggleMove: (group) => mapView.toggleMoveMode(group),
+    onToggleAttack: () => mapView.toggleAttackMode(),
     async onEndTurn() {
       if (busy) return;
       busy = true;
@@ -252,6 +253,7 @@ async function bootstrap(): Promise<void> {
                 case 'MOVE_ORDER_CHANGED':
                   return step.nextState.units[e.unitId]?.ownerCivId === human.id;
                 case 'COMBAT_RESOLVED':
+                case 'RANGED_ATTACK_RESOLVED':
                   return visible(e.target);
                 case 'CITY_FOUNDED':
                   return visible(e.pos);
@@ -277,7 +279,7 @@ async function bootstrap(): Promise<void> {
             history.push(...step.records);
             syncAll(step.nextState, step.events);
             await showNotices(step.notices);
-            await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED') ? 360 : 230);
+            await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED' || e.type === 'RANGED_ATTACK_RESOLVED') ? 360 : 230);
           }
           syncAll(result.nextState);
         }
@@ -340,7 +342,7 @@ async function bootstrap(): Promise<void> {
     onViewport: (v) => { minimap.draw(state, v); guide.trackTile(); },
     onHover: (info) => hud.updateHover(info),
     onCombat: (readout, inspecting) => hud.updateCombat(readout, inspecting),
-    onMoveModeChange: (active) => { hud.updateMoveMode(active); guide.resetInspection(); },
+    onMoveModeChange: (active, hasTargets) => { hud.updateMoveMode(active, hasTargets); guide.resetInspection(); },
     onZoomChange: (zoom) => hud.updateZoom(zoom),
     onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),

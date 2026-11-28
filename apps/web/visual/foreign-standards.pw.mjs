@@ -190,6 +190,50 @@ test('a plains charge shows its attack bonus through the battle report and exclu
   await expect(page.locator('#chronicle-pages')).toContainText('Plains · Attacker +25% strength');
 });
 
+for (const width of [390, 1440]) {
+  test('an archer can fire two tiles across blocked ground at ' + width, async ({page}, info) => {
+    const height = width === 390 ? 844 : 900;
+    await page.setViewportSize({width, height});
+    await page.goto('/');
+    await page.evaluate(async () => {
+      await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
+      const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+      const state = await loadGameState('autosave');
+      const rival = state.units['rome-test'];
+      const pos = {x:20,y:14};
+      Object.assign(rival,{pos:{x:20,y:16},hp:6});
+      state.units = {archer:{...rival, id:'archer', typeId:'archer', pos, ownerCivId:state.civs.find(c=>c.isHuman).id}, [rival.id]:rival};
+      for (const [y,terrain] of [[14,'grassland'],[15,'mountain'],[16,'grassland']]) state.map.tiles[y*state.map.width+20].terrain = terrain;
+      state.rngState = 149;
+      await saveGameState('autosave',state);
+    });
+    await page.reload();
+    await page.locator('#start-continue').click();
+    await page.getByRole('button',{name:'Acknowledge'}).click();
+    const x = width/2, y = height/2;
+    await page.mouse.click(x,y);
+    const shoot = page.getByRole('button',{name:'Shoot · 2 tiles'});
+    await shoot.click();
+    await expect(shoot).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#unit-position')).toContainText('red enemy target');
+    await page.mouse.click(x-64,y-32);
+    await expect(shoot).toHaveAttribute('aria-pressed','true');
+    const panel = page.locator('#combat-preview');
+    await expect(panel).toContainText('Chance to hit');
+    await expect(panel).toContainText('−2 HP');
+    await page.screenshot({path:info.outputPath('archer-targeting.png')});
+    if (width === 390) await panel.getByRole('button',{name:'Fire shot'}).click();
+    else {
+      await page.mouse.move(x-128,y+64);
+      await expect(page.locator('#app canvas')).toHaveAttribute('aria-description','Shoot from here');
+      await page.mouse.click(x-128,y+64);
+    }
+    await expect(page.locator('#hud-toast')).toContainText('Bow shot · −2 HP');
+    await page.locator('#btn-history').click();
+    await expect(page.locator('#chronicle-pages')).toContainText('2 damage · 4 HP left');
+  });
+}
+
 test('identical troops show their civilization and current treaty, including after diplomacy', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

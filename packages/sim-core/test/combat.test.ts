@@ -2,9 +2,50 @@ import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import { getTileIndex } from '../src/grid/iso.js';
+import { getReachableTiles } from '../src/systems/pathfinding.js';
 import { computeExactWinProbability, previewCombat } from '../src/systems/combat.js';
 
 describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
+  it('shoots visible units across two wrapped diagonal tiles without moving, retaliating or occupying', () => {
+    const state = established(2026);
+    const archer = state.units.unit_rome_warrior_1!;
+    archer.typeId = 'archer';
+    archer.pos = {x:1,y:4};
+    const target = {x:state.map.width-1,y:6};
+    const guard = {...archer, id:'guard', typeId:'warrior', pos:target, ownerCivId:'civ_barbarians', hp:3};
+    state.units = {[archer.id]:archer, guard};
+    state.civs[0]!.visibleBitset.fill(-1);
+    state.map.tiles[getTileIndex(0,5,state.map.width)]!.terrain = 'mountain';
+    state.map.tiles[getTileIndex(target.x,target.y,state.map.width)]!.terrain = 'grassland';
+    const cmd = {type:'ATTACK_TILE', attackerId:archer.id, target} as const;
+    const aim = () => getReachableTiles(state, archer.id).get(target.x + ',' + target.y);
+    expect(aim()?.shot).toBe(true);
+    expect(previewCombat(state, archer.id, target)).toMatchObject({shot:{hitProbability:50, damage:2}, winProbability:0});
+    state.rngState = 149;
+    const hit = applyCommand(state, cmd);
+    expect(hit.events[0]).toMatchObject({type:'RANGED_ATTACK_RESOLVED', damage:2, defenderHpAfter:1});
+    expect(hit.nextState.units[archer.id]).toMatchObject({hp:archer.hp, pos:archer.pos, movesLeft:0});
+    expect(applyCommand(hit.nextState, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+    state.rngState = 5;
+    expect(applyCommand(state, cmd).events[0]).toMatchObject({type:'RANGED_ATTACK_RESOLVED', damage:0, defenderHpAfter:3});
+    state.rngState = 149;
+    guard.hp = 1;
+    const kill = applyCommand(state, cmd);
+    expect(kill.nextState.units.guard).toBeUndefined();
+    expect(kill.nextState.units[archer.id]!.pos).toEqual(archer.pos);
+    state.civs[0]!.visibleBitset.fill(0);
+    expect(aim()?.isAttackTarget).toBeFalsy();
+    expect(applyCommand(state, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+    state.civs[0]!.visibleBitset.fill(-1);
+    guard.ownerCivId = state.civs[1]!.id;
+    expect(aim()?.isAttackTarget).toBeFalsy();
+    expect(applyCommand(state, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+    guard.ownerCivId = 'civ_barbarians';
+    archer.pos.y--;
+    expect(aim()?.isAttackTarget).toBeFalsy();
+    expect(applyCommand(state, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+  });
+
   it.each([
     ['grassland', 'warrior', 0, 0, 1, 1, 149, true],
     ['forest', 'warrior', 0, 0.5, 1, 1.5, 149, false],
