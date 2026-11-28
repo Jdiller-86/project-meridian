@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
-import { entries, unlocks } from '../src/ui/codexEntries.js';
+import { articleKey, entries, unlocks } from '../src/ui/codexEntries.js';
 
 describe('Codex references', () => {
   it('explains every research choice and the effect and adoption of each government', () => {
@@ -9,8 +9,9 @@ describe('Codex references', () => {
       expect(tech.description.length).toBeGreaterThan(45);
       if (!tech.government) continue;
       const g = tech.government;
-      const article = entries.get('unlocks/' + g.id)!;
-      expect(article.description).toContain(g.amount + ' extra ' + g.yieldType);
+      const article = entries.get(articleKey('unlocks/' + g.id))!;
+      expect([...entries.values()].filter(e => e.name === g.name)).toEqual([article]);
+      expect([article.description, ...(article.sections?.flat() ?? [])].join(' ')).toContain(g.amount + ' extra ' + g.yieldType);
       expect(article.sections?.flat().join(' ')).toContain('Adopt');
     }
   });
@@ -19,14 +20,16 @@ describe('Codex references', () => {
       for (const group of entry.links)
         for (const key of group.keys) expect(entries.has(key), entry.name + ' → ' + key).toBe(true);
   });
-  it('links every research card to its distinct unlock entries', () => {
+  it('resolves every research reward and keeps the article free of self-links', () => {
     for (const tech of TECH_LIST) {
       const keys = unlocks.get(tech.id)!;
       for (const id of tech.unlocks) {
         const key = keys.find((k) => k.endsWith('/' + id));
         expect(key, tech.id + ' → ' + id).toBeDefined();
-        expect(key).not.toBe('techs/' + tech.id);
+        if (key === 'techs/' + tech.id) expect(tech.government?.id).toBe(id);
       }
+      const article = entries.get('techs/' + tech.id)!;
+      expect(article.links.flatMap(group => group.keys)).not.toContain(article.key);
     }
   });
 });

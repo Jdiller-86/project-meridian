@@ -1,5 +1,5 @@
 import { CIV_LIST } from '@meridian/content';
-import { art, entries } from './codexEntries.js';
+import { art, articleKey, entries } from './codexEntries.js';
 
 const terms = new Map<string, string>();
 const researchTerms = new Map<string, string>();
@@ -126,7 +126,7 @@ export function bindCodexLinks(open: (key: string) => void) {
   function readAddress() {
     if (!location.hash.startsWith('#codex/')) return;
     let key: string;
-    try { key = decodeURIComponent(location.hash.slice(7)); } catch { return; }
+    try { key = articleKey(decodeURIComponent(location.hash.slice(7))); } catch { return; }
     if (entries.has(key)) open(key);
   }
   window.addEventListener('hashchange', readAddress);

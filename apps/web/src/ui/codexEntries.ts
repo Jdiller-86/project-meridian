@@ -31,6 +31,9 @@ const title = (id: string) =>
     .replace(/_/g, ' ')
     .replace(/^./, (c) => c.toUpperCase());
 export const techKey = (id: string) => 'techs/' + id;
+const formerGovernmentPages = new Map(GOVERNMENTS.filter(g => g.id === g.civic)
+  .map(g => ['unlocks/' + g.id, techKey(g.civic)]));
+export const articleKey = (key: string) => formerGovernmentPages.get(key) ?? key;
 
 interface LinkGroup {
   label: string;
@@ -231,11 +234,11 @@ for (const c of CIV_LIST) {
 }
 
 export const unlocks = new Map<string, string[]>();
-export const governmentBenefit = (g: typeof GOVERNMENTS[number]) => '+' + g.amount + ' ' + g.yieldType + ' per city each turn';
+export const governmentBenefit = (g: Pick<typeof GOVERNMENTS[number], 'amount' | 'yieldType'>) => '+' + g.amount + ' ' + g.yieldType + ' per city each turn';
 for (const g of GOVERNMENTS) {
   const use = g.yieldType === 'gold' ? 'Use the extra income to cover building upkeep, pay for trade or rush production.' :
     g.yieldType === 'science' ? 'Choose it when you want your next discovery sooner.' : 'Choose it when several cities are training units or constructing buildings.';
-  add({ key: 'unlocks/' + g.id, name: g.name, category: 'techs', kind: 'Form of government',
+  add({ key: articleKey('unlocks/' + g.id), name: g.name, category: 'techs', kind: 'Form of government',
     image: '/assets/governments/' + g.id + '.webp',
     description: 'Adopting ' + g.name + ' gives each of your cities ' + g.amount + ' extra ' + g.yieldType + ' per turn. ' + use,
     sections: [['How to adopt it', 'Research ' + TECHS_BY_ID[g.civic]!.name + ' to unlock this form of government. Then open Government in the Technology Tree and choose Adopt. The new bonus replaces your current government’s bonus. You can return to any government you have unlocked.']],
@@ -248,10 +251,12 @@ for (const [id, name, tech] of [['engineering','River road trade','engineering']
     description: discovery.description, facts: [], links: [group('Required technology', [techKey(discovery.id)]), group('Field guide', ['mechanics/roads'])] });
 }
 for (const t of TECH_LIST) {
+  const civicKey = techKey(t.id);
+  const government = entries.get(civicKey);
   const keys = new Set<string>();
   for (const id of t.unlocks) {
     const key = ['units/', 'buildings/', 'resources/', 'unlocks/']
-      .map((prefix) => prefix + id)
+      .map((prefix) => articleKey(prefix + id))
       .find((k) => entries.has(k));
     if (!key) throw new Error('Missing Codex article for ' + t.name + ' unlock ' + id);
     keys.add(key);
@@ -261,16 +266,17 @@ for (const t of TECH_LIST) {
   for (const r of RESOURCE_LIST) if (r.revealTech === t.id) keys.add('resources/' + r.id);
   unlocks.set(t.id, [...keys]);
   add({
-    key: techKey(t.id),
+    key: civicKey,
     category: 'techs',
     name: t.name,
-    kind: eras[t.era - 1] + ' ' + t.kind,
+    kind: eras[t.era - 1] + ' ' + t.kind + (government ? ' and government' : ''),
     image: art('techs', t.id),
     description: t.description,
+    sections: government && [['Government benefit', government.description], ...(government.sections ?? [])],
     facts: facts({ 'Base science cost': t.cost }),
     links: [
       group('Prerequisites', t.prerequisites.map(techKey)),
-      group('Unlocks', [...keys]),
+      group('Unlocks', [...keys].filter(key => key !== civicKey)),
       group(
         'Leads to',
         TECH_LIST.filter((next) => next.prerequisites.includes(t.id)).map((next) =>

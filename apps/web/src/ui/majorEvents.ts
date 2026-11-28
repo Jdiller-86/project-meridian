@@ -73,7 +73,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           pictures: [{ src: art('techs', tech.id), key: 'techs/' + tech.id }],
           rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
             const { name, image } = entries.get(key)!;
-            return { key, name, image };
+            return { key, name, image: tech.government && key === 'techs/' + tech.id ? '/assets/governments/' + tech.government.id + '.webp' : image };
           }) },
         });
         break;

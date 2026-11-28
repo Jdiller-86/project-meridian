@@ -6,7 +6,7 @@ import {
   researchRecommendations,
   type GameState,
 } from '@meridian/sim-core';
-import { art, eras, governmentBenefit, unlocks } from './codexEntries.js';
+import { art, articleKey, eras, governmentBenefit, techKey, unlocks } from './codexEntries.js';
 import { codexLink } from './codexLinks.js';
 
 import { advisorSeal } from './advisorSeal.js';
@@ -83,11 +83,11 @@ export class TechTreeModal {
       image.alt = '';
       const copy = document.createElement('div'), benefit = document.createElement('small');
       benefit.textContent = governmentBenefit(g);
-      copy.append(codexLink('unlocks/' + g.id), benefit);
+      copy.append(codexLink(articleKey('unlocks/' + g.id)), benefit);
       row.append(image, copy);
       if (!civ.unlockedTechs.includes(g.civic)) {
         const requirement = document.createElement('small');
-        requirement.append('Requires ', codexLink('techs/' + g.civic));
+        requirement.append(codexLink(techKey(g.civic), 'Requires ' + TECHS_BY_ID[g.civic]!.name + ' civic'));
         row.append(requirement);
       } else if (civ.governmentId === g.id) {
         const active = document.createElement('strong');
@@ -245,7 +245,7 @@ export class TechTreeModal {
       const links = document.createElement('div');
       links.className = 'tech-unlocks';
       for (const key of unlocks.get(tech.id)!) {
-        links.append(codexLink(key));
+        links.append(codexLink(key, key === techKey(tech.id) && tech.government ? governmentBenefit(tech.government) : undefined));
       }
       card.append(links);
       this.board.append(card);

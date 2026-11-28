@@ -23,6 +23,20 @@ for (const width of [390, 1280]) {
   });
 }
 
+test('old government links and Codex search lead to one complete civic article', async ({ page }) => {
+  for (const name of ['Monarchy', 'Democracy']) {
+    const id = name.toLowerCase();
+    await page.goto('/#codex/unlocks/' + id);
+    const codex = page.locator('#codex-modal');
+    await expect(codex.locator('article')).toHaveAttribute('data-entry', 'techs/' + id);
+    await expect(codex.locator('article')).toContainText('Prerequisites');
+    await expect(codex.locator('article')).toContainText('How to adopt it');
+    await codex.getByRole('searchbox').fill(name);
+    await expect(codex.locator('.codex-index button').filter({hasText: new RegExp('^' + name)})).toHaveCount(1);
+    await expect(codex.locator('article h3')).toHaveText(name);
+  }
+});
+
 test('Settings sits directly below New campaign and keeps sound and map preferences', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

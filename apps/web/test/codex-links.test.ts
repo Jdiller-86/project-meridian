@@ -14,6 +14,6 @@ it('distinguishes like-named research and rewards in saved discovery reports', (
     .toEqual(['techs/university', 'buildings/university']);
   expect([...codexMentions('Monarchy established')][0]?.key).toBe('techs/monarchy');
   expect([...codexMentions('Monarchy researched. Adopt Monarchy.')].map(m => m.key))
-    .toEqual(['techs/monarchy', 'unlocks/monarchy']);
+    .toEqual(['techs/monarchy', 'techs/monarchy']);
   expect([...codexMentions('Leads to Engineering and University.')].at(-1)?.key).toBe('techs/university');
 });

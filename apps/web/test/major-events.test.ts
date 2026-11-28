@@ -23,7 +23,7 @@ it('pairs an era with its discovery and groups Great People earned together', ()
   const reports = majorEvents(before, state, events);
   expect(reports.map(report => report.title)).toEqual(['Monarchy researched', '2 Great People emerge']);
   expect(reports[0]).toMatchObject({ reveal: 'Civic completed', body: expect.stringContaining('Rome enters the Medieval Era'),
-    rewards: { label: 'Unlocks', items: expect.arrayContaining([expect.objectContaining({ key: 'unlocks/monarchy' })]) } });
+    rewards: { label: 'Unlocks', items: expect.arrayContaining([expect.objectContaining({ key: 'techs/monarchy', image: '/assets/governments/monarchy.webp' })]) } });
   expect(reports[0]!.body).toContain('Legions');
   expect(reports[1]!.body).toContain('2 cultural milestones');
 });
