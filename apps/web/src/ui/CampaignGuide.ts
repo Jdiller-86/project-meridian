@@ -9,7 +9,7 @@ const lessons = {
   research: ['Choose a discovery', 'View details opens the Codex. Choose Start research when you’ve decided. The advisor portraits explain their recommendations.'],
   production: ['Give the workshop an order', 'Choose Queue beside a project. Your city builds from the top of its queue.'],
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
-  growth: ['Improve a tile', 'Choose a marked plot to preview its extra yield. Build the improvement when you’re ready.'],
+  growth: ['Improve a tile', 'Preview the advisor’s pick or choose another numbered plot. Choose Build to spend one improvement.'],
   holdings: ['Read your city survey', 'The survey lists resources this city connects to your empire.'],
   units: ['Give a field order', 'Choose Move / attack, then pick a destination on the map. To hold this position, choose Fortify.'],
   destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
@@ -165,8 +165,7 @@ export class CampaignGuide {
         if (!byId('holdings-page').hidden) return tip('holdings','#city-survey','#city-survey');
         if (!byId('citizens-page').hidden) {
           if (!byId('growth-preview').hidden) return tip('growth','[data-city-action="build-improvement"]','#growth-preview');
-          if (byId('city-growth').hidden) return tip('growth','#city-territory button:enabled','#city-territory');
-          if (byId('growth-result').textContent) return;
+          if (!byId('growth-plan').hidden) return tip('growth','#growth-advice button, #city-territory button:enabled','#growth-plan');
           return tip('workers','#city-territory button:enabled','#city-territory');
         }
         return tip('production','#city-build-list [data-city-action^="add-"]:enabled','#city-build-list');

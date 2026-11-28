@@ -1,5 +1,37 @@
 import { expect, test } from '@playwright/test';
 
+test('a city keeps its remaining improvement when it runs out of eligible land', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('city-growth');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const city = state.cities.city_rome_1;
+    city.pendingImprovements = 2;
+    city.productionQueue = [];
+    for (const tile of state.map.tiles) {
+      if (tile.ownerCityId === city.id) tile.hasRuins = true;
+    }
+    const site = state.map.tiles[city.pos.y * state.map.width + city.pos.x + 1];
+    Object.assign(site, {ownerCityId:city.id, terrain:'grassland', resource:null, hasRuins:false, hasVillage:false, hasBarbarianCamp:false});
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.getByRole('button', {name:/Choose production.*Rome/}).click();
+  const city = page.locator('#city-modal');
+  await city.getByRole('button', {name:/^Improvements/}).click();
+  await city.locator('#growth-advice button').click();
+  await expect(city.locator('#city-improvement-count')).toHaveText('2');
+  await city.getByRole('button', {name:'Build Farm'}).click();
+  await expect(city.locator('#growth-result')).toHaveText(/Farm built at/);
+  await expect(city.locator('#city-improvement-count')).toHaveText('1');
+  await expect(city.locator('#growth-help')).toContainText('Your improvement is saved');
+  await expect(city.locator('#growth-advice')).toBeHidden();
+  await expect(city.locator('#growth-preview')).toBeHidden();
+  await expect(city.locator('#city-plots')).toContainText('Farm');
+});
+
 for (const width of [390, 1440]) {
   test('growth lets the player preview and build a persistent improvement at ' + width, async ({page}, info) => {
     await page.setViewportSize({width, height: 844});
@@ -21,12 +53,26 @@ for (const width of [390, 1440]) {
     await page.locator('#start-continue').click();
     await choose.click();
     const city = page.locator('#city-modal');
-    await expect(city.locator('#growth-title')).toHaveText('One growth improvement available');
+    const improvements = city.getByRole('button', {name:/^Improvements/});
+    await expect(improvements).toHaveAttribute('aria-pressed','true');
+    await expect(city.locator('#growth-title')).toHaveText('1 improvement ready');
+    await city.getByRole('button', {name:'Citizens',exact:true}).click();
+    await expect(city.locator('#city-focus')).toBeVisible();
+    await expect(city.locator('#growth-advice')).toBeHidden();
+    await improvements.click();
     await expect(city.locator('#growth-preview')).toBeHidden();
     const previews = city.locator(width === 390 ? '#city-plots' : '#city-territory').getByRole('button', {name: /^Preview /});
     const map = city.locator('#city-territory');
     const mapChoices = map.getByRole('button', {name: /^Preview /});
     const listChoices = city.locator('#city-plots').getByRole('button', {name: /^Preview /});
+    const advice = city.locator('#growth-advice');
+    await expect(advice).toContainText('advisor recommends');
+    await advice.locator('img').evaluate(img => img.decode());
+    await page.screenshot({path:info.outputPath('improvement-advice.png')});
+    await advice.getByRole('button').click();
+    const recommended = listChoices.and(city.locator('[aria-pressed=true]'));
+    await expect(recommended).toContainText('advisor’s pick');
+    await expect(city.locator('#growth-preview')).toContainText('per turn');
     expect(await map.locator('.city-land:disabled:not(.city-center)').count()).toBeGreaterThan(8);
     expect(await mapChoices.locator('span').allTextContents()).toEqual(await listChoices.locator('.plot-number').allTextContents());
     for (const marker of await mapChoices.locator('span').all()) {
@@ -53,7 +99,9 @@ for (const width of [390, 1440]) {
     const name = (await build.innerText()).slice('Build '.length);
     await build.click();
     await expect(city.locator('#growth-result')).toContainText(name + ' built at');
-    await expect(city.locator('#growth-plan')).toBeHidden();
+    await expect(city.locator('#growth-advice')).toBeHidden();
+    await expect(city.locator('#city-improvement-count')).toBeHidden();
+    await expect(city.locator('#city-plots-title')).toHaveText('Built improvements');
     await expect(city.locator('#city-plots')).toContainText(name + ' · Working');
     await page.keyboard.press('Escape');
     await expect(choose).toBeHidden();

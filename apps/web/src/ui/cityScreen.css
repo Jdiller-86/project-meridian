@@ -28,6 +28,7 @@
 .city-sections button { display: flex; align-items: center; justify-content: center; gap: 7px; background: transparent; color: #514332; border: 0; border-bottom: 3px solid transparent; min-height: 46px; padding-inline: clamp(8px,2vw,21px); font: 650 1rem var(--font-display); cursor: var(--cursor-action); }
 .city-sections button[aria-pressed=true] { color: #233f36; border-bottom-color: #356154; }
 .city-sections img { width: 31px; height: 31px; object-fit: contain; }
+#city-improvement-count { font: 700 .85rem var(--font-body); color: #fff5d9; background: #395746; padding: 1px 5px; border-radius: 3px; }
 .city-pages { min-height: 255px; }
 .city-spread { display: grid; grid-template-columns: minmax(0,.88fr) minmax(0,1.22fr); }
 .city-column { min-width: 0; padding: clamp(12px,2vw,24px); }
@@ -99,12 +100,24 @@
 
 #citizens-page:has(.improvement-map) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 #city-territory.improvement-map { max-width: 450px; container-type: inline-size; margin-block: 8px 14px; }
-#city-modal .improvement-map .city-land:disabled:not(.city-center) { opacity: .35; filter: saturate(.45); }
+#city-modal .improvement-map .city-land:disabled:not(.city-center):not(:has(img)) { opacity: .35; filter: saturate(.45); }
 #growth-plan:has(~ .improvement-map) { padding: 0; border: 0; }
-#growth-plan:has(~ .improvement-map) h4 { font-size: 1.15rem; color: #2e4137; }
-#growth-preview:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+#growth-preview:not([hidden]) { padding: 8px 12px 12px; background: #fbefd6; border: 1px solid #876735; border-top: 0; }
+#growth-preview p { margin: 5px 0 8px; font-size: .9rem; }
+#growth-preview button { margin-top: 5px; }
 #growth-preview .city-entry { padding: 0; }
-#growth-mode { margin-block: 8px; }
+#growth-advice { border-block-start: 1px solid #ae9973; padding-block: 8px; }
+#growth-advice .city-entry { border: 0; align-items: flex-start; }
+#growth-advice .city-entry img { width: 48px; height: 48px; border-radius: 50%; }
+#growth-result:not(:empty) { padding-block: 8px; color: #2b4d3a; font-weight: 650; }
+.plot-choice .plot-advice { grid-column: 3 / -1; display: flex; gap: 5px; align-items: center; color: #39533e; font-size: .83rem; }
+.plot-choice .plot-advice img { width: 23px; height: 23px; border-radius: 50%; }
+@media (max-width: 700px) {
+  .city-sections button { position: relative; flex-direction: column; gap: 2px; }
+  .city-sections img { height: 22px; }
+  #city-improvement-count { position: absolute; top: 1px; left: calc(50% + 13px); }
+  .city-sections button[data-section=improvements] { flex-grow: 1.5; }
+}
 #city-modal .improvement-map .city-land span, .plot-number {
   display: inline-grid; place-items: center; box-sizing: border-box;
   width: 23px; height: 23px; padding: 0; border-radius: 50%;

@@ -13,6 +13,8 @@ import type { City, GameState } from '../state/types.js';
 import { assessDeal, atWar, availableResource, relation } from './diplomacy.js';
 import {
   calculateRushBuyCost,
+  cityWorkforce,
+  growthPlots,
   getProductionItemCost,
   getAvailableBuilds,
   computeCityYields,
@@ -48,6 +50,36 @@ export function researchRecommendations(state: GameState, civId: string) {
     const tech = available.find(t => t.advice?.[office]);
     if (tech) picks.push({ office, techId: tech.id, reason: tech.advice![office]! });
   }
+  return picks;
+}
+
+export function improvementRecommendations(state: GameState, city: City, workforce = cityWorkforce(state, city),
+  choices = growthPlots(state, city, workforce.plots), netFood = computeCityYields(state, city, workforce).netFood) {
+  const picks = [];
+  const candidates = workforce.plots.flatMap(({tile, yields}, i) => {
+    const choice = choices.find(p => p.tile === tile);
+    if (!choice) return [];
+    const {improvement} = choice;
+    return [{tile, improvement, worked: i < workforce.workers, after: yields[improvement.yield] + improvement.bonus}];
+  });
+  for (const [yieldType, office, output] of [
+    ['food', 'attitude', 'food'], ['prod', 'military', 'production'], ['trade', 'trade', 'trade'],
+  ] as const) {
+    const best = candidates.filter(p => p.improvement.yield === yieldType)
+      .sort((a,b) => Number(b.worked) - Number(a.worked) || b.after - a.after)[0];
+    if (!best) continue;
+    const project = city.productionQueue[0];
+    const projectName = project && (project.kind === 'unit' ? UNITS_BY_ID[project.id] : BUILDINGS_BY_ID[project.id])?.name;
+    const purpose = yieldType === 'food' ? (netFood < 0 ? city.name + ' has a food deficit.' : 'Extra food helps the city grow.') :
+      yieldType === 'prod' ? (projectName ? 'Put more production toward ' + projectName + '.' : 'Increase production for future projects.') :
+      'More trade supports the treasury and research.';
+    const reason = purpose + ' ' + (best.worked ? 'A citizen already works this plot.' : 'Assign a citizen here') +
+      (best.worked ? ' It would yield ' : ' to collect ') + best.after + ' ' + output + ' per turn.';
+    picks.push({office, tile: best.tile, reason});
+  }
+  const priority = netFood <= 0 || city.focus === 'food' ? 'attitude' : city.focus === 'trade' ? 'trade' :
+    city.focus === 'production' || city.productionQueue.length ? 'military' : undefined;
+  picks.sort((a,b) => Number(b.office === priority) - Number(a.office === priority));
   return picks;
 }
 

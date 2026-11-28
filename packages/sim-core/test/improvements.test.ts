@@ -1,6 +1,28 @@
 import { expect, it } from 'vitest';
-import { applyCommand, cityWorkforce, foodToGrow, getTileIndex, growthPlots, restoreGameState, runAiTurn, tileYields } from '../src/index.js';
+import { applyCommand, cityWorkforce, foodToGrow, getTileIndex, growthPlots, improvementRecommendations, restoreGameState, runAiTurn, tileYields } from '../src/index.js';
 import { established } from './established.js';
+
+it('recommends eligible sites by yield and staffing, and retires spent choices', () => {
+  const state = established(42), city = state.cities.city_rome_1!;
+  city.pendingImprovements = 1;
+  for (const tile of state.map.tiles) tile.ownerCityId = null;
+  for (const [i, terrain] of (['grassland','grassland','forest','desert'] as const).entries()) {
+    const tile = state.map.tiles[getTileIndex(city.pos.x + (i % 3) - 1, city.pos.y + (i < 3 ? -1 : 1), state.map.width)]!;
+    Object.assign(tile, {terrain, ownerCityId:city.id, resource:null, hasRuins:false, hasVillage:false, hasBarbarianCamp:false});
+    if (!i) city.lockedTiles = [{x:tile.x,y:tile.y}];
+  }
+  const picks = improvementRecommendations(state, city);
+  expect(picks.map(p => p.office).sort()).toEqual(['attitude','military','trade']);
+  const farm = picks.find(p => p.office === 'attitude')!;
+  expect(farm.tile).toMatchObject(city.lockedTiles[0]!);
+  expect(farm.reason).toContain('already works');
+  expect(picks.find(p => p.office === 'military')!.reason).toContain('Assign a citizen');
+  city.focus = 'trade';
+  expect(improvementRecommendations(state, city)[0]!.office).toBe('trade');
+  const {x,y} = farm.tile;
+  const next = applyCommand(state,{type:'IMPROVE_TILE',cityId:city.id,tile:{x,y}}).nextState;
+  expect(improvementRecommendations(next,next.cities[city.id]!)).toEqual([]);
+});
 
 it('banks growth until its owner chooses an eligible tile and saves the extra yield on the land', () => {
   let state = established(42);
