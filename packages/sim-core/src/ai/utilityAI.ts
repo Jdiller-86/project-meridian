@@ -188,6 +188,31 @@ export function runAiTurn(
   };
   const own = () => Object.values(state.units).filter((u) => u.ownerCivId === civId && !u.resting);
   const leader = CIVS_BY_ID[civ.templateId];
+  if (civ.templateId === 'barbarians') {
+    const camps = state.map.tiles.filter(t => t.hasBarbarianCamp);
+    for (const raider of own()) {
+      if (!raider.movesLeft || raider.transportId) continue;
+      const enemies = Object.values(state.units).filter(u => !u.transportId && u.ownerCivId !== civId &&
+        isVisible(state, u.pos) && distance(state, raider.pos, u.pos) <= 3);
+      const reachable = getReachableTiles(state, raider.id);
+      const target = enemies.filter(u => distance(state, raider.pos, u.pos) === 1 &&
+        reachable.get(u.pos.x + ',' + u.pos.y)?.isAttackTarget)
+        .sort((a, b) => a.hp - b.hp)[0];
+      if (target) {
+        issue({type:'ATTACK_TILE', attackerId:raider.id, target:target.pos});
+        continue;
+      }
+      const home = camps.reduce<typeof camps[number] | undefined>((best, t) =>
+        !best || distance(state, raider.pos, t) < distance(state, raider.pos, best) ? t : best, undefined);
+      const steps = getNeighbors8(raider.pos, state.map.width, state.map.height).filter(p =>
+        reachable.get(p.x + ',' + p.y)?.isAttackTarget === false &&
+        (!home || distance(state, p, home) <= Math.max(3, distance(state, raider.pos, home))));
+      issue(choose(steps.map(p => ({
+        score: enemies.length ? -Math.min(...enemies.map(e => distance(state, p, e.pos))) : 0,
+        cmd:{type:'MOVE_UNIT', unitId:raider.id, path:[p]},
+      }))));
+    }
+  }
   if (leader && !isEliminated(state, civ)) {
     const style = leader.personality.style;
     const priority = style === 'Expansionist' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
@@ -337,7 +362,7 @@ export function runAiTurn(
           const defender = preview?.defenderId ? state.units[preview.defenderId] : undefined;
           const owner =
             defender?.ownerCivId ??
-            Object.values(state.cities).find((c) => same(c.pos, t.coord))?.ownerCivId;
+            preview?.siteOwnerId;
           const priority = !defender
             ? 5
             : ['settler', 'catapult'].includes(defender.typeId)

@@ -10,6 +10,7 @@ import { art } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 import { codexBook } from './codexLinks.js';
 import {
+  BUILDINGS_BY_ID,
   CIVS_BY_ID,
   TECHS_BY_ID,
   UNITS_BY_ID,
@@ -355,7 +356,7 @@ export class HudController {
     const shotLine = document.getElementById('combat-shot')!;
     shotLine.hidden = !odds.shot;
     if (odds.shot) shotLine.textContent = 'On hit: −' + odds.shot.damage + ' HP' +
-      (odds.shot.damage === odds.defenderHp ? ' · Lethal' : '') + ' · No retaliation';
+      (odds.shot.damage === odds.defenderHp ? (odds.siteOwnerId ? ' · Opens site to capture' : ' · Lethal') : '') + ' · No retaliation';
     this.fireButton.hidden = !odds.shot || !readout.inRange;
     this.fireButton.onclick = this.fireButton.hidden ? null : () => {
       if (this.selectedUnitId === odds.attackerId)
@@ -366,14 +367,15 @@ export class HudController {
     this.combatContext.hidden = !context;
     this.combatAtkName.textContent = odds.attackerName;
     this.combatAtkStr.textContent = odds.terrain ? String(odds.attackerEffective) : '—';
-    this.combatDefName.textContent = odds.defenderName;
+    this.combatDefName.textContent = odds.defenderName + (odds.siteOwnerId ? ' · ' + odds.defenderHp + ' HP' : '');
     this.combatDefStr.textContent = odds.terrain ? String(odds.defenderEffective) : '—';
     const ground = odds.terrain;
     this.combatGroundArt.hidden = !ground;
     if (ground) this.combatGroundArt.src = '/assets/terrain_connected/portraits/' + ground.id + '.png';
     const {name, effect} = combatGround(ground);
     this.combatGroundName.textContent = name;
-    this.combatGroundEffect.textContent = effect;
+    const walls = ground && odds.defenderModifiers.find(m => m.label === BUILDINGS_BY_ID.city_walls!.name);
+    this.combatGroundEffect.textContent = walls ? effect + ' · Walls +' + Math.round(walls.value * 100) + '%' : effect;
   }
 
   updateMoveMode(mode: MoveMode, hasTargets = false): void {
@@ -414,12 +416,12 @@ export class HudController {
       if (ev.type === 'LOYALTY_CHANGED' && ev.loss > 0)
         this.showToast(this.state.cities[ev.cityId]!.name + ' · Loyalty falling');
       else if (ev.type === 'RANGED_ATTACK_RESOLVED') {
-        if (before.units[ev.attackerId]?.ownerCivId === this.human.id || before.units[ev.defenderId]?.ownerCivId === this.human.id)
-          this.showToast((ev.damage ? 'Bow shot · −' + ev.damage + ' HP' + (ev.defenderHpAfter ? '' : ' · Unit defeated') : 'Bow shot missed') +
+        if (before.units[ev.attackerId]?.ownerCivId === this.human.id || (ev.defenderId ? before.units[ev.defenderId]?.ownerCivId : ev.siteOwnerId) === this.human.id)
+          this.showToast((ev.damage ? 'Bow shot · −' + ev.damage + ' HP' + (ev.defenderHpAfter ? '' : ev.siteOwnerId ? ' · Ready for occupation' : ' · Unit defeated') : 'Bow shot missed') +
             ' · ' + combatGround(ev.terrain).summary);
       } else if (ev.type === 'COMBAT_RESOLVED' && !ev.capturedCityId) {
         const attacking = before.units[ev.attackerId]?.ownerCivId === this.human.id;
-        if (!attacking && (!ev.defenderId || before.units[ev.defenderId]?.ownerCivId !== this.human.id)) continue;
+        if (!attacking && (ev.defenderId ? before.units[ev.defenderId]?.ownerCivId : ev.siteOwnerId) !== this.human.id) continue;
         const result = ev.withdrew ? 'Cavalry withdrew!' : attacking === ev.attackerWon ? 'Victory in combat!' : 'Unit defeated!';
         this.showToast(result + ' ' + combatGround(ev.terrain).summary);
       } else if (ev.type === 'UNIT_UPGRADED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {

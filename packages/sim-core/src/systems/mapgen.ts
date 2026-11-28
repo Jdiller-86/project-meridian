@@ -7,6 +7,7 @@ import {
   TERRAIN_BY_ID,
   CIV_LIST,
   DIFFICULTIES,
+  SITE_DEFENSES,
   GOVERNMENTS_BY_ID,
   IMPROVEMENTS_BY_ID,
   RESOURCE_LIST,
@@ -503,6 +504,8 @@ export function restoreGameState(saved: GameState): GameState {
         t.x === i % saved.map.width &&
         t.y === Math.floor(i / saved.map.width) &&
         TERRAIN_BY_ID[t.terrain] &&
+        (t.siteDefenseHp === undefined || (Number.isSafeInteger(t.siteDefenseHp) && t.siteDefenseHp >= 0 &&
+          t.siteDefenseHp <= SITE_DEFENSES[t.hasBarbarianCamp ? 'camp' : 'city'].hp)) &&
         (t.hasVillage === undefined || typeof t.hasVillage === 'boolean') &&
         (t.improvement === undefined || Object.hasOwn(IMPROVEMENTS_BY_ID, t.improvement)) &&
         (!t.resource || RESOURCES_BY_ID[t.resource]) &&

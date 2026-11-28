@@ -31,7 +31,7 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
     const tile = state.map.tiles[getTileIndex(x,y,width)]!;
     const cost = getTileMoveCost(tile, UNITS_BY_ID[leader.typeId]!, civ.unlockedTechs);
     if (cost !== null && !canTakeStep(remaining, cost, !traversed.length)) break;
-    if (cost === null || [...Object.values(state.units), ...Object.values(state.cities)].some(
+    if (cost === null || (tile.hasBarbarianCamp && civ.id !== 'civ_barbarians') || [...Object.values(state.units), ...Object.values(state.cities)].some(
       actor => actor.ownerCivId !== civ.id && actor.pos.x === x && actor.pos.y === y)) {
       blocked = true;
       break;

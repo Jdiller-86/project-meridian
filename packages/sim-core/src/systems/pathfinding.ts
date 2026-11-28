@@ -1,6 +1,6 @@
 import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
 import { atWar } from './diplomacy.js';
-import { canShootUnit } from './combat.js';
+import { canShootUnit, canShootTarget, siteDefense } from './combat.js';
 import { getTileVisibility } from './visibility.js';
 import { maxMoves } from './units.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
@@ -69,6 +69,7 @@ export function canDisembark(state: GameState, unit: Unit, target: GridCoord): b
     return false;
   const hostile = (a: { ownerCivId: string; pos: GridCoord }) =>
     a.ownerCivId !== unit.ownerCivId && a.pos.x === x && a.pos.y === target.y;
+  if (tiles[getTileIndex(x, target.y, width)]!.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians') return false;
   return !Object.values(state.units).some(hostile) && !Object.values(state.cities).some(hostile);
 }
 
@@ -172,7 +173,9 @@ export function findPath(
       const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
       const stepCost = costOf(nTile);
       if (stepCost === null) continue;
-      if (nKey !== goalKey && foreign.has(getTileIndex(neighbor.x, neighbor.y, width))) continue;
+      const knownCamp = nTile.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians' &&
+        (!observer || getTileVisibility(observer, neighbor.x, neighbor.y, width) !== 'UNEXPLORED');
+      if (nKey !== goalKey && (knownCamp || foreign.has(getTileIndex(neighbor.x, neighbor.y, width)))) continue;
 
       const tentativeG = Math.round((currentG + stepCost) * 6) / 6;
       if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
@@ -257,12 +260,12 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
       const stepCost = getTileMoveCost(nTile, unitDef, unlockedTechs);
       if (stepCost === null) continue;
 
-      const owner = foreign.get(getTileIndex(neighbor.x, neighbor.y, width));
+      const owner = foreign.get(getTileIndex(neighbor.x, neighbor.y, width)) ??
+        (nTile.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians' ? 'civ_barbarians' : undefined);
       if (owner) {
         if (
           unitDef.attack > 0 &&
-          (!unitDef.rangedShot || (current.cost === 0 && !Object.values(state.units).some(u =>
-            !u.transportId && u.pos.x === neighbor.x && u.pos.y === neighbor.y && u.ownerCivId !== unit.ownerCivId))) &&
+          !unitDef.rangedShot &&
           current.cost < unit.movesLeft &&
           atWar(state, unit.ownerCivId, owner) &&
           !result.has(nKey)
@@ -287,6 +290,16 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
   }
 
   if (unitDef.rangedShot) {
+    const range = unitDef.rangedShot.range;
+    for (let y = Math.max(0, start.y - range); y <= Math.min(height - 1, start.y + range); y++) {
+      for (let dx = -range; dx <= range; dx++) {
+        const x = wrapX(start.x + dx, width);
+        const tile = tiles[getTileIndex(x, y, width)]!;
+        const site = siteDefense(state, tile);
+        if (site && site.hp > 0 && canShootTarget(state, unit, tile, site.owner))
+          result.set(key(tile), {coord:{x,y}, cost:1, isAttackTarget:true, shot:true});
+      }
+    }
     for (const enemy of Object.values(state.units)) {
       if (canShootUnit(state, unit, enemy)) result.set(key(enemy.pos), {coord:enemy.pos, cost:1, isAttackTarget:true, shot:true});
     }

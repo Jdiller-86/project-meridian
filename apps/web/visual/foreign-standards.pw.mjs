@@ -245,6 +245,43 @@ for (const width of [390, 1440]) {
   });
 }
 
+for (const [width, kind] of [[390, 'camp'], [1440, 'city']]) {
+  test('an archer can inspect and fire on the ' + kind + ' defense at ' + width, async ({page}, info) => {
+    const height = width === 390 ? 844 : 900;
+    await page.setViewportSize({width,height});
+    await page.goto('/');
+    await page.evaluate(async kind => {
+      await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
+      const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+      const s = await loadGameState('autosave');
+      const human = s.civs.find(c => c.isHuman), rival = s.units['rome-test'];
+      const target = {x:20,y:16}, tile = s.map.tiles[16*s.map.width+20];
+      tile.terrain = 'grassland';
+      tile.hasBarbarianCamp = kind === 'camp';
+      if (kind === 'city') {
+        const city = Object.values(s.cities).find(c => c.ownerCivId === rival.ownerCivId);
+        city.pos = target;
+        city.buildings = ['city_walls'];
+      }
+      s.units = {archer:{...rival,id:'archer',typeId:'archer',ownerCivId:human.id,pos:{x:20,y:14}}};
+      s.rngState = 7;
+      await saveGameState('autosave',s);
+    },kind);
+    await page.reload();
+    await page.locator('#start-continue').click();
+    await page.getByRole('button',{name:'Acknowledge'}).click();
+    await page.mouse.click(width/2,height/2);
+    await page.getByRole('button',{name:'Shoot · 2 tiles'}).click();
+    const panel = page.locator('#combat-preview');
+    await expect(panel.locator('#combat-def-name')).toContainText(kind === 'camp' ? 'Camp guards · 2 HP' : 'militia · 4 HP');
+    await expect(panel.locator('#combat-def-str')).toHaveText(kind === 'camp' ? '1' : '3');
+    if (kind === 'city') await expect(panel.locator('#combat-ground-effect')).toContainText('Walls +50%');
+    await panel.screenshot({path:info.outputPath(kind + '-defense.png')});
+    await panel.getByRole('button',{name:'Fire shot'}).click();
+    await expect(page.locator('#hud-toast')).toContainText(kind === 'camp' ? 'Ready for occupation' : 'Bow shot · −2 HP');
+  });
+}
+
 test('identical troops show their civilization and current treaty, including after diplomacy', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

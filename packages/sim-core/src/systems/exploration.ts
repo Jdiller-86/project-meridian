@@ -42,6 +42,7 @@ function nextExploreStep(state: GameState, civ: Civilization, scout: Unit): Tile
       blocked.add(next);
       if (!hasBit(civ.exploredBitset, next)) continue;
       const tile = tiles[next]!;
+      if (tile.hasBarbarianCamp) continue;
       if (getTileMoveCost(tile, UNITS_BY_ID[scout.typeId]!, civ.unlockedTechs) === null) continue;
       const firstStep = index === start ? next : first;
       if (wouldReveal(state, civ, scout, tile)) return tiles[firstStep]!;

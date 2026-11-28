@@ -1,6 +1,7 @@
 import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
+import { pairKey, recomputeVisibility, restoreGameState, runAiTurn } from '../src/index.js';
 import { getTileIndex } from '../src/grid/iso.js';
 import { getReachableTiles } from '../src/systems/pathfinding.js';
 import { computeExactWinProbability, previewCombat } from '../src/systems/combat.js';
@@ -137,7 +138,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     expect(resA.nextState).toEqual(resB.nextState);
   });
 
-  it('awards a stacked camp only after the last defender falls, including a captured settler', () => {
+  it('exposes camp guards after clearing a stack and pays the camp reward only on occupation', () => {
     const state = established(2026);
     const attacker = state.units.unit_rome_warrior_1!;
     const second = state.units.unit_rome_warrior_2!;
@@ -158,11 +159,17 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     expect(first.civs[0]!.gold).toBe(state.civs[0]!.gold);
     expect(previewCombat(first, second.id, target)).toMatchObject({terrain:null, winProbability:100});
     const lastAttack = applyCommand(first, attack(second.id));
-    const final = lastAttack.nextState;
-    expect(lastAttack.events.filter(e => e.type === 'SITE_DISCOVERED')).toEqual([{
+    expect(lastAttack.events.some(e => e.type === 'SITE_DISCOVERED')).toBe(false);
+    expect(lastAttack.nextState.civs[0]!.gold).toBe(state.civs[0]!.gold + 30);
+    const third = lastAttack.nextState.units.unit_rome_warrior_3!;
+    third.pos = {x:0,y:1};
+    third.typeId = 'tank';
+    const lastDefense = applyCommand(lastAttack.nextState, attack(third.id));
+    const final = lastDefense.nextState;
+    expect(lastDefense.events.filter(e => e.type === 'SITE_DISCOVERED')).toEqual([{
       type: 'SITE_DISCOVERED', site: 'camp', civId: attacker.ownerCivId, pos: target, reward: { kind: 'gold', amount: 25 },
     }]);
-    expect(final.units[second.id]!.pos).toEqual(target);
+    expect(final.units[third.id]!.pos).toEqual(target);
     expect(final.map.tiles[getTileIndex(1, 1, state.map.width)]!.hasBarbarianCamp).toBe(false);
     expect(final.civs[0]!.gold).toBe(state.civs[0]!.gold + 55);
   });
@@ -215,4 +222,71 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     }
     throw new Error('Expected cavalry withdrawal to trigger');
   });
+});
+
+it.each(['camp', 'city'] as const)('previews, damages and occupies a %s with no field unit', kind => {
+  const s = established(2026);
+  const bow = s.units.unit_rome_warrior_1!, infantry = s.units.unit_rome_warrior_2!;
+  const target = {x:5,y:5}, tile = s.map.tiles[getTileIndex(5,5,s.map.width)]!;
+  const city = Object.values(s.cities).find(c => c.ownerCivId !== bow.ownerCivId)!;
+  const owner = kind === 'city' ? city.ownerCivId : 'civ_barbarians';
+  if (kind === 'city') city.pos = target;
+  s.diplomacy[pairKey(bow.ownerCivId, owner)] = {status:'war', met:true, contested:0, deals:[]};
+  tile.terrain = 'plains';
+  tile.hasBarbarianCamp = kind === 'camp';
+  bow.typeId = 'archer';
+  bow.pos = {x:3,y:5};
+  infantry.typeId = 'tank';
+  infantry.pos = {x:4,y:5};
+  s.units = {[bow.id]:bow, [infantry.id]:infantry};
+  recomputeVisibility(s, bow.ownerCivId);
+  const odds = previewCombat(s, infantry.id, target)!;
+  expect(odds.defenderEffective).toBe(kind === 'city' ? 2 : 1);
+  expect(odds.defenderHp).toBe(kind === 'city' ? 4 : 2);
+  expect(odds.winProbability).toBeLessThan(100);
+  if (kind === 'city') {
+    city.buildings.push('city_walls');
+    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(3);
+    expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBe(2); // Tanks ignore walls.
+    city.buildings.pop();
+  }
+  s.rngState = 7;
+  expect(getReachableTiles(s,bow.id).get('5,5')?.shot).toBe(true);
+  const fire = applyCommand(s,{type:'ATTACK_TILE',attackerId:bow.id,target});
+  expect(fire.events[0]).toMatchObject({type:'RANGED_ATTACK_RESOLVED', siteOwnerId:owner, damage:2});
+  expect(fire.nextState.units[bow.id]!.pos).toEqual(bow.pos);
+  const saved = restoreGameState(JSON.parse(JSON.stringify(fire.nextState)));
+  expect(previewCombat(saved,infantry.id,target)?.defenderHp).toBe(odds.defenderHp - 2);
+  expect(tile.siteDefenseHp).toBeUndefined();
+  const holding = structuredClone(saved);
+  holding.activeCivIndex = holding.civs.findIndex(c => c.id === owner);
+  const end = {type:'END_TURN', civId:owner} as const;
+  expect(applyCommand(holding,end).events.some(e => e.type === 'SITE_DEFENSE_RECOVERED')).toBe(false);
+  holding.units[infantry.id]!.pos = {x:2,y:5};
+  expect(applyCommand(holding,end).events).toContainEqual({type:'SITE_DEFENSE_RECOVERED', target, hp:odds.defenderHp - 1});
+  const attack = applyCommand(saved,{type:'ATTACK_TILE',attackerId:infantry.id,target});
+  expect(attack.events[0]).toMatchObject({type:'COMBAT_RESOLVED',attackerWon:true,siteOwnerId:owner});
+  expect(attack.nextState.units[infantry.id]!.pos).toEqual(target);
+  if (kind === 'camp') expect(attack.nextState.map.tiles[getTileIndex(5,5,s.map.width)]!.hasBarbarianCamp).toBe(false);
+  else expect(attack.nextState.cities[city.id]!.ownerCivId).toBe(infantry.ownerCivId);
+});
+
+it('sends a raider out from camp and attacks an adjacent enemy through normal turn orders', () => {
+  const s = established(2026);
+  s.activeCivIndex = s.civs.findIndex(c => c.templateId === 'barbarians');
+  const raider = s.units.unit_barb_1!, enemy = s.units.unit_rome_warrior_1!;
+  s.units = {[raider.id]:raider};
+  raider.pos = {x:6,y:6};
+  for (const tile of s.map.tiles) {
+    tile.terrain = 'plains';
+    tile.hasBarbarianCamp = tile.x === 6 && tile.y === 6;
+  }
+  recomputeVisibility(s,raider.ownerCivId);
+  const patrol = runAiTurn(s);
+  expect(patrol.events).toContainEqual(expect.objectContaining({type:'UNIT_MOVED',unitId:raider.id}));
+  expect(patrol.nextState.units[raider.id]!.pos).not.toEqual(raider.pos);
+  expect(runAiTurn(s)).toEqual(patrol);
+  enemy.pos = {x:7,y:6};
+  s.units[enemy.id] = enemy;
+  expect(runAiTurn(s).events).toContainEqual(expect.objectContaining({type:'COMBAT_RESOLVED',attackerId:raider.id,defenderId:enemy.id}));
 });

@@ -63,7 +63,8 @@ export interface CombatTerrain {
 }
 
 export type SimEvent =
-  | { type: 'RANGED_ATTACK_RESOLVED'; attackerId: UnitId; defenderId: UnitId; target: GridCoord;
+  | { type: 'SITE_DEFENSE_RECOVERED'; target: GridCoord; hp: number }
+  | { type: 'RANGED_ATTACK_RESOLVED'; attackerId: UnitId; defenderId: UnitId | null; siteOwnerId?: CivId; target: GridCoord;
       damage: number; defenderHpAfter: number; terrain: CombatTerrain | null }
   | { type: 'CIV_ELIMINATED'; civId: CivId }
   | { type: 'UNIT_MOVED'; unitId: UnitId; from: GridCoord; to: GridCoord; path: GridCoord[] }
@@ -73,6 +74,7 @@ export type SimEvent =
       type: 'COMBAT_RESOLVED';
       attackerId: UnitId;
       defenderId: UnitId | null;
+      siteOwnerId?: CivId;
       target: GridCoord;
       attackerHpAfter: number;
       defenderHpAfter: number;

@@ -1,6 +1,6 @@
 import { visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
-import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
 import type { CombatTerrain, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
@@ -18,6 +18,7 @@ export interface CombatPreview {
   defenderId: string | null;
   attackerName: string;
   defenderName: string;
+  siteOwnerId?: string;
   attackerHp: number;
   defenderHp: number;
   attackerEffective: number;
@@ -30,18 +31,30 @@ export interface CombatPreview {
 }
 
 export function canShootUnit(state: GameState, shooter: Unit, target: Unit): boolean {
+  return !target.transportId && canShootTarget(state, shooter, target.pos, target.ownerCivId);
+}
+
+export function canShootTarget(state: GameState, shooter: Unit, target: GridCoord, owner: string): boolean {
   const shot = UNITS_BY_ID[shooter.typeId]?.rangedShot;
-  if (!shot || shooter.movesLeft <= 0 || shooter.resting || shooter.transportId || target.transportId ||
-      shooter.ownerCivId === target.ownerCivId) return false;
-  const distance = chebyshevDistance(shooter.pos, target.pos, state.map.width);
+  if (!shot || shooter.movesLeft <= 0 || shooter.resting || shooter.transportId) return false;
+  const distance = chebyshevDistance(shooter.pos, target, state.map.width);
   const civ = state.civs.find(c => c.id === shooter.ownerCivId)!;
-  return distance > 0 && distance <= shot.range && atWar(state, civ.id, target.ownerCivId) &&
-    getTileVisibility(civ, target.pos.x, target.pos.y, state.map.width) === 'VISIBLE';
+  return distance > 0 && distance <= shot.range && atWar(state, civ.id, owner) &&
+    getTileVisibility(civ, target.x, target.y, state.map.width) === 'VISIBLE';
 }
 
 function getCityAt(state: GameState, coord: GridCoord): City | undefined {
   const wx = wrapX(coord.x, state.map.width);
   return Object.values(state.cities).find((c) => c.pos.x === wx && c.pos.y === coord.y);
+}
+
+function fortifications(city: City, opponent?: Unit): CombatModifier[] {
+  return city.buildings.flatMap(id => {
+    const building = BUILDINGS_BY_ID[id];
+    const bonus = building?.effects.cityDefenseBonus;
+    if (!bonus || (id === 'city_walls' && opponent && UNITS_BY_ID[opponent.typeId]?.ignoresWalls)) return [];
+    return [{label:building.name, value:bonus}];
+  });
 }
 
 export function computeEffectiveStrength(
@@ -127,17 +140,9 @@ export function computeEffectiveStrength(
         modPct += 0.5;
         modifiers.push({ label: 'Garrison Archer', value: 0.5 });
       }
-      for (const id of city.buildings) {
-        const building = BUILDINGS_BY_ID[id],
-          bonus = building?.effects.cityDefenseBonus;
-        if (
-          building &&
-          bonus &&
-          !(id === 'city_walls' && opponent && UNITS_BY_ID[opponent.typeId]?.ignoresWalls)
-        ) {
-          modPct += bonus;
-          modifiers.push({ label: building.name, value: bonus });
-        }
+      for (const modifier of fortifications(city, opponent)) {
+        modPct += modifier.value;
+        modifiers.push(modifier);
       }
     }
   }
@@ -210,13 +215,53 @@ export function computeExactWinProbability(
   return dp[atkHp]![defHp]!;
 }
 
-function matchup(state: GameState, attacker: Unit, defender: Unit, tile: Tile) {
+export function siteDefense(state: GameState, tile: Tile) {
+  const city = getCityAt(state, tile);
+  if (!city && !tile.hasBarbarianCamp) return null;
+  const base = SITE_DEFENSES[city ? 'city' : 'camp'];
+  return {
+    owner: city?.ownerCivId ?? 'civ_barbarians', name: city ? city.name + ' militia' : 'Camp guards',
+    hp: tile.siteDefenseHp ?? base.hp, base, city,
+  };
+}
+
+export function recoverSiteDefenses(state: GameState, owner: string): SimEvent[] {
+  const events: SimEvent[] = [];
+  for (const tile of state.map.tiles) {
+    if (tile.siteDefenseHp === undefined) continue;
+    const site = siteDefense(state, tile);
+    if (site?.owner !== owner) continue;
+    const besieged = Object.values(state.units).some(u => !u.transportId && UNITS_BY_ID[u.typeId]!.attack > 0 &&
+      atWar(state, owner, u.ownerCivId) && chebyshevDistance(u.pos, tile, state.map.width) <= 1);
+    if (besieged) continue;
+    const hp = Math.min(site.hp + 1, site.base.hp);
+    if (hp === site.base.hp) delete tile.siteDefenseHp;
+    else tile.siteDefenseHp = hp;
+    events.push({type:'SITE_DEFENSE_RECOVERED', target:{x:tile.x,y:tile.y}, hp});
+  }
+  return events;
+}
+
+function matchup(state: GameState, attacker: Unit, defender: Unit | null, tile: Tile) {
   const attack = computeEffectiveStrength(state, attacker, true, tile);
-  const defense = computeEffectiveStrength(state, defender, false, tile, attacker);
-  const terrain = defender.typeId === 'settler' && !UNITS_BY_ID[attacker.typeId]?.rangedShot ? null : {
+  const site = siteDefense(state, tile);
+  let defense;
+  if (defender) defense = computeEffectiveStrength(state, defender, false, tile, attacker);
+  else {
+    if (!site || site.owner === attacker.ownerCivId) return null;
+    const ground = TERRAIN_BY_ID[tile.terrain]!;
+    const modifiers: CombatModifier[] = [];
+    if (ground.defenseBonus) modifiers.push({label: ground.name, value: ground.defenseBonus});
+    if (site.city) modifiers.push(...fortifications(site.city, attacker));
+    defense = {strength: site.base.strength * (1 + modifiers.reduce((sum, m) => sum + m.value, 0)),
+      modifiers, terrainBonus: ground.defenseBonus};
+  }
+  const unopposed = defender ? defender.typeId === 'settler' && !UNITS_BY_ID[attacker.typeId]?.rangedShot : site!.hp === 0;
+  const terrain = unopposed ? null : {
     id: tile.terrain, attackBonus: attack.terrainBonus, defenseBonus: defense.terrainBonus,
   };
-  return {attack, defense, terrain, pAtkHits: attack.strength / (attack.strength + defense.strength)};
+  return {attack, defense, terrain, site, hp: defender?.hp ?? site!.hp,
+    pAtkHits: attack.strength / (attack.strength + defense.strength)};
 }
 
 export function previewCombat(
@@ -235,59 +280,33 @@ export function previewCombat(
 
   const defender = selectBestDefender(state, { x: wx, y: target.y }, attacker.ownerCivId, attacker);
 
-  if (!defender) {
-    const city = getCityAt(state, { x: wx, y: target.y });
-    if (!city || city.ownerCivId === attacker.ownerCivId) return null;
-    const atkCalc = computeEffectiveStrength(state, attacker, true, tile);
-    return {
-      attackerId: attacker.id,
-      defenderId: null,
-      attackerName: atkDef.name,
-      defenderName: `${city.name} (Undefended)`,
-      attackerHp: attacker.hp,
-      defenderHp: 0,
-      attackerEffective: atkCalc.strength,
-      defenderEffective: 0,
-      terrain: null,
-      attackerModifiers: atkCalc.modifiers,
-      defenderModifiers: [],
-      winProbability: 100,
-    };
-  }
-
-  const defDef = UNITS_BY_ID[defender.typeId];
-  const {attack: atkCalc, defense: defCalc, terrain, pAtkHits} = matchup(state, attacker, defender, tile);
-  const winProb =
-    atkDef.rangedShot ? (defender.hp <= atkDef.rangedShot.damage ? pAtkHits * 100 : 0) : defender.typeId === 'settler'
-      ? 100
-      : computeExactWinProbability(
-          attacker.hp,
-          defender.hp,
-          pAtkHits,
-          canWithdraw(attacker, defender),
-        ) * 100;
-
+  const battle = matchup(state, attacker, defender, tile);
+  if (!battle) return null;
+  const {attack: atkCalc, defense: defCalc, terrain, pAtkHits, hp, site} = battle;
+  if (atkDef.rangedShot && !hp) return null;
+  const winProb = atkDef.rangedShot ? (hp <= atkDef.rangedShot.damage ? pAtkHits * 100 : 0)
+    : defender?.typeId === 'settler' ? 100
+    : computeExactWinProbability(attacker.hp, hp, pAtkHits, canWithdraw(attacker, defender)) * 100;
   return {
     attackerId: attacker.id,
-    defenderId: defender.id,
-    attackerName: attacker.isArmy ? `${atkDef.name} Army` : atkDef.name,
-    defenderName: defender.isArmy
-      ? `${defDef?.name ?? defender.typeId} Army`
-      : (defDef?.name ?? defender.typeId),
+    defenderId: defender?.id ?? null,
+    attackerName: attacker.isArmy ? atkDef.name + ' Army' : atkDef.name,
+    defenderName: defender ? UNITS_BY_ID[defender.typeId]!.name + (defender.isArmy ? ' Army' : '') : site!.name,
+    ...(!defender && {siteOwnerId:site!.owner}),
     attackerHp: attacker.hp,
-    defenderHp: defender.hp,
+    defenderHp: hp,
     attackerEffective: Number(atkCalc.strength.toFixed(2)),
     defenderEffective: Number(defCalc.strength.toFixed(2)),
     terrain,
     attackerModifiers: atkCalc.modifiers,
     defenderModifiers: defCalc.modifiers,
     winProbability: winProb,
-    ...(atkDef.rangedShot && {shot: {hitProbability: pAtkHits * 100, damage: Math.min(defender.hp, atkDef.rangedShot.damage)}}),
+    ...(atkDef.rangedShot && {shot: {hitProbability: pAtkHits * 100, damage: Math.min(hp, atkDef.rangedShot.damage)}}),
   };
 }
 
-function canWithdraw(attacker: Unit, defender: Unit) {
-  return !!UNITS_BY_ID[attacker.typeId]?.mounted && !UNITS_BY_ID[defender.typeId]?.mounted;
+function canWithdraw(attacker: Unit, defender: Unit | null) {
+  return !!UNITS_BY_ID[attacker.typeId]?.mounted && !(defender && UNITS_BY_ID[defender.typeId]?.mounted);
 }
 
 function awardWinPromotion(unit: Unit): void {
@@ -337,115 +356,73 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
   const events: SimEvent[] = [];
   const defender = selectBestDefender(state, { x: wx, y: target.y }, attacker.ownerCivId, attacker);
 
-  // Undefended city capture
-  if (!defender) {
-    const city = getCityAt(state, { x: wx, y: target.y });
-    if (city && city.ownerCivId !== attacker.ownerCivId) {
-      occupyTile(state, attacker, tile);
-      spendAttack(attacker);
-      recomputeVisibility(state, attacker.ownerCivId);
-      events.push({
-        type: 'COMBAT_RESOLVED',
-        attackerId: attacker.id,
-        defenderId: null,
-        terrain: null,
-        target: { x: wx, y: target.y },
-        attackerHpAfter: attacker.hp,
-        defenderHpAfter: 0,
-        attackerWon: true,
-        capturedCityId: city.id,
-      });
-      events.push(...visitSite(state, attacker.ownerCivId, tile));
-      events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
-    }
-    return events;
-  }
-
-  const settler = defender.typeId === 'settler';
-  spendAttack(attacker);
+  const battle = matchup(state, attacker, defender, tile);
+  if (!battle) return [];
+  const {terrain, site, pAtkHits} = battle;
+  let hp = battle.hp;
+  const sides = {attackerId, defenderId: defender?.id ?? null, ...(!defender && {siteOwnerId:site!.owner}),
+    target:{x:wx, y:target.y}, terrain};
+  const settler = defender?.typeId === 'settler';
+  const recordDamage = () => {
+    if (defender) defender.hp = hp;
+    else tile.siteDefenseHp = hp;
+  };
+  const removeUnit = (unit: Unit) => {
+    for (const id of unit.cargoUnitIds) delete state.units[id];
+    delete state.units[unit.id];
+  };
   const shot = UNITS_BY_ID[attacker.typeId]?.rangedShot;
+  if (shot && hp === 0) return [];
+  spendAttack(attacker);
   if (shot) {
-    const battle = matchup(state, attacker, defender, tile);
-    const damage = nextRandom(state) < battle.pAtkHits ? Math.min(defender.hp, shot.damage) : 0;
-    defender.hp -= damage;
-    if (defender.hp === 0) {
-      for (const id of defender.cargoUnitIds) delete state.units[id];
-      delete state.units[defender.id];
+    const damage = nextRandom(state) < pAtkHits ? Math.min(hp, shot.damage) : 0;
+    hp -= damage;
+    if (damage) recordDamage();
+    if (hp === 0 && defender) {
+      removeUnit(defender);
       if (!settler) awardWinPromotion(attacker);
     }
-    return [{type:'RANGED_ATTACK_RESOLVED', attackerId, defenderId:defender.id, target:{x:wx,y:target.y},
-      damage, defenderHpAfter:defender.hp, terrain:battle.terrain}];
+    return [{type:'RANGED_ATTACK_RESOLVED', ...sides, damage, defenderHpAfter:hp}];
   }
-  let terrain: CombatTerrain | null = null;
-  if (!settler) {
-    const battle = matchup(state, attacker, defender, tile);
-    const {pAtkHits} = battle;
-    terrain = battle.terrain;
-
-    const withdraw = canWithdraw(attacker, defender);
-    while (attacker.hp > 0 && defender.hp > 0) {
-      if (nextRandom(state) < pAtkHits) {
-        defender.hp--;
-      } else {
-        attacker.hp--;
-        if (withdraw && attacker.hp === 1 && defender.hp >= 2) {
-          return [{
-            type: 'COMBAT_RESOLVED', attackerId: attacker.id, defenderId: defender.id,
-            target: { x: wx, y: target.y }, terrain, attackerHpAfter: attacker.hp, defenderHpAfter: defender.hp,
-            attackerWon: false, withdrew: true,
-          }];
-        }
+  const withdraw = canWithdraw(attacker, defender);
+  while (!settler && attacker.hp > 0 && hp > 0) {
+    if (nextRandom(state) < pAtkHits) hp--;
+    else {
+      attacker.hp--;
+      if (withdraw && attacker.hp === 1 && hp >= 2) {
+        recordDamage();
+        return [{type:'COMBAT_RESOLVED', ...sides, attackerHpAfter:1, defenderHpAfter:hp, attackerWon:false, withdrew:true}];
       }
     }
   }
-
-  const attackerWon = settler || defender.hp <= 0;
+  const attackerWon = settler || hp === 0;
+  let capturedCityId: string | undefined;
+  let goldLooted = 0;
   if (attackerWon) {
-    for (const id of defender.cargoUnitIds) delete state.units[id];
-    delete state.units[defender.id];
-    if (!settler) awardWinPromotion(attacker);
-
-    const occupied = !Object.values(state.units).some(u =>
-      u.ownerCivId !== attacker.ownerCivId && u.pos.x === tile.x && u.pos.y === tile.y);
-    const capturedCityId = occupied ? occupyTile(state, attacker, tile) : undefined;
-    const captiveGold = settler ? 30 : 0;
-    if (captiveGold) state.civs.find(c => c.id === attacker.ownerCivId)!.gold += captiveGold;
-    const discoveries = occupied ? visitSite(state, attacker.ownerCivId, tile) : [];
-    const camp = discoveries.find(e => e.type === 'SITE_DISCOVERED' && e.site === 'camp');
-    const goldLooted = captiveGold + (camp?.type === 'SITE_DISCOVERED' && camp.reward.kind === 'gold' ? camp.reward.amount : 0);
-
-    recomputeVisibility(state, attacker.ownerCivId);
-    events.push({
-      type: 'COMBAT_RESOLVED',
-      attackerId: attacker.id,
-      defenderId: defender.id,
-      target: { x: wx, y: target.y },
-      attackerHpAfter: attacker.hp,
-      defenderHpAfter: 0,
-      attackerWon: true,
-      terrain,
-      capturedCityId,
-      goldLooted: goldLooted > 0 ? goldLooted : undefined,
-    });
-    events.push(...discoveries);
-    events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
+    if (defender) removeUnit(defender);
+    if (!settler && battle.hp > 0) awardWinPromotion(attacker);
+    if (settler) {
+      goldLooted = 30;
+      state.civs.find(c => c.id === attacker.ownerCivId)!.gold += goldLooted;
+    }
+    // A field unit screens the site. Its defeat exposes the stationary defense.
+    const siteStillDefends = defender && site && site.owner !== attacker.ownerCivId && site.hp > 0;
+    if (!siteStillDefends && !Object.values(state.units).some(u =>
+      u.ownerCivId !== attacker.ownerCivId && u.pos.x === tile.x && u.pos.y === tile.y)) {
+      if (site && site.owner !== attacker.ownerCivId) delete tile.siteDefenseHp;
+      capturedCityId = occupyTile(state, attacker, tile);
+      events.push(...visitSite(state, attacker.ownerCivId, tile));
+      for (const e of events) if (e.type === 'SITE_DISCOVERED' && e.site === 'camp' && e.reward.kind === 'gold')
+        goldLooted += e.reward.amount;
+    }
   } else {
-    for (const id of attacker.cargoUnitIds) delete state.units[id];
-    delete state.units[attacker.id];
-    awardWinPromotion(defender);
-    recomputeVisibility(state, attacker.ownerCivId);
-    events.push({
-      type: 'COMBAT_RESOLVED',
-      attackerId: attacker.id,
-      defenderId: defender.id,
-      target: { x: wx, y: target.y },
-      attackerHpAfter: 0,
-      defenderHpAfter: defender.hp,
-      attackerWon: false,
-      terrain,
-    });
-    events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
+    recordDamage();
+    removeUnit(attacker);
+    if (defender) awardWinPromotion(defender);
   }
-
+  events.unshift({type:'COMBAT_RESOLVED', ...sides, attackerHpAfter:attacker.hp, defenderHpAfter:attackerWon ? 0 : hp,
+    attackerWon, capturedCityId, goldLooted:goldLooted || undefined});
+  recomputeVisibility(state, attacker.ownerCivId);
+  events.push({type:'FOG_UPDATED', civId:attacker.ownerCivId});
   return events;
 }

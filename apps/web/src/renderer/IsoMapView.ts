@@ -51,6 +51,7 @@ import {
   isoToGrid,
   wrapX,
   previewCombat,
+  siteDefense,
   type City,
   type CombatPreview,
   type GameState,
@@ -607,7 +608,8 @@ export class IsoMapView {
     const odds = previewCombat(this.state, unitId, target);
     if (!odds) return null;
     const defender = odds.defenderId && this.state.units[odds.defenderId];
-    const owner = defender ? unitAllegiance(this.state, this.humanId, defender.ownerCivId) : undefined;
+    const ownerId = defender ? defender.ownerCivId : odds.siteOwnerId;
+    const owner = ownerId ? unitAllegiance(this.state, this.humanId, ownerId) : undefined;
     let context = `In range · ${owner ? owner.name + ' ' : ''}(${target.x}, ${target.y})`;
     if (!inRange) {
       const attacker = this.state.units[unitId]!;
@@ -824,6 +826,7 @@ export class IsoMapView {
     const attack = seen && reachable?.isAttackTarget === true;
     if ((this.moveMode === 'attack' && !attack) || (this.moveMode === 'unit' && attack)) return null;
     if (attack && reachable?.shot) return {path:[target], turns:[1], attack:true, estimate:false, shot:true};
+    if (seen && !attack && this.state.map.tiles[getTileIndex(target.x, target.y, this.state.map.width)]?.hasBarbarianCamp) return null;
     if (seen && !attack && [...Object.values(this.state.units), ...Object.values(this.state.cities)].some(
       actor => actor.ownerCivId !== civ.id && actor.pos.x === target.x && actor.pos.y === target.y)) return null;
     const route = findPath(this.state, unit.id, target, civ);
@@ -1209,7 +1212,9 @@ export class IsoMapView {
     this.app.canvas.dataset.hover = nextCursor;
 
     const details: string[] = [];
+    const defense = visible ? siteDefense(this.state, tile) : null;
     if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
+    if (defense) details.push(defense.name + ' · Base defense ' + defense.base.strength + ' · ' + defense.hp + '/' + defense.base.hp + ' HP');
     if (tile.hasRuins) details.push('Ancient Ruins');
     if (tile.hasVillage) details.push('Village');
     if (tile.improvement) details.push(IMPROVEMENTS_BY_ID[tile.improvement]!.name);
@@ -1237,7 +1242,7 @@ export class IsoMapView {
 
     const city = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
     const yields = tileYields(tile, human, city?.ownerCivId === human.id ? city : undefined);
-    const hoveredCombat = selectedUnit && (foreignUnit || attack) ? this.combatReadout(selectedUnit.id, picked, attack) : null;
+    const hoveredCombat = selectedUnit && (foreignUnit || attack || (defense && defense.owner !== human.id)) ? this.combatReadout(selectedUnit.id, picked, attack) : null;
     if (attack && hoveredCombat) this.pinnedCombat = hoveredCombat;
     this.callbacks.onCombat?.(hoveredCombat ?? this.pinnedCombat, !!hoveredCombat);
     this.callbacks.onHover?.({

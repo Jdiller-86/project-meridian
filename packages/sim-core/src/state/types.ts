@@ -54,6 +54,7 @@ export interface Tile {
   hasRuins: boolean;
   hasVillage?: boolean;
   hasBarbarianCamp?: boolean;
+  siteDefenseHp?: number; // Full strength until first damaged, including older saves.
 }
 
 export interface Unit {

@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, HEALING } from '@meridian/content';
+import { BUILDINGS_BY_ID, HEALING, SITE_DEFENSES } from '@meridian/content';
 import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET } from '@meridian/sim-core';
 
 interface Guide {
@@ -50,6 +50,7 @@ export const mechanicsGuides: Guide[] = [
       ['Fire a bow', 'Select an archer and choose Shoot to highlight visible enemies up to two tiles away, including diagonals. Select a red target or choose Fire shot in its forecast. A hit deals up to two HP. The archer stays in place, takes no return damage, and spends its attack even on a miss. A bow shot cannot occupy a city.'],
       ['Upgrade a unit', 'Research its replacement and bring the unit onto a tile your civilization owns with movement left. The unit card shows the gold price and any missing strategic resources. Upgrading costs the difference in production costs in gold, tripled for an army. The unit keeps its health and veteran rank and spends its remaining movement.'],
       ['Choose your ground', 'Read the terrain beneath the two strength totals. The target tile determines the bonus, and the displayed strengths and odds already include it. Forests and hills give defenders cover. Ships gain defense in coastal water. Horsemen, knights, and tanks gain attack strength when striking into plains. Fortification and city walls can add further defense.'],
+      ['City militia and camp guards', `Every city starts with a militia of strength ${SITE_DEFENSES.city.strength} and ${SITE_DEFENSES.city.hp} HP. A camp has guards of strength ${SITE_DEFENSES.camp.strength} and ${SITE_DEFENSES.camp.hp} HP. Units on the tile fight first. Keep a combat unit beside the site to maintain the siege. Otherwise the defenders recover 1 HP at the end of their turn. Archers can wear it down from two tiles away. Send a close-combat unit to occupy the site.`],
       ['Attack a settlement', 'Declare war through Diplomacy before attacking another civilization. When a rival declares war on you, play pauses for its declaration. Select an At war alert on the map to visit that rival’s court. Barbarians are already hostile. Defeat the defenders to take a city. If several units defend the tile, you may need several attacks. Taking an established civilization’s last city eliminates it and disbands its remaining forces.'],
     ],
     related: ['terrain/forest', 'buildings/city_walls', 'mechanics/groups', 'mechanics/healing', 'mechanics/diplomacy'],

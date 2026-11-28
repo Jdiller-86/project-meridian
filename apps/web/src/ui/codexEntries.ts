@@ -5,6 +5,7 @@ import {
   CIV_LIST,
   TECHS_BY_ID,
   DISCOVERIES,
+  SITE_DEFENSES,
   GOVERNMENTS,
   RESOURCE_LIST,
   TECH_LIST,
@@ -64,12 +65,12 @@ function add(entry: CodexEntry) {
 for (const [id, name, image, description] of [
   ['village', 'Village', '/assets/events/village.webp', 'Enter a friendly village to receive a gift from its people.'],
   ['ruins', 'Ancient ruins', '/assets/landmarks/frames/ancient_ruins.png', 'Enter the ruins to recover a cache or learn from surviving records.'],
-  ['camp', 'Barbarian camp', '/assets/landmarks/frames/barbarian_camp.png', 'Occupy the camp to claim its treasury. When several defenders share the tile, defeat the last defender to take possession.'],
+  ['camp', 'Barbarian camp', '/assets/landmarks/frames/barbarian_camp.png', `Barbarian warriors patrol near their camp and attack nearby units. Even when they leave, guards with ${SITE_DEFENSES.camp.strength} defense and ${SITE_DEFENSES.camp.hp} HP protect the treasury. Defeat the guards and occupy the camp to claim its gold.`],
 ] as const) {
   add({ key: 'sites/' + id, name, image, description, category: 'terrain', kind: 'Exploration site',
     facts: [['Possible rewards', DISCOVERIES[id].map(r => r.kind === 'insight' ? r.percent + '% off one available discovery' : r.amount + ' ' + r.kind).join(' · ')],
       ['Claimed by', 'The first civilization to enter. Each site gives one reward.']],
-    links: [group('Field guide', ['mechanics/movement', 'mechanics/research'])],
+    links: [group('Field guide', id === 'camp' ? ['mechanics/combat', 'mechanics/movement'] : ['mechanics/movement', 'mechanics/research'])],
   });
 }
 

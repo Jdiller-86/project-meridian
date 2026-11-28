@@ -13,7 +13,7 @@ import type { GameState } from '../state/types.js';
 import { exploreTurn } from '../systems/exploration.js';
 import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
 import { visitSite } from '../systems/discoveries.js';
-import { canShootUnit, resolveCombat, selectBestDefender } from '../systems/combat.js';
+import { canShootTarget, recoverSiteDefenses, siteDefense, resolveCombat, selectBestDefender } from '../systems/combat.js';
 import {
   calculateRushBuyCost,
   completeCityProduction,
@@ -203,21 +203,22 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (unit.movesLeft <= 0) return reject(nextState, cmd.type, 'No moves left');
       const atkDef = UNITS_BY_ID[unit.typeId];
       if (!atkDef || atkDef.attack <= 0) return reject(nextState, cmd.type, 'Unit cannot attack');
-      const defender = atkDef.rangedShot && selectBestDefender(nextState, cmd.target, active.id, unit);
-      if (defender && !canShootUnit(nextState, unit, defender)) return reject(state, cmd.type, 'Choose a visible enemy in bow range');
-      if (!defender && chebyshevDistance(unit.pos, cmd.target, width) !== 1) {
-        return reject(nextState, cmd.type, 'Target must be adjacent');
-      }
       const target = { x: wrapX(cmd.target.x, width), y: cmd.target.y };
       const tile = tiles[getTileIndex(target.x, target.y, width)];
-      if (!tile || (!defender && getTileMoveCost(tile, atkDef, active.unlockedTechs) === null))
-        return reject(state, cmd.type, 'Impassable target');
-      const opponent = defender || [...Object.values(nextState.units), ...Object.values(nextState.cities)].find(
-        (a) => a.pos.x === target.x && a.pos.y === target.y && a.ownerCivId !== active.id,
-      );
-      if (!opponent || !atWar(nextState, active.id, opponent.ownerCivId))
-        return reject(state, cmd.type, 'Declare war first');
-      const defendingCiv = state.civs.find(c => c.id === opponent.ownerCivId)!;
+      if (!Number.isInteger(target.x) || !Number.isInteger(target.y) || !tile)
+        return reject(state, cmd.type, 'Invalid combat target');
+      const defender = selectBestDefender(nextState, target, active.id, unit);
+      const site = siteDefense(nextState, tile);
+      const owner = defender?.ownerCivId ?? site?.owner;
+      if (!owner || !atWar(nextState, active.id, owner)) return reject(state, cmd.type, 'Declare war first');
+      if (atkDef.rangedShot) {
+        if (!canShootTarget(nextState, unit, target, owner) || (!defender && !site?.hp))
+          return reject(state, cmd.type, 'Choose a visible enemy in bow range');
+      } else {
+        if (chebyshevDistance(unit.pos, target, width) !== 1) return reject(state, cmd.type, 'Target must be adjacent');
+        if (getTileMoveCost(tile, atkDef, active.unlockedTechs) === null) return reject(state, cmd.type, 'Impassable target');
+      }
+      const defendingCiv = state.civs.find(c => c.id === owner)!;
       const events = resolveCombat(nextState, cmd.attackerId, cmd.target);
       if (events.length === 0) {
         return reject(nextState, cmd.type, 'No valid combat target on tile');
@@ -549,7 +550,8 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (!activeCiv || activeCiv.id !== cmd.civId) {
         return reject(nextState, cmd.type, 'Not active civilization');
       }
-      const events = resolveEndTurn(nextState, cmd.civId);
+      const events = recoverSiteDefenses(nextState, cmd.civId);
+      events.push(...resolveEndTurn(nextState, cmd.civId));
       if (!nextState.winner) {
         events.push(...resumeMarches(nextState));
         for (const unit of Object.values(nextState.units)) {

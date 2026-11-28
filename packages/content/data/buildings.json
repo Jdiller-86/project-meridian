@@ -28,7 +28,7 @@
     "effects": {
       "cityDefenseBonus": 0.5
     },
-    "description": "Grants +50% defense to units garrisoned in the city."
+    "description": "Grants +50% defense to the city militia and units garrisoned in the city."
   },
   {
     "id": "library",

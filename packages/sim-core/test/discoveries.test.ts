@@ -80,25 +80,31 @@ describe('one-time expedition rewards', () => {
     }));
   });
 
-  it('claims sites on disembarkation and leaves the prior map intact when a camp becomes a city', () => {
+  it('blocks landing in a camp and preserves the prior map when Mongolia conquers it', () => {
     const { state, civ, unit, tile, target } = expedition('mongolia');
     tile.hasBarbarianCamp = true;
     unit.transportId = 'ship';
     state.units.ship = { ...unit, id: 'ship', typeId: 'galley', transportId: undefined, cargoUnitIds: [unit.id] };
     const before = structuredClone(state);
-    const result = applyCommand(state, { type: 'DISEMBARK', unitId: unit.id, target });
+    expect(applyCommand(state, {type:'DISEMBARK', unitId:unit.id, target}).events[0]?.type).toBe('COMMAND_REJECTED');
+    expect(state).toEqual(before);
+    delete unit.transportId;
+    state.units.ship!.cargoUnitIds = [];
+    unit.typeId = 'tank';
+    const result = applyCommand(state, {type:'ATTACK_TILE', attackerId:unit.id, target});
     expect(result.events).toContainEqual({ type: 'SITE_DISCOVERED', site: 'camp', reward: { kind: 'gold', amount: 25 }, civId: civ.id, pos: target });
     expect(result.events.some(e => e.type === 'CITY_FOUNDED')).toBe(true);
-    expect(state).toEqual(before);
+    expect(tile.hasBarbarianCamp).toBe(true);
   });
 
-  it('collects sites in path order once for an entire stack', () => {
+  it('collects a village once and stops the stack before a hostile camp', () => {
     const { state, unit, tile, move } = expedition();
     state.units.second = { ...unit, id: 'second' };
     tile.hasVillage = true;
     const camp = state.map.tiles[getTileIndex(2, 1, state.map.width)]!;
     Object.assign(camp, { terrain: 'plains', hasRuins: false, hasVillage: false, hasBarbarianCamp: true });
     const { events } = applyCommand(state, { ...move, moveStack: true, path: [tile, camp] });
-    expect(events.filter(e => e.type === 'SITE_DISCOVERED').map(e => e.site)).toEqual(['village', 'camp']);
+    expect(events.filter(e => e.type === 'SITE_DISCOVERED').map(e => e.site)).toEqual(['village']);
+    expect(events.filter(e => e.type === 'UNIT_MOVED').every(e => e.to.x === tile.x)).toBe(true);
   });
 });

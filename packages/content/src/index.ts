@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import difficulties from '../data/difficulties.json' with { type: 'json' };
+import siteDefenses from '../data/siteDefenses.json' with { type: 'json' };
 import healingJson from '../data/healing.json' with { type: 'json' };
 import discoveriesJson from '../data/discoveries.json' with { type: 'json' };
 import terrainJson from '../data/terrain.json' with { type: 'json' };
@@ -42,6 +43,10 @@ const handicap = z.object({
   strengthPercent: z.number().int().nonnegative(),
 });
 export const DIFFICULTIES = z.record(z.enum(Object.keys(difficulties) as Difficulty[]), handicap).parse(difficulties);
+
+export const SITE_DEFENSES = z.record(z.enum(['camp', 'city']), z.object({
+  strength: z.number().positive(), hp: z.number().int().positive(),
+})).parse(siteDefenses);
 
 export const HEALING = z.object({
   unitHp: z.number().int().positive(),
