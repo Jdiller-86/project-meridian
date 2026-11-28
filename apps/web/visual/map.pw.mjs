@@ -313,7 +313,10 @@ test('the tile yield switch paints surveyed plots, follows Y, and survives reloa
     const state = await loadGameState('autosave');
     const at = (x,y) => state.map.tiles[y * state.map.width + x];
     at(4,8).terrain = 'mountain';
+    at(2,9).terrain = 'ocean';
     at(3,8).terrain = 'coast';
+    at(4,9).terrain = 'forest';
+    at(4,9).improvement = 'woodcutters';
     at(3,9).improvement = 'farm';
     at(3,9).resource = 'wheat';
     await saveGameState('autosave', state);
@@ -338,6 +341,11 @@ test('the tile yield switch paints surveyed plots, follows Y, and survives reloa
   await expect(button).toHaveAttribute('aria-pressed','true');
   const on = await capture();
   expect(on.map((patch,i) => !patch.equals(off[i]))).toEqual([false,true,true,true,false,true]);
+  await page.screenshot({path:info.outputPath('grouped-yields.png'),clip:{x:592,y:425,width:320,height:168}});
+  for (const [x, y, amounts] of [[2,9,'0/0/1'], [3,8,'1/0/2'], [4,9,'1/3/0']]) {
+    await page.mouse.move(720 + ((x-2)-(y-8))*64, 450 + ((x-2)+(y-8))*32);
+    await expect(page.locator('#hud-yields')).toHaveAttribute('data-values', amounts);
+  }
   await page.mouse.move(720,514);
   await expect(page.locator('#hud-yields')).toHaveAttribute('data-values','4/1/1');
   await page.screenshot({path:info.outputPath('field-survey.png')});

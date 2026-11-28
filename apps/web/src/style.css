@@ -447,6 +447,10 @@ body,
   flex-wrap: wrap;
   gap: 8px;
 }
+#hud-yields .medal {
+  width: 20px;
+  height: 20px;
+}
 .hud-controls {
   margin-right: 105px;
   padding: 0 4px;

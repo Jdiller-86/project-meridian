@@ -3,6 +3,14 @@ import type { tileYields } from '@meridian/sim-core';
 
 type Yields = ReturnType<typeof tileYields>;
 
+const iconSize = 14;
+// Each kind occupies its own cluster. Three pips form a triangle around the same midline.
+const layouts = [
+  [[0, 0]],
+  [[0, 0], [14, 0]],
+  [[7, -6], [0, 6], [14, 6]],
+] as const;
+
 export class TileYieldOverlay extends Graphics {
   private readonly stamps = new Map<string, Texture>();
 
@@ -23,32 +31,32 @@ export class TileYieldOverlay extends Graphics {
     const key = [food, prod, trade].join('/');
     let stamp = this.stamps.get(key);
     if (!stamp) {
-      // Nearby tiles share a handful of yield combinations. Rasterize the type
-      // and paintings once per combination, then reuse that strip across the map.
+      // Rasterize each distinct combination once for all surveyed tiles.
       const strip = new Container();
       let left = 0;
       for (const [i, amount] of [food, prod, trade].entries()) {
         if (!amount) continue;
-        const copies = amount <= 3 ? amount : 1;
-        for (let j = 0; j < copies; j++) {
+        const layout = amount === 2 ? layouts[1] : amount === 3 ? layouts[2] : layouts[0];
+        for (const [dx, dy] of layout) {
           const shadow = strip.addChild(new Sprite(this.icons[i]!));
-          shadow.setSize(17, 17);
-          shadow.position.set(left + 1, 1.5);
+          shadow.setSize(iconSize, iconSize);
+          shadow.position.set(left + dx + 0.5, dy + 1);
           shadow.tint = 0x332a1e;
-          shadow.alpha = .82;
+          shadow.alpha = .65;
           const icon = strip.addChild(new Sprite(this.icons[i]!));
-          icon.setSize(17, 17);
-          icon.x = left;
-          left += j + 1 < copies ? 10 : 17;
+          icon.setSize(iconSize, iconSize);
+          icon.position.set(left + dx, dy);
         }
+        left += layout.length === 1 ? iconSize : 2 * iconSize;
         if (amount > 3) {
           const count = strip.addChild(new Text({text: String(amount), resolution: 3,
-            style: {fontFamily: 'Source Sans 3 Variable', fontSize: 14, fontWeight: 'bold',
+            style: {fontFamily: 'Source Sans 3 Variable', fontSize: 12, fontWeight: 'bold',
               fill: 0xfff4da, stroke: {color: 0x3c3021, width: 3, join: 'round'}}}));
-          count.position.set(left - 3, 0);
+          count.anchor.set(0, 0.5);
+          count.position.set(left, iconSize / 2);
           left = Math.ceil(count.x + count.width);
         }
-        left += 2;
+        left += 6;
       }
       stamp = this.renderer.generateTexture({target: strip, resolution: 3, antialias: true});
       this.stamps.set(key, stamp);
