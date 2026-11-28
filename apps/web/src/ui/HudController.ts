@@ -1,4 +1,5 @@
 import { CityScreen } from './CityScreen.js';
+import { cityOutlook, frontierClaims } from './loyaltySurvey.js';
 import { wartimeOpponents } from './majorEvents.js';
 import { DiplomacyScreen } from './DiplomacyScreen.js';
 import { VictoryPanel } from './VictoryPanel.js';
@@ -56,6 +57,7 @@ function yieldMedal(id: string, label: string, value: string | number) {
 }
 
 export interface HudActions {
+  onLoyaltySurvey:(cityId:string)=>void;
   dispatch: (cmd: GameCommand) => SimEvent[] | undefined;
   onSelectUnit: (unitId: string | null, centerPos?: GridCoord) => void;
   onToggleMove: (group?: boolean) => void;
@@ -143,7 +145,25 @@ export class HudController {
       this.victory.close();
       this.diplomacy.open();
     };
-    this.cities = new CityScreen(actions.dispatch, () => this.state);
+    this.cities = new CityScreen(actions.dispatch, () => this.state,(home,target)=>{
+      this.deferredPrompt=false;
+      if (this.decisions.open) this.decisions.close();
+      actions.onSelectUnit(null);
+      actions.onLoyaltySurvey(target.id);
+      const key=document.getElementById('loyalty-key')!;
+      key.hidden=false;
+      document.getElementById('loyalty-map-title')!.textContent='Claims around '+target.name;
+      document.getElementById('loyalty-map-claims')!.replaceChildren(...frontierClaims(this.state,target).map(g=>{
+        const li = document.createElement('li');
+        const name = !g.source && g.nation ? g.nation + ' · unidentified' : g.name;
+        li.textContent = g.mark + ' · ' + name + ' (' + g.plots.length + ')';
+        return li;
+      }));
+      const back=document.getElementById('loyalty-return')!;
+      back.onclick=()=>{this.closeSurvey();this.cities.open(home.id,'loyalty');};
+      document.getElementById('loyalty-done')!.onclick=()=>{this.closeSurvey();document.querySelector<HTMLElement>('#app canvas')?.focus();};
+      back.focus({preventScroll:true});
+    });
     this.council = new AdvisorCouncil(actions.dispatch, () => this.state, destination => {
       if (destination === 'research') this.techTree.open(this.state);
       else if (destination === 'diplomacy') {
@@ -153,7 +173,8 @@ export class HudController {
         const city = this.state.cities[destination.cityId];
         if (city) {
           this.actions.onSelectUnit(null, city.pos);
-          this.openCityModal(city.id);
+          this.closeSurvey();
+          this.cities.open(city.id, destination.section);
         }
       } else {
         const unit = this.state.units[destination.unitId];
@@ -178,6 +199,7 @@ export class HudController {
   }
 
   setState(state: GameState, selectedUnitId: string | null, events: SimEvent[] = []): void {
+    if (state !== this.state) this.closeSurvey();
     const before = this.state;
     if (state !== this.state || selectedUnitId !== this.selectedUnitId) this.roster.hidePopover();
     this.state = state;
@@ -189,6 +211,11 @@ export class HudController {
   }
 
   private readonly decisions = document.querySelector<HTMLDialogElement>('#turn-decisions')!;
+  private closeSurvey() {
+    const key=document.getElementById('loyalty-key')!;
+    if (key.hidden) return;
+    key.hidden=true;this.actions.onLoyaltySurvey('');
+  }
   private deferredPrompt = false;
   private reviewingEndTurn = false;
 
@@ -287,11 +314,10 @@ export class HudController {
     for (const city of Object.values(this.state.cities).filter(
       (c) => c.ownerCivId === this.human.id,
     )) {
-      const visit = () => {
-        this.actions.onSelectUnit(null, city.pos);
-        this.openCityModal(city.id);
-      };
-      if ((city.loyaltyLoss ?? 0) > 0) add(city.name + ' · Loyalty falling', visit);
+      const loss=cityOutlook(this.state,city).loss;
+      if (loss || city.loyalty<100) add(city.name + (loss ? ' · Loyalty falling' : ' · Loyalty '+city.loyalty+'/100'), () => {
+        this.actions.onSelectUnit(null,city.pos);this.cities.open(city.id,'loyalty');
+      });
       if ((city.caravans ?? 0) > (city.tradeRoutes?.length ?? 0) && caravanDestinations(this.state, city).length)
         add(city.name + ' · Assign caravan', () => {
           this.actions.onSelectUnit(null, city.pos);
@@ -319,6 +345,7 @@ export class HudController {
     }
   }
   openCityModal(cityId: string): void {
+    this.closeSurvey();
     this.cities.open(cityId);
   }
 

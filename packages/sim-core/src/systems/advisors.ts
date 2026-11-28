@@ -23,9 +23,10 @@ import {
   researchCost,
 } from './economy.js';
 import { getTileVisibility } from './visibility.js';
+import { loyaltyOutlook } from './borders.js';
 
 export type AdvisorOffice = 'military' | 'science' | 'trade' | 'foreign' | 'attitude';
-export type AdvisorDestination = { cityId: string } | { unitId: string } | 'research' | 'diplomacy';
+export type AdvisorDestination = { cityId: string; section?: 'loyalty' } | { unitId: string } | 'research' | 'diplomacy';
 export interface Advice {
   heading: string;
   message: string;
@@ -129,7 +130,7 @@ export function productionRecommendations(state: GameState, city: City, builds =
   const loyalty = buildings.find(b => b.effects.loyaltyPerTurn);
   const growth = buildings.find(b => b.effects.foodRetention || (b.effects.tileBonus?.food && localTileBonus(b)));
   const happy = buildings.find(b => b.effects.happiness);
-  const civic = ((city.loyaltyLoss ?? 0) > 0 ? loyalty : undefined) ??
+  const civic = (loyalty && loyaltyOutlook(state, city).loss > 0 ? loyalty : undefined) ??
     (city.population >= computeCityYields(state, city).happyCap ? happy : undefined) ??
     growth ?? happy ?? buildings.find(b => b.effects.culturePerTurn);
   if (civic) pick('attitude', civic, civic.description);
@@ -142,9 +143,11 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
   const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
   const units = Object.values(state.units);
   const home = cities.find((c) => c.isCapital) ?? cities[0];
-  const unsteady = cities
-    .filter((c) => (c.loyaltyLoss ?? 0) > 0)
-    .sort((a, b) => a.loyalty - b.loyalty)[0];
+  const threatenedLoyalty = cities.filter(c => !c.isCapital)
+    .map(city => ({city, loss: loyaltyOutlook(state, city).loss}))
+    .filter(report => report.loss > 0)
+    .sort((a,b) => a.city.loyalty - b.city.loyalty)[0];
+  const unsteady = threatenedLoyalty?.city;
   const idle = cities.find((c) => !c.productionQueue.length);
   const city = idle ?? home;
   const yields = cities.map((c) => computeCityYields(state, c));
@@ -182,13 +185,14 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
               ? 'A crowded square'
               : 'Word from the square',
         message: unsteady
-          ? `The latest petitions from ${town.name} bear fewer signatures of allegiance. Loyalty stands at ${town.loyalty}, falling ${town.loyaltyLoss} a turn.`
+          ? `The latest petitions from ${town.name} bear fewer signatures of allegiance. Loyalty stands at ${town.loyalty}, falling ${threatenedLoyalty.loss} a turn.`
           : hungry
             ? `The granary in ${town.name} is issuing more than it takes in. I ask that you give food production priority.`
             : crowded
               ? `The petitions from ${town.name} all mention overcrowding. A new luxury or a happiness building would lift the mood.`
               : `The wards of ${town.name} report loyalty at ${town.loyalty} out of 100. No city reports a food shortage or overcrowding.`,
-        action: { label: 'Visit ' + town.name, destination: { cityId: town.id } },
+        action: unsteady ? { label: 'Inspect border claims', destination: { cityId: town.id, section: 'loyalty' } } :
+          { label: 'Visit ' + town.name, destination: { cityId: town.id } },
       }
     : {
         heading: 'Awaiting the first petition',

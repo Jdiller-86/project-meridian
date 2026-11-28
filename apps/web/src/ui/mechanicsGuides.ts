@@ -135,7 +135,7 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'Cities accumulate culture. As a city’s influence grows, its borders can reach more land and bring new tiles into use.',
     sections: [
       ['Influence a contested tile', 'Nearby cities compete through cultural pressure. Distance weakens a claim. Build a Temple in a border city to increase its culture output and strengthen its claim over time.'],
-      ['Keep a city loyal', 'A non-capital city can lose loyalty when one rival controls at least four neighboring tiles and produces more culture across its empire. Station combat units in the city or build a Courthouse to reduce the loss. At zero loyalty the city and its local garrison change sides.'],
+      ['Keep a city loyal', 'Select the loyalty score in a city header to see its border survey. The letters identify which settlement claims each adjoining tile. A non-capital city can lose loyalty when one rival controls at least four adjoining tiles and produces more culture across its empire. Station combat units in the city or build a Courthouse to reduce the loss. At zero loyalty the city and its local garrison change sides.'],
     ],
     related: ['buildings/temple', 'buildings/courthouse', 'mechanics/roads', 'mechanics/victory'],
   },

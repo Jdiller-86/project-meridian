@@ -244,6 +244,7 @@ async function bootstrap(): Promise<void> {
     guide?.resetInspection();
   };
   hud = new HudController(state, {
+    onLoyaltySurvey:cityId=>mapView.showLoyalty(cityId),
     dispatch,
     onSelectUnit: selectUnit,
     onToggleMove: (group) => mapView.toggleMoveMode(group),

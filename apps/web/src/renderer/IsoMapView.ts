@@ -1,4 +1,6 @@
 import { visibleRoadLinks } from './tradeRoutes.js';
+import { LoyaltyOverlay } from './LoyaltyOverlay.js';
+import { cityOutlook } from '../ui/loyaltySurvey.js';
 import { unitAllegiance } from '../ui/unitAllegiance.js';
 import { unitStatus } from '../ui/unitSelection.js';
 import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
@@ -202,6 +204,8 @@ export class IsoMapView {
   private readonly chartBounds = new Graphics();
   private readonly mapFrame = new Graphics();
   private readonly tileGrid = new Graphics();
+  private readonly loyaltyOverlay = new LoyaltyOverlay();
+  private loyaltyCityId = '';
   private readonly resourceIcons = new Graphics();
   private readonly pathGraphic: Graphics;
   private readonly pathLabel: Text;
@@ -300,6 +304,8 @@ export class IsoMapView {
     this.world.addChild(this.borderCasing, this.borderInk, this.actors);
     this.tileGrid.zIndex = 10000;
     this.world.addChild(this.tileGrid);
+    this.loyaltyOverlay.zIndex=18500;
+    this.world.addChild(this.loyaltyOverlay);
     this.unitLabels.zIndex = 100000;
     this.world.addChild(this.unitLabels);
     this.chart = new TilingSprite({ texture: parchment });
@@ -594,6 +600,13 @@ export class IsoMapView {
       this.app.screen.width / 2 - sx * this.camera.targetZoom,
       this.app.screen.height / 2 - (sy + TILE_H / 2) * this.camera.targetZoom,
     );
+  }
+
+  showLoyalty(cityId:string) {
+    this.loyaltyCityId=cityId;
+    const city=this.state.cities[cityId];
+    if (city) this.panToTile(city.pos.x,city.pos.y);
+    this.dirty=true;
   }
 
   private refreshReachable(): void {
@@ -1437,6 +1450,9 @@ export class IsoMapView {
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
     const selected = this.selectedUnitId ? this.state.units[this.selectedUnitId] : undefined;
     const markedId = selected?.transportId ?? selected?.id;
+    const survey=this.state.cities[this.loyaltyCityId];
+    this.loyaltyOverlay.draw(this.state,survey && knowsCity(humanCiv,survey,this.state.map.width) ? survey : undefined,
+      survey ? nearestColumn(survey.pos.x,(minGx+maxGx)/2,this.state.map.width) : 0);
 
     const activeTileKeys = new Set<string>();
     const markedRows = new Set<string>();
@@ -1849,7 +1865,9 @@ export class IsoMapView {
           }
 
           const activeItem = city.productionQueue[0];
-          const sig = `${city.ownerCivId}:${city.loyalty}:${city.loyaltyLoss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
+          const loss = city.ownerCivId === humanCiv.id ? cityOutlook(this.state, city).loss :
+            vis === 'VISIBLE' && city.loyalty < 100 ? city.loyaltyLoss ?? 0 : 0;
+          const sig = `${city.ownerCivId}:${city.loyalty}:${loss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
           let banner = this.cityBanners.get(key);
           if (banner && this.cityBannerSig.get(key) !== sig) {
             this.world.removeChild(banner);
@@ -1860,10 +1878,11 @@ export class IsoMapView {
           if (!banner) {
             this.cityBannerSig.set(key, sig);
             banner = new Container();
-            if (city.loyalty < 100 && city.loyaltyLoss) {
+            if (loss) {
+              const turns = Math.ceil(city.loyalty / loss);
               const warning = new Text({
                 resolution: this.textResolution,
-                text: 'Loyalty falling · ' + Math.ceil(city.loyalty / city.loyaltyLoss) + ' turns',
+                text: 'Loyalty falling · ' + turns + (turns === 1 ? ' turn' : ' turns'),
                 style: {
                   fontSize: 11,
                   fill: 0xffe2a9,
@@ -1967,6 +1986,7 @@ export class IsoMapView {
             this.world.addChild(banner);
           }
           // Let a close zoom reveal the drawing without enlarging the nameplate over it.
+          banner.visible = city.id !== this.loyaltyCityId;
           const labelScale = Math.min(1, 1.25 / this.zoom);
           banner.scale.set(labelScale);
           banner.position.set(sx, sy + TILE_H / 2 + (small ? 22 : 25) + 16 * labelScale);

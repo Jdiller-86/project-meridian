@@ -17,6 +17,7 @@ import {
   relation,
   relationshipFactors,
   resolveLoyalty,
+  loyaltyOutlook,
   runAiTurn,
   restoreGameState,
 } from '../src/index.js';
@@ -189,14 +190,20 @@ describe('Culture, supply and frontier loyalty', () => {
     resolveLoyalty(s, rome.ownerCivId);
     expect(rome.loyalty).toBe(90);
     tile(ring[3]!.x, ring[3]!.y).ownerCivId = egypt.ownerCivId;
+    expect(loyaltyOutlook(s,rome)).toMatchObject({rival:egypt.ownerCivId, loss:3, projected:87});
+    expect(loyaltyOutlook(s,{...rome,isCapital:true})).toMatchObject({rival:null, rate:0, projected:90});
     resolveLoyalty(s, rome.ownerCivId);
     expect(rome.loyaltyLoss).toBe(3);
     const guard = established(2).units.unit_rome_warrior_1!;
     s.units[guard.id] = { ...guard, pos: rome.pos };
+    expect(loyaltyOutlook(s, rome)).toMatchObject({ garrisonProtection: 4, loss: 0, projected: 97 });
     resolveLoyalty(s, rome.ownerCivId);
     expect(rome.loyalty).toBe(97);
     egypt.wonders = Array(40).fill('Ancient Wonder');
     rome.loyalty = 16;
+    expect(loyaltyOutlook(s, { ...rome, buildings: ['courthouse'] })).toMatchObject({
+      buildingProtection: 3, loss: 12, projected: 4,
+    });
     resolveLoyalty(s, rome.ownerCivId);
     expect(rome.loyalty).toBe(1);
     expect(resolveLoyalty(s, rome.ownerCivId)).toContainEqual({

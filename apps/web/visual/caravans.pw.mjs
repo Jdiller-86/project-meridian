@@ -27,7 +27,7 @@ for (const width of [390, 1280]) {
     });
     await page.reload();
     await enterCampaign(page);
-    await page.getByRole('button', {name:/Loyalty falling/}).click();
+    await page.getByRole('button', {name:/Rome · Loyalty/}).click();
     const city = page.locator('#city-modal');
     const trade = city.locator('[data-section=trade]');
     await trade.click();

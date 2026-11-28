@@ -1,6 +1,15 @@
 import { established } from './established.js';
 import { expect, it } from 'vitest';
-import { applyCommand, pairKey, councilBriefing, productionRecommendations } from '../src/index.js';
+import { applyCommand, pairKey, councilBriefing, productionRecommendations, getNeighbors8, getTileIndex, type GameState, type City } from '../src/index.js';
+
+function contestCity(state: GameState, city: City) {
+  city.isCapital = false;
+  const rival = Object.values(state.cities).find(c => c.ownerCivId !== city.ownerCivId)!;
+  rival.wonders = Array(20).fill('Ancient Wonder');
+  for (const p of getNeighbors8(city.pos, state.map.width, state.map.height).slice(0,4)) {
+    state.map.tiles[getTileIndex(p.x,p.y,state.map.width)]!.ownerCivId = rival.ownerCivId;
+  }
+}
 
 it('reads the human campaign without changing it or revealing hidden hostiles', () => {
   const s = established(2026, 44, 28, 6);
@@ -22,7 +31,10 @@ it('reads the human campaign without changing it or revealing hidden hostiles', 
   h.visibleBitset.fill(-1);
   city.loyaltyLoss = 3;
   expect(councilBriefing(s).military.action?.destination).toEqual({ cityId: city.id });
+  expect(councilBriefing(s).attitude.heading).not.toBe('A restless city');
+  contestCity(s, city);
   expect(councilBriefing(s).attitude.heading).toBe('A restless city');
+  expect(councilBriefing(s).attitude.action?.destination).toEqual({cityId:city.id,section:'loyalty'});
 });
 
 it('issues legal, campaign-specific orders and withdraws them when the conditions change', () => {
@@ -57,7 +69,7 @@ it('issues legal, campaign-specific orders and withdraws them when the condition
       ),
     ).toBe(false);
   }
-  city.loyaltyLoss = 4;
+  contestCity(s, city);
   expect(councilBriefing(s).attitude.order?.command.type).toBe('MOVE_UNIT');
   s.activeCivIndex = s.civs.indexOf(rival);
   expect(Object.values(councilBriefing(s)).every((r) => !r.order)).toBe(true);

@@ -119,6 +119,9 @@
       </section>
       <aside class="hud-side" tabindex="0" aria-label="Combat and turn alerts">
         <button id="btn-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img src="/assets/events/chronicle.webp" alt="" />Event history</button>
+        <section id="loyalty-key" hidden aria-label="Map influence survey"><strong id="loyalty-map-title"></strong>
+          <ul id="loyalty-map-claims"></ul><button class="hud-btn" id="loyalty-return">City report</button>
+          <button class="hud-btn" id="loyalty-done">Close survey</button></section>
         <div class="hud-card hud-combat hidden" id="combat-preview">
           <div class="combat-title"><img class="medal" src="/assets/ui/actions/frames/attack.png" alt="" /><span id="combat-chance-label">Chance to win</span> <strong id="combat-win"></strong></div>
           <small id="combat-shot" hidden></small>
@@ -387,7 +390,7 @@
           <div class="city-heading">
             <p id="city-context"></p>
             <h2 id="city-modal-title"><span class="sr-only">Population <span id="city-population"></span> </span><span id="city-name"></span></h2>
-            <p id="city-standing"></p>
+            <p id="city-standing"><span id="city-pop-label"></span> <button id="city-loyalty" type="button" class="hud-btn" data-section="loyalty" aria-controls="loyalty-page" aria-pressed="false"><img class="medal" src="/assets/ui/icons/frames/culture.png" alt=""><span></span></button></p>
           </div>
           <button id="btn-close-city" class="hud-btn icon-control" aria-label="Close city"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
         </header>
@@ -400,6 +403,12 @@
           <button type="button" data-section="trade" aria-controls="trade-page" aria-pressed="false"><img src="/assets/city-ledger/projects/caravan.webp" alt="" />Trade</button>
         </nav>
         <div id="city-pages" class="city-pages">
+          <section id="loyalty-page" class="city-spread" hidden>
+            <div class="city-column"><h3>Border survey</h3><p>Nearby cities compete for land with the culture they have built up. Their claim weakens with distance.</p><div id="loyalty-chart" role="group" aria-label="Claims around the city center"></div><ul id="loyalty-claims"></ul>
+              <button class="hud-btn" id="loyalty-locate"><img class="medal" src="/assets/city-ledger/survey.webp" alt="">Show claims on map</button></div>
+            <div class="city-column"><h3>Loyalty outlook</h3><div id="loyalty-outlook"></div><div id="loyalty-factors"></div>
+              <h3>Influence abroad</h3><div id="loyalty-reach"></div></div>
+          </section>
           <section id="production-page" class="city-spread">
             <div class="city-column">
               <h3>Production queue</h3>

@@ -5,6 +5,7 @@ import {
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
+import { cityOutlook, renderLoyalty } from './loyaltySurvey.js';
 import { art, entries, eras, wonderKey } from './codexEntries.js';
 import { advisorSeal } from './advisorSeal.js';
 import { offices, portrait } from './AdvisorCouncil.js';
@@ -66,7 +67,8 @@ export class CityScreen {
   private readonly focus = document.querySelector<CartographyDropdown>('#city-focus')!;
   private readonly filter = document.querySelector<CartographyDropdown>('#city-filter')!;
 
-  constructor(private readonly dispatch: (cmd: GameCommand) => unknown, private readonly state: () => GameState) {
+  constructor(private readonly dispatch: (cmd: GameCommand) => unknown, private readonly state: () => GameState,
+    private readonly surveyMap:(home:City,target:City)=>void) {
     id('btn-close-city').onclick = () => this.dialog.close();
     id('city-earthworks').onclick = () => {
       this.earthworks = !this.earthworks;
@@ -89,7 +91,7 @@ export class CityScreen {
     id('btn-rush-buy').onclick = () => this.dispatch({ type: 'RUSH_BUY', cityId: this.cityId });
   }
 
-  open(cityId: string, section: 'production' | 'improvements' | 'trade' = 'production') {
+  open(cityId: string, section: 'production' | 'improvements' | 'trade' | 'loyalty' = 'production') {
     this.earthworks = false;
     this.cityId = cityId;
     this.section = section;
@@ -115,8 +117,10 @@ export class CityScreen {
     id('city-name').textContent = city.name;
     id('city-context').textContent = (city.isCapital ? 'Capital' : 'City') + ' · ' + era + ' era';
     id('city-population').textContent = String(city.population);
-    id('city-standing').textContent = 'Population ' + city.population + ' · Loyalty ' + city.loyalty + '/100' +
-      (city.loyaltyLoss ? ' (−' + city.loyaltyLoss + '/turn)' : '');
+    id('city-pop-label').textContent = 'Population ' + city.population + ' ·';
+    const change=cityOutlook(state,city).projected-city.loyalty;
+    id('city-loyalty').querySelector('span')!.textContent = 'Loyalty ' + city.loyalty + '/100'+
+      (change ? ' · '+(change>0?'+':'−')+Math.abs(change)+'/turn' : '');
     const stats = [
       ['food', 'Food surplus', y.netFood], ['production', 'Production', y.prod],
       ['gold', 'Net gold', y.gold], ['science', 'Science', y.science], ['culture', 'Culture', y.culture],
@@ -140,6 +144,9 @@ export class CityScreen {
     if (this.section === 'production') this.production(state, city, civ, y.prod);
     else if (landPage) this.citizens(city, workforce, y);
     else if (this.section === 'trade') this.trade(state,city,civ);
+    else if (this.section==='loyalty') renderLoyalty(state,city,target=>{
+      this.dialog.close();this.surveyMap(city,target);
+    });
     else this.holdings(state, city);
     if (last && (document.activeElement === document.body || document.activeElement === this.dialog)) {
       const replacement = this.dialog.querySelector<HTMLButtonElement>('[data-city-action="' + CSS.escape(last) + '"]:not(:disabled)');

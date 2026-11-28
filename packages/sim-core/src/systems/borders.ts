@@ -149,44 +149,46 @@ export function rebuildBorders(state: GameState): void {
   for (const tile of tiles)
     tile.hasRailroad = tile.hasRoad && railOwners.has(tile.ownerCivId ?? '');
 }
-export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
-  const events: SimEvent[] = [];
+function empireCulture(state: GameState) {
   const outputs = new Map<string, number>();
   for (const city of Object.values(state.cities))
     outputs.set(city.ownerCivId, (outputs.get(city.ownerCivId) ?? 0) + cultureOutput(state, city));
+  return outputs;
+}
+export function loyaltyOutlook(state: GameState, city: City, outputs = empireCulture(state)) {
+  const {width,height,tiles} = state.map;
+  const neighbors = getNeighbors8(city.pos,width,height).map(n => tiles[getTileIndex(n.x,n.y,width)]!);
+  const counts = new Map<string,number>();
+  for (const tile of neighbors) {
+    const owner = tile.ownerCivId;
+    if (owner && owner !== city.ownerCivId) counts.set(owner,(counts.get(owner) ?? 0)+1);
+  }
+  const contenders = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
+  const rival = !city.isCapital && contenders[0] && contenders[0][1] >= 4 ? contenders[0][0] : null;
+  const homeCulture = outputs.get(city.ownerCivId) ?? 0;
+  const rivalCulture = rival ? outputs.get(rival) ?? 0 : 0;
+  const garrison = Object.values(state.units).filter(u => u.pos.x === city.pos.x && u.pos.y === city.pos.y &&
+    u.ownerCivId === city.ownerCivId && UNITS_BY_ID[u.typeId]!.attack > 0).length;
+  const culturalPressure = rival ? Math.ceil((rivalCulture-homeCulture)*0.5) : 0;
+  const garrisonProtection = 4*garrison;
+  const buildingProtection = buildingBonus(city.buildings,'loyaltyPerTurn');
+  const pressure = culturalPressure-garrisonProtection;
+  const loss = Math.max(0,Math.min(15,pressure)-buildingProtection);
+  const rate = city.isCapital ? 0 : pressure > 0 ? -loss : 10+buildingProtection;
+  const projected = Math.max(0,Math.min(100,city.loyalty+rate));
+  return {neighbors,contenders,rival,homeCulture,rivalCulture,garrison,garrisonProtection,buildingProtection,
+    culturalPressure,loss,rate,projected};
+}
+export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
+  const events: SimEvent[] = [];
+  const outputs = empireCulture(state);
   for (const city of Object.values(state.cities).sort((a, b) => a.id.localeCompare(b.id))) {
     if (city.ownerCivId !== civId || city.isCapital) continue;
-    const counts = new Map<string, number>();
-    for (const n of getNeighbors8(city.pos, state.map.width, state.map.height)) {
-      const owner = state.map.tiles[getTileIndex(n.x, n.y, state.map.width)]!.ownerCivId;
-      if (owner && owner !== civId) counts.set(owner, (counts.get(owner) ?? 0) + 1);
-    }
-    const rival = [...counts]
-      .filter(([, n]) => n >= 4)
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
-    const garrison = Object.values(state.units).filter(
-      (u) =>
-        u.pos.x === city.pos.x &&
-        u.pos.y === city.pos.y &&
-        u.ownerCivId === civId &&
-        UNITS_BY_ID[u.typeId]!.attack > 0,
-    ).length;
-    const loss = rival
-      ? Math.ceil(((outputs.get(rival) ?? 0) - (outputs.get(civId) ?? 0)) * 0.5) - 4 * garrison
-      : 0;
+    const outlook = loyaltyOutlook(state,city,outputs);
+    const rival = outlook.rival;
     const before = city.loyalty;
-    city.loyaltyLoss = Math.max(
-      0,
-      Math.min(15, loss) - buildingBonus(city.buildings, 'loyaltyPerTurn'),
-    );
-    city.loyalty = Math.max(
-      0,
-      Math.min(
-        100,
-        before +
-          (loss > 0 ? -city.loyaltyLoss : 10 + buildingBonus(city.buildings, 'loyaltyPerTurn')),
-      ),
-    );
+    city.loyaltyLoss = outlook.loss;
+    city.loyalty = outlook.projected;
     if (before !== city.loyalty)
       events.push({
         type: 'LOYALTY_CHANGED',

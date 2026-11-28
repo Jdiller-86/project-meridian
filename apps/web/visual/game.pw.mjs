@@ -23,7 +23,7 @@ test('a saved Egyptian wonder is readable in the city holdings after a change of
   });
   await page.reload();
   await enterCampaign(page);
-  await page.getByRole('button', { name: /Loyalty falling/ }).click();
+  await page.getByRole('button', { name: /Rome · Loyalty/ }).click();
   await page.getByRole('button', { name: 'Holdings', exact: true }).click();
   const holding = page.locator('#city-buildings .city-entry').filter({ hasText: 'Hanging Gardens' });
   await expect(holding).toContainText('Ancient wonder');
@@ -54,9 +54,11 @@ test('a galley saved in a city can be selected on its coastal tile after loading
 
 test('city production, loyalty, diplomacy and trade controls', async ({ page }) => {
   await start(page, 'orders');
-  await page.getByRole('button', { name: /Loyalty falling/ }).click();
+  await page.getByRole('button', { name: /Rome · Loyalty/ }).click();
   await expect(page.getByRole('dialog', { name: /Population 1.*Rome/ })).toBeVisible();
   await expect(page.locator('#city-modal')).toContainText('Loyalty 65/100');
+  await expect(page.locator('#loyalty-page')).toBeVisible();
+  await page.locator('#city-modal [data-section="production"]').click();
   await expect(page.getByRole('progressbar', { name: 'City production' })).toHaveJSProperty(
     'value',
     5,
@@ -205,9 +207,10 @@ for (const [width, height] of [[390,844], [1280,720], [844,390]]) {
   test('city header stays in place while scrolling to the last project at ' + width, async ({page}) => {
     await page.setViewportSize({width,height});
     await start(page, 'orders');
-    await page.getByRole('button',{name:/Loyalty falling/}).click();
+    await page.getByRole('button',{name:/Rome · Loyalty/}).click();
     const city = page.locator('#city-modal');
     const pages = city.locator('#city-pages');
+    await city.locator('[data-section=production]').click();
     const close = city.getByRole('button',{name:'Close city'});
     const header = city.locator('.city-mast');
     const before = await header.boundingBox(), button = await close.boundingBox();
@@ -227,7 +230,10 @@ for (const width of [390, 1280]) {
   test('city queue, territory assignments and holdings survive reopening at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await start(page, 'orders');
-    const open = () => page.getByRole('button', { name: /Loyalty falling/ }).click();
+    const open = async () => {
+      await page.getByRole('button', { name: /Rome · Loyalty/ }).click();
+      await page.locator('#city-modal [data-section=production]').click();
+    };
     await open();
     const city = page.locator('#city-modal');
     const warrior = city.locator('#city-build-list').getByRole('link', { name: 'Warrior', exact: true });
@@ -687,7 +693,7 @@ for (const width of [390, 1280]) {
     for (let i = 0; i < 5; i++) {
       await expect(seats.nth(i)).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#advice-message')).not.toBeEmpty();
-      if (i === 4) await expect(page.locator('#advice-message')).toContainText('falling 5');
+      if (i === 4) await expect(page.locator('#advice-message')).toContainText('65 out of 100');
       await page.locator('#advice-next').click();
     }
     await expect(page.locator('#advisor-council')).toBeHidden();
