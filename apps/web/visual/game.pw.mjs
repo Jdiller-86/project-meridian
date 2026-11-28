@@ -147,6 +147,28 @@ test('diplomacy shows exploration guidance before first contact', async ({ page 
   await expect(page.locator('#dip-portrait')).not.toHaveAttribute('src', /./);
 });
 
+for (const [width, height] of [[390,844], [1280,720], [844,390]]) {
+  test('city header stays in place while scrolling to the last project at ' + width, async ({page}) => {
+    await page.setViewportSize({width,height});
+    await start(page, 'orders');
+    await page.getByRole('button',{name:/Loyalty falling/}).click();
+    const city = page.locator('#city-modal');
+    const pages = city.locator('#city-pages');
+    const close = city.getByRole('button',{name:'Close city'});
+    const header = city.locator('.city-mast');
+    const before = await header.boundingBox(), button = await close.boundingBox();
+    const body = await pages.boundingBox();
+    await page.mouse.move(body.x + body.width / 2, body.y + Math.min(body.height / 2, 50));
+    await page.mouse.wheel(0, 5000);
+    await expect.poll(() => pages.evaluate(el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+    expect(await header.boundingBox()).toEqual(before);
+    expect(await close.boundingBox()).toEqual(button);
+    expect(await city.evaluate(el => el.scrollTop)).toBe(0);
+    await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+    await expect(city).toBeHidden();
+  });
+}
+
 for (const width of [390, 1280]) {
   test('city queue, territory assignments and holdings survive reopening at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

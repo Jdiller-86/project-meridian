@@ -89,7 +89,6 @@ export class CityScreen {
     this.filter.value = 'all';
     if (!this.dialog.open) this.dialog.showModal();
     this.render();
-    this.dialog.scrollTop = 0;
     id('city-pages').scrollTop = 0;
   }
 
