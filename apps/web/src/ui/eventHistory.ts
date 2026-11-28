@@ -1,6 +1,7 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, IMPROVEMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
 import { majorEvents, type EventNotice } from './majorEvents.js';
+import { describeSide } from './dealTable.js';
 
 export interface HistoryEntry {
   turn: number;
@@ -49,7 +50,14 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
     } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'TRADE_DEAL' &&
         (event.civId === human.id || event.targetCivId === human.id)) {
       const rival = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;
-      entries.push({turn, title: 'Trade agreement signed', body: 'Your civilization signed a trade agreement with ' + CIVS_BY_ID[rival.templateId]!.name + '.'});
+      const name = CIVS_BY_ID[rival.templateId]!.name;
+      if (event.terms) {
+        const playerOffered = event.civId === human.id;
+        const given = describeSide(playerOffered ? event.terms.offer : event.terms.request);
+        const received = describeSide(playerOffered ? event.terms.request : event.terms.offer);
+        const body = [given && 'You gave ' + name + ' ' + given + '.', received && name + ' gave you ' + received + '.'].filter(Boolean).join(' ');
+        entries.push({turn, title: given && received ? 'Trade agreement signed' : 'Diplomatic gift', body});
+      } else entries.push({turn, title: 'Trade agreement signed', body: 'Your civilization signed a trade agreement with ' + name + '.'});
     } else if (event.type === 'COMBAT_RESOLVED' && !event.capturedCityId) {
       const attacker = before.units[event.attackerId];
       const defender = event.defenderId ? before.units[event.defenderId] : undefined;

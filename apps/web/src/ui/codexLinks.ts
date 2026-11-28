@@ -80,7 +80,7 @@ export function codexBook(key: string) {
 
 // Action controls keep their primary behavior. Render their article references
 // alongside the action (e.g. a research card) or in the selected item's detail.
-const skip = 'a,button,input,textarea,select,summary,script,style,svg,canvas,[contenteditable],cartography-dropdown,[role=tooltip],.codex-sidebar,#codex-modal article header,.tech-face small,.save-row strong,#city-name';
+const skip = 'a,button,input,textarea,select,summary,script,style,svg,canvas,[contenteditable],cartography-dropdown,[role=tooltip],.codex-sidebar,#codex-modal article header,.tech-face small,.save-row strong,.dip-good,#city-name';
 
 function annotate(node: Text) {
   const parent = node.parentElement;

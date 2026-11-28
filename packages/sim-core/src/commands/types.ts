@@ -9,6 +9,15 @@ import type {
   UnitId,
 } from '../state/types.js';
 
+export interface DealSide {
+  gold: number;
+  resources: ResourceId[];
+}
+export interface DealTerms {
+  offer: DealSide;
+  request: DealSide;
+}
+
 export type PlayerCommand =
   | { type: 'EMBARK'; unitId: UnitId; shipId: UnitId }
   | { type: 'DISEMBARK'; unitId: UnitId; target: GridCoord }
@@ -28,6 +37,7 @@ export type PlayerCommand =
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
   | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE'; civId: CivId; targetCivId: CivId }
+  | ({ type: 'TRADE_DEAL'; civId: CivId; targetCivId: CivId } & DealTerms)
   | {
       type: 'TRADE_DEAL';
       civId: CivId;
@@ -81,7 +91,7 @@ export type SimEvent =
   | { type: 'BORDERS_CHANGED' }
   | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }
   | { type: 'CITY_FLIPPED'; cityId: CityId; from: CivId; to: CivId }
-  | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId }
+  | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId; terms?: DealTerms }
   | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }
   | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank'; turn: number }
   | { type: 'ERA_ADVANCED'; civId: CivId; era: number }

@@ -235,17 +235,22 @@
               <img id="dip-portrait" alt="" width="164" height="164" />
               <div><p id="dip-nation"></p><h3 id="dip-leader"></h3><p id="dip-style"></p><strong id="dip-status"></strong><p id="dip-trait"><b></b> <span></span></p></div>
             </div>
-            <details id="dip-relations"><summary>Relationship <strong id="dip-score"></strong></summary><p id="dip-viewpoint"></p><dl id="dip-factors"></dl></details>
+            <p id="dip-viewpoint"></p>
+            <details id="dip-relations"><summary>Relationship <strong id="dip-score"></strong></summary><dl id="dip-factors"></dl></details>
             <div class="dip-negotiations">
               <section aria-labelledby="dip-treaties"><h4 id="dip-treaties">Treaties</h4><p id="dip-treaty-note"></p><div class="dip-buttons"><button id="dip-treaty-action" class="hud-btn" type="button"></button><button id="dip-war" class="dip-danger" type="button" aria-controls="dip-war-review">Declare war</button></div>
                 <div id="dip-war-review" hidden><p id="dip-war-terms"></p><div class="dip-buttons"><button id="dip-cancel" class="hud-btn" type="button">Stay at peace</button><button id="dip-confirm" class="dip-danger" type="button">Confirm war</button></div></div>
               </section>
-              <section aria-labelledby="dip-trade-title"><h4 id="dip-trade-title">Resource trade</h4><p id="dip-trade-note"></p>
-                <form id="dip-form"><div class="dip-fields"><div class="dip-resource-field"><span>Resource</span><cartography-dropdown id="dip-resource"></cartography-dropdown></div><label>Gold price<input id="trade-price" type="number" min="1" step="1" required /></label></div><p id="dip-offer"></p><button id="dip-trade" type="submit" class="hud-btn hud-btn-primary">Sign trade</button></form>
+              <section aria-labelledby="dip-trade-title"><h4 id="dip-trade-title">Negotiating table</h4><p id="dip-trade-note"></p>
+                <form id="dip-form">
+                  <div class="dip-table"><fieldset id="dip-give"><legend>You offer</legend></fieldset><fieldset id="dip-ask"><legend>You request</legend></fieldset></div>
+                  <p id="dip-offer" role="status"></p>
+                  <div class="dip-buttons"><button id="dip-trade" type="submit" class="hud-btn hud-btn-primary">Propose deal</button><button id="dip-counter" class="hud-btn" type="button" hidden></button></div>
+                </form>
               </section>
             </div>
             <section id="dip-agreements"><h4>Active agreements</h4><ul id="dip-deals"></ul></section>
-            <p id="dip-receipt" role="status" aria-live="polite"></p>
+            <p id="dip-receipt" role="status" aria-live="polite" tabindex="-1"></p>
           </div>
         </div>
       </div>

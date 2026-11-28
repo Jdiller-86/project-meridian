@@ -1,6 +1,6 @@
 import { victoryProgress, isEliminated } from './victory.js';
 import { CIVS_BY_ID, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import type { GameCommand, SimEvent } from '../commands/types.js';
+import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
 import { hasBit } from './visibility.js';
@@ -66,6 +66,7 @@ export function relationshipFactors(state: GameState, observer: string, other: s
   const leader = state.civs.find((c) => c.id === observer)!;
   const rival = state.civs.find((c) => c.id === other)!;
   const pair = relation(state, observer, other);
+  const gift = pair.giftTurns?.[other];
   const military = (id: string) =>
     Object.values(state.units).reduce(
       (sum, u) =>
@@ -81,6 +82,7 @@ export function relationshipFactors(state: GameState, observer: string, other: s
     'Base Personality': CIVS_BY_ID[leader.templateId]?.personality.base ?? 0,
     'Close Borders Tension': -Math.floor(pair.contested / 4),
     'Active Trade': pair.deals.some((d) => d.expires > state.turn) ? 2 : 0,
+    'Recent Gift': gift !== undefined && state.turn - gift < TRADE_DURATION ? 2 : 0,
     'Military Strength': military(other) < military(observer) * 0.5 ? -2 : 0,
     'Peace Treaty / Shared War': pair.treaty || pair.status === 'alliance' || sharedWar ? 2 : 0,
     'Victory Threat': threat ? -3 : 0,
@@ -90,6 +92,51 @@ export function relationshipFactors(state: GameState, observer: string, other: s
         : Math.min(0, -4 + Math.floor((state.turn - pair.pastWarTurn) / 15)),
   };
 }
+
+function earnsGoodwill({ offer, request }: DealTerms) {
+  return !request.gold && !request.resources.length && (offer.resources.length > 0 || offer.gold >= 5);
+}
+
+// Both the negotiating table and the command handler use the receiving court's valuation.
+export function assessDeal(state: GameState, from: string, to: string, { offer, request }: DealTerms) {
+  const refuse = (reason: string, shortfall = 0) => ({ accepted: false, reason, shortfall });
+  const source = state.civs.find(c => c.id === from), target = state.civs.find(c => c.id === to);
+  const pair = relation(state, from, to);
+  if (!source || !target || from === to || !pair.met || isEliminated(state, source) || isEliminated(state, target))
+    return refuse('Establish contact with a living civilization.');
+  if (pair.status === 'war') return refuse('Make peace before opening trade.');
+  function valid(side: DealSide, owner: string, treasury: number) {
+    return side && Number.isSafeInteger(side.gold) && side.gold >= 0 && side.gold <= treasury &&
+      Array.isArray(side.resources) && new Set(side.resources).size === side.resources.length &&
+      side.resources.every(id => Object.hasOwn(RESOURCES_BY_ID, id) && RESOURCES_BY_ID[id]!.category !== 'bonus' &&
+        availableResource(state, owner, id, false) >= 1);
+  }
+  if (!valid(offer, from, source.gold) || !valid(request, to, target.gold))
+    return refuse('Each court can offer only its available gold and connected resources.');
+  if ((offer.gold && request.gold) || offer.resources.some(id => request.resources.includes(id)))
+    return refuse('Place each item on only one side of the table.');
+  if (!offer.gold && !request.gold && !offer.resources.length && !request.resources.length)
+    return refuse('Choose gold or a resource to begin.');
+
+  const giving = offer.resources.reduce((sum, id) =>
+    sum + (availableResource(state, to, id) > 0 ? 2 : 8), offer.gold);
+  const asking = request.resources.reduce((sum, id) =>
+    sum + (availableResource(state, to, id) > 1 ? 5 : 9), request.gold);
+  const opinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
+  const premium = asking ? Math.min(4, Math.max(0, -opinion)) : 0;
+  const shortfall = asking + premium - giving;
+  if (shortfall > 0) {
+    const reason = premium ? 'Distrust raises this court’s price.' :
+      request.resources.some(id => availableResource(state, to, id) === 1) ? 'This would cost the court its last supply.' :
+      offer.resources.some(id => availableResource(state, to, id) > 0) ? 'The court already has some of the goods you offer.' :
+      'The court wants more in return.';
+    return refuse(reason, shortfall);
+  }
+  const reason = asking ? 'The court will accept these terms.' : 'The court will accept your gift.';
+  const goodwill = earnsGoodwill({ offer, request }) ? ' Goodwill lasts ' + TRADE_DURATION + ' turns.' : '';
+  return { accepted: true, reason: reason + goodwill, shortfall: 0 };
+}
+
 export function resolveDiplomacy(
   state: GameState,
   cmd: Extract<GameCommand, { targetCivId: string }>,
@@ -119,27 +166,30 @@ export function resolveDiplomacy(
       return reject('An active trade agreement and peace are required');
     pair.status = 'alliance';
   } else if (cmd.type === 'TRADE_DEAL') {
-    const seller = state.civs.find((c) => c.id === (cmd.buy ? targetCivId : civId))!;
-    const buyer = state.civs.find((c) => c.id === (cmd.buy ? civId : targetCivId))!;
-    if (
-      pair.status === 'war' ||
-      !RESOURCES_BY_ID[cmd.resource] ||
-      RESOURCES_BY_ID[cmd.resource]!.category === 'bonus' ||
-      !Number.isSafeInteger(cmd.gold) ||
-      cmd.gold < 1 ||
-      buyer.gold < cmd.gold ||
-      availableResource(state, seller.id, cmd.resource, false) < 1
-    )
-      return reject('Trade unavailable');
-    buyer.gold -= cmd.gold;
-    seller.gold += cmd.gold;
-    pair.deals.push({
-      resource: cmd.resource,
-      gold: cmd.gold,
-      seller: seller.id,
-      buyer: buyer.id,
-      expires: state.turn + TRADE_DURATION,
-    });
+    let terms: DealTerms;
+    if ('buy' in cmd) {
+      if (!(cmd.gold >= 1)) return reject('Enter a positive gold price.');
+      const payment = { gold: cmd.gold, resources: [] };
+      const goods = { gold: 0, resources: [cmd.resource] };
+      terms = cmd.buy ? { offer: payment, request: goods } : { offer: goods, request: payment };
+    } else terms = { offer: cmd.offer, request: cmd.request };
+    const assessment = assessDeal(state, civId, targetCivId, terms);
+    if (!assessment.accepted) return reject(assessment.reason);
+    const { offer, request } = terms;
+    const source = state.civs.find(c => c.id === civId)!;
+    source.gold += request.gold - offer.gold;
+    rival.gold += offer.gold - request.gold;
+    const singleResource = offer.resources.length + request.resources.length === 1;
+    function supply(side: DealSide, seller: string, buyer: string, payment: number) {
+      for (const resource of side.resources) pair.deals.push({
+        resource, seller, buyer, gold: singleResource ? payment : 0, expires: state.turn + TRADE_DURATION,
+      });
+    }
+    supply(offer, civId, targetCivId, request.gold);
+    supply(request, targetCivId, civId, offer.gold);
+    if (earnsGoodwill(terms))
+      pair.giftTurns = { ...pair.giftTurns, [civId]: state.turn };
+    return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId, terms };
   }
   return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId };
 }

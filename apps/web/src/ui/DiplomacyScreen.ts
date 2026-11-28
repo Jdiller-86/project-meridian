@@ -1,9 +1,9 @@
-import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
 import {
-  availableResource, isEliminated, relation, relationshipFactors, TRADE_DURATION,
+  isEliminated, relation, relationshipFactors, TRADE_DURATION,
   type Civilization, type GameCommand, type GameState, type SimEvent,
 } from '@meridian/sim-core';
-import type { CartographyDropdown, Choice } from './CartographyDropdown.js';
+import { describeSide, renderDealTable } from './dealTable.js';
 import { eras } from './codexEntries.js';
 import { treatyLabels } from './unitAllegiance.js';
 import './diplomacy.css';
@@ -14,8 +14,6 @@ const portrait = (civ: Civilization) => '/assets/diplomacy/' + civ.templateId + 
 
 export class DiplomacyScreen {
   private readonly dialog = byId<HTMLDialogElement>('diplomacy');
-  private readonly offers = byId<CartographyDropdown>('dip-resource');
-  private readonly price = byId<HTMLInputElement>('trade-price');
   private selected = '';
   private lastState?: GameState;
 
@@ -119,15 +117,31 @@ export class DiplomacyScreen {
     byId('dip-trait').querySelector('span')!.textContent = def.alwaysOnTrait.description;
     byId('dip-status').textContent = treatyLabels[pair.status];
     byId('dip-status').dataset.status = pair.status;
-    byId('dip-viewpoint').textContent = def.leader + '’s view of your civilization';
     const factors = relationshipFactors(state, rival.id, human.id);
-    byId('dip-score').textContent = signed(Object.values(factors).reduce((sum, n) => sum + n, 0));
-    byId('dip-factors').replaceChildren(...Object.entries(factors).flatMap(([label, value]) => {
+    const score = Object.values(factors).reduce((sum, n) => sum + n, 0);
+    const mood = score > 0 ? 'Favorable' : score < 0 ? 'Unfavorable' : 'Neutral';
+    const reasons: Record<keyof typeof factors, string> = {
+      'Base Personality': def.leader + (factors['Base Personality'] > 0 ? ' is inclined to cooperate.' : ' is wary of foreign powers.'),
+      'Close Borders Tension': 'Your borders compete for ' + pair.contested + ' tiles.',
+      'Active Trade': 'Your courts maintain an active supply agreement.',
+      'Recent Gift': 'Your gift is remembered for ' + ((pair.giftTurns?.[human.id] ?? state.turn) + TRADE_DURATION - state.turn) + ' more turns.',
+      'Military Strength': 'Your army has less than half their fighting strength.',
+      'Peace Treaty / Shared War': pair.status === 'alliance' ? 'Your civilizations are allies.' : pair.treaty ? 'You have signed a peace treaty.' : 'You share an enemy.',
+      'Victory Threat': 'Your progress toward victory worries this court.',
+      'Past War': 'Your civilizations have been at war. The grievance fades over time.',
+    };
+    const active = (Object.keys(reasons) as (keyof typeof factors)[]).filter(key => factors[key])
+      .sort((a, b) => Math.abs(factors[b]) - Math.abs(factors[a]) ||
+        Number(a === 'Base Personality') - Number(b === 'Base Personality'));
+    byId('dip-viewpoint').textContent = active.length ? reasons[active[0]!] : def.leader + ' has no strong feelings about your civilization yet.';
+    byId('dip-score').textContent = mood + ' (' + signed(score) + ')';
+    byId('dip-factors').replaceChildren(...active.flatMap(label => {
       const key = document.createElement('dt'), amount = document.createElement('dd');
-      key.textContent = label;
-      amount.textContent = signed(value);
+      key.textContent = reasons[label];
+      amount.textContent = signed(factors[label]);
       return [key, amount];
     }));
+    if (!active.length) byId('dip-factors').textContent = 'No active relationship modifiers.';
     const treaty = byId<HTMLButtonElement>('dip-treaty-action');
     treaty.hidden = pair.status === 'alliance';
     treaty.disabled = !war && !deals.length;
@@ -151,50 +165,15 @@ export class DiplomacyScreen {
       const row = document.createElement('li'), name = document.createElement('strong'), duration = document.createElement('span');
       const buying = d.buyer === human.id, turns = d.expires - state.turn;
       name.textContent = (buying ? 'Importing ' : 'Exporting ') + RESOURCES_BY_ID[d.resource]!.name;
-      duration.textContent = d.gold + ' gold ' + (buying ? 'paid' : 'received') + ' · ' + turns + (turns === 1 ? ' turn left' : ' turns left') + ' · Ends turn ' + d.expires;
+      duration.textContent = (d.gold ? d.gold + ' gold ' + (buying ? 'paid' : 'received') + ' · ' : '') + turns + (turns === 1 ? ' turn left' : ' turns left') + ' · Ends turn ' + d.expires;
       row.append(name, duration);
       return row;
     }));
-    const choices: Choice[] = [];
-    if (!war) for (const res of RESOURCE_LIST.filter(r => r.category !== 'bonus')) {
-      for (const buy of [true, false]) {
-        const seller = buy ? rival : human, buyer = buy ? human : rival;
-        if (buyer.gold >= 1 && availableResource(state, seller.id, res.id, false) >= 1)
-          choices.push([(buy ? 'buy/' : 'sell/') + res.id, (buy ? 'Buy ' : 'Sell ') + res.name]);
-      }
-    }
-    const form = byId<HTMLFormElement>('dip-form');
-    form.hidden = !choices.length;
-    byId('dip-trade-note').textContent = war ? 'Trade is suspended while you are at war.' : choices.length ?
-      '' : 'Trade needs an available luxury or strategic resource and a buyer with gold.';
-    if (!choices.length) return;
-    this.offers.configure('Trade resource', choices);
-    const terms = () => {
-      const [side, id] = this.offers.value.split('/');
-      const buy = side === 'buy';
-      const resource = RESOURCE_LIST.find(r => r.id === id)!;
-      const payer = buy ? human : rival;
-      this.price.max = String(payer.gold);
-      byId('dip-trade-note').textContent = buy ? 'Your treasury · ' + human.gold + ' gold' : def.name + '’s treasury · ' + rival.gold + ' gold';
-      byId('dip-offer').textContent = this.price.validity.valid
-        ? (buy ? 'You pay ' : def.name + ' pays ') + this.price.valueAsNumber + ' gold now. ' +
-          (buy ? def.name + ' supplies ' : 'You supply ') + resource.name + ' for ' + TRADE_DURATION + ' turns.'
-        : 'Enter a whole price from 1 to ' + payer.gold + ' gold.';
-      return { buy, resource: resource.id };
-    };
-    const updatePrice = () => {
-      const payer = this.offers.value.startsWith('buy/') ? human : rival;
-      this.price.value = String(Math.min(payer.gold, Math.max(1, this.price.valueAsNumber || 1)));
-      this.price.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    this.offers.onchange = updatePrice;
-    this.price.oninput = terms;
-    this.price.value = '5';
-    updatePrice();
-    form.onsubmit = e => {
-      e.preventDefault();
-      const offer = terms();
-      this.issue({ ...parties, type: 'TRADE_DEAL', ...offer, gold: this.price.valueAsNumber }, 'Trade agreement signed with ' + def.name + '.', 'dip-trade');
-    };
+    renderDealTable(state, human, rival, war, terms => {
+      const offered = describeSide(terms.offer), requested = describeSide(terms.request);
+      const message = requested ? 'Agreement signed. You give ' + offered + ' and receive ' + requested + '.' :
+        'You gave ' + def.name + ' ' + offered + '.';
+      this.issue({ ...parties, type: 'TRADE_DEAL', ...terms }, message, 'dip-receipt');
+    });
   }
 }

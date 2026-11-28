@@ -556,6 +556,9 @@ export function restoreGameState(saved: GameState): GameState {
         (pair) =>
           pair &&
           ['peace', 'war', 'alliance'].includes(pair.status) &&
+          (pair.giftTurns === undefined || (pair.giftTurns !== null && typeof pair.giftTurns === 'object' &&
+            !Array.isArray(pair.giftTurns) && Object.entries(pair.giftTurns).every(([id, turn]) =>
+              owners.has(id) && Number.isSafeInteger(turn) && turn >= 0 && turn <= saved.turn))) &&
           Array.isArray(pair.deals) &&
           pair.deals.every(
             (d) =>

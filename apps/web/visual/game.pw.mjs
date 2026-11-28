@@ -46,9 +46,9 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await page.keyboard.press('Escape');
   await page.locator('#btn-diplomacy').click();
   await expect(page.locator('#dip-content')).toContainText('Relationship');
-  await page.getByRole('combobox', { name: 'Trade resource' }).click();
-  await page.getByRole('option', { name: 'Buy Silk' }).click();
-  await page.getByRole('button', { name: 'Sign trade', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Egypt offers Silk' }).check();
+  await page.getByRole('button', { name: 'Use counteroffer' }).click();
+  await page.getByRole('button', { name: 'Propose deal' }).click();
   await expect(page.locator('#dip-content')).toContainText('Importing Silk');
   await expect(page.locator('#dip-deals')).toContainText('5 gold paid · 15 turns left');
   await page.getByRole('button', { name: 'Offer alliance' }).click();
@@ -63,7 +63,7 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#dip-agreements')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Propose peace' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign trade', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Propose deal' })).toBeHidden();
 });
 
 for (const width of [390, 1280]) {
@@ -82,15 +82,22 @@ for (const width of [390, 1280]) {
     await expect(screen.locator('#dip-portrait')).toHaveAttribute('src', /greece.webp$/);
     await expect(screen.locator('#dip-agreements')).toBeHidden();
     await screen.locator('summary').click();
-    await expect(screen.locator('#dip-factors')).toContainText('Close Borders Tension');
-    const price = screen.getByRole('spinbutton', { name: 'Gold price' });
+    await expect(screen.locator('#dip-factors')).toContainText('Your borders compete for 8 tiles.');
+    await screen.getByRole('checkbox', { name: 'You offer Iron' }).check();
+    const price = screen.getByRole('spinbutton', { name: 'Greece offers in gold' });
     await price.fill('61');
-    await screen.getByRole('button', { name: 'Sign trade' }).click();
-    await expect(price).toHaveAttribute('aria-invalid', 'true');
+    await expect(screen.getByRole('button', { name: 'Propose deal' })).toBeDisabled();
+    await expect(screen.locator('#dip-offer')).toContainText('available gold');
     await price.fill('12');
-    await expect(screen.locator('#dip-offer')).toHaveText('Greece pays 12 gold now. You supply Iron for 15 turns.');
-    await screen.getByRole('button', { name: 'Sign trade' }).click();
-    await expect(screen.locator('#dip-deals')).toContainText('12 gold received');
+    await screen.getByRole('button', { name: 'Use counteroffer' }).click();
+    const agreed = await price.inputValue();
+    expect(Number(agreed)).toBeGreaterThan(0);
+    expect(Number(agreed)).toBeLessThan(12);
+    await screen.getByRole('button', { name: 'Propose deal' }).click();
+    await expect(screen.locator('#dip-deals')).toContainText(agreed + ' gold received');
+    await screen.getByRole('spinbutton', { name: 'You offer in gold' }).fill('5');
+    await screen.getByRole('button', { name: 'Send gift' }).click();
+    await expect(screen.locator('#dip-factors')).toContainText('Your gift is remembered for 15 more turns.');
     await roster.getByRole('button', { name: /Mongolia/ }).click();
     await expect(screen.locator('#dip-form')).toBeHidden();
     await screen.getByRole('button', { name: 'Propose peace' }).click();

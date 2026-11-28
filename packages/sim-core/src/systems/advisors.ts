@@ -10,7 +10,7 @@ import type { PlayerCommand } from '../commands/types.js';
 import { getTileMoveCost } from './pathfinding.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
-import { atWar, availableResource, relation } from './diplomacy.js';
+import { assessDeal, atWar, availableResource, relation } from './diplomacy.js';
 import {
   calculateRushBuyCost,
   getProductionItemCost,
@@ -510,12 +510,15 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
           availableResource(state, human.id, r.id) === 0 &&
           availableResource(state, rival.id, r.id, false) > 0,
       );
-      if (luxury && human.gold >= 5)
+      const price = luxury && assessDeal(state, human.id, rival.id, {
+        offer: { gold: 0, resources: [] }, request: { gold: 0, resources: [luxury.id] },
+      }).shortfall;
+      if (luxury && price && human.gold >= price)
         propose(
           foreign,
-          `Buy ${luxury.name} from ${name} for 5 gold. Its arrival would raise the happiness cap in each of our cities.`,
-          'Buy ' + luxury.name + ' · 5 gold',
-          { type: 'TRADE_DEAL', ...parties, buy: true, resource: luxury.id, gold: 5 },
+          `Buy ${luxury.name} from ${name} for ${price} gold. Its arrival would raise the happiness cap in each of our cities.`,
+          'Buy ' + luxury.name + ' · ' + price + ' gold',
+          { type: 'TRADE_DEAL', ...parties, buy: true, resource: luxury.id, gold: price },
         );
     }
   }
