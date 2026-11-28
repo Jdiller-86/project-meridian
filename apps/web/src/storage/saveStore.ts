@@ -1,7 +1,7 @@
 import { CIVS_BY_ID } from '@meridian/content';
 import { restoreGameState, type GameState } from '@meridian/sim-core';
 
-import type { HistoryEntry } from '../ui/eventHistory.js';
+import { restoreHistory, type HistoryEntry } from '../ui/eventHistory.js';
 
 export interface CampaignSave { state: GameState; history: HistoryEntry[]; tutorial?: string }
 
@@ -82,8 +82,7 @@ function decode(data: GameState & {eventHistory?: unknown; tutorial?: unknown}):
   const game = restoreGameState(rawState);
   if (game.civs.filter(c => c.isHuman && c.templateId !== 'barbarians').length !== 1)
     throw new Error('No playable civilization');
-  const history: HistoryEntry[] = Array.isArray(eventHistory) ? eventHistory.filter(entry =>
-    Number.isInteger(entry?.turn) && typeof entry.title === 'string' && typeof entry.body === 'string') : [];
+  const history = restoreHistory(eventHistory, game);
   return {state: game, history, tutorial: typeof tutorial === 'string' ? tutorial : undefined};
 }
 

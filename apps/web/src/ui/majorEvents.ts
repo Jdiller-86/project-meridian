@@ -32,16 +32,16 @@ export function wartimeSummary(state: GameState): EventNotice[] {
     body: 'Your units and cities are open to attack.', pictures: rivals.map(portrait), urgent: true }] : [];
 }
 
-export function majorEvents(before: GameState, state: GameState, events: SimEvent[]): EventNotice[] {
+export function majorEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const player = state.civs.find(civ => civ.isHuman)!.id;
-  const notices: EventNotice[] = [];
-  const report = (title: string, body: string, src: string, urgent = false) =>
-    notices.push({ title, body, pictures: [{ src }], urgent });
+  const notices: (EventNotice & { civIds: string[] })[] = [];
+  const report = (title: string, body: string, src: string, urgent = false, civIds = [player]) =>
+    notices.push({ title, body, pictures: [{ src }], urgent, civIds });
   const rivals = state.civs.filter(civ => civ.id !== player && civ.templateId !== 'barbarians');
   for (const civ of rivals) {
     if (!relation(before, player, civ.id).met && relation(state, player, civ.id).met) {
       const rival = nation(state, civ.id);
-      notices.push({ reveal: 'Civilization discovered', title: 'First contact with ' + rival.name, body: rival.leader + ' can now be reached through Diplomacy.', pictures: [portrait(rival)] });
+      notices.push({ reveal: 'Civilization discovered', title: 'First contact with ' + rival.name, body: rival.leader + ' can now be reached through Diplomacy.', pictures: [portrait(rival)], civIds: [player, civ.id] });
     }
   }
   const advance = events.find(e => e.type === 'ERA_ADVANCED' && e.civId === player);
@@ -66,7 +66,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const civ = nation(state, player);
         const entersEra = advance?.type === 'ERA_ADVANCED' && tech.era === advance.era;
         notices.push({
-          reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
+          civIds: [player], reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
           title: tech.name + (tech.kind === 'civic' ? ' researched' : ' discovered'),
           body: [tech.description, tech.government ? 'Choose a government in the Technology Tree.' : '',
             entersEra ? civ.name + ' enters the ' + era + ' Era. ' + civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : ''].filter(Boolean).join(' '),
@@ -92,13 +92,13 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           : (alliance ? 'Alliance with ' : 'Peace with ') + rival.name;
         const body = war ? 'Your units and cities are open to attack. Trade agreements with ' + rival.name + ' have ended.'
           : alliance ? 'Your civilizations have entered an alliance.' : 'Hostilities between your civilizations have ended.';
-        notices.push({ title, body, pictures: [portrait(rival)], urgent: war });
+        notices.push({ title, body, pictures: [portrait(rival)], urgent: war, civIds: [event.civId, event.targetCivId] });
         break;
       }
       case 'CIV_ELIMINATED': {
         if (event.civId === player || !relation(state, player, event.civId).met) break;
         const rival = nation(state, event.civId);
-        notices.push({ title: rival.name + ' eliminated', body: rival.name + ' is out of the campaign.', pictures: [portrait(rival)] });
+        notices.push({ title: rival.name + ' eliminated', body: rival.name + ' is out of the campaign.', pictures: [portrait(rival)], civIds: [event.civId] });
         break;
       }
       case 'CITY_FLIPPED':
@@ -106,12 +106,14 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const id = event.type === 'CITY_FLIPPED' ? event.cityId : event.capturedCityId;
         if (!id) break;
         const city = state.cities[id];
-        const wasYours = before.cities[id]?.ownerCivId === player;
+        const previousOwner = event.type === 'CITY_FLIPPED' ? event.from : before.cities[id]?.ownerCivId;
+        const wasYours = previousOwner === player;
         if (!city || (!wasYours && city.ownerCivId !== player)) break;
         const peaceful = event.type === 'CITY_FLIPPED';
         const title = city.name + (wasYours ? ' lost' : peaceful ? ' joins your civilization' : ' captured');
         report(title, city.name + (peaceful ? ' has pledged allegiance to ' : ' is now under the control of ') +
-          (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.', '/assets/events/city-allegiance.webp', wasYours);
+          (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.', '/assets/events/city-allegiance.webp', wasYours,
+          [previousOwner ?? player, city.ownerCivId]);
         break;
       }
       case 'CITY_FOUNDED':
@@ -140,7 +142,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           ? { key: 'techs/' + reward.techId, name: TECHS_BY_ID[reward.techId]!.name + ' insight · ' + reward.amount + ' science saved', image: art('techs', reward.techId) }
           : { key: reward.kind === 'gold' ? 'mechanics/treasury' : 'mechanics/research',
             name: '+' + reward.amount + ' ' + reward.kind, image: art('icons', reward.kind) };
-        notices.push({ title, body, reveal: 'Expedition report', pictures: [{ src: entry.image, key: entry.key }],
+        notices.push({ title, body, civIds: [player], reveal: 'Expedition report', pictures: [{ src: entry.image, key: entry.key }],
           rewards: { label: 'Reward', items: [item] } });
         break;
       }
@@ -150,15 +152,15 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const project = BUILDINGS_BY_ID[event.id];
         if (!city || !project || (project.kind !== 'wonder' && !(project.kind === 'module' && city.ownerCivId === player))) break;
         const builder = city.ownerCivId === player ? city.name : relation(state, player, city.ownerCivId).met ? nation(state, city.ownerCivId).name : 'A distant civilization';
-        report(project.name + ' completed', builder + ' completed ' + project.name + '.', '/assets/city-ledger/projects/' + project.id + '.webp');
+        report(project.name + ' completed', builder + ' completed ' + project.name + '.', '/assets/city-ledger/projects/' + project.id + '.webp', false, [city.ownerCivId]);
         break;
       }
       case 'GLOBAL_ALERT': {
-        const who = event.civId === player ? 'You' : nation(state, event.civId).name;
+        const who = event.civId === player ? 'You' : relation(state, player, event.civId).met ? nation(state, event.civId).name : 'A distant civilization';
         const space = event.project === 'spaceship';
         report(who + (space ? ' launched a spaceship' : ' began the World Bank'),
           (space ? 'The ship is due to arrive on turn ' : 'The bank is due to open on turn ') + event.turn + '.',
-          art('icons', 'victory'), event.civId !== player);
+          art('icons', 'victory'), event.civId !== player, [event.civId]);
         break;
       }
     }

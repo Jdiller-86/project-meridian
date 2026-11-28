@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createInitialGameState, pairKey, type SimEvent } from '@meridian/sim-core';
 import { majorEvents } from '../src/ui/majorEvents.js';
 
-import { campaignEvents } from '../src/ui/eventHistory.js';
+import { campaignEvents, restoreHistory } from '../src/ui/eventHistory.js';
 
 function campaign() {
   const before = createInitialGameState(2026, 44, 28, 6, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
@@ -77,4 +77,38 @@ it('announces public wonders without revealing an unmet builder and shows projec
   expect(reports[0]!.body).toContain('A distant civilization');
   expect(reports[0]!.body).not.toContain(city.name);
   expect(reports[1]).toMatchObject({ body: expect.stringContaining('turn 77'), urgent: true });
+});
+
+it('indexes shared reports under both participants and keeps anonymous world news anonymous after contact', () => {
+  const { before, state, human, rival, home } = campaign();
+  const pair = pairKey(human.id, rival.id);
+  delete before.diplomacy[pair];
+  const project: SimEvent = { type: 'GLOBAL_ALERT', civId: rival.id, project: 'spaceship', turn: 12 };
+  const distant = campaignEvents(before, before, [project]).records[0]!;
+  expect(distant).toMatchObject({ title: 'A distant civilization launched a spaceship', civIds: [] });
+  state.diplomacy[pair] = { met: true, status: 'peace', deals: [], contested: 0 };
+  const { records } = campaignEvents(before, state, [
+    { type: 'CITY_GREW', cityId: home.id, population: 3 },
+    { type: 'DIPLOMACY_CHANGED', action: 'TRADE_DEAL', civId: rival.id, targetCivId: human.id },
+    project,
+  ]);
+  expect(records.map(({title, civIds}) => [title, civIds])).toEqual([
+    ['First contact with Egypt', [human.id, rival.id]], ['Egypt launched a spaceship', [rival.id]],
+    [home.name + ' grew', [human.id]], ['Trade agreement signed', [human.id, rival.id]],
+  ]);
+  expect(restoreHistory([distant, ...records], state)).toEqual([distant, ...records]);
+});
+
+it('attributes identifiable legacy reports and preserves ambiguous entries in the full timeline', () => {
+  const { state, human, rival } = campaign();
+  state.diplomacy[pairKey(human.id, rival.id)] = { met: true, status: 'peace', deals: [], contested: 0 };
+  const legacy = [
+    {turn: 1, title: 'The first settlers', body: 'Your settlers set out to found a capital.'},
+    {turn: 2, title: 'Egypt declared war on you', body: 'Your units and cities are open to attack.'},
+    {turn: 3, title: 'Egypt eliminated', body: 'Egypt is out of the campaign.'},
+    {turn: 4, title: 'United Nations completed', body: 'A distant civilization completed United Nations.'},
+  ];
+  const restored = restoreHistory([...legacy, null], state);
+  expect(restored.map(entry => entry.civIds)).toEqual([[human.id], [human.id, rival.id], [rival.id], []]);
+  expect(restored.map(({civIds, ...entry}) => entry)).toEqual(legacy);
 });

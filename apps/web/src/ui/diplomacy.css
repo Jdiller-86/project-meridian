@@ -5,6 +5,11 @@
 .chronicle-header { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #a98a60; }
 .chronicle-header > img { width: 44px; height: 44px; object-fit: contain; }
 .chronicle-header h2 { flex: 1; margin: 0; font: 600 clamp(1.35rem, 4vw, 1.9rem)/1.2 var(--font-display); }
+#chronicle-tabs { display: flex; flex: none; gap: 4px; padding: 4px 3px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #947a4b transparent; }
+#chronicle-tabs button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 42px; padding: 4px 10px;
+  white-space: nowrap; font: 600 .93rem var(--font-body); color: #463b29; border: 1px solid #bca47d; background: #efe0be; cursor: var(--cursor-action); }
+#chronicle-tabs img { width: 27px; height: 27px; object-fit: cover; border-radius: 50%; }
+#chronicle-tabs [aria-selected=true] { color: #fff0cd; background: #3b5146; border-color: #354338; }
 .chronicle-pages { min-height: 0; max-height: min(60dvh, 34rem); overflow: auto; overscroll-behavior: contain; text-align: left; }
 .chronicle-pages h3 { margin: .55rem 0 .25rem; font: 600 1rem var(--font-display); color: #684d29; }
 .chronicle-pages ol { padding: 0 0 .5rem; margin: 0; list-style: none; }

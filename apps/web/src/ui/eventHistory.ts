@@ -1,54 +1,57 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
-import { majorEvents, type EventNotice } from './majorEvents.js';
+import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
+import { majorEvents } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
 
 export interface HistoryEntry {
   turn: number;
   title: string;
   body: string;
+  civIds?: string[];
 }
 
 export function openingHistory(state: GameState): HistoryEntry[] {
   const human = state.civs.find(c => c.isHuman)!;
   const capital = Object.values(state.cities).find(city => city.isCapital && city.ownerCivId === human.id);
-  if (!capital) return [{ turn: state.turn, title: 'The first settlers', body: 'Your settlers set out to found a capital.' }];
-  return [{ turn: state.turn, title: capital.name + ' founded', body: capital.name + ' became your capital.' }];
+  if (!capital) return [{ turn: state.turn, civIds: [human.id], title: 'The first settlers', body: 'Your settlers set out to found a capital.' }];
+  return [{ turn: state.turn, civIds: [human.id], title: capital.name + ' founded', body: capital.name + ' became your capital.' }];
 }
 
 export function campaignEvents(before: GameState, state: GameState, events: SimEvent[]) {
-  const reports: EventNotice[] = majorEvents(before, state, events);
+  const reports = majorEvents(before, state, events);
   const turn = before.turn;
-  const entries = reports.map(({ title, body, rewards }) => {
+  const entries = reports.map(({ title, body, rewards, civIds }) => {
     const summary = rewards?.items.length
       ? rewards.label + ' ' + new Intl.ListFormat('en').format(rewards.items.map(item => item.name)) + '.'
       : '';
-    return { turn, title, body: [body, summary].filter(Boolean).join(' ') };
+    return { turn, title, body: [body, summary].filter(Boolean).join(' '), civIds };
   });
   const human = state.civs.find(c => c.isHuman)!;
+  const record = (title: string, body: string, civIds = [human.id]) => entries.push({turn, title, body, civIds});
   for (const event of events) {
     if (event.type === 'CIV_ELIMINATED' && event.civId === human.id) {
-      entries.push({turn, title: 'Defeat', body: 'Your civilization was eliminated.'});
+      record('Defeat', 'Your civilization was eliminated.');
     } else if (event.type === 'GOVERNMENT_ADOPTED' && event.civId === human.id) {
       const g = GOVERNMENTS_BY_ID[event.governmentId]!;
-      entries.push({turn, title: g.name + ' adopted', body: 'Each city now gains ' + g.amount + ' extra ' + g.yieldType + ' per turn.'});
+      record(g.name + ' adopted', 'Each city now gains ' + g.amount + ' extra ' + g.yieldType + ' per turn.');
     } else if (event.type === 'VICTORY') {
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
-      entries.push({turn, title: winner.isHuman ? 'Victory' : 'Defeat', body: CIVS_BY_ID[winner.templateId]!.name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.'});
+      const name = winner.isHuman || relation(state, human.id, winner.id).met ? CIVS_BY_ID[winner.templateId]!.name : 'A distant civilization';
+      record(winner.isHuman ? 'Victory' : 'Defeat', name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.', [human.id, winner.id]);
     } else if (event.type === 'TILE_IMPROVED') {
       const city = state.cities[event.cityId];
-      if (city?.ownerCivId === human.id) entries.push({turn, title: IMPROVEMENTS_BY_ID[event.improvement]!.name + ' built',
-        body: city.name + ' improved the plot at (' + event.tile.x + ', ' + event.tile.y + ').'});
+      if (city?.ownerCivId === human.id) record(IMPROVEMENTS_BY_ID[event.improvement]!.name + ' built',
+        city.name + ' improved the plot at (' + event.tile.x + ', ' + event.tile.y + ').');
     } else if (event.type === 'CITY_GREW' || event.type === 'PRODUCTION_COMPLETED') {
       const city = state.cities[event.cityId];
       if (city?.ownerCivId !== human.id) continue;
       if (event.type === 'CITY_GREW') {
-        entries.push({turn, title: city.name + ' grew', body: 'Population reached ' + event.population + '.'});
+        record(city.name + ' grew', 'Population reached ' + event.population + '.');
       } else if (event.kind !== 'wonder') {
         const unit = event.kind === 'unit';
         const name = (unit ? UNITS_BY_ID[event.id] : BUILDINGS_BY_ID[event.id])!.name;
-        entries.push({turn, title: name + (unit ? ' trained' : ' completed'), body: (unit ? 'Trained in ' : 'Built in ') + city.name + '.'});
+        record(name + (unit ? ' trained' : ' completed'), (unit ? 'Trained in ' : 'Built in ') + city.name + '.');
       }
     } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'TRADE_DEAL' &&
         (event.civId === human.id || event.targetCivId === human.id)) {
@@ -59,26 +62,67 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         const given = describeSide(playerOffered ? event.terms.offer : event.terms.request);
         const received = describeSide(playerOffered ? event.terms.request : event.terms.offer);
         const body = [given && 'You gave ' + name + ' ' + given + '.', received && name + ' gave you ' + received + '.'].filter(Boolean).join(' ');
-        entries.push({turn, title: given && received ? 'Trade agreement signed' : 'Diplomatic gift', body});
-      } else entries.push({turn, title: 'Trade agreement signed', body: 'Your civilization signed a trade agreement with ' + name + '.'});
+        record(given && received ? 'Trade agreement signed' : 'Diplomatic gift', body, [human.id, rival.id]);
+      } else record('Trade agreement signed', 'Your civilization signed a trade agreement with ' + name + '.', [human.id, rival.id]);
     } else if (event.type === 'COMBAT_RESOLVED' && !event.capturedCityId) {
       const attacker = before.units[event.attackerId];
       const defender = event.defenderId ? before.units[event.defenderId] : undefined;
       if (attacker?.ownerCivId !== human.id && defender?.ownerCivId !== human.id) continue;
       const withdrew = event.withdrew;
       const won = (attacker?.ownerCivId === human.id) === event.attackerWon;
-      entries.push({turn, title: withdrew ? 'Cavalry withdrew' : won ? 'Battle won' : 'Battle lost',
-        body: 'Battle at (' + event.target.x + ', ' + event.target.y + ').'});
+      record(withdrew ? 'Cavalry withdrew' : won ? 'Battle won' : 'Battle lost',
+        'Battle at (' + event.target.x + ', ' + event.target.y + ').', [attacker, defender].flatMap(unit => unit ? [unit.ownerCivId] : []));
     }
   }
+  // An anonymous world report stays anonymous even after its author is encountered.
+  const knownIds = new Set(chronicleCivs(state).map(civ => civ.id));
+  for (const entry of entries) entry.civIds = [...new Set(entry.civIds)].filter(id => knownIds.has(id));
   return { notices: state.winner || isEliminated(state, human) ? [] : reports, records: entries };
 }
 
-export function bindEventHistory(read: () => HistoryEntry[]) {
+function chronicleCivs(state: GameState) {
+  const human = state.civs.find(c => c.isHuman)!;
+  return [human, ...state.civs.filter(c => c !== human && c.templateId !== 'barbarians' && relation(state, human.id, c.id).met)];
+}
+
+// Earlier saves stored only the printed report. Recover participants from
+// identifiable report formats and leave ambiguous world news in All events.
+export function restoreHistory(raw: unknown, state: GameState): HistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const civs = chronicleCivs(state);
+  const human = civs[0]!.id;
+  return raw.flatMap(entry => {
+    if (!entry || !Number.isInteger(entry.turn) || typeof entry.title !== 'string' || typeof entry.body !== 'string') return [];
+    const {turn, title, body} = entry as HistoryEntry;
+    if (Array.isArray(entry.civIds)) {
+      return [{turn, title, body, civIds: civs.filter(c => entry.civIds.includes(c.id)).map(c => c.id)}];
+    }
+    for (const civ of civs.slice(1)) {
+      const name = CIVS_BY_ID[civ.templateId]!.name;
+      if ([name + ' eliminated', name + ' launched a spaceship', name + ' began the World Bank'].includes(title) ||
+        (title.endsWith(' completed') && body.startsWith(name + ' completed ')))
+        return [{turn, title, body, civIds: [civ.id]}];
+      if (['First contact with ' + name, 'Peace with ' + name, 'Alliance with ' + name,
+        name + ' declared war on you', 'You declared war on ' + name].includes(title) ||
+        (['Trade agreement signed','Diplomatic gift'].includes(title) && (body.includes('with ' + name + '.') ||
+          body.includes('You gave ' + name + ' ') || body.includes(name + ' gave you '))) ||
+        (title === 'Defeat' && body.startsWith(name + ' won ')))
+        return [{turn, title, body, civIds: [human, civ.id]}];
+    }
+    const personal = / (founded|grew|trained|adopted|discovered|researched|built|lost|captured|joins your civilization|Era begins|Great People emerge)$/.test(title) ||
+      ['The first settlers','A Great Person emerges','An army takes the field','Victory','Defeat','Battle won','Battle lost',
+        'Cavalry withdrew','Barbarian camp cleared','Ancient ruins explored','Village visited'].includes(title) || body.startsWith('Built in ');
+    return [{turn, title, body, civIds: personal ? [human] : []}];
+  });
+}
+
+export function bindEventHistory(read: () => HistoryEntry[], game: () => GameState) {
   const dialog = document.querySelector<HTMLDialogElement>('#event-history')!;
   const scroll = dialog.querySelector<HTMLElement>('.chronicle-pages')!;
-  function render() {
-    const entries = read();
+  const tabs = document.getElementById('chronicle-tabs')!;
+  let selected = 'all';
+  function renderEntries() {
+    const entries = selected === 'all' ? read() : read().filter(e => e.civIds?.includes(selected));
     const fragment = document.createDocumentFragment();
     let group: HTMLOListElement | undefined;
     let turn: number | undefined;
@@ -101,19 +145,67 @@ export function bindEventHistory(read: () => HistoryEntry[]) {
     }
     if (!entries.length) {
       const empty = document.createElement('p');
-      empty.textContent = 'Future discoveries, battles, and city reports will appear here.';
+      empty.textContent = selected === 'all' ? 'Future discoveries, battles, and city reports will appear here.' : 'No events recorded for this civilization yet.';
       fragment.append(empty);
     }
     scroll.replaceChildren(fragment);
+    scroll.setAttribute('aria-labelledby', 'chronicle-tab-' + selected);
   }
+  function render() {
+    const civs = chronicleCivs(game());
+    if (!civs.some(c => c.id === selected)) selected = 'all';
+    const hadFocus = tabs.contains(document.activeElement);
+    const filters = [{id:'all', label:'All events', portrait:''}, ...civs.map(c => ({
+      id:c.id, label:CIVS_BY_ID[c.templateId]!.name, portrait:'/assets/diplomacy/' + c.templateId + '.webp',
+    }))];
+    tabs.replaceChildren(...filters.map(({id, label, portrait}) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'chronicle-tab-' + id;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', scroll.id);
+      button.setAttribute('aria-selected', String(id === selected));
+      button.tabIndex = id === selected ? 0 : -1;
+      if (portrait) {
+        const image = document.createElement('img');
+        image.src = portrait;
+        image.alt = '';
+        button.append(image);
+      }
+      button.append(label);
+      button.onclick = () => {
+        selected = id;
+        for (const tab of tabs.querySelectorAll('button')) {
+          tab.tabIndex = tab === button ? 0 : -1;
+          tab.setAttribute('aria-selected', String(tab === button));
+        }
+        button.focus();
+        renderEntries();
+        scroll.scrollTop = 0;
+      };
+      return button;
+    }));
+    if (hadFocus) tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+    renderEntries();
+  }
+  tabs.onkeydown = event => {
+    const buttons = [...tabs.querySelectorAll('button')];
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const index = {Home: 0, End: buttons.length - 1, ArrowLeft: (i + buttons.length - 1) % buttons.length,
+      ArrowRight: (i + 1) % buttons.length}[event.key];
+    if (index === undefined) return;
+    event.preventDefault();
+    buttons[index]?.click();
+  };
   function open() {
+    selected = 'all';
     render();
     dialog.showModal();
     scroll.scrollTop = 0;
-    dialog.querySelector('button')!.focus();
+    tabs.querySelector<HTMLButtonElement>('[aria-selected="true"]')!.focus();
   }
   document.getElementById('btn-history')!.onclick = open;
   document.getElementById('endgame-history')!.onclick = open;
-  dialog.querySelector('button')!.onclick = () => dialog.close();
+  dialog.querySelector<HTMLButtonElement>('header button')!.onclick = () => dialog.close();
   return () => { if (dialog.open) render(); };
 }

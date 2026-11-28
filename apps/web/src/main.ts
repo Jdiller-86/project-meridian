@@ -68,7 +68,7 @@ async function bootstrap(): Promise<void> {
   const codex = new CodexModal();
   const campaign = await chooseCampaign(setup, codex);
   let { state, history, campaignId } = campaign;
-  const refreshHistory = bindEventHistory(() => history);
+  const refreshHistory = bindEventHistory(() => history, () => state);
   sound.setEra(state.civs.find(c => c.isHuman)!.era);
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = foundingSettler(state)?.id ?? null;
@@ -79,9 +79,9 @@ async function bootstrap(): Promise<void> {
   let guide: CampaignGuide;
 
   const syncAll = (nextState: GameState, events: SimEvent[] = []) => {
-    refreshHistory();
     sound.play(events);
     state = nextState;
+    refreshHistory();
     sound.setEra(state.civs.find(c => c.isHuman)!.era);
     for (const ev of events) {
       if (

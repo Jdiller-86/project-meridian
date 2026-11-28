@@ -270,7 +270,8 @@
     <dialog id="event-history" class="folio" aria-labelledby="history-title">
       <div class="folio-body">
         <header class="chronicle-header"><img src="/assets/events/chronicle.webp" alt="" /><h2 id="history-title">Event history</h2><button class="hud-btn icon-control" aria-label="Close event history"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
-        <div class="chronicle-pages" tabindex="0" role="region" aria-labelledby="history-title"></div>
+        <div id="chronicle-tabs" role="tablist" aria-label="Civilization history"></div>
+        <div id="chronicle-pages" class="chronicle-pages" tabindex="0" role="tabpanel"></div>
       </div>
     </dialog>
     <dialog id="event-notice" class="folio" role="alertdialog" aria-labelledby="event-kind event-title" aria-describedby="event-body event-rewards">
