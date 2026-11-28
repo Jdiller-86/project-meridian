@@ -13,6 +13,7 @@
 #city-modal [hidden] { display: none !important; }
 .city-folio {
   display: grid; grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0; font: 1rem/1.35 var(--font-body);
 }
 .city-mast { position: relative; display: flex; align-items: end; min-height: clamp(110px, 16vh, 155px); isolation: isolate; }
@@ -155,6 +156,16 @@
 #city-yields div { border-inline-end-color: #aa8a5773; }
 #city-modal .city-sections { padding: 6px clamp(5px, 2vw, 22px); gap: 5px; background: #decca8; }
 #city-modal .city-sections button { flex: 1; padding-inline: 5px; }
+@media (min-width: 701px) and (max-width: 900px) {
+  #city-modal .city-sections { padding-inline: 5px; gap: 3px; }
+  #city-modal .city-sections button { font: 700 .95rem var(--font-body); padding-inline: 3px; gap: 4px; }
+  #city-modal .city-sections img { width: 23px; height: 23px; }
+}
+@media (max-height: 420px) {
+  .city-mast { min-height: 60px; }
+  .city-heading { padding-block: 4px; }
+  #city-modal-title { font-size: 1.6rem; }
+}
 #city-modal #city-improvement-count {
   min-width: 1.45em; padding: 1px 4px; text-align: center; color: #ffedbd;
   background: url('/assets/ui/chrome/population-inlay.png') center / 100% 100% no-repeat;
