@@ -745,6 +745,12 @@ export class IsoMapView {
     this.dirty = true;
   }
 
+  locateGuideTile() {
+    if (!this.guideDestination) return;
+    this.panToTile(this.guideDestination.x, this.guideDestination.y);
+    this.app.canvas.focus({preventScroll:true});
+  }
+
   guideTileBounds() {
     if (!this.guideDestination) return;
     const {x,y} = this.guideDestination;

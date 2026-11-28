@@ -11,7 +11,7 @@ const lessons = {
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
   growth: ['Improve a tile', 'Choose a marked plot to preview its extra yield. Build the improvement when you’re ready.'],
   holdings: ['Read your city survey', 'The survey lists resources this city connects to your empire.'],
-  units: ['Give a field order', 'Move / attack reveals destinations. You can also fortify this unit to hold its position.'],
+  units: ['Give a field order', 'Choose Move / attack, then pick a destination on the map. To hold this position, choose Fortify.'],
   destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
   turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
   combat: ['Check the odds', 'Compare strengths and the chance of winning before committing to the attack.'],
@@ -29,6 +29,7 @@ const tip = (key: Lesson, targets: string, before?: string) => ({key, targets, b
 export class CampaignGuide {
   private enabled = false;
   private seen = new Set<Lesson>();
+  private located = new Set<Lesson>();
   private current?: Lesson;
   private marked: HTMLElement[] = [];
   private frame = 0;
@@ -36,7 +37,8 @@ export class CampaignGuide {
   get progress() { return this.enabled ? 'field:' + [...this.seen].join(',') : undefined; }
 
   constructor(private readonly state: () => GameState, private readonly selected: () => string | null,
-    private readonly markMap: (show: boolean) => void, private readonly tileBounds: () => DOMRect | undefined, private readonly save: () => void) {
+    private readonly markMap: (show: boolean) => void, private readonly tileBounds: () => DOMRect | undefined,
+    private readonly locateTile: () => void, private readonly save: () => void) {
     const routes = byId('guide-victories');
     for (const [name, rule] of mechanicsGuides.find(guide => guide.id === 'victory')!.sections) {
       const term = document.createElement('dt'), description = document.createElement('dd');
@@ -44,6 +46,21 @@ export class CampaignGuide {
       description.textContent = rule;
       routes.append(term, description);
     }
+    byId('guide-locate').onclick = () => {
+      if (!this.current) return;
+      this.located.add(this.current);
+      this.render();
+      if (this.current === 'destination' && this.tileBounds()) {
+        this.locateTile();
+        return;
+      }
+      const target = this.marked[0];
+      if (target) {
+        target.scrollIntoView({block:'nearest', inline:'nearest'});
+        if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+        target.focus({preventScroll:true});
+      }
+    };
     byId('guide-skip').onclick = () => {
       if (this.current) this.seen.add(this.current);
       const target = this.marked[0];
@@ -66,6 +83,7 @@ export class CampaignGuide {
     observer.observe(byId('tile-readout'), {attributes:true, attributeFilter:['data-empty']});
     document.addEventListener('click', event => {
       if (!this.enabled || !(event.target instanceof Element)) return;
+      if (this.current && event.target.closest('[data-guide-target]')) this.located.add(this.current);
       if (event.target.closest('#decision-list button')) this.seen.add('orders');
       if (event.target.closest('#dip-relations summary')) this.seen.add('diplomacy');
       if (event.target.closest('#council-offices button')) this.seen.add('council');
@@ -100,6 +118,7 @@ export class CampaignGuide {
   }
 
   restore(saved?: string) {
+    this.located.clear();
     const old = oldOrder.indexOf(saved as Lesson);
     this.enabled = !!saved?.startsWith('field:') || old >= 0;
     this.seen = new Set(saved?.startsWith('field:')
@@ -180,10 +199,24 @@ export class CampaignGuide {
     this.markMap(this.current === 'destination');
     byId('settings-guide').textContent = this.enabled ? 'Turn off tutorial hints' : 'Turn on tutorial hints';
     if (!hint || !this.current) { this.panel.hidden = true; return; }
-    const slot = hint.before ? document.querySelector(hint.before)! : byId('guide-map-slot');
-    if (this.panel.nextElementSibling !== slot) slot.before(this.panel);
+    // Hover previews follow the pointer. Keep those hints beside the live readout.
+    const briefing = !this.located.has(this.current) && this.current !== 'map' && this.current !== 'combat';
+    const header = briefing && hint.before && (dialog ?? byId('victory-drawer')).querySelector('header');
+    if (header) {
+      if (header.nextElementSibling !== this.panel) header.after(this.panel);
+    } else {
+      const slot = hint.before ? document.querySelector(hint.before)! : byId('guide-map-slot');
+      if (this.panel.nextElementSibling !== slot) slot.before(this.panel);
+    }
     this.panel.hidden = false;
-    this.panel.classList.toggle('on-map', !hint.before);
+    this.panel.classList.toggle('briefing', briefing);
+    this.panel.classList.toggle('centered', briefing && !hint.before);
+    this.panel.classList.toggle('on-map', !briefing && !hint.before);
+    byId('guide-locate').hidden = !briefing;
+    if (briefing) {
+      this.panel.style.removeProperty('top');
+      this.panel.style.removeProperty('left');
+    }
     const [title, instruction] = lessons[this.current];
     let copy: string = instruction;
     if (this.current === 'growth' && !byId('growth-preview').hidden)
@@ -196,14 +229,14 @@ export class CampaignGuide {
       el.dataset.guideTarget = '';
       el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'),'guide-text'].filter(Boolean).join(' '));
     }
-    if (!hint.before) {
+    if (!briefing && !hint.before) {
       if (this.current === 'destination') this.trackTile();
       else this.place(this.marked[0]!.getBoundingClientRect());
     }
   }
 
   trackTile() {
-    if (this.current !== 'destination') return;
+    if (this.current !== 'destination' || !this.located.has('destination')) return;
     const tile = this.tileBounds();
     this.place(tile && tile.top >= 0 && tile.bottom <= innerHeight && tile.left >= 0 && tile.right <= innerWidth
       ? tile : this.marked[0]!.getBoundingClientRect());

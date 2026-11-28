@@ -329,7 +329,7 @@ async function bootstrap(): Promise<void> {
     location.reload();
   }, 'Could not save your campaign. You are still on the map.');
 
-  guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => {
+  guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => mapView.locateGuideTile(), () => {
       void storageAction(async () => {
         await saveGameState(campaignId, state, history, guide.progress);
       }, 'Could not save tutorial preferences. Use Save to try again.');

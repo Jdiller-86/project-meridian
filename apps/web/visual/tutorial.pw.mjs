@@ -29,6 +29,14 @@ test('a founder learns on the map and can choose production before research on a
   await expect(heading).toHaveText('Found your capital');
   const found = page.locator('#btn-found-city[data-guide-target]');
   await expect(found).toHaveAccessibleDescription(/Found City settles/);
+  const locate = panel.getByRole('button',{name:'Show me'});
+  await expect(locate).toBeInViewport();
+  const intro = await panel.boundingBox();
+  expect(Math.abs(intro.x + intro.width / 2 - 195)).toBeLessThan(2);
+  await page.screenshot({path:info.outputPath('founding-briefing.png')});
+  await locate.focus();
+  await page.keyboard.press('Enter');
+  await expect(found).toBeFocused();
   const a = await found.boundingBox(), b = await panel.boundingBox();
   expect(b.y + b.height).toBeLessThan(a.y);
   await page.screenshot({path:info.outputPath('founding-hint.png')});
@@ -40,6 +48,8 @@ test('a founder learns on the map and can choose production before research on a
   await orders.getByRole('button',{name:/Choose production/}).click();
   await expect(heading).toHaveText('Give the workshop an order');
   const city = page.locator('#city-modal');
+  await city.getByRole('button',{name:'Show me'}).click();
+  await expect(city.locator('[data-guide-target]').first()).toBeFocused();
   const scout = city.getByRole('button',{name:'Queue Scout',exact:true});
   await expect(scout).toHaveAttribute('data-guide-target','');
   await scout.scrollIntoViewIfNeeded();
@@ -55,6 +65,7 @@ test('a founder learns on the map and can choose production before research on a
   await page.keyboard.press('Escape');
   await orders.getByRole('button',{name:/Choose research/}).click();
   await expect(heading).toHaveText('Choose a discovery');
+  await locate.click();
   const pottery = page.locator('[data-tech=pottery] .tech-choice');
   await expect(pottery).toHaveAttribute('data-guide-target','');
   await pottery.click();
@@ -112,8 +123,16 @@ test('a resumed legacy guide follows unit selection, move mode, and an optional 
   await page.locator('#start-continue').click();
   await page.getByRole('button',{name:/Army ready to merge/}).click();
   await expect(page.locator('#guide-heading')).toHaveText('Give a field order');
+  const locate = page.getByRole('button',{name:'Show me'});
+  await expect(locate).toBeVisible();
+  await page.screenshot({path:info.outputPath('field-order-briefing.png')});
+  await locate.click();
+  await expect(page.locator('#btn-move')).toBeFocused();
+  await expect(page.locator('#btn-move')).toHaveAttribute('aria-pressed','false');
   await page.locator('#btn-move[data-guide-target]').click();
   await expect(page.locator('#guide-heading')).toHaveText('Choose a destination');
+  await locate.click();
+  await expect(page.locator('#app canvas')).toBeFocused();
   await page.screenshot({path:info.outputPath('movement-hint.png')});
   const hint = page.locator('#campaign-guide');
   const initial = await hint.boundingBox();
@@ -159,6 +178,7 @@ test('growth teaches the actual plot and build controls when a city can improve 
   await page.getByRole('button',{name:/Choose a tile improvement/}).click();
   const panel = page.locator('#campaign-guide');
   await expect(panel).toContainText('Improve a tile');
+  await panel.getByRole('button',{name:'Show me'}).click();
   await page.locator('#city-territory [data-guide-target]').first().click();
   await expect(panel).toContainText('Compare the yield change');
   await page.locator('#growth-preview [data-guide-target]').click();

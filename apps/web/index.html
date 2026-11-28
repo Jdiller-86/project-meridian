@@ -72,8 +72,9 @@
       <div id="guide-map-slot"></div>
       <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
         <img class="guide-illustration" src="/assets/title/rose.webp" alt="" width="32" height="32" />
-        <div id="guide-copy" aria-live="polite"><h3 id="guide-heading"></h3><p id="guide-text"></p></div>
+        <div id="guide-copy" aria-live="polite" aria-atomic="true"><h3 id="guide-heading"></h3><p id="guide-text"></p></div>
         <button type="button" id="guide-skip" aria-label="Dismiss this hint" title="Dismiss this hint"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
+        <button type="button" id="guide-locate" class="hud-btn hud-btn-primary" hidden>Show me</button>
       </aside>
       <span id="ai-status" role="status"></span>
       <section class="hud-card hud-tile" id="tile-readout" aria-label="Tile information" tabindex="0" data-empty>
