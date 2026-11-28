@@ -1,5 +1,7 @@
 import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
 import { atWar } from './diplomacy.js';
+import { getTileVisibility } from './visibility.js';
+import { maxMoves } from './units.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 
@@ -29,11 +31,11 @@ export function getTileMoveCost(
 
 // A group order is for ready units of one movement domain on the leader's tile.
 export function getMoveGroup(state: GameState, leader: Unit): Unit[] {
-  if (leader.transportId || leader.resting || leader.fortified || leader.movesLeft <= 0) return [];
+  if (leader.transportId || leader.resting || leader.fortified || leader.march || leader.movesLeft <= 0) return [];
   const domain = UNITS_BY_ID[leader.typeId]?.domain;
   return Object.values(state.units).filter(u =>
     u.ownerCivId === leader.ownerCivId && u.pos.x === leader.pos.x && u.pos.y === leader.pos.y &&
-    !u.transportId && !u.resting && !u.fortified && u.movesLeft > 0 && UNITS_BY_ID[u.typeId]?.domain === domain);
+    !u.transportId && !u.resting && !u.fortified && !u.march && u.movesLeft > 0 && UNITS_BY_ID[u.typeId]?.domain === domain);
 }
 
 export function canEmbark(state: GameState, unit: Unit, ship: Unit): boolean {
@@ -69,10 +71,10 @@ export function canDisembark(state: GameState, unit: Unit, target: GridCoord): b
   return !Object.values(state.units).some(hostile) && !Object.values(state.cities).some(hostile);
 }
 
-function foreignOccupants(state: GameState, civId: string): Map<number, string> {
+function foreignOccupants(state: GameState, civId: string, observer?: Civilization): Map<number, string> {
   const occupied = new Map<number, string>();
   for (const actor of [...Object.values(state.units), ...Object.values(state.cities)]) {
-    if (actor.ownerCivId !== civId)
+    if (actor.ownerCivId !== civId && (!observer || getTileVisibility(observer, actor.pos.x, actor.pos.y, state.map.width) === 'VISIBLE'))
       occupied.set(getTileIndex(actor.pos.x, actor.pos.y, state.map.width), actor.ownerCivId);
   }
   return occupied;
@@ -103,6 +105,7 @@ export function findPath(
   state: GameState,
   unitId: string,
   goal: GridCoord,
+  observer?: Civilization,
 ): { path: GridCoord[]; totalCost: number } | null {
   const unit = state.units[unitId];
   if (!unit || unit.resting) return null;
@@ -112,7 +115,9 @@ export function findPath(
   const unlockedTechs = civ?.unlockedTechs ?? [];
 
   const { width, height, tiles } = state.map;
-  const foreign = foreignOccupants(state, unit.ownerCivId);
+  const foreign = foreignOccupants(state, unit.ownerCivId, observer);
+  const costOf = (tile: Tile) => observer && getTileVisibility(observer, tile.x, tile.y, width) === 'UNEXPLORED'
+    ? 1 : getTileMoveCost(tile, unitDef, unlockedTechs);
   const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
   const target = { x: wrapX(goal.x, width), y: goal.y };
 
@@ -126,7 +131,7 @@ export function findPath(
   if (start.x === target.x && start.y === target.y) return { path: [], totalCost: 0 };
 
   const targetTile = tiles[getTileIndex(target.x, target.y, width)]!;
-  if (getTileMoveCost(targetTile, unitDef, unlockedTechs) === null) return null;
+  if (costOf(targetTile) === null) return null;
 
   const key = (c: GridCoord) => `${c.x},${c.y}`;
   const startKey = key(start);
@@ -164,7 +169,7 @@ export function findPath(
     for (const neighbor of getNeighbors8(current, width, height)) {
       const nKey = key(neighbor);
       const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
-      const stepCost = getTileMoveCost(nTile, unitDef, unlockedTechs);
+      const stepCost = costOf(nTile);
       if (stepCost === null) continue;
       if (nKey !== goalKey && foreign.has(getTileIndex(neighbor.x, neighbor.y, width))) continue;
 
@@ -187,6 +192,37 @@ export interface ReachableTile {
   coord: GridCoord;
   cost: number;
   isAttackTarget: boolean;
+}
+
+// A fresh order can enter one adjacent costly tile with any movement left.
+export const canTakeStep = (remaining: number, cost: number, first: boolean) =>
+  remaining > 0 && (first || cost <= remaining);
+export const spendMovement = (remaining: number, cost: number) =>
+  Math.max(0, Math.round((remaining - cost) * 6) / 6);
+
+// One-based turn of travel per step. A spent unit starts moving on turn two.
+export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]): number[] {
+  if (!movers.length) return [];
+  const leader = movers[0]!;
+  const civ = state.civs.find(c => c.id === leader.ownerCivId)!;
+  const full = Math.min(...movers.map(u => maxMoves(civ, u.typeId)));
+  let remaining = Math.min(...movers.map(u => u.movesLeft));
+  let first = true, turn = 1;
+  const turns: number[] = [];
+  for (const step of path) {
+    const tile = state.map.tiles[getTileIndex(step.x, step.y, state.map.width)]!;
+    const cost = getTileVisibility(civ, step.x, step.y, state.map.width) === 'UNEXPLORED'
+      ? 1 : getTileMoveCost(tile, UNITS_BY_ID[leader.typeId]!, civ.unlockedTechs);
+    if (cost === null) return [];
+    if (!canTakeStep(remaining, cost, first)) {
+      turn++;
+      remaining = full;
+    }
+    turns.push(turn);
+    remaining = spendMovement(remaining, cost);
+    first = false;
+  }
+  return turns;
 }
 
 export function getReachableTiles(state: GameState, unitId: string): Map<string, ReachableTile> {

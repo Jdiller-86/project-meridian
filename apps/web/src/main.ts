@@ -108,7 +108,7 @@ async function bootstrap(): Promise<void> {
     const current = selectedUnitId ? state.units[selectedUnitId] : undefined;
     const remaining = current && res.nextState.units[current.id];
     const finished = current && (remaining
-      ? current.movesLeft > 0 && remaining.movesLeft <= 0
+      ? (current.movesLeft > 0 && remaining.movesLeft <= 0) || (!current.march && !!remaining.march)
       : res.events.some(ev => ev.type === 'COMBAT_RESOLVED' && ev.attackerId === current.id));
     if (finished) {
       selectedUnitId = nextReadyUnit(res.nextState, current.id, Object.keys(state.units))?.id ?? null;
@@ -241,7 +241,9 @@ async function bootstrap(): Promise<void> {
                 case 'VICTORY':
                   return true;
                 case 'UNIT_MOVED':
-                  return visible(e.to) && visible(e.from);
+                  return step.nextState.units[e.unitId]?.ownerCivId === human.id || (visible(e.to) && visible(e.from));
+                case 'MOVE_ORDER_CHANGED':
+                  return step.nextState.units[e.unitId]?.ownerCivId === human.id;
                 case 'COMBAT_RESOLVED':
                   return visible(e.target);
                 case 'CITY_FOUNDED':
@@ -263,9 +265,8 @@ async function bootstrap(): Promise<void> {
           for (const step of steps) {
             const movement = step.events.find((e) => e.type === 'UNIT_MOVED');
             const unit = movement && step.nextState.units[movement.unitId];
-            if (unit)
-              status.textContent =
-                'AI Turns… ' + name + ' · ' + UNITS_BY_ID[unit.typeId]!.name + ' moves';
+            if (unit) status.textContent = (unit.ownerCivId === human.id ? 'Your orders' : 'AI Turns… ' + name) +
+              ' · ' + UNITS_BY_ID[unit.typeId]!.name + ' moves';
             history.push(...step.records);
             syncAll(step.nextState, step.events);
             await showNotices(step.notices);
@@ -335,8 +336,8 @@ async function bootstrap(): Promise<void> {
     onZoomChange: (zoom) => hud.updateZoom(zoom),
     onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),
-    onMoveUnit: (unitId, path, moveStack) => {
-      dispatch({ type: 'MOVE_UNIT', unitId, path, moveStack });
+    onMoveUnit: (unitId, path, moveStack, queue = true) => {
+      dispatch({ type: 'MOVE_UNIT', unitId, path, moveStack, queue });
     },
     onAttackTile: (attackerId, target) => {
       dispatch({ type: 'ATTACK_TILE', attackerId, target });

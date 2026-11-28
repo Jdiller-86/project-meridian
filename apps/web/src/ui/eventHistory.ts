@@ -20,11 +20,12 @@ export function openingHistory(state: GameState): HistoryEntry[] {
 export function campaignEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const reports = majorEvents(before, state, events);
   const turn = before.turn;
-  const entries = reports.map(({ title, body, rewards, civIds }) => {
+  const entries = reports.map(({ title, body, rewards, civIds, reveal }) => {
     const summary = rewards?.items.length
       ? rewards.label + ' ' + new Intl.ListFormat('en').format(rewards.items.map(item => item.name)) + '.'
       : '';
-    return { turn, title, body: [body, summary].filter(Boolean).join(' '), civIds };
+    // A queued march can discover a site after the turn counter advances.
+    return { turn: reveal === 'Expedition report' ? state.turn : turn, title, body: [body, summary].filter(Boolean).join(' '), civIds };
   });
   const human = state.civs.find(c => c.isHuman)!;
   const record = (title: string, body: string, civIds = [human.id]) => entries.push({turn, title, body, civIds});

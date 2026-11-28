@@ -1,5 +1,6 @@
 import { createUnit } from './units.js';
 import { findShipLaunch } from './pathfinding.js';
+import { validMarchPath } from './march.js';
 import {
   BUILDINGS_BY_ID,
   CIVS_BY_ID,
@@ -505,6 +506,9 @@ export function restoreGameState(saved: GameState): GameState {
         id === u.id &&
         UNITS_BY_ID[u.typeId] &&
         Number.isFinite(u.movesLeft) &&
+        (u.march === undefined || (u.march && !u.transportId && !u.resting && !u.fortified &&
+          (u.march.group === undefined || (typeof u.march.group === 'string' && u.march.group.length > 0)) &&
+          validMarchPath(saved, u.pos, u.march.path))) &&
         (u.resting === undefined || typeof u.resting === 'boolean') &&
         (!u.resting || (!u.transportId && !u.fortified && u.hp < u.maxHp)) &&
         Number.isFinite(u.hp) &&
@@ -553,6 +557,15 @@ export function restoreGameState(saved: GameState): GameState {
     )
   )
     throw new Error('Invalid game data');
+  const marches = new Map<string, string>();
+  for (const unit of Object.values(saved.units)) {
+    if (!unit.march?.group) continue;
+    const formation = JSON.stringify([unit.ownerCivId, UNITS_BY_ID[unit.typeId]!.domain, unit.pos.x, unit.pos.y,
+      unit.march.path.map(p => [p.x, p.y])]);
+    const previous = marches.get(unit.march.group);
+    if (previous && previous !== formation) throw new Error('Invalid group movement order');
+    marches.set(unit.march.group, formation);
+  }
   if (saved.version === 2) {
     if (
       !saved.diplomacy ||
@@ -603,6 +616,7 @@ export function restoreGameState(saved: GameState): GameState {
     const water = findShipLaunch(state, ship.pos, UNITS_BY_ID[ship.typeId]!, civ, true);
     if (!water) throw new Error('Cannot restore ship: no navigable water is available');
     ship.pos = water;
+    delete ship.march;
     for (const passenger of ship.cargoUnitIds) state.units[passenger]!.pos = { ...water };
     relocated.add(civ.id);
   }

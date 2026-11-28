@@ -242,7 +242,7 @@ test('group orders are contextual, cancellable and move all ready units just onc
     await page.getByRole('button', { name: '3 units here' }).click();
     await page.getByRole('button', { name: 'Move 3 units together' }).click();
     await expect(roster).toBeHidden();
-    await expect(page.locator('#unit-position')).toContainText('highlighted tile for 3 units');
+    await expect(page.locator('#unit-position')).toContainText('destination for 3 units');
   };
   await page.getByRole('button', { name: /Army ready to merge/ }).click();
   await expect(roster).toBeHidden();
@@ -263,6 +263,44 @@ test('group orders are contextual, cancellable and move all ready units just onc
   await page.getByRole('button', { name: '3 units here' }).click();
   await expect(roster.getByRole('button', { name: /Out of moves/ })).toHaveCount(3);
   await expect(page.locator('#btn-move-group')).toBeHidden();
+});
+
+test('Move previews arrival by turn and carries a distant order into the next turn', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('unit-cycle');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.units = {rider:state.units.rider};
+    for (const tile of state.map.tiles) {
+      tile.hasRoad = tile.hasRailroad = false;
+      if (tile.x >= 20 && tile.x <= 23 && tile.y !== 14) tile.terrain = 'mountain';
+    }
+    await saveGameState('autosave',state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-next-unit').click();
+  await page.locator('#btn-move').click();
+  const map = page.locator('#app canvas');
+  await page.mouse.move(784,482);
+  await expect(map).toHaveAttribute('aria-description','This turn');
+  await page.mouse.move(912,546);
+  await expect(map).toHaveAttribute('aria-description','Next turn');
+  await page.mouse.click(912,546);
+  await expect(page.locator('#hud-toast')).toContainText('Route queued');
+  await page.mouse.click(848,514);
+  await expect(page.locator('#unit-status')).toHaveText('Marching to (23, 14)');
+  await expect(page.locator('#btn-cancel-route')).toBeVisible();
+  await page.locator('#btn-end-turn').click();
+  await expect(async () => {
+    const acknowledge = page.getByRole('button', {name:'Acknowledge'});
+    if (await acknowledge.isVisible()) await acknowledge.click();
+    expect(await page.locator('#hud-turn').textContent()).toBe('2');
+  }).toPass({timeout:20000});
+  await expect(page.locator('#unit-position')).toHaveText('Tile (23, 14)');
+  await expect(page.locator('#btn-cancel-route')).toBeHidden();
 });
 
 test('the last movement point passes orders and the camera to the next ready unit', async ({ page }) => {

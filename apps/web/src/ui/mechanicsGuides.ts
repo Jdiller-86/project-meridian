@@ -24,9 +24,9 @@ export const mechanicsGuides: Guide[] = [
   },
   {
     id: 'movement', name: 'Movement and exploration', illustration: ['codex', 'cat_terrain'],
-    introduction: 'Select Move, then choose a highlighted destination. A unit can step in eight directions, including diagonally.',
+    introduction: 'Select Move, then choose a destination. The highlighted tiles are within reach this turn. Choose a farther tile to march there over several turns.',
     sections: [
-      ['Read the route', 'The cost depends on the tile you enter. Forests and hills slow a land unit. Even with a fraction of a move left, it can still step onto one adjacent passable tile. Mountains block land travel.'],
+      ['Read the route', 'The line marks where the unit expects to finish each turn. Roads speed travel, while hills and forests slow it. Timing across unexplored ground is an estimate. The unit continues at the start of your turns and stops if another force or impassable terrain blocks the route. Select it to change the destination or cancel the route.'],
       ['Scout from a hill', 'Most units see two tiles in each direction, or three from hills. Scouts see three tiles on ordinary ground and four from hills. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units.'],
       ['Visit a site', 'Enter a village or ancient ruins to collect gold, science, or an insight that reduces the cost of a specific technology or civic. Occupy a barbarian camp to claim its gold. Your expedition report records the gift in Event history.'],
     ],
@@ -36,7 +36,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'groups', name: 'Group orders and armies', illustration: ['actions', 'form_army'],
     introduction: 'Several units can share a tile. You can march them together or combine three matching fighters into a single army.',
     sections: [
-      ['March together', 'Open the unit count on the selected unit’s card and choose Move units together. The route must be within reach of every member. Only ready units of the same movement domain join. For an attack, select an individual unit.'],
+      ['March together', 'Open the unit count on the selected unit’s card and choose Move units together. Ready units of the same movement domain follow the route together at the slowest member’s pace. Cancel route stops the group. For an attack, select an individual unit.'],
       ['Form an army', 'Gather three combat units of the same type on one tile and choose Form Army. Wake resting units and unload any cargo first. The three units become one army with triple base strength and the best veteran rank among them.'],
     ],
     related: ['mechanics/combat', 'mechanics/healing', 'mechanics/transport'],

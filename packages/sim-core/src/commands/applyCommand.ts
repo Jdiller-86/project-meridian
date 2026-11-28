@@ -9,7 +9,8 @@ import {
 import { CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
-import type { GameState, GridCoord } from '../state/types.js';
+import type { GameState } from '../state/types.js';
+import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
 import { visitSite } from '../systems/discoveries.js';
 import { resolveCombat } from '../systems/combat.js';
 import {
@@ -126,6 +127,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         ship = nextState.units[cmd.shipId];
       if (!unit || !ship || !canEmbark(nextState, unit, ship))
         return reject(state, cmd.type, 'No available transport in reach');
+      delete unit.march;
       unit.transportId = ship.id;
       ship.cargoUnitIds.push(unit.id);
       unit.pos = { ...ship.pos };
@@ -160,77 +162,20 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       const unit = nextState.units[cmd.unitId];
       if (!unit) return reject(nextState, cmd.type, 'Unit not found');
       if (cmd.path.length === 0) return reject(nextState, cmd.type, 'Empty path');
-      if (unit.movesLeft <= 0) return reject(nextState, cmd.type, 'No moves left');
-
-      const unitDef = UNITS_BY_ID[unit.typeId];
-      if (!unitDef) return reject(nextState, cmd.type, 'Unknown unit type');
-      const civ = nextState.civs.find((c) => c.id === unit.ownerCivId);
-      const unlocked = civ?.unlockedTechs ?? [];
-
+      if (!cmd.queue && unit.movesLeft <= 0) return reject(state, cmd.type, 'No moves left');
+      if (cmd.queue && !validMarchPath(state, unit.pos, cmd.path)) return reject(state, cmd.type, 'Invalid route');
       const movers = cmd.moveStack ? getMoveGroup(nextState, unit) : [unit];
       if (cmd.moveStack && movers.length < 2) return reject(state, cmd.type, 'Choose two ready units on one tile');
-      let remaining = Math.min(...movers.map(m => m.movesLeft));
-      const from = { ...unit.pos };
-      const traversed: GridCoord[] = [];
-      const events: SimEvent[] = [];
-
-      let prevPos = { ...unit.pos };
-      for (const step of cmd.path) {
-        if (remaining <= 0) break;
-        const wx = wrapX(step.x, width);
-        if (
-          !Number.isInteger(step.x) ||
-          !Number.isInteger(step.y) ||
-          step.y < 0 ||
-          step.y >= height
-        )
-          break;
-        if (chebyshevDistance(prevPos, { x: wx, y: step.y }, width) !== 1) break;
-        const tile = nextState.map.tiles[getTileIndex(wx, step.y, width)]!;
-        const cost = getTileMoveCost(tile, unitDef, unlocked);
-        if (cost === null || (traversed.length > 0 && cost > remaining)) break;
-
-        const hasEnemy = Object.values(nextState.units).some(
-          (u) => u.pos.x === wx && u.pos.y === step.y && u.ownerCivId !== unit.ownerCivId,
-        );
-        if (
-          hasEnemy ||
-          Object.values(nextState.cities).some(
-            (c) => c.pos.x === wx && c.pos.y === step.y && c.ownerCivId !== unit.ownerCivId,
-          )
-        )
-          break;
-
-        traversed.push({ x: wx, y: step.y });
-        remaining = Math.round((remaining - cost) * 6) / 6;
-        for (const m of movers) {
-          m.pos = { x: wx, y: step.y };
-          for (const id of m.cargoUnitIds) nextState.units[id]!.pos = { ...m.pos };
-          m.movesLeft = Math.max(0, Math.round((m.movesLeft - cost) * 6) / 6);
-          m.fortified = false;
-        }
-        prevPos = { x: wx, y: step.y };
-        recomputeVisibility(nextState, unit.ownerCivId);
-        updateContacts(nextState);
-
-        events.push(...visitSite(nextState, unit.ownerCivId, tile));
-      }
-
-      if (traversed.length === 0) {
-        return reject(nextState, cmd.type, 'Could not move along path');
-      }
-
-      for (const m of movers) {
-        events.push({
-          type: 'UNIT_MOVED',
-          unitId: m.id,
-          from,
-          to: { ...m.pos },
-          path: traversed,
-        });
-      }
-      events.push({ type: 'FOG_UPDATED', civId: unit.ownerCivId });
-      return { nextState, events };
+      const events = moveAlongPath(nextState, movers, cmd.path, !!cmd.queue);
+      return events.length ? {nextState, events} : reject(state, cmd.type, 'Could not move along path');
+    }
+    case 'CANCEL_MOVE': {
+      const unit = nextState.units[cmd.unitId];
+      if (!unit?.march) return reject(state, cmd.type, 'No movement order');
+      const group = unit.march.group;
+      for (const member of Object.values(nextState.units))
+        if (member === unit || (group && member.ownerCivId === unit.ownerCivId && member.march?.group === group)) delete member.march;
+      return {nextState, events:[{type:'MOVE_ORDER_CHANGED', unitId:unit.id, status:'cancelled'}]};
     }
 
     case 'ATTACK_TILE': {
@@ -256,6 +201,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (events.length === 0) {
         return reject(nextState, cmd.type, 'No valid combat target on tile');
       }
+      delete unit.march;
       for (const contender of [active, defendingCiv]) {
         if (!isEliminated(state, contender) && isEliminated(nextState, contender)) {
           removeDefeatedForces(nextState, contender);
@@ -326,6 +272,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         if (unit.hp >= unit.maxHp) return reject(state, cmd.type, 'Unit is at full health');
         if (unit.movesLeft <= 0) return reject(state, cmd.type, 'No moves left');
         unit.fortified = false;
+        delete unit.march;
         unit.resting = true;
         unit.movesLeft = 0;
       } else {
@@ -337,6 +284,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     case 'FORTIFY_UNIT': {
       const unit = nextState.units[cmd.unitId];
       if (!unit) return reject(nextState, cmd.type, 'Unit not found');
+      delete unit.march;
       unit.fortified = true;
       unit.movesLeft = 0;
       return {
@@ -554,6 +502,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         return reject(nextState, cmd.type, 'Not active civilization');
       }
       const events = resolveEndTurn(nextState, cmd.civId);
+      if (!nextState.winner) events.push(...resumeMarches(nextState));
       return { nextState, events };
     }
   }

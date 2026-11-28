@@ -40,6 +40,7 @@ import {
   tileYields,
   chebyshevDistance,
   findPath,
+  routeTurns,
   getProductionItemCost,
   getReachableTiles,
   getMoveGroup,
@@ -162,7 +163,7 @@ export interface IsoMapCallbacks {
   onZoomChange?: (zoom: number) => void;
   onSelectUnit?: (unitId: string | null) => void;
   onOpenCity?: (cityId: string) => void;
-  onMoveUnit?: (unitId: string, path: GridCoord[], moveStack?: boolean) => void;
+  onMoveUnit?: (unitId: string, path: GridCoord[], moveStack?: boolean, queue?: boolean) => void;
   onAttackTile?: (attackerId: string, target: GridCoord) => void;
 }
 
@@ -243,7 +244,6 @@ export class IsoMapView {
   private isDragging = false;
   private isRightPreview = false;
   private moveMode: MoveMode = false;
-  private groupPace = 0;
   private guideDestination?: GridCoord;
   private hoverKey = '';
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -583,7 +583,6 @@ export class IsoMapView {
     if (this.moveMode === 'group' && unit) {
       const members = getMoveGroup(this.state, unit);
       const slowest = members.reduce((a, b) => a.movesLeft <= b.movesLeft ? a : b, unit);
-      this.groupPace = slowest.movesLeft;
       this.reachable = getReachableTiles(this.state, slowest.id);
       for (const [key, tile] of this.reachable) if (tile.isAttackTarget) this.reachable.delete(key);
     } else {
@@ -775,17 +774,28 @@ export class IsoMapView {
     this.callbacks.onMoveModeChange?.(mode);
     this.hoverKey = '';
     this.clearRoute();
-    this.pathLabel.visible = false;
   }
 
   private routeTo(unit: Unit, target: GridCoord) {
-    if (this.moveMode === 'group') {
-      const reach = this.reachable.get(`${target.x},${target.y}`);
-      if (!reach) return null;
-      // Even a unit with a fraction of a move can enter one adjacent costly tile.
-      if (reach.cost > this.groupPace) return { path: [target], totalCost: reach.cost };
+    const civ = this.state.civs.find(c => c.isHuman)!;
+    const reachable = this.reachable.get(target.x + ',' + target.y);
+    const seen = this.isVisible(target.x, target.y);
+    const attack = seen && reachable?.isAttackTarget === true;
+    if (seen && !attack && [...Object.values(this.state.units), ...Object.values(this.state.cities)].some(
+      actor => actor.ownerCivId !== civ.id && actor.pos.x === target.x && actor.pos.y === target.y)) return null;
+    const route = findPath(this.state, unit.id, target, civ);
+    if (!route?.path.length) return null;
+    const movers = this.moveMode === 'group' ? getMoveGroup(this.state, unit) : [unit];
+    let path = route.path;
+    let turns = routeTurns(this.state, movers, path);
+    if (reachable && turns.at(-1) !== 1 && chebyshevDistance(unit.pos, target, this.state.map.width) === 1) {
+      path = [target];
+      turns = [1];
     }
-    return findPath(this.state, unit.id, target);
+    if (!turns.length) return null;
+    if (attack) turns[turns.length - 1] = 1;
+    const estimate = path.some(p => getTileVisibility(civ, p.x, p.y, this.state.map.width) === 'UNEXPLORED');
+    return {path, turns, attack, estimate};
   }
 
   private bindInput(): void {
@@ -811,7 +821,6 @@ export class IsoMapView {
       previewPointer = null;
       this.isRightPreview = false;
       this.clearRoute();
-      this.pathLabel.visible = false;
     };
     const cancelPointer = (e: PointerEvent) => {
       if (previewPointer === e.pointerId) endPreview();
@@ -1037,39 +1046,20 @@ export class IsoMapView {
     picked.x = wrapX(picked.x, this.state.map.width);
     if (picked.y < 0 || picked.y >= this.state.map.height) return;
 
-    if (this.moveMode === 'group') {
-      const unit = this.state.units[this.selectedUnitId]!;
-      const route = this.routeTo(unit, picked);
-      if (route?.path.length) {
-        this.setMoveMode(false);
-        this.callbacks.onMoveUnit?.(unit.id, route.path, true);
-      }
+    const unit = this.state.units[this.selectedUnitId]!;
+    const group = this.moveMode === 'group';
+    const route = this.routeTo(unit, picked);
+    if (!route) return;
+    this.setMoveMode(false);
+    if (!route.attack) {
+      this.callbacks.onMoveUnit?.(unit.id, route.path, group);
       return;
     }
-    if (this.moveMode) this.setMoveMode(false);
-    const reach = this.reachable.get(`${picked.x},${picked.y}`);
-    if (reach?.isAttackTarget && this.isVisible(picked.x, picked.y)) {
-      const id = this.selectedUnitId,
-        target = { x: picked.x, y: picked.y };
-      if (chebyshevDistance(this.state.units[id]!.pos, target, this.state.map.width) > 1) {
-        const approach = findPath(this.state, id, target)?.path.slice(0, -1);
-        if (!approach?.length) return;
-        this.callbacks.onMoveUnit?.(id, approach);
-      }
-      const unit = this.state.units[id];
-      if (
-        unit &&
-        unit.movesLeft > 0 &&
-        chebyshevDistance(unit.pos, target, this.state.map.width) === 1
-      )
-        this.callbacks.onAttackTile?.(id, target);
-      return;
-    }
-
-    const pathRes = findPath(this.state, this.selectedUnitId, { x: picked.x, y: picked.y });
-    if (pathRes && pathRes.path.length > 0) {
-      this.callbacks.onMoveUnit?.(this.selectedUnitId, pathRes.path);
-    }
+    const approach = route.path.slice(0, -1);
+    if (approach.length) this.callbacks.onMoveUnit?.(unit.id, approach, false, false);
+    const attacker = this.state.units[unit.id];
+    if (attacker && attacker.movesLeft > 0 && chebyshevDistance(attacker.pos, picked, this.state.map.width) === 1)
+      this.callbacks.onAttackTile?.(unit.id, picked);
   }
 
   private handleTileClick(screenX: number, screenY: number): void {
@@ -1109,7 +1099,6 @@ export class IsoMapView {
     this.hoverKey = '';
     this.hoverGraphic.visible = false;
     this.clearRoute();
-    this.pathLabel.visible = false;
     this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'var(--cursor-map)';
     if (clearReadout) this.callbacks.onHover?.(null);
   }
@@ -1125,12 +1114,18 @@ export class IsoMapView {
     if (key === this.hoverKey) return;
     this.hoverKey = key;
     const human = this.state.civs.find((c) => c.isHuman)!;
-    if (
-      picked.y < 0 ||
-      picked.y >= this.state.map.height ||
-      getTileVisibility(human, picked.x, picked.y, this.state.map.width) === 'UNEXPLORED'
-    ) {
+    if (picked.y < 0 || picked.y >= this.state.map.height) {
       this.clearHover();
+      return;
+    }
+    this.clearRoute();
+    const selectedUnit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
+    const preview = selectedUnit && (this.isRightPreview || this.moveMode) ? this.routeTo(selectedUnit, picked) : null;
+    if (preview && selectedUnit) this.drawRoute(selectedUnit, displayX, preview);
+    if (getTileVisibility(human, picked.x, picked.y, this.state.map.width) === 'UNEXPLORED') {
+      this.hoverGraphic.visible = false;
+      this.app.canvas.style.cursor = preview ? 'var(--cursor-action)' : 'var(--cursor-map)';
+      this.callbacks.onHover?.(null);
       return;
     }
 
@@ -1142,25 +1137,10 @@ export class IsoMapView {
     this.hoverGraphic.zIndex = (displayX + picked.y) * 10 - .2;
     this.hoverGraphic.visible = true;
 
-    this.clearRoute();
-    this.pathLabel.visible = false;
     const visible = this.isVisible(picked.x, picked.y);
     const attack = visible && this.reachable.get(`${picked.x},${picked.y}`)?.isAttackTarget === true;
-    let nextCursor = this.isDragging ? 'grabbing' : attack ? 'crosshair' : 'var(--cursor-map)';
-
-    const selectedUnit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
-    const showPathPreview = Boolean(selectedUnit && (this.isRightPreview || this.moveMode));
-    if (selectedUnit && showPathPreview) {
-      const target = { x: picked.x, y: picked.y };
-      const route = this.routeTo(selectedUnit, target);
-      if (route?.path.length) {
-        nextCursor = attack ? 'crosshair' : 'var(--cursor-action)';
-        this.drawRoute(selectedUnit, route.path, displayX, attack);
-        this.pathLabel.text = attack ? 'ATK' : Number(route.totalCost.toFixed(2)) + ' MP';
-        this.pathLabel.position.set(sx, sy + TILE_H / 2 - 17);
-        this.pathLabel.visible = true;
-      }
-    } else {
+    let nextCursor = this.isDragging ? 'grabbing' : attack ? 'crosshair' : preview ? 'var(--cursor-action)' : 'var(--cursor-map)';
+    if (!preview) {
       const hasUnitOrCity =
         Object.values(this.state.units).some(
           (u) => u.ownerCivId === this.humanId && u.pos.x === picked.x && u.pos.y === picked.y,
@@ -1223,11 +1203,13 @@ export class IsoMapView {
   }
 
   private clearRoute() {
+    this.pathLabel.visible = false;
+    this.app.canvas.removeAttribute('aria-description');
     this.pathGraphic.clear();
     for (const marker of this.pathMarkers.removeChildren()) marker.destroy();
   }
 
-  private drawRoute(unit: Unit, path: GridCoord[], destinationX: number, attack: boolean) {
+  private drawRoute(unit: Unit, destinationX: number, {path, turns, attack, estimate}: {path: GridCoord[]; turns: number[]; attack: boolean; estimate: boolean}) {
     let column = destinationX;
     const points = [unit.pos, ...path].reverse().map(step => {
       column = nearestColumn(step.x, column, this.state.map.width);
@@ -1241,7 +1223,7 @@ export class IsoMapView {
       sprite.position.set(x, y);
       this.pathMarkers.addChild(sprite);
     };
-    for (const [i, step] of path.entries()) {
+    for (let i = 0; i < path.length; i++) {
       const a = points[i]!,
         b = points[i + 1]!;
       const dx = b.x - a.x,
@@ -1257,11 +1239,22 @@ export class IsoMapView {
         this.pathGraphic.moveTo(start.x, start.y).lineTo(end.x, end.y);
       }
       const mid = point(0.5);
-      const currentTurn = this.reachable.has(step.x + ',' + step.y);
-      mark(currentTurn ? 'path_dot_turn' : 'path_dot_far', mid.x, mid.y, 13);
+      if (i + 1 < path.length && turns[i] !== turns[i + 1]) {
+        const stop = new Text({text: 'Turn ' + (this.state.turn + turns[i]! - 1), style: this.pathLabel.style, resolution: this.textResolution});
+        stop.anchor.set(.5, 1);
+        stop.position.set(b.x, b.y - 4);
+        this.pathMarkers.addChild(stop);
+      }
+      mark(turns[i] === 1 ? 'path_dot_turn' : 'path_dot_far', mid.x, mid.y, 13);
     }
     this.pathGraphic.stroke({ color: 0x3a2818, alpha: 0.65, width: 2 });
     const dest = points[points.length - 1]!;
+    const later = turns[turns.length - 1]! - 1;
+    const eta = later === 0 ? 'This turn' : later === 1 ? 'Next turn' : 'In ' + later + ' turns';
+    this.pathLabel.text = attack ? 'Attack this turn' : estimate ? eta + ' (est.)' : eta;
+    this.pathLabel.position.set(dest.x, dest.y - 17);
+    this.pathLabel.visible = true;
+    this.app.canvas.setAttribute('aria-description', this.pathLabel.text);
     mark(attack ? 'path_dest_attack' : 'path_dest_move', dest.x, dest.y, 34);
   }
 

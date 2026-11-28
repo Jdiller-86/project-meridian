@@ -11,7 +11,7 @@ const lessons = {
   growth: ['Improve a tile', 'Choose a marked plot to preview its extra yield. Build the improvement when you’re ready.'],
   holdings: ['Read your city survey', 'The survey lists resources this city connects to your empire.'],
   units: ['Give a field order', 'Move / attack reveals destinations. You can also fortify this unit to hold its position.'],
-  destination: ['Choose a destination', 'The outlined square is one possible move. Choose it or any other blue-washed tile.'],
+  destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
   turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
   combat: ['Check the odds', 'Compare strengths and the chance of winning before committing to the attack.'],
   diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
@@ -168,7 +168,7 @@ export class CampaignGuide {
     if (this.current === 'growth' && !byId('growth-preview').hidden)
       copy = 'Compare the yield change, then choose Build to use this growth opportunity on the selected plot.';
     if (this.current === 'destination' && !this.tileBounds())
-      copy = 'Choose a blue-washed tile to move, or cancel to give a different order.';
+      copy = 'Choose a blue-washed tile to move this turn, or a farther destination for a multi-turn march.';
     if (byId('guide-heading').textContent !== title) byId('guide-heading').textContent = title;
     if (byId('guide-text').textContent !== copy) byId('guide-text').textContent = copy;
     for (const el of this.marked) {

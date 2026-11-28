@@ -107,6 +107,7 @@ export class HudController {
   private readonly formArmyBtn = document.getElementById('btn-form-army')!;
   private readonly foundCityBtn = document.getElementById('btn-found-city')!;
   private readonly moveBtn = document.getElementById('btn-move')!;
+  private readonly cancelRoute = document.getElementById('btn-cancel-route')!;
   private readonly restBtn = document.querySelector<HTMLButtonElement>('#btn-rest')!;
   private readonly fortifyBtn = document.getElementById('btn-fortify')!;
 
@@ -356,7 +357,7 @@ export class HudController {
       mode === 'group' ? 'Cancel group move' : mode ? 'Choose destination…' : 'Move / attack');
     const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
     if (unit) this.unitPositionEl.textContent = mode === 'group'
-      ? `Choose a highlighted tile for ${getMoveGroup(this.state, unit).length} units`
+      ? `Choose a destination for ${getMoveGroup(this.state, unit).length} units`
       : `Tile (${unit.pos.x}, ${unit.pos.y})`;
   }
 
@@ -399,6 +400,12 @@ export class HudController {
           const name = UNITS_BY_ID[unit.typeId]!.name;
           if (ev.resting) this.showToast(`${name} resting until healed`);
           else if (unit.hp === unit.maxHp) this.showToast(`${name} fully healed`);
+        }
+      } else if (ev.type === 'MOVE_ORDER_CHANGED') {
+        const unit = this.state.units[ev.unitId];
+        if (unit?.ownerCivId === this.human.id) {
+          const notes = {queued:'Route queued', cancelled:'Route cancelled', blocked:'Route blocked', arrived:'Arrived'};
+          this.showToast(UNITS_BY_ID[unit.typeId]!.name + ' · ' + notes[ev.status]);
         }
       } else if (ev.type === 'COMMAND_REJECTED') {
         this.showToast(ev.reason);
@@ -444,6 +451,9 @@ export class HudController {
       document.querySelector<HTMLCanvasElement>('#app canvas')?.focus({ preventScroll: true });
     });
     this.moveBtn.addEventListener('click', () => this.actions.onToggleMove());
+    this.cancelRoute.onclick = () => {
+      if (this.selectedUnitId) this.actions.dispatch({type:'CANCEL_MOVE', unitId:this.selectedUnitId});
+    };
     this.restBtn.addEventListener('click', () => {
       const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
       if (unit) this.actions.dispatch({ type: unit.resting ? 'WAKE_UNIT' : 'REST_UNIT', unitId: unit.id });
@@ -509,6 +519,11 @@ export class HudController {
     const def = UNITS_BY_ID[unit.typeId];
     const status = unitStatus(unit);
     this.unitStatusEl.textContent = status === 'Ready' ? 'Ready for orders' : status;
+    this.cancelRoute.hidden = !unit.march;
+    if (unit.march) {
+      const target = unit.march.path[unit.march.path.length - 1]!;
+      this.unitStatusEl.textContent = `Marching to (${target.x}, ${target.y})`;
+    }
     this.unitPositionEl.textContent = `Tile (${unit.pos.x}, ${unit.pos.y})`;
     this.unitThumb.src = unitPortrait(unit.typeId, unit.isArmy);
     this.unitThumb.alt = '';

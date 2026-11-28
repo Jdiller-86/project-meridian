@@ -4,6 +4,16 @@ import { majorEvents } from '../src/ui/majorEvents.js';
 
 import { campaignEvents, restoreHistory } from '../src/ui/eventHistory.js';
 
+it('dates a discovery on an automatic march to the incoming turn', () => {
+  const {before, state, human} = campaign();
+  state.turn = before.turn + 1;
+  const {records} = campaignEvents(before, state, [
+    {type:'TURN_ENDED', civId:'civ_barbarians', nextCivId:human.id, turn:state.turn},
+    {type:'SITE_DISCOVERED', civId:human.id, site:'ruins', pos:{x:2,y:3}, reward:{kind:'gold',amount:20}},
+  ]);
+  expect(records).toContainEqual(expect.objectContaining({title:'Ancient ruins explored', turn:state.turn}));
+});
+
 function campaign() {
   const before = createInitialGameState(2026, 44, 28, 6, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   const state = structuredClone(before);
