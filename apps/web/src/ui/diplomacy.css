@@ -88,7 +88,6 @@
 .dip-table { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); border-block: 1px solid #ab9066; background: #f4e7cd; }
 .dip-table fieldset { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin: 0; border: 0; padding: 0 12px 10px; }
 .dip-table fieldset + fieldset { border-left: 1px solid #bda784; }
-.dip-table legend { float: left; width: 100%; padding: 9px 0 4px; color: #354d3d; font: 650 1rem var(--font-display); }
 .dip-table label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 40px; }
 .dip-table small { color: #645038; font-size: .8rem; }
 .dip-gold input { width: 5em; min-height: 36px; padding: 3px 5px; border: 1px solid #99805c; background: #fff5df; color: inherit; }
@@ -171,12 +170,23 @@
 #diplomacy .dip-negotiations { grid-template-columns: minmax(160px, .65fr) minmax(0, 1.85fr); gap: clamp(14px, 2vw, 24px); }
 #diplomacy .dip-negotiations > section + section { border: 0; border-inline-start: 1px solid #b29a72; padding: 0 0 0 clamp(12px, 1.8vw, 22px); }
 .dip-negotiations h4, .city-column > h3, .city-column-heading > h3 { color: #304937; }
-#diplomacy .dip-table { gap: 7px; border: 0; background: transparent; }
+#diplomacy .dip-table { container: offers / inline-size; gap: 7px; border: 0; background: transparent; }
 #diplomacy .dip-table fieldset {
-  display: block; padding: 0 11px 6px; border: 5px solid transparent;
+  --offer-inset: 11px;
+  display: block; padding: 0 var(--offer-inset) 6px; border: 5px solid transparent;
   border-image: var(--folio-vellum) 12 24 fill / 5px 9px;
 }
-#diplomacy .dip-table legend { float: none; width: auto; padding: 2px 6px; margin: 0 0 2px; font-size: 1rem; background: #f3e6c9; }
+.dip-table legend {
+  float: left; box-sizing: border-box;
+  width: calc(100% + 2 * var(--offer-inset)); margin: 0 calc(-1 * var(--offer-inset)) 4px;
+  padding: 5px max(5px, var(--offer-inset)); border-bottom: 1px solid #a88b50;
+  background: #273825 var(--folio-pine) center no-repeat;
+  color: #fff2d1; font: 650 1rem/1.2 var(--font-display);
+}
+.dip-table legend + label { clear: both; }
+@container offers (max-width: 310px) {
+  .dip-table legend { min-height: calc(2lh + 11px); align-content: center; }
+}
 #diplomacy .dip-good { padding: 2px 3px; }
 #diplomacy .dip-good:has(:checked) { color: #233e30; font-weight: 650; background: #a69f5b2e; }
 .dip-resource-row + .dip-resource-row { border-top: 1px solid #a98d5a44; }
@@ -192,7 +202,7 @@
   #diplomacy #dip-contacts img { width: 24px; height: 24px; }
   #dip-contacts button small { font-size: .69rem; }
   #diplomacy .dip-header, #event-history .chronicle-header { min-height: 58px; padding-inline: 9px; }
-  #diplomacy .dip-table fieldset { padding-inline: 4px; }
+  #diplomacy .dip-table fieldset { --offer-inset: 4px; }
   #diplomacy .dip-table { gap: 4px; }
   #diplomacy .dip-table legend { font-size: .88rem; }
 }
