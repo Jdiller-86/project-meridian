@@ -69,12 +69,12 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         notices.push({
           civIds: [player], reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
           title: tech.name + (tech.kind === 'civic' ? ' researched' : ' discovered'),
-          body: [tech.description, tech.government ? 'Choose a government in the Technology Tree.' : '',
+          body: [tech.description, tech.governments ? 'Three governments are now available. Choose a form for your cities when your turn begins.' : '',
             entersEra ? civ.name + ' enters the ' + era + ' Era. ' + civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : ''].filter(Boolean).join(' '),
           pictures: [{ src: art('techs', tech.id), key: 'techs/' + tech.id }],
           rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
             const { name, image } = entries.get(key)!;
-            return { key, name, image: tech.government && key === 'techs/' + tech.id ? '/assets/governments/' + tech.government.id + '.webp' : image };
+            return { key, name, image };
           }) },
         });
         break;

@@ -325,6 +325,13 @@
         <footer><button id="decision-map" class="hud-btn" type="button">Back to map</button><button id="decision-end" class="hud-btn" type="button" hidden>End turn anyway</button></footer>
       </div>
     </dialog>
+    <dialog id="government-choice" class="folio" aria-labelledby="government-title" aria-describedby="government-context">
+      <div class="folio-body">
+        <header><h2 id="government-title" tabindex="-1">Choose a government</h2><p id="government-context"></p></header>
+        <div class="government-options"></div>
+        <footer><button type="button" class="hud-btn" id="government-later">Decide later</button><small>You can change governments in the Technology Tree.</small></footer>
+      </div>
+    </dialog>
     <dialog id="tech-modal" class="folio" aria-labelledby="tree-title">
       <div class="folio-body">
         <header class="modal-header"><h2 id="tree-title">Technology Tree</h2><button class="hud-btn icon-control" data-close aria-label="Close technology tree" data-tip="Close technology tree"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>

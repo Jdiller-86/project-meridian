@@ -476,6 +476,8 @@ export function restoreGameState(saved: GameState): GameState {
         (c.greatPersonCulture === undefined || (Number.isSafeInteger(c.greatPersonCulture) && c.greatPersonCulture >= 0)) &&
         Array.isArray(c.unlockedTechs) &&
         c.unlockedTechs.every((id) => TECHS_BY_ID[id]) &&
+        (c.lastGovernmentOffer === undefined || (typeof c.lastGovernmentOffer === 'string' &&
+          c.unlockedTechs.includes(c.lastGovernmentOffer) && TECHS_BY_ID[c.lastGovernmentOffer]?.governments)) &&
         (c.governmentId === undefined || (typeof c.governmentId === 'string' && GOVERNMENTS_BY_ID[c.governmentId] &&
           c.unlockedTechs.includes(GOVERNMENTS_BY_ID[c.governmentId]!.civic))) &&
         (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&

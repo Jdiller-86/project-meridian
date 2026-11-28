@@ -7,12 +7,12 @@ describe('Codex references', () => {
     for (const tech of TECH_LIST) {
       expect(entries.get('techs/' + tech.id)?.description).toBe(tech.description);
       expect(tech.description.length).toBeGreaterThan(45);
-      if (!tech.government) continue;
-      const g = tech.government;
-      const article = entries.get(articleKey('unlocks/' + g.id))!;
-      expect([...entries.values()].filter(e => e.name === g.name)).toEqual([article]);
-      expect([article.description, ...(article.sections?.flat() ?? [])].join(' ')).toContain(g.amount + ' extra ' + g.yieldType);
-      expect(article.sections?.flat().join(' ')).toContain('Adopt');
+      for (const g of tech.governments ?? []) {
+        const article = entries.get(articleKey('unlocks/' + g.id))!;
+        expect([...entries.values()].filter(e => e.name === g.name)).toEqual([article]);
+        expect([article.description, ...(article.sections?.flat() ?? [])].join(' ')).toContain(g.amount + ' extra ' + g.yieldType);
+        expect(article.sections?.flat().join(' ')).toContain('Adopt');
+      }
     }
   });
   it('resolves every article link, including later-era resource references', () => {
@@ -26,7 +26,7 @@ describe('Codex references', () => {
       for (const id of tech.unlocks) {
         const key = keys.find((k) => k.endsWith('/' + id));
         expect(key, tech.id + ' → ' + id).toBeDefined();
-        if (key === 'techs/' + tech.id) expect(tech.government?.id).toBe(id);
+        if (key === 'techs/' + tech.id) expect(tech.governments?.some(g => g.id === id)).toBe(true);
       }
       const article = entries.get('techs/' + tech.id)!;
       expect(article.links.flatMap(group => group.keys)).not.toContain(article.key);
@@ -97,8 +97,15 @@ it('ships each research medallion and all twelve medieval unit poses', async () 
   const asset = (path: string) => new URL('../public' + path, import.meta.url);
   for (const tech of TECH_LIST) {
     const image = entries.get('techs/' + tech.id)!.image;
-    expect(image).toBe('/assets/ui/techs/frames/' + tech.id + '.png');
+    const medallion = '/assets/ui/techs/frames/' + tech.id + '.png';
+    expect(existsSync(asset(medallion)), medallion).toBe(true);
+    expect(image).toBe(tech.governments?.some(g => g.id === tech.id) ? '/assets/governments/' + tech.id + '.webp' : medallion);
     expect(existsSync(asset(image)), image).toBe(true);
+    for (const g of tech.governments ?? []) {
+      const emblem = '/assets/governments/' + g.id + '.webp';
+      expect(entries.get(articleKey('unlocks/' + g.id))!.image).toBe(emblem);
+      expect(existsSync(asset(emblem)), emblem).toBe(true);
+    }
   }
   for (const unit of ['knight', 'pikeman', 'catapult', 'caravel']) {
     const atlas = JSON.parse(readFileSync(asset('/assets/units/' + unit + '/atlas.json'), 'utf8'));

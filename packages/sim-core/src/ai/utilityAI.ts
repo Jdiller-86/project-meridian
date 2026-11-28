@@ -2,7 +2,7 @@ import { canLaunch, isEliminated } from '../systems/victory.js';
 import {
   TECHS_BY_ID,
   CIVS_BY_ID,
-  GOVERNMENTS_BY_ID,
+  GOVERNMENTS,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
   UNITS_BY_ID,
@@ -190,11 +190,11 @@ export function runAiTurn(
   const leader = CIVS_BY_ID[civ.templateId];
   if (leader && !isEliminated(state, civ)) {
     const style = leader.personality.style;
-    const priorities = style === 'Expansionist' ? ['republic', 'democracy', 'monarchy'] :
-      style === 'Aggressive' || style === 'Builder' ? ['monarchy', 'democracy', 'republic'] : ['democracy', 'republic', 'monarchy'];
-    const government = priorities.find(id => civ.unlockedTechs.includes(GOVERNMENTS_BY_ID[id]!.civic));
-    if (government && government !== civ.governmentId)
-      issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: government });
+    const priority = style === 'Expansionist' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
+    const government = GOVERNMENTS.filter(g => g.yieldType === priority && civ.unlockedTechs.includes(g.civic))
+      .sort((a, b) => b.era - a.era)[0];
+    if (government && government.id !== civ.governmentId)
+      issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: government.id });
     if (canLaunch(civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);

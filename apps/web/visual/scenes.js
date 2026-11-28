@@ -256,6 +256,8 @@ export async function prepareScene(scene) {
     }
   }
   if (scene === 'civic-discovery') {
+    human.unlockedTechs.push('code_of_laws', 'currency', 'masonry');
+    human.lastGovernmentOffer = 'code_of_laws';
     human.activeTechId = 'monarchy';
     human.techProgress = 119;
   }

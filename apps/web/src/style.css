@@ -599,11 +599,22 @@ body,
 }
 #tree-government { border-block: 1px solid #b49b75; margin-top: 5px; }
 #tree-government summary { cursor: var(--cursor-action); padding: 6px 2px; font-weight: 650; }
-.government-list { display: flex; flex-wrap: wrap; gap: 5px 18px; max-height: 31dvh; overflow: auto; }
-.government-list > div { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; padding: 6px 0; }
-.government-list img { width: 46px; height: 46px; object-fit: contain; }
-.government-list small { display: block; }
-.government-list > div > :last-child { margin-left: auto; }
+.government-list { max-height: 38dvh; overflow: auto; overscroll-behavior: contain; }
+.government-list section { padding: 6px 4px 10px; }
+.government-list section + section { border-top: 1px solid #b49b75; }
+.government-list h3 { font: 650 1rem var(--font-display); margin: 0 0 4px; }
+.government-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.government-row img { width: 46px; height: 46px; object-fit: contain; }
+.government-row small { display: block; }
+.government-row > :last-child { margin-left: auto; }
+#government-choice { width: min(490px, 94vw); }
+#government-choice .folio-body { overflow: auto; max-height: 86dvh; padding: 12px clamp(8px, 3vw, 22px); }
+#government-choice h2 { font: 650 clamp(1.35rem, 4vw, 1.85rem)/1.2 var(--font-display); }
+#government-context { margin: 6px 0 10px; }
+#government-choice .government-row { border-top: 1px solid #b49b75; min-height: 58px; }
+#government-choice button { min-height: 44px; }
+#government-later { flex: none; white-space: nowrap; }
+#government-choice footer { display: flex; align-items: center; gap: 10px; border-top: 1px solid #b49b75; padding-top: 10px; }
 .era-nav {
   display: flex;
   gap: 8px;

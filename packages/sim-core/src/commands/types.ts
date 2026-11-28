@@ -40,6 +40,7 @@ export type PlayerCommand =
   | { type: 'RUSH_BUY'; cityId: CityId }
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
+  | { type: 'DEFER_GOVERNMENT'; civId: CivId; techId: TechId }
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
   | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE'; civId: CivId; targetCivId: CivId }
   | ({ type: 'TRADE_DEAL'; civId: CivId; targetCivId: CivId } & DealTerms)
@@ -101,6 +102,7 @@ export type SimEvent =
   | { type: 'PRODUCTION_RUSHED'; cityId: CityId; costGold: number }
   | { type: 'CITY_FOCUS_SET'; cityId: CityId; focus: City['focus'] }
   | { type: 'TECH_SELECTED'; civId: CivId; techId: TechId }
+  | { type: 'GOVERNMENT_DEFERRED'; civId: CivId; techId: TechId }
   | { type: 'GOVERNMENT_ADOPTED'; civId: CivId; governmentId: string }
   | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }
   | { type: 'SITE_DISCOVERED'; civId: CivId; pos: GridCoord; site: 'camp' | 'village' | 'ruins';

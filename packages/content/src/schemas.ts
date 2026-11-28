@@ -56,12 +56,14 @@ export const UnitDefSchema = z.object({
 export type UnitDef = z.infer<typeof UnitDefSchema>;
 
 export const ResearchOfficeSchema = z.enum(['military', 'trade', 'foreign', 'attitude']);
+const governmentYield = z.enum(['gold', 'production', 'science']);
 export const TechDefSchema = z.object({
   description: z.string().min(1),
-  government: z.object({
+  governments: z.array(z.object({
     id: z.string().min(1), name: z.string().min(1),
-    yieldType: z.enum(['gold', 'production', 'science']), amount: z.number().int().positive(),
-  }).optional(),
+    yieldType: governmentYield, amount: z.number().int().positive(),
+    penaltyType: governmentYield, penalty: z.number().int().positive(), art: z.string().min(1),
+  }).refine(g => g.yieldType !== g.penaltyType)).length(3).optional(),
   kind: z.enum(['technology', 'civic']).default('technology'),
   id: z.string().min(1),
   name: z.string().min(1),

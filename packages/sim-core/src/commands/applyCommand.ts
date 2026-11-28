@@ -25,6 +25,8 @@ import {
   getProductionItemCost,
   resolveEndTurn,
   getAvailableTechs,
+  pendingGovernmentTier,
+  latestGovernmentTier,
 } from '../systems/economy.js';
 import { canEmbark, canDisembark, getMoveGroup, getTileMoveCost } from '../systems/pathfinding.js';
 import { recomputeVisibility } from '../systems/visibility.js';
@@ -514,12 +516,19 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
+    case 'DEFER_GOVERNMENT': {
+      const civ = nextState.civs[nextState.activeCivIndex]!;
+      if (pendingGovernmentTier(civ)?.id !== cmd.techId) return reject(state, cmd.type, 'Government choice unavailable');
+      civ.lastGovernmentOffer = cmd.techId;
+      return { nextState, events:[{type:'GOVERNMENT_DEFERRED', civId:civ.id, techId:cmd.techId}] };
+    }
     case 'ADOPT_GOVERNMENT': {
       const government = GOVERNMENTS_BY_ID[cmd.governmentId];
       const civ = nextState.civs[nextState.activeCivIndex]!;
       if (!government || !civ.unlockedTechs.includes(government.civic))
-        return reject(state, cmd.type, 'Research the founding civic first.');
+        return reject(state, cmd.type, 'Complete the required research first.');
       if (civ.governmentId === government.id) return reject(state, cmd.type, 'Already adopted.');
+      civ.lastGovernmentOffer = latestGovernmentTier(civ)!.id;
       civ.governmentId = government.id;
       return { nextState, events: [{ type: 'GOVERNMENT_ADOPTED', civId: civ.id, governmentId: government.id }] };
     }

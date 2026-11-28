@@ -239,15 +239,16 @@ for (const c of CIV_LIST) {
 }
 
 export const unlocks = new Map<string, string[]>();
-export const governmentBenefit = (g: Pick<typeof GOVERNMENTS[number], 'amount' | 'yieldType'>) => '+' + g.amount + ' ' + g.yieldType + ' per city each turn';
+export const governmentBenefit = (g: Pick<typeof GOVERNMENTS[number], 'amount' | 'yieldType' | 'penaltyType' | 'penalty'>) =>
+  '+' + g.amount + ' ' + g.yieldType + ', −' + g.penalty + ' ' + g.penaltyType + ' per city each turn';
 for (const g of GOVERNMENTS) {
   const use = g.yieldType === 'gold' ? 'Use the extra income to cover building upkeep, pay for trade or rush production.' :
     g.yieldType === 'science' ? 'Choose it when you want your next discovery sooner.' : 'Choose it when several cities are training units or constructing buildings.';
   add({ key: articleKey('unlocks/' + g.id), name: g.name, category: 'techs', kind: 'Form of government',
-    image: '/assets/governments/' + g.id + '.webp',
-    description: 'Adopting ' + g.name + ' gives each of your cities ' + g.amount + ' extra ' + g.yieldType + ' per turn. ' + use,
-    sections: [['How to adopt it', 'Research ' + TECHS_BY_ID[g.civic]!.name + ' to unlock this form of government. Then open Government in the Technology Tree and choose Adopt. The new bonus replaces your current government’s bonus. You can return to any government you have unlocked.']],
-    facts: facts({ 'While adopted': governmentBenefit(g) }), links: [group('Founding civic', [techKey(g.civic)])],
+    image: '/assets/' + g.art,
+    description: 'Adopting ' + g.name + ' gives each of your cities ' + g.amount + ' extra ' + g.yieldType + ' per turn and costs ' + g.penalty + ' ' + g.penaltyType + ' per city. ' + use,
+    sections: [['How to adopt it', 'Research ' + TECHS_BY_ID[g.civic]!.name + ' to unlock this government. Choose Adopt when the three choices appear, or decide later through Government in the Technology Tree. Switching replaces both the benefit and the cost.']],
+    facts: facts({ 'While adopted': governmentBenefit(g) }), links: [group('Required research', [techKey(g.civic)])],
   });
 }
 for (const [id, name, tech] of [['engineering','River road trade','engineering'], ['rail_network','Rail network','railroads']] as const) {
@@ -275,7 +276,7 @@ for (const t of TECH_LIST) {
     category: 'techs',
     name: t.name,
     kind: eras[t.era - 1] + ' ' + t.kind + (government ? ' and government' : ''),
-    image: art('techs', t.id),
+    image: government?.image ?? art('techs', t.id),
     description: t.description,
     sections: government && [['Government benefit', government.description], ...(government.sections ?? [])],
     facts: facts({ 'Base science cost': t.cost }),

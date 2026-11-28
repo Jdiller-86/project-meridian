@@ -8,13 +8,13 @@
       "description": "Roads auto-build faster; +1 Culture in Capital"
     },
     "eraBonuses": {
-      "ancient": "Free Code of Laws",
+      "ancient": "Free Writing",
       "medieval": "+1 Attack for Legions/Armies",
       "industrial": "+1 Prod in cities with Factories",
       "modern": "Half-price Wonders"
     },
     "startingTechs": [
-      "code_of_laws"
+      "writing"
     ],
     "cityNames": [
       "Rome",

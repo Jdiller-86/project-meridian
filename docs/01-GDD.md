@@ -129,14 +129,14 @@ Following [Civilization III's three-tier resource design](https://civfanatics.co
 
 ## 7. High-Impact 36-Tech Tree (4 Eras, 9 Techs Each)
 
-Every technology unlocks at least one visible map, unit, building, or rule change. Researching a civic makes its government available. The player adopts one form in the Technology Tree. Republic grants each city +2 gold per turn, Monarchy grants +1 production, and Democracy grants +2 science. A switch replaces the previous bonus. Monarchy requires Currency and Masonry, giving Rome a development path beyond its starting Code of Laws.
+Every technology unlocks at least one visible map, unit, building, or rule change. Every new civilization begins under local rule. Code of Laws, Monarchy, Democracy and Radio each unlock three governments for their era. Each choice favors gold, production or science at a cost to another yield per city. Adoption is voluntary. A change replaces the previous effects and earlier unlocked governments remain available.
 
 | Era | Technologies (9 per Era) | Key Unlocks |
 | --- | --- | --- |
-| **1. Ancient** | Pottery, Bronze Working, Alphabet, Masonry, Horseback Riding, Writing, Iron Working, Mathematics, Code of Laws | Granary, Archers, Galleys, City Walls, Horsemen, Library, Swordsmen + Iron, Catapults, Courthouse + Republic |
-| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, Monarchy govt, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels + Ocean travel, University, Bank |
-| **3. Industrial** | Gunpowder, Metallurgy, Economics, Democracy, Steam Power, Rifling, Industrialization, Medicine, Railroads | Musketmen + Saltpeter, Cannons, Adam Smith's Trading Co., Democracy govt, Cruisers + Coal, Riflemen, Factory + Artillery, Hospital, Rail network |
-| **4. Modern** | Combustion, Electricity, Flight, Mass Production, Radio, Nuclear Power, Rocketry, Computers, Space Flight | Tanks + Oil, Power Plant, Aircraft, Infantry, Broadcast Tower, Nuclear Plant, Apollo Program, Research Lab, Spaceship Victory parts |
+| **1. Ancient** | Pottery, Bronze Working, Alphabet, Masonry, Horseback Riding, Writing, Iron Working, Mathematics, Code of Laws | Granary, Archers, Galleys, City Walls, Horsemen, Library, Swordsmen + Iron, Catapults, Courthouse + 3 Ancient governments |
+| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, 3 Medieval governments, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels + Ocean travel, University, Bank |
+| **3. Industrial** | Gunpowder, Metallurgy, Economics, Democracy, Steam Power, Rifling, Industrialization, Medicine, Railroads | Musketmen + Saltpeter, Cannons, Adam Smith's Trading Co., 3 Industrial governments, Cruisers + Coal, Riflemen, Factory + Artillery, Hospital, Rail network |
+| **4. Modern** | Combustion, Electricity, Flight, Mass Production, Radio, Nuclear Power, Rocketry, Computers, Space Flight | Tanks + Oil, Power Plant, Aircraft, Infantry, Broadcast Tower + 3 Modern governments, Nuclear Plant, Apollo Program, Research Lab, Spaceship Victory parts |
 
 ---
 
@@ -146,7 +146,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 
 | Civilization | Always-On Identity | Ancient | Medieval | Industrial | Modern |
 | --- | --- | --- | --- | --- | --- |
-| **Rome** | Roads auto-build faster; `+1` Culture in Capital | Free Code of Laws | `+1` Attack for Legions/Armies | `+1` Prod in cities with Factories | Half-price Wonders |
+| **Rome** | Roads auto-build faster; `+1` Culture in Capital | Free Writing | `+1` Attack for Legions/Armies | `+1` Prod in cities with Factories | Half-price Wonders |
 | **Egypt** | Starts with 1 random Ancient Wonder | `+1` Food on Desert/River | `+1` Trade on Plains | `+2` Culture per Temple/Cathedral | `+50%` Wonder culture output |
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | Barbarian camps convert into friendly cities | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |

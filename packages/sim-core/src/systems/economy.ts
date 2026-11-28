@@ -165,6 +165,8 @@ export function growthPlots(state: GameState, city: City, plots?: ReturnType<typ
 export function computeCityYields(state: GameState, city: City, workforce = cityWorkforce(state, city)): CityYields {
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
   const government = civ.governmentId ? GOVERNMENTS_BY_ID[civ.governmentId] : undefined;
+  const governmentYield = (yieldType: 'gold' | 'science' | 'production') =>
+    government?.yieldType === yieldType ? government.amount : government?.penaltyType === yieldType ? -government.penalty : 0;
   const bonus = campaignHandicap(state, civ).cityYield;
   const center = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
   const centerYield = tileYields(center, civ, city);
@@ -208,7 +210,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
 
   return {
     happyCap,
-    science: (government?.yieldType === 'science' ? government.amount : 0) + bonus + Math.floor(
+    science: governmentYield('science') + bonus + Math.floor(
       (city.population +
         (city.isCapital ? 2 : 0) +
         coastScience +
@@ -216,12 +218,12 @@ export function computeCityYields(state: GameState, city: City, workforce = city
         (1 + scienceBonusPct),
     ),
     gold:
-      trade + (government?.yieldType === 'gold' ? government.amount : 0) +
+      trade + governmentYield('gold') +
       coastalGold -
       city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
-    prod: prod + bonus + (government?.yieldType === 'production' ? government.amount : 0),
+    prod: prod + bonus + governmentYield('production'),
     trade,
     culture,
   };
@@ -273,6 +275,16 @@ export function isProductionAvailable(builds: ReturnType<typeof getAvailableBuil
   return item.kind === 'unit'
     ? builds.units.some(u => u.id === item.id)
     : builds.buildings.some(b => b.id === item.id && (b.kind === 'building') === (item.kind === 'building'));
+}
+
+export function latestGovernmentTier(civ: Civilization): TechDef | undefined {
+  return TECH_LIST.filter(t => t.governments && civ.unlockedTechs.includes(t.id)).at(-1);
+}
+
+export function pendingGovernmentTier(civ: Civilization): TechDef | undefined {
+  const tier = latestGovernmentTier(civ);
+  const answered = civ.lastGovernmentOffer ?? (civ.governmentId && GOVERNMENTS_BY_ID[civ.governmentId]?.civic);
+  return tier?.id !== answered ? tier : undefined;
 }
 
 export function getAvailableTechs(state: GameState, civId: string): TechDef[] {

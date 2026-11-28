@@ -1,13 +1,23 @@
 import { expect, it } from 'vitest';
-import { GOVERNMENTS } from '@meridian/content';
-import { applyCommand, computeCityYields, getAvailableTechs, restoreGameState, tileYields } from '../src/index.js';
+import { CIV_LIST, GOVERNMENTS } from '@meridian/content';
+import { applyCommand, computeCityYields, createInitialGameState, pendingGovernmentTier, getAvailableTechs, restoreGameState, tileYields } from '../src/index.js';
 import { established } from './established.js';
 
-it('gates Monarchy behind both branches, including for Rome with its free Code of Laws', () => {
+it.each(CIV_LIST.map(c => c.id))('starts %s under local rule and rejects every government on turn one', template => {
+  const state = createInitialGameState(2026, 32, 24, 2, template);
+  const civ = state.civs.find(c => c.isHuman)!;
+  expect(civ.governmentId).toBeUndefined();
+  for (const g of GOVERNMENTS) {
+    expect(civ.unlockedTechs).not.toContain(g.civic);
+    expect(applyCommand(state, {type:'ADOPT_GOVERNMENT', civId:civ.id, governmentId:g.id}).events[0]?.type).toBe('COMMAND_REJECTED');
+  }
+});
+
+it('gates Monarchy behind Currency and Masonry', () => {
   const state = established(2026);
   const civ = state.civs[0]!;
   const available = () => getAvailableTechs(state, civ.id).map(t => t.id);
-  expect(civ.unlockedTechs).toContain('code_of_laws');
+  expect(available()).toContain('code_of_laws');
   expect(available()).not.toContain('monarchy');
   civ.unlockedTechs.push('currency');
   expect(available()).not.toContain('monarchy');
@@ -22,17 +32,44 @@ it('requires an unlocked government, replaces its benefit, and preserves adoptio
   const adopt = (governmentId: string) => applyCommand(state, {type:'ADOPT_GOVERNMENT', civId, governmentId});
   expect(restoreGameState(JSON.parse(JSON.stringify(state))).civs[0]!.governmentId).toBeUndefined();
   expect(adopt('monarchy').events[0]?.type).toBe('COMMAND_REJECTED');
-  state.civs[0]!.unlockedTechs.push('monarchy','democracy');
   const base = computeCityYields(state, home);
-  for (const gov of GOVERNMENTS) {
-    const result = adopt(gov.id);
-    expect(result.events).toEqual([{type:'GOVERNMENT_ADOPTED', civId, governmentId:gov.id}]);
-    state = restoreGameState(JSON.parse(JSON.stringify(result.nextState)));
-    const key = gov.yieldType === 'production' ? 'prod' : gov.yieldType;
-    expect(computeCityYields(state, home)).toEqual({...base, [key]: base[key] + gov.amount});
+  expect(new Set(GOVERNMENTS.map(g => g.id)).size).toBe(12);
+  for (const era of [1,2,3,4]) {
+    const tier = GOVERNMENTS.filter(g => g.era === era);
+    expect(tier).toHaveLength(3);
+    expect(new Set(tier.map(g => g.civic)).size).toBe(1);
+    expect(new Set(tier.map(g => g.yieldType)).size).toBe(3);
+    for (const g of tier) expect(adopt(g.id).events[0]?.type).toBe('COMMAND_REJECTED');
+    state.civs[0]!.unlockedTechs.push(tier[0]!.civic);
+    for (const g of tier) {
+      const result = adopt(g.id);
+      expect(result.events).toEqual([{type:'GOVERNMENT_ADOPTED', civId, governmentId:g.id}]);
+      state = restoreGameState(JSON.parse(JSON.stringify(result.nextState)));
+      const gain = g.yieldType === 'production' ? 'prod' : g.yieldType;
+      const loss = g.penaltyType === 'production' ? 'prod' : g.penaltyType;
+      expect(computeCityYields(state, home)).toEqual({...base, [gain]:base[gain]+g.amount, [loss]:base[loss]-g.penalty});
+    }
   }
+  expect(adopt('republic').nextState.civs[0]!.governmentId).toBe('republic');
   state.civs[0]!.governmentId = 'missing';
   expect(() => restoreGameState(state)).toThrow();
+});
+
+it('remembers a deferred offer on reload and offers the next tier, including to an existing republic', () => {
+  let state = established(42);
+  const civ = state.civs[0]!;
+  civ.unlockedTechs.push('code_of_laws');
+  expect(pendingGovernmentTier(civ)?.id).toBe('code_of_laws');
+  state = applyCommand(state, {type:'DEFER_GOVERNMENT', civId:civ.id, techId:'code_of_laws'}).nextState;
+  expect(pendingGovernmentTier(restoreGameState(state).civs[0]!)).toBeUndefined();
+  expect(state.civs[0]!.governmentId).toBeUndefined();
+  state = applyCommand(state, {type:'ADOPT_GOVERNMENT', civId:civ.id, governmentId:'republic'}).nextState;
+  delete state.civs[0]!.lastGovernmentOffer;
+  expect(pendingGovernmentTier(state.civs[0]!)).toBeUndefined();
+  state.civs[0]!.unlockedTechs.push('monarchy');
+  expect(pendingGovernmentTier(state.civs[0]!)?.id).toBe('monarchy');
+  state = applyCommand(state, {type:'ADOPT_GOVERNMENT', civId:civ.id, governmentId:'monarchy'}).nextState;
+  expect(pendingGovernmentTier(restoreGameState(state).civs[0]!)).toBeUndefined();
 });
 
 it('pays the Engineering trade bonus only on roaded river tiles', () => {

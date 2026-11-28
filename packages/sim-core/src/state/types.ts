@@ -100,6 +100,7 @@ export interface City {
 
 export interface Civilization {
   governmentId?: string;
+  lastGovernmentOffer?: TechId;
   id: CivId;
   templateId: string;
   isHuman: boolean;

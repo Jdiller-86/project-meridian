@@ -18,6 +18,7 @@ import {
   getTileVisibility,
   isEliminated,
   runAiTurn,
+  pendingGovernmentTier,
   type CommandResult,
   type GridCoord,
   type GameCommand,
@@ -28,6 +29,7 @@ import type { IsoMapView } from './renderer/IsoMapView.js';
 import { newSlot, saveGameState } from './storage/saveStore.js';
 import { wartimeSummary } from './ui/majorEvents.js';
 import { bindEventHistory, campaignEvents, openingHistory } from './ui/eventHistory.js';
+import { chooseGovernment } from './ui/governmentChoice.js';
 import { showNotices } from './ui/eventNotice.js';
 import { HudController } from './ui/HudController.js';
 
@@ -102,8 +104,7 @@ async function bootstrap(): Promise<void> {
     guide.observe(events);
   };
 
-  const dispatch = (cmd: GameCommand) => {
-    if (busy) return;
+  const issueCommand = (cmd: GameCommand) => {
     const res = applyCommand(state, cmd);
     const current = selectedUnitId ? state.units[selectedUnitId] : undefined;
     const remaining = current && res.nextState.units[current.id];
@@ -134,6 +135,20 @@ async function bootstrap(): Promise<void> {
     }
     return res.events;
   };
+
+  const dispatch = (cmd: GameCommand) => busy ? undefined : issueCommand(cmd);
+
+  async function offerGovernment() {
+    const human = state.civs[state.activeCivIndex]!;
+    if (!human.isHuman || state.winner || isEliminated(state, human)) return;
+    const tier = pendingGovernmentTier(human);
+    if (!tier) return;
+    const choice = await chooseGovernment(tier, human.governmentId);
+    issueCommand(choice ? {type:'ADOPT_GOVERNMENT', civId:human.id, governmentId:choice}
+      : {type:'DEFER_GOVERNMENT', civId:human.id, techId:tier.id});
+    await saveGameState(campaignId, state, history, guide.progress).catch(() =>
+      hud.showToast('Could not save this decision. Use Save to try again.'));
+  }
 
   async function storageAction(action: () => Promise<void>, failure: string) {
     if (busy) return;
@@ -290,6 +305,7 @@ async function bootstrap(): Promise<void> {
         await saveGameState(campaignId, state, history, guide.progress).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
           );
+        await offerGovernment();
       } finally {
         busy = false;
         hud.setBusy(false);
@@ -319,6 +335,7 @@ async function bootstrap(): Promise<void> {
         mapView.centerOnHome();
         hud.showToast('Loaded ' + info.name);
         await showNotices(wartimeSummary(loaded.state));
+        await offerGovernment();
         hud.promptDecisions();
       }, 'Could not switch saves. You are still in your campaign.');
     },
@@ -368,6 +385,7 @@ async function bootstrap(): Promise<void> {
   if (campaign.isNew) await welcome();
   else guide.restore(campaign.tutorial);
   await showNotices(wartimeSummary(state));
+  await offerGovernment();
   hud.promptDecisions();
   if (!campaign.autosaveReady)
     hud.showToast(

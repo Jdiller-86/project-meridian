@@ -133,18 +133,43 @@
     ],
     "unlocks": [
       "courthouse",
-      "republic"
+      "republic",
+      "oligarchy",
+      "assembly"
     ],
     "advice": {
       "attitude": "Courthouses will help maintain order in our cities."
     },
-    "description": "Opens Republic for adoption and allows Courthouses. Choose Republic to fund upkeep or rush purchases. Build a Courthouse where neighboring cities threaten your loyalty.",
-    "government": {
-      "id": "republic",
-      "name": "Republic",
-      "yieldType": "gold",
-      "amount": 2
-    }
+    "description": "Courthouses protect city loyalty. Code of Laws also lets you choose how your cities are governed for the first time.",
+    "governments": [
+      {
+        "id": "republic",
+        "name": "Republic",
+        "yieldType": "gold",
+        "amount": 2,
+        "penaltyType": "production",
+        "penalty": 1,
+        "art": "governments/republic.webp"
+      },
+      {
+        "id": "oligarchy",
+        "name": "Oligarchy",
+        "yieldType": "production",
+        "amount": 2,
+        "penaltyType": "science",
+        "penalty": 1,
+        "art": "governments/oligarchy.webp"
+      },
+      {
+        "id": "assembly",
+        "name": "Citizens’ Assembly",
+        "yieldType": "science",
+        "amount": 2,
+        "penaltyType": "gold",
+        "penalty": 1,
+        "art": "governments/assembly.webp"
+      }
+    ]
   },
   {
     "id": "currency",
@@ -173,18 +198,43 @@
       "masonry"
     ],
     "unlocks": [
-      "monarchy"
+      "monarchy",
+      "merchant_league",
+      "scholastic_council"
     ],
     "advice": {
       "foreign": "A monarchy puts extra production into every city. Researching it also opens the path to Feudalism."
     },
-    "description": "Opens Monarchy for adoption. Its production bonus helps each city finish units and buildings sooner. Researching the civic also opens the path to Feudalism even if you keep Republic.",
-    "government": {
-      "id": "monarchy",
-      "name": "Monarchy",
-      "yieldType": "production",
-      "amount": 1
-    }
+    "description": "Medieval institutions open three forms of government. This civic also leads to Feudalism whichever government you adopt.",
+    "governments": [
+      {
+        "id": "monarchy",
+        "name": "Monarchy",
+        "yieldType": "production",
+        "amount": 3,
+        "penaltyType": "gold",
+        "penalty": 1,
+        "art": "governments/monarchy.webp"
+      },
+      {
+        "id": "merchant_league",
+        "name": "Merchant League",
+        "yieldType": "gold",
+        "amount": 3,
+        "penaltyType": "science",
+        "penalty": 1,
+        "art": "governments/merchant_league.webp"
+      },
+      {
+        "id": "scholastic_council",
+        "name": "Scholastic Council",
+        "yieldType": "science",
+        "amount": 3,
+        "penaltyType": "production",
+        "penalty": 1,
+        "art": "governments/scholastic_council.webp"
+      }
+    ]
   },
   {
     "id": "feudalism",
@@ -363,18 +413,43 @@
     ],
     "unlocks": [
       "united_nations",
-      "democracy"
+      "democracy",
+      "customs_union",
+      "workers_council"
     ],
     "advice": {
       "foreign": "This opens the way to the United Nations."
     },
-    "description": "Opens Democracy for adoption to accelerate research across your cities. It also unlocks the United Nations, the wonder needed to turn 20 cultural milestones into a cultural victory.",
-    "government": {
-      "id": "democracy",
-      "name": "Democracy",
-      "yieldType": "science",
-      "amount": 2
-    }
+    "description": "Industrial institutions open three forms of government. You can also build the United Nations to pursue a cultural victory.",
+    "governments": [
+      {
+        "id": "democracy",
+        "name": "Democracy",
+        "yieldType": "science",
+        "amount": 4,
+        "penaltyType": "production",
+        "penalty": 1,
+        "art": "governments/democracy.webp"
+      },
+      {
+        "id": "customs_union",
+        "name": "Customs Union",
+        "yieldType": "gold",
+        "amount": 4,
+        "penaltyType": "production",
+        "penalty": 1,
+        "art": "governments/customs_union.webp"
+      },
+      {
+        "id": "workers_council",
+        "name": "Workers’ Council",
+        "yieldType": "production",
+        "amount": 4,
+        "penaltyType": "science",
+        "penalty": 1,
+        "art": "governments/workers_council.webp"
+      }
+    ]
   },
   {
     "id": "steam_power",
@@ -539,12 +614,44 @@
       "democracy"
     ],
     "unlocks": [
-      "broadcast_tower"
+      "broadcast_tower",
+      "federal_republic",
+      "technocracy",
+      "planned_economy"
     ],
     "advice": {
       "attitude": "Broadcast towers will spread our cities’ culture."
     },
-    "description": "Build Broadcast Towers for 8 culture per city each turn. Culture expands borders and contributes to the milestones needed for cultural victory."
+    "description": "Mass communication opens three modern governments. Broadcast Towers produce 8 culture per city each turn, expanding borders and advancing cultural milestones.",
+    "governments": [
+      {
+        "id": "federal_republic",
+        "name": "Federal Republic",
+        "yieldType": "gold",
+        "amount": 5,
+        "penaltyType": "science",
+        "penalty": 1,
+        "art": "governments/federal_republic.webp"
+      },
+      {
+        "id": "technocracy",
+        "name": "Technocracy",
+        "yieldType": "science",
+        "amount": 5,
+        "penaltyType": "gold",
+        "penalty": 1,
+        "art": "governments/technocracy.webp"
+      },
+      {
+        "id": "planned_economy",
+        "name": "Planned Economy",
+        "yieldType": "production",
+        "amount": 5,
+        "penaltyType": "gold",
+        "penalty": 1,
+        "art": "governments/planned_economy.webp"
+      }
+    ]
   },
   {
     "id": "nuclear_power",

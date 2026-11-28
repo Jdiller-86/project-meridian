@@ -120,7 +120,7 @@ export const mechanicsGuides: Guide[] = [
     sections: [
       ['Plan a discovery', 'Select the small advisor portraits in the corner of an available technology to hear why the council recommends it. Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
       ['Finish and choose again', 'When the science total reaches the cost, you gain the technology. Surplus science carries forward. Choose another discovery to keep research going. A discovery in a later era advances your civilization to that era.'],
-      ['Choose a government', 'Your cities begin under local rule. Code of Laws unlocks Republic, Monarchy unlocks royal government, and Democracy unlocks democratic government. In the Technology Tree, open Government to compare their income, production and research bonuses. Choose Adopt to change which bonus your cities receive.'],
+      ['Choose a government', 'Start under local rule. Research Code of Laws (Ancient), Monarchy (Medieval), Democracy (Industrial) and Radio (Modern) to unlock three governments at each tier. A council appears when a tier opens. Compare the gain and cost per city each turn, or choose Decide later and return through Government in the Technology Tree. Adopt one at a time. You can keep or return to an earlier form.'],
     ],
     related: ['unlocks/republic', 'techs/monarchy', 'techs/democracy', 'buildings/library', 'techs/navigation', 'mechanics/production', 'mechanics/victory'],
   },

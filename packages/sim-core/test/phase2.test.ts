@@ -283,6 +283,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     const { s, rome } = fixture();
     s.units = {};
     rome.population = 3;
+    rome.buildings.push('library');
     s.civs[0]!.unlockedTechs.push('bronze_working');
     expect(productionOrder(s, rome)).toMatchObject({ id: 'settler' });
     const enemy = established(2).units.unit_barb_1!;

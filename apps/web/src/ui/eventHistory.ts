@@ -1,5 +1,6 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
+import { governmentBenefit } from './codexEntries.js';
 import { majorEvents } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
 import { combatGround } from './combatGround.js';
@@ -35,7 +36,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       record('Defeat', 'Your civilization was eliminated.');
     } else if (event.type === 'GOVERNMENT_ADOPTED' && event.civId === human.id) {
       const g = GOVERNMENTS_BY_ID[event.governmentId]!;
-      record(g.name + ' adopted', 'Each city now gains ' + g.amount + ' extra ' + g.yieldType + ' per turn.');
+      record(g.name + ' adopted', governmentBenefit(g) + '.');
     } else if (event.type === 'VICTORY') {
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
