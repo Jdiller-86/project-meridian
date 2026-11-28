@@ -18,7 +18,7 @@ const lessons = {
   diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
   council: ['Consult an advisor', 'Select a portrait to hear that advisor’s proposal. You decide whether to issue the order.'],
   victory: ['Choose a victory path', 'Compare the four tracks to see how far each civilization has come.'],
-  history: ['Revisit an event', 'Your chronicle keeps discoveries, declarations and city reports by turn.'],
+  history: ['Revisit an event', 'Choose a civilization to filter its reports, or choose All events to read the full chronicle.'],
   map: ['Read a map tile', 'The tile readout shows terrain, yields and any forces on the square you inspect.'],
 } as const;
 type Lesson = keyof typeof lessons;
@@ -35,6 +35,7 @@ export class CampaignGuide {
   private marked: HTMLElement[] = [];
   private frame = 0;
   private readonly panel = byId('campaign-guide');
+  private readonly locate = document.createElement('button');
   get progress() { return this.enabled ? 'field:' + [...this.seen].join(',') : undefined; }
 
   constructor(private readonly state: () => GameState, private readonly selected: () => string | null,
@@ -47,7 +48,11 @@ export class CampaignGuide {
       description.textContent = rule;
       routes.append(term, description);
     }
-    byId('guide-locate').onclick = () => {
+    this.locate.type = 'button';
+    this.locate.id = 'guide-locate';
+    this.locate.className = 'hud-btn hud-btn-primary';
+    this.locate.textContent = 'Show me';
+    this.locate.onclick = () => {
       if (!this.current) return;
       this.located.add(this.current);
       this.render();
@@ -64,9 +69,10 @@ export class CampaignGuide {
     };
     byId('guide-skip').onclick = () => {
       if (this.current) this.seen.add(this.current);
-      const target = this.inspection && this.inspection === this.current
+      const dismissingInspection = this.inspection && this.inspection === this.current;
+      const target = dismissingInspection
         ? document.querySelector<HTMLElement>('#app canvas') : this.marked[0];
-      this.inspection = undefined;
+      if (dismissingInspection) this.inspection = undefined;
       this.render();
       target?.focus({preventScroll: true});
       this.save();
@@ -216,16 +222,18 @@ export class CampaignGuide {
     this.current = this.marked.length || docked ? hint?.key : undefined;
     this.markMap(this.current === 'destination');
     byId('settings-guide').textContent = this.enabled ? 'Turn off tutorial hints' : 'Turn on tutorial hints';
+    // Only a map briefing needs a locator. Inline hints already sit beside their controls.
+    const briefing = !!this.current && !dialog && !hint?.before && !this.located.has(this.current);
+    if (briefing) {
+      if (!this.locate.isConnected) this.panel.append(this.locate);
+    } else this.locate.remove();
     if (!hint || !this.current) { this.panel.hidden = true; return; }
-    // A menu or readout supplies its own context. Put its hint beside the controls.
-    const briefing = !hint.before && !this.located.has(this.current);
     const slot = hint.before ? document.querySelector(hint.before)! : byId('guide-map-slot');
     if (this.panel.nextElementSibling !== slot) slot.before(this.panel);
     this.panel.hidden = false;
     this.panel.dataset.lesson = this.current;
     this.panel.classList.toggle('briefing', briefing);
     this.panel.classList.toggle('on-map', !briefing && !hint.before);
-    byId('guide-locate').hidden = !briefing;
     if (briefing || hint.before) {
       this.panel.style.removeProperty('top');
       this.panel.style.removeProperty('left');

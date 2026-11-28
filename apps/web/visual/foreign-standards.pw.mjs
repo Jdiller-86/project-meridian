@@ -30,7 +30,7 @@ async function openCombatScene(page, tutorial, nearby = true, cavalry = false) {
 for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
   test(`hover lessons stay dismissible and leave Event history accessible at ${viewport.width}px`, async ({page}, info) => {
     await page.setViewportSize(viewport);
-    await openCombatScene(page, 'field:units,orders,history');
+    await openCombatScene(page, 'field:units,orders');
     const centerX = viewport.width / 2, centerY = viewport.height / 2;
     const hint = page.getByRole('complementary', {name:'Guided tutorial'});
     const dismiss = hint.getByRole('button', {name:'Dismiss this hint'});
@@ -55,7 +55,18 @@ for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
     expect(await history.boundingBox()).toEqual(historyPosition);
     await page.screenshot({path:info.outputPath('combat-tutorial.png')});
     await history.click();
-    await expect(page.locator('#event-history')).toBeVisible();
+    const chronicle = page.getByRole('dialog', {name:'Event history'});
+    const inline = chronicle.locator('#campaign-guide');
+    await expect(inline).toContainText('Revisit an event');
+    await expect(inline).toHaveCSS('background-color', 'rgb(57, 45, 30)');
+    await expect(inline).not.toHaveClass(/briefing|on-map/);
+    await expect(chronicle.locator('#guide-locate')).toHaveCount(0);
+    await chronicle.getByRole('tab', {name:'Rome', exact:true}).click();
+    await expect(inline).toBeVisible();
+    await page.screenshot({path:info.outputPath('history-inline.png')});
+    await inline.getByRole('button', {name:'Dismiss this hint'}).click();
+    await expect(inline).toBeHidden();
+    await expect(chronicle.getByRole('tabpanel')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(hint).toContainText('Check the odds');
     await page.mouse.move(centerX - 128, centerY);

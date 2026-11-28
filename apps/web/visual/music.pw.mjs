@@ -82,15 +82,20 @@ test('title and era recordings play, advance, and respect the saved sound prefer
       await saveGameState('manual', state);
     }, era);
     await page.locator('#btn-load').click();
+    // The outgoing civilization ambience can also belong to the incoming era during the fade.
+    await music.evaluate(a => { window.scoreLoaded = new Promise(resolve => a.addEventListener('loadedmetadata', resolve, {once:true})); });
     await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
     await page.locator('#decision-map').click();
+    await page.evaluate(async () => { await window.scoreLoaded; });
     await expect.poll(() => music.evaluate((audio, tracks) => tracks.some(t => audio.currentSrc.endsWith(t + '.mp3')) && !audio.paused, tracks)).toBe(true);
     const initial = await music.evaluate(a => a.currentSrc.split('/').pop().replace('.mp3', ''));
     await playing(initial);
     await page.evaluate(() => { window.endMusicRest = null; });
     for (let i = 0; i < 2; i++) {
-      await music.evaluate(a => { a.currentTime = a.duration - .15; });
-      await expect.poll(() => music.evaluate(a => a.paused || a.currentTime < 2)).toBe(true);
+      await music.evaluate(a => new Promise(resolve => {
+        a.addEventListener('ended', () => resolve(), {once:true});
+        a.currentTime = a.duration - .15;
+      }));
       if (await page.evaluate(() => !!window.endMusicRest)) break;
     }
     await expect.poll(() => page.evaluate(() => !!window.endMusicRest)).toBe(true);
