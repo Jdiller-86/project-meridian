@@ -1,4 +1,4 @@
-import { createUnit, unitUpgrade } from '../systems/units.js';
+import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
 import { ARRIVAL_TURNS, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
 import {
@@ -103,6 +103,9 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
           : undefined;
   if (unitId && state.units[unitId]?.transportId && cmd.type !== 'DISEMBARK')
     return reject(state, cmd.type, 'Disembark first');
+  if (unitId && (cmd.type === 'ATTACK_TILE' || cmd.type === 'FORTIFY_UNIT') &&
+      state.units[unitId] && isCoastEmbarked(state, state.units[unitId]!))
+    return reject(state, cmd.type, 'Land on shore first');
   if (unitId && state.units[unitId]?.resting && cmd.type !== 'WAKE_UNIT')
     return reject(state, cmd.type, 'Wake this unit first');
   const nextState = cloneState(state, cmd);

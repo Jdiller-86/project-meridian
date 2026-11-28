@@ -282,14 +282,67 @@ for (const width of [390, 1280]) {
   });
 }
 
+test('Move on a coastal tile launches a passage and Move on a transport boards it', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('orders');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.civs.find(c => c.isHuman).unlockedTechs.push('navigation');
+    const {x,y} = state.cities.city_rome_1.pos;
+    Object.assign(state.map.tiles[y * state.map.width + x - 1], {terrain:'coast', resource:null, hasBarbarianCamp:false});
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await enterCampaign(page);
+  // Project the fixture's two tiles through the real camera, including the user's zoom.
+  await page.evaluate(async () => {
+    const module = performance.getEntriesByType('resource').find(r => /\/IsoMapView\.[jt]s(?:\?|$)/.test(r.name));
+    const {IsoMapView} = await import(module.name);
+    const select = IsoMapView.prototype.setSelectedUnit;
+    IsoMapView.prototype.setSelectedUnit = function(id) {
+      window.coastalPoint = dx => {
+        const {x,y} = this.state.cities.city_rome_1.pos;
+        const column = this.displayColumn(x + dx);
+        const bounds = this.app.canvas.getBoundingClientRect();
+        return {x:bounds.left + this.world.x + (column-y)*64*this.zoom,
+          y:bounds.top + this.world.y + ((column+y)*32 + 32)*this.zoom};
+      };
+      return select.call(this,id);
+    };
+  });
+  await page.getByRole('button', {name:/Army ready to merge/}).click();
+  const order = async (dx, label) => {
+    await page.locator('#btn-move').click();
+    const {x,y} = await page.evaluate(dx => window.coastalPoint(dx), dx);
+    await page.mouse.move(x,y);
+    await expect(page.getByLabel('World map', {exact:true})).toHaveAttribute('aria-description', label);
+    await page.mouse.click(x,y);
+  };
+  await order(-1, 'Embark · This turn');
+  const coast = await page.evaluate(() => window.coastalPoint(-1));
+  await page.mouse.click(coast.x,coast.y);
+  await expect(page.locator('#unit-status')).toHaveText('Coastal passage · Out of moves');
+  await expect(page.locator('#btn-attack')).toBeHidden();
+  await page.screenshot({path:testInfo.outputPath('coastal-passage.png')});
+  const home = await page.evaluate(() => window.coastalPoint(0));
+  await page.mouse.click(home.x,home.y);
+  await order(1, 'Board Galley');
+  await expect(page.locator('#unit-name')).toHaveText('Galley');
+  await expect(page.locator('#stack-trigger')).toHaveText('Cargo · 1/2');
+});
+
 test('stack orders, boarding, landing and army formation', async ({ page }) => {
   await start(page, 'orders');
   await page.getByRole('button', { name: /Army ready to merge/ }).click();
   await expect(page.locator('#stack-tabs button')).toHaveCount(3);
   await page.locator('#transport-orders button').first().click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
-  await page.getByRole('button', { name: '2 units here' }).click();
-  await page.locator('#stack-tabs button').filter({ hasText: 'Warrior' }).click();
+  await page.getByRole('button', { name: 'Cargo · 1/2' }).click();
+  await page.getByRole('button', { name: /Load Warrior/ }).first().click();
+  await page.getByRole('button', { name: 'Cargo · 2/2' }).click();
+  await expect(page.getByRole('button', { name: /Load Warrior/ })).toHaveCount(0);
+  await page.locator('#stack-tabs button').filter({ hasText: 'Warrior' }).first().click();
   await expect(page.locator('#unit-status')).toHaveText('Embarked');
   await expect(page.locator('#stack-tabs button[aria-pressed=true]')).toContainText('Embarked');
   await expect(page.locator('#transport-orders button').first()).toContainText('Land at');
@@ -348,7 +401,7 @@ test('group orders are contextual, cancellable and move all ready units just onc
   await expect(page.locator('#btn-move')).toHaveText('Cancel group move');
   await page.mouse.click(720 - 64, 450 + 32); // The common land destination.
   await expect(page.locator('#unit-name')).toHaveText('Galley');
-  await expect(page.locator('#stack-trigger')).toBeHidden();
+  await expect(page.locator('#stack-trigger')).toHaveText('Cargo · 0/2');
   await expect(page.locator('#btn-move')).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: /Army ready to merge/ }).click();
   await expect(page.locator('#unit-position')).toHaveText(`Tile (${x}, ${y + 1})`);

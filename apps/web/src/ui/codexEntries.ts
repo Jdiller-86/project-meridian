@@ -259,6 +259,9 @@ for (const [id, name, tech] of [['engineering','River road trade','engineering']
   add({ key: 'unlocks/' + id, name, kind: 'Infrastructure', category: 'techs', image: art('techs', discovery.id),
     description: discovery.description, facts: [], links: [group('Required technology', [techKey(discovery.id)]), group('Field guide', ['mechanics/roads'])] });
 }
+add({ key: 'unlocks/coastal_embarkation', name: 'Coastal embarkation', kind: 'Movement', category: 'techs',
+  image: art('techs', 'navigation'), description: 'Move any land unit onto a Coast tile to launch a small boat. Embarking and landing use the rest of the turn. Embarked units can defend themselves. Load them aboard a Galley or Caravel to cross Ocean.',
+  facts: [], links: [group('Field guide', ['mechanics/transport']), group('Required technology', [techKey('navigation')])] });
 for (const t of TECH_LIST) {
   const civicKey = techKey(t.id);
   const government = entries.get(civicKey);

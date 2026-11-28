@@ -7,6 +7,7 @@ import { nextRandom } from '../rng/mulberry32.js';
 import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { getTileVisibility, recomputeVisibility } from './visibility.js';
 import { atWar } from './diplomacy.js';
+import { isCoastEmbarked } from './units.js';
 
 export interface CombatModifier {
   label: string;
@@ -36,7 +37,7 @@ export function canShootUnit(state: GameState, shooter: Unit, target: Unit): boo
 
 export function canShootTarget(state: GameState, shooter: Unit, target: GridCoord, owner: string): boolean {
   const shot = UNITS_BY_ID[shooter.typeId]?.rangedShot;
-  if (!shot || shooter.movesLeft <= 0 || shooter.resting || shooter.transportId) return false;
+  if (!shot || shooter.movesLeft <= 0 || shooter.resting || shooter.transportId || isCoastEmbarked(state, shooter)) return false;
   const distance = chebyshevDistance(shooter.pos, target, state.map.width);
   const civ = state.civs.find(c => c.id === shooter.ownerCivId)!;
   return distance > 0 && distance <= shot.range && atWar(state, civ.id, owner) &&
@@ -243,6 +244,9 @@ export function recoverSiteDefenses(state: GameState, owner: string): SimEvent[]
 }
 
 function matchup(state: GameState, attacker: Unit, defender: Unit | null, tile: Tile) {
+  const type = UNITS_BY_ID[attacker.typeId]!;
+  if (attacker.transportId || isCoastEmbarked(state, attacker) ||
+    (type.domain === 'land' && !type.rangedShot && TERRAIN_BY_ID[tile.terrain]!.domain === 'naval')) return null;
   const attack = computeEffectiveStrength(state, attacker, true, tile);
   const site = siteDefense(state, tile);
   let defense;

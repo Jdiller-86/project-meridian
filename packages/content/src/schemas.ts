@@ -21,6 +21,7 @@ export const TerrainDefSchema = z.object({
   trade: z.number().int().min(0),
   moveCost: z.number().int().min(1).nullable(),
   passable: z.boolean(),
+  embarkTech: z.string().min(1).optional(),
   domain: z.enum(['land', 'naval', 'impassable']),
   defenseBonus: z.number().min(0),
   mountedAttackBonus: z.number().nonnegative().optional(),

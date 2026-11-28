@@ -312,12 +312,13 @@
       "alphabet"
     ],
     "unlocks": [
-      "caravel"
+      "caravel",
+      "coastal_embarkation"
     ],
     "advice": {
       "foreign": "Caravels will extend our reach by sea."
     },
-    "description": "Opens Ocean travel for your navy. Caravels move farther than Galleys, helping you cross open water to explore and make contact."
+    "description": "Land units can embark on Coast tiles using a Move order. Embarking and landing end their movement for the turn. For deep Ocean crossings, load them aboard a Galley or Caravel."
   },
   {
     "id": "university",

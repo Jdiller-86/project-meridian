@@ -123,7 +123,10 @@ async function bootstrap(): Promise<void> {
       ? (current.movesLeft > 0 && remaining.movesLeft <= 0) || (!current.march && !!remaining.march) ||
         (!current.autoExplore && !!remaining.autoExplore)
       : res.events.some(ev => ev.type === 'COMBAT_RESOLVED' && ev.attackerId === current.id));
-    if (finished) {
+    const boarding = res.events.find(e => e.type === 'CARGO_CHANGED' && e.embarked);
+    if (boarding?.type === 'CARGO_CHANGED' && current?.id === boarding.unitId) {
+      selectedUnitId = boarding.shipId;
+    } else if (finished) {
       selectedUnitId = nextReadyUnit(res.nextState, current.id, Object.keys(state.units))?.id ?? null;
     }
     const { records, notices } = campaignEvents(state, res.nextState, res.events);
@@ -377,6 +380,7 @@ async function bootstrap(): Promise<void> {
     onZoomChange: (zoom) => hud.updateZoom(zoom),
     onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),
+    onBoardShip: (unitId, shipId) => { dispatch({type:'EMBARK', unitId, shipId}); },
     onMoveUnit: (unitId, path, moveStack, queue = true) => {
       dispatch({ type: 'MOVE_UNIT', unitId, path, moveStack, queue });
     },

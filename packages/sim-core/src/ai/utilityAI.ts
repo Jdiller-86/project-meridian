@@ -39,6 +39,7 @@ function choose(candidates: { score: number; cmd: PlayerCommand }[]): GameComman
 // Search access from the actual settler (or its producing city). A promising
 // tile across an ocean is not an expansion opportunity.
 export function settleSite(s: GameState, origin: GridCoord, civId: string): GridCoord | undefined {
+  const techs = s.civs.find(c => c.id === civId)!.unlockedTechs;
   const cities = Object.values(s.cities);
   const blocked = new Set(
     Object.values(s.units)
@@ -62,7 +63,9 @@ export function settleSite(s: GameState, origin: GridCoord, civId: string): Grid
       if (seen.has(k) || blocked.has(k) || distance(s, origin, n) > 8) continue;
       seen.add(k);
       const t = tileAt(s, n);
-      if (TERRAIN_BY_ID[t.terrain]?.domain === 'land' && (!t.ownerCivId || t.ownerCivId === civId))
+      const terrain = TERRAIN_BY_ID[t.terrain]!;
+      if ((terrain.domain === 'land' || (terrain.embarkTech && techs.includes(terrain.embarkTech))) &&
+          (!t.ownerCivId || t.ownerCivId === civId))
         queue.push(n);
     }
   }
@@ -167,6 +170,7 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
   return choose(candidates);
 }
 function moveToward(s: GameState, u: Unit, target: GridCoord): PlayerCommand | undefined {
+  if (!s.units[u.id]?.movesLeft || u.transportId) return;
   const path = findPath(s, u.id, target)?.path;
   if (path?.length) return { type: 'MOVE_UNIT', unitId: u.id, path };
 }
@@ -361,7 +365,7 @@ export function runAiTurn(
         issue({ type: 'FORM_ARMY', tile: anchor.pos, unitTypeId: anchor.typeId });
     }
     for (const u of own()) {
-      if (!u.movesLeft || reserved.has(u.id)) continue;
+      if (!u.movesLeft || u.transportId || reserved.has(u.id)) continue;
       if (u.typeId === 'settler') {
         const site = settleSite(state, u.pos, civId);
         if (site && !same(site, u.pos)) issue(moveToward(state, u, site));
@@ -396,6 +400,7 @@ export function runAiTurn(
         .sort((a, b) => b.priority - a.priority || b.prob - a.prob);
       let attacked = false;
       for (const { t } of attacks) {
+        if (!state.units[u.id]?.movesLeft) break;
         if (!t.shot && distance(state, u.pos, t.coord) > 1) {
           const approach = findPath(state, u.id, t.coord)?.path.slice(0, -1);
           if (approach?.length) issue({ type: 'MOVE_UNIT', unitId: u.id, path: approach });

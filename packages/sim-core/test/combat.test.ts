@@ -12,6 +12,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     const archer = state.units.unit_rome_warrior_1!;
     archer.typeId = 'archer';
     archer.pos = {x:1,y:4};
+    state.map.tiles[getTileIndex(1,4,state.map.width)]!.terrain = 'plains';
     const target = {x:state.map.width-1,y:6};
     const guard = {...archer, id:'guard', typeId:'warrior', pos:target, ownerCivId:'civ_barbarians', hp:3};
     state.units = {[archer.id]:archer, guard};
@@ -144,6 +145,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     const second = state.units.unit_rome_warrior_2!;
     const target = { x: 1, y: 1 };
     attacker.pos = second.pos = { x: 0, y: 1 };
+    state.map.tiles[getTileIndex(0,1,state.map.width)]!.terrain = 'plains';
     attacker.typeId = 'tank';
     const tile = state.map.tiles[getTileIndex(1, 1, state.map.width)]!;
     tile.terrain = 'plains';
@@ -238,6 +240,7 @@ it.each(['camp', 'city'] as const)('previews, damages and occupies a %s with no 
   bow.pos = {x:3,y:5};
   infantry.typeId = 'tank';
   infantry.pos = {x:4,y:5};
+  for (const u of [bow, infantry]) s.map.tiles[getTileIndex(u.pos.x,u.pos.y,s.map.width)]!.terrain = 'plains';
   s.units = {[bow.id]:bow, [infantry.id]:infantry};
   recomputeVisibility(s, bow.ownerCivId);
   const odds = previewCombat(s, infantry.id, target)!;

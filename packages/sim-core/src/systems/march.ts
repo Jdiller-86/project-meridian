@@ -1,9 +1,10 @@
+import { UNITS_BY_ID } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import type { GameState, GridCoord, Unit } from '../state/types.js';
 import { updateContacts } from './diplomacy.js';
 import { visitSite } from './discoveries.js';
-import { canTakeStep, terrainCostFor, spendMovement } from './pathfinding.js';
+import { canTakeStep, crossesShore, terrainCostFor, spendMovement } from './pathfinding.js';
 import { recomputeVisibility } from './visibility.js';
 
 export function validMarchPath(state: GameState, start: GridCoord, path: GridCoord[]): boolean {
@@ -30,7 +31,9 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
         chebyshevDistance(leader.pos, {x,y}, width) !== 1) { blocked = true; break; }
     const tile = state.map.tiles[getTileIndex(x,y,width)]!;
     const cost = terrainCost(tile);
-    if (cost !== null && !canTakeStep(remaining, cost, !traversed.length)) break;
+    const fromTile = state.map.tiles[getTileIndex(leader.pos.x, leader.pos.y, width)]!;
+    const crossing = crossesShore(UNITS_BY_ID[leader.typeId]!, fromTile, tile);
+    if (cost !== null && !crossing && !canTakeStep(remaining, cost, !traversed.length)) break;
     if (cost === null || (tile.hasBarbarianCamp && civ.id !== 'civ_barbarians') || [...Object.values(state.units), ...Object.values(state.cities)].some(
       actor => actor.ownerCivId !== civ.id && actor.pos.x === x && actor.pos.y === y)) {
       blocked = true;
@@ -39,7 +42,7 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
     traversed.push({x,y});
     for (const mover of movers) {
       mover.pos = {x,y};
-      mover.movesLeft = spendMovement(mover.movesLeft, cost);
+      mover.movesLeft = crossing ? 0 : spendMovement(mover.movesLeft, cost);
       mover.fortified = false;
       for (const id of mover.cargoUnitIds) state.units[id]!.pos = {x,y};
     }

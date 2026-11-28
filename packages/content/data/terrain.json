@@ -87,6 +87,7 @@
   {
     "id": "coast",
     "name": "Coast",
+    "embarkTech": "navigation",
     "food": 1,
     "prod": 0,
     "trade": 2,
@@ -94,7 +95,7 @@
     "passable": true,
     "domain": "naval",
     "defenseBonus": 0.15,
-    "notes": "Trade and early Galley travel"
+    "notes": "Galleys carry passengers here. After Navigation, land units can embark independently."
   },
   {
     "id": "ocean",

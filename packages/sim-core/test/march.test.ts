@@ -7,7 +7,7 @@ function road() {
   const unit = s.units.unit_rome_warrior_1!;
   unit.pos = {x:s.map.width - 1, y:8};
   const path = [0,1,2,3,4].map(x => ({x,y:8}));
-  for (const p of path) {
+  for (const p of [unit.pos, ...path]) {
     Object.assign(s.map.tiles[getTileIndex(p.x,p.y,s.map.width)]!, {terrain:'plains', hasRoad:true,
       hasRailroad:false, hasVillage:false, hasBarbarianCamp:false, hasRuins:false});
   }

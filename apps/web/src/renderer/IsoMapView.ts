@@ -40,6 +40,8 @@ import {
   TILE_W,
   tileYields,
   chebyshevDistance,
+  canEmbark,
+  isCoastEmbarked,
   findPath,
   routeTurns,
   getProductionItemCost,
@@ -74,9 +76,10 @@ const siteLight: Record<TerrainType, number> = {
   grassland: 0xe4e2c1, plains: 0xf1dfb7, forest: 0xc4c5a4, hills: 0xe2d6bd,
   mountain: 0xd7d3c5, desert: 0xf4dfbb, tundra: 0xe2e0d8, coast: 0xc4dce0, ocean: 0xb2cdd6,
 };
-function setUnitFrame(sprite: Sprite, texture: Texture, height: number) {
+function setUnitFrame(sprite: Sprite, texture: Texture, height: number, faceWest = false) {
   sprite.texture = texture;
   sprite.scale.set(height / texture.orig.height);
+  if (faceWest) sprite.scale.x *= -1;
 }
 
 class UnitFooting extends Container {
@@ -161,6 +164,7 @@ export interface IsoMapCallbacks {
   onOpenCity?: (cityId: string) => void;
   onMoveUnit?: (unitId: string, path: GridCoord[], moveStack?: boolean, queue?: boolean) => void;
   onAttackTile?: (attackerId: string, target: GridCoord) => void;
+  onBoardShip?: (unitId: string, shipId: string) => void;
 }
 
 function computeFacing(from: GridCoord, to: GridCoord, mapWidth: number): FacingDir {
@@ -584,6 +588,12 @@ export class IsoMapView {
       this.reachable = getReachableTiles(this.state, unit.id, members);
     } else {
       this.reachable = unit ? getReachableTiles(this.state, unit.id) : new Map();
+      if (this.moveMode === 'unit' && unit) {
+        for (const ship of Object.values(this.state.units)) {
+          if (canEmbark(this.state, unit, ship))
+            this.reachable.set(ship.pos.x + ',' + ship.pos.y, {coord:ship.pos, cost:unit.movesLeft, isAttackTarget:false});
+        }
+      }
       if (this.moveMode === 'attack' && unit) {
         for (const [key,tile] of this.reachable)
           if (!tile.isAttackTarget || !this.isVisible(tile.coord.x, tile.coord.y) || (UNITS_BY_ID[unit.typeId]?.rangedShot && !tile.shot))
@@ -681,6 +691,7 @@ export class IsoMapView {
   }
 
   private unitFrame(unit: Unit, pose: 'idle' | 'move' | 'attack', dir: FacingDir): Texture {
+    if (isCoastEmbarked(this.state, unit)) return shipWaterline(this.siteTextures.trading_barge!);
     const sheet = this.unitSheets[unit.typeId] ?? this.unitSheets['warrior']!;
     const frame = pose + '_' + dir + '.png';
     const painting = (unit.isArmy && this.armySheet.textures[unit.typeId + '_' + frame])
@@ -701,7 +712,8 @@ export class IsoMapView {
           footY + (tween.fromIso.sy - tween.toIso.sy) * remaining,
         );
         if (!this.attacks.has(unit.id))
-          setUnitFrame(sprite, this.unitFrame(unit, t < 1 ? 'move' : 'idle', tween.dir), height);
+          setUnitFrame(sprite, this.unitFrame(unit, t < 1 ? 'move' : 'idle', tween.dir), height,
+            isCoastEmbarked(this.state, unit) && tween.dir.endsWith('w'));
       }
       badge.position.set(sprite.x, sprite.y + badgeOffset);
       footing.position.set(sprite.x, tween ? sprite.y : footY);
@@ -777,7 +789,7 @@ export class IsoMapView {
 
   toggleAttackMode(): void {
     const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
-    if (!unit || unit.transportId || unit.resting || !unit.movesLeft || !UNITS_BY_ID[unit.typeId]?.attack) return;
+    if (!unit || unit.transportId || unit.resting || isCoastEmbarked(this.state, unit) || !unit.movesLeft || !UNITS_BY_ID[unit.typeId]?.attack) return;
     this.setMoveMode(this.moveMode === 'attack' ? false : 'attack');
     this.app.canvas.focus({preventScroll:true});
   }
@@ -818,6 +830,11 @@ export class IsoMapView {
   }
 
   private routeTo(unit: Unit, target: GridCoord) {
+    if (unit.transportId || unit.resting) return null;
+    if (this.moveMode !== 'attack' && this.moveMode !== 'group' && UNITS_BY_ID[unit.typeId]!.domain === 'land') {
+      const ship = Object.values(this.state.units).find(s => s.pos.x === target.x && s.pos.y === target.y && canEmbark(this.state, unit, s));
+      if (ship) return {path:[target], turns:[1], attack:false, estimate:false, boardShip:ship};
+    }
     const civ = this.state.civs.find(c => c.isHuman)!;
     const reachable = this.reachable.get(target.x + ',' + target.y);
     const seen = this.isVisible(target.x, target.y);
@@ -944,8 +961,8 @@ export class IsoMapView {
       // Re-evaluate the pointer even when the release stays on the same tile.
       this.hoverKey = '';
       if (previewPointer === e.pointerId) {
-        endPreview();
         if (overMap && e.button === 2) this.handleMoveOrAttackAt(p.x, p.y);
+        endPreview();
         if (overMap) this.updateHover(p.x, p.y);
         else this.clearHover();
         return;
@@ -1075,7 +1092,7 @@ export class IsoMapView {
     const wy = (screenY - this.world.y) / this.zoom;
     const picked = isoToGrid(wx, wy);
     const selected = this.selectedUnitId && this.state.units[this.selectedUnitId];
-    if (!selected || !UNITS_BY_ID[selected.typeId]?.attack) return picked;
+    if (!selected) return picked;
 
     // A nameplate or painted figure can extend over a neighboring diamond.
     // Resolve the same tile for the forecast and for an order at that point.
@@ -1087,7 +1104,10 @@ export class IsoMapView {
       return x >= minX && x <= maxX && y >= minY && y <= maxY;
     });
     const unit = hit && this.state.units[hit.unit.id];
-    if (!unit || unit.ownerCivId === this.humanId || unit.transportId || !this.isVisible(unit.pos.x, unit.pos.y)) return picked;
+    if (!unit || unit.transportId || !this.isVisible(unit.pos.x, unit.pos.y)) return picked;
+    if (unit.ownerCivId === this.humanId) {
+      if (!(this.isRightPreview || this.moveMode === 'unit') || !canEmbark(this.state, selected, unit)) return picked;
+    } else if (!UNITS_BY_ID[selected.typeId]?.attack) return picked;
     return { x: nearestColumn(unit.pos.x, picked.x, this.state.map.width), y: unit.pos.y };
   }
 
@@ -1102,6 +1122,10 @@ export class IsoMapView {
     const route = this.routeTo(unit, picked);
     if (!route) return;
     this.setMoveMode(false);
+    if (route.boardShip) {
+      this.callbacks.onBoardShip?.(unit.id, route.boardShip.id);
+      return;
+    }
     if (!route.attack) {
       this.callbacks.onMoveUnit?.(unit.id, route.path, group);
       return;
@@ -1210,6 +1234,11 @@ export class IsoMapView {
     this.app.canvas.dataset.hover = nextCursor;
 
     const details: string[] = [];
+    if (selectedUnit && !selectedUnit.transportId && UNITS_BY_ID[selectedUnit.typeId]?.domain === 'land' && terrainDef?.domain === 'naval') {
+      if (tile.terrain === 'ocean') details.push('Ocean crossing requires a transport');
+      else if (terrainDef.embarkTech && human.unlockedTechs.includes(terrainDef.embarkTech)) details.push('Coastal passage · use Move to sail');
+      else details.push('Board a transport, or research Navigation for coastal passage');
+    }
     if (tile.terrain === 'mountain') {
       const type = selectedUnit && UNITS_BY_ID[selectedUnit.typeId];
       if (type?.domain === 'air') details.push('Aircraft can fly over');
@@ -1269,7 +1298,7 @@ export class IsoMapView {
     for (const marker of this.pathMarkers.removeChildren()) marker.destroy();
   }
 
-  private drawRoute(unit: Unit, destinationX: number, {path, turns, attack, estimate, shot}: {path: GridCoord[]; turns: number[]; attack: boolean; estimate: boolean; shot?: boolean}) {
+  private drawRoute(unit: Unit, destinationX: number, {path, turns, attack, estimate, shot, boardShip}: {path: GridCoord[]; turns: number[]; attack: boolean; estimate: boolean; shot?: boolean; boardShip?: Unit}) {
     let column = destinationX;
     const points = [unit.pos, ...path].reverse().map(step => {
       column = nearestColumn(step.x, column, this.state.map.width);
@@ -1311,7 +1340,14 @@ export class IsoMapView {
     const dest = points[points.length - 1]!;
     const later = turns[turns.length - 1]! - 1;
     const eta = later === 0 ? 'This turn' : later === 1 ? 'Next turn' : 'In ' + later + ' turns';
-    this.pathLabel.text = shot ? 'Shoot from here' : attack ? 'Attack this turn' : estimate ? eta + ' (est.)' : eta;
+    this.pathLabel.text = boardShip ? 'Board ' + UNITS_BY_ID[boardShip.typeId]!.name :
+      shot ? 'Shoot from here' : attack ? 'Attack this turn' : estimate ? eta + ' (est.)' : eta;
+    if (!boardShip && !attack && !estimate && UNITS_BY_ID[unit.typeId]!.domain === 'land') {
+      const from = path.at(-2) ?? unit.pos, to = path.at(-1)!;
+      const terrainAt = (p: GridCoord) => this.state.map.tiles[getTileIndex(p.x,p.y,this.state.map.width)]!.terrain;
+      if (terrainAt(to) === 'coast' && terrainAt(from) !== 'coast') this.pathLabel.text = 'Embark · ' + eta;
+      if (terrainAt(from) === 'coast' && terrainAt(to) !== 'coast') this.pathLabel.text = 'Land · ' + eta;
+    }
     this.pathLabel.position.set(dest.x, dest.y - 17);
     this.pathLabel.visible = true;
     this.app.canvas.setAttribute('aria-description', this.pathLabel.text);
@@ -1880,7 +1916,8 @@ export class IsoMapView {
           const allegiance = unitAllegiance(this.state, humanCiv.id, ownerId);
           const active = topUnit.id === markedId;
           const domain = UNITS_BY_ID[topUnit.typeId]!.domain;
-          const naval = domain === 'naval';
+          const embarked = isCoastEmbarked(this.state, topUnit);
+          const naval = domain === 'naval' || embarked;
           activeUnitKeys.add(unitKey);
 
           let footing = this.unitFootings.get(unitKey);
@@ -1915,9 +1952,9 @@ export class IsoMapView {
             this.actors.addChild(unitSprite);
           }
           unitSprite.anchor.set(0.5, naval ? 0.76 : 0.9);
-          const singleHeight = domain !== 'land' ? 78 : heavyUnits.has(topUnit.typeId) ? 74 : 62;
+          const singleHeight = embarked ? 38 : domain !== 'land' ? 78 : heavyUnits.has(topUnit.typeId) ? 74 : 62;
           const height = (singleHeight + (topUnit.isArmy ? 14 : 0)) * (city ? 0.85 : 1);
-          setUnitFrame(unitSprite, tex, height);
+          setUnitFrame(unitSprite, tex, height, embarked && dir.endsWith('w'));
           unitSprite.tint = topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : 0xffffff;
           if (!this.activeTweens.has(topUnit.id)) {
             unitSprite.position.set(footX, footY);
@@ -1926,7 +1963,7 @@ export class IsoMapView {
 
           const labelled = active && selected ? selected : topUnit;
           const unitName = UNITS_BY_ID[labelled.typeId]!.name;
-          const identity = [active && unitName, labelled.isArmy && 'Army',
+          const identity = [active && unitName, labelled.isArmy && 'Army', embarked && 'Coastal passage',
             stack.length > 1 && `${stack.length} units`].filter(Boolean).join(' · ');
           const health = `HP ${labelled.hp}/${labelled.maxHp}`;
           const status = labelled.ownerCivId === humanCiv.id ? unitStatus(labelled) : '';

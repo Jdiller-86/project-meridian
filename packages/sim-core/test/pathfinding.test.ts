@@ -1,12 +1,63 @@
 import { established } from './established.js';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import { describe, expect, it } from 'vitest';
-import { findPath, getReachableTiles, getTileMoveCost } from '../src/systems/pathfinding.js';
+import { findPath, getReachableTiles, getTileMoveCost, routeTurns } from '../src/systems/pathfinding.js';
+import { previewCombat } from '../src/systems/combat.js';
+import { resumeMarches } from '../src/systems/march.js';
+import { restoreGameState } from '../src/systems/mapgen.js';
 import { getTileIndex } from '../src/grid/iso.js';
 import { UNIT_LIST } from '@meridian/content';
 import { runAiTurn } from '../src/ai/utilityAI.js';
 
 describe('8-directional A* pathfinding', () => {
+  it('unlocks independent coastal passages, with the same shoreline stops in orders and forecasts', () => {
+    const s = established(2026), unit = s.units.unit_rome_warrior_1!, civ = s.civs[0]!;
+    const home = s.cities.city_rome_1!;
+    home.pos = {x:5,y:5};
+    s.cities = {[home.id]:home};
+    s.units = { [unit.id]: unit };
+    unit.typeId = 'horseman';
+    unit.movesLeft = 3;
+    unit.pos = {x:5, y:5};
+    const path = [6,7,8,9].map(x => ({x,y:5}));
+    for (const t of s.map.tiles) Object.assign(t, {terrain:'ocean', hasBarbarianCamp:false});
+    for (const x of [5,6,7,8,9]) s.map.tiles[getTileIndex(x,5,s.map.width)]!.terrain = [6,7].includes(x) ? 'coast' : 'plains';
+    civ.visibleBitset.fill(-1);
+    civ.exploredBitset.fill(-1);
+    const move = {type:'MOVE_UNIT' as const, unitId:unit.id, path, queue:true};
+    expect(applyCommand(s, move).events[0]?.type).toBe('COMMAND_REJECTED');
+    expect(findPath(s,unit.id,path[3]!)).toBeNull();
+    civ.unlockedTechs.push('navigation');
+    expect(findPath(s,unit.id,path[3]!)?.path).toEqual(path);
+    expect(findPath(s,unit.id,{x:5,y:4})).toBeNull();
+    expect(routeTurns(s,[unit],path)).toEqual([1,2,2,3]);
+    const reach = getReachableTiles(s,unit.id);
+    expect(reach.has('6,5')).toBe(true);
+    expect(reach.has('7,5')).toBe(false);
+    const underway = applyCommand(s,move).nextState, passenger = underway.units[unit.id]!;
+    expect(passenger).toMatchObject({pos:path[0],movesLeft:0});
+    expect(passenger.transportId).toBeUndefined();
+    expect(restoreGameState(JSON.parse(JSON.stringify(underway))).units[unit.id]).toEqual(passenger);
+    passenger.movesLeft = 3;
+    resumeMarches(underway);
+    expect(passenger).toMatchObject({pos:path[2],movesLeft:0});
+    passenger.movesLeft = 3;
+    resumeMarches(underway);
+    expect(passenger.pos).toEqual(path[3]);
+    expect(passenger.march).toBeUndefined();
+    s.units.enemy = {...unit, id:'enemy',ownerCivId:'civ_barbarians',pos:path[0]!};
+    const attack = {type:'ATTACK_TILE' as const,attackerId:unit.id,target:path[0]!};
+    expect(applyCommand(s,attack).events[0]?.type).toBe('COMMAND_REJECTED');
+    unit.pos = path[1]!;
+    for (const typeId of ['archer','horseman']) {
+      unit.typeId = typeId;
+      expect(previewCombat(s,unit.id,path[0]!)).toBeNull();
+      expect(getReachableTiles(s,unit.id).has('6,5')).toBe(false);
+      expect(applyCommand(s,attack).events[0]?.type).toBe('COMMAND_REJECTED');
+    }
+    unit.typeId = 'settler';
+    expect(applyCommand(s,{type:'FOUND_CITY',settlerId:unit.id}).events[0]?.type).toBe('COMMAND_REJECTED');
+  });
   it('finds shortest path across cylindrical x wrap seam', () => {
     const state = established(2026);
     const { width, tiles } = state.map;
@@ -66,6 +117,7 @@ it('restricts entry, landings and melee on peaks by unit type while preserving b
   expect(UNIT_LIST.filter(type => getTileMoveCost(tile,type,[]) !== null).map(type => type.id))
     .toEqual(['rifleman','infantry','aircraft']);
   unit.pos = {x:5,y:5};
+  s.map.tiles[getTileIndex(5,5,s.map.width)]!.terrain = 'plains';
   s.units = {[unit.id]:unit};
   const ship = s.units.ship = {...unit,id:'ship',typeId:'galley',cargoUnitIds:[unit.id]};
   unit.transportId = ship.id;
@@ -99,6 +151,7 @@ it('keeps a group together at the shortest movement allowance and leaves other u
       { x: 6, y: 5 },
       { x: 7, y: 5 },
     ];
+  s.map.tiles[getTileIndex(start.x,start.y,s.map.width)]!.terrain = 'plains';
   s.units = {};
   for (const [id, typeId, movesLeft] of [
     ['lead', 'horseman', 2],

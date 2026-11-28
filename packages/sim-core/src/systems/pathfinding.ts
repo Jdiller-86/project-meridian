@@ -18,6 +18,7 @@ export function getTileMoveCost(
     return null;
   }
   if (unitDef.domain === 'land') {
+    if (terrainDef.embarkTech && unlockedTechs.includes(terrainDef.embarkTech)) return terrainDef.moveCost;
     if (terrainDef.domain !== 'land') return null;
     return tile.hasRailroad ? 1 / 3 : tile.hasRoad ? 0.5 : terrainDef.moveCost;
   }
@@ -29,6 +30,12 @@ export function getTileMoveCost(
     return null;
   }
   return 1;
+}
+
+// A shoreline crossing spends whatever movement the land unit has left.
+export function crossesShore(type: UnitDef, from: Tile, to: Tile) {
+  return type.domain === 'land' && (TERRAIN_BY_ID[from.terrain]!.domain === 'naval') !==
+    (TERRAIN_BY_ID[to.terrain]!.domain === 'naval');
 }
 
 // A group shares a route and can only enter terrain accessible to every member.
@@ -187,6 +194,7 @@ export function findPath(
     }
 
     const currentG = gScore.get(currentKey) ?? Infinity;
+    const from = tiles[getTileIndex(current.x, current.y, width)]!;
     for (const neighbor of getNeighbors8(current, width, height)) {
       const nKey = key(neighbor);
       const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
@@ -196,7 +204,10 @@ export function findPath(
         (!observer || getTileVisibility(observer, neighbor.x, neighbor.y, width) !== 'UNEXPLORED');
       if (nKey !== goalKey && (knownCamp || foreign.has(getTileIndex(neighbor.x, neighbor.y, width)))) continue;
 
-      const tentativeG = Math.round((currentG + stepCost) * 6) / 6;
+      const crossing = crossesShore(unitDef, from, nTile) &&
+        (!observer || [from, nTile].every(t => getTileVisibility(observer, t.x, t.y, width) !== 'UNEXPLORED'));
+      const weight = crossing ? unitDef.move : stepCost;
+      const tentativeG = Math.round((currentG + weight) * 6) / 6;
       if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
         cameFrom.set(nKey, current);
         gScore.set(nKey, tentativeG);
@@ -234,17 +245,21 @@ export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]):
   let first = true, turn = 1;
   const turns: number[] = [];
   const terrainCost = terrainCostFor(movers, civ.unlockedTechs);
+  let from = state.map.tiles[getTileIndex(leader.pos.x, leader.pos.y, state.map.width)]!;
   for (const step of path) {
     const tile = state.map.tiles[getTileIndex(step.x, step.y, state.map.width)]!;
     const cost = getTileVisibility(civ, step.x, step.y, state.map.width) === 'UNEXPLORED'
       ? 1 : terrainCost(tile);
     if (cost === null) return [];
-    if (!canTakeStep(remaining, cost, first)) {
+    const crossing = crossesShore(UNITS_BY_ID[leader.typeId]!, from, tile) &&
+      [from, tile].every(t => getTileVisibility(civ, t.x, t.y, state.map.width) !== 'UNEXPLORED');
+    if (!canTakeStep(remaining, crossing ? 0 : cost, first)) {
       turn++;
       remaining = full;
     }
     turns.push(turn);
-    remaining = spendMovement(remaining, cost);
+    remaining = crossing ? 0 : spendMovement(remaining, cost);
+    from = tile;
     first = false;
   }
   return turns;
@@ -275,10 +290,12 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
     const current = queue.shift()!;
     const currentKey = key(current.coord);
     if (current.cost > (bestCost.get(currentKey) ?? Infinity)) continue;
+    const from = tiles[getTileIndex(current.coord.x, current.coord.y, width)]!;
 
     for (const neighbor of getNeighbors8(current.coord, width, height)) {
       const nKey = key(neighbor);
       const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
+      const crossing = crossesShore(unitDef, from, nTile);
       const stepCost = terrainCost(nTile);
       if (stepCost === null) continue;
 
@@ -287,7 +304,8 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
       if (owner) {
         if (
           !group && unitDef.attack > 0 &&
-          !unitDef.rangedShot &&
+          !unitDef.rangedShot && !(unitDef.domain === 'land' &&
+            (TERRAIN_BY_ID[from.terrain]!.domain === 'naval' || TERRAIN_BY_ID[nTile.terrain]!.domain === 'naval')) &&
           current.cost < unit.movesLeft &&
           atWar(state, unit.ownerCivId, owner) &&
           !result.has(nKey)
@@ -297,7 +315,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
         continue;
       }
 
-      const nextCost = Math.round((current.cost + stepCost) * 6) / 6;
+      const nextCost = crossing ? movement : Math.round((current.cost + stepCost) * 6) / 6;
       const canStep = nextCost <= movement || (current.cost === 0 && movement > 0);
       if (!canStep) continue;
 

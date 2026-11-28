@@ -65,6 +65,7 @@ describe('later eras', () => {
     u.typeId = 'tank';
     u.movesLeft = 3;
     u.pos = { x: 3, y: 3 };
+    s.map.tiles[getTileIndex(3, 3, s.map.width)]!.terrain = 'plains';
     for (const [i, r] of s.civs.slice(1, 4).entries()) {
       const city = s.cities['city_' + r.templateId + '_1']!;
       city.pos = { x: 4 + i, y: 3 };

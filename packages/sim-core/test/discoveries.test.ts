@@ -10,6 +10,7 @@ function expedition(player = 'rome') {
   state.units = { [unit.id]: unit };
   state.cities = {};
   unit.pos = { x: 0, y: 1 };
+  state.map.tiles[getTileIndex(0,1,state.map.width)]!.terrain = 'plains';
   unit.movesLeft = 4;
   const target = { x: 1, y: 1 };
   const tile = state.map.tiles[getTileIndex(1, 1, state.map.width)]!;

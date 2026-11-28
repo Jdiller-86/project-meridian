@@ -19,6 +19,7 @@ import {
   getAvailableTechs,
   growthPlots,
   canEmbark,
+  isCoastEmbarked,
   getMoveGroup,
   healingPerTurn,
   unitUpgrade,
@@ -562,8 +563,10 @@ export class HudController {
     }
     this.unitBar.classList.remove('hidden');
     const def = UNITS_BY_ID[unit.typeId];
+    const afloat = isCoastEmbarked(this.state, unit);
     const status = unitStatus(unit);
     this.unitStatusEl.textContent = status === 'Ready' ? 'Ready for orders' : status;
+    if (afloat) this.unitStatusEl.textContent = 'Coastal passage · ' + status;
     const upgrade = unitUpgrade(this.state, unit);
     document.getElementById('unit-upgrade')!.hidden = !upgrade;
     if (upgrade) {
@@ -576,7 +579,7 @@ export class HudController {
     this.cancelRoute.hidden = !unit.march;
     if (unit.march) {
       const target = unit.march.path[unit.march.path.length - 1]!;
-      this.unitStatusEl.textContent = `Marching to (${target.x}, ${target.y})`;
+      this.unitStatusEl.textContent = (afloat ? 'Sailing' : 'Marching') + ` to (${target.x}, ${target.y})`;
     }
     this.unitPositionEl.textContent = `Tile (${unit.pos.x}, ${unit.pos.y})`;
     this.unitThumb.src = unitPortrait(unit.typeId, unit.isArmy);
@@ -587,9 +590,12 @@ export class HudController {
     const stack = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === unit.ownerCivId && u.pos.x === unit.pos.x && u.pos.y === unit.pos.y,
     );
-    this.stackTrigger.hidden = stack.length < 2;
-    this.stackTrigger.textContent = `${stack.length} units here`;
+    const capacity = def?.cargoCapacity ?? 0;
+    this.stackTrigger.hidden = !capacity && stack.length < 2;
+    this.stackTrigger.textContent = capacity ? `Cargo · ${unit.cargoUnitIds.length}/${capacity}` : `${stack.length} units here`;
+    document.getElementById('stack-title')!.textContent = capacity ? def!.name + ' cargo' : 'Units on this tile';
     this.stackTabsEl.replaceChildren();
+    this.moveGroupBtn.hidden = true;
     if (stack.length > 1) {
       for (const u of stack) {
         const row = document.createElement('button');
@@ -615,6 +621,26 @@ export class HudController {
       const count = getMoveGroup(this.state, unit).length;
       this.moveGroupBtn.hidden = count < 2;
       this.moveGroupBtn.querySelector('span')!.textContent = `Move ${count} units together`;
+    }
+    if (capacity) {
+      if (!unit.cargoUnitIds.length) this.stackTabsEl.append('No passengers aboard.');
+      for (const passenger of Object.values(this.state.units)) {
+        if (!canEmbark(this.state, passenger, unit)) continue;
+        const load = document.createElement('button');
+        load.type = 'button';
+        const portrait = document.createElement('img');
+        portrait.src = unitPortrait(passenger.typeId, passenger.isArmy);
+        portrait.alt = '';
+        const location = document.createElement('small');
+        location.textContent = `(${passenger.pos.x}, ${passenger.pos.y})`;
+        load.append(portrait, 'Load ' + UNITS_BY_ID[passenger.typeId]!.name + (passenger.isArmy ? ' Army' : ''), location);
+        load.onclick = () => {
+          this.actions.dispatch({type:'EMBARK', unitId:passenger.id, shipId:unit.id});
+          this.stackTrigger.focus();
+        };
+        this.stackTabsEl.append(load);
+      }
+      if (this.stackTabsEl.childElementCount === 0) this.stackTabsEl.append(' Bring a land unit with movement left alongside to board.');
     }
 
     const onFriendlyCity = Object.values(this.state.cities).some(
@@ -659,12 +685,12 @@ export class HudController {
     this.autoExploreBtn.dataset.tip = exploreHint;
     this.autoExploreBtn.setAttribute('aria-description', exploreHint);
     this.moveBtn.classList.toggle('hidden', unavailable);
-    this.attackBtn.hidden = unavailable || !def?.attack;
+    this.attackBtn.hidden = unavailable || afloat || !def?.attack;
     this.attackBtn.disabled = unit.movesLeft <= 0;
     this.attackBtn.querySelector('span')!.textContent = def?.rangedShot ? 'Shoot · ' + def.rangedShot.range + ' tiles' : 'Attack';
     this.attackBtn.dataset.tip = def?.rangedShot ? 'Choose a visible enemy within ' + def.rangedShot.range +
       ' tiles. Fire from this tile without taking return damage.' : 'Choose a red enemy target to attack this turn.';
-    this.fortifyBtn.classList.toggle('hidden', unavailable);
+    this.fortifyBtn.classList.toggle('hidden', unavailable || afloat);
     this.restBtn.hidden = Boolean(unit.transportId) || unit.hp >= unit.maxHp;
     if (!this.restBtn.hidden) {
       const rate = healingPerTurn(this.state, unit, true);
@@ -682,7 +708,7 @@ export class HudController {
     this.formArmyBtn.classList.toggle('hidden', Boolean(unit.resting) || matchingCount < 3 || (def?.attack ?? 0) <= 0);
     this.foundCityBtn.classList.toggle(
       'hidden',
-      unit.typeId !== 'settler' || unavailable,
+      unit.typeId !== 'settler' || unavailable || afloat,
     );
   }
 }
