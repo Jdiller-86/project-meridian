@@ -266,6 +266,9 @@ add({ key: 'unlocks/earthworks', name: 'Earthworks', kind: 'Infrastructure', cat
   description: 'Open Improvements in a city and choose Survey earthworks. Select an owned plot to preview its yields and fund one permanent change. Grading removes its improvement and preserves its roads, rivers and resource deposit.',
   facts: EARTHWORKS_TECH.earthworks!.map(work => [TERRAIN_BY_ID[work.from]!.name + ' → ' + TERRAIN_BY_ID[work.to]!.name, work.gold + ' gold']),
   links: [group('Required technology', [techKey(EARTHWORKS_TECH.id)]), group('Terrain', ['terrain/mountain', 'terrain/hills', 'terrain/plains'])] });
+add({ key: 'unlocks/ocean_voyages', name: 'Deep ocean travel', kind: 'Movement', category: 'techs',
+  image: unitPortrait('galley'), description: 'Research Alphabet, then build a Galley in a city beside Coast or Ocean. Select the ship and use Move to cross deep water. To take troops or settlers, bring them alongside and open Cargo to load them before sailing.',
+  facts: [], links: [group('Required technology', [techKey('alphabet')]),group('Transport', ['units/galley','mechanics/transport'])] });
 add({ key: 'unlocks/coastal_embarkation', name: 'Coastal embarkation', kind: 'Movement', category: 'techs',
   image: art('techs', 'navigation'), description: 'Move any land unit onto a Coast tile to launch a small boat. Embarking and landing use the rest of the turn. Embarked units can defend themselves. Load them aboard a Galley or Caravel to cross Ocean.',
   facts: [], links: [group('Field guide', ['mechanics/transport']), group('Required technology', [techKey('navigation')])] });

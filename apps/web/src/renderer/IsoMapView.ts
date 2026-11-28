@@ -1305,12 +1305,15 @@ export class IsoMapView {
           : 'Foreign caravan');
       }
     }
-    if (selectedUnit && tile.terrain === 'ocean' && UNITS_BY_ID[selectedUnit.typeId]?.domain !== 'air' &&
-        !human.unlockedTechs.includes('navigation')) {
-      details.push('Research Navigation after Mathematics to sail ships across Ocean');
+    if (tile.terrain === 'ocean') {
+      const domain = selectedUnit && UNITS_BY_ID[selectedUnit.typeId]?.domain;
+      if (domain === 'naval') details.push('Deep ocean · use Move to sail');
+      else if (selectedUnit?.transportId) details.push('Select the transport to sail');
+      else if (domain !== 'air') details.push(human.unlockedTechs.includes('alphabet')
+        ? 'Board a Galley or Caravel to cross deep ocean'
+        : 'Research Alphabet, then build a Galley to cross deep ocean');
     } else if (selectedUnit && !selectedUnit.transportId && UNITS_BY_ID[selectedUnit.typeId]?.domain === 'land' && terrainDef?.domain === 'naval') {
-      if (tile.terrain === 'ocean') details.push('Board a Galley or Caravel to cross Ocean');
-      else if (terrainDef.embarkTech && human.unlockedTechs.includes(terrainDef.embarkTech)) details.push('Coastal passage · use Move to sail');
+      if (terrainDef.embarkTech && human.unlockedTechs.includes(terrainDef.embarkTech)) details.push('Coastal passage · use Move to sail');
       else details.push('Board a transport, or research Navigation for coastal passage');
     }
     if (tile.terrain === 'mountain') {

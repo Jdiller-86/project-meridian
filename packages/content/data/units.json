@@ -105,8 +105,8 @@
     "requiredResources": [],
     "domain": "naval",
     "cargoCapacity": 2,
-    "role": "Coastal transport",
-    "special": "Carries 2 land units/armies"
+    "role": "Ocean transport",
+    "special": "Crosses Coast and Ocean from launch. Carries 2 land units or armies."
   },
   {
     "id": "pikeman",

@@ -107,6 +107,6 @@
     "passable": true,
     "domain": "naval",
     "defenseBonus": 0,
-    "notes": "Crossable after Navigation"
+    "notes": "Ships can cross deep ocean. Research Alphabet and build a Galley to send up to two land units across."
   }
 ]

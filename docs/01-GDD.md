@@ -46,7 +46,7 @@
 | **Tundra** | 1 | 1 | 0 | 1 | +0% | Polar fringes; hosts Fur and Oil |
 | **Mountains** | 0 | 0 | 0 | Riflemen and Infantry spend their remaining movement to enter. Aircraft fly over. | — | Natural borders with nearby Iron/Coal |
 | **Coast** | 1 | 0 | 2 | 1 (Naval) | +15% | Sheltered water for naval defenders |
-| **Ocean** | 0 | 0 | 1 | 1 (Deep Naval) | +0% | Crossable after Navigation |
+| **Ocean** | 0 | 0 | 1 | 1 (Deep Naval) | +0% | Ships can cross from the Ancient Galley onward |
 
 - **Rivers:** Run along tile edges (or river-overlay tiles), granting `+1 Trade` to adjacent land tiles, fresh water (no Aqueduct needed for size > 6), and a `+25%` defense bonus against attacks across the river.
 
@@ -96,7 +96,7 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 | **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Fires up to 2 tiles for 2 HP on hit, without moving or taking return damage. Early city garrison (`+50%` city defense). |
 | **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider with mounted withdrawal at 1 HP |
 | **Legion / Swordsman** | Ancient | Iron Working | 3 | 2 | 1 | 30 | Iron | Heavy ancient assault infantry |
-| **Galley** | Ancient | Alphabet | 1 | 1 | 3 | 30 | None | Coastal transport (carries 2 land units/armies) |
+| **Galley** | Ancient | Alphabet | 1 | 1 | 3 | 30 | None | Coast and ocean transport (carries 2 land units/armies) |
 | **Pikeman** | Medieval | Feudalism | 1 | 4 | 1 | 35 | None | Anti-cavalry (`+50%` vs. Mounted) |
 | **Knight** | Medieval | Chivalry | 4 | 2 | 2 | 45 | Horses + Iron | Premier medieval shock army |
 | **Catapult** | Medieval | Mathematics | 4 | 1 | 1 | 40 | None | Siege (`+50%` vs. Walled Cities) |
@@ -133,8 +133,8 @@ Every technology unlocks at least one visible map, unit, building, or rule chang
 
 | Era | Technologies (9 per Era) | Key Unlocks |
 | --- | --- | --- |
-| **1. Ancient** | Pottery, Bronze Working, Alphabet, Masonry, Horseback Riding, Writing, Iron Working, Mathematics, Code of Laws | Granary, Archers, Galleys, City Walls, Horsemen, Library, Swordsmen + Iron, Catapults, Courthouse + 3 Ancient governments |
-| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, 3 Medieval governments, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels + Ocean travel, University, Bank |
+| **1. Ancient** | Pottery, Bronze Working, Alphabet, Masonry, Horseback Riding, Writing, Iron Working, Mathematics, Code of Laws | Granary, Archers, Galleys and deep ocean travel, City Walls, Horsemen, Library, Swordsmen + Iron, Catapults, Courthouse + 3 Ancient governments |
+| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, 3 Medieval governments, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels and independent coastal embarkation, University, Bank |
 | **3. Industrial** | Gunpowder, Metallurgy, Economics, Democracy, Steam Power, Rifling, Industrialization, Medicine, Railroads | Musketmen + Saltpeter, Cannons, Adam Smith's Trading Co., 3 Industrial governments, Cruisers + Coal, Riflemen, Factory + Artillery, Hospital, Rail network |
 | **4. Modern** | Combustion, Electricity, Flight, Mass Production, Radio, Nuclear Power, Rocketry, Computers, Space Flight | Tanks + Oil, Power Plant, Aircraft, Infantry, Broadcast Tower + 3 Modern governments, Nuclear Plant, Apollo Program, Research Lab, Spaceship Victory parts |
 

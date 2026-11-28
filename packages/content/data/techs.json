@@ -35,12 +35,13 @@
     "cost": 35,
     "prerequisites": [],
     "unlocks": [
-      "galley"
+      "galley",
+      "ocean_voyages"
     ],
     "advice": {
-      "foreign": "Galleys can explore the coast and find other civilizations."
+      "foreign": "A Galley can carry our first settlers across deep ocean to another continent."
     },
-    "description": "Launch Galleys to ferry land units along the coast. A city that owns an Ocean tile can also build a Harbor to earn more food and trade from worked Coast."
+    "description": "Cross deep ocean in the Ancient era. Build a Galley in a city beside water and load up to two land units for the voyage. A city that owns an Ocean tile can also build a Harbor to earn more food and trade from worked Coast."
   },
   {
     "id": "masonry",
@@ -120,7 +121,7 @@
     "advice": {
       "military": "Catapults can support a siege."
     },
-    "description": "Train Catapults to attack cities. Mathematics opens Navigation for ocean voyages and leads to Engineering for trade along river roads."
+    "description": "Train Catapults to attack cities. Mathematics leads to Navigation for faster ships and to Engineering for trade along river roads."
   },
   {
     "id": "code_of_laws",
@@ -316,9 +317,9 @@
       "coastal_embarkation"
     ],
     "advice": {
-      "foreign": "Our Galleys could carry settlers across the ocean. Caravels would take them farther each turn."
+      "foreign": "Caravels carry three passengers and sail farther each turn than Galleys."
     },
-    "description": "Your existing Galleys can now cross Ocean tiles with passengers aboard. Build Caravels for longer voyages. Land units can also embark independently on Coast tiles using Move. Embarking and landing end their movement for the turn."
+    "description": "Build faster Caravels with room for three passengers. Land units can now use Move to embark independently on Coast tiles. Embarking and landing end their movement for the turn. Board a transport to cross deep ocean."
   },
   {
     "id": "university",

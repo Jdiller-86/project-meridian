@@ -75,7 +75,7 @@ describe('8-directional A* pathfinding', () => {
     expect(res!.totalCost).toBe(3);
   });
 
-  it('blocks impassable mountains and restricts Galleys to coast until Navigation', () => {
+  it('blocks impassable mountains and lets the first Galley chart deep water', () => {
     const state = established(2026);
     const { width, tiles } = state.map;
 
@@ -88,7 +88,7 @@ describe('8-directional A* pathfinding', () => {
     const reachable = getReachableTiles(state, warrior.id);
     expect(reachable.has('6,5')).toBe(false);
 
-    // Galley on coast cannot enter ocean
+    state.civs[0]!.unlockedTechs = ['alphabet'];
     tiles[getTileIndex(10, 10, width)]!.terrain = 'coast';
     tiles[getTileIndex(11, 10, width)]!.terrain = 'ocean';
     state.units['galley_test'] = {
@@ -106,7 +106,7 @@ describe('8-directional A* pathfinding', () => {
       cargoUnitIds: [],
     };
     const galleyReachable = getReachableTiles(state, 'galley_test');
-    expect(galleyReachable.has('11,10')).toBe(false);
+    expect(galleyReachable.has('11,10')).toBe(true);
   });
 });
 

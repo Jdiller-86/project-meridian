@@ -83,11 +83,14 @@ test('a resumed Ancient empire can research Navigation directly after Mathematic
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-tech').click();
+  await page.locator('[data-tech="alphabet"]').getByRole('link',{name:'Deep ocean travel',exact:true}).click();
+  await expect(page.locator('#codex-modal article')).toContainText('load them before sailing');
+  await page.keyboard.press('Escape');
   const navigation = page.locator('[data-tech="navigation"]');
   await expect(navigation.locator('.tech-cost')).toContainText('100 science');
   await navigation.locator('.tech-face').click();
   const article = page.locator('#codex-modal article');
-  await expect(article).toContainText('Your existing Galleys');
+  await expect(article).toContainText('Build faster Caravels');
   await expect(article.getByRole('link', { name: 'Mathematics', exact:true })).toBeVisible();
   await page.keyboard.press('Escape');
   await navigation.locator('.tech-choice').click();

@@ -30,13 +30,12 @@ it.each(['RUSH_BUY', 'END_TURN'] as const)('launches a galley across the wrap on
   expect(nextState.cities[city.id]!.productionQueue).toHaveLength(0);
 });
 
-it('retains a blockaded ship and its production, and requires Navigation to launch into ocean', () => {
+it('launches an Ancient Galley directly into ocean and retains a blockaded ship and its production', () => {
   const { state, city, civ, berth, water } = port();
   water.terrain = 'ocean';
   const offered = () => getAvailableBuilds(state, city).units.map(u => u.id);
-  expect(offered()).not.toContain('galley');
-  civ.unlockedTechs.push('navigation');
-  expect(offered()).toContain('caravel');
+  expect(offered()).toContain('galley');
+  expect(offered()).not.toContain('caravel');
   const ship = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id }).nextState;
   const blocker = Object.values(ship.units)[0]!;
   state.units[blocker.id] = { ...blocker, ownerCivId: state.civs[1]!.id };
