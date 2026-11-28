@@ -401,7 +401,10 @@ export class IsoMapView {
     const atlas = <S extends SpritesheetData = SpritesheetData>(path: string) =>
       Assets.load<Spritesheet<S>>({
         src: '/assets/' + path + '/atlas.json',
-        data: { cachePrefix: path + '/', textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') } },
+        data: {
+          cachePrefix: path + '/',
+          textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') || path.startsWith('units/') || path === 'armies' },
+        },
       });
     const [
       terrain,

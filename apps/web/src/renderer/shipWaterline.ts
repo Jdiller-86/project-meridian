@@ -66,7 +66,7 @@ export function shipWaterline(painting: Texture): Texture {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-  const texture = new Texture({ source: new CanvasSource({resource: canvas}), orig, trim });
+  const texture = new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true }), orig, trim });
   afloat.set(painting, texture);
   return texture;
 }

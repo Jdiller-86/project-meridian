@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
+
+from unit_ink import outline
 
 web = Path(__file__).resolve().parents[1]
 assets = web / "public/assets"
@@ -53,6 +55,12 @@ for unit in units:
         # Space both wings laterally so each silhouette reads at normal map zoom.
         spread = 40 if foot else 52
         depth = 14 if foot else 19
+        # Reserve room on both wings for the widest stride or extended weapon.
+        for pose in poses.values():
+            left, _, right, _ = pose.getchannel("A").getbbox()
+            cx = (left + right) / 2 if air else anchor[0]
+            reach = max(cx - left, right - cx)
+            member_scale = min(member_scale, (canvas_size[0] / 2 - spread - 3) / reach)
         places = [(0, 6, depth), (1, -spread, 0), (2, spread, -depth)]
         for action in ("idle", "move", "attack"):
             image = Image.new("RGBA", canvas_size)
@@ -90,6 +98,13 @@ for unit in units:
                     image.alpha_composite(flag, (round(staff_x - pole), round(y - grip - flag.height * .86)))
             bounds = image.getbbox()
             assert bounds and bounds[0] > 0 and bounds[1] > 0 and bounds[2] < image.width and bounds[3] < image.height, (kind, facing, action, bounds)
+            # Small riders, spars and gun barrels lose ink when the formation is reduced.
+            rim_value, _ = outline(image)
+            if rim_value > 108:
+                alpha = image.getchannel("A")
+                rim = ImageChops.subtract(alpha, alpha.filter(ImageFilter.MinFilter(7)))
+                shade = ImageEnhance.Brightness(image).enhance(108 / rim_value)
+                image = Image.composite(shade, image, rim)
             art = image.crop(bounds)
             frames.append((f"{kind}_{action}_{facing}.png", bounds, art))
             if facing == "se" and action == "idle":

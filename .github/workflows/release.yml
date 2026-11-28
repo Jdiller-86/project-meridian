@@ -28,7 +28,8 @@ jobs:
       - name: Package desktop and web builds
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y rpm
+          sudo apt-get install -y rpm python3-pil
+          /usr/bin/python3 apps/web/scripts/unit_ink.py
           version="${GITHUB_REF_NAME#v}"
           out="$RUNNER_TEMP/release"
           bash packaging/desktop/build.sh "$version" "$out"

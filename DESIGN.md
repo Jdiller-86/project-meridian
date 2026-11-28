@@ -21,3 +21,9 @@ Use the same ink and pigment in terrain additions. Carry the local ground color 
 ## Before generating
 
 Open the menu painting and the asset being replaced, or the nearest shipped asset in the same family. Identify which reference supplies identity, which supplies the drawing style, and the smallest display size. Put those choices in the prompt. Compare the result with its neighbors in the running game before accepting it. Record the prompt and the visual proof with the change. [Generation prompts](docs/audit/artwork-prompts.txt)
+
+## Unit artwork
+
+Use the shipped Ancient warrior and settler as the figure masters. Map figures have tiny, blank face planes, long slender limbs, sharp elbows and angular clothing hems. Keep the same hand in riders and crews. In ships and machines, carry it into the spars, wheel spokes, wings and armor planes. Compare neighboring roles in ink weight, value range and pigment intensity while giving each its own silhouette and color.
+
+Complete the [artwork acceptance checklist](docs/audit/asset-styling-checklist.md) for each changed family and variant, and retain the per-asset results with the release.

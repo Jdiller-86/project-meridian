@@ -2,18 +2,18 @@
   "frames": {
     "idle_ne.png": {
       "frame": {
-        "x": 90,
-        "y": 10,
-        "w": 75,
-        "h": 221
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 90,
-        "y": 10,
-        "w": 75,
-        "h": 221
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -26,18 +26,18 @@
     },
     "idle_nw.png": {
       "frame": {
-        "x": 347,
-        "y": 10,
-        "w": 75,
-        "h": 221
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 91,
-        "y": 10,
-        "w": 75,
-        "h": 221
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -50,18 +50,18 @@
     },
     "idle_sw.png": {
       "frame": {
-        "x": 602,
-        "y": 11,
-        "w": 76,
-        "h": 220
+        "x": 512,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 90,
-        "y": 11,
-        "w": 76,
-        "h": 220
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -74,18 +74,18 @@
     },
     "idle_se.png": {
       "frame": {
-        "x": 858,
-        "y": 11,
-        "w": 76,
-        "h": 220
+        "x": 768,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 90,
-        "y": 11,
-        "w": 76,
-        "h": 220
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -98,18 +98,18 @@
     },
     "move_ne.png": {
       "frame": {
-        "x": 72,
-        "y": 267,
-        "w": 111,
-        "h": 220
+        "x": 0,
+        "y": 256,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 72,
-        "y": 11,
-        "w": 111,
-        "h": 220
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -122,18 +122,18 @@
     },
     "move_nw.png": {
       "frame": {
-        "x": 329,
-        "y": 267,
-        "w": 111,
-        "h": 220
+        "x": 256,
+        "y": 256,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 73,
-        "y": 11,
-        "w": 111,
-        "h": 220
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -146,18 +146,18 @@
     },
     "move_sw.png": {
       "frame": {
-        "x": 583,
-        "y": 270,
-        "w": 115,
-        "h": 217
+        "x": 512,
+        "y": 256,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 71,
-        "y": 14,
-        "w": 115,
-        "h": 217
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -170,18 +170,18 @@
     },
     "move_se.png": {
       "frame": {
-        "x": 838,
-        "y": 270,
-        "w": 115,
-        "h": 217
+        "x": 768,
+        "y": 256,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 70,
-        "y": 14,
-        "w": 115,
-        "h": 217
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -194,18 +194,18 @@
     },
     "attack_ne.png": {
       "frame": {
-        "x": 48,
-        "y": 533,
-        "w": 158,
-        "h": 210
+        "x": 0,
+        "y": 512,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 48,
-        "y": 21,
-        "w": 158,
-        "h": 210
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -218,18 +218,18 @@
     },
     "attack_nw.png": {
       "frame": {
-        "x": 306,
-        "y": 533,
-        "w": 158,
-        "h": 210
+        "x": 256,
+        "y": 512,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 50,
-        "y": 21,
-        "w": 158,
-        "h": 210
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -242,18 +242,18 @@
     },
     "attack_sw.png": {
       "frame": {
-        "x": 558,
-        "y": 531,
-        "w": 164,
-        "h": 212
+        "x": 512,
+        "y": 512,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 46,
-        "y": 19,
-        "w": 164,
-        "h": 212
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,
@@ -266,18 +266,18 @@
     },
     "attack_se.png": {
       "frame": {
-        "x": 814,
-        "y": 531,
-        "w": 164,
-        "h": 212
+        "x": 768,
+        "y": 512,
+        "w": 256,
+        "h": 256
       },
       "rotated": false,
       "trimmed": true,
       "spriteSourceSize": {
-        "x": 46,
-        "y": 19,
-        "w": 164,
-        "h": 212
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
       },
       "sourceSize": {
         "w": 256,

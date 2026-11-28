@@ -112,3 +112,75 @@ In-game proof: docs/verification/government/medieval-choice.png
 Game update dispatch — custom transparent sealed letter generated with the menu chart and council seal as references.
 Create a single transparent inventory icon of a hand-folded ivory paper dispatch sealed with a small brick-red wax seal at the triangular flap. Slightly crooked horizontal packet, one corner folded back, three-quarter but mostly front elevation, whole object shown with slim margins. The title sailing chart is the reference for fine wandering warm sepia pencil and sparse watercolor, the round compass supplies only a simple four-point compass impression in the seal. Make the warm red seal large enough to read at 30 pixels. Restrained asymmetry, one small under-flap hatch, paper grain confined to envelope, very simple bold silhouette. No text or lettering, no background, no frame, no decorative props, no glow, no modern notification symbol. At the 40px UI size the folded note and wax seal must be instantly recognizable.
 In-game proof from a two-build update rehearsal: docs/verification/updates/menu-dispatch.webp and docs/verification/updates/campaign-dispatch.webp.
+
+Unit roster, individual and formation paintings — built-in ImageGen
+References: shipped warrior and settler idle_ne. Initial vehicle and rider layouts were also supplied for the mounted and crewed retakes. Production remaps the pigment at the contour after export and validates every frame.
+
+Foot figures
+Draw six tiny historical MAP GLYPHS from the same artist and the same physical notebook as the two attached game tokens. Closely copy the references' figure construction, face abstraction and bodily proportions. These are angular quick PEN gesture drawings under three brushed patches of pigment. Every human is elongated, roughly NINE HEADS tall, with a TINY faceless head, narrow sloping shoulders, sharp bony elbows, straight sticklike forearms, narrow hips, very long thin shins, angular pointed feet. Use angular head and jaw silhouette with one flat warm ochre shadow plane wedge under the hat. FACE MUST BE BLANK EVEN ON ENLARGEMENT: draw absolutely no eyes, no mouth, no eyebrows, nose lines, cheek marks or ears. For the 3/4 front view leave face as bare flat patch of paint. No fingers drawn separately. A few searching double lines, dry broken pen strokes alongside outline and some angular triangular folds; light loose drafting with markedly sharp corners. Uneven fine sepia ink, a handful of darker short marks; silhouette itself is sharply kinked and articulated. Costume, fabric and equipment made of a few straight-sided planes with quiet paper tooth. Pigmented moss, brick, ochre, slate and aged ivory with vivid localized accent like original game pieces. NO soft rounded hat brim or billowy folds, cartoon expressions, portraits, stippled phototexture, miniature oil painting, fussily modeled skin, comic art anatomy, glossy surfaces, outlines of constant width, shading gradients. Transparent background with NO ground whatsoever.
+Produce exactly two columns by three rows with ample transparent gutters. Each cell contains the same FULL-BODY design at the same scale. Column one faces RIGHT and AWAY, showing back and right-hand profile. Column two faces RIGHT and TOWARD viewer. Top row neutral idle, middle row a visibly different walking/transit pose and bottom row action. No gestures cross a cell margin; no writing, grid, picture frame. Six isolated transparent cutouts, waist-to-feet length unmistakably long.
+
+scout
+Ancient field scout in a short angular moss-green pinned cloak over a straight-cut straw tunic, bare calves, simple sandals, flat angular small traveling sun-hat, one slim wooden walking stick and one small red satchel. A long thin sharp folded silhouette and bent hand shading the BLANK face in idle, long stride in the middle, crouching on one knee studying tracks in bottom. No tall boots, armor, or hood.
+
+archer
+Ancient archer, tiny bare head with short cropped dark hair and a single red headband, sleeveless brick-red knee tunic, olive sash, leather shoes. Clean bow silhouette and one quiver. Idle holds curved bow low, middle takes long step, bottom draws bow to right. Leave the entire face blank.
+
+swordsman
+Ancient Mediterranean legionary with uncrested bronze cheek-piece helmet, narrow red tunic and single muted mail plane, slim bare shins and sandals, russet oval shield with ochre edge and a short straight blade. Idle blade lowered, long stride, then short thrust. Face a blank dark wedge.
+
+pikeman
+Medieval foot levy with small flat angular grey kettle hat, slate quilted jack, madder tunic, very long moss hose and sharp-toed shoes. Spare long polearm, raised vertically at idle, over shoulder moving, angled diagonally forward when braced. Head is a blank wedge.
+
+musketman
+Early Industrial line infantry with small charcoal shako, slate-blue coat with split tails, one tan crossbelt, very long ivory trouser legs, russet cuffs, smooth wood-stock musket. Idle carrying upright, middle marches with shoulder carry, action aims level. No facial features.
+
+rifleman
+Late nineteenth-century field rifleman with a small slouch hat, ochre canvas jacket, straight belt, long dark moss trousers and boots, plain long rifle. Idle weapon down at the side; brisk long stride; action aiming to the right. Empty ochre face plane.
+
+infantry
+Twentieth-century infantry wearing shallow slate steel helmet, straight olive drab field jacket, russet boots, long straight trousers and a single small satchel. Plain rifle. Arms at side holding weapon; long marching stride; shoulders rifle in action, faces completely in shadow.
+
+Mounted and crewed units, final edit
+EDIT THE FIRST REFERENCE SPRITE SHEET IN PLACE. Trace its exact layout, camera angles, scale, headings and pose positions; preserve the six distinct poses and its 2 columns by 3 rows with identical empty margins. The first reference is a layout scaffold for the same type of unit. REPLACE the artwork inside those six occupied spaces. Draw each object with strong angular corners, thin visibly searching scratch-pen marks, flat chunky pigment like the second and third illustrations. For humans: the tiny head is a BLANK ochre wedge with no internal face marks, nine-heads-tall proportions, narrow shoulders and sharp angular extended slender legs. Copy the warrior and settler above. Retain characteristic pigments with a clearer contour. No shaded soft materials, labels, words, typography, ground, cast shadow, strokes beneath hooves or wheels, tables, boxes or grid lines. True transparent background. Textless game assets for export; NOT an illustrated infographic or instructions. The entire object drawn in each frame fully fits its cell. Subject:
+
+horseman
+Ancient mounted light cavalry: always include one TALL SKINNY warrior-like rider with a tiny faceless ochre wedge under bronze cap and brick-red half mantle. On one rangy long-legged dun horse. Angular hocks, lean drawn neck and broken ink along back; no puffed muscles. Keep entire horse, rider, hooves and plain spear within cell. Idle halt, long trot, leaning forward with spear. No stirrups or medieval barding.
+
+knight
+Medieval armored horseman on lean dark bay horse. Tiny anonymous slate helmet with closed face plane, lanky sharply bent armored limbs, moss surcoat with single straw chevron and narrow lance with red pennant. Horse has angular neck, slender legs, sharp hocks and short russet saddle blanket, plenty of air under belly. Halt with raised lance, trotting, then accelerating with lance forward. Show horse and rider in all six drawings.
+
+catapult
+Medieval timber catapult plus one tiny full-length slender faceless attendant in straw tunic. Open triangular wood chassis plus two wood wheels, raised spoon arm. Raw angular long ink edges, sharp spindly struts and very little interior detail, honey timber, umber shadow and red cloth tie. Idle lever back, middle crew towing with arms extended, action arm flung upward. No stones outside cup.
+
+cannon
+Industrial field gun and ONE long-limbed thin red-coated attendant, a small flat featureless head with only hat or hair shape. TWO large spare-spoked wooden wheels on a slim angular brown carriage. Squat bronze barrel pointing to RIGHT in both columns. Idle attendant stands; moving attendant takes long step pushing; last braces. Quiet bronze/ochre washes, no flash, no smoke.
+
+artillery
+Early twentieth-century howitzer and one lean, VERY tall in proportion, featureless helmeted gunner. Distinguish from a cannon by its moss angular plate-shield, slim long elevated barrel, two large ochre disc wheels and skinny split trails. Barrel points to right. Idle attendant standing straight, underway leaning on trail, action crouched when barrel raised. Sparse angular line drawing, zero extra machinery.
+
+Ships, tanks and aircraft
+Six isolated drawings of the same historical vehicle translated into the exact graphic vocabulary of those two small historical game tokens. Draw spindly, tapered and angular as a rapid notebook construction study. Thin broken dark warm ink, a few deliberately offset searching strokes and sharp corners, quiet big angular transparent patches of rich gouache color, low detail, exposed light highlights within painted material. Avoid regular outlines, soft 3D modeling or engraving, rivets, woodgrain, shading gradients, hatching everywhere, photographic models or material rendering. No people, faces, scenery, ground, shadow, water, wakes, effects, labels, text or panel. Make the VEHICLE itself elongated and thin with a strong direction. True transparent background. Six small whole-object icons in regular two columns and three rows, wide transparent gutters, none touching. FIRST column points diagonally right and AWAY from viewer (back three quarter), SECOND points diagonally right and TOWARD viewer (front three quarter). Rows: idle, visibly moving, action. Understated, full silhouettes, strong angular value shapes like warrior's vividly toned bronze and settler's warm red cape. Game terrain beneath drawings is busy; empty spaces in rigging, machinery or wings should be truly transparent.
+
+galley
+An ancient oared Mediterranean GALLEY: a long narrow umber wooden hull, ONE brick-red quadrangular sail on a SINGLE low mast; few delicate long parallel oars angled down and aft, a slim raised stern and bronze ram bow. Historic Greek war galley, not viking. Idle sail relaxed, move oars sweep with bent sail, action oars lean further back and sail trims. No shields lining gunwale. Leave ship all in one piece, with isolated oar gaps.
+
+caravel
+Late medieval Iberian caravel, sharply raised russet wooden stern, triangular ivory lateen sails on two slender raking masts plus a small brick-red forward sail. Open airy rigging. Idle still sails, underway sail filled and leaning, final sail trimmed and hull heels. Keep enough color in hull to match the reference. Different from the ancient galley.
+
+cruiser
+Slender early steel steam cruiser, early industrial naval design with TWO narrow ochre funnels, one mast, ivory bridge and angular deep slate-blue hull with a small red flag. Long bow and one tiny forward turret. Idle, steaming with flag trailing, then forward gun train and pennant pulled back. NO smoke, no splashes, no prepainted effects, no rivets.
+
+tank
+Low slung twentieth-century rivet-free olive scout tank with simple angular small turret, barrel, continuous long ochre tracks around three to four visible broad wheel marks, small madder field marking. Chisel-edged armor plates visibly framed by a few loose searching pen lines beyond the contour. Idle turret straight, transit nose slightly dipped, action turret traverses. Terrain-free, no explosion or emissions.
+
+aircraft
+1930s SINGLE-engine monoplane with a long thin pale olive green fuselage, tiny EMPTY charcoal cockpit, long tapered moss fabric wings with broken sketch wing lines, slate underside, vivid red tail patch. Angular needlelike tail and abbreviated simple propeller, no prop disk. First row level, middle beginning a bank, bottom strong bank showing substantially different wing angle. No visible human or faces.
+
+flight-leader
+Same 1930s SINGLE-engine monoplane, with the formation commander's distinct madder nose, red tail flash and two simple straw-colored bands on moss wings. Long needle-like fuselage and chipped brown searching line like a sketch. Show no pilot. Same six views as requested for this plane.
+
+Army officers
+Create a hand-inked cutout sprite sheet on TRANSPARENT background. EXACTLY four columns by two rows. A full-length standing human army officer in each of eight equal cells, each slender figure surrounded by broad transparent gutter around all sides. All face right. First row faces right and slightly TOWARD viewer, second right and slightly AWAY / rear three quarters; each column shows the SAME outfit both times. The two reference game unit sprites are your primary masters for the DRAWING, actual proportions, rugged broken scratchy pen silhouette and vivid earth-color washes. Extremely narrow eight-to-nine-head-high adults, tiny anonymous BLANK HEAD planes. Absolutely no facial features: no eyes, nose lines, ears, mouth or eyebrows, only a single raw ochre wedge where skin appears below helmet. Very long taut legs, bony angular elbows, pointed feet, kinked contours without soft round bits. Long sharp hems, a few purposeful offset pen explorations. Column one ancient Mediterranean officer bronze helmet brick-red narrow cloak and bronze cuirass, bare shins and sandals. Column two Medieval officer kettle hat, moss tabard, slate mail suggested with two ink lines. Column three early Industrial officer tall dark shako, dark blue officer coat and ivory trousers. Column four Modern officer shallow grey steel helmet and olive khaki uniform. One lower hand on belt, other bent forward at middle chest height as if gripping the shaft of a standard, DO NOT draw the actual standard or pole. No weapons, banners, bases, backdrop, shadows, text, styling panels or borders. Fragile expressive angular lines and unmodeled flat color, not realistic paintings. All eight entirely visible individually.
+
+In-game proof: docs/verification/unit-art/units-in-play.jpg

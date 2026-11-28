@@ -1,5 +1,5 @@
 // The front three-quarter view is the clearest portrait for each painted set.
-const southFacingPortraits = new Set(['swordsman', 'rifleman', 'infantry', 'artillery']);
+const northFacingPortraits = new Set(['warrior', 'settler']);
 export const unitPortrait = (id: string, isArmy = false) =>
   isArmy ? '/assets/armies/portraits/' + id + '.webp'
-    : '/assets/units/' + id + '/frames/idle_' + (southFacingPortraits.has(id) ? 'se' : 'ne') + '.png';
+    : '/assets/units/' + id + '/frames/idle_' + (northFacingPortraits.has(id) ? 'ne' : 'se') + '.png';
