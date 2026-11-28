@@ -374,6 +374,9 @@ test('a wounded unit can rest, pass orders and wake without recovering spent mov
   await page.getByRole('button', { name: 'Rest (+3 HP)', exact: true }).click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
   await expect(page.locator('#btn-rest')).toBeHidden();
+  // The camera follows the galley after the warrior rests.
+  await page.mouse.move(720 - 64 + 31, 450 - 32 - 5);
+  await expect(page.locator('#hud-feature')).toContainText('Select garrison');
   await page.mouse.click(720 - 64 + 31, 450 - 32 - 5);
   await page.getByRole('button', { name: '3 units here' }).click();
   await page.locator('#stack-tabs button').filter({ hasText: 'Resting' }).click();
