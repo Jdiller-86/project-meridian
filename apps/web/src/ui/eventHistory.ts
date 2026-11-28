@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, IMPROVEMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
 import { majorEvents, type EventNotice } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
@@ -29,6 +29,9 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
   for (const event of events) {
     if (event.type === 'CIV_ELIMINATED' && event.civId === human.id) {
       entries.push({turn, title: 'Defeat', body: 'Your civilization was eliminated.'});
+    } else if (event.type === 'GOVERNMENT_ADOPTED' && event.civId === human.id) {
+      const g = GOVERNMENTS_BY_ID[event.governmentId]!;
+      entries.push({turn, title: g.name + ' adopted', body: 'Each city now gains ' + g.amount + ' extra ' + g.yieldType + ' per turn.'});
     } else if (event.type === 'VICTORY') {
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;

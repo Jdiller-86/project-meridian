@@ -94,8 +94,7 @@ export class CodexModal {
     const terms = query.split(/\s+/);
     const items = [...entries.values()].filter((entry) => {
       if (!query) return entry.category === this.category;
-      const text = [entry.name, entry.kind];
-      if (entry.sections) text.push(entry.description, ...entry.sections.flat());
+      const text = [entry.name, entry.kind, entry.description, ...(entry.sections?.flat() ?? [])];
       const searchable = text.join(' ').toLowerCase();
       return terms.every((word) => searchable.includes(word));
     });

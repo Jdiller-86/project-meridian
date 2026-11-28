@@ -2,6 +2,7 @@ import { canLaunch, isEliminated } from '../systems/victory.js';
 import {
   TECHS_BY_ID,
   CIVS_BY_ID,
+  GOVERNMENTS_BY_ID,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
   UNITS_BY_ID,
@@ -188,6 +189,12 @@ export function runAiTurn(
   const own = () => Object.values(state.units).filter((u) => u.ownerCivId === civId && !u.resting);
   const leader = CIVS_BY_ID[civ.templateId];
   if (leader && !isEliminated(state, civ)) {
+    const style = leader.personality.style;
+    const priorities = style === 'Expansionist' ? ['republic', 'democracy', 'monarchy'] :
+      style === 'Aggressive' || style === 'Builder' ? ['monarchy', 'democracy', 'republic'] : ['democracy', 'republic', 'monarchy'];
+    const government = priorities.find(id => civ.unlockedTechs.includes(GOVERNMENTS_BY_ID[id]!.civic));
+    if (government && government !== civ.governmentId)
+      issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: government });
     if (canLaunch(civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);

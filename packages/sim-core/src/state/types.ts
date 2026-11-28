@@ -97,6 +97,7 @@ export interface City {
 }
 
 export interface Civilization {
+  governmentId?: string;
   id: CivId;
   templateId: string;
   isHuman: boolean;

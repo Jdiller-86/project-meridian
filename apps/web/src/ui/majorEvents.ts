@@ -59,7 +59,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       case 'TECH_UNLOCKED': {
         if (event.civId !== player) break;
         const tech = TECHS_BY_ID[event.techId]!;
-        const unlocked = (unlocks.get(tech.id) ?? []).filter(key => key !== 'unlocks/' + tech.id);
+        const unlocked = unlocks.get(tech.id) ?? [];
         const leadsTo = Object.values(TECHS_BY_ID).filter(next => next.prerequisites.includes(tech.id));
         const keys = unlocked.length ? unlocked : leadsTo.map(next => 'techs/' + next.id);
         const era = eras[tech.era - 1]!;
@@ -67,9 +67,9 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const entersEra = advance?.type === 'ERA_ADVANCED' && tech.era === advance.era;
         notices.push({
           reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
-          title: tech.name + (tech.kind === 'civic' ? ' established' : ' discovered'),
-          body: entersEra ? civ.name + ' enters the ' + era + ' Era. ' +
-            civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : '',
+          title: tech.name + (tech.kind === 'civic' ? ' researched' : ' discovered'),
+          body: [tech.description, tech.government ? 'Choose a government in the Technology Tree.' : '',
+            entersEra ? civ.name + ' enters the ' + era + ' Era. ' + civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : ''].filter(Boolean).join(' '),
           pictures: [{ src: art('techs', tech.id), key: 'techs/' + tech.id }],
           rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
             const { name, image } = entries.get(key)!;

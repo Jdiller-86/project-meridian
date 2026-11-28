@@ -11,9 +11,8 @@ function term(name: string, key: string) {
 for (const entry of entries.values()) {
   const name = normalize(entry.name);
   if (entry.key.startsWith('techs/')) researchTerms.set(name, entry.key);
-  // Prefer a playable item over a same-named research unlock in ordinary prose.
-  if (!terms.has(name) || terms.get(name)!.startsWith('unlocks/'))
-    term(entry.name, entry.key);
+  // Units, buildings and governments precede their namesake research articles.
+  if (!terms.has(name)) term(entry.name, entry.key);
   if (entry.category === 'units' || entry.key.startsWith('buildings/')) {
     for (const name of entry.name.split(' / ')) {
       term(name, entry.key);
@@ -51,7 +50,7 @@ export function* codexMentions(text: string) {
       const before = text.slice(0, match.index);
       const after = text.slice(match.index! + match[0].length);
       if (/\b(?:research(?:ing|ed)?\s+|leads to\s+[^.!?]*)$/i.test(before) ||
-        /^\s+(?:discovered|established|research|insight)\b/i.test(after)) key = research;
+        /^\s+(?:discovered|established|researched|research|insight)\b/i.test(after)) key = research;
     }
     yield { key, label: match[0], index: match.index! };
   }

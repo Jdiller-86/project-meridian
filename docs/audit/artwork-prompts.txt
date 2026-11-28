@@ -71,3 +71,16 @@ The foreign advisor. Slender dark-haired adult woman envoy with hair in a neat h
 
 attitude
 The people's advisor. Lean elderly woman with a grey braid wound around her head, prominent knuckles, olive shawl, a wicker bread basket held in the crook of one elbow. A skeptical raised brow and kind, shrewd eyes.
+
+Government forms — Republic, Monarchy and Democracy (built-in ImageGen)
+Reference: title/chart.webp with the Code of Laws medallion for civic context.
+A single square picture for the Project Meridian Codex in its wry Frog and Toad, pen-and-watercolor travel sketchbook style. The sailing chart at left of the reference supplies the pale warm paper, thin broken sepia line and muted pigment; the civic medallion on the right gives period context only. Draw a standalone still-life vignette with an eccentric, decisive silhouette and visible paper in the highlights. Sparse hatching and restrained olive, ochre and brick washes, a few crisp corners and a softly brushed contact shadow. Modest margins all round. Clear at 45 pixels. No border, coin, lettering, numbers or other writing.
+
+republic
+An open ancient civic ledger and three small bronze voting pebbles in a shallow terracotta bowl, a tablet with only a few faint unreadable score marks. Three-quarter tabletop view.
+
+monarchy
+One weathered medieval royal crown with pointed brass leaves resting on a rolled burgundy cloth, slightly askew, modest and hand wrought.
+
+democracy
+An old wooden ballot box with a narrow dark slot; one folded ivory ballot halfway into the slot. Soft slate-blue wash on the wood, no signage.

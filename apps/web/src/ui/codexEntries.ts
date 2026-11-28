@@ -3,7 +3,9 @@ import { mechanicsGuides } from './mechanicsGuides.js';
 import {
   BUILDING_LIST,
   CIV_LIST,
+  TECHS_BY_ID,
   DISCOVERIES,
+  GOVERNMENTS,
   RESOURCE_LIST,
   TECH_LIST,
   TERRAIN_LIST,
@@ -163,13 +165,18 @@ for (const t of TERRAIN_LIST) {
   });
 }
 for (const r of RESOURCE_LIST) {
+  const benefit = Object.entries(r.bonusYields).map(([yieldId, n]) =>
+    '+' + n + ' ' + (yieldId === 'prod' ? 'production' : yieldId)).join(' and ');
   add({
     key: 'resources/' + r.id,
     category: 'terrain',
     name: r.name,
     kind: title(r.category) + ' resource',
     image: '/assets/landmarks/frames/' + (r.id === 'iron' ? 'iron_mine' : r.id) + '.png',
-    description: '',
+    description: 'A worked tile containing ' + r.name + ' provides ' + benefit + '. ' +
+      (r.category === 'luxury' ? 'Connect a domestic supply or import one to raise the happiness cap in every city by one. Extra copies can be traded.' :
+        r.category === 'strategic' ? 'A domestic road connection or a trade agreement supplies this resource for the units listed below.' :
+        'Its benefit goes to the city working the tile.'),
     facts: facts({
       'Bonus food': r.bonusYields.food ?? 0,
       'Bonus production': r.bonusYields.prod ?? 0,
@@ -224,26 +231,29 @@ for (const c of CIV_LIST) {
 }
 
 export const unlocks = new Map<string, string[]>();
+export const governmentBenefit = (g: typeof GOVERNMENTS[number]) => '+' + g.amount + ' ' + g.yieldType + ' per city each turn';
+for (const g of GOVERNMENTS) {
+  const use = g.yieldType === 'gold' ? 'Use the extra income to cover building upkeep, pay for trade or rush production.' :
+    g.yieldType === 'science' ? 'Choose it when you want your next discovery sooner.' : 'Choose it when several cities are training units or constructing buildings.';
+  add({ key: 'unlocks/' + g.id, name: g.name, category: 'techs', kind: 'Form of government',
+    image: '/assets/governments/' + g.id + '.webp',
+    description: 'Adopting ' + g.name + ' gives each of your cities ' + g.amount + ' extra ' + g.yieldType + ' per turn. ' + use,
+    sections: [['How to adopt it', 'Research ' + TECHS_BY_ID[g.civic]!.name + ' to unlock this form of government. Then open Government in the Technology Tree and choose Adopt. The new bonus replaces your current government’s bonus. You can return to any government you have unlocked.']],
+    facts: facts({ 'While adopted': governmentBenefit(g) }), links: [group('Founding civic', [techKey(g.civic)])],
+  });
+}
+for (const [id, name, tech] of [['engineering','River road trade','engineering'], ['rail_network','Rail network','railroads']] as const) {
+  const discovery = TECH_LIST.find(t => t.id === tech)!;
+  add({ key: 'unlocks/' + id, name, kind: 'Infrastructure', category: 'techs', image: art('techs', discovery.id),
+    description: discovery.description, facts: [], links: [group('Required technology', [techKey(discovery.id)]), group('Field guide', ['mechanics/roads'])] });
+}
 for (const t of TECH_LIST) {
   const keys = new Set<string>();
   for (const id of t.unlocks) {
-    let key = ['units/', 'buildings/', 'resources/']
+    const key = ['units/', 'buildings/', 'resources/', 'unlocks/']
       .map((prefix) => prefix + id)
       .find((k) => entries.has(k));
-    if (!key) {
-      // The research data also names discoveries without a standalone gameplay definition.
-      key = 'unlocks/' + id;
-      add({
-        key,
-        category: 'techs',
-        name: title(id),
-        kind: 'Research unlock',
-        image: art('techs', t.id),
-        description: `Unlocked by ${t.name} in the ${eras[t.era - 1]} era.`,
-        facts: [],
-        links: [group('Required technology', [techKey(t.id)])],
-      });
-    }
+    if (!key) throw new Error('Missing Codex article for ' + t.name + ' unlock ' + id);
     keys.add(key);
   }
   for (const b of BUILDING_LIST) if (b.unlockTech === t.id) keys.add('buildings/' + b.id);
@@ -256,8 +266,8 @@ for (const t of TECH_LIST) {
     name: t.name,
     kind: eras[t.era - 1] + ' ' + t.kind,
     image: art('techs', t.id),
-    description: '',
-    facts: facts({ 'Science cost': t.cost }),
+    description: t.description,
+    facts: facts({ 'Base science cost': t.cost }),
     links: [
       group('Prerequisites', t.prerequisites.map(techKey)),
       group('Unlocks', [...keys]),

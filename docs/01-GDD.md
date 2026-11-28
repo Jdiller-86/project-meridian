@@ -129,12 +129,12 @@ Following [Civilization III's three-tier resource design](https://civfanatics.co
 
 ## 7. High-Impact 36-Tech Tree (4 Eras, 9 Techs Each)
 
-Every technology unlocks at least one visible map, unit, building, or rule change.
+Every technology unlocks at least one visible map, unit, building, or rule change. Researching a civic makes its government available. The player adopts one form in the Technology Tree. Republic grants each city +2 gold per turn, Monarchy grants +1 production, and Democracy grants +2 science. A switch replaces the previous bonus. Monarchy requires Currency and Masonry, giving Rome a development path beyond its starting Code of Laws.
 
 | Era | Technologies (9 per Era) | Key Unlocks |
 | --- | --- | --- |
 | **1. Ancient** | Pottery, Bronze Working, Alphabet, Masonry, Horseback Riding, Writing, Iron Working, Mathematics, Code of Laws | Granary, Archers, Galleys, City Walls, Horsemen, Library, Swordsmen + Iron, Catapults, Courthouse + Republic |
-| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, Monarchy govt, Pikemen, Aqueduct, Knights, Bridges/Roads+, Caravels + Ocean travel, University, Bank |
+| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, Monarchy govt, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels + Ocean travel, University, Bank |
 | **3. Industrial** | Gunpowder, Metallurgy, Economics, Democracy, Steam Power, Rifling, Industrialization, Medicine, Railroads | Musketmen + Saltpeter, Cannons, Adam Smith's Trading Co., Democracy govt, Cruisers + Coal, Riflemen, Factory + Artillery, Hospital, Rail network |
 | **4. Modern** | Combustion, Electricity, Flight, Mass Production, Radio, Nuclear Power, Rocketry, Computers, Space Flight | Tanks + Oil, Power Plant, Aircraft, Infantry, Broadcast Tower, Nuclear Plant, Apollo Program, Research Lab, Spaceship Victory parts |
 

@@ -1,4 +1,4 @@
-import { TECH_LIST, TECHS_BY_ID } from '@meridian/content';
+import { GOVERNMENTS, GOVERNMENTS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridian/content';
 import {
   computeEmpireIncome,
   getAvailableTechs,
@@ -6,7 +6,7 @@ import {
   researchRecommendations,
   type GameState,
 } from '@meridian/sim-core';
-import { art, eras, unlocks } from './codexEntries.js';
+import { art, eras, governmentBenefit, unlocks } from './codexEntries.js';
 import { codexLink } from './codexLinks.js';
 
 import { advisorSeal } from './advisorSeal.js';
@@ -35,6 +35,7 @@ export class TechTreeModal {
   constructor(
     private readonly select: (civId: string, techId: string) => boolean,
     private readonly openEntry: (key: string) => void,
+    private readonly adopt: (civId: string, governmentId: string) => void,
   ) {
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
       this.dialog.close();
@@ -49,6 +50,7 @@ export class TechTreeModal {
   open(state: GameState, prompted = false) {
     this.prompted = prompted;
     this.renderedState = undefined;
+    this.dialog.querySelector<HTMLDetailsElement>('#tree-government')!.open = false;
     this.dialog.showModal();
     this.render(state);
     const civ = state.civs.find((c) => c.isHuman)!;
@@ -71,6 +73,36 @@ export class TechTreeModal {
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
+    const summary = this.dialog.querySelector<HTMLElement>('#tree-government summary')!;
+    const current = civ.governmentId && GOVERNMENTS_BY_ID[civ.governmentId];
+    summary.textContent = 'Government · ' + (current ? current.name + ' · ' + governmentBenefit(current) :
+      GOVERNMENTS.some(g => civ.unlockedTechs.includes(g.civic)) ? 'Choose a government' : 'Local rule');
+    this.dialog.querySelector('.government-list')!.replaceChildren(...GOVERNMENTS.map(g => {
+      const row = document.createElement('div'), image = document.createElement('img');
+      image.src = '/assets/governments/' + g.id + '.webp';
+      image.alt = '';
+      const copy = document.createElement('div'), benefit = document.createElement('small');
+      benefit.textContent = governmentBenefit(g);
+      copy.append(codexLink('unlocks/' + g.id), benefit);
+      row.append(image, copy);
+      if (!civ.unlockedTechs.includes(g.civic)) {
+        const requirement = document.createElement('small');
+        requirement.append('Requires ', codexLink('techs/' + g.civic));
+        row.append(requirement);
+      } else if (civ.governmentId === g.id) {
+        const active = document.createElement('strong');
+        active.textContent = 'In power';
+        row.append(active);
+      } else {
+        const button = document.createElement('button');
+        button.className = 'hud-btn';
+        button.textContent = 'Adopt';
+        button.setAttribute('aria-label', 'Adopt ' + g.name);
+        button.onclick = () => { this.adopt(civ.id, g.id); summary.focus(); };
+        row.append(button);
+      }
+      return row;
+    }));
     this.dialog.querySelector('#tree-title')!.textContent = this.prompted ? 'Choose research' : 'Technology Tree';
     const { science: scienceGain } = computeEmpireIncome(state, civ);
     const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-tech]')

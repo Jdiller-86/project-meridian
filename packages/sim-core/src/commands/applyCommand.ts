@@ -6,7 +6,7 @@ import {
   resolveDiplomacy,
   updateContacts,
 } from '../systems/diplomacy.js';
-import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState, GridCoord } from '../state/types.js';
@@ -527,6 +527,15 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
+    case 'ADOPT_GOVERNMENT': {
+      const government = GOVERNMENTS_BY_ID[cmd.governmentId];
+      const civ = nextState.civs[nextState.activeCivIndex]!;
+      if (!government || !civ.unlockedTechs.includes(government.civic))
+        return reject(state, cmd.type, 'Research the founding civic first.');
+      if (civ.governmentId === government.id) return reject(state, cmd.type, 'Already adopted.');
+      civ.governmentId = government.id;
+      return { nextState, events: [{ type: 'GOVERNMENT_ADOPTED', civId: civ.id, governmentId: government.id }] };
+    }
     case 'SELECT_TECH': {
       const civ = nextState.civs.find((c) => c.id === cmd.civId);
       if (!civ) return reject(nextState, cmd.type, 'Civilization not found');

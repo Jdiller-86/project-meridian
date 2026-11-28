@@ -5,6 +5,7 @@ import { ECONOMIC_TARGET, checkVictory, isEliminated, removeDefeatedForces } fro
 import { availableResource, relation, updateContacts } from './diplomacy.js';
 import {
   CIVS_BY_ID,
+  GOVERNMENTS_BY_ID,
   HEALING,
   IMPROVEMENTS,
   IMPROVEMENTS_BY_ID,
@@ -109,6 +110,7 @@ export function tileYields(
   }
   const effects = CIVS_BY_ID[civ.templateId]?.effects;
   if (tile.hasRiver || tile.terrain === 'desert') food += effects?.riverDesertFood ?? 0;
+  if (tile.hasRiver && tile.hasRoad && civ.unlockedTechs.includes('engineering')) trade++;
   if (civ.era >= 2 && tile.terrain === 'plains') {
     food += effects?.medievalPlainsFood ?? 0;
     trade += effects?.medievalPlainsTrade ?? 0;
@@ -161,6 +163,7 @@ export function growthPlots(state: GameState, city: City, plots?: ReturnType<typ
 
 export function computeCityYields(state: GameState, city: City, workforce = cityWorkforce(state, city)): CityYields {
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const government = civ.governmentId ? GOVERNMENTS_BY_ID[civ.governmentId] : undefined;
   const bonus = campaignHandicap(state, civ).cityYield;
   const center = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
   const centerYield = tileYields(center, civ, city);
@@ -204,7 +207,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
 
   return {
     happyCap,
-    science: bonus + Math.floor(
+    science: (government?.yieldType === 'science' ? government.amount : 0) + bonus + Math.floor(
       (city.population +
         (city.isCapital ? 2 : 0) +
         coastScience +
@@ -212,12 +215,12 @@ export function computeCityYields(state: GameState, city: City, workforce = city
         (1 + scienceBonusPct),
     ),
     gold:
-      trade +
+      trade + (government?.yieldType === 'gold' ? government.amount : 0) +
       coastalGold -
       city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
-    prod: prod + bonus,
+    prod: prod + bonus + (government?.yieldType === 'production' ? government.amount : 0),
     trade,
     culture,
   };

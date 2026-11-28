@@ -113,6 +113,7 @@ export class HudController {
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),
     (key) => this.codex.open(key),
+    (civId, governmentId) => this.actions.dispatch({ type: 'ADOPT_GOVERNMENT', civId, governmentId }),
   );
   private toastTimer = 0;
   private readonly toastEl = document.getElementById('hud-toast')!;

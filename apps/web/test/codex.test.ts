@@ -3,6 +3,17 @@ import { RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
 import { entries, unlocks } from '../src/ui/codexEntries.js';
 
 describe('Codex references', () => {
+  it('explains every research choice and the effect and adoption of each government', () => {
+    for (const tech of TECH_LIST) {
+      expect(entries.get('techs/' + tech.id)?.description).toBe(tech.description);
+      expect(tech.description.length).toBeGreaterThan(45);
+      if (!tech.government) continue;
+      const g = tech.government;
+      const article = entries.get('unlocks/' + g.id)!;
+      expect(article.description).toContain(g.amount + ' extra ' + g.yieldType);
+      expect(article.sections?.flat().join(' ')).toContain('Adopt');
+    }
+  });
   it('resolves every article link, including later-era resource references', () => {
     for (const entry of entries.values())
       for (const group of entry.links)

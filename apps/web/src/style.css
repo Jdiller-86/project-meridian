@@ -582,6 +582,13 @@ body,
   outline: 2px solid #914e15;
   outline-offset: 2px;
 }
+#tree-government { border-block: 1px solid #b49b75; margin-top: 5px; }
+#tree-government summary { cursor: var(--cursor-action); padding: 6px 2px; font-weight: 650; }
+.government-list { display: flex; flex-wrap: wrap; gap: 5px 18px; max-height: 31dvh; overflow: auto; }
+.government-list > div { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; padding: 6px 0; }
+.government-list img { width: 46px; height: 46px; object-fit: contain; }
+.government-list small { display: block; }
+.government-list > div > :last-child { margin-left: auto; }
 .era-nav {
   display: flex;
   gap: 8px;

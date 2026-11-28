@@ -76,6 +76,8 @@ export const IMPROVEMENTS = z.array(z.object({
 export const IMPROVEMENTS_BY_ID = indexById(IMPROVEMENTS);
 export const UNITS_BY_ID: Record<string, UnitDef> = indexById(UNIT_LIST);
 export const TECHS_BY_ID: Record<string, TechDef> = indexById(TECH_LIST);
+export const GOVERNMENTS = TECH_LIST.flatMap(t => t.government ? [{ ...t.government, civic: t.id }] : []);
+export const GOVERNMENTS_BY_ID = indexById(GOVERNMENTS);
 export const BUILDINGS_BY_ID: Record<string, BuildingDef> = indexById(BUILDING_LIST);
 export const RESOURCES_BY_ID: Record<string, ResourceDef> = indexById(RESOURCE_LIST);
 export const CIVS_BY_ID: Record<string, CivDef> = indexById(CIV_LIST);

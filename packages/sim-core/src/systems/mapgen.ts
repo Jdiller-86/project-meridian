@@ -5,6 +5,7 @@ import {
   TERRAIN_BY_ID,
   CIV_LIST,
   DIFFICULTIES,
+  GOVERNMENTS_BY_ID,
   IMPROVEMENTS_BY_ID,
   RESOURCE_LIST,
   RESOURCES_BY_ID,
@@ -473,6 +474,8 @@ export function restoreGameState(saved: GameState): GameState {
         (c.greatPersonCulture === undefined || (Number.isSafeInteger(c.greatPersonCulture) && c.greatPersonCulture >= 0)) &&
         Array.isArray(c.unlockedTechs) &&
         c.unlockedTechs.every((id) => TECHS_BY_ID[id]) &&
+        (c.governmentId === undefined || (typeof c.governmentId === 'string' && GOVERNMENTS_BY_ID[c.governmentId] &&
+          c.unlockedTechs.includes(GOVERNMENTS_BY_ID[c.governmentId]!.civic))) &&
         (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&
         Number.isFinite(c.techProgress) &&
         (c.researchBoosts === undefined || (c.researchBoosts !== null && typeof c.researchBoosts === 'object' &&
