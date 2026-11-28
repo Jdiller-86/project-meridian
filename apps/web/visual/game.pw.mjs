@@ -407,13 +407,22 @@ test('the last movement point passes orders and the camera to the next ready uni
 });
 
 for (const ending of ['defeat', 'victory']) {
-  test('campaign ending: ' + ending, async ({ page }) => {
+  test('campaign ending: ' + ending, async ({ page }, info) => {
     await start(page, ending);
     await expect(page.locator('#endgame-title')).toHaveText(new RegExp(ending, 'i'));
     const seal = page.locator('#endgame .victory-seal');
     await expect(seal).toHaveAttribute('src', ending === 'defeat' ? '/assets/events/defeat.webp' : '/assets/ui/icons/frames/victory.png');
     await seal.evaluate(img => img.decode());
     await expect(page.locator('#empire-stats p')).toHaveCount(6);
+    if (ending === 'defeat') await page.setViewportSize({width:320, height:568});
+    const actions = page.locator('.endgame-actions');
+    await expect(actions.getByRole('button')).toHaveCount(4);
+    await actions.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+    await page.locator('#endgame').screenshot({path:info.outputPath(ending + '.png')});
+    await actions.getByRole('button', {name:'Main menu'}).click();
+    await expect(page.locator('#start-menu')).toBeVisible();
+    await page.locator('#start-continue').click();
+    await expect(page.locator('#endgame-title')).toHaveText(new RegExp(ending, 'i'));
     await page.locator('#new-campaign').click();
     await expect(page.locator('#campaign-setup')).toBeVisible();
     await chooseCivilization(page);

@@ -1094,13 +1094,14 @@ body,
 #empire-stats span { display: block; font: 600 1.35rem var(--font-display); }
 #transport-orders:empty { display: none; }
 @media(max-width: 480px) { .era-nav { flex-wrap:wrap; gap:4px; } .era-nav button {padding-inline:8px;} }
-#new-campaign, #launch-ship {
+#launch-ship {
   color: #fff7df; background: #563123; border: 1px solid #775235;
   border-radius: 4px; min-height: 44px; padding: 7px 18px;
 }
-#new-campaign:hover, #launch-ship:hover { background: #6c402d; }
+#launch-ship:hover { background: #6c402d; }
 
-#endgame-load { min-height:44px; }
+.endgame-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.endgame-actions button { min-height: 44px; justify-content: center; }
 #endgame-status:not(:empty) { margin-top:10px; }
 @media (max-height:560px), (max-width:600px) {
   #victory-drawer { grid-row:2 / -1; overscroll-behavior:contain; }

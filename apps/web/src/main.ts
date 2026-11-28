@@ -326,10 +326,12 @@ async function bootstrap(): Promise<void> {
       if (!busy) newCampaign();
     },
   });
-  document.getElementById('btn-main-menu')!.onclick = () => storageAction(async () => {
+  const returnToMainMenu = () => storageAction(async () => {
     await saveGameState(campaignId, state, history, guide.progress);
     location.reload();
-  }, 'Could not save your campaign. You are still on the map.');
+  }, 'Could not save your campaign. Please try again.');
+  document.getElementById('btn-main-menu')!.onclick = returnToMainMenu;
+  document.getElementById('endgame-main-menu')!.onclick = returnToMainMenu;
 
   guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => mapView.locateGuideTile(), () => {
       void storageAction(async () => {
