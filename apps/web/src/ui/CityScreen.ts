@@ -38,7 +38,7 @@ function action(text: string, label: string, key: string, click: () => void) {
   btn.type = 'button';
   btn.className = 'hud-btn';
   btn.setAttribute('aria-label', label);
-  btn.title = label;
+  btn.dataset.tip = label;
   btn.dataset.cityAction = key;
   btn.onclick = click;
   return btn;
@@ -159,7 +159,12 @@ export class CityScreen {
       const rate = fixed ? 1 : output * (head.id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
       const left = Math.max(1, Math.ceil((cost - city.productionProgress) / rate));
       const ready = isProductionAvailable(avail, head);
-      current.append(el('small', 'Producing'), el('h4', orderName(head)),
+      const project = el('div');
+      project.className = 'current-project';
+      const caption = el('div');
+      caption.append(el('small', 'Producing'), el('h4', orderName(head)));
+      project.append(image(head.kind === 'unit' ? unitPortrait(head.id) : asset('projects/' + head.id)), caption);
+      current.append(project,
         progress('City production', city.productionProgress, cost),
         el('p', Math.floor(city.productionProgress) + ' / ' + cost + (fixed ? ' turns' : ' production') + ' · ' +
           (!ready ? 'Paused' : rate <= 0 ? 'No production' : left + (left === 1 ? ' turn remaining' : ' turns remaining'))));
@@ -175,9 +180,10 @@ export class CityScreen {
     id('city-queue').replaceChildren(...city.productionQueue.map((order, index, queue) => {
       const item = el('li');
       item.append(el('span', String(index + 1).padStart(2, '0')), el('strong', orderName(order)));
-      for (const [op, symbol] of [['earlier', '↑'], ['later', '↓'], ['remove', '×']] as const) {
+      for (const op of ['earlier', 'later', 'remove'] as const) {
         const label = op === 'remove' ? 'Remove ' + orderName(order) : 'Move ' + orderName(order) + ' ' + op;
-        const btn = action(symbol, label, op + index, () => this.dispatch({ type: 'EDIT_QUEUE', cityId: city.id, index, action: op }));
+        const btn = action('', label, op + index, () => this.dispatch({ type: 'EDIT_QUEUE', cityId: city.id, index, action: op }));
+        btn.append(image(op === 'remove' ? '/assets/ui/controls/frames/ctrl_close.png' : '/assets/ui/folio/pointer.webp'));
         btn.disabled = (op === 'earlier' && index === 0) || (op === 'later' && index === queue.length - 1);
         item.append(btn);
       }
@@ -325,7 +331,11 @@ export class CityScreen {
       } else {
         if (tile.improvement) tileButton.append(image(improvementArt(tile.improvement)));
         tileButton.setAttribute('aria-pressed', String(pinned));
-        if (i <= workforce.workers || pinned) tileButton.append(el('span', pinned ? '◆' : '●'));
+        if (i <= workforce.workers || pinned) {
+          const mark = image('/assets/ui/folio/' + (pinned ? 'checked' : 'knob') + '.webp');
+          mark.className = 'assignment-mark';
+          tileButton.append(mark);
+        }
       }
       return tileButton;
     }));

@@ -62,7 +62,7 @@ export function codexLink(key: string, label = entries.get(key)!.name) {
   link.href = '#codex/' + key.split('/').map(encodeURIComponent).join('/');
   link.dataset.codex = key;
   link.setAttribute('aria-haspopup', 'dialog');
-  link.title = 'Open ' + entries.get(key)!.name + ' in the Codex';
+  link.dataset.tip = 'Open ' + entries.get(key)!.name + ' in the Codex';
   link.textContent = label;
   return link;
 }
@@ -71,7 +71,7 @@ export function codexBook(key: string) {
   const link = codexLink(key);
   const icon = document.createElement('img');
   icon.src = art('codex', 'codex_button');
-  icon.alt = link.title;
+  icon.alt = link.dataset.tip!;
   link.classList.add('codex-book');
   link.replaceChildren(icon);
   return link;

@@ -23,6 +23,8 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     const label = document.createElement('label'), gold = document.createElement('input');
     label.className = 'dip-gold';
     gold.type = 'number';
+    gold.id = field.id + '-gold';
+    gold.inputMode = 'numeric';
     gold.min = '0';
     gold.step = '1';
     gold.max = String(Math.floor(owner.gold));

@@ -50,7 +50,7 @@ export function showNotices(notices: EventNotice[]): Promise<void> {
       image.alt = '';
       if (picture.key) {
         const link = codexLink(picture.key);
-        link.setAttribute('aria-label', link.title);
+        link.setAttribute('aria-label', link.dataset.tip!);
         link.replaceChildren(image);
         figure.append(link);
       } else figure.append(image);

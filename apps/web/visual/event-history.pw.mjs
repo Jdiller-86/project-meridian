@@ -91,6 +91,8 @@ test('chronicle tabs follow first contact and retain the history of a defeated r
   await expect(panel.getByText('First contact with Egypt', {exact:true})).toHaveCount(1);
   await page.keyboard.press('ArrowRight');
   await expect(panel).toHaveAccessibleName('Rome');
+  await expect(tabs.nth(1)).toHaveCSS('border-image-source', /pine\.webp/);
+  await expect(tabs.first()).toHaveCSS('border-image-source', /vellum\.webp/);
   await expect(panel).toContainText('Rome founded');
   await expect(panel).toContainText('First contact with Egypt');
   await expect(panel).not.toContainText('Egypt eliminated');

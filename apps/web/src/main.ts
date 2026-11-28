@@ -9,6 +9,7 @@ import { chooseCampaign } from './ui/startMenu.js';
 import { awaitsOrders, foundingSettler, nextReadyUnit } from './ui/unitSelection.js';
 import './style.css';
 import './ui/startMenu.css';
+import './ui/folioControls.css';
 import { bindInterfaceFeedback } from './ui/interfaceFeedback.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
@@ -64,7 +65,7 @@ async function bootstrap(): Promise<void> {
     mute.setAttribute('aria-pressed', String(sound.muted));
     mute.dataset.tip = sound.muted ? 'Enable game sounds' : 'Mute game sounds';
     titleSound.setAttribute('aria-pressed', String(sound.muted));
-    titleSound.title = mute.dataset.tip;
+    titleSound.dataset.tip = mute.dataset.tip;
   };
   titleSound.onclick = mute.onclick = () => { sound.toggle(); updateSound(); };
   updateSound();

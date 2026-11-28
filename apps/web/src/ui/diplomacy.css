@@ -140,3 +140,81 @@
   #dip-contacts small { font-size: .69rem; }
   #dip-contacts button[aria-pressed=true] { box-shadow: inset 0 -2px #52664d; }
 }
+
+/* An embassy spread with the courts across the top and both parties side by side. */
+#diplomacy .dip-book { padding-inline: clamp(4px, 1.15vw, 13px); }
+#diplomacy .dip-header, #event-history .chronicle-header {
+  position: relative; isolation: isolate; box-sizing: border-box; overflow: hidden;
+  padding: 10px clamp(10px, 2vw, 20px); min-height: 74px; color: #fff1d2;
+  background: #203621; border-block: 3px double #b29a58;
+}
+#diplomacy .dip-header::before, #event-history .chronicle-header::before {
+  content: ''; position: absolute; inset: 0 47px 0 auto; width: min(55%, 360px); z-index: -1;
+  background: url('/assets/ui/folio/embassy.webp') right 60% / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 18%, black 95%, transparent);
+}
+#dip-title, #history-title { text-shadow: 0 1px 3px #231907; }
+#diplomacy #dip-date { margin-left: 0; color: #f2dfbb; }
+#dip-close { margin-left: auto; }
+#diplomacy #dip-content { display: block; }
+#diplomacy #dip-contacts { display: flex; flex-flow: row wrap; gap: 5px; padding: 9px 0; border: 0; border-bottom: 3px double #ab9165; }
+#diplomacy #dip-contacts button { width: auto; flex: 0 1 auto; flex-direction: row; gap: 7px; padding: 2px 10px; min-height: 44px; }
+#dip-contacts button small { font-size: .78rem; }
+#diplomacy .dip-audience { padding: 10px 3px 0; }
+#diplomacy .dip-intro { gap: clamp(12px, 2vw, 25px); }
+#diplomacy #dip-portrait { width: clamp(95px, 13vw, 144px); }
+#dip-status::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: .35em; background: var(--folio-knob) center / contain no-repeat; }
+#diplomacy #dip-status { border: 0; padding: 0; }
+#diplomacy #dip-viewpoint { font-style: italic; margin: 6px 0; }
+#diplomacy #dip-relations { margin-top: 6px; padding: 4px 0; }
+#dip-relations summary { min-height: 32px; align-content: center; padding-inline: 5px; }
+#diplomacy .dip-negotiations { grid-template-columns: minmax(160px, .65fr) minmax(0, 1.85fr); gap: clamp(14px, 2vw, 24px); }
+#diplomacy .dip-negotiations > section + section { border: 0; border-inline-start: 1px solid #b29a72; padding: 0 0 0 clamp(12px, 1.8vw, 22px); }
+.dip-negotiations h4, .city-column > h3, .city-column-heading > h3 { color: #304937; }
+#diplomacy .dip-table { gap: 7px; border: 0; background: transparent; }
+#diplomacy .dip-table fieldset {
+  display: block; padding: 0 11px 6px; border: 5px solid transparent;
+  border-image: var(--folio-vellum) 12 24 fill / 5px 9px;
+}
+#diplomacy .dip-table legend { float: none; width: auto; padding: 2px 6px; margin: 0 0 2px; font-size: 1rem; background: #f3e6c9; }
+#diplomacy .dip-good { padding: 2px 3px; }
+#diplomacy .dip-good:has(:checked) { color: #233e30; font-weight: 650; background: #a69f5b2e; }
+.dip-resource-row + .dip-resource-row { border-top: 1px solid #a98d5a44; }
+#dip-form #dip-trade { min-height: 38px; }
+@media (max-width: 700px) {
+  #diplomacy .dip-header { position: sticky; top: 0; z-index: 2; }
+  #diplomacy .dip-negotiations { grid-template-columns: 1fr; gap: 13px; }
+  #diplomacy .dip-negotiations > section + section { border-inline-start: 0; border-top: 1px solid #b29a72; padding: 9px 0 0; }
+}
+@media (max-width: 500px) {
+  #diplomacy #dip-contacts { flex-wrap: nowrap; overflow-x: auto; }
+  #diplomacy #dip-contacts button { flex: 1 0 63px; min-width: 0; flex-direction: column; gap: 0; padding: 2px; }
+  #diplomacy #dip-contacts img { width: 24px; height: 24px; }
+  #dip-contacts button small { font-size: .69rem; }
+  #diplomacy .dip-header, #event-history .chronicle-header { min-height: 58px; padding-inline: 9px; }
+  #diplomacy .dip-table fieldset { padding-inline: 4px; }
+  #diplomacy .dip-table { gap: 4px; }
+  #diplomacy .dip-table legend { font-size: .88rem; }
+}
+
+/* Bound chronicle and the ink ruling between turns. */
+#event-history .chronicle-header { background: #3b281b; }
+#event-history .chronicle-header::before { background-image: url('/assets/ui/folio/history.webp'); }
+#event-history .chronicle-header > img { width: 36px; height: 36px; }
+#event-history .chronicle-pages { padding: 2px 8px 8px; }
+#event-history .chronicle-pages h3 { display: flex; align-items: center; gap: 9px; color: #584123; }
+.chronicle-pages h3::before { content: ''; width: 15px; height: 15px; flex: none; background: var(--folio-knob) center / contain no-repeat; }
+.chronicle-pages h3::after { content: ''; flex: 1; height: 3px; border-block: 1px solid #a78d6080; }
+#event-history .chronicle-pages ol { border-inline-start: 1px solid #ae946c; margin-inline-start: 7px; padding-inline-start: 18px; }
+#event-history .chronicle-pages li { position: relative; padding: 6px 0; border-bottom: 1px solid #a78d604f; }
+.chronicle-pages li::before { content: ''; position: absolute; left: -21px; top: 14px; width: 5px; height: 5px; background: #86683f; transform: rotate(45deg); }
+.chronicle-pages li strong { font: 650 1rem var(--font-display); color: #3e3323; }
+#chronicle-tabs button { min-height: 42px; padding-inline: 9px; }
+#diplomacy #dip-title { white-space: nowrap; }
+#diplomacy #dip-date { white-space: nowrap; }
+@media (max-width: 460px) {
+  #diplomacy .dip-header { display: grid; grid-template-columns: 1fr auto; row-gap: 0; }
+  #dip-close { grid-area: 1 / 2 / span 2; }
+  #diplomacy #dip-title { font-size: clamp(1.1rem, 5.4vw, 1.5rem); }
+  #diplomacy #dip-date { padding-inline: 4px; font-size: .76rem; }
+}

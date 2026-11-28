@@ -105,7 +105,13 @@ for (const width of [390, 1280]) {
     await expect(screen.locator('#dip-agreements')).toBeHidden();
     await screen.locator('summary').click();
     await expect(screen.locator('#dip-factors')).toContainText('Your borders compete for 8 tiles.');
-    await screen.getByRole('checkbox', { name: 'You offer Iron' }).check();
+    const iron = screen.getByRole('checkbox', { name: 'You offer Iron' });
+    await expect(iron).toHaveCSS('background-image', /socket\.webp/);
+    await iron.focus();
+    await page.keyboard.press('Space');
+    await expect(iron).toBeChecked();
+    await expect(iron).toHaveCSS('background-image', /checked\.webp/);
+    await expect(roster.getByRole('button', { name: /Greece/ })).toHaveCSS('border-image-source', /pine\.webp/);
     const price = screen.getByRole('spinbutton', { name: 'Greece offers in gold' });
     await price.fill('61');
     await expect(screen.getByRole('button', { name: 'Propose deal' })).toBeDisabled();

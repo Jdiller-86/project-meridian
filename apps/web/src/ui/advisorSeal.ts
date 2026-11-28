@@ -7,7 +7,7 @@ export function advisorSeal(name: string, picks: { office: AdvisorOffice; reason
   badge.className = 'research-seals';
   const advisors = picks.map(pick => offices[pick.office]).join(', ');
   badge.setAttribute('aria-label', name + ' recommended by ' + advisors + '. Read advice.');
-  badge.title = 'Recommended by ' + advisors;
+  badge.dataset.tip = 'Recommended by ' + advisors;
   badge.popoverTargetElement = panel;
   for (const pick of picks) {
     const face = document.createElement('img');

@@ -1265,7 +1265,7 @@ cartography-dropdown { display: inline-block; min-width: 0; }
   color: #ffdf96; background: transparent; border: 0; padding: 2px 0;
   font: 650 .88rem/1.2 var(--font-body); text-decoration: underline; text-underline-offset: 3px;
 }
-#stack-trigger::after { content: '▴'; margin-inline-start: .35em; }
+#stack-trigger::after { content: ''; display: inline-block; width: .68em; height: .8em; margin-inline-start: .35em; background: var(--folio-pointer) center / contain no-repeat; transform: rotate(-90deg); }
 #stack-roster {
   position: fixed; inset: auto; margin: 0; width: min(265px, calc(100vw - 16px));
   box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
@@ -1333,9 +1333,8 @@ button:not(:disabled):active { translate: 0 1px; }
 .minimap-layers button[aria-pressed=false] img { filter: saturate(.45); }
 .minimap-layers button[aria-pressed=true] img { filter: none; }
 .minimap-layers button[aria-pressed=true]::after {
-  content: '✓'; position: absolute; top: 0; left: calc(50% + 5px);
-  width: 13px; height: 13px; border-radius: 50%; border: 1px solid #e3c480;
-  background: #314c3b; color: #fff6d3; font: bold 11px/12px var(--font-body);
+  content: ''; position: absolute; top: 0; left: calc(50% + 5px);
+  width: 14px; height: 14px; background: url('/assets/ui/folio/checked.webp') center / contain no-repeat;
 }
 .minimap-layers button:focus-visible { outline: 2px solid #ffdf94; outline-offset: -1px; }
 #map-tooltip {

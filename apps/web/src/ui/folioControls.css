@@ -1,0 +1,95 @@
+button { appearance: none; }
+
+/* Bookbinder's stock. Nine-slice the labels so their corners keep their proportions. */
+:root {
+  --folio-vellum: url('/assets/ui/folio/vellum.webp');
+  --folio-pine: url('/assets/ui/folio/pine.webp');
+  --folio-pointer: url('/assets/ui/folio/pointer.webp');
+  --folio-knob: url('/assets/ui/folio/knob.webp');
+}
+.folio #chronicle-tabs button, .folio #dip-contacts button, #city-modal .city-sections button,
+.folio #council-offices button, .folio #decision-list button,
+.folio .codex-tabs button, .folio .era-nav button, .cartography-list [role=option]:is(.active,[aria-selected=true]),
+.folio .codex-index [aria-current=true], #city-modal .plot-choice[aria-pressed=true] {
+  color: #392c19;
+  background: transparent;
+  border: 5px solid transparent;
+  border-image: var(--folio-vellum) 12 24 fill / 5px 9px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.folio #chronicle-tabs button[aria-selected=true], .folio #dip-contacts button[aria-pressed=true],
+.folio #council-offices button[aria-pressed=true], #city-modal .city-sections button[aria-pressed=true], .folio .codex-tabs button[aria-pressed=true],
+.folio .codex-index [aria-current=true],
+.cartography-list [role=option].active, #city-modal .plot-choice[aria-pressed=true] {
+  border-image-source: var(--folio-pine);
+  color: #fff2d1;
+  background: transparent;
+  box-shadow: none;
+}
+.folio #dip-contacts [aria-pressed=true] small, .folio .codex-tabs [aria-pressed=true] span,
+.folio .codex-index [aria-current=true] small, #city-modal .plot-choice[aria-pressed=true] :is(small,.plot-gain,.plot-advice) { color: #f6e4ba; }
+:is(#chronicle-tabs,#dip-contacts,.city-sections,.era-nav,.codex-tabs) button:enabled:hover { filter: brightness(1.08); }
+#settings input[type=checkbox], #dip-content input[type=checkbox] {
+  appearance: none; flex: none; box-sizing: border-box; width: 22px; height: 22px; margin: 0;
+  border: 0; border-radius: 0; box-shadow: none;
+  background: url('/assets/ui/folio/socket.webp') center / contain no-repeat;
+}
+#settings input[type=checkbox]:checked, #dip-content input[type=checkbox]:checked {
+  background-image: url('/assets/ui/folio/checked.webp');
+}
+#settings label:has([type=checkbox]) { min-height: 40px; cursor: var(--cursor-action); }
+#settings input[type=range]::-webkit-slider-runnable-track { height: 7px; border: 0; background: var(--meter-track) center / 100% 100%; }
+#settings input[type=range]::-webkit-slider-thumb { width: 23px; height: 23px; margin-top: -8px; border: 0; background: var(--folio-knob) center / contain no-repeat; }
+#settings input[type=range]::-moz-range-track { height: 7px; border: 0; background: var(--meter-track) center / 100% 100%; }
+#settings input[type=range]::-moz-range-thumb { width: 23px; height: 23px; border: 0; background: var(--folio-knob) center / contain no-repeat; }
+#dip-content .dip-gold input, #save-library #save-name, .folio .codex-search input, .folio .seed-row input {
+  appearance: none; color: #302614; font: 600 1rem var(--font-body); font-variant-numeric: tabular-nums;
+  background: transparent; border: 5px solid transparent; border-radius: 0;
+  border-image: var(--folio-vellum) 12 24 fill / 5px 9px; box-shadow: none;
+}
+#dip-content .dip-gold input { text-align: center; width: 4.2em; }
+.folio summary { list-style: none; }
+.folio summary::-webkit-details-marker { display: none; }
+.folio summary::before, .minimap-frame summary::before, .cartography-trigger::after, #btn-actions::after {
+  content: ''; display: inline-block; flex: none; width: .67em; height: .8em;
+  margin: 0 .5em 0 0; vertical-align: -.02em; border: 0;
+  background: var(--folio-pointer) center / contain no-repeat; transform: none;
+}
+.folio details[open] > summary::before, .minimap-frame[open] summary::before, .cartography-trigger::after,
+#btn-actions::after { transform: rotate(90deg); }
+.cartography-trigger::after, #btn-actions::after { margin: 0 0 0 .35em; }
+.cartography-trigger[aria-expanded=true]::after, #btn-actions[aria-expanded=true]::after { transform: rotate(-90deg); }
+:is(.folio,#city-modal) .codex-ref { text-decoration: underline solid #9a794a91; text-decoration-thickness: 1px; text-underline-offset: .16em; }
+:is(.folio,#city-modal) :is(h2,h3) .codex-ref { text-decoration: none; }
+:is(.folio,#city-modal) :is(h2,h3) .codex-ref::after {
+  content: ''; display: inline-block; width: .48em; height: .48em; margin-left: .16em;
+  vertical-align: super; background: url('/assets/ui/codex/frames/codex_button.png') center / contain no-repeat;
+}
+:is(.folio,#city-modal) .codex-ref:is(:hover,:focus-visible) { text-decoration: underline; }
+#city-queue button img { width: 18px; height: 18px; object-fit: contain; }
+#city-queue [data-city-action^=earlier] img { transform: rotate(-90deg); }
+#city-queue [data-city-action^=later] img { transform: rotate(90deg); }
+#city-queue [data-city-action^=remove] img { width: 23px; height: 23px; }
+@media (forced-colors: active) {
+  #settings input[type=checkbox], #dip-content input[type=checkbox] { appearance: auto; }
+  .folio :is(button,input,summary):focus-visible { outline: 2px solid Highlight; }
+  .folio button:is([aria-selected=true],[aria-pressed=true],[aria-current=true]) { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+/* Engraved thumb in scrollable folios. Keep high-contrast platform controls available. */
+@supports selector(::-webkit-scrollbar) {
+  @media (forced-colors: none) {
+    :is(dialog, .cartography-list), dialog :is(.folio-body,.dip-book,.chronicle-pages,#chronicle-tabs,.city-pages,.codex-index,.codex-layout article) {
+      scrollbar-color: auto; scrollbar-width: auto;
+    }
+    ::-webkit-scrollbar { width: 10px; height: 9px; }
+    ::-webkit-scrollbar-track { background: #e1cda7; box-shadow: inset 0 0 0 1px #b29a74; }
+    ::-webkit-scrollbar-thumb { background: #846d45; border: 2px solid #e1cda7; border-radius: 5px; }
+    ::-webkit-scrollbar-thumb:hover { background: #5a452d; }
+  }
+}
+#turn-decisions #decision-list { gap: 4px; }
+dialog .advisor-advice { border: 8px solid transparent; border-image: url('/assets/ui/frames/parchment_panel.png') 72 fill / 8px; border-radius: 0; }
+.folio .tech-card { border-radius: 0; background-image: linear-gradient(#faebcfc2,#faebcfc2), url('/assets/ui/folio/paper.webp'); }
+.folio .tech-card.locked { background-image: linear-gradient(#ddceb0ce,#ddceb0ce), url('/assets/ui/folio/paper.webp'); }
+#city-pages { background: linear-gradient(#f6eacfba,#f6eacfba), url('/assets/ui/folio/paper.webp'); }

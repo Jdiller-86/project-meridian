@@ -27,3 +27,7 @@ Open the menu painting and the asset being replaced, or the nearest shipped asse
 Use the shipped Ancient warrior and settler as the figure masters. Map figures have tiny, blank face planes, long slender limbs, sharp elbows and angular clothing hems. Keep the same hand in riders and crews. In ships and machines, carry it into the spars, wheel spokes, wings and armor planes. Compare neighboring roles in ink weight, value range and pigment intensity while giving each its own silhouette and color.
 
 Complete the [artwork acceptance checklist](docs/audit/asset-styling-checklist.md) for each changed family and variant, and retain the per-asset results with the release.
+
+## Menu controls
+
+Use the vellum label for an available tab and the pine-cloth label with ivory lettering for its selected state. Slice the edges so the engraved corners keep their proportions. Use the brass socket and ivory tick for binary choices, the index pointer for disclosure and ordering, and the brass knob for slider handles. Keep labels live, preserve keyboard focus, and check the selected state in the running dialog. [Folio controls and examples](docs/audit/folio-controls.md)
