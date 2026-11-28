@@ -427,6 +427,12 @@ export function createInitialGameState(
   return state;
 }
 
+function validProductionOrder(item: City['productionQueue'][number]) {
+  return item && ((item.kind === 'unit' && Object.hasOwn(UNITS_BY_ID, item.id)) ||
+    (item.kind === 'building' && BUILDINGS_BY_ID[item.id]?.kind === 'building') ||
+    (item.kind === 'wonder' && ['wonder', 'module'].includes(BUILDINGS_BY_ID[item.id]?.kind ?? '')));
+}
+
 // Phase 1 saves keep their original map and roster.
 export function restoreGameState(saved: GameState): GameState {
   if (
@@ -550,14 +556,10 @@ export function restoreGameState(saved: GameState): GameState {
         Array.isArray(c.buildings) &&
         c.buildings.every((id) => Object.hasOwn(BUILDINGS_BY_ID, id)) &&
         Array.isArray(c.productionQueue) &&
-        c.productionQueue.every(
-          (item) =>
-            item &&
-            ((item.kind === 'unit' && Object.hasOwn(UNITS_BY_ID, item.id)) ||
-              (item.kind === 'building' && BUILDINGS_BY_ID[item.id]?.kind === 'building') ||
-              (item.kind === 'wonder' &&
-                ['wonder', 'module'].includes(BUILDINGS_BY_ID[item.id]?.kind ?? ''))),
-        ),
+        c.productionQueue.every(validProductionOrder) &&
+        (c.lastCompletedProduction === undefined || (validProductionOrder(c.lastCompletedProduction) &&
+          Number.isSafeInteger(c.lastCompletedProduction.turn) && c.lastCompletedProduction.turn >= 1 &&
+          c.lastCompletedProduction.turn <= saved.turn)),
     )
   )
     throw new Error('Invalid game data');

@@ -92,6 +92,22 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     const restored = JSON.parse(serialized);
     expect(restored).toEqual(state);
   });
+
+  it('remembers the latest completed order per city across rushes, normal production and reloads', () => {
+    const state = established(2026);
+    const city = state.cities.city_rome_1!;
+    const civ = state.civs[0]!;
+    civ.gold = 1000;
+    city.productionQueue = [{kind:'unit', id:'warrior'}, {kind:'building', id:'library'}];
+    const rushed = applyCommand(state, {type:'RUSH_BUY', cityId:city.id}).nextState;
+    expect(rushed.cities[city.id]!.lastCompletedProduction).toEqual({kind:'unit', id:'warrior', turn:state.turn});
+    expect(rushed.cities[city.id]!.productionQueue).toEqual([{kind:'building', id:'library'}]);
+    rushed.cities[city.id]!.productionProgress = 100;
+    const finished = applyCommand(rushed, {type:'END_TURN', civId:civ.id}).nextState;
+    const saved = restoreGameState(JSON.parse(JSON.stringify(finished)));
+    expect(saved.cities[city.id]!.lastCompletedProduction).toEqual({kind:'building', id:'library', turn:state.turn});
+    expect(Object.values(saved.cities).filter(c => c.lastCompletedProduction)).toHaveLength(1);
+  });
 });
 
 it('collects trade and researches from population and the palace independently', () => {

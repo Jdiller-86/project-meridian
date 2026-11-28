@@ -145,6 +145,11 @@ export class CityScreen {
     const current = id('city-active-prod');
     const rush = id('btn-rush-buy') as HTMLButtonElement;
     current.replaceChildren();
+    const finished = city.lastCompletedProduction;
+    if (finished) {
+      current.append(entry(orderName(finished), 'Last completed · Turn ' + finished.turn,
+        finished.kind === 'unit' ? unitPortrait(finished.id) : asset('projects/' + finished.id)));
+    }
     rush.hidden = !head;
     id('city-rush-note').textContent = '';
     if (!head) current.append(el('p', 'No active production. Add a project from the catalogue.'));

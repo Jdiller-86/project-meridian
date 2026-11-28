@@ -320,6 +320,7 @@ export function completeCityProduction(
     Math.max(0, city.productionProgress - itemCost),
   );
   city.productionQueue.shift();
+  city.lastCompletedProduction = { ...activeItem, turn: state.turn };
   city.productionProgress = overflow;
 
   let spawnedUnitId: string | undefined;

@@ -130,6 +130,15 @@ test('completed research and the last build prompt again on return from AI turns
   await expect(orders).toContainText('Turn 2');
   await expect(orders).toContainText('Choose research');
   await expect(orders).toContainText('Choose production');
+  await orders.getByRole('button', {name: /Choose production/}).click();
+  const completed = page.locator('#city-active-prod .city-entry');
+  await expect(completed.locator('strong')).toHaveText('Warrior');
+  await expect(completed).toContainText('Last completed · Turn 1');
+  await expect(completed).toBeInViewport();
+  await page.getByRole('button', {name:'Queue Scout', exact:true}).click();
+  await expect(page.locator('#city-active-prod h4')).toHaveText('Scout');
+  await expect(completed.locator('strong')).toHaveText('Warrior');
+  await page.keyboard.press('Escape');
   await orders.getByRole('button', {name: /Choose research/}).click();
   await expect(page.locator('[data-tech="pottery"]')).toHaveClass(/researched/);
 });

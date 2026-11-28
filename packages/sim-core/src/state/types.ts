@@ -76,6 +76,11 @@ export interface Unit {
   cargoUnitIds: UnitId[];
 }
 
+interface ProductionOrder {
+  kind: 'unit' | 'building' | 'wonder';
+  id: string;
+}
+
 export interface City {
   id: CityId;
   name: string;
@@ -85,7 +90,8 @@ export interface City {
   population: number;
   foodProgress: number;
   pendingImprovements?: number;
-  productionQueue: Array<{ kind: 'unit' | 'building' | 'wonder'; id: string }>;
+  productionQueue: ProductionOrder[];
+  lastCompletedProduction?: ProductionOrder & { turn: number };
   bankTurns?: number;
   productionProgress: number;
   buildings: string[];
