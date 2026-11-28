@@ -14,7 +14,7 @@ const lessons = {
   units: ['Give a field order', 'Choose Move / attack, then pick a destination on the map. To hold this position, choose Fortify.'],
   destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
   turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
-  combat: ['Check the odds', 'Compare strengths and the chance of winning before committing to the attack.'],
+  combat: ['Check the odds', 'Point to an enemy to preview combat. The odds stay here when your unit has a target in range.'],
   diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
   council: ['Consult an advisor', 'Select a portrait to hear that advisor’s proposal. You decide whether to issue the order.'],
   victory: ['Choose a victory path', 'Compare the four tracks to see how far each civilization has come.'],
@@ -31,6 +31,7 @@ export class CampaignGuide {
   private seen = new Set<Lesson>();
   private located = new Set<Lesson>();
   private current?: Lesson;
+  private inspection?: 'map' | 'combat';
   private marked: HTMLElement[] = [];
   private frame = 0;
   private readonly panel = byId('campaign-guide');
@@ -63,7 +64,9 @@ export class CampaignGuide {
     };
     byId('guide-skip').onclick = () => {
       if (this.current) this.seen.add(this.current);
-      const target = this.marked[0];
+      const target = this.inspection && this.inspection === this.current
+        ? document.querySelector<HTMLElement>('#app canvas') : this.marked[0];
+      this.inspection = undefined;
       this.render();
       target?.focus({preventScroll: true});
       this.save();
@@ -78,7 +81,7 @@ export class CampaignGuide {
     for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
     for (const id of ['victory-drawer','production-page','citizens-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions'])
       observer.observe(byId(id), {attributes:true, attributeFilter:['hidden','open']});
-    observer.observe(byId('combat-preview'), {attributes:true, attributeFilter:['class']});
+    observer.observe(byId('combat-preview'), {attributes:true, attributeFilter:['data-inspecting','class']});
     observer.observe(byId('hud'), {attributes:true, attributeFilter:['inert','aria-busy']});
     observer.observe(byId('tile-readout'), {attributes:true, attributeFilter:['data-empty']});
     document.addEventListener('click', event => {
@@ -104,6 +107,11 @@ export class CampaignGuide {
     this.frame = requestAnimationFrame(() => { this.frame = 0; this.render(); });
   }
 
+  resetInspection() {
+    this.inspection = undefined;
+    this.schedule();
+  }
+
   async welcome() {
     const dialog = byId('guide-invitation') as HTMLDialogElement;
     byId('guide-first-turn').textContent = foundingSettler(this.state())
@@ -118,6 +126,7 @@ export class CampaignGuide {
   }
 
   restore(saved?: string) {
+    this.inspection = undefined;
     this.located.clear();
     const old = oldOrder.indexOf(saved as Lesson);
     this.enabled = !!saved?.startsWith('field:') || old >= 0;
@@ -129,6 +138,7 @@ export class CampaignGuide {
 
   observe(events: SimEvent[]) {
     if (!this.enabled) return;
+    if (events.length) this.inspection = undefined;
     const state = this.state(), human = state.civs.find(c => c.isHuman)!;
     for (const e of events) {
       if ('cityId' in e && state.cities[e.cityId]?.ownerCivId === human.id) {
@@ -167,16 +177,23 @@ export class CampaignGuide {
       default: return;
     }
     if (!byId('victory-drawer').hidden) return tip('victory','#victory-tracks','#victory-tracks');
-    if (!byId('combat-preview').classList.contains('hidden')) return tip('combat','#combat-preview');
     const state = this.state(), selected = this.selected();
     const unit = selected ? state.units[selected] : undefined;
+    // Once opened, a field note must survive the pointer's journey off the map to Dismiss.
+    if (unit && !this.seen.has('combat') && (this.inspection === 'combat' || byId('combat-preview').hasAttribute('data-inspecting'))) {
+      this.inspection = 'combat';
+      return tip('combat','#combat-preview:not(.hidden)','#combat-preview');
+    }
     if (awaitsOrders(unit)) {
       if (byId('btn-move').getAttribute('aria-pressed') === 'true') return tip('destination','#btn-move');
       if (unit?.typeId === 'settler' && foundingSettler(state)) return tip('capital','#btn-found-city');
       return tip('units','#btn-move');
     }
     if (!nextReadyUnit(state,null)) return tip('turn','#btn-end-turn');
-    if (!unit && !byId('tile-readout').hasAttribute('data-empty')) return tip('map','#tile-readout');
+    if (!unit && !this.seen.has('map') && (this.inspection === 'map' || !byId('tile-readout').hasAttribute('data-empty'))) {
+      this.inspection = 'map';
+      return tip('map','#tile-readout:not([data-empty])','#combat-preview');
+    }
   }
 
   render() {
@@ -195,12 +212,12 @@ export class CampaignGuide {
     const hint = active ? this.context(dialog?.id) : undefined;
     if (hint && !this.seen.has(hint.key))
       this.marked = [...document.querySelectorAll<HTMLElement>(hint.targets)].filter(el => el.getClientRects().length > 0);
-    this.current = this.marked.length ? hint?.key : undefined;
+    const docked = hint && hint.key === this.inspection;
+    this.current = this.marked.length || docked ? hint?.key : undefined;
     this.markMap(this.current === 'destination');
     byId('settings-guide').textContent = this.enabled ? 'Turn off tutorial hints' : 'Turn on tutorial hints';
     if (!hint || !this.current) { this.panel.hidden = true; return; }
-    // Hover previews follow the pointer. Keep those hints beside the live readout.
-    const briefing = !this.located.has(this.current) && this.current !== 'map' && this.current !== 'combat';
+    const briefing = !this.located.has(this.current) && !docked;
     const header = briefing && hint.before && (dialog ?? byId('victory-drawer')).querySelector('header');
     if (header) {
       if (header.nextElementSibling !== this.panel) header.after(this.panel);

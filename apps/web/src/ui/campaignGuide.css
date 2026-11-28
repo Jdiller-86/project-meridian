@@ -25,6 +25,23 @@
   gap: 8px; align-items: start; padding: 9px 8px; margin: 6px 0 10px; flex: none;
   color: #343328; border: 1px solid #877950; background: #fcf0d5; text-align: left; font: 400 .94rem/1.35 var(--font-body); }
 #campaign-guide[hidden] { display: none; }
+.hud-side > #campaign-guide { width: min(288px, 100%); align-self: end; margin: 0; }
+@media (max-width: 650px) {
+  .hud-side:has(> #campaign-guide:not([hidden])) {
+    display: grid; width: min(100%, 440px); grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    align-items: start; gap: 8px;
+  }
+  .hud-side > #campaign-guide {
+    grid-area: 1 / 1 / span 3; align-self: start; grid-template-columns: minmax(0,1fr) 30px; gap: 2px;
+  }
+  .hud-side > #campaign-guide .guide-illustration { display: none; }
+  .hud-side > #campaign-guide #guide-copy { display: contents; }
+  .hud-side > #campaign-guide #guide-text { grid-area: 2 / 1 / auto / span 2; }
+  .hud-side > #campaign-guide #guide-skip { grid-area: 1 / 2; }
+  .hud-side:has(> #campaign-guide:not([hidden])) > :is(#btn-history, #combat-preview, #turn-alerts) { grid-column: 2; }
+  .hud-side > #btn-history { justify-self: end; }
+  .hud-side > #combat-preview { min-width: 0; }
+}
 #campaign-guide .guide-illustration { width: 30px; height: 30px; object-fit: contain; }
 #campaign-guide h3 { margin: 0; color: #2a483c; font: 650 1.05rem/1.25 var(--font-display); }
 #campaign-guide p { margin: 3px 0 0; }

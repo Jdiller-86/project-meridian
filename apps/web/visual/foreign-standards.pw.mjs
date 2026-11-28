@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('ordinary map hover compares the selected combat unit to visible foreign defenders', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+async function openCombatScene(page, tutorial, nearby = true) {
   await page.goto('/');
-  await page.evaluate(async () => {
+  await page.evaluate(async ({tutorial, nearby}) => {
     await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
     const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
     const state = await loadGameState('autosave');
@@ -13,12 +12,110 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
     state.units[warrior.id] = warrior;
     state.units['player-settler'] = {...warrior, id:'player-settler', typeId:'settler'};
     state.units['distant-guard'] = {...state.units['rome-test'], id:'distant-guard', pos:{x:20,y:17}};
+    if (!nearby) delete state.units['rome-test'];
     for (const p of [pos, {x:19,y:15}, {x:20,y:17}]) state.map.tiles[p.y * state.map.width + p.x].terrain = 'grassland';
-    await saveGameState('autosave', state);
-  });
+    await saveGameState('autosave', state, [], tutorial);
+  }, {tutorial, nearby});
   await page.reload();
   await page.locator('#start-continue').click();
   await page.getByRole('button', {name:'Acknowledge'}).click();
+}
+
+for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
+  test(`hover lessons stay dismissible and leave Event history accessible at ${viewport.width}px`, async ({page}, info) => {
+    await page.setViewportSize(viewport);
+    await openCombatScene(page, 'field:units,orders,history');
+    const centerX = viewport.width / 2, centerY = viewport.height / 2;
+    const hint = page.getByRole('complementary', {name:'Guided tutorial'});
+    const dismiss = hint.getByRole('button', {name:'Dismiss this hint'});
+    const history = page.getByRole('button', {name:'Event history', exact:true});
+    const odds = page.locator('#combat-preview');
+    await page.mouse.move(centerX - 128, centerY);
+    await expect(hint).toContainText('Read a map tile');
+    const tileClose = await dismiss.boundingBox();
+    await history.hover();
+    await expect(page.locator('#tile-readout')).toHaveAttribute('data-empty', '');
+    await expect(dismiss).toBeVisible();
+    await page.mouse.click(tileClose.x + tileClose.width / 2, tileClose.y + tileClose.height / 2);
+    await expect(hint).toBeHidden();
+
+    const historyPosition = await history.boundingBox();
+    await page.mouse.click(centerX, centerY);
+    await expect(page.locator('#unit-name')).toContainText('Warrior');
+    await expect(odds).toContainText('In range · Rome (19, 15)');
+    await page.mouse.move(centerX - 128, centerY);
+    await expect(odds).toBeVisible();
+    await expect(hint).toContainText('Check the odds');
+    expect(await history.boundingBox()).toEqual(historyPosition);
+    await page.screenshot({path:info.outputPath('combat-tutorial.png')});
+    await history.click();
+    await expect(page.locator('#event-history')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(hint).toContainText('Check the odds');
+    await page.mouse.move(centerX - 128, centerY);
+    await expect(odds).toBeVisible();
+    const close = await dismiss.boundingBox();
+    await page.mouse.move(close.x + close.width / 2, close.y + close.height / 2, {steps:24});
+    await expect(odds).toContainText('In range · Rome (19, 15)');
+    await expect.poll(() => dismiss.evaluate(button => button.matches(':hover'))).toBe(true);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(hint).toBeHidden();
+    await page.mouse.move(centerX - 128, centerY);
+    await expect(odds).toBeVisible();
+    await expect(hint).toBeHidden();
+    await expect(page.locator('#app canvas')).toBeFocused();
+  });
+}
+
+test('outside attack range, planning odds clear while the tutorial remains dismissible', async ({page}) => {
+  await page.setViewportSize({width:1440, height:900});
+  await openCombatScene(page, 'field:map,units', false);
+  await page.mouse.click(720, 450);
+  const odds = page.locator('#combat-preview');
+  await expect(odds).toBeHidden();
+  await page.mouse.move(528, 546);
+  await expect(odds).toContainText('Attack unavailable this turn');
+  const dismiss = page.getByRole('button', {name:'Dismiss this hint'});
+  await dismiss.hover();
+  await expect(odds).toBeHidden();
+  await dismiss.focus();
+  await page.keyboard.press('Enter');
+  await page.mouse.move(528, 546);
+  await expect(odds).toBeVisible();
+  await expect(dismiss).toBeHidden();
+});
+
+test('inspecting a defender and dismissing the combat lesson resumes the same field order', async ({page}) => {
+  await page.setViewportSize({width:1440, height:900});
+  await openCombatScene(page, 'field:map');
+  await page.mouse.click(720, 450);
+  const guide = page.getByRole('complementary', {name:'Guided tutorial'});
+  const odds = page.locator('#combat-preview');
+  await expect(odds).toContainText('In range · Rome (19, 15)');
+  await expect(guide).toContainText('Give a field order');
+  await guide.getByRole('button', {name:'Show me'}).click();
+  await expect(page.locator('#btn-move')).toBeFocused();
+  await page.mouse.move(592, 450);
+  await expect(guide).toContainText('Check the odds');
+  await guide.getByRole('button', {name:'Dismiss this hint'}).click();
+  await expect(odds).toContainText('In range · Rome (19, 15)');
+  await expect(guide).toContainText('Give a field order');
+  await page.locator('#btn-move[data-guide-target]').click();
+  await expect(guide).toContainText('Choose a destination');
+  await expect(odds).toBeVisible();
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.getByRole('button', {name:'Acknowledge'}).click();
+  await page.mouse.click(720, 450);
+  await page.mouse.move(592, 450);
+  await expect(odds).toContainText('In range · Rome (19, 15)');
+  await expect(guide).toContainText('Give a field order');
+});
+
+test('ordinary map hover compares the selected combat unit to visible foreign defenders', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openCombatScene(page);
   const panel = page.locator('#combat-preview');
   await page.mouse.move(592, 450);
   await expect(panel).toBeHidden();
@@ -27,7 +124,7 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await page.mouse.move(592, 450);
   await expect(panel).toBeVisible();
   await expect(panel.locator('#combat-win')).toHaveText('50%');
-  await expect(panel.locator('#combat-context')).toBeHidden();
+  await expect(panel.locator('#combat-context')).toHaveText('In range · Rome (19, 15)');
   // Nameplate above the Roman warrior, geometrically over another diamond.
   await page.mouse.move(592, 380);
   await expect(page.locator('#hud-forces')).toHaveText('Rome · Warrior · At war');
@@ -37,9 +134,19 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await page.mouse.move(528, 546);
   await expect(panel.locator('#combat-context')).toHaveText('Attack unavailable this turn');
   await page.mouse.move(848, 514);
-  await expect(panel).toBeHidden();
+  await expect(panel).toContainText('In range · Rome (19, 15)');
   await page.mouse.move(720, 450);
-  await expect(panel).toBeHidden();
+  await expect(panel).toContainText('In range · Rome (19, 15)');
+  await page.locator('#btn-diplomacy').click();
+  await page.locator('[data-court="civ_egypt"]').click();
+  await page.locator('#dip-war').click();
+  await page.locator('#dip-confirm').click();
+  await page.getByRole('button', {name:'Acknowledge'}).click();
+  await page.locator('#dip-close').click();
+  await page.mouse.move(848, 450);
+  await expect(panel).toContainText('In range · Egypt (21, 13)');
+  await page.mouse.move(720, 450);
+  await expect(panel).toContainText('In range · Egypt (21, 13)');
   await page.mouse.click(720, 450);
   await page.mouse.move(592, 450);
   await expect(page.locator('#unit-name')).toContainText('Settler');

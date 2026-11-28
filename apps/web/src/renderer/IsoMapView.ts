@@ -138,14 +138,19 @@ export interface HoverInfo {
   trade: number;
   featureText: string | null;
   forces: string;
-  combatPreview: CombatPreview | null;
-  combatContext: string;
+}
+
+export interface CombatReadout {
+  odds: CombatPreview;
+  target: GridCoord;
+  context: string;
 }
 
 export type MoveMode = false | 'unit' | 'group';
 
 export interface IsoMapCallbacks {
   onHover?: (info: HoverInfo | null) => void;
+  onCombat?: (readout: CombatReadout | null, inspecting?: boolean) => void;
   onMoveModeChange?: (mode: MoveMode) => void;
   onViewport?: (v: MapViewport) => void;
   onZoomChange?: (zoom: number) => void;
@@ -236,6 +241,7 @@ export class IsoMapView {
   private hoverKey = '';
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private selectedUnitId: string | null = null;
+  private pinnedCombat: CombatReadout | null = null;
   private reachable = new Map<
     string,
     { coord: GridCoord; cost: number; isAttackTarget: boolean }
@@ -577,6 +583,29 @@ export class IsoMapView {
     } else {
       this.reachable = unit ? getReachableTiles(this.state, unit.id) : new Map();
     }
+    const previous = this.pinnedCombat;
+    this.pinnedCombat = null;
+    if (unit) {
+      const targets = [...this.reachable.values()].filter(tile => tile.isAttackTarget && this.isVisible(tile.coord.x, tile.coord.y));
+      const preferred = previous?.odds.attackerId === unit.id && targets.find(({coord}) =>
+        coord.x === previous.target.x && coord.y === previous.target.y);
+      const target = preferred || targets[0];
+      if (target) this.pinnedCombat = this.combatReadout(unit.id, target.coord, true);
+    }
+    this.callbacks.onCombat?.(this.pinnedCombat);
+  }
+
+  private combatReadout(unitId: string, target: GridCoord, inRange: boolean): CombatReadout | null {
+    const odds = previewCombat(this.state, unitId, target);
+    if (!odds) return null;
+    const defender = odds.defenderId && this.state.units[odds.defenderId];
+    const owner = defender ? unitAllegiance(this.state, this.humanId, defender.ownerCivId) : undefined;
+    let context = `In range · ${owner ? owner.name + ' ' : ''}(${target.x}, ${target.y})`;
+    if (!inRange) {
+      context = owner && owner.treaty !== 'war' ? owner.name + ' · ' + treatyLabels[owner.treaty]
+        : this.moveMode === 'group' ? 'Groups move together. Units attack individually.' : 'Attack unavailable this turn';
+    }
+    return {odds, target, context};
   }
 
   private spawnCombatFx(target: GridCoord, attackerWon: boolean, withdrew?: boolean): void {
@@ -1097,6 +1126,7 @@ export class IsoMapView {
     this.clearRoute();
     this.app.canvas.style.cursor = this.isDragging ? 'grabbing' : 'var(--cursor-map)';
     if (clearReadout) this.callbacks.onHover?.(null);
+    this.callbacks.onCombat?.(this.pinnedCombat);
   }
 
   private updateHover(screenX: number, screenY: number): void {
@@ -1122,6 +1152,7 @@ export class IsoMapView {
       this.hoverGraphic.visible = false;
       this.app.canvas.style.cursor = preview ? 'var(--cursor-action)' : 'var(--cursor-map)';
       this.callbacks.onHover?.(null);
+      this.callbacks.onCombat?.(this.pinnedCombat);
       return;
     }
 
@@ -1177,14 +1208,9 @@ export class IsoMapView {
 
     const city = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
     const yields = tileYields(tile, human, city?.ownerCivId === human.id ? city : undefined);
-    const combatPreview = selectedUnit && (foreignUnit || attack) ? previewCombat(this.state, selectedUnit.id, picked) : null;
-    let combatContext = '';
-    if (combatPreview && !attack && combatPreview.defenderId) {
-      const defender = this.state.units[combatPreview.defenderId]!;
-      const owner = unitAllegiance(this.state, human.id, defender.ownerCivId);
-      combatContext = owner.treaty !== 'war' ? owner.name + ' · ' + treatyLabels[owner.treaty]
-        : this.moveMode === 'group' ? 'Groups move together. Units attack individually.' : 'Attack unavailable this turn';
-    }
+    const hoveredCombat = selectedUnit && (foreignUnit || attack) ? this.combatReadout(selectedUnit.id, picked, attack) : null;
+    if (attack && hoveredCombat) this.pinnedCombat = hoveredCombat;
+    this.callbacks.onCombat?.(hoveredCombat ?? this.pinnedCombat, !!hoveredCombat);
     this.callbacks.onHover?.({
       x: picked.x,
       y: picked.y,
@@ -1193,8 +1219,6 @@ export class IsoMapView {
       ...yields,
       forces: [...forces].map(([label, count]) => count > 1 ? label + ' ×' + count : label).join('\n'),
       featureText: details.length > 0 ? details.join(' / ') : null,
-      combatPreview,
-      combatContext,
     });
   }
 

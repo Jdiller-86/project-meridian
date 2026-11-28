@@ -31,7 +31,7 @@ import {
   type GridCoord,
   type SimEvent,
 } from '@meridian/sim-core';
-import type { HoverInfo, MoveMode } from '../renderer/IsoMapView.js';
+import type { CombatReadout, HoverInfo, MoveMode } from '../renderer/IsoMapView.js';
 
 function medal(set: string, id: string, label = ''): HTMLImageElement {
   const image = document.createElement('img');
@@ -318,7 +318,6 @@ export class HudController {
       this.yieldsEl.textContent = '—';
       delete this.yieldsEl.dataset.values;
       this.featureRowEl.classList.add('hidden');
-      this.combatPanel.classList.add('hidden');
       return;
     }
     this.coordEl.textContent = `(${info.x}, ${info.y})`;
@@ -338,20 +337,21 @@ export class HudController {
     } else {
       this.featureRowEl.classList.add('hidden');
     }
+  }
 
-    if (info.combatPreview) {
-      this.combatPanel.classList.remove('hidden');
-      const odds = info.combatPreview.winProbability;
-      this.combatWinEl.textContent = odds > 0 && odds < 1 ? '<1%' : odds > 99 && odds < 100 ? '>99%' : `${Math.round(odds)}%`;
-      this.combatContext.textContent = info.combatContext;
-      this.combatContext.hidden = !info.combatContext;
-      this.combatAtkName.textContent = info.combatPreview.attackerName;
-      this.combatAtkStr.textContent = `${info.combatPreview.attackerEffective}`;
-      this.combatDefName.textContent = info.combatPreview.defenderName;
-      this.combatDefStr.textContent = `${info.combatPreview.defenderEffective}`;
-    } else {
-      this.combatPanel.classList.add('hidden');
-    }
+  updateCombat(readout: CombatReadout | null, inspecting = false): void {
+    this.combatPanel.toggleAttribute('data-inspecting', inspecting);
+    this.combatPanel.classList.toggle('hidden', !readout);
+    if (!readout) return;
+    const {odds, context} = readout;
+    const chance = odds.winProbability;
+    this.combatWinEl.textContent = chance > 0 && chance < 1 ? '<1%' : chance > 99 && chance < 100 ? '>99%' : `${Math.round(chance)}%`;
+    this.combatContext.textContent = context;
+    this.combatContext.hidden = !context;
+    this.combatAtkName.textContent = odds.attackerName;
+    this.combatAtkStr.textContent = String(odds.attackerEffective);
+    this.combatDefName.textContent = odds.defenderName;
+    this.combatDefStr.textContent = String(odds.defenderEffective);
   }
 
   updateMoveMode(mode: MoveMode): void {

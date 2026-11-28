@@ -207,7 +207,7 @@ async function bootstrap(): Promise<void> {
     mapView.setSelectedUnit(unitId);
     if (centerPos) mapView.panToTile(centerPos.x, centerPos.y);
     hud.setState(state, selectedUnitId);
-    guide?.schedule();
+    guide?.resetInspection();
   };
   hud = new HudController(state, {
     dispatch,
@@ -339,7 +339,8 @@ async function bootstrap(): Promise<void> {
   mapView = await MapRenderer.create(container, state, {
     onViewport: (v) => { minimap.draw(state, v); guide.trackTile(); },
     onHover: (info) => hud.updateHover(info),
-    onMoveModeChange: (active) => { hud.updateMoveMode(active); guide.schedule(); },
+    onCombat: (readout, inspecting) => hud.updateCombat(readout, inspecting),
+    onMoveModeChange: (active) => { hud.updateMoveMode(active); guide.resetInspection(); },
     onZoomChange: (zoom) => hud.updateZoom(zoom),
     onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),
