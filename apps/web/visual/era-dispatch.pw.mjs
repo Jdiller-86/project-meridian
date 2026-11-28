@@ -88,5 +88,14 @@ for (const [era,name] of [[2,'Medieval'],[4,'Modern']]) {
     await expect(dialog.getByRole('button',{name:'Begin the era'})).toBeInViewport();
     await dialog.getByRole('button',{name:'Begin the era'}).click();
     await expect(dialog).toBeHidden();
+    if (era === 4) {
+      await page.getByRole('button',{name:'Unit upgrades · 1 ready'}).click();
+      await page.locator('#era-units button').click();
+      await page.getByRole('button',{name:'Return to map',exact:true}).click();
+      await page.locator('#hud:not([inert])').waitFor();
+      const saved = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
+      expect(saved.units.guard.typeId).toBe('infantry');
+      expect(saved.civs[0].gold).toBe(30);
+    }
   });
 }

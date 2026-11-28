@@ -269,7 +269,11 @@ async function bootstrap(): Promise<void> {
     guide?.resetInspection();
   };
   hud = new HudController(state, {
-    onReviewUpgrades: () => { if (!busy) void reviewUpgrades(false); },
+    onReviewUpgrades: () => storageAction(async () => {
+      const before = state;
+      await reviewUpgrades(false);
+      if (!shared && state !== before) await saveGameState(campaignId, state, history, guide.progress);
+    }, 'Could not save your refits. Use Save to try again.'),
     campaignKey: () => shared ? 'table.' + shared.id : campaignId,
     onLoyaltySurvey:cityId=>mapView.showLoyalty(cityId),
     dispatch,

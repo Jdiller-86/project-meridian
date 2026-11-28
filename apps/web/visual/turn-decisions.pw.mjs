@@ -194,6 +194,9 @@ test('a civic completion offers three governments before research orders', async
   await expect(page.locator('#codex-modal article h3')).toHaveText('Legion / Swordsman');
   await page.keyboard.press('Escape');
   await report.getByRole('button', {name: 'Acknowledge'}).click();
+  const era = page.getByRole('dialog',{name:'The Medieval Era'});
+  await expect(era).toContainText('Monarchy');
+  await era.getByRole('button',{name:'Begin the era'}).click();
   const council = page.getByRole('dialog', {name:'Choose a government'});
   await expect(council).toBeVisible();
   await expect(council.getByRole('heading')).toBeFocused();
