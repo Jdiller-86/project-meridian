@@ -54,5 +54,26 @@ test('an existing wartime save opens with a war report, including on manual relo
   await expect(notice).toContainText('You are at war with Rome');
   await page.keyboard.press('Escape');
   await expect(notice).toBeHidden();
-  await expect(page.getByRole('button', { name: 'At war with Rome', exact: true })).toBeVisible();
+  const alert = page.getByRole('button', { name: 'At war with Rome', exact: true });
+  // The border image paints parchment over the CSS background color.
+  const plate = await alert.screenshot({style: '.war-status { -webkit-text-fill-color: transparent; }'});
+  const contrast = await alert.evaluate(async (button, png) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const x = Math.floor(image.width / 2), y = Math.floor(image.height / 2);
+    const paper = ctx.getImageData(x, y, 1, 1).data;
+    ctx.fillStyle = getComputedStyle(button).color;
+    ctx.fillRect(x, y, 1, 1);
+    const ink = ctx.getImageData(x, y, 1, 1).data;
+    const luminance = rgb => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+      const c = rgb[i] / 255;
+      return sum + weight * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    const [dark, light] = [luminance(ink), luminance(paper)].sort((a,b) => a - b);
+    return (light + 0.05) / (dark + 0.05);
+  }, plate.toString('base64'));
+  expect(contrast).toBeGreaterThanOrEqual(4.5);
 });

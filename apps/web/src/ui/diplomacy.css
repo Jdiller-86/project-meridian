@@ -39,7 +39,10 @@
 .event-art a:has(img) { display: inline-block; border-radius: 50%; }
 #event-rewards img { width: 36px; height: 36px; object-fit: contain; }
 #event-notice button { min-height: 44px; }
-#turn-alerts button.war-status { color: #fff0da; background: #663526; border-color: #c68a61; }
+#turn-alerts button.war-status {
+  color: #51251e; background-color: #eddbb7;
+  font-size: .95rem; font-weight: 700; min-height: 36px;
+}
 #diplomacy { width: min(910px, 96vw); color: #34291c; }
 .dip-book { overflow: auto; max-height: calc(94dvh - 44px); padding: 0 clamp(5px, 1.7vw, 20px) 10px; }
 #diplomacy [hidden] { display: none !important; }
