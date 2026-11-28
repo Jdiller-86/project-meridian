@@ -5,6 +5,21 @@ for (const width of [390, 1280]) {
   test('Codex guides support search and round trips to the catalog at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
+    const version = page.locator('#start-version');
+    await expect(version).toHaveText(/^v\d+\.\d+\.\d+(?:\+\d+\.[a-f0-9]+)?$/);
+    const label = await version.boundingBox();
+    expect(label.x).toBeLessThan(50);
+    expect(label.y).toBeGreaterThan(844 - 65);
+    const codexButton = page.locator('#start-codex'), mute = page.locator('#start-sound');
+    const c = await codexButton.boundingBox(), m = await mute.boundingBox();
+    expect(m.x - c.x - c.width).toBeGreaterThanOrEqual(0);
+    expect(m.x - c.x - c.width).toBeLessThan(16);
+    expect(Math.abs(m.y + m.height / 2 - c.y - c.height / 2)).toBeLessThan(2);
+    await codexButton.focus();
+    await page.keyboard.press('Tab');
+    await expect(mute).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#start-codex').click();
     const codex = page.getByRole('dialog', { name: 'Meridian Codex' });
     const article = codex.locator('article');

@@ -2,6 +2,7 @@ name: Publish browser game to Hetzner
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   workflow_dispatch:
 
 permissions:
@@ -12,11 +13,13 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -34,6 +37,8 @@ jobs:
           DEPLOY_KEY: ${{ secrets.MERIDIAN_DEPLOY_KEY }}
           KNOWN_HOSTS: ${{ vars.MERIDIAN_KNOWN_HOSTS }}
         run: |
+          # Tagging an older release must never replace the current game.
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then exit 0; fi
           install -m 700 -d ~/.ssh
           install -m 600 /dev/null ~/.ssh/meridian
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/meridian

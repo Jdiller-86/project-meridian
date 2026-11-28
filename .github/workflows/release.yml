@@ -24,6 +24,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test
           pnpm build
+          grep -Fq "id=\"start-version\">$GITHUB_REF_NAME</small>" apps/web/dist/index.html
       - name: Package desktop and web builds
         run: |
           sudo apt-get update -qq

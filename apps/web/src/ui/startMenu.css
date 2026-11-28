@@ -4,6 +4,7 @@
   inset: 0;
   overflow: auto;
   display: grid;
+  grid-template-rows: 1fr auto;
   align-items: center;
   color: #262d2a;
   background: #fadeb1 url('/assets/title/chart.webp') center / cover no-repeat;
@@ -79,20 +80,21 @@
   font-weight: 650;
 }
 .start-link img { width: 26px; height: 26px; object-fit: contain; }
+.start-links { display: flex; align-items: center; gap: 4px; }
 #start-sound {
-  position: absolute;
-  top: clamp(15px, 2.5vw, 36px);
-  right: clamp(15px, 2.5vw, 36px);
-  z-index: 1;
   width: 44px;
   height: 44px;
-  padding: 5px;
+  padding: 4px;
   justify-content: center;
-  background: transparent;
-  border: 0;
-  cursor: var(--cursor-action);
 }
-#start-sound img { width: 32px; height: 32px; }
+#start-sound img { width: 27px; height: 27px; }
+#start-version {
+  justify-self: start;
+  margin: 0 0 max(clamp(17px, 2.3vw, 34px), env(safe-area-inset-bottom)) max(clamp(20px, 2.5vw, 38px), env(safe-area-inset-left));
+  color: #55432e;
+  font: 600 13px/1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
 #settings { width: min(420px, 94vw); color-scheme: light; }
 #settings .folio-body { display: grid; gap: 16px; max-height: 80dvh; overflow: auto; }
 #settings .folio-header { display: flex; align-items: center; justify-content: space-between; }
@@ -114,7 +116,7 @@
 @media (max-aspect-ratio: 6/5) {
   .start-menu {
     background: #fadeb1;
-    grid-template-rows: minmax(90px, 1fr) auto;
+    grid-template-rows: minmax(90px, 1fr) auto auto;
   }
   .start-menu::before {
     content: '';
@@ -123,7 +125,7 @@
     background: url('/assets/title/chart.webp') 84% 50% / cover no-repeat;
     mask-image: linear-gradient(#000 82%, transparent);
   }
-  .start-folio { grid-row: 2; width: min(83%, 410px); margin: 0 auto max(6vh, 30px); }
+  .start-folio { grid-row: 2; width: min(83%, 410px); margin: 0 auto clamp(8px, 2vh, 20px); }
   #start-title { font-size: clamp(48px, 11vw, 78px); margin: 5px 0 18px; }
   .start-device img { width: 54px; }
 }
@@ -133,4 +135,8 @@
   #start-title { font-size: clamp(38px, 6vw, 60px); margin: 2px 0 10px; }
   #campaign-choices { gap: 3px; }
   .start-order { min-height: 44px; padding-block: 6px; }
+}
+@media (max-height: 420px) and (min-aspect-ratio: 6/5) {
+  .start-device { display: none; }
+  .start-folio { margin-block: 12px 0; }
 }

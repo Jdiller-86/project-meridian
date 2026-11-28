@@ -12,7 +12,6 @@
   <body>
     <audio id="soundtrack" preload="none"></audio>
     <section id="start-menu" class="start-menu" aria-labelledby="start-title">
-      <button id="start-sound" class="start-link" aria-label="Mute game sounds" aria-pressed="false"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
       <div class="start-folio">
         <div class="start-device" aria-hidden="true"><img src="/assets/title/rose.webp" width="96" height="96" alt="" /></div>
         <h1 id="start-title"><span>Project</span>Meridian</h1>
@@ -21,10 +20,14 @@
           <button id="start-manual" class="start-order" aria-haspopup="dialog">Load game</button>
           <button id="start-new" class="start-order">New campaign</button>
           <button id="start-settings" class="start-order" aria-haspopup="dialog">Settings</button>
-          <button id="start-codex" class="start-link"><img src="/assets/ui/codex/frames/codex_button.png" alt="" />Meridian Codex</button>
+          <div class="start-links">
+            <button id="start-codex" class="start-link"><img src="/assets/ui/codex/frames/codex_button.png" alt="" />Meridian Codex</button>
+            <button id="start-sound" class="start-link" aria-label="Mute game sounds" aria-pressed="false"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
+          </div>
         </nav>
         <p id="start-status" role="status">Opening the atlas…</p>
       </div>
+      <small id="start-version">__MERIDIAN_VERSION__</small>
     </section>
     <main id="app" aria-label="Game map" inert>
     <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. Y toggles tile yields. With a unit selected, M chooses a destination and Enter issues the order.</p>
