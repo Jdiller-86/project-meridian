@@ -6,6 +6,7 @@ import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
 import { WaterSurface } from './WaterSurface.js';
+import { shipWaterline } from './shipWaterline.js';
 import { wildlifeByTerrain } from './TerrainWildlife.js';
 import { CameraMotion } from './CameraMotion.js';
 import {
@@ -92,9 +93,9 @@ class UnitFooting extends Container {
     this.addChild(this.standard);
   }
 
-  setAppearance(active: boolean, color: string, treaty?: keyof typeof treatyLabels) {
-    this.contact.visible = active;
-    this.ink.visible = this.wash.visible = !active;
+  setAppearance(active: boolean, naval: boolean, color: string, treaty?: keyof typeof treatyLabels) {
+    this.contact.visible = !naval && active;
+    this.ink.visible = this.wash.visible = !naval && !active;
     this.wash.tint = color;
     this.standard.visible = !!treaty;
     if (!treaty || this.standardKey === color + treaty) return;
@@ -650,8 +651,9 @@ export class IsoMapView {
   private unitFrame(unit: Unit, pose: 'idle' | 'move' | 'attack', dir: FacingDir): Texture {
     const sheet = this.unitSheets[unit.typeId] ?? this.unitSheets['warrior']!;
     const frame = pose + '_' + dir + '.png';
-    return (unit.isArmy && this.armySheet.textures[unit.typeId + '_' + frame])
+    const painting = (unit.isArmy && this.armySheet.textures[unit.typeId + '_' + frame])
       || sheet.textures[frame] || sheet.textures['idle_' + dir + '.png'] || sheet.textures['idle_se.png']!;
+    return UNITS_BY_ID[unit.typeId]?.domain === 'naval' ? shipWaterline(painting) : painting;
   }
 
   private updateAmbientAndTweens(): void {
@@ -668,12 +670,6 @@ export class IsoMapView {
         );
         if (!this.attacks.has(unit.id))
           setUnitFrame(sprite, this.unitFrame(unit, t < 1 ? 'move' : 'idle', tween.dir), height);
-      } else if (
-        this.effects &&
-        !this.reducedMotion.matches &&
-        (unit.typeId === 'galley' || unit.typeId === 'caravel')
-      ) {
-        sprite.y = footY + Math.sin(now * 0.003 + unit.pos.x) * 2.5;
       }
       badge.position.set(sprite.x, sprite.y + badgeOffset);
       footing.position.set(sprite.x, tween ? sprite.y : footY);
@@ -1792,6 +1788,8 @@ export class IsoMapView {
           const foreign = ownerId !== humanCiv.id;
           const allegiance = unitAllegiance(this.state, humanCiv.id, ownerId);
           const active = topUnit.id === markedId;
+          const domain = UNITS_BY_ID[topUnit.typeId]!.domain;
+          const naval = domain === 'naval';
           activeUnitKeys.add(unitKey);
 
           let footing = this.unitFootings.get(unitKey);
@@ -1805,10 +1803,10 @@ export class IsoMapView {
             footY = sy + TILE_H * (city ? 0.74 : 0.62);
           footing.position.set(footX, footY);
           footing.scale.set(city ? 0.82 : 1);
-          footing.setAppearance(active, allegiance.color, foreign ? allegiance.treaty : undefined);
+          footing.setAppearance(active, naval, allegiance.color, foreign ? allegiance.treaty : undefined);
           footing.zIndex = row * 10 + 4;
 
-          if (active) {
+          if (active && !naval) {
             this.selectionRingScale = city ? 0.41 : 0.63;
             this.selectionRing.scale.set(this.selectionRingScale);
             this.selectionRing.position.set(footX, footY);
@@ -1822,11 +1820,10 @@ export class IsoMapView {
           let unitSprite = this.unitSprites.get(unitKey);
           if (!unitSprite) {
             unitSprite = new Sprite(tex);
-            unitSprite.anchor.set(0.5, 0.9);
             this.unitSprites.set(unitKey, unitSprite);
             this.actors.addChild(unitSprite);
           }
-          const domain = UNITS_BY_ID[topUnit.typeId]!.domain;
+          unitSprite.anchor.set(0.5, naval ? 0.76 : 0.9);
           const singleHeight = domain !== 'land' ? 78 : heavyUnits.has(topUnit.typeId) ? 74 : 62;
           const height = (singleHeight + (topUnit.isArmy ? 14 : 0)) * (city ? 0.85 : 1);
           setUnitFrame(unitSprite, tex, height);

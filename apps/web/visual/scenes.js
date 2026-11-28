@@ -40,6 +40,65 @@ export async function unitMarkerScene() {
   };
 }
 
+export async function shipWaterlineScene() {
+  const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const state = createInitialGameState(2026, 28, 28, 2, 'rome', 'Prince', {worldType:'Frontier', startingForces:'Established'});
+  const player = state.civs.find(c => c.isHuman);
+  const sample = Object.values(state.units).find(u => u.ownerCivId === player.id);
+  state.cities = {};
+  state.units = {};
+  player.visibleBitset.fill(-1);
+  player.exploredBitset.fill(-1);
+  for (const tile of state.map.tiles) {
+    Object.assign(tile, {terrain: tile.x < 14 ? 'coast' : 'ocean', resource: null, ownerCivId: null, ownerCityId: null,
+      improvement: undefined, hasRoad: false, hasRuins: false, hasVillage: false, hasBarbarianCamp: false});
+  }
+  for (const [i, typeId] of ['galley', 'caravel', 'cruiser'].entries()) {
+    state.units[typeId] = { ...sample, id: typeId, typeId, pos: {x:13+i, y:15-i}, movesLeft:0 };
+  }
+  const view = await IsoMapView.create(document.getElementById('app'), state);
+  document.getElementById('start-menu').hidden = true;
+  view.app.ticker.stop();
+  view.camera.zoom = view.camera.targetZoom = 1.8;
+  view.panToTile(14,14);
+  view.camera.tick(10,true);
+  view.world.position.set(view.camera.x,view.camera.y);
+  view.world.scale.set(view.camera.zoom);
+  view.unitFacing.set('galley','ne');
+  view.setSelectedUnit('galley');
+  view.renderVisibleWindow(true);
+  view.updateAmbientAndTweens();
+  view.app.render();
+  function pixels(texture) {
+    const {frame, trim, orig} = texture;
+    const canvas = document.createElement('canvas');
+    canvas.width = orig.width;
+    canvas.height = orig.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(texture.source.resource, frame.x, frame.y, frame.width, frame.height,
+      trim?.x ?? 0, trim?.y ?? 0, frame.width, frame.height);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  }
+  const immersed = [];
+  for (const ship of Object.values(state.units)) for (const isArmy of [false, true]) {
+    const original = isArmy ? view.armySheet.textures[ship.typeId + '_idle_ne.png'] : view.unitSheets[ship.typeId].textures['idle_ne.png'];
+    const before = pixels(original);
+    const after = pixels(view.unitFrame({...ship, isArmy}, 'idle', 'ne'));
+    let softened = 0;
+    for (let i = 3; i < before.length; i += 4) {
+      if (before[i] > 220 && after[i] < 180) softened++;
+    }
+    immersed.push(softened);
+  }
+  return {
+    ring: view.selectionRing.visible,
+    immersed,
+    ships: view.visibleUnits.map(({unit, footing, sprite, footY}) => ({
+      type: unit.typeId, onSurface: sprite.y === footY, groundMarker: footing.children.some(child => child.visible),
+    })),
+  };
+}
+
 // Capture one tile and its shared edges in the production renderer, with and
 // without its road. Keep the terrain and canopy identical between captures.
 export async function roadSurfaceScene() {
