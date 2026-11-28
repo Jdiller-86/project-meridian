@@ -34,6 +34,8 @@ it('launches an Ancient Galley directly into ocean and retains a blockaded ship 
   const { state, city, civ, berth, water } = port();
   water.terrain = 'ocean';
   const offered = () => getAvailableBuilds(state, city).units.map(u => u.id);
+  expect(offered()).not.toContain('galley');
+  civ.unlockedTechs.push('celestial_navigation');
   expect(offered()).toContain('galley');
   expect(offered()).not.toContain('caravel');
   const ship = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id }).nextState;
@@ -46,6 +48,17 @@ it('launches an Ancient Galley directly into ocean and retains a blockaded ship 
   const waiting = applyCommand(state, { type: 'END_TURN', civId: civ.id }).nextState.cities[city.id]!;
   expect(waiting.productionQueue).toEqual(city.productionQueue);
   expect(waiting.productionProgress).toBe(city.productionProgress);
+});
+
+it('preserves an existing ocean voyage on load without opening ocean for a coastal-only navy', () => {
+  const {state, city, civ, water} = port();
+  const saved = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id }).nextState;
+  expect(restoreGameState(saved).civs[0]!.unlockedTechs).not.toContain('celestial_navigation');
+  saved.map.tiles[getTileIndex(water.x, water.y, state.map.width)]!.terrain = 'ocean';
+  const restored = restoreGameState(saved);
+  expect(civ.unlockedTechs).not.toContain('celestial_navigation');
+  expect(restored.civs[0]!.unlockedTechs).toContain('celestial_navigation');
+  expect(restoreGameState(restored)).toEqual(restored);
 });
 
 it('repairs a legacy stranded transport and its passenger once without modifying the save', () => {

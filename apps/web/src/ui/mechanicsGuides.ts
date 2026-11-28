@@ -70,12 +70,12 @@ export const mechanicsGuides: Guide[] = [
     id: 'transport', name: 'Ships and transport', illustration: ['techs', 'navigation'],
     introduction: 'Build a ship in a city beside Coast or Ocean. Galleys and Caravels can carry land units to other continents.',
     sections: [
-      ['Cross deep ocean', 'Research Alphabet in the Ancient era and build a Galley. It can sail straight into deep ocean and ferry two land units. Navigation later unlocks the faster Caravel with room for three.'],
+      ['Cross deep ocean', 'Build a coastal Galley after Alphabet. Research Writing, then Celestial Navigation to carry two land units across open ocean in that same Galley. Navigation later unlocks the faster Caravel with room for three.'],
       ['Load a transport', 'Bring a Galley or Caravel alongside a friendly land unit with movement left. Open Cargo on the ship and choose Load, or select the land unit and choose Board. Move the ship to carry everyone aboard.'],
       ['Cross shallow water independently', 'After Navigation, use Move to send any land unit onto Coast. Crossing the shoreline in either direction ends its movement for the turn. The unit travels in a small boat and can defend itself. Land before attacking or founding a city. Plan a route across several turns as usual.'],
       ['Land the passengers', 'Select a passenger and choose Land at the coordinates of an offered shore tile. Each passenger disembarks separately and spends its movement for the turn.'],
     ],
-    related: ['units/galley', 'units/caravel', 'techs/alphabet', 'techs/navigation', 'terrain/coast', 'terrain/ocean'],
+    related: ['units/galley', 'units/caravel', 'techs/alphabet', 'techs/celestial_navigation', 'techs/navigation', 'terrain/coast', 'terrain/ocean'],
   },
   {
     id: 'growth', name: 'Founding and growing cities', illustration: ['actions', 'found_city'],
@@ -157,7 +157,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'victory', name: 'Winning the game', illustration: ['icons', 'victory'],
     introduction: 'Open Victory during a campaign to compare civilizations and check what your chosen victory still requires.',
     sections: [
-      ['Domination', 'Control every city on the map, including ordinary towns and captured capitals. Victory is checked at the end of your turn. Rivals still seeking their first city can keep the campaign alive.'],
+      ['Domination', 'Control every city on the map, including ordinary towns and captured capitals. Victory is checked at the end of your turn. Rivals still seeking their first city can keep the campaign alive. After a solo victory, choose Continue conquest to play for the remaining cities.'],
       ['Spaceflight', `Build the Apollo Program and every spaceship module. With Space Flight researched, choose Launch spaceship in Victory. Your ship wins on arrival ${ARRIVAL_TURNS} turns after launch.`],
       ['Economic victory', `Save ${ECONOMIC_TARGET.toLocaleString('en-US')} gold, then build the World Bank in your capital. Keep that treasury through its ${BUILDINGS_BY_ID.world_bank!.cost} turns of construction. Spending below the target interrupts the project.`],
       ['Cultural victory', `Earn ${CULTURAL_TARGET} milestones and hold the United Nations wonder. Completing wonders, earning Great People through culture and gaining cities through loyalty flips all contribute milestones.`],

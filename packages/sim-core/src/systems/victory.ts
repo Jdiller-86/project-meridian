@@ -41,6 +41,13 @@ export function victoryProgress(state: GameState, civ: Civilization) {
   };
 }
 
+export function canContinueConquest(state: GameState) {
+  if (!state.winner || state.sharedSeats) return false;
+  const player = state.civs.find(c => c.isHuman);
+  return !!player && !isEliminated(state, player) &&
+    state.civs.every(c => c.templateId === 'barbarians' || victoryProgress(state, c).domination < 1);
+}
+
 export function canLaunch(civ: Civilization) {
   return (
     civ.arrivalTurn === undefined &&
@@ -55,6 +62,7 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
   const owned = Object.values(state.cities).filter((c) => c.ownerCivId === civ.id);
   let victoryType: NonNullable<GameState['winner']>['victoryType'];
   if (progress.domination === 1) victoryType = 'domination';
+  else if (state.conquestOnly) return [];
   else if (civ.arrivalTurn !== undefined && state.turn >= civ.arrivalTurn) victoryType = 'tech';
   else if (
     progress.economic === 1 &&

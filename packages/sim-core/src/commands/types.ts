@@ -21,6 +21,7 @@ export interface DealTerms {
 }
 
 export type PlayerCommand =
+  | { type: 'CONTINUE_CONQUEST'; civId: CivId }
   | { type: 'TERRAFORM_TILE'; cityId: CityId; tile: GridCoord; from: TerrainType }
   | { type: 'EMBARK'; unitId: UnitId; shipId: UnitId }
   | { type: 'SEND_CARAVAN' | 'RECALL_CARAVAN'; cityId: CityId; destinationId: CityId }
@@ -66,6 +67,7 @@ export interface CombatTerrain {
 }
 
 export type SimEvent =
+  | { type: 'CONQUEST_CONTINUED'; civId: CivId }
   | { type: 'CARAVAN_ROUTE'; cityId: CityId; destinationId: CityId; status: 'departed' | 'recalled' | 'interrupted' | 'returned'; food?: number; gold?: number; hostGold?: number }
   | { type: 'SITE_DEFENSE_RECOVERED'; target: GridCoord; hp: number }
   | { type: 'RANGED_ATTACK_RESOLVED'; attackerId: UnitId; defenderId: UnitId | null; siteOwnerId?: CivId; target: GridCoord;

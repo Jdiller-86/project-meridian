@@ -600,7 +600,7 @@ for (const ending of ['defeat', 'victory']) {
     await expect(page.locator('#empire-stats p')).toHaveCount(6);
     if (ending === 'defeat') await page.setViewportSize({width:320, height:568});
     const actions = page.locator('.endgame-actions');
-    await expect(actions.getByRole('button')).toHaveCount(4);
+    await expect(actions.getByRole('button')).toHaveCount(5);
     await actions.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
     await page.locator('#endgame').screenshot({path:info.outputPath(ending + '.png')});
     await actions.getByRole('button', {name:'Main menu'}).click();

@@ -183,6 +183,7 @@ export interface GameState {
   cities: Record<CityId, City>;
   units: Record<UnitId, Unit>;
   diplomacy: Record<string, Relation>;
+  conquestOnly?: true;
   victoryTurn?: number;
   winner: { civId: CivId; victoryType: 'domination' | 'tech' | 'economic' | 'cultural' } | null;
 }

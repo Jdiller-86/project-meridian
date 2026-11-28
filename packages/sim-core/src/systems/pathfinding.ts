@@ -23,6 +23,7 @@ export function getTileMoveCost(
     return tile.hasRailroad ? 1 / 3 : tile.hasRoad ? 0.5 : terrainDef.moveCost;
   }
   if (unitDef.domain === 'naval') {
+    if (terrainDef.navalTech && !unlockedTechs.includes(terrainDef.navalTech)) return null;
     return terrainDef.domain === 'naval' ? terrainDef.moveCost : null;
   }
   return 1;

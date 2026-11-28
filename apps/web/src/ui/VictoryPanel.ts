@@ -1,5 +1,6 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
 import {
+  canContinueConquest,
   canLaunch,
   isEliminated,
   CULTURAL_TARGET,
@@ -31,6 +32,7 @@ export class VictoryPanel {
     private readonly state: () => GameState,
     launch: () => void,
     restart: () => void,
+    continueConquest: () => void,
   ) {
     this.toggle.onclick = () => (this.drawer.hidden ? this.open() : this.close());
     document.getElementById('victory-close')!.onclick = () => this.close();
@@ -38,6 +40,7 @@ export class VictoryPanel {
       if (e.key === 'Escape') this.close();
     };
     this.launch.onclick = launch;
+    document.getElementById('continue-conquest')!.onclick = continueConquest;
     document.getElementById('new-campaign')!.onclick = restart;
     this.ending.oncancel = (event) => event.preventDefault();
   }
@@ -72,6 +75,17 @@ export class VictoryPanel {
         ' victory on turn ' +
         (state.victoryTurn ?? state.turn) +
         '.' : 'Your civilization has been eliminated on turn ' + state.turn + '.';
+      const canContinue = canContinueConquest(state);
+      document.getElementById('continue-conquest')!.hidden = !canContinue;
+      const conquest = document.getElementById('endgame-conquest')!;
+      conquest.hidden = !canContinue;
+      if (canContinue) {
+        const total = Object.keys(state.cities).length;
+        conquest.textContent = 'You control ' + cities.length + ' of ' + total +
+          ' cities. Continue this campaign until one civilization controls them all.';
+        if (state.winner?.victoryType === 'domination')
+          document.getElementById('endgame-summary')!.textContent = 'This save recorded a victory under the earlier domination rules.';
+      }
       document.getElementById('empire-stats')!.replaceChildren(
         ...[
           [cities.length, 'Cities'],
@@ -140,6 +154,7 @@ export class VictoryPanel {
               : ''),
       };
       for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
+        if (state.conquestOnly && key !== 'domination') continue;
         const row = element('p'),
           bar = document.createElement('progress');
         bar.max = 1;
@@ -150,6 +165,6 @@ export class VictoryPanel {
       }
       content.append(section);
     }
-    this.launch.hidden = !canLaunch(human);
+    this.launch.hidden = !!state.conquestOnly || !canLaunch(human);
   }
 }

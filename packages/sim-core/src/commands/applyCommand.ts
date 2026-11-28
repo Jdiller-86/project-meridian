@@ -1,5 +1,5 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
-import { ARRIVAL_TURNS, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
+import { ARRIVAL_TURNS, canContinueConquest, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
 import { caravanDestinations, caravanFleet, closeHostileRoutes } from '../systems/caravans.js';
 import {
@@ -74,6 +74,13 @@ function reject(
 }
 
 export function applyCommand(state: GameState, cmd: GameCommand): CommandResult {
+  if (cmd.type === 'CONTINUE_CONQUEST') {
+    if (!canContinueConquest(state) || !state.civs.some(c => c.isHuman && c.id === cmd.civId))
+      return reject(state, cmd.type, 'This campaign cannot continue');
+    const nextState: GameState = { ...state, winner: null, conquestOnly: true };
+    delete nextState.victoryTurn;
+    return { nextState, events: [{ type: 'CONQUEST_CONTINUED', civId: cmd.civId }] };
+  }
   if (state.winner) return reject(state, cmd.type, 'The campaign has ended');
   const active = state.civs[state.activeCivIndex]!;
   if (cmd.type === 'AI_CHOICE') {

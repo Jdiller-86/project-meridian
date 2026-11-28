@@ -69,7 +69,7 @@ export class TechTreeModal {
     this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
     const width = touch ? 264 : 240,
-      height = touch ? 234 : 196;
+      height = touch ? 290 : 252;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
@@ -216,7 +216,10 @@ export class TechTreeModal {
           : scienceGain
             ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns')
             : ' · No income');
-      card.append(heading, details, cost);
+      const purpose = document.createElement('p');
+      purpose.className = 'tech-purpose';
+      purpose.textContent = tech.purpose;
+      card.append(heading, details, purpose, cost);
       if (active) {
         const progress = document.createElement('progress');
         progress.max = science;

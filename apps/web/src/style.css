@@ -697,6 +697,7 @@ body,
   box-shadow: 0 2px 4px #62451d26;
   padding: 6px 8px;
 }
+.tech-purpose { margin: 0; color: #493923; font-size: 14px; line-height: 1.22; }
 .research-seals {
   position: absolute; top: 1px; right: 4px; display: flex; align-items: center;
   min-height: 30px; border: 0; padding: 1px 2px; background: transparent; cursor: var(--cursor-action);
@@ -1121,6 +1122,7 @@ body,
 #launch-ship:hover { background: #6c402d; }
 
 .endgame-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#continue-conquest { grid-column: 1 / -1; }
 .endgame-actions button { min-height: 44px; justify-content: center; }
 #endgame-status:not(:empty) { margin-top:10px; }
 @media (max-height:560px), (max-width:600px) {

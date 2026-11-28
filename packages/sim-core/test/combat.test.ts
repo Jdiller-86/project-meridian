@@ -61,7 +61,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
   ] as const)('applies %s terrain to the preview and resolved %s attack', (terrain, unit, attackBonus, defenseBonus, attack, defense, roll, wins) => {
     const state = established(2026);
     const attacker = state.units.unit_rome_warrior_1!;
-    if (unit === 'galley') state.civs.find(civ => civ.id === attacker.ownerCivId)!.unlockedTechs.push('navigation');
+    if (unit === 'galley') state.civs.find(civ => civ.id === attacker.ownerCivId)!.unlockedTechs.push('celestial_navigation', 'navigation');
     attacker.typeId = unit;
     attacker.hp = 1;
     attacker.pos = {x:0,y:1};

@@ -45,12 +45,13 @@ function action(text: string, label: string, key: string, click: () => void) {
   btn.onclick = click;
   return btn;
 }
-function entry(name: string, detail: string, src?: string) {
+function entry(name: string, detail: string, src?: string, stats?: string) {
   const row = el('div');
   row.className = 'city-entry';
   if (src) row.append(image(src));
   const copy = el('div');
   copy.append(el('strong', name), el('small', detail));
+  if (stats) copy.append(el('small', stats));
   row.append(copy);
   return row;
 }
@@ -211,9 +212,9 @@ export class CityScreen {
       const kind = 'attack' in def ? 'unit' : def.kind === 'module' ? 'wonder' : def.kind;
       if (this.filter.value !== 'all' && this.filter.value !== (kind === 'project' ? 'wonder' : kind)) continue;
       const cost = getProductionItemCost(kind, def.id, civ);
-      const detail = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move +
-        (def.sightBonus ? ' · +' + def.sightBonus + ' sight' : '') : def.description;
-      const row = entry(def.name, detail, kind === 'unit' ? unitPortrait(def.id) : asset('projects/' + def.id));
+      const stats = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move +
+        (def.sightBonus ? ' · +' + def.sightBonus + ' sight' : '') : undefined;
+      const row = entry(def.name, 'attack' in def ? def.role : def.description, kind === 'unit' ? unitPortrait(def.id) : asset('projects/' + def.id), stats);
       const choice = el('div');
       choice.className = 'city-price';
       choice.append(el('small', cost + (def.id === 'world_bank' ? ' turns' : ' prod.')));

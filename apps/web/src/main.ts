@@ -254,7 +254,7 @@ async function bootstrap(): Promise<void> {
     onSelectUnit: selectUnit,
     onToggleMove: (group) => mapView.toggleMoveMode(group),
     onToggleAttack: () => mapView.toggleAttackMode(),
-    async onEndTurn() {
+    async onEndTurn(continueConquest = false) {
       if (busy) return;
       busy = true;
       const status = document.getElementById('ai-status')!;
@@ -270,7 +270,9 @@ async function bootstrap(): Promise<void> {
         status.textContent = 'AI Turns…';
         hudRoot.setAttribute('aria-busy', 'true');
         const human = state.civs.find((c) => c.isHuman)!;
-        const end = applyCommand(state, { type: 'END_TURN', civId: human.id });
+        // The archived result may have stopped between civilizations. Resume that exact seat.
+        const end = applyCommand(state, { type: continueConquest ? 'CONTINUE_CONQUEST' : 'END_TURN', civId: human.id });
+        if (end.events.some(e => e.type === 'COMMAND_REJECTED')) return;
         const { records, notices } = campaignEvents(state, end.nextState, end.events);
         history.push(...records);
         syncAll(end.nextState, end.events);
@@ -333,7 +335,7 @@ async function bootstrap(): Promise<void> {
           const next = nextReadyUnit(state, selectedUnitId);
           if (next) selectUnit(next.id, next.pos);
         }
-        if (state.turn % 5 === 0 || state.winner || isEliminated(state,human)) recordCampaign(campaignId,state,history);
+        if (continueConquest || state.turn % 5 === 0 || state.winner || isEliminated(state,human)) recordCampaign(campaignId,state,history);
         await saveGameState(campaignId, state, history, guide.progress).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
           );

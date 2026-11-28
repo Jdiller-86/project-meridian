@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
+import { UNIT_LIST, RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
 import { articleKey, entries, unlocks } from '../src/ui/codexEntries.js';
 
 describe('Codex references', () => {
@@ -14,6 +14,15 @@ describe('Codex references', () => {
         expect(article.sections?.flat().join(' ')).toContain('Adopt');
       }
     }
+  });
+  it('explains the purpose and field orders of every unit', () => {
+    for (const unit of UNIT_LIST) {
+      const entry = entries.get('units/' + unit.id)!;
+      expect(entry.description).toBe(unit.role);
+      expect(entry.sections).toContainEqual(['In the field', unit.special]);
+    }
+    for (const tech of TECH_LIST)
+      expect(entries.get('techs/' + tech.id)!.sections).toContainEqual(['When to research', tech.purpose]);
   });
   it('resolves every article link, including later-era resource references', () => {
     for (const entry of entries.values())

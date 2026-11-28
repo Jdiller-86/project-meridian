@@ -25,6 +25,9 @@ for (const width of [390, 1280]) {
     await expect(orders).toContainText('Athens');
     await orders.getByRole('button', {name: /Choose research/}).click();
     const pottery = page.locator('[data-tech="pottery"]');
+    await expect(page.locator('.tech-purpose')).toHaveCount(37);
+    expect(await page.locator('.tech-card').evaluateAll(cards =>
+      cards.filter(c => c.scrollHeight > c.clientHeight + 1).map(c => c.dataset.tech))).toEqual([]);
     const badge = pottery.getByRole('button', {name: /recommended by Science/});
     await badge.focus();
     await page.keyboard.press('Enter');
@@ -71,19 +74,19 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('a resumed Ancient empire can research Navigation directly after Mathematics', async ({page}) => {
+test('a resumed Ancient empire can research Navigation after Mathematics and Celestial Navigation', async ({page}) => {
   await page.goto('/');
   await page.evaluate(async () => {
     await (await import('/visual/scenes.js')).prepareScene('discovery');
     const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
     const state = await loadGameState('autosave');
-    state.civs[0].unlockedTechs = ['alphabet', 'masonry', 'mathematics'];
+    state.civs[0].unlockedTechs = ['alphabet', 'writing', 'celestial_navigation', 'masonry', 'mathematics'];
     await saveGameState('autosave', state);
   });
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-tech').click();
-  await page.locator('[data-tech="alphabet"]').getByRole('link',{name:'Deep ocean travel',exact:true}).click();
+  await page.locator('[data-tech="celestial_navigation"]').getByRole('link',{name:'Deep ocean travel',exact:true}).click();
   await expect(page.locator('#codex-modal article')).toContainText('load them before sailing');
   await page.keyboard.press('Escape');
   const navigation = page.locator('[data-tech="navigation"]');

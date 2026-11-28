@@ -477,6 +477,7 @@ export function restoreGameState(saved: GameState): GameState {
     actor.pos.y < saved.map.height;
   if (
     owners.size !== saved.civs.length ||
+    (saved.conquestOnly !== undefined && (saved.conquestOnly !== true || !!saved.sharedSeats)) ||
     (saved.winner != null &&
       (!saved.civs.some((c) => c.id === saved.winner!.civId && CIVS_BY_ID[c.templateId]) ||
         !['domination', 'tech', 'economic', 'cultural'].includes(saved.winner.victoryType))) ||
@@ -638,8 +639,14 @@ export function restoreGameState(saved: GameState): GameState {
         missingCharts.push({ civIndex, tile });
     }
   }
-  if (saved.version === 2 && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
+  // Keep existing voyages and Medieval Navigation research playable across the ocean rules change.
+  const oceanCrews = new Set(Object.values(saved.units).filter(u => UNITS_BY_ID[u.typeId]!.domain === 'naval' &&
+    saved.map.tiles[getTileIndex(u.pos.x, u.pos.y, saved.map.width)]!.terrain === 'ocean').map(u => u.ownerCivId));
+  const legacyNavigators = saved.civs.filter(c => !c.unlockedTechs.includes('celestial_navigation') &&
+    (oceanCrews.has(c.id) || c.unlockedTechs.includes('navigation') || c.activeTechId === 'navigation'));
+  if (saved.version === 2 && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
   const state = structuredClone(saved);
+  for (const civ of legacyNavigators) state.civs.find(c => c.id === civ.id)!.unlockedTechs.push('celestial_navigation');
   for (const {civIndex, tile} of missingCharts) {
     setBit(state.civs[civIndex]!.visibleBitset, tile);
     setBit(state.civs[civIndex]!.exploredBitset, tile);

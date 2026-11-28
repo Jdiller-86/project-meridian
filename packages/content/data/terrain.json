@@ -107,6 +107,7 @@
     "passable": true,
     "domain": "naval",
     "defenseBonus": 0,
-    "notes": "Ships can cross deep ocean. Research Alphabet and build a Galley to send up to two land units across."
+    "navalTech": "celestial_navigation",
+    "notes": "Research Celestial Navigation after Writing to take ships into deep ocean. Land units must travel as passengers."
   }
 ]

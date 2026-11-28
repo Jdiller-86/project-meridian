@@ -75,7 +75,8 @@ export function recordCampaign(id:string, state:GameState, history:HistoryEntry[
       player:player.templateId, turn:state.turn, outcome, winner:winner?.templateId ?? null, civs, battles,
       discoveries:Array.from(discoveries, ([tech,turn]) => ({tech,turn}))};
     // Legacy slots have names shared across browsers. Give each local campaign its own write key.
-    const identity = 'meridian.balance.key.'+id+'.'+state.seed;
+    // The archive preserves finished campaigns. Track the optional conquest separately.
+    const identity = 'meridian.balance.key.'+id+'.'+state.seed+(state.conquestOnly ? '.conquest' : '');
     let token = localStorage.getItem(identity);
     if (!token) {
       token = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2,'0')).join('');

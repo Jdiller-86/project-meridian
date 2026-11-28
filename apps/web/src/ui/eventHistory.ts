@@ -37,6 +37,8 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
     } else if (event.type === 'GOVERNMENT_ADOPTED' && event.civId === human.id) {
       const g = GOVERNMENTS_BY_ID[event.governmentId]!;
       record(g.name + ' adopted', governmentBenefit(g) + '.');
+    } else if (event.type === 'CONQUEST_CONTINUED') {
+      record('Conquest continued', 'The campaign resumed. Domination now requires control of every city.');
     } else if (event.type === 'VICTORY') {
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;

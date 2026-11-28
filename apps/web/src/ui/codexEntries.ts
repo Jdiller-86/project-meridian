@@ -97,7 +97,8 @@ for (const u of UNIT_LIST)
     name: u.name,
     kind: eras[u.era - 1] + ' unit',
     image: unitPortrait(u.id),
-    description: [u.role, u.special].filter(Boolean).join('. '),
+    description: u.role,
+    sections: [['In the field', u.special]],
     facts: facts({
       Attack: u.attack,
       'Bow range': u.rangedShot && u.rangedShot.range + ' tiles',
@@ -111,7 +112,7 @@ for (const u of UNIT_LIST)
       'Attacks per turn': u.attacksPerTurn,
       'Ignores walls': u.ignoresWalls ? 'Yes' : undefined,
       'Coastal support': u.coastalSupport ? '+' + u.coastalSupport * 100 + '%' : undefined,
-      'City attack bonus': u.cityAttackBonus ? '+' + u.cityAttackBonus * 100 + '%' : undefined,
+      [u.againstWallsOnly ? 'Attack against walled cities' : 'City attack bonus']: u.cityAttackBonus ? '+' + u.cityAttackBonus * 100 + '%' : undefined,
       'Cargo capacity': u.cargoCapacity,
       'Can found cities': u.canFoundCity ? 'Yes' : undefined,
     }),
@@ -267,8 +268,8 @@ add({ key: 'unlocks/earthworks', name: 'Earthworks', kind: 'Infrastructure', cat
   facts: EARTHWORKS_TECH.earthworks!.map(work => [TERRAIN_BY_ID[work.from]!.name + ' → ' + TERRAIN_BY_ID[work.to]!.name, work.gold + ' gold']),
   links: [group('Required technology', [techKey(EARTHWORKS_TECH.id)]), group('Terrain', ['terrain/mountain', 'terrain/hills', 'terrain/plains'])] });
 add({ key: 'unlocks/ocean_voyages', name: 'Deep ocean travel', kind: 'Movement', category: 'techs',
-  image: unitPortrait('galley'), description: 'Research Alphabet, then build a Galley in a city beside Coast or Ocean. Select the ship and use Move to cross deep water. To take troops or settlers, bring them alongside and open Cargo to load them before sailing.',
-  facts: [], links: [group('Required technology', [techKey('alphabet')]),group('Transport', ['units/galley','mechanics/transport'])] });
+  image: unitPortrait('galley'), description: 'Build a coastal Galley after Alphabet. Research Writing, then Celestial Navigation. Select your existing ship and use Move to cross deep water. To take troops or settlers, bring them alongside and open Cargo to load them before sailing.',
+  facts: [], links: [group('Required technology', [techKey('celestial_navigation')]),group('Transport', ['units/galley','mechanics/transport'])] });
 add({ key: 'unlocks/coastal_embarkation', name: 'Coastal embarkation', kind: 'Movement', category: 'techs',
   image: art('techs', 'navigation'), description: 'Move any land unit onto a Coast tile to launch a small boat. Embarking and landing use the rest of the turn. Embarked units can defend themselves. Load them aboard a Galley or Caravel to cross Ocean.',
   facts: [], links: [group('Field guide', ['mechanics/transport']), group('Required technology', [techKey('navigation')])] });
@@ -294,7 +295,7 @@ for (const t of TECH_LIST) {
     kind: eras[t.era - 1] + ' ' + t.kind + (government ? ' and government' : ''),
     image: government?.image ?? art('techs', t.id),
     description: t.description,
-    sections: government && [['Government benefit', government.description], ...(government.sections ?? [])],
+    sections: [['When to research', t.purpose], ...(government ? [['Government benefit', government.description] as [string, string], ...(government.sections ?? [])] : [])],
     facts: facts({ 'Base science cost': t.cost }),
     links: [
       group('Prerequisites', t.prerequisites.map(techKey)),

@@ -12,6 +12,7 @@
       "attitude": "A granary will help our first towns grow.",
       "trade": "Storing grain gives a growing town a steadier food supply."
     },
+    "purpose": "Grow a small town faster so it can work more tiles or train a Settler.",
     "description": "Build a Granary when a city needs food. It keeps half the food stored after growth and improves worked Plains and Grassland. Pottery also leads to Horseback Riding."
   },
   {
@@ -26,6 +27,7 @@
     "advice": {
       "military": "Archers give our cities a stronger garrison than Warriors."
     },
+    "purpose": "Research this when enemies are closing in and you need to shoot from cover.",
     "description": "Train Archers to hold your early cities. Bronze Working also starts the path to Iron Working and heavier infantry."
   },
   {
@@ -35,13 +37,13 @@
     "cost": 35,
     "prerequisites": [],
     "unlocks": [
-      "galley",
-      "ocean_voyages"
+      "galley"
     ],
     "advice": {
-      "foreign": "A Galley can carry our first settlers across deep ocean to another continent."
+      "foreign": "Galleys can ferry settlers along the coast while scholars learn to chart the stars."
     },
-    "description": "Cross deep ocean in the Ancient era. Build a Galley in a city beside water and load up to two land units for the voyage. A city that owns an Ocean tile can also build a Harbor to earn more food and trade from worked Coast."
+    "purpose": "Launch coastal ferries to carry settlers and escorts around a peninsula.",
+    "description": "Build a Galley in a city with a navigable launch tile and load two land units. Research Writing, then Celestial Navigation to leave the coast. A city that owns an Ocean tile can also build a Harbor to earn more food and trade from worked Coast."
   },
   {
     "id": "masonry",
@@ -55,6 +57,7 @@
     "advice": {
       "military": "Walls will strengthen our cities against attack."
     },
+    "purpose": "Give an exposed city stronger defenses while your army fights elsewhere.",
     "description": "Build City Walls to strengthen the city militia and garrison by 50%. Masonry also supplies the building knowledge needed for Mathematics, Construction and Monarchy."
   },
   {
@@ -71,6 +74,7 @@
     "advice": {
       "military": "Horsemen can reach a threatened frontier quickly."
     },
+    "purpose": "Scout for Horses when slow foot soldiers struggle to cover your frontier.",
     "description": "Reveals Horses. Connect a supply to train Horsemen, fast mounted raiders that can reach a frontier sooner than foot soldiers."
   },
   {
@@ -87,7 +91,25 @@
     "advice": {
       "foreign": "Writing opens the path to a code of laws for our civilization."
     },
+    "purpose": "Build Libraries to shorten research times and start charting a route overseas.",
     "description": "Build a Library for 2 base science, a 50% city science bonus and 2 culture per turn. Writing also leads to Code of Laws."
+  },
+  {
+    "id": "celestial_navigation",
+    "name": "Celestial Navigation",
+    "era": 1,
+    "cost": 45,
+    "prerequisites": [
+      "writing"
+    ],
+    "unlocks": [
+      "ocean_voyages"
+    ],
+    "advice": {
+      "foreign": "Our captains can use the stars to keep their course beyond sight of land."
+    },
+    "purpose": "Cross open ocean with the Galleys you already own.",
+    "description": "After Writing, learn to steer by the stars. Select a Galley and use Move to enter an Ocean tile with up to two passengers aboard. Land units need a ship for deep water throughout the game."
   },
   {
     "id": "iron_working",
@@ -104,6 +126,7 @@
     "advice": {
       "military": "Iron and swordsmen will strengthen our land forces."
     },
+    "purpose": "Find Iron when you need stronger troops to follow up an Archer attack.",
     "description": "Reveals Iron. Connect a supply to train Swordsmen and to meet the Iron requirement for later Knights and Cannon."
   },
   {
@@ -121,6 +144,7 @@
     "advice": {
       "military": "Catapults can support a siege."
     },
+    "purpose": "Bring siege equipment when an enemy protects its cities with walls.",
     "description": "Train Catapults to attack cities. Mathematics leads to Navigation for faster ships and to Engineering for trade along river roads."
   },
   {
@@ -141,6 +165,7 @@
     "advice": {
       "attitude": "Courthouses will help maintain order in our cities."
     },
+    "purpose": "Steady a frontier city under loyalty pressure and choose your first government.",
     "description": "Courthouses protect city loyalty. Code of Laws also lets you choose how your cities are governed for the first time.",
     "governments": [
       {
@@ -163,7 +188,7 @@
       },
       {
         "id": "assembly",
-        "name": "Citizens’ Assembly",
+        "name": "CitizensÃ¢â‚¬â„¢ Assembly",
         "yieldType": "science",
         "amount": 2,
         "penaltyType": "gold",
@@ -185,8 +210,9 @@
       "caravan"
     ],
     "advice": {
-      "trade": "Markets will expand our cities’ trade."
+      "trade": "Markets will expand our citiesÃ¢â‚¬â„¢ trade."
     },
+    "purpose": "Link known cities with trading caravans that lay roads as they travel.",
     "description": "Outfit Caravans to trade with known cities and build roads. Markets improve trade on worked Plains, Grassland and Coast and increase city trade by 50%. Currency leads to Monarchy, Construction and University."
   },
   {
@@ -207,6 +233,7 @@
     "advice": {
       "foreign": "A monarchy puts extra production into every city. Researching it also opens the path to Feudalism."
     },
+    "purpose": "Choose whether your medieval cities should favor production, gold or science.",
     "description": "Medieval institutions open three forms of government. This civic also leads to Feudalism whichever government you adopt.",
     "governments": [
       {
@@ -254,6 +281,7 @@
     "advice": {
       "military": "Pikemen will give our cities another defender."
     },
+    "purpose": "Field dependable city defenders even if you lack Horses and Iron.",
     "description": "Train Pikemen for city defense without a strategic resource. Feudalism also leads to Chivalry and Gunpowder."
   },
   {
@@ -271,6 +299,7 @@
     "advice": {
       "attitude": "Aqueducts will support larger towns."
     },
+    "purpose": "Put idle citizens back to work when a town reaches its happiness limit.",
     "description": "Build Aqueducts to raise the city's happiness cap by two. In a town with idle citizens, that allows two more citizens to work tiles."
   },
   {
@@ -288,6 +317,7 @@
     "advice": {
       "military": "Knights will strengthen our mounted forces."
     },
+    "purpose": "Turn supplies of both Horses and Iron into a faster offensive army.",
     "description": "Train Knights for mounted assaults once you have both Horses and Iron. They combine the speed of Horsemen with stronger attacks."
   },
   {
@@ -302,6 +332,7 @@
     "unlocks": [
       "engineering"
     ],
+    "purpose": "Earn more from river towns where trade routes have already laid roads.",
     "description": "Worked river tiles with a road produce one extra trade, including a qualifying city center. Engineering also opens the path to Gunpowder."
   },
   {
@@ -310,7 +341,8 @@
     "era": 2,
     "cost": 100,
     "prerequisites": [
-      "mathematics"
+      "mathematics",
+      "celestial_navigation"
     ],
     "unlocks": [
       "caravel",
@@ -319,6 +351,7 @@
     "advice": {
       "foreign": "Caravels carry three passengers and sail farther each turn than Galleys."
     },
+    "purpose": "Carry a larger expedition overseas or let foot soldiers cross shallow water alone.",
     "description": "Build faster Caravels with room for three passengers. Land units can now use Move to embark independently on Coast tiles. Embarking and landing end their movement for the turn. Board a transport to cross deep ocean."
   },
   {
@@ -333,6 +366,7 @@
     "unlocks": [
       "university"
     ],
+    "purpose": "Put a University in a populous city to accelerate expensive research.",
     "description": "Build Universities to add 4 base science and a 100% city science modifier. A University is especially valuable in a populous research city."
   },
   {
@@ -350,6 +384,7 @@
     "advice": {
       "trade": "Banks will help us build up our treasury."
     },
+    "purpose": "Fund a growing army by multiplying trade in your richest cities.",
     "description": "Build a Bank for a 100% city trade modifier. Cities that already work valuable trade plots gain the most gold."
   },
   {
@@ -368,6 +403,7 @@
     "advice": {
       "military": "Musketmen will strengthen our infantry."
     },
+    "purpose": "Look for Saltpeter when enemy walls are slowing your infantry.",
     "description": "Reveals Saltpeter. Connect it to train Musketmen, infantry that ignore City Walls in an assault."
   },
   {
@@ -384,6 +420,7 @@
     "advice": {
       "military": "Cannon will give our armies heavier siege support."
     },
+    "purpose": "Bring Cannon to a siege if you can supply both Iron and Saltpeter.",
     "description": "Train Cannon to breach fortified cities. You need connected supplies of both Iron and Saltpeter."
   },
   {
@@ -401,6 +438,7 @@
     "advice": {
       "trade": "The Trading Company and World Bank open new economic opportunities."
     },
+    "purpose": "Pursue an economic victory once you can save gold and spare your capital.",
     "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 20,000 gold and five turns of construction in your capital."
   },
   {
@@ -422,6 +460,7 @@
     "advice": {
       "foreign": "This opens the way to the United Nations."
     },
+    "purpose": "Choose an Industrial government or aim for a cultural win through the United Nations.",
     "description": "Industrial institutions open three forms of government. You can also build the United Nations to pursue a cultural victory.",
     "governments": [
       {
@@ -444,7 +483,7 @@
       },
       {
         "id": "workers_council",
-        "name": "Workers’ Council",
+        "name": "WorkersÃ¢â‚¬â„¢ Council",
         "yieldType": "production",
         "amount": 4,
         "penaltyType": "science",
@@ -469,6 +508,7 @@
     "advice": {
       "military": "Cruisers will strengthen our fleet."
     },
+    "purpose": "Find Coal to support coastal assaults and prepare your road network for rail.",
     "description": "Reveals Coal. Connect it to build Cruisers for coastal support and prepare the supply that Railroads will need."
   },
   {
@@ -486,7 +526,8 @@
     "advice": {
       "military": "Riflemen will modernize our infantry."
     },
-      "description": "Train Riflemen to cross mountain ranges and defend more strongly than Musketmen. They ignore City Walls and require no strategic resource."
+      "purpose": "Send troops over a mountain barrier without relying on strategic resources.",
+    "description": "Train Riflemen to cross mountain ranges and defend more strongly than Musketmen. They ignore City Walls and require no strategic resource."
   },
   {
     "id": "industrialization",
@@ -509,6 +550,7 @@
     "advice": {
       "trade": "Factories can expand the output of our workshops."
     },
+    "purpose": "Speed up city production or pay to reshape a mountain inside your borders.",
     "description": "Fund earthworks to cut mountains into hills or grade hills into plains. Build Factories for a 50% production modifier. Artillery requires Oil from Combustion."
   },
   {
@@ -526,6 +568,7 @@
     "advice": {
       "attitude": "Hospitals will support the growth of our cities."
     },
+    "purpose": "Make large towns productive again when population outgrows available work.",
     "description": "Build Hospitals for four more points of happiness capacity. This lets larger populations work more of their city's land."
   },
   {
@@ -540,6 +583,7 @@
     "unlocks": [
       "rail_network"
     ],
+    "purpose": "Shift troops quickly between fronts along your own roads with a supply of Coal.",
     "description": "With a supply of Coal, your territorial roads become railroads. Entering a rail tile costs a land unit one third of a move."
   },
   {
@@ -558,6 +602,7 @@
     "advice": {
       "military": "Oil and tanks will open a new line of armored units."
     },
+    "purpose": "Find Oil to field fast Tanks and supply late-game siege and air units.",
     "description": "Reveals Oil. Connect it to field Tanks, which can move three tiles on ordinary flat ground and attack twice per turn. Oil also supplies Artillery and Aircraft."
   },
   {
@@ -575,6 +620,7 @@
     "advice": {
       "trade": "Power plants will expand industrial capacity."
     },
+    "purpose": "Increase output in cities preparing expensive wonders or spaceship projects.",
     "description": "Build Power Plants for a 50% city production modifier. Electricity also leads to Flight, Radio and Nuclear Power."
   },
   {
@@ -592,6 +638,7 @@
     "advice": {
       "military": "Aircraft will give us another way to defend our territory."
     },
+    "purpose": "Reach a distant front across water or mountains when you have Oil.",
     "description": "Train Aircraft with Oil. They ignore walls and can cross land and water, making them useful where terrain slows a ground offensive."
   },
   {
@@ -609,6 +656,7 @@
     "advice": {
       "military": "Modern infantry will strengthen our field armies."
     },
+    "purpose": "Field strong defenders across a wide empire without competing for Oil.",
     "description": "Train modern Infantry for strong resource-independent defense. This also opens paths to Computers and Nuclear Power."
   },
   {
@@ -627,8 +675,9 @@
       "planned_economy"
     ],
     "advice": {
-      "attitude": "Broadcast towers will spread our cities’ culture."
+      "attitude": "Broadcast towers will spread our citiesÃ¢â‚¬â„¢ culture."
     },
+    "purpose": "Spread borders and earn cultural milestones through Broadcast Towers.",
     "description": "Mass communication opens three modern governments. Broadcast Towers produce 8 culture per city each turn, expanding borders and advancing cultural milestones.",
     "governments": [
       {
@@ -675,6 +724,7 @@
     "advice": {
       "trade": "Nuclear plants will power our industrial centers."
     },
+    "purpose": "Give a major production city the capacity to tackle space projects.",
     "description": "Build Nuclear Plants for a 100% city production modifier. Nuclear Power also leads to Rocketry and the Apollo Program."
   },
   {
@@ -689,6 +739,7 @@
     "unlocks": [
       "apollo_program"
     ],
+    "purpose": "Start the Apollo Program while you finish researching spaceship modules.",
     "description": "Build the Apollo Program to qualify your empire for spaceship construction. Space Flight supplies the four module designs."
   },
   {
@@ -703,6 +754,7 @@
     "unlocks": [
       "research_lab"
     ],
+    "purpose": "Use Research Labs to speed up the final push toward Space Flight.",
     "description": "Build Research Labs for 6 base science and a 100% city science modifier. Computers and Rocketry together open Space Flight."
   },
   {
@@ -720,6 +772,7 @@
       "habitat",
       "life_support"
     ],
+    "purpose": "Finish and launch your spaceship when you can defend the empire for five turns.",
     "description": "After completing the Apollo Program, build Fuel, Propulsion, Habitat and Life Support. Launch the completed ship and survive the five-turn journey to win a technology victory."
   }
 ]

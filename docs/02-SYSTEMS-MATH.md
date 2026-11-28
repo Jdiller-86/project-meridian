@@ -137,7 +137,7 @@ To preserve [Civilization III's](https://civilization.2k.com/civ-iii/) memorable
 
 ## 5. Technology Cost Scaling
 
-All 36 technologies follow a smooth 4-era cost curve tuned for a **120–160 turn** campaign:
+All 37 technologies and civics follow a smooth 4-era cost curve tuned for a **120–160 turn** campaign:
 
 | Era | Techs | Base Science Cost Range | Typical Turns per Tech |
 | --- | --- | --- | --- |

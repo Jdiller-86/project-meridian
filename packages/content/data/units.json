@@ -11,8 +11,8 @@
     "requiredResources": [],
     "domain": "land",
     "canFoundCity": true,
-    "role": "Founds a new city",
-    "special": "Consumes unit; requires Pop >= 2"
+    "role": "Found a city where new land or a resource is worth claiming.",
+    "special": "Train one in a city with at least two citizens. Escort it to unclaimed or friendly land at least three tiles from any city, then choose Found City. The Settler becomes the new town."
   },
   {
     "id": "warrior",
@@ -26,7 +26,8 @@
     "cost": 15,
     "requiredResources": [],
     "domain": "land",
-    "role": "Escorts settlers and defends the early frontier"
+    "role": "Escort a Settler or guard an exposed town early in the game.",
+    "special": "Send one ahead to check a landing site or fortify it in a border city. A Warrior can occupy a city after Archers have weakened its defenders."
   },
   {
     "id": "scout",
@@ -40,8 +41,8 @@
     "cost": 12,
     "requiredResources": [],
     "domain": "land",
-    "role": "Explores the frontier and makes first contact",
-    "special": "Sees one tile farther, even on hills. Turn on Auto-explore to chart new ground each turn. Defends when attacked"
+    "role": "Find city sites, neighbors and routes before committing a Settler.",
+    "special": "Choose Auto-explore to chart new land. Scouts see farther than ordinary troops and can defend themselves, but need a combat escort near hostile units."
   },
   {
     "id": "archer",
@@ -56,8 +57,8 @@
     "cost": 20,
     "requiredResources": [],
     "domain": "land",
-    "role": "Early city garrison",
-    "special": "+50% city defense"
+    "role": "Weaken approaching troops while holding a city or a second line.",
+    "special": "Select Shoot and choose a hostile target within two tiles. A hit takes two HP. Keep a melee unit nearby to occupy the city after the bows soften it."
   },
   {
     "id": "horseman",
@@ -74,7 +75,8 @@
       "horses"
     ],
     "domain": "land",
-    "role": "Fast raider"
+    "role": "Reach a threatened frontier quickly or catch an exposed enemy.",
+    "special": "Use open ground to make the most of its speed. Against a non-mounted defender a badly hurt Horseman can withdraw, making it useful for probing a position."
   },
   {
     "id": "swordsman",
@@ -90,7 +92,8 @@
       "iron"
     ],
     "domain": "land",
-    "role": "Heavy ancient assault infantry"
+    "role": "Bring a stronger foot soldier when Warriors struggle to take a town.",
+    "special": "Connect Iron and send the Swordsman forward with an Archer behind it. Fire first, then attack from the neighboring tile to take the position."
   },
   {
     "id": "galley",
@@ -105,8 +108,8 @@
     "requiredResources": [],
     "domain": "naval",
     "cargoCapacity": 2,
-    "role": "Ocean transport",
-    "special": "Crosses Coast and Ocean from launch. Carries 2 land units or armies."
+    "role": "Ferry settlers and troops along the shore and later across oceans.",
+    "special": "Bring up to two land units alongside, then open Cargo to load them. Follow Coast until Celestial Navigation lets this same ship take its passengers into Ocean."
   },
   {
     "id": "pikeman",
@@ -120,7 +123,8 @@
     "cost": 35,
     "requiredResources": [],
     "domain": "land",
-    "role": "City defender"
+    "role": "Hold a contested town while stronger attackers fight elsewhere.",
+    "special": "Fortify one on the approach to a city or in the city itself. Its high defense and low attack favor holding ground, and it needs no strategic resource."
   },
   {
     "id": "knight",
@@ -138,7 +142,8 @@
       "iron"
     ],
     "domain": "land",
-    "role": "Mounted assault"
+    "role": "Break through on open ground and reach the next fight quickly.",
+    "special": "Connect Horses and Iron to train Knights. Send them around a slow front to strike an exposed unit, then bring foot soldiers up to hold the ground."
   },
   {
     "id": "catapult",
@@ -152,7 +157,8 @@
     "cost": 40,
     "requiredResources": [],
     "domain": "land",
-    "role": "Siege",
+    "role": "Bring a Catapult when City Walls are blunting your attacks.",
+    "special": "Escort it to a tile beside the city and choose Attack. Its siege bonus applies against a walled city. Keep it screened on the march.",
     "cityAttackBonus": 0.5,
     "againstWallsOnly": true
   },
@@ -168,7 +174,8 @@
     "cost": 45,
     "requiredResources": [],
     "domain": "naval",
-    "role": "Ocean exploration",
+    "role": "Move a larger expedition farther each turn than a Galley can.",
+    "special": "Load up to three land units or armies through Cargo. Carry a Settler with escorts for a new colony, or bring reinforcements to a distant beachhead.",
     "cargoCapacity": 3
   },
   {
@@ -185,7 +192,8 @@
       "saltpeter"
     ],
     "domain": "land",
-    "role": "Line infantry",
+    "role": "Take or defend a fortified town once Saltpeter is available.",
+    "special": "Use a Musketman to lead an assault through City Walls. Its strong defense also makes it a good first garrison after the city changes hands.",
     "ignoresWalls": true
   },
   {
@@ -203,7 +211,8 @@
       "saltpeter"
     ],
     "domain": "land",
-    "role": "Siege",
+    "role": "Break a stubborn city defense with Iron and Saltpeter.",
+    "special": "Move it beside the target before attacking. Cannon ignore City Walls and gain a bonus against any city. Cover them with infantry between assaults.",
     "ignoresWalls": true,
     "cityAttackBonus": 0.5
   },
@@ -219,7 +228,8 @@
     "cost": 70,
     "requiredResources": [],
     "domain": "land",
-    "role": "Rifle infantry",
+    "role": "Send infantry through mountains or defend a frontier without resources.",
+    "special": "Climbing a mountain spends the rest of the turn. Plan a staging tile on the far side for an assault. Riflemen ignore City Walls when attacking.",
     "crossesMountains": true,
     "ignoresWalls": true
   },
@@ -236,7 +246,8 @@
       "coal"
     ],
     "domain": "naval",
-    "role": "Coastal bombardment",
+    "role": "Support a landing or a coastal siege from offshore.",
+    "special": "Station a Cruiser next to the land target before your troops attack to add coastal support. Use a Galley or Caravel to carry the landing force.",
     "coastalSupport": 0.25
   },
   {
@@ -250,7 +261,8 @@
     "cost": 90,
     "requiredResources": [],
     "domain": "land",
-    "role": "Modern infantry",
+    "role": "Anchor a late-game defense even when strategic supplies run short.",
+    "special": "Fortify Infantry in a threatened city or send them through mountain passes. They can hold the far side for siege units and ignore City Walls in an assault.",
     "crossesMountains": true,
     "ignoresWalls": true
   },
@@ -268,7 +280,8 @@
       "oil"
     ],
     "domain": "land",
-    "role": "Blitz",
+    "role": "Exploit an opening with fast movement and a second attack.",
+    "special": "Connect Oil and approach over open ground. Leave movement for the follow-up attack, then bring slower troops forward to garrison what you take.",
     "attacksPerTurn": 2,
     "ignoresWalls": true
   },
@@ -285,7 +298,8 @@
       "oil"
     ],
     "domain": "land",
-    "role": "Siege",
+    "role": "Keep siege support moving with an advancing army.",
+    "special": "Secure Oil, bring Artillery alongside the enemy city and attack. It ignores walls and gains a city attack bonus. Leave a defender with it between turns.",
     "ignoresWalls": true,
     "cityAttackBonus": 0.5
   },
@@ -302,7 +316,8 @@
       "oil"
     ],
     "domain": "air",
-    "role": "Air strike",
+    "role": "Reach fights across water or rough terrain that delay ground troops.",
+    "special": "Connect Oil and move within striking distance before choosing Attack. Aircraft cross land and water freely and ignore City Walls when attacking.",
     "ignoresWalls": true
   }
 ]

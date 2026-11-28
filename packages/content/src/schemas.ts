@@ -21,6 +21,7 @@ export const TerrainDefSchema = z.object({
   trade: z.number().int().min(0),
   moveCost: z.number().int().min(1).nullable(),
   passable: z.boolean(),
+  navalTech: z.string().min(1).optional(),
   embarkTech: z.string().min(1).optional(),
   domain: z.enum(['land', 'naval', 'impassable']),
   defenseBonus: z.number().min(0),
@@ -53,13 +54,14 @@ export const UnitDefSchema = z.object({
   canFoundCity: z.boolean().optional(),
   cargoCapacity: z.number().int().min(0).optional(),
   role: z.string().min(1),
-  special: z.string().optional(),
+  special: z.string().min(1),
 });
 export type UnitDef = z.infer<typeof UnitDefSchema>;
 
 export const ResearchOfficeSchema = z.enum(['military', 'trade', 'foreign', 'attitude']);
 const governmentYield = z.enum(['gold', 'production', 'science']);
 export const TechDefSchema = z.object({
+  purpose: z.string().min(1),
   earthworks: z.array(z.object({
     from: TerrainIdSchema, to: TerrainIdSchema, gold: z.number().int().positive(),
   })).nonempty().optional(),

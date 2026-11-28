@@ -14,18 +14,18 @@ describe('@meridian/content datasets', () => {
   it('loads expected counts across all four eras', () => {
     expect(TERRAIN_LIST).toHaveLength(9);
     expect(UNIT_LIST).toHaveLength(19);
-    expect(TECH_LIST).toHaveLength(36);
+    expect(TECH_LIST).toHaveLength(37);
     expect(BUILDING_LIST).toHaveLength(25);
     expect(BUILDING_LIST.find(b => b.id === 'caravan')).toMatchObject({kind:'project', unlockTech:'currency'});
     expect(RESOURCE_LIST).toHaveLength(16);
     expect(CIV_LIST).toHaveLength(6);
   });
 
-  it('provides nine reachable technologies per era with the prescribed late-game cost ranges', () => {
+  it('provides reachable technologies in every era with the prescribed late-game cost ranges', () => {
     const reached = new Set<string>();
     for (let era = 1; era <= 4; era++) {
       const techs = TECH_LIST.filter((t) => t.era === era);
-      expect(techs).toHaveLength(9);
+      expect(techs).toHaveLength(era === 1 ? 10 : 9);
       for (const tech of techs) {
         expect(tech.prerequisites.every((id) => reached.has(id))).toBe(true);
         expect(reached.has(tech.id)).toBe(false);

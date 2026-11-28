@@ -9,7 +9,7 @@ import { unitPortrait } from './unitArt.js';
 import { awaitsOrders, nextReadyUnit, unitStatus } from './unitSelection.js';
 import { art } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
-import { codexBook } from './codexLinks.js';
+import { codexBook, codexLink } from './codexLinks.js';
 import {
   BUILDINGS_BY_ID,
   CIVS_BY_ID,
@@ -62,7 +62,7 @@ export interface HudActions {
   onSelectUnit: (unitId: string | null, centerPos?: GridCoord) => void;
   onToggleMove: (group?: boolean) => void;
   onToggleAttack: () => void;
-  onEndTurn: () => void;
+  onEndTurn: (continueConquest?: boolean) => void;
   onSave: () => void;
   onLoad: () => void;
   onNewGame: () => void;
@@ -129,6 +129,7 @@ export class HudController {
     () => this.state,
     () => this.actions.dispatch({ type: 'LAUNCH_SPACESHIP', civId: this.human.id }),
     () => this.actions.onNewGame(),
+    () => this.actions.onEndTurn(true),
   );
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),
@@ -608,7 +609,7 @@ export class HudController {
     this.unitPositionEl.textContent = `Tile (${unit.pos.x}, ${unit.pos.y})`;
     this.unitThumb.src = unitPortrait(unit.typeId, unit.isArmy);
     this.unitThumb.alt = '';
-    this.unitNameEl.textContent = `${def?.name ?? unit.typeId}${unit.isArmy ? ' Army' : ''}`;
+    this.unitNameEl.replaceChildren(codexLink('units/' + unit.typeId, (def?.name ?? unit.typeId) + (unit.isArmy ? ' Army' : '')));
     this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
 
     const stack = Object.values(this.state.units).filter(

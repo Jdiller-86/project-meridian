@@ -104,7 +104,7 @@ describe('later eras', () => {
       computeEffectiveStrength(s, guard, false, tile, u).modifiers.map((m) => m.label),
     ).not.toContain('City Walls');
   });
-  it('lets an Ancient Galley carry and land passengers across Ocean with Alphabet alone', () => {
+  it('lets an Ancient Galley carry and land passengers across Ocean after Celestial Navigation', () => {
     let s = setup();
     const u = s.units.unit_rome_warrior_1!,
       ship = s.units.unit_rome_warrior_2!;
@@ -122,6 +122,8 @@ describe('later eras', () => {
     expect(ship.cargoUnitIds).toEqual([]);
     const crossing: PlayerCommand = { type: 'MOVE_UNIT', unitId: ship.id, path: [{ x: 43, y: 6 }] };
     s.civs[0]!.unlockedTechs = ['alphabet'];
+    expect(applyCommand(s, crossing).events[0]?.type).toBe('COMMAND_REJECTED');
+    s.civs[0]!.unlockedTechs.push('writing', 'celestial_navigation');
     s = issue(s, crossing).nextState;
     expect(s.units[u.id]!.pos).toEqual({ x: 43, y: 6 });
     s = issue(s, { type: 'DISEMBARK', unitId: u.id, target: { x: 0, y: 6 } }).nextState;
@@ -158,6 +160,28 @@ describe('campaign victories through commands', () => {
     const result = issue(s, {type:'END_TURN',civId:rome});
     expect(result.nextState.winner).toEqual({civId:rome,victoryType:'domination'});
     expect(result.events).toContainEqual({type:'VICTORY',civId:rome,victoryType:'domination'});
+  });
+  it('reopens a legacy domination result on the pending AI turn and requires every remaining city', () => {
+    const s = setup();
+    s.winner = {civId:rome, victoryType:'domination'};
+    s.victoryTurn = s.turn;
+    s.activeCivIndex = 1;
+    const cmd = {type:'CONTINUE_CONQUEST', civId:rome} as const;
+    expect(applyCommand({...s, sharedSeats:2}, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+    const result = issue(s, cmd);
+    expect(s.winner).toBeTruthy();
+    expect(result.nextState.winner).toBeNull();
+    expect(result.nextState.victoryTurn).toBeUndefined();
+    expect(result.nextState.activeCivIndex).toBe(1);
+    const resumed = result.nextState;
+    expect(applyCommand(resumed, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+    resumed.civs[1]!.arrivalTurn = resumed.turn;
+    expect(issue(resumed, {type:'END_TURN', civId:resumed.civs[1]!.id}).nextState.winner).toBeNull();
+    for (const city of Object.values(resumed.cities)) city.ownerCivId = rome;
+    resumed.activeCivIndex = 0;
+    const final = issue(resumed, {type:'END_TURN', civId:rome}).nextState;
+    expect(final.winner).toEqual({civId:rome, victoryType:'domination'});
+    expect(applyCommand(final, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
   });
   it('builds Apollo and four unique modules, alerts rivals on launch and wins after five turns', () => {
     let s = setup();

@@ -75,7 +75,7 @@ describe('8-directional A* pathfinding', () => {
     expect(res!.totalCost).toBe(3);
   });
 
-  it('blocks impassable mountains and lets the first Galley chart deep water', () => {
+  it('blocks impassable mountains and gates Galley travel into deep water', () => {
     const state = established(2026);
     const { width, tiles } = state.map;
 
@@ -105,6 +105,8 @@ describe('8-directional A* pathfinding', () => {
       fortified: false,
       cargoUnitIds: [],
     };
+    expect(getReachableTiles(state, 'galley_test').has('11,10')).toBe(false);
+    state.civs[0]!.unlockedTechs.push('writing', 'celestial_navigation');
     const galleyReachable = getReachableTiles(state, 'galley_test');
     expect(galleyReachable.has('11,10')).toBe(true);
   });
