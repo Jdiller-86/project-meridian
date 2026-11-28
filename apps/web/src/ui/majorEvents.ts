@@ -1,6 +1,7 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
+import { combatGround } from './combatGround.js';
 
 type Illustration = { src: string; caption?: string; key?: string };
 export interface EventNotice {
@@ -112,7 +113,8 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const peaceful = event.type === 'CITY_FLIPPED';
         const title = city.name + (wasYours ? ' lost' : peaceful ? ' joins your civilization' : ' captured');
         report(title, city.name + (peaceful ? ' has pledged allegiance to ' : ' is now under the control of ') +
-          (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.', '/assets/events/city-allegiance.webp', wasYours,
+          (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.' +
+          (event.type === 'COMBAT_RESOLVED' ? ' ' + combatGround(event.terrain).summary : ''), '/assets/events/city-allegiance.webp', wasYours,
           [previousOwner ?? player, city.ownerCivId]);
         break;
       }

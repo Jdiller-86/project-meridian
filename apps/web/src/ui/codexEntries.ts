@@ -157,6 +157,7 @@ for (const t of TERRAIN_LIST) {
       Domain: title(t.domain),
       'Movement cost': t.passable ? (t.moveCost ?? '—') : 'Impassable',
       'Defense bonus': 100 * t.defenseBonus + '%',
+      'Mounted or tank attack into this terrain': t.mountedAttackBonus ? Math.round(100 * t.mountedAttackBonus) + '%' : undefined,
     }),
     links: [
       group(

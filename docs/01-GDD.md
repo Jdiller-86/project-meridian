@@ -39,13 +39,13 @@
 | Terrain | Food | Prod | Trade | Move Cost | Defense Bonus | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Grassland** | 2 | 0 | 1 | 1 | +0% | Prime city growth terrain |
-| **Plains** | 1 | 1 | 1 | 1 | +0% | Balanced food and production |
+| **Plains** | 1 | 1 | 1 | 1 | +0% | Mounted units and tanks gain +25% attack into plains |
 | **Forest** | 1 | 2 | 0 | 2 | +50% | Strong early production & ambush cover |
-| **Hills** | 0 | 2 | 1 | 2 | +50% | Mines & defensive chokepoints |
+| **Hills** | 0 | 2 | 1 | 2 | +40% | Mines & defensive chokepoints |
 | **Desert** | 0 | 1 | 1 | 1 | +0% | Hosts Oil, Gold, and Oasis (+2 Food) |
 | **Tundra** | 1 | 1 | 0 | 1 | +0% | Polar fringes; hosts Fur and Oil |
 | **Mountains** | 0 | 0 | 0 | Impassable | — | Natural borders; reveals Iron/Coal nearby |
-| **Coast** | 1 | 0 | 2 | 1 (Naval) | +0% | Trade & early Galley travel |
+| **Coast** | 1 | 0 | 2 | 1 (Naval) | +15% | Sheltered water for naval defenders |
 | **Ocean** | 0 | 0 | 1 | 1 (Deep Naval) | +0% | Crossable after Navigation |
 
 - **Rivers:** Run along tile edges (or river-overlay tiles), granting `+1 Trade` to adjacent land tiles, fresh water (no Aqueduct needed for size > 6), and a `+25%` defense bonus against attacks across the river.

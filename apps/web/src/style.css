@@ -442,6 +442,12 @@ body,
 .hud-combat {
   padding: 0 4px;
 }
+.combat-ground {
+  display: flex; align-items: center; gap: 7px; margin-block: 4px; padding-top: 4px;
+  border-top: 1px solid #b49b72; color: #3c3021;
+}
+.combat-ground img { flex: none; object-fit: cover; border: 1px solid #99805a; }
+.combat-ground strong, .combat-ground small { display: block; line-height: 1.2; }
 #hud-yields,
 .city-yields {
   flex-wrap: wrap;

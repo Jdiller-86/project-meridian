@@ -1,7 +1,7 @@
 import { visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import type { SimEvent } from '../commands/types.js';
+import type { CombatTerrain, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
@@ -21,6 +21,7 @@ export interface CombatPreview {
   defenderHp: number;
   attackerEffective: number;
   defenderEffective: number;
+  terrain: CombatTerrain | null;
   attackerModifiers: CombatModifier[];
   defenderModifiers: CombatModifier[];
   winProbability: number; // 0 to 100
@@ -37,7 +38,7 @@ export function computeEffectiveStrength(
   isAttacker: boolean,
   targetTile: Tile,
   opponent?: Unit,
-): { strength: number; modifiers: CombatModifier[] } {
+) {
   const def = UNITS_BY_ID[unit.typeId];
   const civ = state.civs.find((c) => c.id === unit.ownerCivId)!;
   const effect = CIVS_BY_ID[civ.templateId]?.effects;
@@ -58,6 +59,12 @@ export function computeEffectiveStrength(
 
   let modPct = campaignHandicap(state, civ).strengthPercent / 100;
   if (modPct) modifiers.push({label: state.difficulty!, value: modPct});
+  const terrain = TERRAIN_BY_ID[targetTile.terrain]!;
+  const terrainBonus = isAttacker ? (def?.mounted ? terrain.mountedAttackBonus ?? 0 : 0) : terrain.defenseBonus;
+  if (terrainBonus) {
+    modPct += terrainBonus;
+    modifiers.push({ label: terrain.name, value: terrainBonus });
+  }
   if (unit.veteranTier === 1) {
     modPct += 0.5;
     modifiers.push({ label: 'Veteran', value: 0.5 });
@@ -98,11 +105,6 @@ export function computeEffectiveStrength(
     }
   }
   if (!isAttacker) {
-    const terrainDef = TERRAIN_BY_ID[targetTile.terrain];
-    if (terrainDef && terrainDef.defenseBonus > 0) {
-      modPct += terrainDef.defenseBonus;
-      modifiers.push({ label: terrainDef.name, value: terrainDef.defenseBonus });
-    }
     if (unit.fortified) {
       modPct += 0.5;
       modifiers.push({ label: 'Fortified', value: 0.5 });
@@ -129,7 +131,7 @@ export function computeEffectiveStrength(
   }
 
   const strength = Math.max(0.5, baseStat * armyMult * (1 + modPct));
-  return { strength, modifiers };
+  return { strength, modifiers, terrainBonus };
 }
 
 export function selectBestDefender(
@@ -196,6 +198,15 @@ export function computeExactWinProbability(
   return dp[atkHp]![defHp]!;
 }
 
+function matchup(state: GameState, attacker: Unit, defender: Unit, tile: Tile) {
+  const attack = computeEffectiveStrength(state, attacker, true, tile);
+  const defense = computeEffectiveStrength(state, defender, false, tile, attacker);
+  const terrain = defender.typeId === 'settler' ? null : {
+    id: tile.terrain, attackBonus: attack.terrainBonus, defenseBonus: defense.terrainBonus,
+  };
+  return {attack, defense, terrain, pAtkHits: attack.strength / (attack.strength + defense.strength)};
+}
+
 export function previewCombat(
   state: GameState,
   attackerId: string,
@@ -211,11 +222,11 @@ export function previewCombat(
   if (!tile) return null;
 
   const defender = selectBestDefender(state, { x: wx, y: target.y }, attacker.ownerCivId, attacker);
-  const atkCalc = computeEffectiveStrength(state, attacker, true, tile);
 
   if (!defender) {
     const city = getCityAt(state, { x: wx, y: target.y });
     if (!city || city.ownerCivId === attacker.ownerCivId) return null;
+    const atkCalc = computeEffectiveStrength(state, attacker, true, tile);
     return {
       attackerId: attacker.id,
       defenderId: null,
@@ -225,6 +236,7 @@ export function previewCombat(
       defenderHp: 0,
       attackerEffective: atkCalc.strength,
       defenderEffective: 0,
+      terrain: null,
       attackerModifiers: atkCalc.modifiers,
       defenderModifiers: [],
       winProbability: 100,
@@ -232,8 +244,7 @@ export function previewCombat(
   }
 
   const defDef = UNITS_BY_ID[defender.typeId];
-  const defCalc = computeEffectiveStrength(state, defender, false, tile, attacker);
-  const pAtkHits = atkCalc.strength / (atkCalc.strength + defCalc.strength);
+  const {attack: atkCalc, defense: defCalc, terrain, pAtkHits} = matchup(state, attacker, defender, tile);
   const winProb =
     defender.typeId === 'settler'
       ? 100
@@ -255,6 +266,7 @@ export function previewCombat(
     defenderHp: defender.hp,
     attackerEffective: Number(atkCalc.strength.toFixed(2)),
     defenderEffective: Number(defCalc.strength.toFixed(2)),
+    terrain,
     attackerModifiers: atkCalc.modifiers,
     defenderModifiers: defCalc.modifiers,
     winProbability: winProb,
@@ -323,6 +335,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
         type: 'COMBAT_RESOLVED',
         attackerId: attacker.id,
         defenderId: null,
+        terrain: null,
         target: { x: wx, y: target.y },
         attackerHpAfter: attacker.hp,
         defenderHpAfter: 0,
@@ -337,10 +350,11 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
 
   const settler = defender.typeId === 'settler';
   spendAttack(attacker);
+  let terrain: CombatTerrain | null = null;
   if (!settler) {
-    const atkStr = computeEffectiveStrength(state, attacker, true, tile).strength;
-    const defStr = computeEffectiveStrength(state, defender, false, tile, attacker).strength;
-    const pAtkHits = atkStr / (atkStr + defStr);
+    const battle = matchup(state, attacker, defender, tile);
+    const {pAtkHits} = battle;
+    terrain = battle.terrain;
 
     const withdraw = canWithdraw(attacker, defender);
     while (attacker.hp > 0 && defender.hp > 0) {
@@ -351,7 +365,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
         if (withdraw && attacker.hp === 1 && defender.hp >= 2) {
           return [{
             type: 'COMBAT_RESOLVED', attackerId: attacker.id, defenderId: defender.id,
-            target: { x: wx, y: target.y }, attackerHpAfter: attacker.hp, defenderHpAfter: defender.hp,
+            target: { x: wx, y: target.y }, terrain, attackerHpAfter: attacker.hp, defenderHpAfter: defender.hp,
             attackerWon: false, withdrew: true,
           }];
         }
@@ -383,6 +397,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
       attackerHpAfter: attacker.hp,
       defenderHpAfter: 0,
       attackerWon: true,
+      terrain,
       capturedCityId,
       goldLooted: goldLooted > 0 ? goldLooted : undefined,
     });
@@ -401,6 +416,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
       attackerHpAfter: 0,
       defenderHpAfter: defender.hp,
       attackerWon: false,
+      terrain,
     });
     events.push({ type: 'FOG_UPDATED', civId: attacker.ownerCivId });
   }

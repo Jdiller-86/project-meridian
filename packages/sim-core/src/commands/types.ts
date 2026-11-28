@@ -6,6 +6,7 @@ import type {
   GridCoord,
   ResourceId,
   TechId,
+  TerrainType,
   UnitId,
 } from '../state/types.js';
 
@@ -54,6 +55,12 @@ export type PlayerCommand =
 
 export type GameCommand = PlayerCommand | { type: 'AI_CHOICE'; choices: PlayerCommand[] };
 
+export interface CombatTerrain {
+  id: TerrainType;
+  attackBonus: number;
+  defenseBonus: number;
+}
+
 export type SimEvent =
   | { type: 'CIV_ELIMINATED'; civId: CivId }
   | { type: 'UNIT_MOVED'; unitId: UnitId; from: GridCoord; to: GridCoord; path: GridCoord[] }
@@ -67,6 +74,7 @@ export type SimEvent =
       attackerHpAfter: number;
       defenderHpAfter: number;
       attackerWon: boolean;
+      terrain: CombatTerrain | null;
       withdrew?: boolean;
       capturedCityId?: CityId;
       goldLooted?: number;

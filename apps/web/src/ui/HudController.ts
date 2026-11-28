@@ -7,6 +7,7 @@ import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
 import { awaitsOrders, nextReadyUnit, unitStatus } from './unitSelection.js';
 import { art } from './codexEntries.js';
+import { combatGround } from './combatGround.js';
 import { codexBook } from './codexLinks.js';
 import {
   CIVS_BY_ID,
@@ -88,6 +89,9 @@ export class HudController {
   private readonly combatPanel = document.getElementById('combat-preview')!;
   private readonly combatWinEl = document.getElementById('combat-win')!;
   private readonly combatContext = document.getElementById('combat-context')!;
+  private readonly combatGroundArt = document.querySelector<HTMLImageElement>('#combat-ground-art')!;
+  private readonly combatGroundName = document.getElementById('combat-ground-name')!;
+  private readonly combatGroundEffect = document.getElementById('combat-ground-effect')!;
   private readonly combatAtkName = document.getElementById('combat-atk-name')!;
   private readonly combatAtkStr = document.getElementById('combat-atk-str')!;
   private readonly combatDefName = document.getElementById('combat-def-name')!;
@@ -168,13 +172,14 @@ export class HudController {
   }
 
   setState(state: GameState, selectedUnitId: string | null, events: SimEvent[] = []): void {
+    const before = this.state;
     if (state !== this.state || selectedUnitId !== this.selectedUnitId) this.roster.hidePopover();
     this.state = state;
     this.selectedUnitId = selectedUnitId;
     this.render();
     this.renderAlerts();
     this.council.refresh();
-    this.showEventToast(events);
+    this.showEventToast(events, before);
   }
 
   private readonly decisions = document.querySelector<HTMLDialogElement>('#turn-decisions')!;
@@ -347,9 +352,15 @@ export class HudController {
     this.combatContext.textContent = context;
     this.combatContext.hidden = !context;
     this.combatAtkName.textContent = odds.attackerName;
-    this.combatAtkStr.textContent = String(odds.attackerEffective);
+    this.combatAtkStr.textContent = odds.terrain ? String(odds.attackerEffective) : '—';
     this.combatDefName.textContent = odds.defenderName;
-    this.combatDefStr.textContent = String(odds.defenderEffective);
+    this.combatDefStr.textContent = odds.terrain ? String(odds.defenderEffective) : '—';
+    const ground = odds.terrain;
+    this.combatGroundArt.hidden = !ground;
+    if (ground) this.combatGroundArt.src = '/assets/terrain_connected/portraits/' + ground.id + '.png';
+    const {name, effect} = combatGround(ground);
+    this.combatGroundName.textContent = name;
+    this.combatGroundEffect.textContent = effect;
   }
 
   updateMoveMode(mode: MoveMode): void {
@@ -383,18 +394,15 @@ export class HudController {
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.add('hidden'), 4500);
   }
 
-  private showEventToast(events: SimEvent[]): void {
+  private showEventToast(events: SimEvent[], before: GameState): void {
     for (const ev of events) {
       if (ev.type === 'LOYALTY_CHANGED' && ev.loss > 0)
         this.showToast(this.state.cities[ev.cityId]!.name + ' · Loyalty falling');
       else if (ev.type === 'COMBAT_RESOLVED' && !ev.capturedCityId) {
-        this.showToast(
-          ev.attackerWon
-            ? 'Victory in combat!'
-            : ev.withdrew
-              ? 'Cavalry withdrew!'
-              : 'Unit defeated!',
-        );
+        const attacking = before.units[ev.attackerId]?.ownerCivId === this.human.id;
+        if (!attacking && (!ev.defenderId || before.units[ev.defenderId]?.ownerCivId !== this.human.id)) continue;
+        const result = ev.withdrew ? 'Cavalry withdrew!' : attacking === ev.attackerWon ? 'Victory in combat!' : 'Unit defeated!';
+        this.showToast(result + ' ' + combatGround(ev.terrain).summary);
       } else if (ev.type === 'UNIT_UPGRADED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {
         this.showToast(UNITS_BY_ID[ev.fromTypeId]!.name + ' upgraded to ' + UNITS_BY_ID[ev.toTypeId]!.name);
       } else if (ev.type === 'UNIT_REST_CHANGED') {

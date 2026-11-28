@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-async function openCombatScene(page, tutorial, nearby = true) {
+async function openCombatScene(page, tutorial, nearby = true, cavalry = false) {
   await page.goto('/');
-  await page.evaluate(async ({tutorial, nearby}) => {
+  await page.evaluate(async ({tutorial, nearby, cavalry}) => {
     await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
     const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
     const state = await loadGameState('autosave');
@@ -13,9 +13,15 @@ async function openCombatScene(page, tutorial, nearby = true) {
     state.units['player-settler'] = {...warrior, id:'player-settler', typeId:'settler'};
     state.units['distant-guard'] = {...state.units['rome-test'], id:'distant-guard', pos:{x:20,y:17}};
     if (!nearby) delete state.units['rome-test'];
-    for (const p of [pos, {x:19,y:15}, {x:20,y:17}]) state.map.tiles[p.y * state.map.width + p.x].terrain = 'grassland';
+    for (const [x,y,terrain] of [[20,14,'grassland'], [19,15,'grassland'], [21,13,'hills'], [20,17,'forest']])
+      state.map.tiles[y * state.map.width + x].terrain = terrain;
+    if (cavalry) {
+      warrior.typeId = 'horseman';
+      state.map.tiles[15 * state.map.width + 19].terrain = 'plains';
+      state.units['egypt-test'].typeId = 'settler';
+    }
     await saveGameState('autosave', state, [], tutorial);
-  }, {tutorial, nearby});
+  }, {tutorial, nearby, cavalry});
   await page.reload();
   await page.locator('#start-continue').click();
   await page.getByRole('button', {name:'Acknowledge'}).click();
@@ -124,6 +130,7 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await page.mouse.move(592, 450);
   await expect(panel).toBeVisible();
   await expect(panel.locator('#combat-win')).toHaveText('50%');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('No terrain bonus');
   await expect(panel.locator('#combat-context')).toHaveText('In range · Rome (19, 15)');
   // Nameplate above the Roman warrior, geometrically over another diamond.
   await page.mouse.move(592, 380);
@@ -131,8 +138,12 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await expect(panel).toBeVisible();
   await page.mouse.move(848, 450);
   await expect(panel.locator('#combat-context')).toHaveText('Egypt · At peace');
+  await expect(panel.locator('#combat-ground-name')).toHaveText('Hills');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +40% strength');
+  await expect(panel.locator('#combat-def-str')).toHaveText('1.4');
   await page.mouse.move(528, 546);
   await expect(panel.locator('#combat-context')).toHaveText('Attack unavailable this turn');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +50% strength');
   await page.mouse.move(848, 514);
   await expect(panel).toContainText('In range · Rome (19, 15)');
   await page.mouse.move(720, 450);
@@ -147,6 +158,7 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await expect(panel).toContainText('In range · Egypt (21, 13)');
   await page.mouse.move(720, 450);
   await expect(panel).toContainText('In range · Egypt (21, 13)');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +40% strength');
   await page.mouse.click(720, 450);
   await page.mouse.move(592, 450);
   await expect(page.locator('#unit-name')).toContainText('Settler');
@@ -156,6 +168,26 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await page.locator('#btn-history').click();
   await expect(page.locator('#chronicle-pages')).toContainText(/Battle (won|lost)/);
   await expect(page.locator('#chronicle-pages')).toContainText('Battle at (19, 15)');
+  await expect(page.locator('#chronicle-pages')).toContainText('Grassland · No terrain bonus');
+});
+
+test('a plains charge shows its attack bonus through the battle report and excludes unopposed captures', async ({page}, info) => {
+  await page.setViewportSize({width:1440, height:900});
+  await openCombatScene(page, undefined, true, true);
+  await page.mouse.click(720, 450);
+  const panel = page.locator('#combat-preview');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('Attacker +25% strength');
+  await expect(panel.locator('#combat-atk-str')).toHaveText('2.5');
+  await panel.screenshot({path:info.outputPath('plains-charge.png')});
+  await page.mouse.move(848, 450);
+  await expect(panel.locator('#combat-ground-name')).toHaveText('Unopposed capture');
+  await expect(panel.locator('#combat-win')).toHaveText('100%');
+  await page.mouse.move(592, 450);
+  await expect(panel.locator('#combat-ground-name')).toHaveText('Plains');
+  await page.mouse.click(592, 380);
+  await expect(page.locator('#hud-toast')).toContainText('Plains · Attacker +25% strength');
+  await page.locator('#btn-history').click();
+  await expect(page.locator('#chronicle-pages')).toContainText('Plains · Attacker +25% strength');
 });
 
 test('identical troops show their civilization and current treaty, including after diplomacy', async ({ page }) => {

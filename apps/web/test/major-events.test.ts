@@ -65,7 +65,7 @@ it('reports city loss through combat or loyalty, and gives the endgame priority'
   const { before, state, human, rival, home } = campaign();
   home.ownerCivId = rival.id;
   const capture: SimEvent = { type: 'COMBAT_RESOLVED', attackerId: 'invader', defenderId: null, target: home.pos,
-    attackerHpAfter: 10, defenderHpAfter: 0, attackerWon: true, capturedCityId: home.id };
+    attackerHpAfter: 10, defenderHpAfter: 0, attackerWon: true, terrain:null, capturedCityId: home.id };
   const flip: SimEvent = { type: 'CITY_FLIPPED', cityId: home.id, from: human.id, to: rival.id };
   for (const event of [capture, flip]) {
     expect(majorEvents(before, state, [event])[0]).toMatchObject({ title: 'Rome lost', urgent: true, body: expect.stringContaining('Egypt') });

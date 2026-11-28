@@ -2,6 +2,7 @@ import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, UNI
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { majorEvents } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
+import { combatGround } from './combatGround.js';
 
 export interface HistoryEntry {
   turn: number;
@@ -74,7 +75,8 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       const withdrew = event.withdrew;
       const won = (attacker?.ownerCivId === human.id) === event.attackerWon;
       record(withdrew ? 'Cavalry withdrew' : won ? 'Battle won' : 'Battle lost',
-        'Battle at (' + event.target.x + ', ' + event.target.y + ').', [attacker, defender].flatMap(unit => unit ? [unit.ownerCivId] : []));
+        'Battle at (' + event.target.x + ', ' + event.target.y + '). ' + combatGround(event.terrain).summary,
+        [attacker, defender].flatMap(unit => unit ? [unit.ownerCivId] : []));
     }
   }
   // An anonymous world report stays anonymous even after its author is encountered.

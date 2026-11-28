@@ -14,7 +14,7 @@ const lessons = {
   units: ['Give a field order', 'Choose Move / attack, then pick a destination on the map. To hold this position, choose Fortify.'],
   destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
   turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
-  combat: ['Check the odds', 'Point to an enemy to preview combat. The odds stay here when your unit has a target in range.'],
+  combat: ['Check the odds', 'Point to an enemy to see how its terrain affects each side. The odds stay here while a target is in range.'],
   diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
   council: ['Consult an advisor', 'Select a portrait to hear that advisor’s proposal. You decide whether to issue the order.'],
   victory: ['Choose a victory path', 'Compare the four tracks to see how far each civilization has come.'],

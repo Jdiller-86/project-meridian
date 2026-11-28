@@ -23,6 +23,7 @@ export const TerrainDefSchema = z.object({
   passable: z.boolean(),
   domain: z.enum(['land', 'naval', 'impassable']),
   defenseBonus: z.number().min(0),
+  mountedAttackBonus: z.number().nonnegative().optional(),
   notes: z.string(),
 });
 export type TerrainDef = z.infer<typeof TerrainDefSchema>;

@@ -21,6 +21,7 @@
     "passable": true,
     "domain": "land",
     "defenseBonus": 0,
+    "mountedAttackBonus": 0.25,
     "notes": "Balanced food and production"
   },
   {
@@ -44,7 +45,7 @@
     "moveCost": 2,
     "passable": true,
     "domain": "land",
-    "defenseBonus": 0.5,
+    "defenseBonus": 0.4,
     "notes": "Mines and defensive chokepoints"
   },
   {
@@ -92,7 +93,7 @@
     "moveCost": 1,
     "passable": true,
     "domain": "naval",
-    "defenseBonus": 0,
+    "defenseBonus": 0.15,
     "notes": "Trade and early Galley travel"
   },
   {

@@ -5,6 +5,38 @@ import { getTileIndex } from '../src/grid/iso.js';
 import { computeExactWinProbability, previewCombat } from '../src/systems/combat.js';
 
 describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
+  it.each([
+    ['grassland', 'warrior', 0, 0, 1, 1, 149, true],
+    ['forest', 'warrior', 0, 0.5, 1, 1.5, 149, false],
+    ['hills', 'warrior', 0, 0.4, 1, 1.4, 149, false],
+    ['plains', 'warrior', 0, 0, 1, 1, 149, true],
+    ['grassland', 'horseman', 0, 0, 2, 1, 5, false],
+    ['plains', 'horseman', 0.25, 0, 2.5, 1, 5, true],
+    ['plains', 'tank', 0.25, 0, 15, 1, 149, true],
+    ['coast', 'galley', 0, 0.15, 1, 1.15, 149, false],
+    ['ocean', 'galley', 0, 0, 1, 1, 149, true],
+  ] as const)('applies %s terrain to the preview and resolved %s attack', (terrain, unit, attackBonus, defenseBonus, attack, defense, roll, wins) => {
+    const state = established(2026);
+    const attacker = state.units.unit_rome_warrior_1!;
+    if (unit === 'galley') state.civs.find(civ => civ.id === attacker.ownerCivId)!.unlockedTechs.push('navigation');
+    attacker.typeId = unit;
+    attacker.hp = 1;
+    attacker.pos = {x:0,y:1};
+    const target = {x:1,y:1};
+    const defender = {...attacker, id:'guard', pos:target, ownerCivId:'civ_barbarians', typeId:unit === 'galley' ? 'galley' : 'warrior'};
+    state.units = {[attacker.id]:attacker, guard:defender};
+    state.map.tiles[getTileIndex(0,1,state.map.width)]!.terrain = unit === 'galley' ? 'coast' : 'plains';
+    state.map.tiles[getTileIndex(1,1,state.map.width)]!.terrain = terrain;
+    state.rngState = roll;
+    const odds = previewCombat(state, attacker.id, target)!;
+    expect(odds.terrain).toEqual({id:terrain, attackBonus, defenseBonus});
+    expect([odds.attackerEffective, odds.defenderEffective]).toEqual([attack, defense]);
+    // Both units have one hit point. The same roll can decide differently on different ground.
+    expect(odds.winProbability).toBeCloseTo(100 * attack / (attack + defense));
+    const result = applyCommand(state, {type:'ATTACK_TILE', attackerId:attacker.id, target});
+    expect(result.events).toContainEqual(expect.objectContaining({type:'COMBAT_RESOLVED', attackerWon:wins, terrain:odds.terrain}));
+  });
+
   it('merges 3 identical Warriors into a 10-HP Army', () => {
     const state = established(2026);
     const w1 = state.units['unit_rome_warrior_1']!;
@@ -83,6 +115,7 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
     expect(first.units.guard).toBeUndefined();
     expect(first.map.tiles[getTileIndex(1, 1, state.map.width)]!.hasBarbarianCamp).toBe(true);
     expect(first.civs[0]!.gold).toBe(state.civs[0]!.gold);
+    expect(previewCombat(first, second.id, target)).toMatchObject({terrain:null, winProbability:100});
     const lastAttack = applyCommand(first, attack(second.id));
     const final = lastAttack.nextState;
     expect(lastAttack.events.filter(e => e.type === 'SITE_DISCOVERED')).toEqual([{
