@@ -265,6 +265,47 @@ test('group orders are contextual, cancellable and move all ready units just onc
   await expect(page.locator('#btn-move-group')).toBeHidden();
 });
 
+test('a scout can start and stop auto-exploration from its unit bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('unit-cycle');
+    const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const scout = { ...state.units.rider, typeId: 'scout', movesLeft: 1 };
+    state.units = { [scout.id]: scout };
+    const human = state.civs.find(c => c.isHuman);
+    for (const tile of state.map.tiles) {
+      tile.terrain = tile.y === 14 && tile.x >= 20 ? 'grassland' : 'ocean';
+      tile.hasRoad = tile.hasRailroad = tile.hasVillage = tile.hasRuins = tile.hasBarbarianCamp = false;
+      tile.ownerCivId = null;
+    }
+    human.exploredBitset.fill(0);
+    human.visibleBitset.fill(0);
+    for (const tile of state.map.tiles) {
+      if (Math.abs(tile.x - scout.pos.x) > 3 || Math.abs(tile.y - scout.pos.y) > 3) continue;
+      const index = tile.y * state.map.width + tile.x;
+      human.visibleBitset[index >>> 5] |= 1 << (index & 31);
+      human.exploredBitset[index >>> 5] |= 1 << (index & 31);
+    }
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-next-unit').click();
+  const toggle = page.getByRole('button', { name: 'Auto-explore', exact: true });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(page.locator('#hud-toast')).toContainText('Scout is auto-exploring');
+  await page.mouse.click(784, 482);
+  await expect(page.locator('#unit-position')).toHaveText('Tile (21, 14)');
+  await expect(page.locator('#unit-status')).toHaveText('Auto-exploring');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(page.locator('#unit-status')).toHaveText('Out of moves');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('Move previews arrival by turn and carries a distant order into the next turn', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});
   await page.goto('/');

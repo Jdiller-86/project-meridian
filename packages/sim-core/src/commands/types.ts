@@ -23,6 +23,7 @@ export type PlayerCommand =
   | { type: 'DISEMBARK'; unitId: UnitId; target: GridCoord }
   | { type: 'LAUNCH_SPACESHIP'; civId: CivId }
   | { type: 'MOVE_UNIT'; unitId: UnitId; path: GridCoord[]; moveStack?: boolean; queue?: boolean }
+  | { type: 'SET_AUTO_EXPLORE'; unitId: UnitId; enabled: boolean }
   | { type: 'CANCEL_MOVE'; unitId: UnitId }
   | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord }
   | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
@@ -55,6 +56,7 @@ export type GameCommand = PlayerCommand | { type: 'AI_CHOICE'; choices: PlayerCo
 export type SimEvent =
   | { type: 'CIV_ELIMINATED'; civId: CivId }
   | { type: 'UNIT_MOVED'; unitId: UnitId; from: GridCoord; to: GridCoord; path: GridCoord[] }
+  | { type: 'AUTO_EXPLORE_CHANGED'; unitId: UnitId; status: 'started' | 'cancelled' | 'danger' | 'complete' }
   | { type: 'MOVE_ORDER_CHANGED'; unitId: UnitId; status: 'queued' | 'cancelled' | 'blocked' | 'arrived' }
   | {
       type: 'COMBAT_RESOLVED';

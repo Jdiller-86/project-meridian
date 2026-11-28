@@ -108,7 +108,8 @@ async function bootstrap(): Promise<void> {
     const current = selectedUnitId ? state.units[selectedUnitId] : undefined;
     const remaining = current && res.nextState.units[current.id];
     const finished = current && (remaining
-      ? (current.movesLeft > 0 && remaining.movesLeft <= 0) || (!current.march && !!remaining.march)
+      ? (current.movesLeft > 0 && remaining.movesLeft <= 0) || (!current.march && !!remaining.march) ||
+        (!current.autoExplore && !!remaining.autoExplore)
       : res.events.some(ev => ev.type === 'COMBAT_RESOLVED' && ev.attackerId === current.id));
     if (finished) {
       selectedUnitId = nextReadyUnit(res.nextState, current.id, Object.keys(state.units))?.id ?? null;
@@ -242,6 +243,7 @@ async function bootstrap(): Promise<void> {
                   return true;
                 case 'UNIT_MOVED':
                   return step.nextState.units[e.unitId]?.ownerCivId === human.id || (visible(e.to) && visible(e.from));
+                case 'AUTO_EXPLORE_CHANGED':
                 case 'MOVE_ORDER_CHANGED':
                   return step.nextState.units[e.unitId]?.ownerCivId === human.id;
                 case 'COMBAT_RESOLVED':

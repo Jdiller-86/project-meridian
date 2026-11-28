@@ -10,6 +10,7 @@ import { CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
+import { exploreTurn } from '../systems/exploration.js';
 import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
 import { visitSite } from '../systems/discoveries.js';
 import { resolveCombat } from '../systems/combat.js';
@@ -127,6 +128,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         ship = nextState.units[cmd.shipId];
       if (!unit || !ship || !canEmbark(nextState, unit, ship))
         return reject(state, cmd.type, 'No available transport in reach');
+      delete unit.autoExplore;
       delete unit.march;
       unit.transportId = ship.id;
       ship.cargoUnitIds.push(unit.id);
@@ -167,7 +169,22 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       const movers = cmd.moveStack ? getMoveGroup(nextState, unit) : [unit];
       if (cmd.moveStack && movers.length < 2) return reject(state, cmd.type, 'Choose two ready units on one tile');
       const events = moveAlongPath(nextState, movers, cmd.path, !!cmd.queue);
+      if (events.length) delete unit.autoExplore;
       return events.length ? {nextState, events} : reject(state, cmd.type, 'Could not move along path');
+    }
+    case 'SET_AUTO_EXPLORE': {
+      const scout = nextState.units[cmd.unitId];
+      if (scout?.typeId !== 'scout') return reject(state, cmd.type, 'Choose a scout');
+      if (cmd.enabled === !!scout.autoExplore) return { nextState: state, events: [] };
+      if (!cmd.enabled) {
+        delete scout.autoExplore;
+        return { nextState, events: [{ type: 'AUTO_EXPLORE_CHANGED', unitId: scout.id, status: 'cancelled' }] };
+      }
+      delete scout.march;
+      scout.fortified = false;
+      scout.autoExplore = true;
+      return { nextState, events: [{ type: 'AUTO_EXPLORE_CHANGED', unitId: scout.id, status: 'started' },
+        ...exploreTurn(nextState, scout)] };
     }
     case 'CANCEL_MOVE': {
       const unit = nextState.units[cmd.unitId];
@@ -201,6 +218,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       if (events.length === 0) {
         return reject(nextState, cmd.type, 'No valid combat target on tile');
       }
+      delete unit.autoExplore;
       delete unit.march;
       for (const contender of [active, defendingCiv]) {
         if (!isEliminated(state, contender) && isEliminated(nextState, contender)) {
@@ -272,6 +290,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         if (unit.hp >= unit.maxHp) return reject(state, cmd.type, 'Unit is at full health');
         if (unit.movesLeft <= 0) return reject(state, cmd.type, 'No moves left');
         unit.fortified = false;
+        delete unit.autoExplore;
         delete unit.march;
         unit.resting = true;
         unit.movesLeft = 0;
@@ -284,6 +303,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     case 'FORTIFY_UNIT': {
       const unit = nextState.units[cmd.unitId];
       if (!unit) return reject(nextState, cmd.type, 'Unit not found');
+      delete unit.autoExplore;
       delete unit.march;
       unit.fortified = true;
       unit.movesLeft = 0;
@@ -502,7 +522,13 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         return reject(nextState, cmd.type, 'Not active civilization');
       }
       const events = resolveEndTurn(nextState, cmd.civId);
-      if (!nextState.winner) events.push(...resumeMarches(nextState));
+      if (!nextState.winner) {
+        events.push(...resumeMarches(nextState));
+        for (const unit of Object.values(nextState.units)) {
+          if (unit.autoExplore && unit.ownerCivId === nextState.civs[nextState.activeCivIndex]!.id)
+            events.push(...exploreTurn(nextState, unit));
+        }
+      }
       return { nextState, events };
     }
   }

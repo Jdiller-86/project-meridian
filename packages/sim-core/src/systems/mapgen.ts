@@ -506,6 +506,8 @@ export function restoreGameState(saved: GameState): GameState {
         id === u.id &&
         UNITS_BY_ID[u.typeId] &&
         Number.isFinite(u.movesLeft) &&
+        (u.autoExplore === undefined || (u.autoExplore === true && u.typeId === 'scout' &&
+          !u.fortified && !u.resting && !u.transportId && !u.march)) &&
         (u.march === undefined || (u.march && !u.transportId && !u.resting && !u.fortified &&
           (u.march.group === undefined || (typeof u.march.group === 'string' && u.march.group.length > 0)) &&
           validMarchPath(saved, u.pos, u.march.path))) &&

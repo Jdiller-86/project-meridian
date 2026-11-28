@@ -9,6 +9,7 @@ export function foundingSettler(state: GameState) {
 export function unitStatus(unit: Unit) {
   if (unit.transportId) return 'Embarked';
   if (unit.resting) return 'Resting';
+  if (unit.autoExplore) return 'Auto-exploring';
   if (unit.march) return 'Marching';
   if (unit.fortified) return 'Fortified';
   return unit.movesLeft > 0 ? 'Ready' : 'Out of moves';

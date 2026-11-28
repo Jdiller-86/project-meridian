@@ -69,6 +69,7 @@ export interface Unit {
   winsCount: number;
   fortified: boolean;
   resting?: boolean;
+  autoExplore?: true;
   march?: { path: GridCoord[]; group?: string };
   transportId?: UnitId;
   attacksUsed?: number;

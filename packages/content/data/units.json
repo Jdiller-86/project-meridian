@@ -40,7 +40,7 @@
     "requiredResources": [],
     "domain": "land",
     "role": "Explores the frontier and makes first contact",
-    "special": "Sees one tile farther, even on hills. Defends when attacked"
+    "special": "Sees one tile farther, even on hills. Turn on Auto-explore to chart new ground each turn. Defends when attacked"
   },
   {
     "id": "archer",

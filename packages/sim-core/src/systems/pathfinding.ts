@@ -31,11 +31,11 @@ export function getTileMoveCost(
 
 // A group order is for ready units of one movement domain on the leader's tile.
 export function getMoveGroup(state: GameState, leader: Unit): Unit[] {
-  if (leader.transportId || leader.resting || leader.fortified || leader.march || leader.movesLeft <= 0) return [];
+  if (leader.transportId || leader.resting || leader.fortified || leader.march || leader.autoExplore || leader.movesLeft <= 0) return [];
   const domain = UNITS_BY_ID[leader.typeId]?.domain;
   return Object.values(state.units).filter(u =>
     u.ownerCivId === leader.ownerCivId && u.pos.x === leader.pos.x && u.pos.y === leader.pos.y &&
-    !u.transportId && !u.resting && !u.fortified && !u.march && u.movesLeft > 0 && UNITS_BY_ID[u.typeId]?.domain === domain);
+    !u.transportId && !u.resting && !u.fortified && !u.march && !u.autoExplore && u.movesLeft > 0 && UNITS_BY_ID[u.typeId]?.domain === domain);
 }
 
 export function canEmbark(state: GameState, unit: Unit, ship: Unit): boolean {

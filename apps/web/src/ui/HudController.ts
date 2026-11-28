@@ -107,6 +107,7 @@ export class HudController {
   private readonly formArmyBtn = document.getElementById('btn-form-army')!;
   private readonly foundCityBtn = document.getElementById('btn-found-city')!;
   private readonly moveBtn = document.getElementById('btn-move')!;
+  private readonly autoExploreBtn = document.querySelector<HTMLButtonElement>('#btn-auto-explore')!;
   private readonly cancelRoute = document.getElementById('btn-cancel-route')!;
   private readonly restBtn = document.querySelector<HTMLButtonElement>('#btn-rest')!;
   private readonly fortifyBtn = document.getElementById('btn-fortify')!;
@@ -401,6 +402,14 @@ export class HudController {
           if (ev.resting) this.showToast(`${name} resting until healed`);
           else if (unit.hp === unit.maxHp) this.showToast(`${name} fully healed`);
         }
+      } else if (ev.type === 'AUTO_EXPLORE_CHANGED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {
+        const notes = {
+          started: 'Scout is auto-exploring',
+          cancelled: 'Scout is back under your control',
+          danger: 'Scout stopped exploring · Enemy nearby',
+          complete: 'Scout stopped exploring · No safe route to uncharted ground',
+        };
+        this.showToast(notes[ev.status]);
       } else if (ev.type === 'MOVE_ORDER_CHANGED') {
         const unit = this.state.units[ev.unitId];
         if (unit?.ownerCivId === this.human.id) {
@@ -451,6 +460,10 @@ export class HudController {
       document.querySelector<HTMLCanvasElement>('#app canvas')?.focus({ preventScroll: true });
     });
     this.moveBtn.addEventListener('click', () => this.actions.onToggleMove());
+    this.autoExploreBtn.onclick = () => {
+      const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
+      if (unit) this.actions.dispatch({ type: 'SET_AUTO_EXPLORE', unitId: unit.id, enabled: !unit.autoExplore });
+    };
     this.cancelRoute.onclick = () => {
       if (this.selectedUnitId) this.actions.dispatch({type:'CANCEL_MOVE', unitId:this.selectedUnitId});
     };
@@ -598,6 +611,12 @@ export class HudController {
       }
     }
     const unavailable = Boolean(unit.transportId || unit.resting);
+    this.autoExploreBtn.hidden = unit.typeId !== 'scout' || unavailable;
+    this.autoExploreBtn.setAttribute('aria-pressed', String(!!unit.autoExplore));
+    const exploreHint = unit.autoExplore ? 'Stop exploring and take control of this scout.'
+      : 'Chart new ground each turn. The scout stops if threatened or out of safe routes.';
+    this.autoExploreBtn.dataset.tip = exploreHint;
+    this.autoExploreBtn.setAttribute('aria-description', exploreHint);
     this.moveBtn.classList.toggle('hidden', unavailable);
     this.fortifyBtn.classList.toggle('hidden', unavailable);
     this.restBtn.hidden = Boolean(unit.transportId) || unit.hp >= unit.maxHp;

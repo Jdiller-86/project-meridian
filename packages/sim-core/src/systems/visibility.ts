@@ -48,6 +48,10 @@ function revealRadius(
   }
 }
 
+export function unitSightRadius(typeId: string, terrain: string): number {
+  return (terrain === 'hills' ? 3 : 2) + (UNITS_BY_ID[typeId]!.sightBonus ?? 0);
+}
+
 export function recomputeVisibility(state: GameState, civId: CivId): void {
   const civ = state.civs.find((c) => c.id === civId);
   if (!civ) return;
@@ -58,7 +62,7 @@ export function recomputeVisibility(state: GameState, civId: CivId): void {
   for (const unit of Object.values(state.units)) {
     if (unit.transportId || unit.ownerCivId !== civId) continue;
     const tile = tiles[getTileIndex(unit.pos.x, unit.pos.y, width)];
-    const radius = (tile?.terrain === 'hills' ? 3 : 2) + (UNITS_BY_ID[unit.typeId]!.sightBonus ?? 0);
+    const radius = unitSightRadius(unit.typeId, tile!.terrain);
     revealRadius(state, civ, unit.pos.x, unit.pos.y, radius);
   }
 
