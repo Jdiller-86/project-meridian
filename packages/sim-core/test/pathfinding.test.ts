@@ -1,8 +1,10 @@
 import { established } from './established.js';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import { describe, expect, it } from 'vitest';
-import { findPath, getReachableTiles } from '../src/systems/pathfinding.js';
+import { findPath, getReachableTiles, getTileMoveCost } from '../src/systems/pathfinding.js';
 import { getTileIndex } from '../src/grid/iso.js';
+import { UNIT_LIST } from '@meridian/content';
+import { runAiTurn } from '../src/ai/utilityAI.js';
 
 describe('8-directional A* pathfinding', () => {
   it('finds shortest path across cylindrical x wrap seam', () => {
@@ -57,6 +59,38 @@ describe('8-directional A* pathfinding', () => {
   });
 });
 
+it('restricts entry, landings and melee on peaks by unit type while preserving bow fire and flight', () => {
+  const s = established(2026), unit = s.units.unit_rome_warrior_1!;
+  const target = {x:6,y:5}, tile = s.map.tiles[getTileIndex(6,5,s.map.width)]!;
+  Object.assign(tile,{terrain:'mountain',hasRoad:true,hasRailroad:true,hasBarbarianCamp:false});
+  expect(UNIT_LIST.filter(type => getTileMoveCost(tile,type,[]) !== null).map(type => type.id))
+    .toEqual(['rifleman','infantry','aircraft']);
+  unit.pos = {x:5,y:5};
+  s.units = {[unit.id]:unit};
+  const ship = s.units.ship = {...unit,id:'ship',typeId:'galley',cargoUnitIds:[unit.id]};
+  unit.transportId = ship.id;
+  const land = {type:'DISEMBARK' as const,unitId:unit.id,target};
+  expect(applyCommand(s,land).events[0]?.type).toBe('COMMAND_REJECTED');
+  unit.typeId = 'rifleman';
+  expect(applyCommand(s,land).nextState.units[unit.id]).toMatchObject({pos:target,movesLeft:0});
+  delete unit.transportId;
+  delete s.units.ship;
+  s.units.enemy = {...unit,id:'enemy',typeId:'infantry',ownerCivId:'civ_barbarians',pos:target};
+  s.civs[0]!.visibleBitset.fill(-1);
+  const assault = {type:'ATTACK_TILE' as const,attackerId:unit.id,target};
+  for (const typeId of ['warrior','horseman','tank']) {
+    unit.typeId = typeId;
+    expect(getReachableTiles(s,unit.id).has('6,5')).toBe(false);
+    expect(applyCommand(s,assault).events[0]?.type).toBe('COMMAND_REJECTED');
+  }
+  unit.typeId = 'rifleman';
+  expect(getReachableTiles(s,unit.id).get('6,5')?.isAttackTarget).toBe(true);
+  expect(applyCommand(s,assault).events[0]?.type).toBe('COMBAT_RESOLVED');
+  s.units.enemy.hp = 1;
+  expect(runAiTurn(s).events).toContainEqual(expect.objectContaining({type:'COMBAT_RESOLVED',attackerId:unit.id,target}));
+  unit.typeId = 'archer';
+  expect(applyCommand(s,assault).events[0]?.type).toBe('RANGED_ATTACK_RESOLVED');
+});
 it('keeps a group together at the shortest movement allowance and leaves other units in place', () => {
   const s = established(2026);
   const lead = s.units.unit_rome_warrior_1!;

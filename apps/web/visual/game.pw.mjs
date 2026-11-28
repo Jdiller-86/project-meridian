@@ -343,6 +343,36 @@ test('a scout can start and stop auto-exploration from its unit bar', async ({ p
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('a Rifleman can select and climb a peak using the map movement order', async ({page}, info) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('unit-cycle');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const rifle = state.units.rider;
+    Object.assign(rifle,{typeId:'rifleman',movesLeft:1});
+    state.units = {[rifle.id]:rifle};
+    Object.assign(state.map.tiles[14 * state.map.width + 21],{
+      terrain:'mountain',hasRoad:true,hasRailroad:true,hasBarbarianCamp:false,
+    });
+    await saveGameState('autosave',state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-next-unit').click();
+  await page.locator('#btn-move').click();
+  await page.mouse.move(784,482);
+  await expect(page.locator('#app canvas')).toHaveAttribute('aria-description','This turn');
+  await expect(page.getByRole('region',{name:'Tile information'})).toContainText('Climbing ends movement');
+  await page.mouse.click(784,482);
+  await expect(page.locator('#hud-forces')).toContainText('Rome · Rifleman');
+  await page.mouse.click(784,482);
+  await expect(page.locator('#unit-position')).toHaveText('Tile (21, 14)');
+  await expect(page.locator('#unit-status')).toHaveText('Out of moves');
+  await page.screenshot({path:info.outputPath('ridge-crossing.png')});
+});
+
 test('Move previews arrival by turn and carries a distant order into the next turn', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});
   await page.goto('/');

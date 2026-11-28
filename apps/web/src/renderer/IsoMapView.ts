@@ -581,9 +581,7 @@ export class IsoMapView {
     const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
     if (this.moveMode === 'group' && unit) {
       const members = getMoveGroup(this.state, unit);
-      const slowest = members.reduce((a, b) => a.movesLeft <= b.movesLeft ? a : b, unit);
-      this.reachable = getReachableTiles(this.state, slowest.id);
-      for (const [key, tile] of this.reachable) if (tile.isAttackTarget) this.reachable.delete(key);
+      this.reachable = getReachableTiles(this.state, unit.id, members);
     } else {
       this.reachable = unit ? getReachableTiles(this.state, unit.id) : new Map();
       if (this.moveMode === 'attack' && unit) {
@@ -829,11 +827,11 @@ export class IsoMapView {
     if (seen && !attack && this.state.map.tiles[getTileIndex(target.x, target.y, this.state.map.width)]?.hasBarbarianCamp) return null;
     if (seen && !attack && [...Object.values(this.state.units), ...Object.values(this.state.cities)].some(
       actor => actor.ownerCivId !== civ.id && actor.pos.x === target.x && actor.pos.y === target.y)) return null;
-    const route = findPath(this.state, unit.id, target, civ);
+    const group = this.moveMode === 'group' ? getMoveGroup(this.state, unit) : undefined;
+    const route = findPath(this.state, unit.id, target, civ, group);
     if (!route?.path.length) return null;
-    const movers = this.moveMode === 'group' ? getMoveGroup(this.state, unit) : [unit];
     let path = route.path;
-    let turns = routeTurns(this.state, movers, path);
+    let turns = routeTurns(this.state, group ?? [unit], path);
     if (reachable && turns.at(-1) !== 1 && chebyshevDistance(unit.pos, target, this.state.map.width) === 1) {
       path = [target];
       turns = [1];
@@ -1212,6 +1210,14 @@ export class IsoMapView {
     this.app.canvas.dataset.hover = nextCursor;
 
     const details: string[] = [];
+    if (tile.terrain === 'mountain') {
+      const type = selectedUnit && UNITS_BY_ID[selectedUnit.typeId];
+      if (type?.domain === 'air') details.push('Aircraft can fly over');
+      else if (this.moveMode === 'group' && selectedUnit &&
+        getMoveGroup(this.state, selectedUnit).some(u => !UNITS_BY_ID[u.typeId]!.crossesMountains))
+        details.push('This group needs a route around the peak');
+      else details.push(type?.crossesMountains ? 'Climbing ends movement for the turn' : 'Riflemen and Infantry can climb');
+    }
     const defense = visible ? siteDefense(this.state, tile) : null;
     if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
     if (defense) details.push(defense.name + ' · Base defense ' + defense.base.strength + ' · ' + defense.hp + '/' + defense.base.hp + ' HP');
@@ -1220,7 +1226,7 @@ export class IsoMapView {
     if (tile.improvement) details.push(IMPROVEMENTS_BY_ID[tile.improvement]!.name);
     const resource = this.revealedResource(tile);
     if (resource) details.push(resource.name + (tile.connectedResource ? ' / Connected' : ''));
-    if (tile.hasRoad) details.push(tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
+    if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
     if (tile.ownerCivId) {
       const owner = this.state.civs.find(c => c.id === tile.ownerCivId);
       details.push((CIVS_BY_ID[owner?.templateId ?? '']?.name ?? 'Barbarians') + ' territory');

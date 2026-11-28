@@ -13,6 +13,7 @@ export function getTileMoveCost(
 ): number | null {
   const terrainDef = TERRAIN_BY_ID[tile.terrain];
   if (unitDef.domain === 'air') return 1;
+  if (tile.terrain === 'mountain' && unitDef.domain === 'land' && unitDef.crossesMountains) return unitDef.move;
   if (!terrainDef || !terrainDef.passable || terrainDef.moveCost === null) {
     return null;
   }
@@ -28,6 +29,21 @@ export function getTileMoveCost(
     return null;
   }
   return 1;
+}
+
+// A group shares a route and can only enter terrain accessible to every member.
+export function terrainCostFor(movers: readonly Unit[], techs: readonly string[]) {
+  const types = [...new Set(movers.map(u => UNITS_BY_ID[u.typeId]!))];
+  if (types.length === 1) return (tile: Tile) => getTileMoveCost(tile, types[0]!, techs);
+  return (tile: Tile): number | null => {
+    let cost = 0;
+    for (const type of types) {
+      const step = getTileMoveCost(tile, type, techs);
+      if (step === null) return null;
+      cost = Math.max(cost, step);
+    }
+    return types.length ? cost : null;
+  };
 }
 
 // A group order is for ready units of one movement domain on the leader's tile.
@@ -64,7 +80,8 @@ export function canDisembark(state: GameState, unit: Unit, target: GridCoord): b
   const x = wrapX(target.x, width);
   if (
     chebyshevDistance(ship.pos, { x, y: target.y }, width) > 1 ||
-    TERRAIN_BY_ID[tiles[getTileIndex(x, target.y, width)]!.terrain]?.domain !== 'land'
+    UNITS_BY_ID[unit.typeId]!.domain !== 'land' ||
+    getTileMoveCost(tiles[getTileIndex(x, target.y, width)]!, UNITS_BY_ID[unit.typeId]!, []) === null
   )
     return false;
   const hostile = (a: { ownerCivId: string; pos: GridCoord }) =>
@@ -108,6 +125,7 @@ export function findPath(
   unitId: string,
   goal: GridCoord,
   observer?: Civilization,
+  group?: readonly Unit[],
 ): { path: GridCoord[]; totalCost: number } | null {
   const unit = state.units[unitId];
   if (!unit || unit.resting) return null;
@@ -118,8 +136,9 @@ export function findPath(
 
   const { width, height, tiles } = state.map;
   const foreign = foreignOccupants(state, unit.ownerCivId, observer);
+  const terrainCost = terrainCostFor(group ?? [unit], unlockedTechs);
   const costOf = (tile: Tile) => observer && getTileVisibility(observer, tile.x, tile.y, width) === 'UNEXPLORED'
-    ? 1 : getTileMoveCost(tile, unitDef, unlockedTechs);
+    ? 1 : terrainCost(tile);
   const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
   const target = { x: wrapX(goal.x, width), y: goal.y };
 
@@ -214,10 +233,11 @@ export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]):
   let remaining = Math.min(...movers.map(u => u.movesLeft));
   let first = true, turn = 1;
   const turns: number[] = [];
+  const terrainCost = terrainCostFor(movers, civ.unlockedTechs);
   for (const step of path) {
     const tile = state.map.tiles[getTileIndex(step.x, step.y, state.map.width)]!;
     const cost = getTileVisibility(civ, step.x, step.y, state.map.width) === 'UNEXPLORED'
-      ? 1 : getTileMoveCost(tile, UNITS_BY_ID[leader.typeId]!, civ.unlockedTechs);
+      ? 1 : terrainCost(tile);
     if (cost === null) return [];
     if (!canTakeStep(remaining, cost, first)) {
       turn++;
@@ -230,7 +250,7 @@ export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]):
   return turns;
 }
 
-export function getReachableTiles(state: GameState, unitId: string): Map<string, ReachableTile> {
+export function getReachableTiles(state: GameState, unitId: string, group?: readonly Unit[]): Map<string, ReachableTile> {
   const result = new Map<string, ReachableTile>();
   const unit = state.units[unitId];
   if (!unit || unit.transportId || unit.resting || unit.movesLeft <= 0) return result;
@@ -239,6 +259,8 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
   if (!unitDef) return result;
   const civ = state.civs.find((c) => c.id === unit.ownerCivId);
   const unlockedTechs = civ?.unlockedTechs ?? [];
+  const movement = group ? Math.min(...group.map(u => u.movesLeft)) : unit.movesLeft;
+  const terrainCost = terrainCostFor(group ?? [unit], unlockedTechs);
 
   const { width, height, tiles } = state.map;
   const foreign = foreignOccupants(state, unit.ownerCivId);
@@ -257,14 +279,14 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
     for (const neighbor of getNeighbors8(current.coord, width, height)) {
       const nKey = key(neighbor);
       const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
-      const stepCost = getTileMoveCost(nTile, unitDef, unlockedTechs);
+      const stepCost = terrainCost(nTile);
       if (stepCost === null) continue;
 
       const owner = foreign.get(getTileIndex(neighbor.x, neighbor.y, width)) ??
         (nTile.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians' ? 'civ_barbarians' : undefined);
       if (owner) {
         if (
-          unitDef.attack > 0 &&
+          !group && unitDef.attack > 0 &&
           !unitDef.rangedShot &&
           current.cost < unit.movesLeft &&
           atWar(state, unit.ownerCivId, owner) &&
@@ -276,20 +298,20 @@ export function getReachableTiles(state: GameState, unitId: string): Map<string,
       }
 
       const nextCost = Math.round((current.cost + stepCost) * 6) / 6;
-      const canStep = nextCost <= unit.movesLeft || (current.cost === 0 && unit.movesLeft > 0);
+      const canStep = nextCost <= movement || (current.cost === 0 && movement > 0);
       if (!canStep) continue;
 
       if (nextCost < (bestCost.get(nKey) ?? Infinity)) {
         bestCost.set(nKey, nextCost);
         result.set(nKey, { coord: neighbor, cost: nextCost, isAttackTarget: false });
-        if (nextCost < unit.movesLeft) {
+        if (nextCost < movement) {
           queue.push({ coord: neighbor, cost: nextCost });
         }
       }
     }
   }
 
-  if (unitDef.rangedShot) {
+  if (!group && unitDef.rangedShot) {
     const range = unitDef.rangedShot.range;
     for (let y = Math.max(0, start.y - range); y <= Math.min(height - 1, start.y + range); y++) {
       for (let dx = -range; dx <= range; dx++) {

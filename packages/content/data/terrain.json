@@ -82,7 +82,7 @@
     "passable": false,
     "domain": "impassable",
     "defenseBonus": 0,
-    "notes": "Natural borders; reveals Iron/Coal nearby"
+    "notes": "Ranges mark natural borders and can reveal nearby iron or coal. Riflemen and Infantry can climb one peak per turn. Aircraft can fly over."
   },
   {
     "id": "coast",

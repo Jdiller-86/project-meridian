@@ -102,6 +102,7 @@ for (const u of UNIT_LIST)
       'Damage on hit': u.rangedShot && u.rangedShot.damage + ' HP',
       Defense: u.defense,
       Movement: u.move,
+      'Mountain travel': u.crossesMountains ? 'Climbing ends movement for the turn' : undefined,
       Production: u.cost,
       Domain: title(u.domain),
       Withdrawal: u.mounted ? 'At 1 HP against a non-mounted defender with at least 2 HP' : undefined,
@@ -157,12 +158,13 @@ for (const t of TERRAIN_LIST) {
       Food: t.food,
       Production: t.prod,
       Trade: t.trade,
-      Domain: title(t.domain),
-      'Movement cost': t.passable ? (t.moveCost ?? '—') : 'Impassable',
+      Domain: t.id === 'mountain' ? 'High ground' : title(t.domain),
+      'Movement cost': t.id === 'mountain' ? 'Climbing ends movement for the turn' : t.passable ? (t.moveCost ?? '—') : 'Impassable',
       'Defense bonus': 100 * t.defenseBonus + '%',
       'Mounted or tank attack into this terrain': t.mountedAttackBonus ? Math.round(100 * t.mountedAttackBonus) + '%' : undefined,
     }),
     links: [
+      ...(t.id === 'mountain' ? [group('Can climb', UNIT_LIST.filter(u => u.crossesMountains).map(u => 'units/' + u.id))] : []),
       group(
         'Local resources',
         byId(

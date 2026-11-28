@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import {applyCommand, findPath, getTileIndex, restoreGameState, routeTurns, type GameState} from '../src/index.js';
+import {applyCommand, findPath, getReachableTiles, getTileIndex, restoreGameState, routeTurns, type GameState} from '../src/index.js';
 import {established} from './established.js';
 
 function road() {
@@ -29,6 +29,46 @@ function nextTurn(start: GameState) {
   return s;
 }
 
+it.each(['rifleman','infantry'])('marches a %s army across a ridge one peak per turn, including after reload', typeId => {
+  const {s,unit,path} = road();
+  Object.assign(unit,{typeId,isArmy:true});
+  const ridge = path.slice(0,3);
+  for (const pos of ridge.slice(0,2)) Object.assign(s.map.tiles[getTileIndex(pos.x,pos.y,s.map.width)]!,{
+    terrain:'mountain',hasRoad:true,hasRailroad:true,
+  });
+  expect(getReachableTiles(s,unit.id).get('0,8')).toMatchObject({cost:1,isAttackTarget:false});
+  expect(getReachableTiles(s,unit.id).has('1,8')).toBe(false);
+  expect(routeTurns(s,[unit],ridge)).toEqual([1,2,3]);
+  const first = applyCommand(s,{type:'MOVE_UNIT',unitId:unit.id,path:ridge,queue:true}).nextState;
+  expect(first.units[unit.id]).toMatchObject({pos:ridge[0],movesLeft:0});
+  const second = nextTurn(restoreGameState(JSON.parse(JSON.stringify(first))));
+  expect(second.units[unit.id]).toMatchObject({pos:ridge[1],movesLeft:0});
+  expect(nextTurn(second).units[unit.id]!.pos).toEqual(ridge[2]);
+});
+
+it('routes a mixed column around known mountains and stops the whole column at an uncharted peak', () => {
+  const {s,unit,path} = road();
+  unit.typeId = 'rifleman';
+  const escort = s.units.escort = {...unit,id:'escort',typeId:'settler'};
+  const group = [unit,escort], peak = path[0]!, beyond = path[1]!;
+  const tile = (x:number,y:number) => s.map.tiles[getTileIndex(x,y,s.map.width)]!;
+  tile(0,8).terrain = 'mountain';
+  tile(0,9).terrain = 'ocean';
+  Object.assign(tile(0,7),{terrain:'plains',hasBarbarianCamp:false});
+  const human = s.civs[0]!;
+  expect(findPath(s,unit.id,peak,human)?.path).toEqual([peak]);
+  expect(findPath(s,unit.id,peak,human,group)).toBeNull();
+  expect(findPath(s,unit.id,beyond,human,group)?.path).toEqual([{x:0,y:7},beyond]);
+  expect(getReachableTiles(s,unit.id,group).has('0,8')).toBe(false);
+  expect(routeTurns(s,group,[peak])).toEqual([]);
+  const order = {type:'MOVE_UNIT' as const,unitId:unit.id,moveStack:true,path:[peak],queue:true};
+  expect(applyCommand(s,order).events[0]?.type).toBe('COMMAND_REJECTED');
+  human.exploredBitset.fill(0);
+  human.visibleBitset.fill(0);
+  expect(findPath(s,unit.id,peak,human,group)?.path).toEqual([peak]);
+  expect(routeTurns(s,group,[peak])).toEqual([1]);
+  expect(applyCommand(s,order).nextState.units.escort!.pos).toEqual(escort.pos);
+});
 it('uses remaining movement, roads and costly first steps for both the ETA and saved journey', () => {
   const {s,unit,path} = road();
   unit.movesLeft = 1;

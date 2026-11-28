@@ -44,7 +44,7 @@
 | **Hills** | 0 | 2 | 1 | 2 | +40% | Mines & defensive chokepoints |
 | **Desert** | 0 | 1 | 1 | 1 | +0% | Hosts Oil, Gold, and Oasis (+2 Food) |
 | **Tundra** | 1 | 1 | 0 | 1 | +0% | Polar fringes; hosts Fur and Oil |
-| **Mountains** | 0 | 0 | 0 | Impassable | — | Natural borders; reveals Iron/Coal nearby |
+| **Mountains** | 0 | 0 | 0 | Riflemen and Infantry spend their remaining movement to enter. Aircraft fly over. | — | Natural borders with nearby Iron/Coal |
 | **Coast** | 1 | 0 | 2 | 1 (Naval) | +15% | Sheltered water for naval defenders |
 | **Ocean** | 0 | 0 | 1 | 1 (Deep Naval) | +0% | Crossable after Navigation |
 

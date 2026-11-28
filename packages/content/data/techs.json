@@ -484,7 +484,7 @@
     "advice": {
       "military": "Riflemen will modernize our infantry."
     },
-    "description": "Train Riflemen for a stronger defense than Musketmen. They ignore City Walls and require no strategic resource."
+      "description": "Train Riflemen to cross mountain ranges and defend more strongly than Musketmen. They ignore City Walls and require no strategic resource."
   },
   {
     "id": "industrialization",

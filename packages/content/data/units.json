@@ -220,6 +220,7 @@
     "requiredResources": [],
     "domain": "land",
     "role": "Rifle infantry",
+    "crossesMountains": true,
     "ignoresWalls": true
   },
   {
@@ -250,6 +251,7 @@
     "requiredResources": [],
     "domain": "land",
     "role": "Modern infantry",
+    "crossesMountains": true,
     "ignoresWalls": true
   },
   {

@@ -1,10 +1,9 @@
-import { UNITS_BY_ID } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import type { GameState, GridCoord, Unit } from '../state/types.js';
 import { updateContacts } from './diplomacy.js';
 import { visitSite } from './discoveries.js';
-import { canTakeStep, getTileMoveCost, spendMovement } from './pathfinding.js';
+import { canTakeStep, terrainCostFor, spendMovement } from './pathfinding.js';
 import { recomputeVisibility } from './visibility.js';
 
 export function validMarchPath(state: GameState, start: GridCoord, path: GridCoord[]): boolean {
@@ -22,6 +21,7 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
   const traversed: GridCoord[] = [];
   const events: SimEvent[] = [];
   let blocked = false;
+  const terrainCost = terrainCostFor(movers, civ.unlockedTechs);
   for (const step of path) {
     const remaining = Math.min(...movers.map(u => u.movesLeft));
     if (remaining <= 0) break;
@@ -29,7 +29,7 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
     if (!Number.isInteger(x) || !Number.isInteger(y) || y < 0 || y >= height ||
         chebyshevDistance(leader.pos, {x,y}, width) !== 1) { blocked = true; break; }
     const tile = state.map.tiles[getTileIndex(x,y,width)]!;
-    const cost = getTileMoveCost(tile, UNITS_BY_ID[leader.typeId]!, civ.unlockedTechs);
+    const cost = terrainCost(tile);
     if (cost !== null && !canTakeStep(remaining, cost, !traversed.length)) break;
     if (cost === null || (tile.hasBarbarianCamp && civ.id !== 'civ_barbarians') || [...Object.values(state.units), ...Object.values(state.cities)].some(
       actor => actor.ownerCivId !== civ.id && actor.pos.x === x && actor.pos.y === y)) {
