@@ -29,7 +29,27 @@ for (const [width, height] of [
     await page.keyboard.press('Escape');
     const ribbon = await page.locator('#btn-end-turn span').boundingBox();
     expect(ribbon.x + ribbon.width).toBeLessThanOrEqual(width);
-    expect((await page.locator('.minimap-frame summary').boundingBox()).height).toBeGreaterThanOrEqual(24);
+    const layers = page.getByRole('group', {name: 'Map layers'});
+    const summary = page.locator('.minimap-frame summary');
+    for (let i = 0; i < 2; i++) {
+      const frame = await page.locator('.minimap-frame').boundingBox();
+      const rail = await layers.boundingBox();
+      expect(Math.abs(rail.y + rail.height - frame.y)).toBeLessThan(1);
+      expect(Math.abs(rail.x - frame.x) + Math.abs(rail.width - frame.width)).toBeLessThan(1);
+      expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(24);
+      for (const button of await layers.getByRole('button').all()) {
+        const box = await button.boundingBox();
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        const before = await button.getAttribute('aria-pressed');
+        await button.click();
+        await expect(button).toHaveAttribute('aria-pressed', String(before === 'false'));
+      }
+      if (width === 390 || width === 1440) {
+        await page.mouse.move(width / 2, height / 2);
+        await page.locator('.minimap-dock').screenshot({path:info.outputPath('map-layers-' + i + '.png')});
+      }
+      await summary.click();
+    }
     const screenshot = await header.screenshot({ path: info.outputPath('header.png') });
     const error = await page.evaluate(async (png) => {
       const load = async (path) => {
@@ -106,9 +126,6 @@ for (const [width, height] of [
         .map((b) => b.id),
     );
     expect(clipped).toEqual([]);
-    await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('#btn-grid').click();
-    await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'false');
     const victory = page.locator('#btn-victory');
     const nested = await victory.evaluate((b) => !!b.closest('[popover]'));
     if (compact && !nested) await page.keyboard.press('Escape');

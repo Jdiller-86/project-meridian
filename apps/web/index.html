@@ -48,11 +48,8 @@
             <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
             <button id="btn-diplomacy" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
           </div>
-          <span class="map-switches" role="group" aria-label="Map and sound">
+          <span class="header-settings" role="group" aria-label="Settings and sound">
             <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
-            <button id="btn-grid" class="hud-btn icon-control" aria-pressed="true" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" /></button>
-            <button id="btn-yields" class="hud-btn icon-control" aria-pressed="false" aria-keyshortcuts="Y" aria-label="Tile yields (Y)" data-tip="Tile yields (Y)"><img src="/assets/ui/yields/toggle.webp" alt="" /></button>
-            <button id="btn-effects" class="hud-btn icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" /></button>
             <button id="btn-mute" class="hud-btn icon-control" aria-pressed="false" aria-label="Mute game sounds" data-tip="Mute game sounds"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
           </span>
           <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
@@ -121,9 +118,16 @@
 
       <!-- Bottom Unit / Stack Bar -->
       <footer class="hud-bottom">
-        <details class="minimap-frame hud-card"><summary>Minimap</summary>
-          <canvas id="minimap" width="396" height="202" tabindex="0" aria-label="Campaign minimap. Click or drag to pan, or use the arrow keys."></canvas>
-        </details>
+        <div class="minimap-dock">
+          <div class="minimap-layers" role="group" aria-label="Map layers">
+            <button type="button" id="btn-grid" class="icon-control" aria-pressed="true" aria-keyshortcuts="G" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" />Grid</button>
+            <button type="button" id="btn-yields" class="icon-control" aria-pressed="false" aria-keyshortcuts="Y" aria-label="Tile yields (Y)" data-tip="Tile yields (Y)"><img src="/assets/ui/yields/toggle.webp" alt="" />Yields</button>
+            <button type="button" id="btn-effects" class="icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" />Effects</button>
+          </div>
+          <details class="minimap-frame hud-card"><summary>Minimap</summary>
+            <canvas id="minimap" width="396" height="202" tabindex="0" aria-label="Campaign minimap. Click or drag to pan, or use the arrow keys."></canvas>
+          </details>
+        </div>
         <section class="hud-card unit-bar hidden" id="unit-bar" aria-labelledby="unit-name">
           <div class="unit-top">
             <img id="unit-thumb" class="unit-thumb" src="/assets/units/warrior/frames/idle_ne.png" alt="" />
