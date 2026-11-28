@@ -3,7 +3,6 @@ import { wartimeOpponents } from './majorEvents.js';
 import { DiplomacyScreen } from './DiplomacyScreen.js';
 import { VictoryPanel } from './VictoryPanel.js';
 import { AdvisorCouncil } from './AdvisorCouncil.js';
-import { CodexModal } from './CodexModal.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
 import { awaitsOrders, nextReadyUnit, unitStatus } from './unitSelection.js';
@@ -121,13 +120,12 @@ export class HudController {
   );
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),
-    (key) => this.codex.open(key),
     (civId, governmentId) => this.actions.dispatch({ type: 'ADOPT_GOVERNMENT', civId, governmentId }),
   );
   private toastTimer = 0;
   private readonly toastEl = document.getElementById('hud-toast')!;
 
-  constructor(initialState: GameState, actions: HudActions, private readonly codex: CodexModal) {
+  constructor(initialState: GameState, actions: HudActions) {
     this.state = initialState;
     this.actions = actions;
     this.diplomacy = new DiplomacyScreen(() => this.state, actions.dispatch);

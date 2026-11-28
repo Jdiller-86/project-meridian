@@ -39,12 +39,30 @@ for (const width of [390, 1280]) {
     await expect(page.locator('.tech-card.researched .research-seals, .tech-card.locked .research-seals')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.locator('#tech-modal')).toBeVisible();
-    await pottery.getByRole('link', {name: 'Pottery', exact: true}).click();
+    const details = pottery.getByRole('link', {name: 'Pottery View details', exact: true});
+    const research = pottery.getByRole('button', {name: 'Start research: Pottery', exact: true});
+    await expect(research).toHaveText('Start research');
+    await details.click();
     await expect(page.locator('#codex-modal article h3')).toHaveText('Pottery');
     await page.keyboard.press('Escape');
     await expect(pottery).toHaveClass(/available/);
-    await pottery.locator('.tech-choice').click();
+    await expect(details).toBeFocused();
+    const cost = pottery.locator('.tech-cost');
+    const box = await cost.boundingBox();
+    for (const fraction of [.25, .5, .75]) {
+      const x = box.x + box.width * fraction, y = box.y + box.height / 2;
+      await page.mouse.move(x, y, {steps: 4});
+      expect(await cost.evaluate((el, [x, y]) => document.elementFromPoint(x, y) === el, [x, y])).toBe(true);
+      await expect(page.locator('#map-tooltip')).toBeHidden();
+    }
+    await cost.click();
+    await expect(pottery).toHaveClass(/available/);
+    await research.hover();
+    await expect(page.locator('#map-tooltip')).toBeHidden();
+    await research.focus();
+    await page.keyboard.press('Enter');
     await expect(orders).not.toContainText('Choose research');
+    await expect(page.locator('#btn-tech')).toContainText('Pottery');
     await orders.getByRole('button', {name: 'Back to map'}).click();
     await page.locator('#btn-end-turn').click();
     await expect(orders).toContainText('Choose production');
@@ -52,6 +70,27 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#hud-turn')).toHaveText('1');
   });
 }
+
+test.describe('touch research controls', () => {
+  test.use({hasTouch: true, viewport: {width: 390, height: 844}});
+  test('reading a discovery preserves the current project until Switch research is tapped', async ({page}) => {
+    await page.goto('/');
+    await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('discovery'));
+    await page.reload();
+    await page.locator('#start-continue').tap();
+    const current = page.locator('#btn-tech');
+    await current.tap();
+    const card = page.locator('[data-tech="bronze_working"]');
+    await card.getByRole('link', {name: 'Bronze Working View details'}).tap();
+    await expect(page.locator('#codex-modal article h3')).toHaveText('Bronze Working');
+    await page.keyboard.press('Escape');
+    await expect(current).toContainText('Pottery');
+    await card.getByRole('button', {name: 'Switch research: Bronze Working'}).tap();
+    await expect(card.locator('.tech-status')).toHaveText('Researching');
+    await expect(current).toContainText('Bronze Working');
+    await expect(card.locator('.tech-choice')).toHaveCount(0);
+  });
+});
 
 test('completed research and the last build prompt again on return from AI turns', async ({ page }) => {
   await page.goto('/');

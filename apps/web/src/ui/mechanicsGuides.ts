@@ -115,7 +115,7 @@ export const mechanicsGuides: Guide[] = [
   },
   {
     id: 'research', name: 'Research and eras', illustration: ['icons', 'science'],
-    introduction: 'Open the technology tree from the header. Choose a card marked Available to direct your empire’s science toward it.',
+    introduction: 'Open the technology tree from the header. View details opens a discovery’s Codex entry. Choose Start research to begin, or Switch research to redirect your science to another available discovery.',
     sections: [
       ['Plan a discovery', 'Select the small advisor portraits in the corner of an available technology to hear why the council recommends it. Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
       ['Finish and choose again', 'When the science total reaches the cost, you gain the technology. Surplus science carries forward. Choose another discovery to keep research going. A discovery in a later era advances your civilization to that era.'],

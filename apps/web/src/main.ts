@@ -323,7 +323,7 @@ async function bootstrap(): Promise<void> {
     onNewGame() {
       if (!busy) newCampaign();
     },
-  }, codex);
+  });
   document.getElementById('btn-main-menu')!.onclick = () => storageAction(async () => {
     await saveGameState(campaignId, state, history, guide.progress);
     location.reload();

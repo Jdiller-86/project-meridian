@@ -34,7 +34,6 @@ export class TechTreeModal {
   private readonly nav = this.dialog.querySelector<HTMLElement>('.era-nav')!;
   constructor(
     private readonly select: (civId: string, techId: string) => boolean,
-    private readonly openEntry: (key: string) => void,
     private readonly adopt: (civId: string, governmentId: string) => void,
   ) {
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
@@ -68,8 +67,8 @@ export class TechTreeModal {
     if (!this.dialog.open || state === this.renderedState) return;
     this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
-    const width = touch ? 242 : 224,
-      height = touch ? 174 : 140;
+    const width = touch ? 264 : 240,
+      height = touch ? 234 : 196;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
@@ -196,28 +195,26 @@ export class TechTreeModal {
         width: width + 'px',
         height: height + 'px',
       });
-      const choose = document.createElement('button');
-      choose.className = 'tech-choice';
-      choose.dataset.tip = (status === 'Available' ? 'Research ' : 'Read about ') + tech.name;
-      choose.setAttribute('aria-label', choose.dataset.tip);
-
-      choose.onclick = () => {
-        if (status === 'Available') {
-          if (this.select(civ.id, tech.id) && this.prompted) this.dialog.close();
-        }
-        else this.openEntry('techs/' + tech.id);
-      };
+      const heading = document.createElement('div');
+      heading.className = 'tech-status';
+      heading.append(active ? 'Researching' : status);
+      const picks = recommendations.filter(pick => pick.techId === tech.id);
+      if (picks.length) heading.append(advisorSeal(tech.name, picks, this.dialog.querySelector('#research-advice')!, techKey(tech.id)));
+      const details = codexLink(techKey(tech.id));
+      details.classList.add('tech-face');
+      details.removeAttribute('title');
       const img = document.createElement('img');
       img.src = art('techs', tech.id);
       img.alt = '';
-      const copy = document.createElement('span'),
-        label = document.createElement('small'),
-        name = document.createElement('strong'),
-        cost = document.createElement('span');
+      const copy = document.createElement('span'), name = document.createElement('strong'), linkText = document.createElement('span');
+      name.textContent = tech.name;
+      linkText.textContent = 'View details';
+      copy.append(name, linkText);
+      details.replaceChildren(img, copy);
+      const cost = document.createElement('span');
+      cost.className = 'tech-cost';
       const science = researchCost(civ, tech, state),
         turns = Math.max(1, Math.ceil((science - civ.techProgress) / scienceGain));
-      label.textContent = status === 'Available' ? 'Choose research' : (known ? '✓ ' : '') + status;
-      name.append(codexLink('techs/' + tech.id));
       cost.textContent =
         (active ? civ.techProgress + '/' : '') +
         science +
@@ -227,14 +224,7 @@ export class TechTreeModal {
           : scienceGain
             ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns')
             : ' · No income');
-      copy.append(label, name, cost);
-      choose.append(img);
-      const face = document.createElement('div');
-      face.className = 'tech-face';
-      face.append(choose, copy);
-      const picks = recommendations.filter(pick => pick.techId === tech.id);
-      if (picks.length) card.append(advisorSeal(tech.name, picks, this.dialog.querySelector('#research-advice')!, 'techs/' + tech.id));
-      card.append(face);
+      card.append(heading, details, cost);
       if (active) {
         const progress = document.createElement('progress');
         progress.max = science;
@@ -248,12 +238,23 @@ export class TechTreeModal {
         links.append(codexLink(key, key === techKey(tech.id) && tech.government ? governmentBenefit(tech.government) : undefined));
       }
       card.append(links);
+      if (status === 'Available') {
+        const choose = document.createElement('button');
+        choose.className = 'tech-choice hud-btn hud-btn-primary';
+        choose.textContent = civ.activeTechId ? 'Switch research' : 'Start research';
+        choose.setAttribute('aria-label', choose.textContent + ': ' + tech.name);
+        choose.onclick = () => {
+          if (this.select(civ.id, tech.id) && this.prompted) this.dialog.close();
+        };
+        card.append(choose);
+      }
       this.board.append(card);
     }
     this.scroll.scrollLeft = left;
-    if (focused)
-      this.board
-        .querySelector<HTMLButtonElement>(`[data-tech="${focused}"] .tech-choice`)
+    if (focused) {
+      const card = this.board.querySelector<HTMLElement>(`[data-tech="${focused}"]`);
+      (card?.querySelector<HTMLElement>('.tech-choice') ?? card?.querySelector<HTMLElement>('.tech-face'))
         ?.focus({ preventScroll: true });
+    }
   }
 }

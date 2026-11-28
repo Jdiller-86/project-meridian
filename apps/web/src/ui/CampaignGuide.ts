@@ -6,7 +6,7 @@ import './campaignGuide.css';
 const lessons = {
   capital: ['Found your capital', 'Found City settles this square. You can also move your settler first.'],
   orders: ['Choose your next order', 'Pick any open order. You can return to the map and decide later.'],
-  research: ['Choose a discovery', 'Select an available technology or civic to start research. The small portraits explain each advisor’s recommendation.'],
+  research: ['Choose a discovery', 'View details opens the Codex. Choose Start research when you’ve decided. The advisor portraits explain their recommendations.'],
   production: ['Give the workshop an order', 'Choose Queue beside a project. Your city builds from the top of its queue.'],
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
   growth: ['Improve a tile', 'Choose a marked plot to preview its extra yield. Build the improvement when you’re ready.'],
@@ -226,6 +226,7 @@ export class CampaignGuide {
       if (this.panel.nextElementSibling !== slot) slot.before(this.panel);
     }
     this.panel.hidden = false;
+    this.panel.dataset.lesson = this.current;
     this.panel.classList.toggle('briefing', briefing);
     this.panel.classList.toggle('centered', briefing && !hint.before);
     this.panel.classList.toggle('on-map', !briefing && !hint.before);
@@ -236,6 +237,8 @@ export class CampaignGuide {
     }
     const [title, instruction] = lessons[this.current];
     let copy: string = instruction;
+    if (this.current === 'research' && human.activeTechId)
+      copy = 'View details opens the Codex. Choose Switch research to change your current discovery. The advisor portraits explain their recommendations.';
     if (this.current === 'growth' && !byId('growth-preview').hidden)
       copy = 'Compare the yield change, then choose Build to use this growth opportunity on the selected plot.';
     if (this.current === 'destination' && !this.tileBounds())

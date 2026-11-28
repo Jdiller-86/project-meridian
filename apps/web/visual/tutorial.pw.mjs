@@ -65,6 +65,8 @@ test('a founder learns on the map and can choose production before research on a
   await page.keyboard.press('Escape');
   await orders.getByRole('button',{name:/Choose research/}).click();
   await expect(heading).toHaveText('Choose a discovery');
+  await expect(panel.locator('#guide-text')).toContainText('Choose Start research');
+  await expect(panel.locator('#guide-text a')).toHaveCount(0);
   await locate.click();
   const pottery = page.locator('[data-tech=pottery] .tech-choice');
   await expect(pottery).toHaveAttribute('data-guide-target','');
