@@ -52,11 +52,12 @@ test('Settings sits directly below New campaign and keeps sound and map preferen
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowRight');
   await expect(volume).toHaveAttribute('aria-valuetext', '1%');
-  await page.locator('#settings-grid').check();
+  await expect(page.locator('#settings-grid')).toBeChecked();
+  await page.locator('#settings-grid').uncheck();
   await page.locator('#settings-effects').uncheck();
   await page.reload();
   await enterCampaign(page);
-  await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#btn-effects')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('#btn-settings').click();
   await expect(volume).toHaveValue('1');

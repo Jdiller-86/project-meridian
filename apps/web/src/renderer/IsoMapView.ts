@@ -295,7 +295,6 @@ export class IsoMapView {
     this.actors.zIndex = 12000;
     this.world.addChild(this.borderCasing, this.borderInk, this.actors);
     this.tileGrid.zIndex = 10000;
-    this.tileGrid.visible = false;
     this.world.addChild(this.tileGrid);
     this.unitLabels.zIndex = 100000;
     this.world.addChild(this.unitLabels);

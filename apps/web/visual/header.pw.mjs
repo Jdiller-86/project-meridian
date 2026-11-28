@@ -106,8 +106,9 @@ for (const [width, height] of [
         .map((b) => b.id),
     );
     expect(clipped).toEqual([]);
-    await page.locator('#btn-grid').click();
     await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btn-grid').click();
+    await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'false');
     const victory = page.locator('#btn-victory');
     const nested = await victory.evaluate((b) => !!b.closest('[popover]'));
     if (compact && !nested) await page.keyboard.press('Escape');

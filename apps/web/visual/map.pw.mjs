@@ -293,14 +293,15 @@ test('tile grid follows both map axes across fog and the east-west seam', async 
     }
     return patches;
   };
-  const off = await capture();
-  await page.keyboard.press('g');
   await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'true');
   const on = await capture();
+  await page.keyboard.press('g');
+  await expect(page.locator('#btn-grid')).toHaveAttribute('aria-pressed', 'false');
+  const off = await capture();
   expect(on.map((patch, i) => !patch.equals(off[i]))).toEqual([true, true, true, true, true, false]);
   await page.keyboard.press('g');
   const restored = await capture();
-  expect(restored.every((patch, i) => patch.equals(off[i]))).toBe(true);
+  expect(restored.every((patch, i) => patch.equals(on[i]))).toBe(true);
 });
 
 test('the tile yield switch paints surveyed plots, follows Y, and survives reloading', async ({page}, info) => {
