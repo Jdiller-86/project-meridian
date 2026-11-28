@@ -32,6 +32,7 @@ export class AmbientWorldLayer extends Container {
   readonly deepWater: Point[] = [];
   readonly chimneys: (Point & { tile: Point })[] = [];
   readonly cloudLayer = new Container();
+  readonly birdLayer = new Container({eventMode: 'none'});
   readonly terrainWildlife: TerrainWildlife;
   private readonly clouds: MeshPlane[] = [];
   private readonly flock: { bird: Sprite; shadow: Sprite }[] = [];
@@ -114,11 +115,11 @@ export class AmbientWorldLayer extends Container {
     }
     for (let i = used; i < this.clouds.length; i++) this.clouds[i]!.visible = false;
   }
-  private sprite(name: string, scale: number) {
+  private sprite(name: string, scale: number, parent: Container = this) {
     const s = new Sprite(this.wildlife.textures[name + '.png']!);
     s.anchor.set(0.5);
     s.scale.set(scale);
-    return this.addChild(s);
+    return parent.addChild(s);
   }
   tick(dt: number, overBudget: boolean, v: MapViewport, state: GameState, roads: RoadArt) {
     this.age += dt;
@@ -162,7 +163,7 @@ export class AmbientWorldLayer extends Container {
           const shadow = this.sprite(name, 0.15);
           shadow.tint = 0x423e50;
           shadow.blendMode = 'multiply';
-          this.flock.push({ shadow, bird: this.sprite(name, 0.18) });
+          this.flock.push({ shadow, bird: this.sprite(name, 0.18, this.birdLayer) });
         }
       }
       this.nextFlock = origin ? between(6, 12) : 1;

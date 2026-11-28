@@ -17,7 +17,7 @@ export class TileYieldOverlay extends Graphics {
   private constructor(private renderer: Renderer, private icons: Texture[]) {
     super();
     this.visible = false;
-    this.zIndex = 18000;
+    this.zIndex = 16000;
   }
 
   static async load(renderer: Renderer) {

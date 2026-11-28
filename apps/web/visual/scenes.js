@@ -1,6 +1,8 @@
 import {
   createInitialGameState,
   getTileIndex,
+  gridToIso,
+  TILE_H,
   foodToGrow,
   getTileVisibility,
   pairKey,
@@ -97,6 +99,48 @@ export async function shipWaterlineScene() {
       type: unit.typeId, onSurface: sprite.y === footY, groundMarker: footing.children.some(child => child.visible),
     })),
   };
+}
+
+export async function birdYieldScene() {
+  const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const { Rectangle } = await import('pixi.js');
+  const state = createInitialGameState(2026, 28, 28, 2, 'rome', 'Prince');
+  const player = state.civs.find(c => c.isHuman);
+  player.visibleBitset.fill(-1);
+  player.exploredBitset.fill(-1);
+  const tile = state.map.tiles[14 * state.map.width + 14];
+  Object.assign(tile, {terrain:'ocean', resource:null, improvement:undefined});
+  const view = await IsoMapView.create(document.getElementById('app'), state);
+  view.app.ticker.stop();
+  view.panToTile(14,14);
+  view.camera.tick(10,true);
+  view.world.position.set(view.camera.x, view.camera.y);
+  view.setYields(true);
+  view.renderVisibleWindow(true);
+  view.setEffects(true);
+  view.updateAmbientAndTweens();
+  const {sx, sy} = gridToIso(14,14);
+  const ambient = view.atmosphere;
+  const viewport = {left:sx-200, top:sy-100, width:400, height:200};
+  ambient.nextFlock = 0;
+  ambient.land.push({x:sx,y:sy});
+  const advance = seconds => ambient.tick(seconds, false, viewport, state, view.roadArt);
+  advance(0);
+  const bird = ambient.flock[0].bird;
+  advance((sx - bird.x) / ambient.vx);
+  ambient.flockOrigin.y += sy + TILE_H * .69 - bird.y;
+  advance(0);
+  const center = view.world.toGlobal(bird.position);
+  const frame = new Rectangle(Math.floor(center.x)-10, Math.floor(center.y)-10, 20, 20);
+  const read = () => view.app.renderer.extract.pixels({target:view.app.stage,frame,resolution:1}).pixels;
+  const actual = read();
+  // Render both possible orders with the same pose, texture, and coin.
+  bird.parent.zIndex = view.yields.zIndex + 1;
+  const above = read();
+  bird.parent.zIndex = view.yields.zIndex - 1;
+  const below = read();
+  return {matchesAbove:actual.every((value,i) => value === above[i]),
+    overlap:above.filter((value,i) => Math.abs(value - below[i]) > 8).length};
 }
 
 // Capture one tile and its shared edges in the production renderer, with and
@@ -447,7 +491,6 @@ export async function prepareScene(scene) {
 // Exercise the production range overlay on both sides of the map seam.
 export async function movementWashScene() {
   const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
-  const { gridToIso } = await import('@meridian/sim-core');
   const state = createInitialGameState(2026, 28, 28, 2, 'rome', 'Prince', {worldType:'Frontier', startingForces:'Established'});
   const player = state.civs.find(c => c.isHuman);
   const rival = state.civs.find(c => !c.isHuman && c.templateId !== 'barbarians');

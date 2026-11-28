@@ -268,6 +268,7 @@ export class IsoMapView {
     this.app.stage.addChild(this.world);
 
     this.atmosphere.zIndex = 15000;
+    this.atmosphere.birdLayer.zIndex = 17000;
     // Political lines are map annotations. Terrain silhouettes and moving
     // shadows must never erase a stretch of the frontier.
     this.borderCasing.zIndex = 11000;
@@ -297,7 +298,7 @@ export class IsoMapView {
     this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.roadArt, this.atmosphere);
     this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
-    this.world.addChild(this.yields);
+    this.world.addChild(this.yields, this.atmosphere.birdLayer);
 
     this.pathGraphic = new Graphics();
     this.pathGraphic.zIndex = 18000;
@@ -670,6 +671,7 @@ export class IsoMapView {
       }
     this.atmosphere.visible = this.effects && !this.reducedMotion.matches;
     this.atmosphere.cloudLayer.visible = this.atmosphere.visible;
+    this.atmosphere.birdLayer.visible = this.atmosphere.visible;
     this.sea.visible = this.atmosphere.visible && this.sea.hasWater;
     if (this.atmosphere.visible) {
       const elapsed = this.app.ticker.elapsedMS;

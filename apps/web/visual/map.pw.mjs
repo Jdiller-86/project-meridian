@@ -304,6 +304,14 @@ test('tile grid follows both map axes across fog and the east-west seam', async 
   expect(restored.every((patch, i) => patch.equals(on[i]))).toBe(true);
 });
 
+test('a flying bird paints over a tile yield at their intersection', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/');
+  const result = await page.evaluate(async () => (await import('/visual/scenes.js')).birdYieldScene());
+  expect(result.overlap).toBeGreaterThan(15);
+  expect(result.matchesAbove).toBe(true);
+});
+
 test('the tile yield switch paints surveyed plots, follows Y, and survives reloading', async ({page}, info) => {
   await page.setViewportSize({width:1440, height:900});
   await page.goto('/');
