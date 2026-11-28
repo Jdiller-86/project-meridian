@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('incoming declarations interrupt the AI replay before the next turn’s orders', async ({ page }) => {
+test('incoming war and denunciation interrupt the AI replay before the next turn’s orders', async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('war-dispatch'));
@@ -12,7 +12,7 @@ test('incoming declarations interrupt the AI replay before the next turn’s ord
   await page.getByRole('button', { name: 'Acknowledge' }).click();
   const opponents = [];
   for (let i = 0; i < 2; i++) {
-    await expect(notice.getByRole('heading')).toHaveText(/^(Rome|Egypt) declared war on you$/);
+    await expect(notice.getByRole('heading')).toHaveText(/^(Rome declared war on you|Egypt denounced you)$/);
     const enemy = (await notice.locator('h2').innerText()).split(' ')[0];
     opponents.push(enemy);
     await expect(notice.locator('img')).toHaveAttribute('src', '/assets/diplomacy/' + enemy.toLowerCase() + '.webp');

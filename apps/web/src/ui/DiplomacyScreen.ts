@@ -1,21 +1,16 @@
 import { CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
 import {
   canOfferAlliance, courtActionBlock, DELEGATION_COST, isEliminated, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
-  type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type Relation, type SimEvent,
+  type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
 import { eras } from './codexEntries.js';
-import { treatyLabels } from './unitAllegiance.js';
+import { courtStatus } from './unitAllegiance.js';
 import './diplomacy.css';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const signed = (n: number) => n > 0 ? '+' + n : String(n);
 const portrait = (civ: Civilization) => '/assets/diplomacy/' + civ.templateId + '.webp';
-function courtStatus(pair: Relation, turn: number) {
-  if (pair.status === 'peace' && (pair.friendshipUntil ?? 0) > turn) return 'Declared friends';
-  if (pair.status === 'peace' && (pair.denouncedUntil ?? 0) > turn) return 'Denounced';
-  return treatyLabels[pair.status];
-}
 
 export class DiplomacyScreen {
   private readonly dialog = byId<HTMLDialogElement>('diplomacy');

@@ -1,5 +1,5 @@
 import { visibleRoadLinks } from './tradeRoutes.js';
-import { treatyLabels, unitAllegiance } from '../ui/unitAllegiance.js';
+import { unitAllegiance } from '../ui/unitAllegiance.js';
 import { unitStatus } from '../ui/unitSelection.js';
 import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
@@ -612,7 +612,7 @@ export class IsoMapView {
     if (!inRange) {
       const attacker = this.state.units[unitId]!;
       const bow = UNITS_BY_ID[attacker.typeId]?.rangedShot;
-      context = owner && owner.treaty !== 'war' ? owner.name + ' · ' + treatyLabels[owner.treaty]
+      context = owner && owner.treaty !== 'war' ? owner.name + ' · ' + owner.stance
         : this.moveMode === 'group' ? 'Groups move together. Units attack individually.' :
           bow && odds.shot && chebyshevDistance(attacker.pos, target, this.state.map.width) > bow.range
             ? 'Outside bow range' : 'Attack unavailable this turn';
@@ -1240,7 +1240,7 @@ export class IsoMapView {
         if (unit.ownerCivId !== human.id) foreignUnit = true;
         const owner = unitAllegiance(this.state, human.id, unit.ownerCivId);
         const unitName = UNITS_BY_ID[unit.typeId]!.name + (unit.isArmy ? ' Army' : '');
-        const stance = unit.ownerCivId === human.id ? 'Yours' : treatyLabels[owner.treaty];
+        const stance = unit.ownerCivId === human.id ? 'Yours' : owner.stance;
         const label = owner.name + ' · ' + unitName + ' · ' + stance;
         forces.set(label, (forces.get(label) ?? 0) + 1);
       }
@@ -1960,7 +1960,7 @@ export class IsoMapView {
           heading.visible = swatch.visible = foreign;
           let titleWidth = 0, titleHeight = 0;
           if (foreign) {
-            heading.text = allegiance.name + ' · ' + treatyLabels[allegiance.treaty];
+            heading.text = allegiance.name + ' · ' + allegiance.stance;
             heading.tint = allegiance.treaty === 'war' ? 0xffb4a2 : 0xfff4da;
             heading.position.set(5, label.y - label.height);
             titleWidth = heading.width + 12;
