@@ -61,7 +61,7 @@
 #dip-leader { font: 600 clamp(1.8rem,3.8vw,3rem)/1.05 var(--font-display); margin: 0 0 4px; color: #2f4237; overflow-wrap: anywhere; }
 #dip-style { margin: 0 0 8px; color: #5f4b32; }
 #dip-status { display: inline-block; border-left: 3px solid currentColor; padding-left: 6px; color: #3c5745; }
-#dip-status[data-status=war], .dip-danger { color: #813c2b; }
+#dip-status[data-status=war] { color: #813c2b; }
 #dip-relations { margin: 12px 0 0; border-block: 1px solid #bfa982; padding: 8px 0; }
 #dip-relations summary { width: fit-content; cursor: var(--cursor-action); font-weight: 650; }
 #dip-score { color: #384f42; margin-left: 5px; font-variant-numeric: tabular-nums; }
@@ -71,7 +71,16 @@
 .dip-negotiations h4, #dip-agreements h4, #dip-empty h3 { margin: 0; font: 650 1.2rem var(--font-display); }
 .dip-negotiations p { margin: 6px 0 10px; line-height: 1.35; }
 .dip-buttons { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-.dip-danger { min-height: 34px; border: 1px solid #b98c70; padding: 4px 9px; background: #f1dfc1; font-weight: 650; cursor: var(--cursor-action); }
+.dip-danger {
+  min-height: 44px; min-width: 152px; padding: 4px 7px 4px 3px;
+  border: solid transparent; border-width: 0 12px 0 46px;
+  border-image: url('/assets/diplomacy/declare-war.webp') 0 36 0 138 fill / 0 12px 0 46px;
+  background: transparent; color: #fff4d8;
+  font: 650 .96rem var(--font-display); cursor: var(--cursor-action);
+}
+@media (forced-colors: active) {
+  .dip-danger { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; }
+}
 #dip-war-review { margin-top: 8px; padding: 7px 9px; border-left: 3px solid #98583f; background: #e8d4ae; }
 .dip-table { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); border-block: 1px solid #ab9066; background: #f4e7cd; }
 .dip-table fieldset { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin: 0; border: 0; padding: 0 12px 10px; }
