@@ -1,5 +1,19 @@
 import { expect, it } from 'vitest';
-import { sharedCampaign, finishSharedTurn } from '../src/index.js';
+import { sharedCampaign, finishSharedTurn, restoreGameState } from '../src/index.js';
+
+it('keeps an era dispatch for the seat that earned it through handoff, reload and replay', () => {
+  const start = sharedCampaign(42,['egypt','greece']);
+  start.civs[0]!.activeTechId = 'chivalry';
+  start.civs[0]!.techProgress = 1000;
+  const away = finishSharedTurn(start,0,[]);
+  const order = {type:'ACKNOWLEDGE_ERA' as const,civId:start.civs[0]!.id,techId:'chivalry'};
+  expect(away.civs[0]!.pendingEraTech).toBe('chivalry');
+  expect(() => finishSharedTurn(away,1,[order])).toThrow();
+  const home = finishSharedTurn(away,1,[]);
+  const resumed = restoreGameState(JSON.parse(JSON.stringify(home)));
+  expect(resumed.civs[0]!.pendingEraTech).toBe('chivalry');
+  expect(finishSharedTurn(resumed,0,[order]).civs[0]!.pendingEraTech).toBeUndefined();
+});
 
 it('passes orders and private perspectives between two chosen nations and runs barbarians once per round', () => {
   const start = sharedCampaign(42,['egypt','greece']);

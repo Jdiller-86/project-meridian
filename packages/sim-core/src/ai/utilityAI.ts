@@ -1,4 +1,5 @@
-import { canLaunch, isEliminated } from '../systems/victory.js';
+import { canLaunch, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
+import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
   TECHS_BY_ID,
   BUILDINGS_BY_ID,
@@ -349,6 +350,13 @@ export function runAiTurn(
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
       else if (!eligible) issue(productionOrder(state, city));
     }
+    // Protect the treasury needed to start or finish the World Bank.
+    const reserve = civ.unlockedTechs.includes('economics') && civ.gold >= ECONOMIC_TARGET ? ECONOMIC_TARGET : 0;
+    const canFund = (cost: number) => state.civs[state.activeCivIndex]!.gold - cost >= reserve;
+    for (const order of unitUpgradeRoster(state, civId)) {
+      if (!order.reason && canFund(order.costGold))
+        issue({type:'UPGRADE_UNIT', unitId:order.unit.id, targetTypeId:order.target.id});
+    }
     const threatenedCities = Object.values(state.cities).filter(
       (c) =>
         c.ownerCivId === civId &&
@@ -439,6 +447,17 @@ export function runAiTurn(
         }
       }
       if (attacked || !state.units[u.id]?.movesLeft) continue;
+      const refit = unitUpgrade(state, u);
+      if (refit && tileAt(state, u.pos).ownerCivId !== civId && canFund(refit.costGold)) {
+        const home = reachable.filter(t => !t.isAttackTarget && tileAt(state,t.coord).ownerCivId === civId)
+          .sort((a,b) => a.cost - b.cost).find(t => !unitUpgrade(state,{...u, pos:t.coord})?.reason);
+        if (home) {
+          issue(moveToward(state,u,home.coord));
+          const ready = unitUpgrade(state,state.units[u.id]!);
+          if (ready && !ready.reason) issue({type:'UPGRADE_UNIT',unitId:u.id,targetTypeId:ready.target.id});
+          continue;
+        }
+      }
       const targets = UNITS_BY_ID[u.typeId]!.attack === 0 ? [] : Object.values(state.cities).filter(
         (c) =>
           atWar(state, civId, c.ownerCivId) &&

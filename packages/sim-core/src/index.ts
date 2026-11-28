@@ -10,7 +10,7 @@ export * from './systems/visibility.js';
 export * from './systems/pathfinding.js';
 export * from './systems/combat.js';
 export * from './systems/economy.js';
-export { isCoastEmbarked, maxMoves, unitUpgrade } from './systems/units.js';
+export { isCoastEmbarked, maxMoves, unitUpgrade, unitUpgradeRoster } from './systems/units.js';
 export * from './systems/advisors.js';
 export * from './systems/borders.js';
 export * from './systems/caravans.js';

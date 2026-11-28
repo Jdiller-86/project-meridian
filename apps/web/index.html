@@ -399,6 +399,15 @@
         <footer><button id="decision-map" class="hud-btn" type="button">Back to map</button><button id="decision-end" class="hud-btn" type="button" hidden>End turn anyway</button></footer>
       </div>
     </dialog>
+    <dialog id="era-dispatch" class="folio" aria-labelledby="era-title">
+      <header><img id="era-seal" alt=""><div><p id="era-date"></p><h2 id="era-title" tabindex="-1"></h2></div></header>
+      <div class="era-pages">
+        <section id="era-arrival"><img id="era-painting" alt=""><p id="era-bonus"></p></section>
+        <section class="era-roll" aria-labelledby="era-roll-title"><header><h3 id="era-roll-title">Unit upgrades</h3><strong id="era-gold"></strong></header>
+          <p id="era-instructions"></p><ul id="era-units"></ul></section>
+      </div>
+      <footer><span role="status" id="era-result"></span><button class="hud-btn hud-btn-primary" id="era-continue">Continue</button></footer>
+    </dialog>
     <dialog id="government-choice" class="folio" aria-labelledby="government-title" aria-describedby="government-context">
       <div class="folio-body">
         <header><h2 id="government-title" tabindex="-1">Choose a government</h2><p id="government-context"></p></header>

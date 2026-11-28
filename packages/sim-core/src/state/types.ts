@@ -118,6 +118,7 @@ export interface CaravanRoute {
 }
 
 export interface Civilization {
+  pendingEraTech?: TechId;
   victoryStages?: string[];
   governmentId?: string;
   lastGovernmentOffer?: TechId;

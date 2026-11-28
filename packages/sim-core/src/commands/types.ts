@@ -45,6 +45,7 @@ export type PlayerCommand =
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
   | { type: 'DEFER_GOVERNMENT'; civId: CivId; techId: TechId }
+  | { type: 'ACKNOWLEDGE_ERA'; civId: CivId; techId: TechId }
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
   | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE'; civId: CivId; targetCivId: CivId }
   | ({ type: 'TRADE_DEAL'; civId: CivId; targetCivId: CivId } & DealTerms)
@@ -125,6 +126,7 @@ export type SimEvent =
   | { type: 'VICTORY_STAGES_EARNED'; civId: CivId; stageIds: string[] }
   | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank'; turn: number }
   | { type: 'ERA_ADVANCED'; civId: CivId; era: number }
+  | { type: 'ERA_ACKNOWLEDGED'; civId: CivId; techId: TechId }
   | { type: 'GREAT_PERSON'; civId: CivId; count?: number }
   | { type: 'CARGO_CHANGED'; unitId: UnitId; shipId: UnitId; embarked: boolean }
   | { type: 'TURN_ENDED'; civId: CivId; nextCivId: CivId; turn: number }

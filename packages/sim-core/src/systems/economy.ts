@@ -431,6 +431,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
           civ.unlockedTechs.push(tech.id);
           if (tech.era > civ.era) {
             civ.era = tech.era;
+            if (civ.isHuman || state.activeCivIndex < (state.sharedSeats ?? 0)) civ.pendingEraTech = tech.id;
             events.push({ type: 'ERA_ADVANCED', civId, era: civ.era });
           }
         }

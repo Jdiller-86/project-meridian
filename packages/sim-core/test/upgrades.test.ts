@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { applyCommand, getTileIndex, restoreGameState, unitUpgrade } from '../src/index.js';
+import { applyCommand, ECONOMIC_TARGET, getTileIndex, restoreGameState, runAiTurn, unitUpgrade } from '../src/index.js';
 import { established } from './established.js';
 
 function forge() {
@@ -15,6 +15,21 @@ function forge() {
   return { state, civ, unit, tile, cmd };
 }
 
+it('gives the AI legal refits before movement and reserves World Bank funding', () => {
+  const {state, civ, unit} = forge();
+  civ.isHuman = false;
+  const refits = () => runAiTurn(state).events.filter(e => e.type === 'UNIT_UPGRADED');
+  expect(refits()).toContainEqual(expect.objectContaining({unitId:unit.id, toTypeId:'swordsman', costGold:15}));
+  civ.gold = 0;
+  expect(refits()).toHaveLength(0);
+  civ.gold = ECONOMIC_TARGET;
+  civ.unlockedTechs.push('economics');
+  expect(refits()).toHaveLength(0);
+  civ.gold += 100;
+  civ.resources = {};
+  expect(refits()).toHaveLength(0);
+});
+
 it('upgrades a wounded veteran in place, charges once, and persists through save/load', () => {
   const { state, civ, unit, cmd } = forge();
   Object.assign(unit, { hp: 3, veteranTier: 2, winsCount: 5, fortified: true });
@@ -26,6 +41,24 @@ it('upgrades a wounded veteran in place, charges once, and persists through save
   expect(unit.typeId).toBe('warrior');
   expect(applyCommand(result.nextState, cmd).nextState.civs[0]!.gold).toBe(45);
   expect(restoreGameState(JSON.parse(JSON.stringify(result.nextState))).units[unit.id]).toEqual(result.nextState.units[unit.id]);
+});
+
+it('brings an eligible mounted unit back over the border before paying for its refit', () => {
+  const { state, civ, unit } = forge();
+  civ.isHuman = false;
+  civ.unlockedTechs.push('chivalry');
+  civ.resources!.horses = 1;
+  const capital = state.cities.city_rome_1!.pos;
+  const outside = {x:(capital.x + 1) % state.map.width, y:capital.y};
+  for (const tile of state.map.tiles) tile.ownerCivId = null;
+  Object.assign(state.map.tiles[getTileIndex(capital.x,capital.y,state.map.width)]!, {ownerCivId:civ.id,terrain:'grassland'});
+  state.map.tiles[getTileIndex(outside.x,outside.y,state.map.width)]!.terrain = 'grassland';
+  Object.assign(unit,{typeId:'horseman',movesLeft:2,pos:outside});
+  state.units = {[unit.id]:unit};
+  const events = runAiTurn(state).events;
+  const moved = events.findIndex(e => e.type === 'UNIT_MOVED' && e.unitId === unit.id && e.to.x === capital.x && e.to.y === capital.y);
+  expect(moved).toBeGreaterThanOrEqual(0);
+  expect(events.slice(moved+1)).toContainEqual(expect.objectContaining({type:'UNIT_UPGRADED',unitId:unit.id,toTypeId:'knight'}));
 });
 
 it('requires currently owned territory, including when an ally controls the tile', () => {

@@ -58,6 +58,12 @@ describe('later eras', () => {
       s = result.nextState;
       s.activeCivIndex = 0;
       expect(s.civs[0]!.era).toBe(tech.era);
+      expect(s.civs[0]!.pendingEraTech).toBe(id);
+      const acknowledgement = {type:'ACKNOWLEDGE_ERA' as const, civId:rome, techId:id};
+      expect(applyCommand(s,{...acknowledgement,techId:'pottery'}).events[0]?.type).toBe('COMMAND_REJECTED');
+      s = issue(s,acknowledgement).nextState;
+      expect(s.civs[0]!.pendingEraTech).toBeUndefined();
+      expect(applyCommand(s,acknowledgement).events[0]?.type).toBe('COMMAND_REJECTED');
     }
   });
   it('charges at most two tank attacks per turn and refreshes on the next turn', () => {

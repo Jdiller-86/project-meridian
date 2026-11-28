@@ -1,0 +1,41 @@
+#era-dispatch {
+  width: min(740px, 95vw);
+  max-height: 93dvh;
+  box-sizing: border-box;
+  border-width: clamp(12px, 2vw, 21px);
+}
+#era-dispatch[open] { display: flex; flex-direction: column; }
+#era-dispatch::backdrop { background: #171710bb; }
+#era-dispatch > header, #era-dispatch footer {
+  display: flex; align-items: center; gap: 13px;
+  flex: none; padding: 6px clamp(8px, 2.5vw, 24px) 12px;
+}
+#era-dispatch > header { border-bottom: 1px solid #a38b67; }
+#era-seal { width: clamp(45px, 7vw, 64px); aspect-ratio: 1; }
+#era-date { margin: 0 0 2px; font-size: .9rem; color: #58442d; }
+#era-title { font: 600 clamp(1.7rem, 4.2vw, 2.85rem)/1.12 var(--font-display); margin: 0; color: #2e4339; }
+#era-title:focus { outline: none; }
+#era-dispatch .era-pages { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+#era-painting { width: 100%; height: auto; display: block; aspect-ratio: 3/1; }
+#era-bonus { border-block: 1px solid #b59b75; margin: 0; padding: 10px clamp(8px, 2.5vw, 24px); }
+#era-dispatch .era-roll { padding: 14px clamp(8px, 2.5vw, 24px) 2px; }
+#era-dispatch .era-roll header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#era-roll-title { font: 650 1.45rem/1.15 var(--font-display); margin: 0; }
+#era-gold { color: #64430c; white-space: nowrap; }
+#era-instructions { margin: 5px 0 10px; line-height: 1.35; }
+#era-units { list-style: none; padding: 0; margin: 0; }
+#era-units li { display: grid; grid-template-columns: 50px 1fr auto; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid #b59b75; }
+#era-units li img { width: 50px; height: 60px; object-fit: contain; }
+#era-units li div > * { display: block; }
+#era-units strong { font: 650 1.1rem/1.2 var(--font-display); color: #2e4339; }
+#era-units li span, #era-units small { font-size: .88rem; line-height: 1.35; }
+#era-units small { color: #59452d; }
+#era-dispatch button { min-height: 42px; }
+#era-dispatch footer { padding-block: 8px 2px; border-top: 1px solid #a38b67; justify-content: space-between; }
+#era-result { color: #344836; font-weight: 600; }
+#era-continue { flex-shrink: 0; margin-left: auto; }
+@media (max-width: 550px) {
+  #era-units li { grid-template-columns: 40px 1fr; column-gap: 7px; }
+  #era-units li img { width: 40px; height: 54px; }
+  #era-units li button { grid-column: 2; justify-self: start; }
+}

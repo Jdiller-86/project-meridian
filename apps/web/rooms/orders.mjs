@@ -20,6 +20,7 @@ const fields = {
   TOGGLE_WORK_TILE:{...city,tile:coord}, IMPROVE_TILE:{...city,tile:coord}, RUSH_BUY:city,
   SET_CITY_FOCUS:{...city,focus:z.enum(['food','balanced','production','trade'])},
   SELECT_TECH:{...civ,techId:id}, DEFER_GOVERNMENT:{...civ,techId:id}, ADOPT_GOVERNMENT:{...civ,governmentId:id},
+  ACKNOWLEDGE_ERA:{...civ,techId:id},
   DECLARE_WAR:rival, OFFER_PEACE:rival, OFFER_ALLIANCE:rival, SEND_DELEGATION:rival, DECLARE_FRIENDSHIP:rival, DENOUNCE:rival,
 };
 const deal = z.literal('TRADE_DEAL');

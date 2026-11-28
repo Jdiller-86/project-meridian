@@ -37,6 +37,13 @@ export function unitUpgrade(state: GameState, unit: Unit) {
   return { target, costGold, reason };
 }
 
+export function unitUpgradeRoster(state: GameState, civId: string) {
+  return Object.values(state.units).flatMap(unit => {
+    const upgrade = unit.ownerCivId === civId && unitUpgrade(state, unit);
+    return upgrade ? [{unit, ...upgrade}] : [];
+  }).sort((a, b) => Number(!!a.reason) - Number(!!b.reason) || b.unit.veteranTier - a.unit.veteranTier || a.costGold - b.costGold);
+}
+
 export function isCoastEmbarked(state: GameState, unit: Unit): boolean {
   return !unit.transportId && UNITS_BY_ID[unit.typeId]?.domain === 'land' &&
     TERRAIN_BY_ID[state.map.tiles[getTileIndex(unit.pos.x, unit.pos.y, state.map.width)]!.terrain]!.domain === 'naval';

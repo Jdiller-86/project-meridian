@@ -26,6 +26,7 @@ import {
   getMoveGroup,
   healingPerTurn,
   unitUpgrade,
+  unitUpgradeRoster,
   isEliminated,
   canDisembark,
   getNeighbors8,
@@ -58,6 +59,7 @@ function yieldMedal(id: string, label: string, value: string | number) {
 }
 
 export interface HudActions {
+  onReviewUpgrades: () => void;
   campaignKey: () => string;
   onLoyaltySurvey:(cityId:string)=>void;
   dispatch: (cmd: GameCommand) => SimEvent[] | undefined;
@@ -312,6 +314,13 @@ export class HudController {
       row.className = 'codex-action-row';
       row.append(alert, codexBook('civs/' + rival.templateId));
       nav.append(row);
+    }
+    const refits = unitUpgradeRoster(this.state, this.human.id);
+    if (refits.length) {
+      const ready = refits.filter(order => !order.reason).length;
+      const button = add(ready ? 'Unit upgrades · ' + ready + ' ready' : 'Review unit upgrades', this.actions.onReviewUpgrades);
+      button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-controls','era-dispatch');
     }
     for (const choice of this.pendingChoices())
       add(choice.icon === 'science' ? 'Choose tech' : choice.detail +

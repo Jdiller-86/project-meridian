@@ -571,6 +571,12 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
+    case 'ACKNOWLEDGE_ERA': {
+      const civ = nextState.civs[nextState.activeCivIndex]!;
+      if (civ.pendingEraTech !== cmd.techId) return reject(state, cmd.type, 'This era dispatch is no longer pending');
+      delete civ.pendingEraTech;
+      return {nextState, events: [{type:'ERA_ACKNOWLEDGED', civId:civ.id, techId:cmd.techId}]};
+    }
     case 'DEFER_GOVERNMENT': {
       const civ = nextState.civs[nextState.activeCivIndex]!;
       if (pendingGovernmentTier(civ)?.id !== cmd.techId) return reject(state, cmd.type, 'Government choice unavailable');
