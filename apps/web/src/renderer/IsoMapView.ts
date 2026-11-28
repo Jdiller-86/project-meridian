@@ -231,6 +231,7 @@ export class IsoMapView {
 
   private readonly visibleUnits: {
     unit: Unit;
+    garrison?: City;
     sprite: Sprite;
     badge: Container;
     badgeOffset: number;
@@ -1093,7 +1094,7 @@ export class IsoMapView {
         this.updateHover(x, y);
         if (this.moveMode) {
           this.handleMoveOrAttackAt(x, y);
-        } else this.handleTileClick(x, y);
+        } else this.handleTileClick(x, y, true);
         return;
       }
       if (e.key === 'Escape') {
@@ -1175,8 +1176,37 @@ export class IsoMapView {
       this.callbacks.onAttackTile?.(unit.id, picked);
   }
 
-  private handleTileClick(screenX: number, screenY: number): void {
-    const picked = this.pickOrderTile(screenX, screenY);
+  private cityTarget(screenX: number, screenY: number, tileOnly = false) {
+    const x = (screenX - this.world.x) / this.zoom, y = (screenY - this.world.y) / this.zoom;
+    const tile = isoToGrid(x, y);
+    const owner = this.humanId;
+    if (!tileOnly) {
+      const hits = (item: Container) => item.getLocalBounds().containsPoint(
+        (x - item.x) / item.scale.x, (y - item.y) / item.scale.y);
+      const badge = this.visibleUnits.find(entry => entry.garrison && hits(entry.badge));
+      if (badge?.garrison) return { city: badge.garrison, troop: true };
+      for (const banner of this.cityBanners.values()) {
+        const city = this.state.cities[banner.label];
+        if (banner.visible && city?.ownerCivId === owner && hits(banner)) return { city, troop: false };
+      }
+      // The garrison stands to the right of the buildings. Keep the city center easy to hit.
+      const figure = this.visibleUnits.find(entry => entry.garrison &&
+        Math.abs(x - entry.sprite.x) <= 14 && hits(entry.sprite));
+      if (figure?.garrison) return { city: figure.garrison, troop: true };
+    }
+    const gx = wrapX(tile.x, this.state.map.width);
+    const city = Object.values(this.state.cities).find(c => c.ownerCivId === owner &&
+      c.pos.x === gx && c.pos.y === tile.y);
+    if (city) return { city, troop: false };
+  }
+
+  private handleTileClick(screenX: number, screenY: number, tileOnly = false): void {
+    const target = this.cityTarget(screenX, screenY, tileOnly);
+    if (target && !target.troop) {
+      this.callbacks.onOpenCity?.(target.city.id);
+      return;
+    }
+    const picked = target ? {...target.city.pos} : this.pickOrderTile(screenX, screenY);
     picked.x = wrapX(picked.x, this.state.map.width);
     if (picked.y < 0 || picked.y >= this.state.map.height) return;
 
@@ -1190,14 +1220,6 @@ export class IsoMapView {
       const idx = friendlyUnits.findIndex((u) => u.id === this.selectedUnitId);
       const next = friendlyUnits[(idx + 1) % friendlyUnits.length]!;
       this.callbacks.onSelectUnit?.(next.id);
-      return;
-    }
-
-    const city = Object.values(this.state.cities).find(
-      (c) => c.ownerCivId === this.humanId && c.pos.x === picked.x && c.pos.y === picked.y,
-    );
-    if (city) {
-      this.callbacks.onOpenCity?.(city.id);
       return;
     }
 
@@ -1219,10 +1241,15 @@ export class IsoMapView {
 
   private updateHover(screenX: number, screenY: number): void {
     const picked = this.pickOrderTile(screenX, screenY);
+    const target = !this.moveMode && !this.isRightPreview ? this.cityTarget(screenX, screenY) : undefined;
+    if (target) {
+      picked.x = nearestColumn(target.city.pos.x, picked.x, this.state.map.width);
+      picked.y = target.city.pos.y;
+    }
 
     const displayX = picked.x;
     picked.x = wrapX(displayX, this.state.map.width);
-    const key = [displayX, picked.y, this.selectedUnitId, this.moveMode, this.isRightPreview].join(
+    const key = [displayX, picked.y, this.selectedUnitId, this.moveMode, this.isRightPreview, target?.troop].join(
       '/',
     );
     if (key === this.hoverKey) return;
@@ -1268,6 +1295,7 @@ export class IsoMapView {
     this.app.canvas.dataset.hover = nextCursor;
 
     const details: string[] = [];
+    if (target) details.push(target.troop ? 'Select garrison' : 'Open ' + target.city.name);
     for (const home of Object.values(this.state.cities)) {
       if (!visible && home.ownerCivId !== human.id) continue;
       for (const route of home.tradeRoutes ?? []) {
@@ -1989,6 +2017,7 @@ export class IsoMapView {
             this.world.addChild(banner);
           }
           // Let a close zoom reveal the drawing without enlarging the nameplate over it.
+          banner.label = city.id;
           banner.visible = city.id !== this.loyaltyCityId;
           const labelScale = Math.min(1, 1.25 / this.zoom);
           banner.scale.set(labelScale);
@@ -2053,7 +2082,9 @@ export class IsoMapView {
 
           const labelled = active && selected ? selected : topUnit;
           const unitName = UNITS_BY_ID[labelled.typeId]!.name;
-          const identity = [active && unitName, labelled.isArmy && 'Army', embarked && 'Coastal passage',
+          const garrison = city?.ownerCivId === humanCiv.id && !foreign ? city : undefined;
+          const showName = active || (garrison && stack.length === 1);
+          const identity = [garrison && 'Garrison', showName && unitName, labelled.isArmy && 'Army', embarked && 'Coastal passage',
             stack.length > 1 && `${stack.length} units`].filter(Boolean).join(' · ');
           const health = `HP ${labelled.hp}/${labelled.maxHp}`;
           const status = labelled.ownerCivId === humanCiv.id ? unitStatus(labelled) : '';
@@ -2101,6 +2132,7 @@ export class IsoMapView {
           plate.position.set(-plateWidth / 2, -plateHeight);
           this.visibleUnits.push({
             unit: topUnit,
+            garrison,
             sprite: unitSprite,
             badge: uBadge,
             badgeOffset: 0,

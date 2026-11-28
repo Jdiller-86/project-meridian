@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+async function selectHomeGarrison(page) {
+  const {width, height} = page.viewportSize();
+  await page.mouse.click(width / 2 + 31, height / 2 - 5);
+}
+
 async function openCombatScene(page, tutorial, nearby = true, cavalry = false) {
   await page.goto('/');
   await page.evaluate(async ({tutorial, nearby, cavalry}) => {
@@ -46,7 +51,7 @@ for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
     await expect(hint).toBeHidden();
 
     const historyPosition = await history.boundingBox();
-    await page.mouse.click(centerX, centerY);
+    await selectHomeGarrison(page);
     await expect(page.locator('#unit-name')).toContainText('Warrior');
     await expect(odds).toContainText('In range · Rome (19, 15)');
     await page.mouse.move(centerX - 128, centerY);
@@ -88,7 +93,7 @@ for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
 test('outside attack range, planning odds clear while the tutorial remains dismissible', async ({page}) => {
   await page.setViewportSize({width:1440, height:900});
   await openCombatScene(page, 'field:map,units', false);
-  await page.mouse.click(720, 450);
+  await selectHomeGarrison(page);
   const odds = page.locator('#combat-preview');
   await expect(odds).toBeHidden();
   await page.mouse.move(528, 546);
@@ -106,7 +111,7 @@ test('outside attack range, planning odds clear while the tutorial remains dismi
 test('inspecting a defender and dismissing the combat lesson resumes the same field order', async ({page}) => {
   await page.setViewportSize({width:1440, height:900});
   await openCombatScene(page, 'field:map');
-  await page.mouse.click(720, 450);
+  await selectHomeGarrison(page);
   const guide = page.getByRole('complementary', {name:'Guided tutorial'});
   const odds = page.locator('#combat-preview');
   await expect(odds).toContainText('In range · Rome (19, 15)');
@@ -124,7 +129,7 @@ test('inspecting a defender and dismissing the combat lesson resumes the same fi
   await page.reload();
   await page.locator('#start-continue').click();
   await page.getByRole('button', {name:'Acknowledge'}).click();
-  await page.mouse.click(720, 450);
+  await selectHomeGarrison(page);
   await page.mouse.move(592, 450);
   await expect(odds).toContainText('In range · Rome (19, 15)');
   await expect(guide).toContainText('Give a field order');
@@ -136,7 +141,7 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   const panel = page.locator('#combat-preview');
   await page.mouse.move(592, 450);
   await expect(panel).toBeHidden();
-  await page.mouse.click(720, 450);
+  await selectHomeGarrison(page);
   await expect(page.locator('#unit-name')).toContainText('Warrior');
   await page.mouse.move(592, 450);
   await expect(panel).toBeVisible();
@@ -170,11 +175,11 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await page.mouse.move(720, 450);
   await expect(panel).toContainText('In range · Egypt (21, 13)');
   await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +40% strength');
-  await page.mouse.click(720, 450);
+  await selectHomeGarrison(page);
   await page.mouse.move(592, 450);
   await expect(page.locator('#unit-name')).toContainText('Settler');
   await expect(panel).toBeHidden();
-  await page.mouse.click(720, 450);
+  await selectHomeGarrison(page);
   await page.mouse.click(592, 380);
   await page.locator('#btn-history').click();
   await expect(page.locator('#chronicle-pages')).toContainText(/Battle (won|lost)/);
@@ -185,7 +190,7 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
 test('a plains charge shows its attack bonus through the battle report and excludes unopposed captures', async ({page}, info) => {
   await page.setViewportSize({width:1440, height:900});
   await openCombatScene(page, undefined, true, true);
-  await page.mouse.click(720, 450);
+  await selectHomeGarrison(page);
   const panel = page.locator('#combat-preview');
   await expect(panel.locator('#combat-ground-effect')).toHaveText('Attacker +25% strength');
   await expect(panel.locator('#combat-atk-str')).toHaveText('2.5');
@@ -195,7 +200,7 @@ test('a plains charge shows its attack bonus through the battle report and exclu
   await expect(panel.locator('#combat-win')).toHaveText('100%');
   await page.mouse.move(592, 450);
   await expect(panel.locator('#combat-ground-name')).toHaveText('Plains');
-  await page.mouse.click(592, 380);
+  await page.mouse.click(592, 450);
   await expect(page.locator('#hud-toast')).toContainText('Plains · Attacker +25% strength');
   await page.locator('#btn-history').click();
   await expect(page.locator('#chronicle-pages')).toContainText('Plains · Attacker +25% strength');
@@ -222,7 +227,7 @@ for (const width of [390, 1440]) {
     await page.locator('#start-continue').click();
     await page.getByRole('button',{name:'Acknowledge'}).click();
     const x = width/2, y = height/2;
-    await page.mouse.click(x,y);
+    await selectHomeGarrison(page);
     const shoot = page.getByRole('button',{name:'Shoot · 2 tiles'});
     await shoot.click();
     await expect(shoot).toHaveAttribute('aria-pressed','true');
@@ -270,7 +275,7 @@ for (const [width, kind] of [[390, 'camp'], [1440, 'city']]) {
     await page.reload();
     await page.locator('#start-continue').click();
     await page.getByRole('button',{name:'Acknowledge'}).click();
-    await page.mouse.click(width/2,height/2);
+    await selectHomeGarrison(page);
     await page.getByRole('button',{name:'Shoot · 2 tiles'}).click();
     const panel = page.locator('#combat-preview');
     await expect(panel.locator('#combat-def-name')).toContainText(kind === 'camp' ? 'Camp guards · 2 HP' : 'militia · 4 HP');

@@ -501,15 +501,6 @@ export class HudController {
     this.techBtn.addEventListener('click', () => this.techTree.open(this.state));
 
 
-    this.openCityBtn.addEventListener('click', () => {
-      const unit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
-      if (!unit) return;
-      const city = Object.values(this.state.cities).find(
-        (c) => c.ownerCivId === this.human.id && c.pos.x === unit.pos.x && c.pos.y === unit.pos.y,
-      );
-      if (city) this.openCityModal(city.id);
-    });
-
     const placeRoster = () => {
       if (!this.roster.matches(':popover-open')) return;
       const rect = this.stackTrigger.getBoundingClientRect();
@@ -676,10 +667,12 @@ export class HudController {
       if (this.stackTabsEl.childElementCount === 0) this.stackTabsEl.append(' Bring a land unit with movement left alongside to board.');
     }
 
-    const onFriendlyCity = Object.values(this.state.cities).some(
+    const station = Object.values(this.state.cities).find(
       (c) => c.ownerCivId === this.human.id && c.pos.x === unit.pos.x && c.pos.y === unit.pos.y,
     );
-    this.openCityBtn.classList.toggle('hidden', !onFriendlyCity);
+    this.openCityBtn.hidden = !station;
+    this.openCityBtn.textContent = station ? 'Open ' + station.name : '';
+    this.openCityBtn.onclick = station ? () => this.openCityModal(station.id) : null;
 
     const orders = document.getElementById('transport-orders')!;
     orders.replaceChildren();

@@ -49,7 +49,7 @@
       <section id="table-body"></section><p id="table-message" role="status" aria-live="polite"></p>
     </dialog>
     <main id="app" aria-label="Game map" inert>
-    <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. Y toggles tile yields. Q toggles resource icons. With a unit selected, M chooses a destination and Enter issues the order.</p>
+    <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center and opens a friendly city there. Y toggles tile yields. Q toggles resource icons. With a unit selected, M chooses a destination and Enter issues the order.</p>
     <span id="map-position" role="status" class="sr-only"></span>
     </main>
     <div id="hud" hidden inert>
@@ -168,7 +168,9 @@
                 <span id="unit-status"></span>
               </div>
               <span id="unit-stats"></span>
-              <div class="unit-location"><span id="unit-position"></span>
+              <div class="unit-location">
+                <button id="btn-open-city" type="button" class="hud-btn" aria-haspopup="dialog" aria-controls="city-modal" hidden></button>
+                <span id="unit-position"></span>
                 <button id="stack-trigger" type="button" popovertarget="stack-roster" hidden></button>
               </div>
             </div>
@@ -184,7 +186,6 @@
             <button id="btn-attack" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/ui/tactical/frames/path_dest_attack.png" alt="" /><span>Attack</span></button>
             <button id="btn-auto-explore" type="button" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/city-ledger/survey.webp" alt="" />Auto-explore</button>
             <button id="btn-cancel-route" class="hud-btn" hidden>Cancel route</button>
-            <button id="btn-open-city" class="hud-btn hidden">Open City</button>
             <button id="btn-form-army" class="hud-btn hud-btn-gold hidden"><img class="medal" src="/assets/ui/actions/frames/form_army.png" alt="" />Form Army (3x)</button>
             <button id="btn-found-city" class="hud-btn hud-btn-primary hidden"><img class="medal" src="/assets/ui/actions/frames/found_city.png" alt="" />Found City</button>
             <span id="unit-upgrade" hidden>

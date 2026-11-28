@@ -332,7 +332,7 @@ test('Move on a coastal tile launches a passage and Move on a transport boards i
   await expect(page.locator('#btn-attack')).toBeHidden();
   await page.screenshot({path:testInfo.outputPath('coastal-passage.png')});
   const home = await page.evaluate(() => window.coastalPoint(0));
-  await page.mouse.click(home.x,home.y);
+  await page.mouse.click(home.x + 31,home.y - 5); // Select the soldier beside the city.
   await order(1, 'Board Galley');
   await expect(page.locator('#unit-name')).toHaveText('Galley');
   await expect(page.locator('#stack-trigger')).toHaveText('Cargo · 1/2');
@@ -374,7 +374,7 @@ test('a wounded unit can rest, pass orders and wake without recovering spent mov
   await page.getByRole('button', { name: 'Rest (+3 HP)', exact: true }).click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
   await expect(page.locator('#btn-rest')).toBeHidden();
-  await page.mouse.click(720 - 64, 450 - 32);
+  await page.mouse.click(720 - 64 + 31, 450 - 32 - 5);
   await page.getByRole('button', { name: '3 units here' }).click();
   await page.locator('#stack-tabs button').filter({ hasText: 'Resting' }).click();
   await expect(page.locator('#unit-status')).toHaveText('Resting · +3 HP/turn');
@@ -617,6 +617,55 @@ for (const ending of ['defeat', 'victory']) {
     await expect(page.locator('#hud:not([inert])')).toBeVisible();
   });
 }
+
+for (const touch of [false, true]) test.describe(touch ? 'touch city selection' : 'mouse city selection', () => {
+  const width = touch ? 390 : 1280, height = 844;
+  test.use({hasTouch:touch, viewport:{width,height}});
+  test('opens a garrisoned city directly and selects its troops separately', async ({page},info) => {
+    await start(page, 'orders');
+    const point = (dx,dy) => touch ? page.touchscreen.tap(width/2+dx,height/2+dy) :
+      page.mouse.click(width/2+dx,height/2+dy);
+    const city = page.locator('#city-modal');
+    for (const dy of [0,40]) { // Buildings, then the name ribbon below the diamond.
+      await point(0,dy);
+      await expect(city).toBeVisible();
+      await expect(page.locator('#city-name')).toHaveText('Rome');
+      await city.getByRole('button',{name:'Close city'}).click();
+    }
+    await point(31,-5);
+    await expect(page.locator('#stack-trigger')).toHaveText('3 units here');
+    const roster = page.locator('#stack-tabs button');
+    const selected = () => roster.evaluateAll(buttons => buttons.findIndex(b => b.getAttribute('aria-pressed') === 'true'));
+    const first = await selected();
+    expect(first).toBeGreaterThanOrEqual(0);
+    await point(31,-45); // The Garrison plaque sits above the soldier.
+    await expect(city).toBeHidden();
+    await expect(page.locator('#hud-feature')).toContainText('Select garrison');
+    expect(await selected()).toBe((first + 1) % 3);
+    await page.screenshot({path:info.outputPath('garrison.png')});
+    await page.locator('.unit-location').getByRole('button', {name:'Open Rome'}).click();
+    await expect(city).toBeVisible();
+    await city.getByRole('button',{name:'Close city'}).click();
+    await page.getByLabel('World map', {exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await expect(city).toBeVisible();
+  });
+});
+
+test('a Move order can still send a unit into a friendly city', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await start(page, 'seam-orders');
+  await page.mouse.click(656,418);
+  await page.locator('#btn-move').click();
+  await page.mouse.click(720,450);
+  await expect(page.locator('#city-modal')).toBeHidden();
+  // Once the order is complete, the city's ribbon opens its ledger and the new garrison is selectable.
+  await page.mouse.click(720,490);
+  await expect(page.locator('#city-name')).toHaveText('Rome');
+  await page.getByRole('button',{name:'Close city'}).click();
+  await page.mouse.click(751,445);
+  await expect(page.locator('#unit-position')).toHaveText('Tile (0, 14)');
+});
 
 test('newly founded city opens from its map tile', async ({ page }) => {
   await start(page, 'orders');
