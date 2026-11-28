@@ -1,6 +1,6 @@
 import { UNITS_BY_ID } from '@meridian/content';
 import { getTileIndex, wrapX } from '../grid/iso.js';
-import type { CivId, Civilization, GameState } from '../state/types.js';
+import type { City, CivId, Civilization, GameState } from '../state/types.js';
 import { pairKey, sharesCityLocations } from './diplomacy.js';
 
 export type VisibilityState = 'UNEXPLORED' | 'EXPLORED' | 'VISIBLE';
@@ -27,6 +27,12 @@ export function getTileVisibility(
   if (hasBit(civ.visibleBitset, idx)) return 'VISIBLE';
   if (hasBit(civ.exploredBitset, idx)) return 'EXPLORED';
   return 'UNEXPLORED';
+}
+
+export function knowsCity(civ: Civilization, city: City, width: number): boolean {
+  const i = getTileIndex(city.pos.x, city.pos.y, width);
+  return city.ownerCivId === civ.id || hasBit(civ.visibleBitset, i) ||
+    (hasBit(civ.exploredBitset, i) && (!city.seenBy || city.seenBy.includes(civ.id)));
 }
 
 function revealRadius(
@@ -80,5 +86,9 @@ export function recomputeVisibility(state: GameState, civId: CivId): void {
       setBit(civ.visibleBitset, i);
       setBit(civ.exploredBitset, i);
     }
+  }
+  for (const city of Object.values(state.cities)) {
+    if (city.seenBy && !city.seenBy.includes(civId) && hasBit(civ.visibleBitset, getTileIndex(city.pos.x, city.pos.y, width)))
+      city.seenBy = [...city.seenBy, civId];
   }
 }

@@ -1,6 +1,7 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
 import { ARRIVAL_TURNS, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
+import { caravanDestinations, caravanFleet, closeHostileRoutes } from '../systems/caravans.js';
 import {
   atWar,
   resolveDiplomacy,
@@ -118,8 +119,27 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     case 'DENOUNCE':
     case 'OFFER_PEACE':
     case 'OFFER_ALLIANCE':
-    case 'TRADE_DEAL':
-      return { nextState, events: [resolveDiplomacy(nextState, cmd)] };
+    case 'TRADE_DEAL': {
+      const event = resolveDiplomacy(nextState, cmd);
+      const closures = event.type === 'DIPLOMACY_CHANGED' && cmd.type === 'DECLARE_WAR' ? closeHostileRoutes(nextState) : [];
+      return { nextState, events: [event, ...closures] };
+    }
+    case 'SEND_CARAVAN':
+    case 'RECALL_CARAVAN': {
+      const home = nextState.cities[cmd.cityId]!;
+      const routes = home.tradeRoutes ?? [];
+      if (cmd.type === 'RECALL_CARAVAN') {
+        if (!routes.some(r => r.destinationId === cmd.destinationId)) return reject(state,cmd.type,'No caravan on this route');
+        home.tradeRoutes = routes.filter(r => r.destinationId !== cmd.destinationId);
+      } else {
+        if (!caravanFleet(nextState,active.id).capacity || (home.caravans ?? 0) <= routes.length)
+          return reject(state,cmd.type,'Outfit a caravan in this city first');
+        const option = caravanDestinations(nextState,home).find(o => o.city.id === cmd.destinationId);
+        if (!option) return reject(state,cmd.type,'Choose a known city within overland trading range');
+        home.tradeRoutes = [...routes,{destinationId:option.city.id,partnerId:option.city.ownerCivId,originOwner:active.id,path:option.path,step:0}];
+      }
+      return {nextState,events:[{type:'CARAVAN_ROUTE',cityId:home.id,destinationId:cmd.destinationId,status:cmd.type === 'SEND_CARAVAN' ? 'departed' : 'recalled'}]};
+    }
     case 'LAUNCH_SPACESHIP': {
       const civ = nextState.civs[nextState.activeCivIndex]!;
       if (!canLaunch(civ)) return reject(state, cmd.type, 'Finish all four modules first');
@@ -239,6 +259,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       }
       if (events.some(e => e.type === 'COMBAT_RESOLVED' && e.capturedCityId)) {
         rebuildBorders(nextState);
+        events.push(...closeHostileRoutes(nextState));
         events.push({ type: 'BORDERS_CHANGED' });
       }
       for (const c of nextState.civs) recomputeVisibility(nextState, c.id);
@@ -378,6 +399,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         name: cityName,
         ownerCivId: civ.id,
         isCapital: firstCapital || existingCount === 0,
+        seenBy: [civ.id],
         pos: { x: wx, y: settler.pos.y },
         population: 1,
         foodProgress: 0,
@@ -402,6 +424,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         nextState,
         events: [
           { type: 'CITY_FOUNDED', cityId, pos: { x: wx, y: settler.pos.y }, name: cityName },
+          ...closeHostileRoutes(nextState),
           { type: 'BORDERS_CHANGED' },
           { type: 'FOG_UPDATED', civId: civ.id },
         ],

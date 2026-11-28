@@ -5,7 +5,7 @@
     "color": "#b83227",
     "alwaysOnTrait": {
       "name": "All Roads Lead to Rome",
-      "description": "Roads auto-build faster; +1 Culture in Capital"
+      "description": "+1 Culture in the capital."
     },
     "eraBonuses": {
       "ancient": "Free Writing",

@@ -12,5 +12,6 @@ export * from './systems/economy.js';
 export { isCoastEmbarked, maxMoves, unitUpgrade } from './systems/units.js';
 export * from './systems/advisors.js';
 export * from './systems/borders.js';
+export * from './systems/caravans.js';
 export * from './systems/diplomacy.js';
 export * from './ai/utilityAI.js';

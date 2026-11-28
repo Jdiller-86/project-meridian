@@ -44,6 +44,20 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       record(winner.isHuman ? 'Victory' : 'Defeat', name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.', [human.id, winner.id]);
     } else if (event.type === 'UNIT_UPGRADED' && state.units[event.unitId]?.ownerCivId === human.id) {
       record(UNITS_BY_ID[event.fromTypeId]!.name + ' upgraded', 'Refitted as ' + UNITS_BY_ID[event.toTypeId]!.name + ' for ' + event.costGold + ' gold.');
+    } else if (event.type === 'CARAVAN_ROUTE') {
+      const home = before.cities[event.cityId] ?? state.cities[event.cityId];
+      const host = before.cities[event.destinationId] ?? state.cities[event.destinationId];
+      if (!home || !host) continue;
+      const own = home.ownerCivId === human.id;
+      const hostPaid = event.status === 'returned' && host.ownerCivId === human.id && event.hostGold;
+      if (!own && !hostPaid) continue;
+      const towns = home.name + ' – ' + host.name;
+      const earnings = event.food ? event.food + ' food for ' + home.name : (own ? event.gold : event.hostGold) + ' gold for your treasury';
+      const detail = event.status === 'returned' ? earnings + '.' : event.status === 'interrupted'
+        ? 'The route closed. The unfinished trip earned no payment.' : event.status === 'recalled'
+        ? 'The caravan is ready for a new assignment.' : 'The caravan has set out.';
+      record(event.status === 'returned' ? 'Caravan delivery' : 'Caravan ' + event.status,
+        towns + ' · ' + detail, [home.ownerCivId, host.ownerCivId]);
     } else if (event.type === 'TILE_IMPROVED') {
       const city = state.cities[event.cityId];
       if (city?.ownerCivId === human.id) record(IMPROVEMENTS_BY_ID[event.improvement]!.name + ' built',

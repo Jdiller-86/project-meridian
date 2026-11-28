@@ -22,6 +22,7 @@ export interface DealTerms {
 
 export type PlayerCommand =
   | { type: 'EMBARK'; unitId: UnitId; shipId: UnitId }
+  | { type: 'SEND_CARAVAN' | 'RECALL_CARAVAN'; cityId: CityId; destinationId: CityId }
   | { type: 'DISEMBARK'; unitId: UnitId; target: GridCoord }
   | { type: 'LAUNCH_SPACESHIP'; civId: CivId }
   | { type: 'MOVE_UNIT'; unitId: UnitId; path: GridCoord[]; moveStack?: boolean; queue?: boolean }
@@ -33,8 +34,8 @@ export type PlayerCommand =
   | { type: 'REST_UNIT' | 'WAKE_UNIT'; unitId: UnitId }
   | { type: 'FORTIFY_UNIT'; unitId: UnitId }
   | { type: 'FOUND_CITY'; settlerId: UnitId; name?: string }
-  | { type: 'SET_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
-  | { type: 'QUEUE_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
+  | { type: 'SET_PRODUCTION'; cityId: CityId; kind: City['productionQueue'][number]['kind']; id: string }
+  | { type: 'QUEUE_PRODUCTION'; cityId: CityId; kind: City['productionQueue'][number]['kind']; id: string }
   | { type: 'EDIT_QUEUE'; cityId: CityId; index: number; action: 'earlier' | 'later' | 'remove' }
   | { type: 'TOGGLE_WORK_TILE'; cityId: CityId; tile: GridCoord }
   | { type: 'IMPROVE_TILE'; cityId: CityId; tile: GridCoord }
@@ -64,6 +65,7 @@ export interface CombatTerrain {
 }
 
 export type SimEvent =
+  | { type: 'CARAVAN_ROUTE'; cityId: CityId; destinationId: CityId; status: 'departed' | 'recalled' | 'interrupted' | 'returned'; food?: number; gold?: number; hostGold?: number }
   | { type: 'SITE_DEFENSE_RECOVERED'; target: GridCoord; hp: number }
   | { type: 'RANGED_ATTACK_RESOLVED'; attackerId: UnitId; defenderId: UnitId | null; siteOwnerId?: CivId; target: GridCoord;
       damage: number; defenderHpAfter: number; terrain: CombatTerrain | null }
@@ -98,7 +100,7 @@ export type SimEvent =
   | {
       type: 'PRODUCTION_COMPLETED';
       cityId: CityId;
-      kind: 'unit' | 'building' | 'wonder';
+      kind: City['productionQueue'][number]['kind'];
       id: string;
       spawnedUnitId?: UnitId;
     }

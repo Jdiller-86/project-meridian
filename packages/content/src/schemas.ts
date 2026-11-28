@@ -83,7 +83,7 @@ export const BuildingDefSchema = z.object({
   era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   unlockTech: z.string().min(1).nullable(),
   cost: z.number().int().min(1),
-  kind: z.enum(['building', 'wonder', 'module']).default('building'),
+  kind: z.enum(['building', 'wonder', 'module', 'project']).default('building'),
   requiresOwnedTerrain: TerrainIdSchema.optional(),
   maintenance: z.number().int().min(0),
   effects: z

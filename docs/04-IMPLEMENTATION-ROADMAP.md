@@ -54,7 +54,7 @@ When implementing features in this repository, follow these non-negotiable engin
 
 * **Tasks:**
 
-  * Implement Civ III-style cultural border expansion (Levels 1–5), tile ownership pressure, automatic resource trade-network connection (auto-drawn roads), and visible **City Loyalty** flipping.
+  * Implement Civ III-style cultural border expansion (Levels 1–5), tile ownership pressure, automatic resource supply, caravan-built trade roads, and visible **City Loyalty** flipping.
 
   * Implement deterministic **Utility AI** (`packages/sim-core/src/ai/`) for 4–6 AI civilizations: city founding, defense urgency, Army merging, tactical attacks, and transparent Diplomacy modifiers.
 

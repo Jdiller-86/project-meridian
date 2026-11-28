@@ -484,7 +484,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
           trade,
           `I recommend the ${build.name}. ${recommendation.reason} Its upkeep is ${build.maintenance} gold per turn.`,
           'Build ' + build.name + ' in ' + city.name,
-          { type: 'SET_PRODUCTION', cityId: city.id, kind: build.kind === 'building' ? 'building' : 'wonder', id: build.id },
+          { type: 'SET_PRODUCTION', cityId: city.id, kind: build.kind === 'module' ? 'wonder' : build.kind, id: build.id },
         );
     } else if (active.kind !== 'wonder' && income.gold >= 0) {
       const cost = getProductionItemCost(active.kind, active.id, human);

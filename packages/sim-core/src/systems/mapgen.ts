@@ -3,6 +3,7 @@ import { findShipLaunch } from './pathfinding.js';
 import { validMarchPath } from './march.js';
 import {
   BUILDINGS_BY_ID,
+  CARAVANS,
   CIVS_BY_ID,
   TERRAIN_BY_ID,
   CIV_LIST,
@@ -430,6 +431,7 @@ export function createInitialGameState(
 
 function validProductionOrder(item: City['productionQueue'][number]) {
   return item && ((item.kind === 'unit' && Object.hasOwn(UNITS_BY_ID, item.id)) ||
+    (item.kind === 'project' && BUILDINGS_BY_ID[item.id]?.kind === 'project') ||
     (item.kind === 'building' && BUILDINGS_BY_ID[item.id]?.kind === 'building') ||
     (item.kind === 'wonder' && ['wonder', 'module'].includes(BUILDINGS_BY_ID[item.id]?.kind ?? '')));
 }
@@ -552,6 +554,22 @@ export function restoreGameState(saved: GameState): GameState {
         Number.isFinite(c.foodProgress) &&
         Number.isSafeInteger(c.population) &&
         c.population > 0 &&
+        (c.seenBy === undefined || (Array.isArray(c.seenBy) && c.seenBy.every(id => owners.has(id)))) &&
+        (c.caravans === undefined || (Number.isSafeInteger(c.caravans) && c.caravans >= 0)) &&
+        (c.tradeRoutes === undefined || (Array.isArray(c.tradeRoutes) && c.tradeRoutes.length <= (c.caravans ?? 0) &&
+          new Set(c.tradeRoutes.map(r => r?.destinationId)).size === c.tradeRoutes.length &&
+          c.tradeRoutes.every(r => {
+            const dest = r && saved.cities[r.destinationId];
+            if (!dest || dest.id === id || r.originOwner !== c.ownerCivId || r.partnerId !== dest.ownerCivId ||
+              !Array.isArray(r.path) || r.path.length < 2 || r.path.length > CARAVANS.range + 1 ||
+              !Number.isInteger(r.step) || r.step < 0 || r.step >= (r.path.length-1)*2 ||
+              r.path[0] !== getTileIndex(c.pos.x,c.pos.y,saved.map.width) ||
+              r.path.at(-1) !== getTileIndex(dest.pos.x,dest.pos.y,saved.map.width)) return false;
+            return new Set(r.path).size === r.path.length && r.path.every((n,i) =>
+              Number.isInteger(n) && n >= 0 && n < saved.map.tiles.length &&
+              TERRAIN_BY_ID[saved.map.tiles[n]!.terrain]?.domain === 'land' &&
+              (!i || chebyshevDistance(saved.map.tiles[n]!,saved.map.tiles[r.path[i-1]!]!,saved.map.width) === 1));
+          }))) &&
         Array.isArray(c.lockedTiles) &&
         (c.pendingImprovements === undefined || (Number.isSafeInteger(c.pendingImprovements) && c.pendingImprovements >= 0)) &&
         c.lockedTiles.every(p => p && Number.isInteger(p.x) && p.x >= 0 && p.x < saved.map.width &&

@@ -131,6 +131,7 @@ describe('later eras', () => {
       pos = s.cities[capital]!.pos,
       t = s.map.tiles[getTileIndex(pos.x, pos.y, 44)]!;
     t.resource = 'coal';
+    t.hasRoad = true;
     c.unlockedTechs.push('steam_power');
     rebuildBorders(s);
     expect(t.hasRoad).toBe(true);

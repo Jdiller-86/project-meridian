@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createInitialGameState } from '@meridian/sim-core';
 import { CameraMotion } from '../src/renderer/CameraMotion.js';
-import { tradeRoutes } from '../src/renderer/tradeRoutes.js';
+import { visibleRoadLinks } from '../src/renderer/tradeRoutes.js';
 
 it('keeps the cursor over its world point at every intermediate zoom', () => {
   const camera = new CameraMotion();
@@ -57,7 +57,7 @@ it('cancels a destination immediately on grab or the first pan key', () => {
   expect(c.x).toBeGreaterThan(stopped);
 });
 
-it('connects same-owner cities across a wrapped road and rejects broken or hostile links', () => {
+it('preserves legacy wrapped cardinal roads and respects explicit broken links', () => {
   const state = createInitialGameState(1, 32, 22, 3, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   const [a, b] = Object.values(state.cities);
   a!.pos = { x: 31, y: 5 };
@@ -72,17 +72,14 @@ it('connects same-owner cities across a wrapped road and rejects broken or hosti
     delete t.roadLinks; // Legacy save with implicit cardinal connections.
     t.ownerCivId = a!.ownerCivId;
   }
-  const paths = () => tradeRoutes(state).map((route) => route.map((p) => p.x));
-  expect(paths()).toEqual([[31, 0, 1]]);
+  const links = () => visibleRoadLinks(state.map.tiles[row]!, (x,y) => state.map.tiles[y*32+(x+32)%32]);
+  expect(links()).toBe(17);
   state.map.tiles[row]!.roadLinks = 0;
-  expect(paths()).toEqual([]);
+  expect(links()).toBe(0);
   state.map.tiles[row]!.roadLinks = 17;
-  expect(paths()).toEqual([[31, 0, 1]]);
+  expect(links()).toBe(17);
   state.map.tiles[row]!.hasRoad = false;
-  expect(paths()).toEqual([]);
-  state.map.tiles[row]!.hasRoad = true;
-  b!.ownerCivId = 'rival';
-  expect(paths()).toEqual([]);
+  expect(links()).toBe(0);
 });
 
 it('keeps every viewport within one circumference after wheel, pinch and resize', () => {

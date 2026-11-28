@@ -1,6 +1,7 @@
 import { CIVS_BY_ID } from '@meridian/content';
 import {
   getTileVisibility,
+  knowsCity,
   gridToIso,
   wrapX,
   TILE_H,
@@ -126,7 +127,7 @@ export class Minimap {
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       for (const c of Object.values(state.cities)) {
-        if (getTileVisibility(human, c.pos.x, c.pos.y, width) === 'UNEXPLORED') continue;
+        if (!knowsCity(human, c, width)) continue;
         const { sx, sy } = gridToIso(c.pos.x, c.pos.y);
         ctx.beginPath();
         ctx.arc(

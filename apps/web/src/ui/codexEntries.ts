@@ -186,7 +186,7 @@ for (const r of RESOURCE_LIST) {
     image: '/assets/landmarks/frames/' + (r.id === 'iron' ? 'iron_mine' : r.id) + '.png',
     description: 'A worked tile containing ' + r.name + ' provides ' + benefit + '. ' +
       (r.category === 'luxury' ? 'Connect a domestic supply or import one to raise the happiness cap in every city by one. Extra copies can be traded.' :
-        r.category === 'strategic' ? 'A domestic road connection or a trade agreement supplies this resource for the units listed below.' :
+        r.category === 'strategic' ? 'A domestic supply connection or a trade agreement supplies this resource for the units listed below.' :
         'Its benefit goes to the city working the tile.'),
     facts: facts({
       'Bonus food': r.bonusYields.food ?? 0,

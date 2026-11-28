@@ -123,7 +123,13 @@ test('a resumed legacy guide follows unit selection, move mode, and an optional 
   await page.evaluate(async () => {
     await (await import('/visual/scenes.js')).prepareScene('orders');
     const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
-    await saveGameState('autosave',await loadGameState('autosave'),[],'units');
+    const state = await loadGameState('autosave');
+    // This older campaign has a road north of Rome. The warrior keeps half
+    // a move there, so the field order and its result stay on the same unit.
+    const {x, y} = state.cities.city_rome_1.pos;
+    Object.assign(state.map.tiles[y * state.map.width + x], {hasRoad:true, roadLinks:1 << 6});
+    Object.assign(state.map.tiles[(y-1) * state.map.width + x], {hasRoad:true, roadLinks:1 << 2});
+    await saveGameState('autosave',state,[],'units');
   });
   await page.reload();
   await page.locator('#start-continue').click();

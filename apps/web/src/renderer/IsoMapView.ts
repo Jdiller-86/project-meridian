@@ -38,6 +38,7 @@ import {
 import {
   TILE_H,
   TILE_W,
+  caravanTile,
   tileYields,
   chebyshevDistance,
   canEmbark,
@@ -49,6 +50,7 @@ import {
   getMoveGroup,
   getTileIndex,
   getTileVisibility,
+  knowsCity,
   gridToIso,
   isoToGrid,
   wrapX,
@@ -268,6 +270,7 @@ export class IsoMapView {
     private readonly atmosphere: AmbientWorldLayer,
     private readonly citySheet: Spritesheet<CityAtlas>,
     private readonly siteTextures: Record<string, Texture>,
+    private readonly caravanTextures: Record<string, Texture>,
     private readonly armySheet: Spritesheet,
     unitSheets: Record<string, Spritesheet>,
     callbacks: IsoMapCallbacks = {},
@@ -475,6 +478,7 @@ export class IsoMapView {
       new AmbientWorldLayer(clouds, wildlife),
       cities,
       { ...sites.textures, village },
+      wildlife.textures,
       armies,
       Object.fromEntries(units),
       callbacks,
@@ -742,7 +746,7 @@ export class IsoMapView {
           height: this.app.screen.height / this.zoom,
       };
       if (this.sea.visible) this.sea.tick(dt, view);
-      this.atmosphere.tick(dt, elapsed > 20, view, this.state, this.roadArt);
+      this.atmosphere.tick(dt, elapsed > 20, view, this.state);
     }
     const pulse = this.atmosphere.visible ? Math.sin(now * 0.003) : 0;
     this.selectionRing.alpha = 0.88 + 0.12 * pulse;
@@ -1234,6 +1238,15 @@ export class IsoMapView {
     this.app.canvas.dataset.hover = nextCursor;
 
     const details: string[] = [];
+    for (const home of Object.values(this.state.cities)) {
+      if (!visible && home.ownerCivId !== human.id) continue;
+      for (const route of home.tradeRoutes ?? []) {
+        if (caravanTile(route) !== getTileIndex(tile.x, tile.y, this.state.map.width)) continue;
+        details.push(home.ownerCivId === human.id
+          ? home.name + ' caravan · ' + (route.step < route.path.length - 1 ? 'to ' + this.state.cities[route.destinationId]!.name : 'returning home')
+          : 'Foreign caravan');
+      }
+    }
     if (selectedUnit && !selectedUnit.transportId && UNITS_BY_ID[selectedUnit.typeId]?.domain === 'land' && terrainDef?.domain === 'naval') {
       if (tile.terrain === 'ocean') details.push('Ocean crossing requires a transport');
       else if (terrainDef.embarkTech && human.unlockedTechs.includes(terrainDef.embarkTech)) details.push('Coastal passage · use Move to sail');
@@ -1461,8 +1474,19 @@ export class IsoMapView {
     const activeUnitKeys = new Set<string>();
 
     const citiesByCoord = new Map<string, City>();
+    const carts = new Map<number, string[]>();
     for (const city of Object.values(this.state.cities)) {
-      citiesByCoord.set(`${city.pos.x},${city.pos.y}`, city);
+      if (knowsCity(humanCiv, city, width)) citiesByCoord.set(`${city.pos.x},${city.pos.y}`, city);
+      for (const route of city.tradeRoutes ?? []) {
+        const index = caravanTile(route);
+        const here = tiles[index]!;
+        if (city.ownerCivId !== humanCiv.id && getTileVisibility(humanCiv, here.x, here.y, width) !== 'VISIBLE') continue;
+        const next = tiles[caravanTile(route, (route.step + 1) % (2 * (route.path.length - 1)))]!;
+        const facing = nearestColumn(next.x, here.x, width) - here.x >= next.y - here.y ? 'ne' : 'nw';
+        const group = carts.get(index) ?? [];
+        group.push('trade_cart_' + facing + '.png');
+        carts.set(index, group);
+      }
     }
 
     const unitsByCoord = new Map<string, Unit[]>();
@@ -1722,6 +1746,23 @@ export class IsoMapView {
           }
         }
 
+        const convoy = carts.get(gy * width + gx) ?? [];
+        convoy.slice(0, 2).forEach((name, index) => {
+          const spriteKey = key + '/caravan/' + index;
+          activePinKeys.add(spriteKey);
+          const texture = this.caravanTextures[name]!;
+          let cart = this.landmarkSprites.get(spriteKey);
+          if (!cart) {
+            cart = this.actors.addChild(new Sprite(texture));
+            cart.anchor.set(.5, .76);
+            this.landmarkSprites.set(spriteKey, cart);
+          }
+          cart.texture = texture;
+          cart.scale.set(44 / texture.orig.width);
+          const offset = city || unitsHere.length || convoy.length > 1 ? (index ? 28 : -28) : 0;
+          cart.position.set(sx + offset, sy + TILE_H * .74);
+          cart.zIndex = row * 10 + 5.25;
+        });
         sites.forEach((name, index) => {
           const texture = this.siteTextures[name]!;
           const spriteKey = key + '/' + index;

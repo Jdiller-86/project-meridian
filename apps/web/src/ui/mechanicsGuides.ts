@@ -112,10 +112,12 @@ export const mechanicsGuides: Guide[] = [
     id: 'roads', name: 'Resources, roads and railroads', illustration: ['codex', 'cat_terrain'],
     introduction: 'A worked resource tile can improve city yields. Strategic resources and luxuries also supply your empire when connected.',
     sections: [
-      ['Secure a supply', 'Claim the resource inside your borders and discover its reveal technology if required. A route forms automatically from a friendly city when it can reach the resource without crossing foreign territory. Iron can unlock unit production, while a luxury can raise the happiness cap.'],
+      ['Send a caravan', 'Research Currency, then open Trade in a city to outfit a caravan through its production queue. Your empire supports one caravan plus another per six citizens. Choose a city within twelve surveyed land steps. Foreign destinations require contact and peace.'],
+      ['Collect the return', 'A caravan lays permanent road links one step per turn. On its return, each tile of one-way distance earns two food at home on a domestic trip, or three gold at home and one gold for the host on a foreign trip. The route repeats. Recall, war or a hostile encounter ends the assignment without paying for the unfinished journey.'],
+      ['Secure a supply', 'Claim the resource inside your borders and discover its reveal technology if required. Resources enter supply when accessible from a friendly city without crossing foreign territory. Iron can unlock unit production, while a luxury can raise the happiness cap.'],
       ['Travel the route', 'Entering a road tile costs a land unit half a move. Research Railroads and secure coal to upgrade roads in your territory. Entering a rail tile costs one third of a move.'],
     ],
-    related: ['resources/iron', 'resources/coal', 'techs/railroads', 'mechanics/borders', 'mechanics/diplomacy'],
+    related: ['buildings/caravan', 'techs/currency', 'resources/iron', 'resources/coal', 'techs/railroads', 'mechanics/borders', 'mechanics/diplomacy'],
   },
   {
     id: 'research', name: 'Research and eras', illustration: ['icons', 'science'],

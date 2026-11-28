@@ -1,0 +1,7 @@
+{
+  "range": 12,
+  "populationPerSlot": 6,
+  "domesticFoodPerTile": 2,
+  "foreignGoldPerTile": 3,
+  "hostGoldPerTile": 1
+}

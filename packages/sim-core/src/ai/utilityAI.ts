@@ -1,6 +1,7 @@
 import { canLaunch, isEliminated } from '../systems/victory.js';
 import {
   TECHS_BY_ID,
+  BUILDINGS_BY_ID,
   CIVS_BY_ID,
   GOVERNMENTS,
   RESOURCES_BY_ID,
@@ -12,6 +13,7 @@ import type { GameCommand, PlayerCommand, CommandResult, SimEvent } from '../com
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
+import { caravanDestinations } from '../systems/caravans.js';
 import { atWar, courtActionBlock, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
   calculateRushBuyCost,
@@ -128,6 +130,11 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
     });
   }
   for (const b of builds.buildings) {
+    if (b.kind === 'project') {
+      if (threat <= garrison && caravanDestinations(s,city).length)
+        candidates.push({score: 5 * personality.infrastructure, cmd:{type:'SET_PRODUCTION',cityId:city.id,kind:'project',id:b.id}});
+      continue;
+    }
     if (b.kind !== 'building') {
       const score =
         b.id === 'world_bank' || b.kind === 'module'
@@ -281,6 +288,12 @@ export function runAiTurn(
     }
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
+      if ((city.caravans ?? 0) > (city.tradeRoutes?.length ?? 0)) {
+        const routes = caravanDestinations(state,city);
+        const destination = routes.find(r => r.city.ownerCivId !== civId) ?? routes[0];
+        if (destination && civ.unlockedTechs.includes(BUILDINGS_BY_ID.caravan!.unlockTech!))
+          issue({type:'SEND_CARAVAN',cityId:city.id,destinationId:destination.city.id});
+      }
       const project = city.productionQueue[0];
       const available = getAvailableBuilds(state, city);
       const eligible = project && isProductionAvailable(available, project);

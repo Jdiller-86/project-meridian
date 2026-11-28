@@ -1,4 +1,5 @@
 import { createUnit, maxMoves } from './units.js';
+import { advanceCaravans, caravanFleet, closeHostileRoutes } from './caravans.js';
 import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
@@ -67,7 +68,7 @@ export function calculateRushBuyCost(
 }
 
 export function getProductionItemCost(
-  kind: 'unit' | 'building' | 'wonder',
+  kind: City['productionQueue'][number]['kind'],
   id: string,
   civ?: Civilization,
 ): number {
@@ -254,6 +255,10 @@ export function getAvailableBuilds(
     if (b.unlockTech && !unlocked.has(b.unlockTech)) return false;
     if (b.requiresOwnedTerrain && !state.map.tiles.some(t => t.ownerCityId === city.id && t.terrain === b.requiresOwnedTerrain)) return false;
     if (b.kind === 'building') return !city.buildings.includes(b.id);
+    if (b.kind === 'project') {
+      const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
+      return built < capacity && (built + queued < capacity || city.productionQueue.some(p => p.id === b.id));
+    }
     if (b.id === 'world_bank' && (!city.isCapital || (civ?.gold ?? 0) < ECONOMIC_TARGET))
       return false;
     if (
@@ -274,7 +279,7 @@ export function getAvailableBuilds(
 export function isProductionAvailable(builds: ReturnType<typeof getAvailableBuilds>, item: City['productionQueue'][number]) {
   return item.kind === 'unit'
     ? builds.units.some(u => u.id === item.id)
-    : builds.buildings.some(b => b.id === item.id && (b.kind === 'building') === (item.kind === 'building'));
+    : builds.buildings.some(b => b.id === item.id && (b.kind === 'module' ? 'wonder' : b.kind) === item.kind);
 }
 
 export function latestGovernmentTier(civ: Civilization): TechDef | undefined {
@@ -333,6 +338,8 @@ export function completeCityProduction(
         city.population -= 1;
       }
     }
+  } else if (activeItem.kind === 'project') {
+    city.caravans = (city.caravans ?? 0) + 1;
   } else if (activeItem.kind === 'wonder') {
     if (BUILDINGS_BY_ID[activeItem.id]?.kind === 'module') civ.spaceshipModules.push(activeItem.id);
     else {
@@ -422,6 +429,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
 
   // 5. City Growth & Production + 6. Culture
   for (const city of civCities) {
+    events.push(...advanceCaravans(state,city));
     const yields = cityYieldMap.get(city.id)!;
     city.foodProgress = Math.max(0, city.foodProgress + yields.netFood);
     const needed = foodToGrow(city.population);
@@ -475,6 +483,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     rebuildBorders(state);
     const loyalty = resolveLoyalty(state, civId);
     if (loyalty.some((e) => e.type === 'CITY_FLIPPED')) rebuildBorders(state);
+    events.push(...closeHostileRoutes(state));
     events.push({ type: 'BORDERS_CHANGED' }, ...loyalty);
     if (isEliminated(state, civ)) {
       removeDefeatedForces(state, civ);

@@ -17,6 +17,7 @@ import {
 } from '@meridian/content';
 import {
   getAvailableTechs,
+  caravanDestinations,
   growthPlots,
   canEmbark,
   isCoastEmbarked,
@@ -204,7 +205,7 @@ export class HudController {
       if (city.pendingImprovements && growthPlots(this.state, city).length) {
         choices.push({ icon: 'food', label: 'Choose a tile improvement', detail: city.name, visit: () => {
           this.actions.onSelectUnit(null, city.pos);
-          this.cities.open(city.id, true);
+          this.cities.open(city.id, 'improvements');
         } });
       }
       if (city.productionQueue.length) continue;
@@ -291,6 +292,11 @@ export class HudController {
         this.openCityModal(city.id);
       };
       if ((city.loyaltyLoss ?? 0) > 0) add(city.name + ' · Loyalty falling', visit);
+      if ((city.caravans ?? 0) > (city.tradeRoutes?.length ?? 0) && caravanDestinations(this.state, city).length)
+        add(city.name + ' · Assign caravan', () => {
+          this.actions.onSelectUnit(null, city.pos);
+          this.cities.open(city.id, 'trade');
+        });
     }
     const stacks = new Map<string, number>();
     for (const u of Object.values(this.state.units)) {

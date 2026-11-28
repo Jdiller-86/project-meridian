@@ -48,7 +48,7 @@ function verify(state: GameState) {
   }
   for (const t of state.map.tiles) {
     assert((t.ownerCityId ? state.cities[t.ownerCityId]?.ownerCivId : null) === t.ownerCivId);
-    if (t.connectedResource) assert(t.resource && t.ownerCivId && t.hasRoad);
+    if (t.connectedResource) assert(t.resource && t.ownerCivId);
   }
 }
 for (let game = 0; game < games; game++) {

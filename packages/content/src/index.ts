@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import caravanRules from '../data/caravans.json' with { type: 'json' };
 import difficulties from '../data/difficulties.json' with { type: 'json' };
 import siteDefenses from '../data/siteDefenses.json' with { type: 'json' };
 import healingJson from '../data/healing.json' with { type: 'json' };
@@ -28,6 +29,11 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+export const CARAVANS = z.object({
+  range: z.number().int().positive(), populationPerSlot: z.number().int().positive(),
+  domesticFoodPerTile: z.number().int().positive(), foreignGoldPerTile: z.number().int().positive(),
+  hostGoldPerTile: z.number().int().positive(),
+}).strict().parse(caravanRules);
 
 export const DISCOVERIES = z.record(z.enum(['camp', 'village', 'ruins']), z.array(z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('gold'), amount: z.number().int().positive() }),

@@ -15,7 +15,8 @@ describe('@meridian/content datasets', () => {
     expect(TERRAIN_LIST).toHaveLength(9);
     expect(UNIT_LIST).toHaveLength(19);
     expect(TECH_LIST).toHaveLength(36);
-    expect(BUILDING_LIST).toHaveLength(24);
+    expect(BUILDING_LIST).toHaveLength(25);
+    expect(BUILDING_LIST.find(b => b.id === 'caravan')).toMatchObject({kind:'project', unlockTech:'currency'});
     expect(RESOURCE_LIST).toHaveLength(16);
     expect(CIV_LIST).toHaveLength(6);
   });

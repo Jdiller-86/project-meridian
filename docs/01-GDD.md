@@ -65,7 +65,7 @@
 Players never build or move Worker units. Instead, tiles improve automatically through three clean mechanisms:
 
 1. **Passive Building Upgrades:** Completing a city building immediately upgrades all matching worked tiles in that city's radius (e.g., **Granary** grants `+1 Food` on Grassland/Plains; **Workshop** grants `+1 Prod` on Hills/Forests; **Harbor** grants `+1 Food, +1 Trade` on Coast).
-2. **Automatic Resource Extraction:** Any Strategic, Luxury, or Bonus resource inside your cultural borders is automatically connected to your empire trade network once you research its revealing tech—drawing an animated dirt road (later paved road/rail) from the resource tile to the nearest city.
+2. **Supply and trade roads.** Owned, revealed strategic and luxury resources enter supply when reachable from a friendly city. Roads develop through caravan traffic. Currency unlocks one caravan slot plus another for every six empire citizens. Each trip follows surveyed land to a city within twelve steps and lays permanent road links. Completing a domestic circuit delivers food to its home city. International circuits pay both parties in gold.
 3. **City Focus Presets:** Each city has 4 one-click citizen auto-assign presets (**Balanced**, **Food Growth**, **Production**, **Trade**) plus optional manual tile-lock toggles for players who want to optimize.
 
 ### Gold and Science
@@ -146,7 +146,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 
 | Civilization | Always-On Identity | Ancient | Medieval | Industrial | Modern |
 | --- | --- | --- | --- | --- | --- |
-| **Rome** | Roads auto-build faster; `+1` Culture in Capital | Free Writing | `+1` Attack for Legions/Armies | `+1` Prod in cities with Factories | Half-price Wonders |
+| **Rome** | `+1` Culture in Capital | Free Writing | `+1` Attack for Legions/Armies | `+1` Prod in cities with Factories | Half-price Wonders |
 | **Egypt** | Starts with 1 random Ancient Wonder | `+1` Food on Desert/River | `+1` Trade on Plains | `+2` Culture per Temple/Cathedral | `+50%` Wonder culture output |
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | Barbarian camps convert into friendly cities | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |
@@ -181,6 +181,6 @@ Draw the High Council as small, quick character sketches on warm paper. Use a fe
 | **Water & Coast** | Gentle shoreline foam waves, subtle sunlit water glints | 4-frame looping tile spritesheet + staggered phase offset per tile |
 | **Forests & Fields** | Subtle wind sway on tree canopies and wheat fields | Gentle vertex/skew sine-wave shader or 3-frame spritesheet |
 | **Cities** | Rising chimney smoke curls, fluttering city flags, harbor boats bobbing | Lightweight PixiJS particle emitter (smoke) + 4-frame flag sprites |
-| **Resources & Trade** | Spinning windmill/mine derrick, tiny animated trade carts along connected roads | Path-interpolated micro-sprites moving between linked cities |
+| **Resources & Trade** | Trade carts follow their assigned city routes | Position and facing follow the caravan's current leg. The road grows with each new segment traveled. |
 | **Units & Armies** | Idle breathing/banner flutter, smooth tile-to-tile march tween, clash dust & sparks | 4-frame idle/walk spritesheets + short 350ms combat FX burst |
 | **Fog of War** | Soft drifting parchment-cloud edges lifting smoothly when scouts reveal tiles | Alpha-blended cloud sprite layer with tweened reveal |

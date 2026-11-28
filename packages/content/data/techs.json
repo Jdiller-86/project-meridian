@@ -180,12 +180,13 @@
       "code_of_laws"
     ],
     "unlocks": [
-      "market"
+      "market",
+      "caravan"
     ],
     "advice": {
       "trade": "Markets will expand our cities’ trade."
     },
-    "description": "Build Markets to improve trade on worked Plains, Grassland and Coast and increase city trade by 50%. Currency also opens paths to Monarchy, Construction and University."
+    "description": "Outfit Caravans to trade with known cities and build roads. Markets improve trade on worked Plains, Grassland and Coast and increase city trade by 50%. Currency leads to Monarchy, Construction and University."
   },
   {
     "id": "monarchy",

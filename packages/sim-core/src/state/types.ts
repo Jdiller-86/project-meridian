@@ -77,12 +77,16 @@ export interface Unit {
   cargoUnitIds: UnitId[];
 }
 
-interface ProductionOrder {
-  kind: 'unit' | 'building' | 'wonder';
+export interface ProductionOrder {
+  kind: 'unit' | 'building' | 'wonder' | 'project';
   id: string;
 }
 
 export interface City {
+  /** Newly founded cities record who has seen them, even if the land was surveyed earlier. */
+  seenBy?: CivId[];
+  caravans?: number;
+  tradeRoutes?: CaravanRoute[];
   id: CityId;
   name: string;
   ownerCivId: CivId;
@@ -103,6 +107,14 @@ export interface City {
   wonders?: string[];
   focus: 'balanced' | 'food' | 'production' | 'trade';
   lockedTiles: GridCoord[];
+}
+
+export interface CaravanRoute {
+  destinationId: CityId;
+  partnerId: CivId;
+  originOwner: CivId;
+  path: number[]; // Tile indices from home to destination, inclusive.
+  step: number; // Progress around the round trip.
 }
 
 export interface Civilization {

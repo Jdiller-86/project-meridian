@@ -1,14 +1,10 @@
 import { Container, MeshPlane, Sprite, type Spritesheet } from 'pixi.js';
 import {
   getTileVisibility,
-  ROAD_DIRECTIONS,
   isoToGrid,
-  wrapX,
   type GameState,
 } from '@meridian/sim-core';
 import type { MapViewport } from '../ui/Minimap.js';
-import type { RoadArt } from './cartography.js';
-import { tradeRoutes } from './tradeRoutes.js';
 import { TerrainWildlife } from './TerrainWildlife.js';
 import { WhaleBreach } from './WhaleBreach.js';
 
@@ -47,9 +43,6 @@ export class AmbientWorldLayer extends Container {
   private whale?: WhaleBreach;
   private nextSmoke = 0.4;
   private smoke: (Puff & { tile: Point })[] = [];
-  private carts: Sprite[] = [];
-  private routes: ReturnType<typeof tradeRoutes> = [];
-  private previous?: GameState;
   private age = 0;
   private throttleUntil = 0;
 
@@ -121,17 +114,13 @@ export class AmbientWorldLayer extends Container {
     s.scale.set(scale);
     return parent.addChild(s);
   }
-  tick(dt: number, overBudget: boolean, v: MapViewport, state: GameState, roads: RoadArt) {
+  tick(dt: number, overBudget: boolean, v: MapViewport, state: GameState) {
     this.age += dt;
     if (overBudget) this.throttleUntil = this.age + 1;
     const slow = this.age < this.throttleUntil;
     this.drawClouds(v);
     this.terrainWildlife.tick(dt, slow, v);
 
-    if (this.previous !== state) {
-      this.previous = state;
-      this.routes = tradeRoutes(state);
-    }
     const human = state.civs.find((c) => c.isHuman)!;
     const visible = (x: number, y: number) =>
       y >= 0 &&
@@ -255,32 +244,5 @@ export class AmbientWorldLayer extends Container {
       }
     }
 
-    let used = 0;
-    for (const [i, path] of this.routes.entries()) {
-      const last = path.length - 1;
-      const loop = mod(this.age * 0.28 + i * 0.73, 2 * last);
-      const t = loop < last ? loop : 2 * last - loop;
-      const step = Math.min(last - 1, Math.floor(t)),
-        f = t - step;
-      const a = path[step]!,
-        b = path[step + 1]!;
-      if (!visible(a.x, a.y) || !visible(b.x, b.y)) continue;
-      const dx = wrapX(b.x - a.x + 1, state.map.width) - 1;
-      const dy = b.y - a.y;
-      const dirIndex = ROAD_DIRECTIONS.findIndex(([x, y]) => x === dx && y === dy);
-      const tile = f < .5 ? a : b;
-      const p = roads.pointOnArm(tile.y * state.map.width + tile.x,
-        f < .5 ? dirIndex : (dirIndex + 4) % 8, Math.abs(2 * f - 1));
-      if (!p || !inView(p, v)) continue;
-      const cart = this.carts[used] ?? (this.carts[used] = this.sprite('trade_cart_ne', 0.23));
-      const dir = loop < last ? 1 : -1;
-      const right = (dx - (b.y - a.y)) * dir >= 0;
-      cart.texture = this.wildlife.textures[right ? 'trade_cart_ne.png' : 'trade_cart_nw.png']!;
-      cart.anchor.set(0.5, 0.76);
-      cart.position.copyFrom(p);
-      cart.visible = true;
-      if (++used >= (slow ? 1 : 4)) break;
-    }
-    for (let i = used; i < this.carts.length; i++) this.carts[i]!.visible = false;
   }
 }

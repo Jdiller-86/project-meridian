@@ -42,6 +42,8 @@ Open a friendly city to manage its production queue, workforce, and holdings. Ad
 
 Explore to make contact, then open **Diplomacy** and choose a court. Each leader’s audience shows your treaty status, their relationship breakdown, and current agreements. Review who pays and who supplies the resource before signing. An active trade agreement at peace unlocks an alliance. Resource deals exchange an agreed amount of gold up front for 15 turns of supply. Losing the source or declaring war ends the deal. A frontier city’s warning shows the time left at its current loyalty loss. If it flips, its local garrison changes allegiance with it.
 
+Research **Currency**, open a city’s **Trade** tab, and outfit a caravan. The first caravan slot opens immediately, with another for every six citizens across the empire. Send it to a city within twelve explored land steps. It lays a permanent road as it travels. Each completed round trip brings food back from a domestic city or earns gold for both trading partners abroad. The ledger shows the return and travel time before you commit. Routes repeat until recalled or interrupted.
+
 Run the headless checks from the repository root.
 
 ```sh

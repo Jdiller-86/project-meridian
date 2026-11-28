@@ -165,6 +165,8 @@
 @media (max-width: 540px) {
   #city-modal .city-sections { gap: 2px; padding: 4px 1px; }
   #city-modal .city-sections button { position: relative; flex-direction: column; padding: 2px 0; gap: 1px; font-size: .81rem; }
+  #city-modal .city-sections button[data-section=improvements] { flex-grow: 1.45; }
+  #city-modal .city-sections button[data-section=trade] { flex-grow: .78; }
   #city-modal #city-improvement-count { position: absolute; top: 0; right: 2px; font-size: .65rem; }
 }
 #city-modal { border: 8px solid transparent; border-image: url('/assets/ui/frames/parchment_panel.png') 72 fill / 8px; }

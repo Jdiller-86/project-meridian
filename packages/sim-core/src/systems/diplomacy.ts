@@ -3,7 +3,7 @@ import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridi
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { Civilization, GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
-import { hasBit, recomputeVisibility } from './visibility.js';
+import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
 export const DELEGATION_COST = 10;
@@ -269,6 +269,13 @@ export function resolveDiplomacy(
     if (earnsGoodwill(terms, offer.charts ? newChartTiles(state, source, rival) : 0))
       pair.giftTurns = { ...pair.giftTurns, [civId]: state.turn };
     if (offer.charts || request.charts) {
+      for (const city of Object.values(state.cities)) {
+        if (!city.seenBy) continue;
+        if (offer.charts && knowsCity(source, city, state.map.width) && !city.seenBy.includes(rival.id))
+          city.seenBy = [...city.seenBy, rival.id];
+        if (request.charts && knowsCity(rival, city, state.map.width) && !city.seenBy.includes(source.id))
+          city.seenBy = [...city.seenBy, source.id];
+      }
       for (let i = 0; i * 32 < state.map.tiles.length; i++) {
         const combined = (source.exploredBitset[i] ?? 0) | (rival.exploredBitset[i] ?? 0);
         if (offer.charts) rival.exploredBitset[i] = combined;

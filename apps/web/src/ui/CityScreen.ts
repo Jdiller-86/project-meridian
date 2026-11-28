@@ -1,6 +1,7 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   improvementRecommendations, productionRecommendations, calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
+  caravanFleet, caravanDestinations, caravanReturns,
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
@@ -81,9 +82,9 @@ export class CityScreen {
     id('btn-rush-buy').onclick = () => this.dispatch({ type: 'RUSH_BUY', cityId: this.cityId });
   }
 
-  open(cityId: string, growth = false) {
+  open(cityId: string, section: 'production' | 'improvements' | 'trade' = 'production') {
     this.cityId = cityId;
-    this.section = growth ? 'improvements' : 'production';
+    this.section = section;
     this.previewPlot = '';
     id('growth-result').textContent = '';
     this.filter.value = 'all';
@@ -130,6 +131,7 @@ export class CityScreen {
     }
     if (this.section === 'production') this.production(state, city, civ, y.prod);
     else if (landPage) this.citizens(city, workforce, y);
+    else if (this.section === 'trade') this.trade(state,city,civ);
     else this.holdings(state, city);
     if (last && (document.activeElement === document.body || document.activeElement === this.dialog)) {
       const replacement = this.dialog.querySelector<HTMLButtonElement>('[data-city-action="' + CSS.escape(last) + '"]:not(:disabled)');
@@ -191,8 +193,8 @@ export class CityScreen {
     const list = id('city-build-list');
     list.replaceChildren();
     for (const def of [...avail.units, ...avail.buildings]) {
-      const kind = 'attack' in def ? 'unit' : def.kind === 'building' ? 'building' : 'wonder';
-      if (this.filter.value !== 'all' && this.filter.value !== kind) continue;
+      const kind = 'attack' in def ? 'unit' : def.kind === 'module' ? 'wonder' : def.kind;
+      if (this.filter.value !== 'all' && this.filter.value !== (kind === 'project' ? 'wonder' : kind)) continue;
       const cost = getProductionItemCost(kind, def.id, civ);
       const detail = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move +
         (def.sightBonus ? ' · +' + def.sightBonus + ' sight' : '') : def.description;
@@ -398,6 +400,54 @@ export class CityScreen {
     });
     if (!selected) plotRows.push(panel);
     id('city-plots').replaceChildren(...plotRows);
+  }
+
+  private trade(state: GameState, city: City, civ: Civilization) {
+    const ledger = id('city-caravans'), destinations = id('city-trade-destinations');
+    const fleet = caravanFleet(state,civ.id), routes = city.tradeRoutes ?? [];
+    const ready = (city.caravans ?? 0) - routes.length;
+    ledger.replaceChildren();
+    destinations.replaceChildren();
+    const picture = asset('projects/caravan');
+    if (!fleet.capacity) {
+      ledger.append(entry('Research Currency', 'Currency unlocks caravan production and overland trade.', picture));
+      destinations.textContent = 'Explore land between cities and meet their rulers to open foreign markets.';
+      return;
+    }
+    ledger.append(entry(ready + ' ready in ' + city.name,
+      fleet.built + ' outfitted · ' + fleet.queued + ' queued · ' + fleet.capacity + ' empire capacity', picture));
+    const queued = city.productionQueue.some(p => p.id === 'caravan');
+    const build = action(queued ? 'Caravan queued' : 'Outfit caravan · ' + BUILDINGS_BY_ID.caravan!.cost + ' production',
+      'Queue a caravan in ' + city.name, 'trade-build', () => this.dispatch({type:'QUEUE_PRODUCTION',cityId:city.id,kind:'project',id:'caravan'}));
+    build.disabled = queued || fleet.built + fleet.queued >= fleet.capacity;
+    ledger.append(build, el('p','Your empire supports one caravan, plus one for every ' + CARAVANS.populationPerSlot + ' citizens.'));
+    for (const route of routes) {
+      const length = route.path.length - 1;
+      const name = state.cities[route.destinationId]!.name;
+      const row = entry(name, (route.step < length ? 'Outbound' : 'Homeward') + ' · ' + (2*length-route.step) + ' turns until payment', picture);
+      const reward = caravanReturns(length, route.partnerId !== civ.id);
+      row.querySelector('div')!.append(el('small', reward.food
+        ? '+' + reward.food + ' food to ' + city.name : '+' + reward.gold + ' gold home · +' + reward.hostGold + ' gold to host'));
+      row.append(action('Recall', 'Recall caravan from ' + name + ' and forfeit this trip’s payment', 'recall-' + route.destinationId,
+        () => this.dispatch({type:'RECALL_CARAVAN',cityId:city.id,destinationId:route.destinationId})));
+      ledger.append(row);
+    }
+    const options = caravanDestinations(state,city);
+    destinations.append(el('p', 'Caravans lay one road segment per turn. They pay on returning home and repeat until recalled.'));
+    for (const {city:target,path} of options) {
+      const foreign = target.ownerCivId !== civ.id, distance = path.length-1;
+      const reward = caravanReturns(distance,foreign);
+      const nation = state.civs.find(c => c.id === target.ownerCivId)!;
+      const row = entry(target.name, (foreign ? CIVS_BY_ID[nation.templateId]!.name : 'Domestic') + ' · ' + distance + ' tiles · ' + (2*distance) + ' turns round trip');
+      const payoff = el('small',foreign ? '+' + reward.gold + ' gold home · +' + reward.hostGold + ' gold to host' : '+' + reward.food + ' food to ' + city.name);
+      row.querySelector('div')!.append(payoff);
+      const send = action('Send', 'Send caravan to ' + target.name, 'trade-' + target.id,
+        () => this.dispatch({type:'SEND_CARAVAN',cityId:city.id,destinationId:target.id}));
+      send.disabled = ready <= 0;
+      row.append(send);
+      destinations.append(row);
+    }
+    if (!options.length) destinations.append(el('p', 'Survey a land route of up to ' + CARAVANS.range + ' tiles to reach another city. Water, mountains, camps and hostile territory block caravans.'));
   }
 
   private holdings(state: GameState, city: City) {

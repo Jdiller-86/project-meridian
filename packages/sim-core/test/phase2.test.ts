@@ -70,9 +70,9 @@ describe('Culture, supply and frontier loyalty', () => {
     expect(tile(30, 10).hasRoad).toBe(false);
     s.civs[0]!.unlockedTechs.push('iron_working');
     rebuildBorders(s);
-    expect(s.map.tiles.filter((t) => t.hasRoad)).toHaveLength(3);
+    expect(s.map.tiles.filter((t) => t.hasRoad)).toHaveLength(0);
     expect(tile(31, 10).hasRoad).toBe(false);
-    expect(getTileMoveCost(tile(30, 10), UNITS_BY_ID.warrior!, [])).toBe(0.5);
+    expect(getTileMoveCost(tile(30, 10), UNITS_BY_ID.warrior!, [])).toBe(1);
     expect(getAvailableBuilds(s, rome).units.map((u) => u.id)).toContain('swordsman');
     for (const n of getNeighbors8(tile(30, 10), s.map.width, s.map.height))
       tile(n.x, n.y).terrain = 'mountain';
@@ -135,7 +135,8 @@ describe('Culture, supply and frontier loyalty', () => {
     tile(3, 10).resource = 'wine';
     rebuildBorders(s);
     expect(tile(3, 10).ownerCityId).toBe(rome.id);
-    expect(s.map.tiles.filter((t) => t.hasRoad).map((t) => t.x)).toEqual([3, 4]);
+    expect(tile(3, 10).connectedResource).toBe(true);
+    expect(s.map.tiles.some(t => t.hasRoad)).toBe(false);
   });
   it('rebuilds Phase 1 ownership, supply and visibility while preserving saved progress', () => {
     const { s, rome, tile } = fixture();

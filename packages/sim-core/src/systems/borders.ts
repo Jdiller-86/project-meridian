@@ -36,8 +36,7 @@ export function cultureOutput(state: GameState, city: City): number {
   );
 }
 
-// One multi-source breadth-first search per empire. The first predecessor leads
-// to the closest accessible city; foreign territory cannot carry a supply line.
+// Supply can reach an owned resource from any friendly city without paving the land.
 function connectResources(state: GameState, cities: City[]): void {
   const { width, height, tiles } = state.map;
   for (const civ of state.civs) {
@@ -57,9 +56,7 @@ function connectResources(state: GameState, cities: City[]): void {
     const queue = cities
       .filter((c) => c.ownerCivId === civ.id)
       .map((c) => getTileIndex(c.pos.x, c.pos.y, width));
-    const parent = new Int32Array(tiles.length).fill(-1);
-    const links = new Uint8Array(tiles.length);
-    for (const i of queue) parent[i] = i;
+    const seen = new Set(queue);
     for (let head = 0; head < queue.length && targets.size; head++) {
       const i = queue[head]!,
         t = tiles[i]!;
@@ -67,31 +64,20 @@ function connectResources(state: GameState, cities: City[]): void {
         t.connectedResource = true;
         const id = t.resource!;
         civ.resources[id] = (civ.resources[id] ?? 0) + 1;
-        let node = i;
-        tiles[node]!.hasRoad = true;
-        while (parent[node] !== node) {
-          const prev = parent[node]!,
-            dir = links[node]!;
-          tiles[node]!.roadLinks = (tiles[node]!.roadLinks ?? 0) | (1 << (dir + 4) % 8);
-          tiles[prev]!.roadLinks = (tiles[prev]!.roadLinks ?? 0) | (1 << dir);
-          tiles[prev]!.hasRoad = true;
-          node = prev;
-        }
       }
       if (TERRAIN_BY_ID[t.terrain]?.domain !== 'land') continue;
-      for (const [dir, [dx, dy]] of ROAD_DIRECTIONS.entries()) {
+      for (const [dx, dy] of ROAD_DIRECTIONS) {
         const y = t.y + dy;
         if (y < 0 || y >= height) continue;
         const n = getTileIndex(t.x + dx, y, width),
           next = tiles[n]!;
         if (
-          parent[n] !== -1 ||
+          seen.has(n) ||
           (next.ownerCivId && next.ownerCivId !== civ.id) ||
           (TERRAIN_BY_ID[next.terrain]?.domain !== 'land' && !targets.has(n))
         )
           continue;
-        parent[n] = i;
-        links[n] = dir;
+        seen.add(n);
         queue.push(n);
       }
     }
@@ -119,8 +105,6 @@ export function rebuildBorders(state: GameState): void {
     t.ownerCityId = null;
     t.ownerCivId = null;
     t.connectedResource = false;
-    t.hasRoad = false;
-    t.roadLinks = 0;
   }
   for (const rel of Object.values(state.diplomacy)) rel.contested = 0;
   for (const city of cities) {

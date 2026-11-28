@@ -1,5 +1,10 @@
 [
   {
+    "id": "caravan", "name": "Caravan", "kind": "project", "era": 2, "unlockTech": "currency",
+    "cost": 24, "maintenance": 0, "effects": {},
+    "description": "Outfit a reusable trading caravan. Open Trade in its home city to choose a surveyed overland route. Caravans build roads and bring home food or gold."
+  },
+  {
     "id": "granary",
     "name": "Granary",
     "era": 1,

@@ -389,6 +389,7 @@
           <button type="button" data-section="citizens" aria-controls="citizens-page" aria-pressed="false"><img src="/assets/city-ledger/citizens.webp" alt="" />Citizens</button>
           <button type="button" data-section="improvements" aria-controls="citizens-page" aria-pressed="false"><img src="/assets/improvements/farm.webp" alt="" />Improvements<span id="city-improvement-count" hidden></span></button>
           <button type="button" data-section="holdings" aria-controls="holdings-page" aria-pressed="false"><img src="/assets/city-ledger/buildings.webp" alt="" />Holdings</button>
+          <button type="button" data-section="trade" aria-controls="trade-page" aria-pressed="false"><img src="/assets/city-ledger/projects/caravan.webp" alt="" />Trade</button>
         </nav>
         <div id="city-pages" class="city-pages">
           <section id="production-page" class="city-spread">
@@ -420,6 +421,10 @@
           <section id="holdings-page" class="city-spread" hidden>
             <div class="city-column"><h3>Buildings &amp; wonders</h3><div id="city-buildings"></div></div>
             <div class="city-column"><h3>City survey</h3><div id="city-survey"></div></div>
+          </section>
+          <section id="trade-page" class="city-spread" hidden>
+            <div class="city-column"><h3>Caravan ledger</h3><div id="city-caravans"></div></div>
+            <div class="city-column"><h3>Trade destinations</h3><div id="city-trade-destinations"></div></div>
           </section>
         </div>
       </div>
