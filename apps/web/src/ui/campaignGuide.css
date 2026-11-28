@@ -1,9 +1,25 @@
-#guide-invitation { width: min(460px, 94vw); }
-#guide-invitation .folio-body { padding: 0 0 18px; display: block; }
-#guide-invitation img { display: block; width: 100%; height: auto; }
-#guide-invitation h2 { margin: 12px 20px 6px; font: 650 1.5rem/1.2 var(--font-display); }
-#guide-invitation p { margin: 0 20px 16px; }
-#guide-invitation footer { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 20px; }
+#guide-invitation { width: min(540px, 96vw); }
+#guide-invitation::backdrop { background: #211b123d; }
+@media (min-width: 1100px) {
+  #guide-invitation { margin-inline: auto clamp(20px, 4vw, 72px); }
+}
+@media (max-width: 600px) and (min-height: 640px) {
+  #guide-invitation { margin-block: auto 2dvh; }
+  #guide-invitation .folio-body { max-height: 68dvh; }
+}
+#guide-invitation .folio-body { padding: 0; gap: 0; }
+.guide-pages { overflow-y: auto; overscroll-behavior: contain; }
+.guide-pages img { display: block; width: 100%; height: clamp(68px, 16dvh, 140px); object-fit: cover; }
+.guide-introduction { padding: 14px clamp(12px, 3vw, 24px) 0; }
+#guide-invitation h2 { margin: 0 0 6px; color: #354738; font: 650 clamp(1.45rem, 4vw, 1.85rem)/1.2 var(--font-display); }
+.guide-introduction p, .guide-introduction dl { margin: 0 0 14px; line-height: 1.4; }
+.guide-introduction details { border-top: 1px solid #b8a27c; }
+.guide-introduction summary { padding: 10px 2px; color: #3f4834; font-weight: 650; cursor: var(--cursor-action); }
+.guide-introduction summary:hover { color: #794316; }
+.guide-introduction summary:focus-visible { outline-offset: -2px; }
+.guide-introduction dt { font-weight: 700; }
+.guide-introduction dd { margin: 0 0 8px; }
+#guide-invitation footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px clamp(12px, 3vw, 24px); border-top: 1px solid #b8a27c; }
 #guide-map-slot { display: none; }
 #campaign-guide { box-sizing: border-box; pointer-events: auto; display: grid; grid-template-columns: 30px minmax(0,1fr) 30px;
   gap: 8px; align-items: start; padding: 9px 8px; margin: 6px 0 10px; flex: none;

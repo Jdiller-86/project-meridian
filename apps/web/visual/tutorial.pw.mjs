@@ -8,6 +8,22 @@ test('a founder learns on the map and can choose production before research on a
   await chooseCivilization(page, 'Rome');
   await page.locator('#campaign-seed').fill('42');
   await page.getByRole('button', {name:'Start campaign', exact:true}).click();
+  const welcome = page.getByRole('dialog', {name:'Welcome to Meridian'});
+  await expect(welcome.locator('details[open]')).toHaveCount(0);
+  await expect(page.locator('#campaign-setup')).toBeHidden();
+  await expect(page.locator('#start-menu')).toBeHidden();
+  await expect(page.locator('#app canvas')).toBeVisible();
+  await expect(page.locator('#unit-name')).toHaveText('Settler');
+  await page.screenshot({path:info.outputPath('welcome-phone.png')});
+  await welcome.getByText('What should I do on my first turn?').click();
+  await expect(welcome.locator('#guide-first-turn')).toContainText('Found City');
+  const win = welcome.getByText('How do I win?');
+  await win.focus();
+  await page.keyboard.press('Enter');
+  await expect(welcome.locator('details[open]')).toHaveCount(1);
+  await expect(welcome.locator('dt')).toHaveText(['Domination','Spaceflight','Economic victory','Cultural victory']);
+  await welcome.getByText('Cultural victory', {exact:true}).scrollIntoViewIfNeeded();
+  await expect(welcome.getByRole('button',{name:'Play tutorial'})).toBeInViewport();
   await page.getByRole('button', {name:'Play tutorial', exact:true}).click();
   const heading = page.locator('#guide-heading'), panel = page.locator('#campaign-guide');
   await expect(heading).toHaveText('Found your capital');
@@ -50,10 +66,38 @@ test('a founder learns on the map and can choose production before research on a
   await expect(page.locator('#diplomacy')).toBeHidden();
   await page.reload();
   await page.locator('#start-continue').click();
+  await expect(welcome).toBeHidden();
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await page.locator('#btn-tech').click();
   await expect(panel).toBeHidden();
   await expect(page.locator('[data-guide-target]')).toHaveCount(0);
+});
+
+test('an established empire gets its own opening advice and can skip the tutorial', async ({page}, info) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/');
+  await page.locator('#start-new').click();
+  await chooseCivilization(page);
+  await page.getByRole('combobox', {name:'Starting forces'}).click();
+  await page.getByRole('option', {name:'Established empire'}).click();
+  const start = page.getByRole('button',{name:'Start campaign',exact:true});
+  await start.click();
+  const welcome = page.getByRole('dialog',{name:'Welcome to Meridian'});
+  await expect(page.locator('#app canvas')).toBeVisible();
+  await expect(page.locator('#turn-decisions')).toBeHidden();
+  await expect(page.locator('#campaign-setup')).toBeHidden();
+  await expect(welcome).toBeVisible();
+  await page.screenshot({path:info.outputPath('welcome-map.png')});
+  await welcome.getByText('What should I do on my first turn?').click();
+  await expect(welcome.locator('#guide-first-turn')).toContainText('already settled');
+  await welcome.getByText('Where can I get advice?').click();
+  await expect(welcome.getByText(/Visit the High Council/)).toBeVisible();
+  await welcome.getByText('How do I win?').click();
+  await page.screenshot({path:info.outputPath('welcome-victories.png')});
+  await welcome.getByRole('button',{name:'Skip tutorial'}).click();
+  await expect(page.locator('#hud:not([inert])')).toBeVisible();
+  await expect(page.locator('#turn-decisions')).toBeVisible();
+  await expect(page.locator('#campaign-guide')).toBeHidden();
 });
 
 test('a resumed legacy guide follows unit selection, move mode, and an optional visit to the council', async ({page}, info) => {

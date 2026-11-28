@@ -416,6 +416,15 @@ for (const ending of ['defeat', 'victory']) {
     await expect(page.locator('#empire-stats p')).toHaveCount(6);
     await page.locator('#new-campaign').click();
     await expect(page.locator('#campaign-setup')).toBeVisible();
+    await chooseCivilization(page);
+    await page.getByRole('button', {name:'Start campaign', exact:true}).click();
+    const welcome = page.getByRole('dialog', {name:'Welcome to Meridian'});
+    await expect(welcome).toBeVisible();
+    await expect(page.locator('#endgame')).toBeHidden();
+    await expect(page.locator('#unit-name')).toHaveText('Settler');
+    await page.keyboard.press('Escape');
+    await expect(welcome).toBeHidden();
+    await expect(page.locator('#hud:not([inert])')).toBeVisible();
   });
 }
 

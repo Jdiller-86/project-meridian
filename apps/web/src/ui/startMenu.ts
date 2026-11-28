@@ -20,11 +20,11 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
   }
   await refresh();
   choices.inert = false;
-  return new Promise<CampaignSave & {campaignId: string; autosaveReady: boolean}>(resolve => {
-    const enter = (game: CampaignSave, campaignId: string, autosaveReady = true) => {
+  return new Promise<CampaignSave & {campaignId: string; autosaveReady: boolean; isNew: boolean}>(resolve => {
+    const enter = (game: CampaignSave, campaignId: string, autosaveReady = true, isNew = false) => {
       choices.inert = true;
       status.textContent = 'Opening campaign…';
-      resolve({...game, campaignId, autosaveReady});
+      resolve({...game, campaignId, autosaveReady, isNew});
     };
     resume.onclick = async () => {
       if (!latest) return;
@@ -60,10 +60,9 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
       const state = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
         {worldType:s.worldType, startingForces:s.startingForces});
       const history = openingHistory(state);
-      const tutorial = s.guided ? 'field:' : undefined;
       const id = newSlot('campaign');
-      const ready = await saveGameState(id, state, history, tutorial).then(() => true, () => false);
-      enter({state, history, tutorial}, id, ready);
+      const ready = await saveGameState(id, state, history).then(() => true, () => false);
+      enter({state, history}, id, ready, true);
     });
   });
 }

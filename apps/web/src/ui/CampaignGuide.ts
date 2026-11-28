@@ -1,5 +1,6 @@
 import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
 import { awaitsOrders, foundingSettler, nextReadyUnit } from './unitSelection.js';
+import { mechanicsGuides } from './mechanicsGuides.js';
 import './campaignGuide.css';
 
 const lessons = {
@@ -36,6 +37,13 @@ export class CampaignGuide {
 
   constructor(private readonly state: () => GameState, private readonly selected: () => string | null,
     private readonly markMap: (show: boolean) => void, private readonly tileBounds: () => DOMRect | undefined, private readonly save: () => void) {
+    const routes = byId('guide-victories');
+    for (const [name, rule] of mechanicsGuides.find(guide => guide.id === 'victory')!.sections) {
+      const term = document.createElement('dt'), description = document.createElement('dd');
+      term.textContent = name;
+      description.textContent = rule;
+      routes.append(term, description);
+    }
     byId('guide-skip').onclick = () => {
       if (this.current) this.seen.add(this.current);
       const target = this.marked[0];
@@ -76,6 +84,19 @@ export class CampaignGuide {
   schedule() {
     if (!this.enabled || this.frame) return;
     this.frame = requestAnimationFrame(() => { this.frame = 0; this.render(); });
+  }
+
+  async welcome() {
+    const dialog = byId('guide-invitation') as HTMLDialogElement;
+    byId('guide-first-turn').textContent = foundingSettler(this.state())
+      ? 'Select your settler and choose Found City to establish your capital. You can move to another plot first. Once settled, choose what the city will build and what your people will research.'
+      : 'Your capital is already settled. Choose what it should build and pick a discovery to research. Send a warrior to explore, then choose End Turn when you’re ready.';
+    dialog.querySelector('details[open]')?.removeAttribute('open');
+    dialog.returnValue = '';
+    dialog.showModal();
+    dialog.querySelector('.guide-pages')!.scrollTop = 0;
+    await new Promise<void>(resolve => dialog.addEventListener('close', () => resolve(), {once:true}));
+    this.restore(dialog.returnValue === 'guided' ? 'field:' : undefined);
   }
 
   restore(saved?: string) {

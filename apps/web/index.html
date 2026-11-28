@@ -171,10 +171,17 @@
 
     <dialog id="guide-invitation" class="folio" aria-labelledby="guide-invite-title">
       <form method="dialog" class="folio-body">
-        <img src="/assets/title/field-guide.webp" width="840" height="280" alt="" />
-        <h2 id="guide-invite-title">Play the guided tutorial?</h2>
-        <p>Learn as you play. The field guide points out useful controls when you select units, visit cities and make decisions. Turn hints off anytime in Settings.</p>
-        <footer><button class="hud-btn hud-btn-primary" value="guided" autofocus>Play tutorial</button><button class="hud-btn" value="skip">Skip tutorial</button></footer>
+        <div class="guide-pages">
+          <img src="/assets/title/field-guide.webp" width="840" height="280" alt="" />
+          <section class="guide-introduction">
+            <h2 id="guide-invite-title" tabindex="-1" autofocus>Welcome to Meridian</h2>
+            <p>You lead a civilization, one turn at a time. Explore the map, grow your cities, and decide what your people will discover. Win by conquering rivals, sending a spaceship to its destination, building a great treasury, or spreading your culture.</p>
+            <details name="guide-question"><summary>What should I do on my first turn?</summary><p id="guide-first-turn"></p></details>
+            <details name="guide-question"><summary>How do I win?</summary><dl id="guide-victories"></dl></details>
+            <details name="guide-question"><summary>Where can I get advice?</summary><p>The tutorial points to the controls as you play. Visit the High Council for advice on your next move, open the Meridian Codex to look up a rule, or choose Victory to see how close you and your rivals are to winning.</p></details>
+          </section>
+        </div>
+        <footer><button class="hud-btn hud-btn-primary" value="guided">Play tutorial</button><button class="hud-btn" value="skip">Skip tutorial</button></footer>
       </form>
     </dialog>
     <dialog id="save-library" class="folio" aria-labelledby="save-heading">

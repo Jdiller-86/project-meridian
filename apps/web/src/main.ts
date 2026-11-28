@@ -177,21 +177,26 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces, guided }) => {
+  const welcome = async () => {
+    await guide.welcome();
+    if (guide.progress) await saveGameState(campaignId, state, history, guide.progress).catch(() =>
+      hud.showToast('Could not save tutorial preferences. Use Save to try again.'));
+  };
+
+  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces }) => {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty, { worldType, startingForces });
       const opening = openingHistory(fresh);
-      const lesson = guided ? 'field:' : undefined;
       await saveGameState(campaignId, state, history, guide.progress);
       const id = newSlot('campaign');
-      await saveGameState(id, fresh, opening, lesson);
+      await saveGameState(id, fresh, opening);
       campaignId = id;
       history = opening;
       selectedUnitId = foundingSettler(fresh)?.id ?? null;
       syncAll(fresh);
-      guide.restore(lesson);
+      guide.restore();
       mapView.centerOnHome();
-      hud.showToast('Campaign started');
+      await welcome();
       hud.promptDecisions();
     }, 'Could not start the campaign. Check browser storage and try again.');
   });
@@ -355,7 +360,8 @@ async function bootstrap(): Promise<void> {
   hud.setBusy(false);
   hudRoot.inert = false;
   container.querySelector('canvas')?.focus({ preventScroll: true });
-  guide.restore(campaign.tutorial);
+  if (campaign.isNew) await welcome();
+  else guide.restore(campaign.tutorial);
   await showNotices(wartimeSummary(state));
   hud.promptDecisions();
   if (!campaign.autosaveReady)
