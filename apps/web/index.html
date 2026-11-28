@@ -66,7 +66,7 @@
         <div id="header-actions" class="topbar-group" role="group" aria-label="Game actions">
           <div class="header-reference">
             <button id="btn-advisors" class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
-            <button id="btn-victory" class="hud-btn" aria-controls="victory-drawer" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
+            <button id="btn-victory" class="hud-btn" aria-controls="victory-screen" aria-haspopup="dialog"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
             <button id="btn-diplomacy" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
             <button id="btn-codex" class="hud-btn" data-tip="Meridian Codex (F1 or ?)" aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
           </div>
@@ -83,11 +83,6 @@
       </header>
 
 
-      <aside id="victory-drawer" class="hud-card" aria-labelledby="victory-heading" hidden>
-        <header class="modal-header"><h2 id="victory-heading">Victory progress</h2><button class="hud-btn icon-control" id="victory-close" aria-label="Close victory progress" data-tip="Close victory progress"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
-        <button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button>
-        <div id="victory-tracks"></div>
-      </aside>
       <div id="guide-map-slot"></div>
       <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
         <img class="guide-illustration" src="/assets/title/rose.webp" alt="" width="32" height="32" />
@@ -290,6 +285,29 @@
         </div>
         <footer><span>Each campaign has its own autosave.</span><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
       </form>
+    </dialog>
+    <dialog id="victory-screen" class="folio" aria-labelledby="victory-heading">
+      <header class="victory-masthead">
+        <img src="/assets/ui/icons/frames/victory.png" alt="" />
+        <div><h2 id="victory-heading">Victory</h2><p id="victory-date"></p></div>
+        <button class="hud-btn icon-control" id="victory-close" aria-label="Close victory screen" autofocus><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
+      </header>
+      <div class="victory-scroll">
+        <div class="victory-pages">
+          <nav id="victory-paths" aria-label="Victory paths"></nav>
+          <div id="victory-tracks">
+            <section class="victory-path" aria-labelledby="victory-path-name">
+              <header class="victory-plate"><div><h3 id="victory-path-name"></h3><p id="victory-rule"></p></div><img id="victory-illustration" alt="" /></header>
+              <h4>Victory requirements</h4><ul id="victory-requirements"></ul>
+              <div class="victory-order"><h4>Next step</h4><p id="victory-next"></p><button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button></div>
+            </section>
+            <section class="victory-nations" aria-labelledby="victory-nations-title">
+              <h3 id="victory-nations-title">Known civilizations</h3><ul id="victory-standings"></ul>
+              <p id="victory-contact-note">Meet another civilization to compare its progress here.</p>
+            </section>
+          </div>
+        </div>
+      </div>
     </dialog>
     <dialog id="endgame" class="folio" aria-labelledby="endgame-title">
       <div class="folio-body"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt="" />

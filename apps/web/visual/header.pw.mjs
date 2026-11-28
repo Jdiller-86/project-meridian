@@ -140,7 +140,7 @@ for (const [width, height] of [
     const nested = await victory.evaluate((b) => !!b.closest('[popover]'));
     if (compact && !nested) await page.keyboard.press('Escape');
     await victory.click();
-    await expect(page.locator('#victory-drawer')).toBeVisible();
+    await expect(page.locator('#victory-screen')).toBeVisible();
     await page.locator('#victory-close').click();
     await expect(nested ? menu : victory).toBeFocused();
   });

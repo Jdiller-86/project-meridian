@@ -45,8 +45,8 @@
   .hud-side > #combat-preview { min-width: 0; }
 }
 #campaign-guide .guide-illustration { width: 30px; height: 30px; object-fit: contain; }
-:is(dialog, #victory-drawer) #campaign-guide { grid-template-columns: minmax(0,1fr) 30px; padding: 6px 8px; }
-:is(dialog, #victory-drawer) #campaign-guide .guide-illustration { display: none; }
+dialog #campaign-guide { grid-template-columns: minmax(0,1fr) 30px; padding: 6px 8px; }
+dialog #campaign-guide .guide-illustration { display: none; }
 #campaign-guide h3 { margin: 0; color: #ffe3a1; font: 650 1.05rem/1.25 var(--font-display); }
 #campaign-guide p { margin: 3px 0 0; }
 #campaign-guide.briefing {

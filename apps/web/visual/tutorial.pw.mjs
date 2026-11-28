@@ -195,7 +195,7 @@ test('a resumed legacy guide follows unit selection, move mode, and an optional 
   await expect(page.locator('#campaign-guide')).toBeHidden();
   await page.keyboard.press('Escape');
   await page.locator('#btn-victory').click();
-  await expect(page.locator('#victory-drawer #campaign-guide + #victory-tracks')).toBeVisible();
+  await expect(page.locator('#victory-screen #campaign-guide + #victory-tracks')).toBeVisible();
   await expect(locate).toBeHidden();
   await page.locator('#victory-close').click();
   await page.locator('#btn-settings').click();

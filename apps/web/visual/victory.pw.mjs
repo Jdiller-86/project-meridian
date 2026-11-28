@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+
+async function resume(page, conquestOnly = false) {
+  const dispatch = page.locator('#event-notice[open]');
+  await page.addLocatorHandler(dispatch, () => dispatch.getByRole('button', {name:'Acknowledge'}).click());
+  await page.goto('/');
+  await page.evaluate(async conquestOnly => {
+    await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
+    const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const player = state.civs.find(c => c.isHuman);
+    player.unlockedTechs.push('rocketry', 'space_flight', 'economics');
+    player.spaceshipModules = ['fuel','propulsion','habitat','life_support'];
+    player.gold = 20000;
+    player.culturalMilestones = 20;
+    if (conquestOnly) state.conquestOnly = true;
+    await saveGameState('autosave', state);
+  }, conquestOnly);
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-victory').click();
+}
+
+test('victory requirements and launch respond to the campaign state', async ({ page }) => {
+  await page.setViewportSize({width:1440, height:900});
+  await resume(page);
+  const screen = page.getByRole('dialog', {name:'Victory', exact:true});
+  await expect(screen).toBeVisible();
+  const size = await screen.boundingBox();
+  expect([size.width, size.height]).toEqual([1440,900]);
+  await expect(screen.locator('#victory-paths button > span')).toHaveText([
+    /Control every city/, /4-module ship.*5-turn flight/, /20,000 gold.*World Bank in your capital/, /20 milestones.*United Nations/,
+  ]);
+  await expect(screen.locator('#victory-path-name')).toHaveText('Spaceflight');
+  await expect(screen.locator('#launch-ship')).toBeVisible();
+  await screen.locator('[data-path=economic]').click();
+  await expect(screen.locator('#victory-requirements li')).toHaveText([/20,000 gold/, /World Bank.*Unbuilt/]);
+  await expect(screen.locator('#victory-next')).toContainText('Queue the World Bank');
+  await screen.locator('[data-path=cultural]').click();
+  await expect(screen.locator('#victory-requirements li')).toHaveText([/20 \/ 20 milestones/, /United Nations.*Not held/]);
+  await expect(screen.locator('#victory-next')).toContainText('United Nations');
+  await screen.locator('[data-path=domination]').click();
+  await expect(screen.locator('#victory-standings li')).toHaveCount(3);
+  await screen.locator('[data-path=tech]').click();
+  await screen.locator('#launch-ship').click();
+  await expect(screen.locator('#launch-ship')).toBeHidden();
+  await expect(screen.locator('#victory-requirements')).toContainText('Arrival on turn 6');
+});
+
+test('continued conquest has one path and a fixed close control on a small screen', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
+  await resume(page, true);
+  await page.setViewportSize({width:320,height:480});
+  const screen = page.locator('#victory-screen');
+  await expect(screen.locator('#victory-paths button:visible')).toHaveCount(1);
+  await expect(screen.locator('#victory-path-name')).toHaveText('Domination');
+  const scroll = screen.locator('.victory-scroll');
+  expect(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(screen.locator('#victory-standings li').last()).toBeInViewport();
+  await expect(screen.locator('#victory-close')).toBeInViewport();
+  await screen.locator('#victory-close').click();
+  await expect(screen).toBeHidden();
+});

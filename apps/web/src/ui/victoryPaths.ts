@@ -1,0 +1,95 @@
+import { BUILDINGS_BY_ID, TECH_LIST } from '@meridian/content';
+import {
+  ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, victoryProgress,
+  type Civilization, type GameState,
+} from '@meridian/sim-core';
+
+export const paths = {
+  domination: { name: 'Domination', image: '/assets/cities/frames/city_era_2.png',
+    objective: 'Control every city. No rival may still be able to found its first.',
+    rule: 'Every town counts, including cities that change hands through loyalty. Control them all at the end of your turn.' },
+  tech: { name: 'Spaceflight', image: '/assets/city-ledger/projects/apollo_program.webp',
+    objective: 'Launch a ' + MODULES.length + '-module ship and survive its ' + ARRIVAL_TURNS + '-turn flight.',
+    rule: 'Build the Apollo Program and research Space Flight. Your cities can then build the modules for a single ship.' },
+  economic: { name: 'Economic', image: '/assets/city-ledger/projects/world_bank.webp',
+    objective: 'Amass ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold and hold the World Bank in your capital.',
+    rule: 'Economics unlocks the World Bank. Keep your gold at or above the target throughout its ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns of construction.' },
+  cultural: { name: 'Cultural', image: '/assets/city-ledger/projects/united_nations.webp',
+    objective: 'Earn ' + CULTURAL_TARGET + ' milestones and hold the United Nations.',
+    rule: 'Wonders, Great People and cities gained through loyalty each earn milestones. Build or capture the United Nations to secure the wonder.' },
+};
+export type Path = keyof typeof paths;
+const requirement = (label: string, done: boolean, status: string) => ({label, done, status});
+const measure = (label: string, value: number, target: number) => ({label, value, target});
+
+export function pathStatus(state: GameState, civ: Civilization, path: Path) {
+  const cities = Object.values(state.cities);
+  const owned = cities.filter(c => c.ownerCivId === civ.id);
+  const holds = (id: string) => owned.some(c => c.wonders?.includes(id));
+  const knows = (id: string) => civ.unlockedTechs.includes(id);
+  const end = 'Keep these conditions through the end of your turn.';
+  if (path === 'domination') {
+    const total = cities.length, remaining = total - owned.length;
+    const complete = victoryProgress(state, civ).domination === 1;
+    const metric = owned.length + ' / ' + total + ' cities';
+    const action = !owned.length ? 'Found or capture your first city.' :
+      remaining ? 'Bring the remaining ' + remaining + (remaining === 1 ? ' city' : ' cities') + ' under your control through conquest or loyalty.' :
+      complete ? end : 'A rival can still found a city. Seek out its founding settler.';
+    return { metric, action, standing: owned.length + (owned.length === 1 ? ' city held' : ' cities held'),
+      measure: measure('Cities controlled', owned.length, total),
+      steps: [requirement('Control all cities, including ordinary towns', total > 0 && !remaining, metric),
+        requirement('Leave no rival with a city or founding settler', complete, complete ? 'Secured' : 'Rivals remain')] };
+  }
+  if (path === 'tech') {
+    const count = MODULES.filter(id => civ.spaceshipModules.includes(id)).length;
+    const flight = civ.arrivalTurn !== undefined;
+    const missing = MODULES.filter(id => !civ.spaceshipModules.includes(id)).map(id => BUILDINGS_BY_ID[id]!.name);
+    const modules = count + ' / ' + MODULES.length + ' modules';
+    const eta = flight ? 'Arrival on turn ' + civ.arrivalTurn : 'Awaiting launch';
+    const discoveries = civ.unlockedTechs.length;
+    const assembly = count > 0 || knows('space_flight');
+    const action = flight ? 'Keep your civilization alive until turn ' + civ.arrivalTurn + '.' :
+      !holds('apollo_program') && count < MODULES.length ? (knows('rocketry') ? 'Build the Apollo Program in one of your cities.' : 'Research Rocketry to unlock the Apollo Program.') :
+      !knows('space_flight') ? 'Research Space Flight to unlock the four ship modules.' :
+      missing.length ? 'Build ' + missing.join(', ') + ' in your cities.' :
+      'Launch your ship to start the journey.';
+    return { metric: flight ? eta : modules, action, standing: flight ? eta : assembly ? modules :
+      discoveries + (discoveries === 1 ? ' technology researched' : ' technologies researched'),
+      measure: assembly || flight ? measure('Ship modules', count, MODULES.length) :
+        measure('Technologies researched', discoveries, TECH_LIST.length),
+      steps: [requirement('Build the Apollo Program', holds('apollo_program') || count === MODULES.length, holds('apollo_program') ? 'Built' : count === MODULES.length ? 'Ship assembled' : 'Requires Rocketry'),
+        requirement('Research Space Flight', knows('space_flight'), knows('space_flight') ? 'Researched' : 'Research needed'),
+        requirement('Assemble the spaceship', count === MODULES.length, modules),
+        requirement('Reach the destination', flight && state.turn >= civ.arrivalTurn!, flight ? eta : 'Awaiting launch')] };
+  }
+  if (path === 'economic') {
+    const capital = owned.find(c => c.isCapital);
+    const bank = !!capital?.wonders?.includes('world_bank');
+    const building = capital?.productionQueue[0]?.id === 'world_bank';
+    const rich = civ.gold >= ECONOMIC_TARGET;
+    const funds = civ.gold.toLocaleString('en-US') + ' gold';
+    const elsewhere = cities.some(c => c.id !== capital?.id && c.wonders?.includes('world_bank'));
+    const bankStatus = bank ? 'Built' : building ? (capital.bankTurns ?? 0) + ' / ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns' :
+      elsewhere ? 'Outside capital' : 'Unbuilt';
+    const action = !capital ? (state.cities['city_' + civ.templateId + '_1'] ? 'Recover your original capital to house the World Bank.' :
+      'Found your capital to begin building an economy.') :
+      elsewhere ? 'The World Bank already stands outside your capital. Pursue another victory path.' :
+      !bank && !knows('economics') ? 'Research Economics to unlock the World Bank.' :
+      !rich ? 'Save another ' + (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US') + ' gold.' :
+      bank ? end : building ? 'Keep your treasury at or above the required minimum while construction finishes.' :
+      'Queue the World Bank in ' + capital.name + ' and keep your treasury at the target for ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns.';
+    return { metric: funds, action, standing: funds + ' · World Bank ' + bankStatus.toLowerCase(),
+      measure: measure('Gold in treasury', civ.gold, ECONOMIC_TARGET),
+      steps: [requirement('Accumulate ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold', rich, funds),
+        requirement('Hold the World Bank in your capital', bank, bankStatus)] };
+  }
+  const milestones = civ.culturalMilestones + ' / ' + CULTURAL_TARGET + ' milestones';
+  const achieved = civ.culturalMilestones >= CULTURAL_TARGET, un = holds('united_nations');
+  return { metric: milestones, standing: milestones + (un ? ' · United Nations held' : ''),
+    measure: measure('Cultural milestones', civ.culturalMilestones, CULTURAL_TARGET), action: !achieved ?
+    'Complete wonders, earn Great People, or gain cities through loyalty to earn cultural milestones.' :
+    un ? end : knows('democracy') ? 'Build the United Nations or capture the city that holds it.' :
+    'Research Democracy to build the United Nations, or capture the city that holds it.',
+    steps: [requirement('Earn cultural milestones', achieved, milestones),
+      requirement('Control the United Nations', un, un ? 'Held' : 'Not held')] };
+}

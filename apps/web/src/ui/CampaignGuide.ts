@@ -17,7 +17,7 @@ const lessons = {
   combat: ['Check the odds', 'Point to an enemy to see how its terrain affects each side. The odds stay here while a target is in range.'],
   diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
   council: ['Consult an advisor', 'Select a portrait to hear that advisor’s proposal. You decide whether to issue the order.'],
-  victory: ['Choose a victory path', 'Compare the four tracks to see how far each civilization has come.'],
+  victory: ['Choose a victory path', 'Select a path to see its requirements, your next step and how the civilizations you know are doing.'],
   history: ['Revisit an event', 'Choose a civilization to filter its reports, or choose All events to read the full chronicle.'],
   map: ['Read a map tile', 'The tile readout shows terrain, yields and any forces on the square you inspect.'],
 } as const;
@@ -87,7 +87,7 @@ export class CampaignGuide {
     };
     const observer = new MutationObserver(() => this.schedule());
     for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
-    for (const id of ['victory-drawer','production-page','citizens-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions'])
+    for (const id of ['production-page','citizens-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions'])
       observer.observe(byId(id), {attributes:true, attributeFilter:['hidden','open']});
     observer.observe(byId('combat-preview'), {attributes:true, attributeFilter:['data-inspecting','class']});
     observer.observe(byId('hud'), {attributes:true, attributeFilter:['inert','aria-busy']});
@@ -179,11 +179,11 @@ export class CampaignGuide {
         return tip('production','#city-build-list [data-city-action^="add-"]:enabled','#city-build-list');
       case 'diplomacy': return tip('diplomacy','#dip-relations summary','#dip-relations');
       case 'advisor-council': return tip('council','#council-offices button','#council-offices');
+      case 'victory-screen': return tip('victory','#victory-paths','#victory-tracks');
       case 'event-history': return tip('history','.chronicle-pages','.chronicle-pages');
       case undefined: break;
       default: return;
     }
-    if (!byId('victory-drawer').hidden) return tip('victory','#victory-tracks','#victory-tracks');
     const state = this.state(), selected = this.selected();
     const unit = selected ? state.units[selected] : undefined;
     // Once opened, a field note must survive the pointer's journey off the map to Dismiss.

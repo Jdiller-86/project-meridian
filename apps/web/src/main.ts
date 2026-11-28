@@ -47,13 +47,13 @@ async function bootstrap(): Promise<void> {
   const music = document.querySelector<HTMLAudioElement>('#soundtrack')!;
   const sound = new SoundManager(music);
   document.addEventListener('close', (event) => {
-    if (event.target instanceof Element && event.target.matches('dialog, #victory-drawer'))
+    if (event.target instanceof Element && event.target.matches('dialog'))
       sound.paper('close');
   }, true);
   document.addEventListener('toggle', (event) => {
     const menu = event.target;
     if (!(menu instanceof HTMLElement)) return;
-    if (event.newState === 'open' && menu.matches('#tech-modal, #codex-modal, #advisor-council'))
+    if (event.newState === 'open' && menu.matches('#tech-modal, #codex-modal, #advisor-council, #victory-screen'))
       sound.paper('open');
     if (event.newState === 'closed' && !menu.closest('dialog:not([open])') &&
         menu.matches('#header-actions, #stack-roster, .cartography-list, .minimap-frame'))

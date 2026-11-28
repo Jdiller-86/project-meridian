@@ -1,0 +1,81 @@
+#victory-screen {
+  box-sizing: border-box; width: 100%; height: 100dvh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border-width: clamp(9px, 1.65vw, 24px);
+  color: #372b1e; background: #f6ebd2; font-family: var(--font-body);
+}
+#victory-screen[open] { display: flex; flex-direction: column; }
+.victory-masthead {
+  display: flex; align-items: center; gap: clamp(10px, 1.5vw, 22px);
+  flex: none; padding: 10px clamp(8px, 3vw, 48px) 14px; border-bottom: 3px double #9c8155;
+}
+.victory-masthead > img { width: clamp(46px, 5vw, 72px); height: auto; }
+#victory-heading { margin: 0; font: 600 clamp(1.8rem, 3.5vw, 3.3rem)/1.12 var(--font-display); }
+#victory-date { margin: 3px 0 0; color: #665037; }
+#victory-close { margin-left: auto; align-self: flex-start; }
+.victory-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.victory-scroll::-webkit-scrollbar { width: 10px; }
+.victory-scroll::-webkit-scrollbar-track { background: var(--meter-track) center / 100% 100%; }
+.victory-scroll::-webkit-scrollbar-thumb { background: var(--folio-vellum) center / cover; border: 1px solid #80633b; }
+@supports selector(::-webkit-scrollbar) { .victory-scroll { scrollbar-color: auto; } }
+.victory-pages { box-sizing: border-box; max-width: 1280px; margin: 0 auto; padding: clamp(15px, 2.5vw, 40px); }
+#victory-paths { display: grid; grid-template-columns: repeat(auto-fit,minmax(0,1fr)); gap: 8px; margin: 0 0 clamp(18px, 3vh, 32px); }
+#victory-paths button {
+  display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 3px 8px; text-align: left; padding: 9px clamp(7px, 1.1vw, 16px);
+  background: transparent; color: #3c301f; border: 5px solid transparent;
+  border-image: var(--folio-vellum) 12 24 fill / 5px 9px; cursor: var(--cursor-action);
+}
+#victory-paths button[aria-pressed=true] { border-image-source: var(--folio-pine); color: #fff5dc; }
+#victory-paths button::before {
+  content: ''; grid-row: span 2; align-self: center; width: clamp(27px,3.2vw,48px); aspect-ratio: 1;
+  background: url('/assets/ui/folio/victory-path-seals.webp') left top / 200% 200% no-repeat;
+}
+#victory-paths [data-path=tech]::before { background-position: right top; }
+#victory-paths [data-path=economic]::before { background-position: left bottom; }
+#victory-paths [data-path=cultural]::before { background-position: right bottom; }
+#victory-paths button:hover { filter: brightness(1.08); }
+#victory-paths strong { font: 650 clamp(.94rem,1.65vw,1.42rem)/1.2 var(--font-display); }
+#victory-paths small { font-size: .92rem; line-height: 1.15; }
+#victory-paths button > span { grid-column: 1/-1; margin-top: 6px; padding-top: 7px; border-top: 1px solid #ab9469; font: 400 1rem/1.25 var(--font-body); }
+#victory-paths button[aria-pressed=true] > span { border-color: #908467; }
+#victory-tracks { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(230px,1fr); gap: clamp(22px,4vw,62px); }
+.victory-plate { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 140px; }
+#victory-path-name { margin: 0; color: #2f493e; font: 600 clamp(1.8rem,3.7vw,3.4rem)/1.15 var(--font-display); }
+#victory-rule { margin: 8px 0; max-width: 46ch; font: 400 clamp(1.08rem,1.6vw,1.35rem)/1.4 var(--font-body); }
+#victory-illustration { width: clamp(85px,16vw,200px); height: clamp(96px,14vw,164px); object-fit: contain; mix-blend-mode: multiply; }
+#victory-screen h4, #victory-nations-title { margin: 0; font: 600 1.1rem/1.3 var(--font-display); color: #423520; }
+#victory-screen .victory-path > h4 { margin-top: 18px; padding-bottom: 7px; border-bottom: 3px double #ab9469; }
+#victory-requirements, #victory-standings { margin: 0; padding: 0; list-style: none; }
+#victory-requirements li { display: grid; grid-template-columns: 21px 1fr auto; gap: 6px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid #bca481; }
+#victory-requirements img { width: 21px; height: 21px; }
+#victory-requirements strong { color: #4c432e; text-align: end; }
+.victory-order {
+  margin-top: 24px; padding: 16px 20px; color: #fff4da; background: #372f24;
+  border: 5px solid transparent; border-image: url('/assets/ui/frames/dark_panel.png') 72 fill / 5px;
+}
+#victory-screen .victory-order h4 { color: #ffe0a1; }
+#victory-next { margin: 5px 0 0; line-height: 1.45; }
+#launch-ship { margin-top: 10px; min-height: 44px; }
+.victory-nations { border-left: 1px solid #b39b76; padding-left: clamp(14px, 2.5vw, 34px); }
+#victory-nations-title { border-bottom: 3px double #ab9469; padding-bottom: 9px; }
+#victory-standings li { display: flex; align-items: center; min-height: 64px; gap: 12px; padding: 8px 0; border-bottom: 1px solid #bca481; }
+#victory-standings img { width: 58px; height: 58px; object-fit: contain; mix-blend-mode: multiply; }
+#victory-standings img, #victory-illustration:not([src*="city_era"]) { mask-image: radial-gradient(ellipse closest-side, black 65%, transparent 100%); }
+#victory-standings li > div { flex: 1; min-width: 0; }
+#victory-standings progress { display: block; margin-top: 5px; width: 100%; height: 7px; }
+#victory-standings strong, #victory-standings span { display: block; }
+#victory-standings strong { font-family: var(--font-display); font-weight: 650; }
+#victory-contact-note { color: #635039; font-size: .95rem; line-height: 1.4; }
+@media (max-width: 700px) {
+  #victory-tracks { grid-template-columns: 1fr; gap: 24px; }
+  #victory-paths { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; margin-bottom: 10px; }
+  #victory-paths button { padding: 5px; column-gap: 3px; }
+  #victory-paths button > span { margin-top: 2px; padding-top: 4px; font-size: .88rem; }
+  #victory-paths button:only-of-type, #victory-paths button:first-child:has(+ [hidden]) { grid-column: 1/-1; }
+  .victory-plate { min-height: 0; }
+  .victory-pages { padding: 12px 8px 22px; }
+  .victory-nations { border: 0; padding: 0; }
+  #victory-requirements li { grid-template-columns: 21px minmax(0,1fr); gap: 2px 8px; padding: 8px 0; }
+  #victory-requirements strong { grid-column: 2; text-align: start; font-size: .91rem; }
+  .victory-order { padding: 10px 12px; margin-top: 16px; }
+}
+@media (max-height: 470px) { .victory-masthead { padding-block: 3px; } .victory-masthead > img { width: 40px; } #victory-heading { font-size: 1.5rem; } }

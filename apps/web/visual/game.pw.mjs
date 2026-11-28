@@ -839,7 +839,7 @@ test('a conquered civilization disappears from victory and diplomacy in a resume
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-victory').click();
-  await expect(page.locator('#victory-tracks h3')).toHaveText(['Greece · You', 'Egypt']);
+  await expect(page.locator('#victory-standings strong')).toHaveText(['Greece · You', 'Egypt']);
   await page.locator('#victory-close').click();
   await page.locator('#btn-diplomacy').click();
   await expect(page.locator('#dip-content')).toContainText('Egypt');
