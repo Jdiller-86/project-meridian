@@ -6,7 +6,7 @@ import './campaignGuide.css';
 const lessons = {
   capital: ['Found your capital', 'Found City settles this square. You can also move your settler first.'],
   orders: ['Choose your next order', 'Pick any open order. You can return to the map and decide later.'],
-  research: ['Choose a discovery', 'View details opens the Codex. Choose Start research when you’ve decided. The advisor portraits explain their recommendations.'],
+  research: ['Choose a discovery', 'View details opens the Codex. Choose Start research to begin, or select an advisor portrait for advice.'],
   production: ['Give the workshop an order', 'Choose Queue beside a project. Your city builds from the top of its queue.'],
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
   growth: ['Improve a tile', 'Preview the advisor’s pick or choose another numbered plot. Choose Build to spend one improvement.'],
@@ -217,28 +217,23 @@ export class CampaignGuide {
     this.markMap(this.current === 'destination');
     byId('settings-guide').textContent = this.enabled ? 'Turn off tutorial hints' : 'Turn on tutorial hints';
     if (!hint || !this.current) { this.panel.hidden = true; return; }
-    const briefing = !this.located.has(this.current) && !docked;
-    const header = briefing && hint.before && (dialog ?? byId('victory-drawer')).querySelector('header');
-    if (header) {
-      if (header.nextElementSibling !== this.panel) header.after(this.panel);
-    } else {
-      const slot = hint.before ? document.querySelector(hint.before)! : byId('guide-map-slot');
-      if (this.panel.nextElementSibling !== slot) slot.before(this.panel);
-    }
+    // A menu or readout supplies its own context. Put its hint beside the controls.
+    const briefing = !hint.before && !this.located.has(this.current);
+    const slot = hint.before ? document.querySelector(hint.before)! : byId('guide-map-slot');
+    if (this.panel.nextElementSibling !== slot) slot.before(this.panel);
     this.panel.hidden = false;
     this.panel.dataset.lesson = this.current;
     this.panel.classList.toggle('briefing', briefing);
-    this.panel.classList.toggle('centered', briefing && !hint.before);
     this.panel.classList.toggle('on-map', !briefing && !hint.before);
     byId('guide-locate').hidden = !briefing;
-    if (briefing) {
+    if (briefing || hint.before) {
       this.panel.style.removeProperty('top');
       this.panel.style.removeProperty('left');
     }
     const [title, instruction] = lessons[this.current];
     let copy: string = instruction;
     if (this.current === 'research' && human.activeTechId)
-      copy = 'View details opens the Codex. Choose Switch research to change your current discovery. The advisor portraits explain their recommendations.';
+      copy = 'View details opens the Codex. Choose Switch research to change discoveries, or select an advisor portrait for advice.';
     if (this.current === 'growth' && !byId('growth-preview').hidden)
       copy = 'Compare the yield change, then choose Build to use this growth opportunity on the selected plot.';
     if (this.current === 'destination' && !this.tileBounds())

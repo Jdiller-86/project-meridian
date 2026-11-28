@@ -23,7 +23,9 @@
 #guide-map-slot { display: none; }
 #campaign-guide { box-sizing: border-box; pointer-events: auto; display: grid; grid-template-columns: 30px minmax(0,1fr) 30px;
   gap: 8px; align-items: start; padding: 9px 8px; margin: 6px 0 10px; flex: none;
-  color: #343328; border: 1px solid #877950; background: #fcf0d5; text-align: left; font: 400 .94rem/1.35 var(--font-body); }
+  color: #fff3d8; background: #392d1e; border: 4px solid transparent;
+  border-image: url('/assets/ui/frames/dark_panel.png') 72 fill / 4px;
+  text-align: left; font: 400 .94rem/1.35 var(--font-body); }
 #campaign-guide[hidden] { display: none; }
 .hud-side > #campaign-guide { width: min(288px, 100%); align-self: end; margin: 0; }
 @media (max-width: 650px) {
@@ -43,19 +45,18 @@
   .hud-side > #combat-preview { min-width: 0; }
 }
 #campaign-guide .guide-illustration { width: 30px; height: 30px; object-fit: contain; }
-#campaign-guide h3 { margin: 0; color: #2a483c; font: 650 1.05rem/1.25 var(--font-display); }
+:is(dialog, #victory-drawer) #campaign-guide { grid-template-columns: minmax(0,1fr) 30px; padding: 6px 8px; }
+:is(dialog, #victory-drawer) #campaign-guide .guide-illustration { display: none; }
+#campaign-guide h3 { margin: 0; color: #ffe3a1; font: 650 1.05rem/1.25 var(--font-display); }
 #campaign-guide p { margin: 3px 0 0; }
 #campaign-guide.briefing {
-  width: min(100%, 560px); margin: 6px auto 10px; max-height: 86dvh; overflow-y: auto;
+  max-height: 86dvh; overflow-y: auto;
   grid-template-columns: 38px minmax(0,1fr) 30px; gap: 6px 10px; padding: 9px;
-  background: #392d1e; color: #fff3d8; border: 9px solid transparent;
-  border-image: url('/assets/ui/frames/dark_panel.png') 72 fill / 9px;
-}
-#campaign-guide.briefing.centered {
+  border-width: 9px; border-image-width: 9px;
   position: fixed; z-index: 12; left: 50%; top: 42%; transform: translate(-50%, -50%);
   width: min(380px, calc(100vw - 24px)); margin: 0; box-shadow: 0 6px 20px #241c1466;
 }
-#campaign-guide.briefing h3 { color: #ffe3a1; font-size: 1.3rem; }
+#campaign-guide.briefing h3 { font-size: 1.3rem; }
 #campaign-guide.briefing .guide-illustration { width: 38px; height: 38px; }
 #guide-locate { grid-column: 2; justify-self: start; }
 #guide-locate[hidden] { display: none; }
@@ -63,7 +64,7 @@
 #guide-skip img { width: 100%; height: 100%; object-fit: contain; }
 #campaign-guide.on-map { position: fixed; z-index: 5; width: min(318px, calc(100vw - 16px)); margin: 0; box-shadow: 0 3px 8px #31291b42; }
 #campaign-guide.on-map::after { content: ''; position: absolute; left: var(--guide-pointer); width: 10px; height: 10px;
-  background: #fcf0d5; border-right: 1px solid #877950; border-bottom: 1px solid #877950; }
+  background: #392d1e; border-right: 1px solid #b79b68; border-bottom: 1px solid #b79b68; }
 #campaign-guide.on-map[data-side=above]::after { bottom: -6px; transform: translateX(-50%) rotate(45deg); }
 #campaign-guide.on-map[data-side=below]::after { top: -6px; transform: translateX(-50%) rotate(225deg); }
 [data-guide-target] { outline: 2px solid #3d6453 !important; outline-offset: 1px; box-shadow: 0 0 0 5px #ffe2a2 !important; }
