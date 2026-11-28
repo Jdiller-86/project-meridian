@@ -1,4 +1,3 @@
-import { civInk } from './civInk.js';
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { CIV_LIST, CIVS_BY_ID, DIFFICULTIES } from '@meridian/content';
 import type { CampaignOptions, Difficulty, StartingForces, WorldType } from '@meridian/sim-core';
@@ -25,6 +24,7 @@ const openings: Record<StartingForces, string> = {
   Established: 'Begin with a capital, three warriors, and a settler.',
 };
 const rollSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
+const leaderPortrait = (id: string) => '/assets/diplomacy/' + id + '.webp';
 
 export class NewGameModal {
   private readonly dialog = document.querySelector<HTMLDialogElement>('#campaign-setup')!;
@@ -35,7 +35,7 @@ export class NewGameModal {
     const seed = form.querySelector<HTMLInputElement>('[name=seed]')!;
     this.player.configure(
       'Civilization',
-      [['', 'Choose a civilization'], ...CIV_LIST.map((civ) => [civ.id, civ.name] as const)],
+      [['', 'Choose a civilization'], ...CIV_LIST.map((civ) => [civ.id, civ.name, leaderPortrait(civ.id)] as const)],
     );
     const size = form.querySelector<CartographyDropdown>('#setup-size')!.configure(
       'Map size',
@@ -108,10 +108,7 @@ export class NewGameModal {
     this.dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled = !civ;
     this.dialog.querySelector<HTMLElement>('.setup-preview')!.hidden = !civ;
     if (!civ) return;
-    const badge = this.dialog.querySelector<HTMLElement>('.civ-banner')!;
-    badge.style.setProperty('--civ-color', civ.color);
-    badge.style.color = civInk(civ.color);
-    badge.textContent = civ.name.slice(0, 1);
+    this.dialog.querySelector<HTMLImageElement>('.civ-portrait')!.src = leaderPortrait(civ.id);
     this.dialog.querySelector('.civ-name')!.textContent = civ.name;
     this.dialog.querySelector('.civ-leader')!.textContent = civ.leader;
     this.dialog.querySelector('.civ-trait')!.textContent = civ.alwaysOnTrait.name;

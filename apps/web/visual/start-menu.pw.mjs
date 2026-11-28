@@ -1,5 +1,35 @@
 import { expect, test } from '@playwright/test';
 import { enterCampaign } from './enter-campaign.mjs';
+import { readFileSync } from 'node:fs';
+
+const civilizations = JSON.parse(readFileSync(new URL('../../../packages/content/data/civs.json', import.meta.url), 'utf8'));
+
+for (const width of [390, 1280]) {
+  test('civilization picker shows the matching leader in the list and selection at ' + width, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/');
+    await page.locator('#start-new').click();
+    const picker = page.getByRole('combobox', {name: 'Civilization'});
+    const preview = page.locator('.setup-preview');
+    await expect(preview).toBeHidden();
+    for (const civ of civilizations) {
+      await picker.click();
+      const row = page.getByRole('option', {name: civ.name, exact: true});
+      const src = '/assets/diplomacy/' + civ.id + '.webp';
+      await expect(row.locator('img')).toHaveAttribute('src', src);
+      await row.locator('img').evaluate(img => img.decode());
+      await row.click();
+      await expect(picker.locator('img')).toHaveAttribute('src', src);
+      await expect(preview.locator('.civ-portrait')).toHaveAttribute('src', src);
+      await expect(preview.locator('.civ-leader')).toHaveText(civ.leader);
+    }
+    await picker.press('Home');
+    await picker.press('Enter');
+    await expect(picker.locator('img')).toHaveCount(0);
+    await expect(preview).toBeHidden();
+    await expect(page.getByRole('button', {name: 'Start campaign'})).toBeDisabled();
+  });
+}
 
 for (const width of [390, 1280]) {
   test('Codex guides support search and round trips to the catalog at ' + width, async ({ page }) => {

@@ -1152,16 +1152,17 @@ body,
 .setup-pair,.seed-row {display:flex;gap:9px;} .seed-row button {white-space:nowrap;}
 .setup-reference {border-left:1px solid #c1a779;padding-left:22px;}
 .setup-preview header,#campaign-setup footer {display:flex;align-items:center;gap:12px;}
-.civ-banner {
-  position: relative; isolation: isolate; flex: none; width: 46px; height: 46px;
-  display: grid; place-items: center; padding-bottom: 4px;
-  background: url('/assets/ui/chrome/population.png') center / contain no-repeat;
-  font: 650 24px var(--font-display);
+.civ-portrait {
+  flex: none; object-fit: contain; mix-blend-mode: multiply;
+  mask-image: radial-gradient(ellipse closest-side, black 79%, transparent 111%);
 }
-.civ-banner::before {
-  content: ''; position: absolute; inset: 0; z-index: -1;
-  background: var(--civ-color); mask: url('/assets/ui/chrome/population-inlay.png') center / contain no-repeat;
+.choice-portrait {
+  flex: none; width: 34px; height: 34px; object-fit: cover;
+  border-radius: 50%; background-color: #ecdbb7;
 }
+#setup-player [role=option]:not(.active, [aria-selected=true]) { border: 5px solid transparent; }
+#setup-player [role=option] { gap: 9px; padding-block: 2px; }
+#setup-player .cartography-trigger::after { margin-inline-start: auto; }
 #city-modal-title { display: flex; align-items: center; gap: .45em; }
 .city-population-seal {
   position: relative;

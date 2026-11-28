@@ -1,4 +1,4 @@
-export type Choice = readonly [value: string, label: string];
+export type Choice = readonly [value: string, label: string, portrait?: string];
 
 let nextId = 0;
 
@@ -59,12 +59,19 @@ export class CartographyDropdown extends HTMLElement {
     this.list.setAttribute('aria-label', label);
     this.trigger.disabled = !choices.length;
     this.list.replaceChildren(
-      ...choices.map(([, text], i) => {
+      ...choices.map(([, text, portrait], i) => {
         const option = document.createElement('div');
         option.setAttribute('role', 'option');
         option.id = this.list.id + '-' + i;
         option.dataset.index = String(i);
         option.textContent = text;
+        if (portrait) {
+          const image = document.createElement('img');
+          image.className = 'choice-portrait';
+          image.src = portrait;
+          image.alt = '';
+          option.prepend(image);
+        }
         return option;
       }),
     );
@@ -80,7 +87,8 @@ export class CartographyDropdown extends HTMLElement {
       0,
       this.choices.findIndex(([id]) => id === value),
     );
-    this.trigger.textContent = this.choices[this.selected]?.[1] ?? '';
+    const option = this.list.children[this.selected];
+    this.trigger.replaceChildren(...Array.from(option?.childNodes ?? [], node => node.cloneNode(true)));
     Array.from(this.list.children).forEach((row, i) =>
       row.setAttribute('aria-selected', String(i === this.selected)),
     );
