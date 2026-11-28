@@ -1,5 +1,56 @@
 import { expect, test } from '@playwright/test';
 
+test('ordinary map hover compares the selected combat unit to visible foreign defenders', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const human = state.civs.find(c => c.isHuman);
+    const pos = {x:20, y:14};
+    const warrior = {...state.units['rome-test'], id:'player-guard', ownerCivId:human.id, pos, movesLeft:1};
+    state.units[warrior.id] = warrior;
+    state.units['player-settler'] = {...warrior, id:'player-settler', typeId:'settler'};
+    state.units['distant-guard'] = {...state.units['rome-test'], id:'distant-guard', pos:{x:20,y:17}};
+    for (const p of [pos, {x:19,y:15}, {x:20,y:17}]) state.map.tiles[p.y * state.map.width + p.x].terrain = 'grassland';
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.getByRole('button', {name:'Acknowledge'}).click();
+  const panel = page.locator('#combat-preview');
+  await page.mouse.move(592, 450);
+  await expect(panel).toBeHidden();
+  await page.mouse.click(720, 450);
+  await expect(page.locator('#unit-name')).toContainText('Warrior');
+  await page.mouse.move(592, 450);
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('#combat-win')).toHaveText('50%');
+  await expect(panel.locator('#combat-context')).toBeHidden();
+  // Nameplate above the Roman warrior, geometrically over another diamond.
+  await page.mouse.move(592, 380);
+  await expect(page.locator('#hud-forces')).toHaveText('Rome · Warrior · At war');
+  await expect(panel).toBeVisible();
+  await page.mouse.move(848, 450);
+  await expect(panel.locator('#combat-context')).toHaveText('Egypt · At peace');
+  await page.mouse.move(528, 546);
+  await expect(panel.locator('#combat-context')).toHaveText('Attack unavailable this turn');
+  await page.mouse.move(848, 514);
+  await expect(panel).toBeHidden();
+  await page.mouse.move(720, 450);
+  await expect(panel).toBeHidden();
+  await page.mouse.click(720, 450);
+  await page.mouse.move(592, 450);
+  await expect(page.locator('#unit-name')).toContainText('Settler');
+  await expect(panel).toBeHidden();
+  await page.mouse.click(720, 450);
+  await page.mouse.click(592, 380);
+  await page.locator('#btn-history').click();
+  await expect(page.locator('#chronicle-pages')).toContainText(/Battle (won|lost)/);
+  await expect(page.locator('#chronicle-pages')).toContainText('Battle at (19, 15)');
+});
+
 test('identical troops show their civilization and current treaty, including after diplomacy', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

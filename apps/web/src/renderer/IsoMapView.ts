@@ -149,6 +149,7 @@ export interface HoverInfo {
   featureText: string | null;
   forces: string;
   combatPreview: CombatPreview | null;
+  combatContext: string;
 }
 
 export type MoveMode = false | 'unit' | 'group';
@@ -384,7 +385,7 @@ export class IsoMapView {
       if (this.dirty || moved) {
         this.renderVisibleWindow(this.dirty);
         this.dirty = false;
-        if (moved && !this.isDragging && this.hoverPoint)
+        if (!this.isDragging && this.hoverPoint)
           this.updateHover(this.hoverPoint.x, this.hoverPoint.y);
       }
       this.updateAmbientAndTweens();
@@ -548,7 +549,7 @@ export class IsoMapView {
     }
 
     this.refreshReachable();
-    if (this.hoverPoint && !this.isDragging) this.updateHover(this.hoverPoint.x, this.hoverPoint.y);
+    if (!this.hoverPoint) this.clearHover();
     this.dirty = true;
   }
 
@@ -557,6 +558,7 @@ export class IsoMapView {
     this.setMoveMode(false);
     this.selectedUnitId = unitId;
     this.refreshReachable();
+    if (!this.hoverPoint) this.clearHover();
     this.dirty = true;
   }
 
@@ -1008,11 +1010,30 @@ export class IsoMapView {
     });
   }
 
-  private handleMoveOrAttackAt(screenX: number, screenY: number): void {
-    if (!this.selectedUnitId) return;
+  private pickOrderTile(screenX: number, screenY: number): GridCoord {
     const wx = (screenX - this.world.x) / this.zoom;
     const wy = (screenY - this.world.y) / this.zoom;
     const picked = isoToGrid(wx, wy);
+    const selected = this.selectedUnitId && this.state.units[this.selectedUnitId];
+    if (!selected || !UNITS_BY_ID[selected.typeId]?.attack) return picked;
+
+    // A nameplate or painted figure can extend over a neighboring diamond.
+    // Resolve the same tile for the forecast and for an order at that point.
+    const label = this.visibleUnits.find(({badge}) => badge.getLocalBounds().containsPoint(
+      (wx - badge.x) / badge.scale.x, (wy - badge.y) / badge.scale.y));
+    const hit = label ?? this.visibleUnits.find(({sprite}) => {
+      const {minX, minY, maxX, maxY} = sprite.visualBounds;
+      const x = (wx - sprite.x) / sprite.scale.x, y = (wy - sprite.y) / sprite.scale.y;
+      return x >= minX && x <= maxX && y >= minY && y <= maxY;
+    });
+    const unit = hit && this.state.units[hit.unit.id];
+    if (!unit || unit.ownerCivId === this.humanId || unit.transportId || !this.isVisible(unit.pos.x, unit.pos.y)) return picked;
+    return { x: nearestColumn(unit.pos.x, picked.x, this.state.map.width), y: unit.pos.y };
+  }
+
+  private handleMoveOrAttackAt(screenX: number, screenY: number): void {
+    if (!this.selectedUnitId) return;
+    const picked = this.pickOrderTile(screenX, screenY);
     picked.x = wrapX(picked.x, this.state.map.width);
     if (picked.y < 0 || picked.y >= this.state.map.height) return;
 
@@ -1052,9 +1073,7 @@ export class IsoMapView {
   }
 
   private handleTileClick(screenX: number, screenY: number): void {
-    const wx = (screenX - this.world.x) / this.zoom;
-    const wy = (screenY - this.world.y) / this.zoom;
-    const picked = isoToGrid(wx, wy);
+    const picked = this.pickOrderTile(screenX, screenY);
     picked.x = wrapX(picked.x, this.state.map.width);
     if (picked.y < 0 || picked.y >= this.state.map.height) return;
 
@@ -1096,9 +1115,7 @@ export class IsoMapView {
   }
 
   private updateHover(screenX: number, screenY: number): void {
-    const wx = (screenX - this.world.x) / this.zoom;
-    const wy = (screenY - this.world.y) / this.zoom;
-    const picked = isoToGrid(wx, wy);
+    const picked = this.pickOrderTile(screenX, screenY);
 
     const displayX = picked.x;
     picked.x = wrapX(displayX, this.state.map.width);
@@ -1127,17 +1144,15 @@ export class IsoMapView {
 
     this.clearRoute();
     this.pathLabel.visible = false;
-    let combatPreview: CombatPreview | null = null;
-    let nextCursor = this.isDragging ? 'grabbing' : 'var(--cursor-map)';
+    const visible = this.isVisible(picked.x, picked.y);
+    const attack = visible && this.reachable.get(`${picked.x},${picked.y}`)?.isAttackTarget === true;
+    let nextCursor = this.isDragging ? 'grabbing' : attack ? 'crosshair' : 'var(--cursor-map)';
 
     const selectedUnit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
     const showPathPreview = Boolean(selectedUnit && (this.isRightPreview || this.moveMode));
     if (selectedUnit && showPathPreview) {
-      const reach = this.reachable.get(`${picked.x},${picked.y}`);
-      const attack = Boolean(reach?.isAttackTarget && this.isVisible(picked.x, picked.y));
       const target = { x: picked.x, y: picked.y };
       const route = this.routeTo(selectedUnit, target);
-      if (attack) combatPreview = previewCombat(this.state, selectedUnit.id, target);
       if (route?.path.length) {
         nextCursor = attack ? 'crosshair' : 'var(--cursor-action)';
         this.drawRoute(selectedUnit, route.path, displayX, attack);
@@ -1171,9 +1186,11 @@ export class IsoMapView {
     }
 
     const forces = new Map<string, number>();
-    if (this.isVisible(picked.x, picked.y)) {
+    let foreignUnit = false;
+    if (visible) {
       for (const unit of Object.values(this.state.units)) {
         if (unit.transportId || unit.pos.x !== picked.x || unit.pos.y !== picked.y) continue;
+        if (unit.ownerCivId !== human.id) foreignUnit = true;
         const owner = unitAllegiance(this.state, human.id, unit.ownerCivId);
         const unitName = UNITS_BY_ID[unit.typeId]!.name + (unit.isArmy ? ' Army' : '');
         const stance = unit.ownerCivId === human.id ? 'Yours' : treatyLabels[owner.treaty];
@@ -1184,6 +1201,14 @@ export class IsoMapView {
 
     const city = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
     const yields = tileYields(tile, human, city?.ownerCivId === human.id ? city : undefined);
+    const combatPreview = selectedUnit && (foreignUnit || attack) ? previewCombat(this.state, selectedUnit.id, picked) : null;
+    let combatContext = '';
+    if (combatPreview && !attack && combatPreview.defenderId) {
+      const defender = this.state.units[combatPreview.defenderId]!;
+      const owner = unitAllegiance(this.state, human.id, defender.ownerCivId);
+      combatContext = owner.treaty !== 'war' ? owner.name + ' · ' + treatyLabels[owner.treaty]
+        : this.moveMode === 'group' ? 'Groups move together. Units attack individually.' : 'Attack unavailable this turn';
+    }
     this.callbacks.onHover?.({
       x: picked.x,
       y: picked.y,
@@ -1193,6 +1218,7 @@ export class IsoMapView {
       forces: [...forces].map(([label, count]) => count > 1 ? label + ' ×' + count : label).join('\n'),
       featureText: details.length > 0 ? details.join(' / ') : null,
       combatPreview,
+      combatContext,
     });
   }
 

@@ -99,15 +99,16 @@
       </section>
       <aside class="hud-side" tabindex="0" aria-label="Combat and turn alerts">
         <div class="hud-card hud-combat hidden" id="combat-preview">
-          <div class="combat-title"><img class="medal" src="/assets/ui/actions/frames/attack.png" alt="" />Combat odds <strong id="combat-win">50%</strong></div>
+          <div class="combat-title"><img class="medal" src="/assets/ui/actions/frames/attack.png" alt="" />Chance to win <strong id="combat-win"></strong></div>
           <div class="hud-row">
-            <span id="combat-atk-name">Warrior</span>
+            <span>Attacker · <span id="combat-atk-name"></span></span>
             <span id="combat-atk-str">1.0</span>
           </div>
           <div class="hud-row">
-            <span id="combat-def-name">Barbarian</span>
+            <span>Defender · <span id="combat-def-name"></span></span>
             <span id="combat-def-str">1.0</span>
           </div>
+          <small id="combat-context" hidden></small>
         </div>
         <button id="btn-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img src="/assets/events/chronicle.webp" alt="" />Event history</button>
         <nav id="turn-alerts" aria-label="Turn alerts"></nav>

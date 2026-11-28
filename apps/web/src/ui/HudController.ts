@@ -83,6 +83,7 @@ export class HudController {
 
   private readonly combatPanel = document.getElementById('combat-preview')!;
   private readonly combatWinEl = document.getElementById('combat-win')!;
+  private readonly combatContext = document.getElementById('combat-context')!;
   private readonly combatAtkName = document.getElementById('combat-atk-name')!;
   private readonly combatAtkStr = document.getElementById('combat-atk-str')!;
   private readonly combatDefName = document.getElementById('combat-def-name')!;
@@ -332,7 +333,10 @@ export class HudController {
 
     if (info.combatPreview) {
       this.combatPanel.classList.remove('hidden');
-      this.combatWinEl.textContent = `${Math.round(info.combatPreview.winProbability)}%`;
+      const odds = info.combatPreview.winProbability;
+      this.combatWinEl.textContent = odds > 0 && odds < 1 ? '<1%' : odds > 99 && odds < 100 ? '>99%' : `${Math.round(odds)}%`;
+      this.combatContext.textContent = info.combatContext;
+      this.combatContext.hidden = !info.combatContext;
       this.combatAtkName.textContent = info.combatPreview.attackerName;
       this.combatAtkStr.textContent = `${info.combatPreview.attackerEffective}`;
       this.combatDefName.textContent = info.combatPreview.defenderName;
