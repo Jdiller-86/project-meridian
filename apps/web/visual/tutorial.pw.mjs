@@ -25,6 +25,32 @@ test('a founder learns on the map and can choose production before research on a
   await welcome.getByText('Cultural victory', {exact:true}).scrollIntoViewIfNeeded();
   await expect(welcome.getByRole('button',{name:'Play tutorial'})).toBeInViewport();
   await page.getByRole('button', {name:'Play tutorial', exact:true}).click();
+  const tour = page.locator('#interface-tour');
+  const titles = ['Your empire at a glance', 'The world map', 'The selected unit', 'Minimap and map layers', 'Advice and reference', 'Event history', 'End Turn'];
+  for (const [i, title] of titles.entries()) {
+    await expect(tour.getByRole('heading')).toHaveText(title);
+    await expect(tour.locator('#tour-position')).toContainText((i + 1) + ' of 7');
+    await expect(page.locator('#turn-decisions, #campaign-guide').filter({visible:true})).toHaveCount(0);
+    const card = await tour.locator('.tour-card').boundingBox(), target = await tour.locator('.tour-outline').boundingBox();
+    expect(card.x >= target.x + target.width || target.x >= card.x + card.width ||
+      card.y >= target.y + target.height || target.y >= card.y + card.height).toBe(true);
+    if (i === 1) {
+      await tour.getByRole('button', {name:'Back', exact:true}).click();
+      await expect(tour.getByRole('heading')).toHaveText(titles[0]);
+      await tour.getByRole('button', {name:'Next',exact:true}).click();
+    }
+    if (i === 2) {
+      await page.screenshot({path:info.outputPath('interface-tour-phone.png')});
+      await expect.poll(() => page.evaluate(async () => {
+        const {listSaves,loadCampaign} = await import('/src/storage/saveStore.ts');
+        return (await loadCampaign((await listSaves())[0].id)).tutorial;
+      })).toBe('tour:unit');
+      await page.reload();
+      await page.locator('#start-continue').click();
+      await expect(tour.getByRole('heading')).toHaveText(title);
+    }
+    await tour.getByRole('button',{name:i === titles.length-1 ? 'Start playing' : 'Next',exact:true}).click();
+  }
   const heading = page.locator('#guide-heading'), panel = page.locator('#campaign-guide');
   await expect(heading).toHaveText('Found your capital');
   const found = page.locator('#btn-found-city[data-guide-target]');
@@ -178,7 +204,11 @@ test('a resumed legacy guide follows unit selection, move mode, and an optional 
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-settings').click();
-  await expect(page.getByRole('button',{name:'Turn on tutorial hints'})).toBeVisible();
+  await page.getByRole('button',{name:'Turn on tutorial hints'}).click();
+  const tour = page.locator('#interface-tour');
+  await expect(tour.getByRole('heading')).toHaveText('Your empire at a glance');
+  await tour.getByRole('button',{name:'Skip tour'}).click();
+  await expect(tour).toBeHidden();
 });
 
 test('growth teaches the actual plot and build controls when a city can improve land', async ({page}) => {

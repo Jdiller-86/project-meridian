@@ -40,7 +40,7 @@ export class CampaignGuide {
 
   constructor(private readonly state: () => GameState, private readonly selected: () => string | null,
     private readonly markMap: (show: boolean) => void, private readonly tileBounds: () => DOMRect | undefined,
-    private readonly locateTile: () => void, private readonly save: () => void) {
+    private readonly locateTile: () => void, private readonly save: () => void, startTour: () => void) {
     const routes = byId('guide-victories');
     for (const [name, rule] of mechanicsGuides.find(guide => guide.id === 'victory')!.sections) {
       const term = document.createElement('dt'), description = document.createElement('dd');
@@ -79,9 +79,11 @@ export class CampaignGuide {
     };
     byId('settings-guide').hidden = false;
     byId('settings-guide').onclick = () => {
-      this.restore(this.enabled ? undefined : 'field:');
       (byId('settings') as HTMLDialogElement).close();
-      this.save();
+      if (this.enabled) {
+        this.restore();
+        this.save();
+      } else startTour();
     };
     const observer = new MutationObserver(() => this.schedule());
     for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
@@ -128,7 +130,7 @@ export class CampaignGuide {
     dialog.showModal();
     dialog.querySelector('.guide-pages')!.scrollTop = 0;
     await new Promise<void>(resolve => dialog.addEventListener('close', () => resolve(), {once:true}));
-    this.restore(dialog.returnValue === 'guided' ? 'field:' : undefined);
+    return dialog.returnValue === 'guided';
   }
 
   restore(saved?: string) {

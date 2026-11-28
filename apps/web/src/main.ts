@@ -3,6 +3,7 @@ import { bindSettings } from './ui/settings.js';
 import { Minimap } from './ui/Minimap.js';
 import { NewGameModal } from './ui/NewGameModal.js';
 import { CodexModal } from './ui/CodexModal.js';
+import { showInterfaceTour } from './ui/interfaceTour.js';
 import { CampaignGuide } from './ui/CampaignGuide.js';
 import { openSaveLibrary } from './ui/saveLibrary.js';
 import { chooseCampaign } from './ui/startMenu.js';
@@ -216,11 +217,20 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  const welcome = async () => {
-    await guide.welcome();
-    if (guide.progress) await saveGameState(campaignId, state, history, guide.progress).catch(() =>
-      hud.showToast('Could not save tutorial preferences. Use Save to try again.'));
+  const resumeGuide = async (saved?: string) => {
+    if (!saved?.startsWith('tour:')) {
+      guide.restore(saved);
+      return;
+    }
+    guide.restore();
+    const ready = nextReadyUnit(state, null);
+    if (!selectedUnitId && ready) selectUnit(ready.id);
+    const saveProgress = (progress: string) => shared ? Promise.resolve() : saveGameState(campaignId, state, history, progress).catch(() =>
+      hud.showToast('Could not save tutorial progress. Use Save to try again.'));
+    await showInterfaceTour(saved.slice(5), saveProgress);
+    guide.restore('field:');
   };
+  const welcome = async () => resumeGuide(await guide.welcome() ? 'tour:overview' : undefined);
 
   const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces }) => {
     void storageAction(async () => {
@@ -368,8 +378,8 @@ async function bootstrap(): Promise<void> {
         selectedUnitId = foundingSettler(loaded.state)?.id ?? null;
         history = loaded.history;
         syncAll(loaded.state, [], 'load');
-        guide.restore(loaded.tutorial);
         mapView.centerOnHome();
+        await resumeGuide(loaded.tutorial);
         hud.showToast('Loaded ' + info.name);
         await showNotices(wartimeSummary(loaded.state));
         await offerGovernment();
@@ -393,7 +403,7 @@ async function bootstrap(): Promise<void> {
       void storageAction(async () => {
         await saveGameState(campaignId, state, history, guide.progress);
       }, 'Could not save tutorial preferences. Use Save to try again.');
-    });
+    }, () => { void resumeGuide('tour:overview'); });
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   const { IsoMapView: MapRenderer } = await import('./renderer/IsoMapView.js');
   mapView = await MapRenderer.create(container, state, {
@@ -450,7 +460,7 @@ async function bootstrap(): Promise<void> {
   });
   container.querySelector('canvas')?.focus({ preventScroll: true });
   if (campaign.isNew) await welcome();
-  else guide.restore(campaign.tutorial);
+  else await resumeGuide(campaign.tutorial);
   await showNotices(wartimeSummary(state));
   await offerGovernment();
   hud.promptDecisions();
