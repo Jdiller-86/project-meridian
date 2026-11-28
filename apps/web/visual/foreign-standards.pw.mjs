@@ -63,8 +63,11 @@ test('identical troops show their civilization and current treaty, including aft
   const forces = page.locator('#hud-forces');
   await page.mouse.move(592, 450);
   await expect(forces).toHaveText('Rome · Warrior · At war');
+  const tileInfo = page.getByRole('region', {name:'Tile information'});
+  await expect(tileInfo.getByRole('link')).toHaveCount(0);
   await page.mouse.move(848, 450);
   await expect(forces).toHaveText('Egypt · Warrior · At peace');
+  await expect(tileInfo.getByRole('link')).toHaveCount(0);
   await page.mouse.move(848, 514);
   await expect(page.locator('#hud-forces-row')).toBeHidden();
 
