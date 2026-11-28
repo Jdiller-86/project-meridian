@@ -81,20 +81,32 @@ export async function shipWaterlineScene() {
       trim?.x ?? 0, trim?.y ?? 0, frame.width, frame.height);
     return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   }
-  const immersed = [];
+  const waterlines = [];
   for (const ship of Object.values(state.units)) for (const isArmy of [false, true]) {
-    const original = isArmy ? view.armySheet.textures[ship.typeId + '_idle_ne.png'] : view.unitSheets[ship.typeId].textures['idle_ne.png'];
-    const before = pixels(original);
-    const after = pixels(view.unitFrame({...ship, isArmy}, 'idle', 'ne'));
-    let softened = 0;
-    for (let i = 3; i < before.length; i += 4) {
-      if (before[i] > 220 && after[i] < 180) softened++;
+    const poses = ship.typeId === 'galley' ? ['idle', 'move', 'attack'] : ['idle'];
+    const directions = ship.typeId === 'galley' ? ['ne', 'nw', 'se', 'sw'] : ['ne'];
+    for (const pose of poses) for (const dir of directions) {
+      const key = pose + '_' + dir + '.png';
+      const original = isArmy ? view.armySheet.textures[ship.typeId + '_' + key] : view.unitSheets[ship.typeId].textures[key];
+      const before = pixels(original);
+      const after = pixels(view.unitFrame({...ship, isArmy}, pose, dir));
+      let lostInk = 0, water = 0;
+      for (let i = 3; i < before.length; i += 4) {
+        if (before[i] > 220 && after[i] < before[i] - 1) lostInk++;
+        if (before[i] === 0 && after[i] > 48) water++;
+      }
+      waterlines.push({ frame: [ship.typeId, isArmy, pose, dir].join('/'), lostInk, water });
     }
-    immersed.push(softened);
   }
+  const galley = view.visibleUnits.find(({unit}) => unit.id === 'galley');
+  const painting = view.unitSheets.galley.textures['idle_ne.png'];
+  const firstInk = pixels(painting).findIndex((value, i) => i % 4 === 3 && value > 32);
+  const mastY = Math.floor(firstInk / (4 * painting.orig.width));
+  const mast = galley.sprite.toGlobal({x: 0, y: mastY - painting.orig.height * galley.sprite.anchor.y});
   return {
     ring: view.selectionRing.visible,
-    immersed,
+    waterlines,
+    badgeGap: mast.y - galley.badge.getBounds().bottom,
     ships: view.visibleUnits.map(({unit, footing, sprite, footY}) => ({
       type: unit.typeId, onSurface: sprite.y === footY, groundMarker: footing.children.some(child => child.visible),
     })),

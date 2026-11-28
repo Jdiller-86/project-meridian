@@ -1,4 +1,4 @@
-import { CanvasSource, Texture } from 'pixi.js';
+import { CanvasSource, Rectangle, Texture } from 'pixi.js';
 
 const afloat = new WeakMap<Texture, Texture>();
 
@@ -18,39 +18,39 @@ export function shipWaterline(painting: Texture): Texture {
   ctx.drawImage(painting.source.resource as CanvasImageSource, frame.x, frame.y, frame.width, frame.height,
     (painting.trim?.x ?? 0) - (trim?.x ?? 0), (painting.trim?.y ?? 0) - (trim?.y ?? 0), frame.width, frame.height);
   const { width, height } = canvas;
-  const image = ctx.getImageData(0, 0, width, height);
-  const rgba = image.data;
+  const rgba = ctx.getImageData(0, 0, width, height).data;
+  // Some individual ships have much more transparent headroom than their fleets.
+  // Give label placement the real mast height while keeping the atlas registration.
+  let alpha = 3;
+  while (alpha < rgba.length && rgba[alpha] === 0) alpha += 4;
+  if (alpha >= rgba.length) return painting;
+  const top = Math.floor(alpha / (width * 4));
   const bottom = new Int16Array(width).fill(-1);
   const minY = Math.max(0, Math.round(orig.height * .58) - (trim?.y ?? 0));
   for (let x = 0; x < width; x++) {
     for (let y = height - 1; y >= minY; y--) {
       if (rgba[(y * width + x) * 4 + 3]! < 96) continue;
       bottom[x] = y;
-      // Immerse the keel and oar tips, fading into the actual water.
-      for (let dy = -3; dy <= 12; dy++) {
-        if (y - dy >= height) continue;
-        const alpha = ((y - dy) * width + x) * 4 + 3;
-        rgba[alpha] = rgba[alpha]! * Math.max(0, (dy - 5) / 8);
-      }
       break;
     }
   }
-  ctx.putImageData(image, 0, 0);
+  // Paint contact ripples behind the ink. The galley's gunwale and individual
+  // oars can be thinner than a ripple, especially in fleet formations.
+  ctx.globalCompositeOperation = 'destination-over';
   ctx.lineCap = 'round';
-  for (let x = 7; x < width - 4; x += 13) {
+  for (let x = 7; x < width - 4; x += 21) {
     const y = bottom[x]!;
     if (y < 0) continue;
     // Short, nearly level crests break across the ink at the waterline.
     ctx.beginPath();
-    ctx.moveTo(x - 5, y - 6);
-    ctx.quadraticCurveTo(x, y - 4, x + 5 + x % 5, y - 7);
-    ctx.strokeStyle = 'rgba(216,231,216,.72)';
+    ctx.moveTo(x - 5, y);
+    ctx.quadraticCurveTo(x, y + 2, x + 5 + x % 5, y);
+    ctx.strokeStyle = 'rgba(216,231,216,.65)';
     ctx.lineWidth = 2;
     ctx.stroke();
   }
   // A few spreading eddies connect the hull to the otherwise undisturbed sea.
-  ctx.globalCompositeOperation = 'destination-over';
-  for (let x = 11; x < width; x += 23) {
+  for (let x = 11; x < width; x += 37) {
     const y = bottom[x]!;
     if (y < 0) continue;
     ctx.beginPath();
@@ -66,7 +66,11 @@ export function shipWaterline(painting: Texture): Texture {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-  const texture = new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true }), orig, trim });
+  const surface = new Rectangle(0, top, width, height - top);
+  const texture = new Texture({
+    source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true }),
+    frame: surface, orig, trim: new Rectangle(trim?.x ?? 0, (trim?.y ?? 0) + top, width, surface.height),
+  });
   afloat.set(painting, texture);
   return texture;
 }
