@@ -4,8 +4,10 @@ import { openSaveLibrary } from './saveLibrary.js';
 import { openingHistory } from './eventHistory.js';
 import type { CodexModal } from './CodexModal.js';
 import type { NewGameModal } from './NewGameModal.js';
+import { bindSharedTable, type SharedSession } from './sharedTable.js';
 
-export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, resumeId?: string) {
+type Campaign = CampaignSave & {campaignId:string; autosaveReady:boolean; isNew:boolean; shared?:SharedSession};
+export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, resumeId?: string): Promise<Campaign> {
   const choices = document.getElementById('campaign-choices')!;
   const status = document.getElementById('start-status')!;
   const resume = document.querySelector<HTMLButtonElement>('#start-continue')!;
@@ -31,7 +33,11 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
     }
   }
   choices.inert = false;
-  return new Promise<CampaignSave & {campaignId: string; autosaveReady: boolean; isNew: boolean}>(resolve => {
+  return new Promise<Campaign>(resolve => {
+    bindSharedTable(game=>{
+      choices.inert=true;
+      resolve({...game,campaignId:'shared',autosaveReady:true,isNew:false});
+    });
     const enter = (game: CampaignSave, campaignId: string, autosaveReady = true, isNew = false) => {
       choices.inert = true;
       status.dataset.opening = '';

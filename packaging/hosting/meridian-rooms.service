@@ -1,0 +1,24 @@
+[Unit]
+Description=Project Meridian private campaign rooms
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=meridian-rooms
+StateDirectoryMode=0700
+Environment=ROOM_RELEASE=/srv/project-meridian/current
+ExecStart=/usr/bin/node --max-old-space-size=160 /srv/project-meridian/current/.service/rooms.mjs
+Restart=always
+RestartSec=2
+MemoryMax=256M
+CPUQuota=75%
+TasksMax=24
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

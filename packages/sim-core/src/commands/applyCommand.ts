@@ -599,6 +599,9 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       }
       const events = recoverSiteDefenses(nextState, cmd.civId);
       events.push(...resolveEndTurn(nextState, cmd.civId));
+      if (nextState.activeCivIndex < (nextState.sharedSeats ?? 0)) {
+        for (const [index, player] of nextState.civs.entries()) player.isHuman = index === nextState.activeCivIndex;
+      }
       if (!nextState.winner) {
         events.push(...resumeMarches(nextState));
         for (const unit of Object.values(nextState.units)) {

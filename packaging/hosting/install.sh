@@ -19,14 +19,7 @@ restorecon -RF "$home" "$site" /usr/local/libexec/meridian-receive
 conf=/etc/caddy/Caddyfile
 fragment=/etc/caddy/Caddyfile.d/meridian.caddy
 install -d -m 755 /etc/caddy/Caddyfile.d
-cat > "$fragment" <<'CADDY'
-meridian.diller.tv {
-    root * /srv/project-meridian/current
-    encode zstd gzip
-    header Cache-Control "no-cache"
-    file_server
-}
-CADDY
+install -m 644 "$(dirname "$0")/meridian.caddy" "$fragment"
 chmod 644 "$fragment"
 restorecon "$fragment"
 backup=$(mktemp /etc/caddy/.meridian-backup.XXXXXX)

@@ -78,6 +78,7 @@ async function bootstrap(): Promise<void> {
     sessionStorage.removeItem(resumeKey);
   } catch { /* Ordinary starts also work without session storage. */ }
   const campaign = await chooseCampaign(setup, codex, resume?.id);
+  const shared=campaign.shared;
   let { state, history, campaignId } = campaign;
   const refreshHistory = bindEventHistory(() => history, () => state);
   sound.setCampaign(state.civs.find(c => c.isHuman)!, campaign.isNew ? 'start' : 'load');
@@ -117,6 +118,10 @@ async function bootstrap(): Promise<void> {
 
   const issueCommand = (cmd: GameCommand) => {
     const res = applyCommand(state, cmd);
+    if (shared && cmd.type !== 'AI_CHOICE' && !res.events.some(e => e.type==='COMMAND_REJECTED')) {
+      try { shared.record(cmd); }
+      catch(e) { hud.showToast(e instanceof Error ? e.message : 'Orders could not be saved on this device.'); return []; }
+    }
     const current = selectedUnitId ? state.units[selectedUnitId] : undefined;
     const remaining = current && res.nextState.units[current.id];
     const finished = current && (remaining
@@ -160,7 +165,7 @@ async function bootstrap(): Promise<void> {
     const choice = await chooseGovernment(tier, human.governmentId);
     issueCommand(choice ? {type:'ADOPT_GOVERNMENT', civId:human.id, governmentId:choice}
       : {type:'DEFER_GOVERNMENT', civId:human.id, techId:tier.id});
-    await saveGameState(campaignId, state, history, guide.progress).catch(() =>
+    if (!shared) await saveGameState(campaignId, state, history, guide.progress).catch(() =>
       hud.showToast('Could not save this decision. Use Save to try again.'));
   }
 
@@ -250,6 +255,12 @@ async function bootstrap(): Promise<void> {
       const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
       try {
         hud.setBusy(true);
+        if (shared) {
+          status.textContent='Sealing orders…';
+          try {await shared.finish();}
+          catch(e) {hud.showToast(e instanceof Error ? e.message : 'Turn delivery failed. Try End Turn again.');}
+          return;
+        }
         status.textContent = 'AI Turns…';
         hudRoot.setAttribute('aria-busy', 'true');
         const human = state.civs.find((c) => c.isHuman)!;
@@ -330,12 +341,14 @@ async function bootstrap(): Promise<void> {
       }
     },
     onSave() {
+      if (shared) return hud.showToast('Your orders are saved on this device until you end the turn.');
       return storageAction(async () => {
         const {saved} = await openSaveLibrary('save', campaignId, {state, history, tutorial: guide.progress});
         if (saved) hud.showToast('Game saved');
       }, 'Save failed. Check browser storage and try again.');
     },
     onLoad() {
+      if (shared) return;
       return storageAction(async () => {
         const {choice} = await openSaveLibrary('load', campaignId);
         if (!choice) return;
@@ -355,17 +368,19 @@ async function bootstrap(): Promise<void> {
       }, 'Could not switch saves. You are still in your campaign.');
     },
     onNewGame() {
+      if (shared) {location.reload();return;}
       if (!busy) newCampaign();
     },
   });
   const returnToMainMenu = () => storageAction(async () => {
-    await saveGameState(campaignId, state, history, guide.progress);
+    if (!shared) await saveGameState(campaignId, state, history, guide.progress);
     location.reload();
   }, 'Could not save your campaign. Please try again.');
   document.getElementById('btn-main-menu')!.onclick = returnToMainMenu;
   document.getElementById('endgame-main-menu')!.onclick = returnToMainMenu;
 
   guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => mapView.locateGuideTile(), () => {
+      if (shared) return;
       void storageAction(async () => {
         await saveGameState(campaignId, state, history, guide.progress);
       }, 'Could not save tutorial preferences. Use Save to try again.');
@@ -393,11 +408,18 @@ async function bootstrap(): Promise<void> {
   document.getElementById('start-menu')!.hidden = true;
   container.inert = false;
   hudRoot.hidden = false;
+  if (shared) {
+    const seat=document.createElement('button');seat.className='hud-btn shared-seat';seat.textContent=shared.label;
+    seat.onclick=shared.showRoster;seat.setAttribute('aria-haspopup','dialog');seat.dataset.tip='View campaign seats';
+    document.getElementById('btn-history')!.before(seat);
+    for (const id of ['btn-load','endgame-load','btn-save']) document.getElementById(id)!.hidden=true;
+    document.getElementById('btn-main-menu')!.setAttribute('aria-label','Return to main menu');
+  }
   mapView.setSelectedUnit(selectedUnitId);
   hud.setState(state, selectedUnitId);
   hud.setBusy(false);
   hudRoot.inert = false;
-  updates.enterCampaign(async activateUpdate => {
+  if (!shared) updates.enterCampaign(async activateUpdate => {
     if (busy || !state.civs[state.activeCivIndex]?.isHuman || document.querySelector('dialog[open]'))
       throw new Error('Finish the current decision, then try again.');
     busy = true;

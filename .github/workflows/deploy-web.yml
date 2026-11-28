@@ -31,6 +31,16 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm -r test
           pnpm -r build
+          pnpm --filter @meridian/web exec vite build --config rooms.vite.config.mjs
+          ROOM_DIRECTORY="$RUNNER_TEMP/test-rooms" ROOM_PORT=47833 node apps/web/dist-rooms/rooms.mjs &
+          service=$!
+          trap 'kill "$service" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -s -o /dev/null http://127.0.0.1:47833/; then break; fi
+            sleep 1
+          done
+          node apps/web/rooms/check.mjs
+          install -Dm644 apps/web/dist-rooms/rooms.mjs apps/web/dist/.service/rooms.mjs
           (cd apps/web/dist && zip -qr "$RUNNER_TEMP/meridian-web.zip" .)
       - name: Publish verified web build
         env:

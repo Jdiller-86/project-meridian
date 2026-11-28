@@ -75,6 +75,7 @@ export function createInitialGameState(
   player = 'rome',
   difficulty: Difficulty = 'Prince',
   options: CampaignOptions = { worldType: 'Continents', startingForces: 'Escorted' },
+  otherPlayers: string[] = [],
 ): GameState {
   if (civCount < 2 || civCount > 6 || !Number.isInteger(civCount))
     throw new Error('Expected 2–6 civilizations');
@@ -84,7 +85,13 @@ export function createInitialGameState(
   const { worldType, startingForces } = options;
   if (!WORLD_TYPES.includes(worldType) ||
       !STARTING_FORCES.includes(startingForces)) throw new Error('Invalid world or start');
-  const roster = [playerDef, ...CIV_LIST.filter((c) => c !== playerDef)].slice(0, civCount);
+  const players = [playerDef, ...otherPlayers.map(id => {
+    const def = CIV_LIST.find(c => c.id === id);
+    if (!def) throw new Error('Unknown civilization');
+    return def;
+  })];
+  if (new Set(players).size !== players.length || players.length > civCount) throw new Error('Choose different civilizations');
+  const roster = [...players, ...CIV_LIST.filter(c => !players.includes(c))].slice(0, civCount);
   const rng = { rngState: seed | 0 };
   const tileCount = width * height;
 
@@ -246,7 +253,7 @@ export function createInitialGameState(
       isHuman: id === player,
       era: 1,
       gold: 25 + campaignHandicap({difficulty, campaignOptions: options}, {isHuman: id === player, templateId: id}).startingGold,
-      activeTechId: id === player ? null : 'pottery',
+      activeTechId: id === player || otherPlayers.includes(id) ? null : 'pottery',
       techProgress: 0,
       unlockedTechs: [],
       culturalMilestones: 0,
@@ -281,7 +288,7 @@ export function createInitialGameState(
         pos,
         population: 1,
         foodProgress: 0,
-        productionQueue: civ.isHuman ? [] : [{ kind: 'unit', id: 'warrior' }],
+        productionQueue: civ.isHuman || otherPlayers.includes(def.id) ? [] : [{ kind: 'unit', id: 'warrior' }],
         productionProgress: 0,
         buildings: [],
         wonders: wonders ? [wonders[Math.floor(nextRandom(rng) * wonders.length)]!] : [],

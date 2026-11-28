@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+const id = z.string().regex(/^[a-z][a-z0-9_-]{0,79}$/).refine(s =>
+  !Object.hasOwn(Object.prototype,s) && s !== 'prototype');
+const coord = z.object({x:z.number().int().min(0).max(35),y:z.number().int().min(0).max(35)}).strict();
+const gold = z.number().int().nonnegative().max(10_000_000);
+const side = z.object({gold,resources:z.array(id).max(24),charts:z.boolean().optional()}).strict();
+const unit = {unitId:id}, city = {cityId:id}, civ = {civId:id}, rival = {...civ,targetCivId:id};
+const production = {...city,kind:z.enum(['unit','building','wonder']),id};
+const fields = {
+  TERRAFORM_TILE:{...city,tile:coord,from:z.enum(['mountain','hills'])},
+  EMBARK:{...unit,shipId:id}, DISEMBARK:{...unit,target:coord}, SEND_CARAVAN:{...city,destinationId:id},
+  RECALL_CARAVAN:{...city,destinationId:id}, LAUNCH_SPACESHIP:civ,
+  MOVE_UNIT:{...unit,path:z.array(coord).min(1).max(1024),moveStack:z.boolean().optional(),queue:z.boolean().optional()},
+  SET_AUTO_EXPLORE:{...unit,enabled:z.boolean()}, UPGRADE_UNIT:{...unit,targetTypeId:id},
+  CANCEL_MOVE:unit, ATTACK_TILE:{attackerId:id,target:coord}, FORM_ARMY:{tile:coord,unitTypeId:id},
+  REST_UNIT:unit, WAKE_UNIT:unit, FORTIFY_UNIT:unit, FOUND_CITY:{settlerId:id,name:z.string().trim().min(1).max(64).optional()},
+  SET_PRODUCTION:production, QUEUE_PRODUCTION:production,
+  EDIT_QUEUE:{...city,index:z.number().int().nonnegative(),action:z.enum(['earlier','later','remove'])},
+  TOGGLE_WORK_TILE:{...city,tile:coord}, IMPROVE_TILE:{...city,tile:coord}, RUSH_BUY:city,
+  SET_CITY_FOCUS:{...city,focus:z.enum(['food','balanced','production','trade'])},
+  SELECT_TECH:{...civ,techId:id}, DEFER_GOVERNMENT:{...civ,techId:id}, ADOPT_GOVERNMENT:{...civ,governmentId:id},
+  DECLARE_WAR:rival, OFFER_PEACE:rival, OFFER_ALLIANCE:rival, SEND_DELEGATION:rival, DECLARE_FRIENDSHIP:rival, DENOUNCE:rival,
+};
+const deal = z.literal('TRADE_DEAL');
+export const ordersSchema = z.array(z.union([
+  z.discriminatedUnion('type', Object.entries(fields).map(([type, shape]) => z.object({type:z.literal(type), ...shape}).strict())),
+  z.object({type:deal, ...rival,offer:side,request:side}).strict(),
+  z.object({type:deal, ...rival,resource:id,gold,buy:z.boolean()}).strict(),
+])).max(256);

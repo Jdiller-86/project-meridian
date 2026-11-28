@@ -1,0 +1,10 @@
+meridian.diller.tv {
+    root * /srv/project-meridian/current
+    encode zstd gzip
+    header Cache-Control "no-cache"
+    respond /.service/* 404
+    reverse_proxy /rooms/* 127.0.0.1:47832 {
+        header_up X-Real-IP {remote_host}
+    }
+    file_server
+}

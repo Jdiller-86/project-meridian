@@ -18,6 +18,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    proxy:process.env.VITE_ROOM_TEST === '1' ? {'/rooms/':'http://127.0.0.1:47833'} : undefined,
   },
   build: {
     target: 'es2022',

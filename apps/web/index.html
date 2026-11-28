@@ -18,6 +18,7 @@
         <nav id="campaign-choices" aria-label="Campaign menu" inert>
           <button id="start-continue" class="start-order" hidden>Continue campaign <small></small></button>
           <button id="start-manual" class="start-order" aria-haspopup="dialog">Load game</button>
+          <button id="start-shared" class="start-order" aria-haspopup="dialog">Multiplayer</button>
           <button id="start-new" class="start-order">New campaign</button>
           <button id="start-settings" class="start-order" aria-haspopup="dialog">Settings</button>
           <div class="start-links">
@@ -42,6 +43,11 @@
         </aside>
       </div>
     </section>
+    <dialog id="shared-table" class="folio" aria-labelledby="table-title">
+      <header><img id="table-portrait" src="/assets/title/rose.webp" alt=""><div><small id="table-kicker">Campaign table</small><h2 id="table-title">Multiplayer</h2></div>
+        <button class="hud-btn" id="table-close" aria-label="Return to main menu">Close</button></header>
+      <section id="table-body"></section><p id="table-message" role="status" aria-live="polite"></p>
+    </dialog>
     <main id="app" aria-label="Game map" inert>
     <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. Y toggles tile yields. Q toggles resource icons. With a unit selected, M chooses a destination and Enter issues the order.</p>
     <span id="map-position" role="status" class="sr-only"></span>

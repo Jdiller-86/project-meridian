@@ -4,6 +4,7 @@ export * from './grid/iso.js';
 export * from './commands/types.js';
 export * from './commands/applyCommand.js';
 export * from './systems/mapgen.js';
+export * from './systems/sharedTurns.js';
 export * from './systems/victory.js';
 export * from './systems/visibility.js';
 export * from './systems/pathfinding.js';

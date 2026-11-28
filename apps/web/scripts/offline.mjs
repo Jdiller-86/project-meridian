@@ -93,7 +93,7 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/rooms/')) return;
   event.respondWith((async () => {
     if (!MUSIC.has(url.pathname)) {
       const cache = await caches.open(CACHE);

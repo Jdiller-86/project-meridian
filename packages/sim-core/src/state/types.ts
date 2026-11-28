@@ -169,6 +169,7 @@ export interface CampaignOptions {
 }
 
 export interface GameState {
+  sharedSeats?: number;
   difficulty?: import('@meridian/content').Difficulty;
   campaignOptions?: CampaignOptions;
   version: number;
