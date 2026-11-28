@@ -1,8 +1,10 @@
 import {expect,test} from '@playwright/test';
 import {enterCampaign} from './enter-campaign.mjs';
 
-test('Railroads turn a connected four-tile trade route into a visible working freight train',async ({page},info) => {
+test('Railroads turn a connected four-tile trade route into rail freight without adding a map piece',async ({page},info) => {
   await page.setViewportSize({width:1440,height:900});
+  const locomotiveRequests = [];
+  page.on('request', request => { if (request.url().includes('/trade/locomotive/')) locomotiveRequests.push(request.url()); });
   await page.goto('/');
   const pos = await page.evaluate(async () => {
     await (await import('/visual/scenes.js')).prepareScene('orders');
@@ -37,13 +39,13 @@ test('Railroads turn a connected four-tile trade route into a visible working fr
     await city.locator('[data-section=trade]').click();
   };
   await openTrade();
-  const send = city.getByRole('button',{name:'Send freight train to Ostia',exact:true});
+  const send = city.getByRole('button',{name:'Send rail freight to Ostia',exact:true});
   await expect(send.locator('..')).toContainText('4 tiles · 4 turns round trip');
   await send.click();
-  await expect(city.locator('#city-caravans')).toContainText('Freight train · Outbound · 4 turns until payment');
+  await expect(city.locator('#city-caravans')).toContainText('Rail freight · Outbound · 4 turns until payment');
   await city.screenshot({path:info.outputPath('freight-ledger.png')});
   await page.setViewportSize({width:390,height:844});
-  await expect(city.getByRole('button',{name:/Recall freight train from Ostia/})).toBeVisible();
+  await expect(city.getByRole('button',{name:/Recall rail freight from Ostia/})).toBeVisible();
   await city.screenshot({path:info.outputPath('freight-ledger-mobile.png')});
   await page.setViewportSize({width:1440,height:900});
   await city.locator('#btn-close-city').click();
@@ -57,17 +59,79 @@ test('Railroads turn a connected four-tile trade route into a visible working fr
   }).toPass({timeout:30000,intervals:[300,500,1000]});
   await page.reload();
   await enterCampaign(page);
-  // The view centers on the origin. Inspect the train at its actual second rail tile.
+  // The view centers on the origin. Inspect the freight route at its second rail tile.
   const coord = '('+((pos.x+2)%pos.w)+', '+pos.y+')';
   const canvas = page.locator('#app canvas');
   for(let dx=50;dx<=180;dx+=8) {
     await canvas.hover({position:{x:720+dx,y:450+dx/2}});
     if ((await page.locator('#hud-coord').textContent())===coord) break;
   }
-  await expect(page.locator('#tile-readout')).toContainText(/freight train/i);
+  await expect(page.locator('#tile-readout')).toContainText(/rail freight/i);
   await page.screenshot({path:info.outputPath('freight-map.png')});
   await openTrade();
   await expect(city.locator('#city-caravans')).toContainText('3 turns until payment');
-  await city.getByRole('button',{name:/Recall freight train from Ostia/}).click();
+  await city.getByRole('button',{name:/Recall rail freight from Ostia/}).click();
   await expect(send).toBeEnabled();
+  expect(locomotiveRequests).toEqual([]);
+});
+
+test('a troop follows connected rail arms through a bend with its unit marker', async ({page}, info) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/');
+  const samples = await page.evaluate(async () => {
+    const {prepareScene,applyCommand} = await import('/visual/scenes.js');
+    const {IsoMapView} = await import('/src/renderer/IsoMapView.ts');
+    await prepareScene('orders');
+    const state = await (await import('/src/storage/saveStore.ts')).loadGameState('autosave');
+    const civ = state.civs[0], width = state.map.width;
+    const unit = Object.values(state.units).find(u => u.ownerCivId === civ.id && u.typeId === 'warrior');
+    state.units = {[unit.id]:unit};
+    state.cities = {};
+    civ.visibleBitset.fill(-1);
+    civ.exploredBitset.fill(-1);
+    unit.pos = {x:20,y:14};
+    unit.movesLeft = 6;
+    for (const tile of state.map.tiles) {
+      if (Math.abs(tile.x - 20) < 6 && Math.abs(tile.y - 14) < 6)
+        Object.assign(tile,{terrain:'grassland',hasRiver:false,resource:null,hasRoad:false,hasRailroad:false,hasRuins:false,hasVillage:false,hasBarbarianCamp:false,ownerCityId:null,ownerCivId:null,improvement:null});
+    }
+    for (const [x,y,links] of [[19,14,1],[20,14,17],[21,14,81],[22,14,16],[21,13,68],[21,12,4]]) {
+      Object.assign(state.map.tiles[y*width+x],{hasRoad:true,hasRailroad:true,roadLinks:links});
+    }
+    document.querySelector('#start-menu').hidden = true;
+    document.querySelector('#hud').style.display = 'none';
+    const view = await IsoMapView.create(document.querySelector('#app'),state);
+    view.app.ticker.stop();
+    view.camera.zoom = view.camera.targetZoom = 1.3;
+    view.panToTile(21,14);
+    view.camera.tick(10,true);
+    view.world.position.set(view.camera.x,view.camera.y);
+    view.world.scale.set(1.3);
+    view.setSelectedUnit(unit.id);
+    view.renderVisibleWindow(true);
+    const result = applyCommand(state,{type:'MOVE_UNIT',unitId:unit.id,path:[{x:21,y:14},{x:21,y:13}]});
+    view.setState(result.nextState,result.events);
+    view.renderVisibleWindow(true);
+    const tween = view.activeTweens.get(unit.id);
+    const marker = view.visibleUnits.find(e => e.unit.id === unit.id);
+    const samples = [];
+    for (const [fraction, tile, arm, t] of [[.25,14*width+20,0,0],[.5,14*width+21,6,1],[.75,13*width+21,2,0],[1,13*width+21,2,1]]) {
+      tween.startTime = performance.now() - fraction * tween.duration;
+      view.updateAmbientAndTweens();
+      view.app.render();
+      const point = view.roadArt.pointOnArm(tile,arm,t);
+      samples.push({
+        distance:Math.hypot(point.x-marker.sprite.x,point.y-marker.sprite.y),
+        footing:Math.hypot(marker.footing.x-marker.sprite.x,marker.footing.y-marker.sprite.y),
+        badge:Math.abs(marker.badge.x-marker.sprite.x),
+      });
+    }
+    return samples;
+  });
+  for (const sample of samples) {
+    expect(sample.distance).toBeLessThan(1);
+    expect(sample.footing).toBeLessThan(.01);
+    expect(sample.badge).toBeLessThan(.01);
+  }
+  await page.screenshot({path:info.outputPath('troops-on-rails.png'),clip:{x:450,y:205,width:460,height:245}});
 });

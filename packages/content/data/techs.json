@@ -584,7 +584,7 @@
       "rail_network"
     ],
     "purpose": "Move troops by rail and deliver food or gold more often between connected cities.",
-    "description": "With Coal, your roads become railroads. Land units enter a rail tile for one third of a move. Open Trade in a city to send freight. Caravans on continuous track become trains and travel up to two tiles per turn."
+    "description": "With Coal, your roads become railroads. Land units enter a rail tile for one third of a move. Open Trade in a city to send freight. On continuous track, caravan freight travels up to two tiles per turn. Follow its progress in the city Trade ledger."
   },
   {
     "id": "combustion",

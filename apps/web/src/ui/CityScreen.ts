@@ -481,7 +481,7 @@ export class CityScreen {
     const ready = (city.caravans ?? 0) - routes.length;
     ledger.replaceChildren();
     destinations.replaceChildren();
-    const picture = asset('projects/caravan'), engine = '/assets/trade/locomotive/freight.webp';
+    const picture = asset('projects/caravan'), rail = '/assets/trade/rail-freight.webp';
     if (!fleet.capacity) {
       ledger.append(entry('Research Currency', 'Currency unlocks caravan production and overland trade.', picture));
       destinations.textContent = 'Explore land between cities and meet their rulers to open foreign markets.';
@@ -495,20 +495,20 @@ export class CityScreen {
     build.disabled = queued || fleet.built + fleet.queued >= fleet.capacity;
     ledger.append(build, el('p','Your empire supports one caravan, plus one for every ' + CARAVANS.populationPerSlot + ' citizens.'));
     if (civ.unlockedTechs.includes('railroads')) {
-      ledger.append(entry('Steam freight', freightPowered(state,civ.id)
+      ledger.append(entry('Rail freight', freightPowered(state,civ.id)
         ? 'Coal supplied. A continuous rail line carries freight up to ' + CARAVANS.freightSpeed + ' tiles per turn. Your assigned caravans switch automatically.'
-        : 'Connect Coal inside your borders or import it by treaty to run freight trains.', engine));
+        : 'Connect Coal inside your borders or import it by treaty to run rail freight.', rail));
     }
     for (const route of routes) {
       const length = route.path.length - 1;
       const name = state.cities[route.destinationId]!.name;
       const service = caravanService(state,civ.id,route.path,route.step);
-      const row = entry(name, (service.train ? 'Freight train · ' : '') + (route.step < length ? 'Outbound' : 'Homeward') +
-        ' · ' + service.turns + (service.turns === 1 ? ' turn' : ' turns') + ' until payment', service.train ? engine : picture);
+      const row = entry(name, (service.train ? 'Rail freight · ' : '') + (route.step < length ? 'Outbound' : 'Homeward') +
+        ' · ' + service.turns + (service.turns === 1 ? ' turn' : ' turns') + ' until payment', service.train ? rail : picture);
       const reward = caravanReturns(length, route.partnerId !== civ.id);
       row.querySelector('div')!.append(el('small', reward.food
         ? '+' + reward.food + ' food to ' + city.name : '+' + reward.gold + ' gold home · +' + reward.hostGold + ' gold to host'));
-      row.append(action('Recall', 'Recall ' + (service.train ? 'freight train' : 'caravan') + ' from ' + name + ' and forfeit this trip’s payment', 'recall-' + route.destinationId,
+      row.append(action('Recall', 'Recall ' + (service.train ? 'rail freight' : 'caravan') + ' from ' + name + ' and forfeit this trip’s payment', 'recall-' + route.destinationId,
         () => this.dispatch({type:'RECALL_CARAVAN',cityId:city.id,destinationId:route.destinationId})));
       ledger.append(row);
     }
@@ -520,10 +520,10 @@ export class CityScreen {
       const nation = state.civs.find(c => c.id === target.ownerCivId)!;
       const service = caravanService(state,civ.id,path);
       const row = entry(target.name, (foreign ? CIVS_BY_ID[nation.templateId]!.name : 'Domestic') + ' · ' +
-        (service.train ? 'Rail · ' : '') + distance + ' tiles · ' + service.turns + ' turns round trip',service.train ? engine : undefined);
+        (service.train ? 'Rail · ' : '') + distance + ' tiles · ' + service.turns + ' turns round trip',service.train ? rail : undefined);
       const payoff = el('small',foreign ? '+' + reward.gold + ' gold home · +' + reward.hostGold + ' gold to host' : '+' + reward.food + ' food to ' + city.name);
       row.querySelector('div')!.append(payoff);
-      const send = action(service.train ? 'Send train' : 'Send', 'Send ' + (service.train ? 'freight train' : 'caravan') + ' to ' + target.name, 'trade-' + target.id,
+      const send = action(service.train ? 'Send by rail' : 'Send', 'Send ' + (service.train ? 'rail freight' : 'caravan') + ' to ' + target.name, 'trade-' + target.id,
         () => this.dispatch({type:'SEND_CARAVAN',cityId:city.id,destinationId:target.id}));
       send.disabled = ready <= 0;
       row.append(send);

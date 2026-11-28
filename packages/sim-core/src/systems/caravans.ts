@@ -60,7 +60,7 @@ export function freightPowered(state: GameState, civId: string) {
   return !!state.civs.find(c => c.id === civId)?.unlockedTechs.includes('railroads') && availableResource(state,civId,'coal') > 0;
 }
 
-function roadDirection(state: GameState, from: number, to: number) {
+export function roadDirection(state: GameState, from: number, to: number) {
   const {tiles,width} = state.map, a = tiles[from]!, b = tiles[to]!;
   return ROAD_DIRECTIONS.findIndex(([dx,dy]) => wrapX(a.x + dx,width) === b.x && a.y + dy === b.y);
 }

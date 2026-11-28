@@ -49,6 +49,7 @@ import {
   isCoastEmbarked,
   findPath,
   routeTurns,
+  roadDirection, roadConnected,
   getProductionItemCost,
   getReachableTiles,
   getMoveGroup,
@@ -72,7 +73,6 @@ import {
 
 // The same tile appears one map width farther along the isometric x axis each lap.
 const nearestColumn = (x: number, near: number, width: number) => x + Math.round((near - x) / width) * width;
-const trainFrames = ['train_se','train_s','train_sw','train_w','train_nw','train_n','train_ne','train_e'] as const;
 const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
 interface CityAtlas extends SpritesheetData {
   frames: Record<string, SpritesheetFrameData & { chimney: GridCoord; diamondWidth: number }>;
@@ -138,6 +138,7 @@ interface MarchTween {
   dir: FacingDir;
   startTime: number;
   duration: number;
+  rail?: { legs: { from: number; to: number; heading: number; facing: FacingDir; connected: boolean }[]; startX?: number; startY?: number };
 }
 
 export interface HoverInfo {
@@ -224,8 +225,6 @@ export class IsoMapView {
 
   private readonly tileSprites = new Map<string, Sprite>();
   private readonly roadWaterMask = new Sprite();
-  private readonly freightTrips = new Map<string,{tiles:number[]; start:number}>();
-  private visibleTrains: {route:string; sprite:Sprite; stopped:Texture; dir:number; stopT:number; x:number; y:number}[] = [];
   private readonly landmarkSprites = new Map<string, Sprite>();
   private readonly citySprites = new Map<string, Sprite>();
   private readonly cityBanners = new Map<string, Container>();
@@ -427,7 +426,7 @@ export class IsoMapView {
         src: '/assets/' + path + '/atlas.json',
         data: {
           cachePrefix: path + '/',
-          textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') || path.startsWith('units/') || path === 'trade/locomotive' || path === 'armies' || path === 'ui/resources' },
+          textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') || path.startsWith('units/') || path === 'armies' || path === 'ui/resources' },
         },
       });
     const [
@@ -442,7 +441,6 @@ export class IsoMapView {
       chrome,
       clouds,
       wildlife,
-      locomotives,
       cities,
       sites,
       village,
@@ -472,7 +470,6 @@ export class IsoMapView {
       ),
       atlas('ambient/clouds'),
       atlas('ambient/wildlife'),
-      atlas('trade/locomotive'),
       atlas<CityAtlas>('cities'),
       atlas('terrain_connected/sites'),
       Assets.load<Texture>({ src: '/assets/events/village.webp', data: { autoGenerateMipmaps: true } }),
@@ -499,7 +496,7 @@ export class IsoMapView {
       new AmbientWorldLayer(clouds, wildlife),
       cities,
       { ...sites.textures, village },
-      {...wildlife.textures,...locomotives.textures},
+      wildlife.textures,
       armies,
       Object.fromEntries(units),
       callbacks,
@@ -518,7 +515,6 @@ export class IsoMapView {
       nextState.map.width !== previous.map.width ||
       nextState.map.height !== previous.map.height
     ) {
-      this.freightTrips.clear();
       this.ground.reset();
       this.variants = terrainVariants(nextState);
     } else if (events.some(event => event.type === 'TILE_TERRAFORMED') ||
@@ -538,23 +534,35 @@ export class IsoMapView {
 
     for (const ev of events) {
       const animate = this.effects && !this.reducedMotion.matches;
-      if (ev.type === 'FREIGHT_MOVED' && animate) {
-        this.freightTrips.set(ev.cityId+'/'+ev.destinationId,{tiles:ev.tiles,start:performance.now()});
-      } else if (ev.type === 'UNIT_MOVED') {
+      if (ev.type === 'UNIT_MOVED') {
         const dir = computeFacing(ev.from, ev.to, this.state.map.width);
         this.unitFacing.set(ev.unitId, dir);
         if (!animate) {
           this.activeTweens.delete(ev.unitId);
           continue;
         }
-        this.activeTweens.set(ev.unitId, {
+        const { width, tiles } = this.state.map;
+        const legs = ev.path.map((target, index) => {
+          const source = index ? ev.path[index - 1]! : ev.from;
+          const from = getTileIndex(source.x, source.y, width), to = getTileIndex(target.x, target.y, width);
+          const heading = roadDirection(this.state, from, to);
+          const connected = !!(tiles[from]?.hasRailroad && tiles[to]?.hasRailroad && heading >= 0 &&
+            roadConnected(tiles[from]!, tiles[to]!, heading));
+          return { from, to, heading, facing: computeFacing(source, target, width), connected };
+        });
+        const followsRail = legs.some(leg => leg.connected);
+        const origin = this.visibleUnits.find(entry => entry.unit.id === ev.unitId &&
+          entry.unit.pos.x === ev.from.x && entry.unit.pos.y === ev.from.y);
+        const tween = {
           unitId: ev.unitId,
           fromIso: gridToIso(nearestColumn(ev.from.x, ev.to.x, this.state.map.width), ev.from.y),
           toIso: gridToIso(ev.to.x, ev.to.y),
           dir,
           startTime: performance.now(),
-          duration: 220,
-        });
+          duration: followsRail ? Math.min(850, legs.length * 180) : 220,
+          rail: followsRail ? { legs, startX: origin?.footX, startY: origin?.footY } : undefined,
+        };
+        this.activeTweens.set(ev.unitId, tween);
       } else if (ev.type === 'COMBAT_RESOLVED' || ev.type === 'RANGED_ATTACK_RESOLVED') {
         if (
           !this.isDragging &&
@@ -741,35 +749,6 @@ export class IsoMapView {
   private updateAmbientAndTweens(): void {
     const now = performance.now();
 
-    for (const train of this.visibleTrains) {
-      const trip = this.freightTrips.get(train.route);
-      if (!trip) continue;
-      const progress = (now-trip.start)/310;
-      const i = Math.floor(progress), u = progress-i;
-      const from = this.state.map.tiles[trip.tiles[i]!], to = this.state.map.tiles[trip.tiles[i+1]!];
-      if (!from || !to || !this.effects || this.reducedMotion.matches) {
-        train.sprite.texture = train.stopped;
-        train.sprite.position.set(train.x,train.y);
-        continue;
-      }
-      const dx = nearestColumn(to.x,from.x,this.state.map.width)-from.x;
-      const dir = ROAD_DIRECTIONS.findIndex(([x,y]) => x === dx && y === to.y-from.y);
-      const reverse = (dir+4)%8, arrival = i === trip.tiles.length-2 && u >= .5;
-      const finish = arrival && train.dir === reverse ? train.stopT : 1;
-      let point = u < .5 ? this.roadArt.pointOnArm(trip.tiles[i]!,dir,1-2*u)
-        : this.roadArt.pointOnArm(trip.tiles[i+1]!,reverse,(2*u-1)*finish);
-      if (point && arrival && train.dir !== reverse) {
-        const blend = (2*u-1)**2;
-        point = {x:point.x+(train.x-point.x)*blend,y:point.y+(train.y-point.y)*blend};
-      }
-      if (point) {
-        train.sprite.texture = this.caravanTextures[trainFrames[dir]!]!;
-        train.sprite.position.set(point.x,point.y);
-      }
-    }
-    for (const [key,trip] of this.freightTrips)
-      if (now-trip.start >= (trip.tiles.length-1)*310) this.freightTrips.delete(key);
-
     for (const { unit, sprite, badge, badgeOffset, footing, footX, footY, height } of this.visibleUnits) {
       const tween = this.activeTweens.get(unit.id);
       if (tween) {
@@ -779,9 +758,39 @@ export class IsoMapView {
           footX + (tween.fromIso.sx - tween.toIso.sx) * remaining,
           footY + (tween.fromIso.sy - tween.toIso.sy) * remaining,
         );
+        let facing = tween.dir;
+        if (tween.rail) {
+          const { legs, startX, startY } = tween.rail;
+          const travel = t * legs.length;
+          const index = Math.min(legs.length - 1, Math.floor(travel));
+          const leg = legs[index]!;
+          facing = leg.facing;
+          const progress = travel - index;
+          const reverse = (leg.heading + 4) % 8;
+          const hub = (tileIndex: number, heading: number) => {
+            const tile = this.state.map.tiles[tileIndex]!;
+            const track = this.roadArt.pointOnArm(tileIndex, heading, 1);
+            if (tile.hasRailroad && track) return track;
+            const {sx, sy} = gridToIso(nearestColumn(tile.x, unit.pos.x, this.state.map.width), tile.y);
+            return { x:sx, y:sy + TILE_H * .62 };
+          };
+          const from = hub(leg.from, leg.heading), to = hub(leg.to, reverse);
+          const first = index === 0, last = index === legs.length - 1;
+          const ax = first ? startX ?? from.x : from.x, ay = first ? startY ?? from.y : from.y;
+          const bx = last ? footX : to.x, by = last ? footY : to.y;
+          const leaving = progress < .5, u = Math.abs(2 * progress - 1);
+          const point = leg.connected && this.roadArt.pointOnArm(leaving ? leg.from : leg.to, leaving ? leg.heading : reverse, u);
+          if (point) {
+            // Ease between the garrison footing and the track, meeting the rail at the shared edge.
+            sprite.position.set(point.x + (leaving ? ax - from.x : bx - to.x) * u * u,
+              point.y + (leaving ? ay - from.y : by - to.y) * u * u);
+          } else {
+            sprite.position.set(ax + (bx - ax) * progress, ay + (by - ay) * progress);
+          }
+        }
         if (!this.attacks.has(unit.id))
-          setUnitFrame(sprite, this.unitFrame(unit, t < 1 ? 'move' : 'idle', tween.dir), height,
-            isCoastEmbarked(this.state, unit) && tween.dir.endsWith('w'));
+          setUnitFrame(sprite, this.unitFrame(unit, t < 1 ? 'move' : 'idle', facing), height,
+            isCoastEmbarked(this.state, unit) && facing.endsWith('w'));
       }
       badge.position.set(sprite.x, sprite.y + badgeOffset);
       footing.position.set(sprite.x, tween ? sprite.y : footY);
@@ -1339,7 +1348,7 @@ export class IsoMapView {
       if (!visible && home.ownerCivId !== human.id) continue;
       for (const route of home.tradeRoutes ?? []) {
         if (caravanTile(route) !== getTileIndex(tile.x, tile.y, this.state.map.width)) continue;
-        const service = caravanService(this.state,home.ownerCivId,route.path).train ? 'freight train' : 'caravan';
+        const service = caravanService(this.state,home.ownerCivId,route.path).train ? 'rail freight' : 'caravan';
         details.push(home.ownerCivId === human.id
           ? home.name + ' ' + service + ' · ' + (route.step < route.path.length - 1 ? 'to ' + this.state.cities[route.destinationId]!.name : 'returning home')
           : 'Foreign ' + service);
@@ -1581,22 +1590,20 @@ export class IsoMapView {
     const activeUnitKeys = new Set<string>();
 
     const citiesByCoord = new Map<string, City>();
-    this.visibleTrains = [];
-    const carts = new Map<number, {frame:string; dir:number; train:boolean; routeKey:string}[]>();
+    const carts = new Map<number, string[]>();
     for (const city of Object.values(this.state.cities)) {
       if (knowsCity(humanCiv, city, width)) citiesByCoord.set(`${city.pos.x},${city.pos.y}`, city);
       for (const route of city.tradeRoutes ?? []) {
         const index = caravanTile(route);
         const here = tiles[index]!;
         if (city.ownerCivId !== humanCiv.id && getTileVisibility(humanCiv, here.x, here.y, width) !== 'VISIBLE') continue;
-        const next = tiles[caravanTile(route, (route.step + 1) % (2 * (route.path.length - 1)))]!;
-        const dx = nearestColumn(next.x,here.x,width) - here.x, dy = next.y - here.y;
-        const dir = ROAD_DIRECTIONS.findIndex(([x,y]) => x === dx && y === dy);
-        const train = caravanService(this.state,city.ownerCivId,route.path).train;
-        const frame = train ? trainFrames[dir]!
-          : 'trade_cart_' + (dx >= dy ? 'ne' : 'nw') + '.png';
+        if (caravanService(this.state,city.ownerCivId,route.path).train) continue;
+        const next = caravanTile(route, (route.step + 1) % (2 * (route.path.length - 1)));
+        const direction = roadDirection(this.state, index, next);
+        if (direction < 0) continue;
+        const [dx, dy] = ROAD_DIRECTIONS[direction]!;
         const group = carts.get(index) ?? [];
-        group.push({frame,dir,train,routeKey:city.id+'/'+route.destinationId});
+        group.push('trade_cart_' + (dx >= dy ? 'ne' : 'nw') + '.png');
         carts.set(index, group);
       }
     }
@@ -1868,7 +1875,7 @@ export class IsoMapView {
         }
 
         const convoy = carts.get(gy * width + gx) ?? [];
-        convoy.slice(0, 2).forEach(({frame,dir,train,routeKey}, index) => {
+        convoy.slice(0, 2).forEach((frame, index) => {
           const spriteKey = key + '/caravan/' + index;
           activePinKeys.add(spriteKey);
           const texture = this.caravanTextures[frame]!;
@@ -1879,14 +1886,9 @@ export class IsoMapView {
             this.landmarkSprites.set(spriteKey, cart);
           }
           cart.texture = texture;
-          cart.scale.set((train ? 74 : 44) / texture.orig.width);
-          cart.anchor.set(.5,train ? 108/128 : .76);
           const offset = city || unitsHere.length || convoy.length > 1 ? (index ? 28 : -28) : 0;
-          const stopT = offset ? .32 : .85;
-          const track = train && this.roadArt.pointOnArm(gy * width + gx,dir,stopT);
-          if (track) cart.position.set(track.x,track.y);
-          else cart.position.set(sx + offset, sy + TILE_H * .74);
-          if (train) this.visibleTrains.push({route:routeKey,sprite:cart,stopped:texture,dir,stopT,x:cart.x,y:cart.y});
+          cart.scale.set(44 / texture.orig.width);
+          cart.position.set(sx + offset, sy + TILE_H * .74);
           cart.zIndex = row * 10 + 5.25;
         });
         sites.forEach((name, index) => {
@@ -2099,8 +2101,10 @@ export class IsoMapView {
             this.actors.addChild(footing);
           }
           const spacing = Math.min(32, 76 / Math.max(1, owners.length - 1));
-          const footX = sx + (city ? 31 : 0) + (i - (owners.length - 1) / 2) * spacing,
-            footY = sy + TILE_H * (city ? 0.74 : 0.62);
+          const trackHub = tile.hasRailroad && links && !city && !naval
+            ? this.roadArt.pointOnArm(gy * width + gx, Math.floor(Math.log2(links)), 1) : undefined;
+          const footX = (trackHub?.x ?? sx) + (city ? 31 : 0) + (i - (owners.length - 1) / 2) * spacing,
+            footY = trackHub?.y ?? (sy + TILE_H * (city ? 0.74 : 0.62));
           footing.position.set(footX, footY);
           footing.scale.set(city ? 0.82 : 1);
           footing.setAppearance(active, naval, allegiance.color);
