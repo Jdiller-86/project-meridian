@@ -16,6 +16,7 @@ import {
   Container,
   Color,
   Graphics,
+  GraphicsPath,
   Matrix,
   NineSliceSprite,
   Sprite,
@@ -105,6 +106,11 @@ const tileEdges = [
   [0, 1, 'sw', 0, TILE_H, -TILE_W / 2, TILE_H / 2],
   [-1, 0, 'nw', -TILE_W / 2, TILE_H / 2, 0, 0],
 ] as const;
+
+// Short inset corners frame a reachable plot without covering the yields in its center.
+const moveCorners = new GraphicsPath()
+  .moveTo(-43, -6.5).lineTo(-56, 0).lineTo(-45, 5.5)
+  .moveTo(44, -6).lineTo(56, 0).lineTo(43, 6.5);
 
 const isRelief = (terrain: TerrainType) =>
   terrain === 'forest' || terrain === 'hills' || terrain === 'mountain';
@@ -1595,9 +1601,15 @@ export class IsoMapView {
           const wash = this.tactical.textures[attack ? 'range-attack.png' : 'range-move.png']!;
           // The two columns of this transform are the tile's SE and SW edges.
           marks.setTransform(TILE_W / 2, TILE_H / 2, -TILE_W / 2, TILE_H / 2, sx, sy)
-            .setFillStyle({alpha: .72})
-            .texture(wash, attack ? 0xefaf96 : 0x80b8b9, 0, 0, 1, 1)
+            .setFillStyle({alpha: attack ? .72 : 1})
+            .texture(wash, attack ? 0xefaf96 : 0xc2edff, 0, 0, 1, 1)
             .resetTransform();
+          if (!attack) {
+            marks.setTransform(1, 0, 0, 1, sx, sy + TILE_H / 2)
+              .path(moveCorners).stroke({color: 0x294953, width: 3.6, cap: 'round', join: 'round'})
+              .path(moveCorners).stroke({color: 0xc6e6db, width: 1.7, cap: 'round', join: 'round'})
+              .resetTransform();
+          }
           if (destination?.x === gx && destination.y === gy) {
             const diamond = [sx,sy+4,sx+TILE_W/2-8,sy+TILE_H/2,sx,sy+TILE_H-4,sx-TILE_W/2+8,sy+TILE_H/2];
             marks.poly(diamond).stroke({color: 0x344f46, width: 5}).poly(diamond).stroke({color: 0xffe19a, width: 2.5});

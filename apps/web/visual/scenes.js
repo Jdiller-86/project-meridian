@@ -489,8 +489,9 @@ export async function prepareScene(scene) {
 }
 
 // Exercise the production range overlay on both sides of the map seam.
-export async function movementWashScene() {
+export async function movementWashScene(naval = false) {
   const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const { Rectangle } = await import('pixi.js');
   const state = createInitialGameState(2026, 28, 28, 2, 'rome', 'Prince', {worldType:'Frontier', startingForces:'Established'});
   const player = state.civs.find(c => c.isHuman);
   const rival = state.civs.find(c => !c.isHuman && c.templateId !== 'barbarians');
@@ -500,6 +501,7 @@ export async function movementWashScene() {
   const y = 14;
   soldier.pos = {x:0, y};
   enemy.pos = {x:1, y};
+  if (naval) soldier.typeId = enemy.typeId = 'galley';
   soldier.movesLeft = 1;
   state.units = {[soldier.id]:soldier, [enemy.id]:enemy};
   state.cities = {};
@@ -508,18 +510,22 @@ export async function movementWashScene() {
   player.exploredBitset.fill(-1);
   for (let dy=-3; dy<=3; dy++) for (let dx=-3; dx<=3; dx++) {
     const tile = tiles[getTileIndex(dx, y+dy, width)];
-    Object.assign(tile, {terrain:'grassland', ownerCivId:null, resource:null, improvement:undefined,
-      hasRoad:dy === -1, roadLinks:undefined, hasRuins:false, hasBarbarianCamp:false});
+    Object.assign(tile, {terrain:naval ? 'coast' : 'grassland', ownerCivId:null, resource:null, improvement:undefined,
+      hasRoad:!naval && dy === -1, roadLinks:undefined, hasRuins:false, hasBarbarianCamp:false});
   }
-  tiles[getTileIndex(0,y-1,width)].terrain='forest';
-  tiles[getTileIndex(-1,y+1,width)].resource='wheat';
-  tiles[getTileIndex(1,y+1,width)].terrain='ocean';
+  if (!naval) {
+    tiles[getTileIndex(0,y-1,width)].terrain='forest';
+    tiles[getTileIndex(-1,y+1,width)].resource='wheat';
+  }
+  tiles[getTileIndex(1,y+1,width)].terrain=naval ? 'mountain' : 'ocean';
+  tiles[getTileIndex(0,y+2,width)].terrain='coast';
   const host=document.getElementById('app');
   document.getElementById('start-menu').hidden=true;
   const view=await IsoMapView.create(host,state);
   view.app.ticker.stop();
   view.setEffects(false);
-  const zoom=1.65;
+  view.setYields(true);
+  const zoom=1;
   view.camera.zoom=view.camera.targetZoom=zoom;
   const {sx,sy}=gridToIso(0,y);
   view.world.position.set(view.app.screen.width/2-sx*zoom,view.app.screen.height/2-(sy+32)*zoom);
@@ -537,15 +543,24 @@ export async function movementWashScene() {
   }
   view.setSelectedUnit(soldier.id);
   const shown=draw();
+  // Sample the left inset corner of the reachable tile immediately west of the unit.
+  const frame = new Rectangle(view.app.screen.width/2-64-58, view.app.screen.height/2-32-8, 18, 16);
+  const corner = () => view.app.renderer.extract.pixels({target:view.app.stage,frame,resolution:1}).pixels;
+  const marked = corner();
   const coord=(x,dy)=>{const p=gridToIso(x,y+dy); return p.sx+','+p.sy;};
   const fog=getTileIndex(1,y,width);
   player.visibleBitset[fog>>>5] &= ~(1<<(fog&31));
   const hidden=draw();
   view.setSelectedUnit(null);
   const cleared=draw();
+  const plain = corner();
+  let contrastPixels = 0;
+  for (let i=0; i<marked.length; i+=4) {
+    if (Math.max(...[0,1,2].map(c => Math.abs(marked[i+c]-plain[i+c]))) >= 60) contrastPixels++;
+  }
   setBit(player.visibleBitset,fog);
   view.setSelectedUnit(soldier.id);
   draw();
-  return {move:shown[coord(-1,0)], attack:shown[coord(1,0)], water:!!shown[coord(1,1)],
+  return {move:shown[coord(-1,0)], attack:shown[coord(1,0)], blocked:!!shown[coord(1,1)], contrastPixels,
     hidden:!!hidden[coord(1,0)], cleared:Object.keys(cleared).length};
 }
