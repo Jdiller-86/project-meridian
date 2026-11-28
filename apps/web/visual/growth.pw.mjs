@@ -4,7 +4,13 @@ for (const width of [390, 1440]) {
   test('growth lets the player preview and build a persistent improvement at ' + width, async ({page}, info) => {
     await page.setViewportSize({width, height: 844});
     await page.goto('/');
-    await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('city-growth'));
+    await page.evaluate(async () => {
+      await (await import('/visual/scenes.js')).prepareScene('city-growth');
+      const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+      const state = await loadGameState('autosave');
+      state.cities.city_rome_1.cultureTotal = 300;
+      await saveGameState('autosave', state);
+    });
     await page.reload();
     await page.locator('#start-continue').click();
     await page.locator('#btn-end-turn').click();
@@ -18,7 +24,27 @@ for (const width of [390, 1440]) {
     await expect(city.locator('#growth-title')).toHaveText('One growth improvement available');
     await expect(city.locator('#growth-preview')).toBeHidden();
     const previews = city.locator(width === 390 ? '#city-plots' : '#city-territory').getByRole('button', {name: /^Preview /});
+    const map = city.locator('#city-territory');
+    const mapChoices = map.getByRole('button', {name: /^Preview /});
+    const listChoices = city.locator('#city-plots').getByRole('button', {name: /^Preview /});
+    expect(await map.locator('.city-land:disabled:not(.city-center)').count()).toBeGreaterThan(8);
+    expect(await mapChoices.locator('span').allTextContents()).toEqual(await listChoices.locator('.plot-number').allTextContents());
+    for (const marker of await mapChoices.locator('span').all()) {
+      // An inscribed circle fits the clipped 2:1 diamond only inside its sloping edges.
+      const fits = await marker.evaluate(el => {
+        const tile = el.parentElement.getBoundingClientRect(), mark = el.getBoundingClientRect();
+        const radius = mark.width / 2;
+        return radius + Math.abs(mark.y + mark.height / 2 - tile.y - tile.height / 2)
+          <= tile.width * tile.height / (2 * Math.hypot(tile.width, tile.height)) + 1;
+      });
+      expect(fits).toBe(true);
+    }
+    await previews.nth(1).click();
+    await expect(listChoices.nth(1)).toHaveAttribute('aria-pressed', 'true');
     await previews.first().click();
+    await expect(mapChoices.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(listChoices.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(listChoices.nth(1)).toHaveAttribute('aria-pressed', 'false');
     const panel = city.locator('#growth-preview');
     await expect(panel).toContainText('per turn when worked');
     await panel.locator('img').evaluate(img => img.decode());

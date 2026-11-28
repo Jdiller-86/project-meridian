@@ -226,17 +226,18 @@ export class CityScreen {
     const planning = this.planning && choices.length > 0;
     const remaining = city.pendingImprovements ?? 0;
     id('city-growth').hidden = planning;
-    id('city-growth-heading').textContent = planning ? 'Develop a rural tile' : 'Population & growth';
+    id('city-growth-heading').hidden = planning;
     id('growth-plan').hidden = !remaining;
     id('growth-title').textContent = remaining === 1 ? 'One growth improvement available' : remaining + ' growth improvements available';
     id('growth-help').textContent = !choices.length ? 'Your choice is saved until an eligible plot becomes available.' :
-      'Choose a plot beside the city center or another improvement. Preview its yield before building.';
+      planning ? 'Choose a numbered plot to preview its improvement.' :
+      'Growth lets you improve land beside the city center or an existing improvement.';
     id('growth-mode').hidden = !choices.length;
     id('growth-mode').textContent = planning ? 'View worker assignments' : 'Choose an improvement';
     id('city-governor').hidden = id('worker-help').hidden = planning;
     id('city-plots-title').textContent = planning ? 'Available improvements' : 'Workable land';
-    if (planning) id('city-workers').textContent = 'Preview a plot on the map or in the list.';
-    const options = new Map(choices.map(p => [p.tile, p.improvement]));
+    if (planning) id('city-workers').textContent = 'Yield gain per turn when worked.';
+    const options = new Map(choices.map((p, index) => [p.tile, { ...p.improvement, number: index + 1 }]));
     const preview = (key: string) => {
       this.previewPlot = key;
       this.render();
@@ -249,7 +250,7 @@ export class CityScreen {
     if (selected) {
       const {tile, improvement} = selected;
       const before = workforce.plots.find(p => p.tile === tile)!.yields[improvement.yield];
-      panel.append(entry(improvement.name + ' · ' + this.previewPlot,
+      panel.append(entry('Plot ' + options.get(tile)!.number + ' · ' + improvement.name,
         before + ' → ' + (before + improvement.bonus) + ' ' + yieldNames[improvement.yield] + ' per turn when worked',
         improvementArt(improvement.id)), action('Build ' + improvement.name, 'Build ' + improvement.name, 'build-improvement', () => {
           this.dispatch({type: 'IMPROVE_TILE', cityId: city.id, tile: {x: tile.x, y: tile.y}});
@@ -269,13 +270,15 @@ export class CityScreen {
     const left = Math.min(...xs), top = Math.min(...ys);
     const cols = Math.max(...xs) - left + 2, rows = Math.max(...ys) - top + 2;
     const territory = id('city-territory');
+    territory.classList.toggle('improvement-map', planning);
+    territory.setAttribute('aria-label', planning ? 'Choose a plot to improve' : 'City territory and worker assignments');
     territory.style.aspectRatio = (2 * cols) + ' / ' + rows;
     territory.replaceChildren(...cells.map(({ tile, x, y }, i) => {
       const plot = workforce.plots[i - 1];
       const coord = tile.x + ', ' + tile.y;
       const pinned = plot?.locked ?? false;
       const option = options.get(tile);
-      const label = i === 0 ? 'City center' : planning ? (option ? 'Preview ' + option.name : 'Unavailable') + ' at ' + coord :
+      const label = i === 0 ? 'City center' : planning ? (option ? 'Preview ' + option.name + ', plot ' + option.number : 'Unavailable') + ' at ' + coord :
         (pinned ? 'Unpin' : 'Pin') + ' ' + tile.terrain + ' at ' + coord;
       const tileButton = action('', label, 'map-' + tile.x + '-' + tile.y, () =>
         planning ? preview(coord) : this.dispatch({ type: 'TOGGLE_WORK_TILE', cityId: city.id, tile: { x: tile.x, y: tile.y } }));
@@ -287,13 +290,12 @@ export class CityScreen {
       tileButton.style.height = (200 / rows) + '%';
       tileButton.style.backgroundImage = 'url(/assets/terrain_connected/portraits/' + tile.terrain + '.png)';
       if (i === 0) {
+        tileButton.classList.add('city-center');
         tileButton.append(image('/assets/cities/frames/city_era_' + civ.era + '.png'));
       } else if (planning) {
         tileButton.setAttribute('aria-pressed', String(!!option && coord === this.previewPlot));
         if (option) {
-          const marker = image(improvementArt(option.id));
-          marker.className = 'proposed-improvement';
-          tileButton.append(marker, el('span', coord === this.previewPlot ? '✓' : '+'));
+          tileButton.append(el('span', String(option.number)));
         }
         else if (tile.improvement) tileButton.append(image(improvementArt(tile.improvement)));
       } else {
@@ -303,7 +305,7 @@ export class CityScreen {
       }
       return tileButton;
     }));
-    id('city-plots').replaceChildren(...workforce.plots.flatMap(({tile, yields, locked}, i) => {
+    id('city-plots').replaceChildren(...workforce.plots.flatMap<HTMLElement>(({tile, yields, locked}, i) => {
       const coord = tile.x + ', ' + tile.y;
       if (planning) {
         const option = options.get(tile);
@@ -312,9 +314,18 @@ export class CityScreen {
         const terrain = TERRAIN_BY_ID[tile.terrain]!.name;
         const site = resource && (!resource.revealTech || civ.unlockedTechs.includes(resource.revealTech))
           ? terrain + ' · ' + resource.name : terrain;
-        const row = entry(option.name + ' · ' + coord, site + ' · +' +
-          option.bonus + ' ' + yieldNames[option.yield] + ' when worked', improvementArt(option.id));
-        row.append(action('Preview', 'Preview ' + option.name + ' at ' + coord, 'preview-' + coord, () => preview(coord)));
+        const row = action('', 'Preview ' + option.name + ', plot ' + option.number + ' at ' + coord,
+          'preview-' + coord, () => preview(coord));
+        row.className = 'plot-choice';
+        row.setAttribute('aria-description', site + '. Adds ' + option.bonus + ' ' + yieldNames[option.yield] + ' per turn when worked.');
+        row.setAttribute('aria-pressed', String(coord === this.previewPlot));
+        const number = el('span', String(option.number));
+        number.className = 'plot-number';
+        const copy = el('span');
+        copy.append(el('strong', option.name), el('small', site + ' · ' + coord));
+        const gain = el('span', '+' + option.bonus + ' ' + yieldNames[option.yield]);
+        gain.className = 'plot-gain';
+        row.append(number, image(improvementArt(option.id)), copy, gain);
         return [row];
       }
       const status = i < workforce.workers ? 'Working' : 'Idle';
