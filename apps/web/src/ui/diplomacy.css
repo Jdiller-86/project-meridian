@@ -211,6 +211,17 @@
 .chronicle-pages li strong { font: 650 1rem var(--font-display); color: #3e3323; }
 #chronicle-tabs button { min-height: 42px; padding-inline: 9px; }
 #diplomacy #dip-title { white-space: nowrap; }
+#diplomacy .dip-header { position: sticky; top: 0; z-index: 2; }
+#dip-envoys { display: grid; gap: 9px; margin-block: 10px; }
+#dip-envoys > div { display: grid; justify-items: start; gap: 2px; }
+#dip-envoys small, .dip-charts small { color: #594832; line-height: 1.3; }
+#dip-envoys button { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; }
+#dip-envoys img, .dip-charts img { width: 31px; height: 29px; object-fit: contain; }
+#dip-atlas { margin-top: 4px; }
+#dip-atlas summary { width: fit-content; min-height: 38px; align-content: center; cursor: var(--cursor-action); font-weight: 650; }
+#dip-cities { padding-block: 3px 7px; }
+#dip-suggestion { margin-bottom: 7px; white-space: normal; }
+#dip-form .dip-charts { border-block: 1px solid #ad916966; }
 #diplomacy #dip-date { white-space: nowrap; }
 @media (max-width: 460px) {
   #diplomacy .dip-header { display: grid; grid-template-columns: 1fr auto; row-gap: 0; }

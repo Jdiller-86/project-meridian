@@ -10,7 +10,7 @@ import type { PlayerCommand } from '../commands/types.js';
 import { getTileMoveCost } from './pathfinding.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
-import { assessDeal, atWar, availableResource, relation } from './diplomacy.js';
+import { assessDeal, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, relation } from './diplomacy.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
@@ -528,10 +528,10 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
         label: 'Offer peace to ' + name,
         command: { type: 'OFFER_PEACE', ...parties },
       };
-    else if (pair.status === 'peace' && pair.deals.some((d) => d.expires > state.turn)) {
+    else if (canOfferAlliance(pair, state.turn)) {
       propose(
         foreign,
-        'The trade agreement gives us grounds for a formal alliance.',
+        'An alliance would keep our city maps open even after our current agreement expires.',
         'Offer alliance to ' + name,
         { type: 'OFFER_ALLIANCE', ...parties },
       );
@@ -552,6 +552,12 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
           'Buy ' + luxury.name + ' · ' + price + ' gold',
           { type: 'TRADE_DEAL', ...parties, buy: true, resource: luxury.id, gold: price },
         );
+      else if (!courtActionBlock(state, human.id, rival.id, 'DECLARE_FRIENDSHIP'))
+        propose(foreign, 'A declaration of friendship would secure peace and reveal their cities for 15 turns.',
+          'Declare friendship with ' + name, {type:'DECLARE_FRIENDSHIP', ...parties});
+      else if (pair.status === 'peace' && !courtActionBlock(state, human.id, rival.id, 'SEND_DELEGATION'))
+        propose(foreign, 'Our envoys could improve their opinion of us by two.',
+          'Send delegation · ' + DELEGATION_COST + ' gold', {type:'SEND_DELEGATION', ...parties});
     }
   }
   return reports;

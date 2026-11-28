@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, assessDeal, availableResource, pairKey, relation, relationshipFactors, restoreGameState, TRADE_DURATION, type DealTerms } from '../src/index.js';
 import { established } from './established.js';
+import { DELEGATION_COST, getTileVisibility, merchantOffer, newChartTiles, recomputeVisibility, setBit } from '../src/index.js';
 
 function audience() {
   const state = established(2026);
@@ -15,6 +16,81 @@ function audience() {
 const barter: DealTerms = { offer: { gold: 2, resources: ['iron', 'gems'] }, request: { gold: 0, resources: ['silk'] } };
 
 describe('negotiating with a court', () => {
+  it('exchanges a delegation, friendship and city locations, and prevents war until the pact expires', () => {
+    const {state, civId, targetCivId} = audience();
+    const parties = {civId, targetCivId};
+    const remote = Object.values(state.cities).find(c => c.ownerCivId === targetCivId)!;
+    const sight = (s: typeof state) => getTileVisibility(s.civs[0]!, remote.pos.x, remote.pos.y, s.map.width);
+    expect(sight(state)).not.toBe('VISIBLE');
+    const visit = applyCommand(state, {type:'SEND_DELEGATION', ...parties}).nextState;
+    expect(visit.civs[0]!.gold).toBe(state.civs[0]!.gold - DELEGATION_COST);
+    expect(relationshipFactors(visit, targetCivId, civId).Delegation).toBe(2);
+    expect(applyCommand(visit, {type:'SEND_DELEGATION', ...parties}).events[0]?.type).toBe('COMMAND_REJECTED');
+    const friends = applyCommand(visit, {type:'DECLARE_FRIENDSHIP', ...parties}).nextState;
+    expect(sight(friends)).toBe('VISIBLE');
+    expect(sight(visit)).not.toBe('VISIBLE');
+    expect(applyCommand(friends, {type:'DECLARE_WAR', ...parties}).events[0]?.type).toBe('COMMAND_REJECTED');
+    expect(applyCommand(friends, {type:'DENOUNCE', ...parties}).events[0]?.type).toBe('COMMAND_REJECTED');
+    friends.turn += TRADE_DURATION;
+    recomputeVisibility(friends, civId);
+    expect(sight(friends)).toBe('EXPLORED');
+    const denounced = applyCommand(friends, {type:'DENOUNCE', ...parties}).nextState;
+    expect(relationshipFactors(denounced, targetCivId, civId).Denunciation).toBe(-4);
+    expect(applyCommand(denounced, {type:'DECLARE_FRIENDSHIP', ...parties}).events[0]?.type).toBe('COMMAND_REJECTED');
+    const war = applyCommand(denounced, {type:'DECLARE_WAR', ...parties}).nextState;
+    const peace = applyCommand(war, {type:'OFFER_PEACE', ...parties}).nextState;
+    expect(sight(peace)).toBe('VISIBLE');
+    const annex = { ...remote, id:'annex', pos:{x:remote.pos.x,y:(remote.pos.y+2)%state.map.height} };
+    peace.cities.annex = annex;
+    const restored = restoreGameState(JSON.parse(JSON.stringify(peace)));
+    expect(getTileVisibility(restored.civs[0]!, annex.pos.x, annex.pos.y, state.map.width)).toBe('VISIBLE');
+    expect(getTileVisibility(restored.civs[0]!, annex.pos.x + 1, annex.pos.y, state.map.width)).not.toBe('VISIBLE');
+    expect(sight(applyCommand(peace, {type:'DECLARE_WAR', ...parties}).nextState)).toBe('EXPLORED');
+  });
+
+  it('shares charts as permanent exploration, values only new land and prevents reselling known charts', () => {
+    const {state, civId, targetCivId} = audience();
+    const [source, target] = state.civs;
+    const index = state.map.tiles.findIndex((t,i) => [source!,target!].every(c =>
+      getTileVisibility(c,t.x,t.y,state.map.width) === 'UNEXPLORED') && i > 32);
+    expect(index).toBeGreaterThan(32);
+    setBit(target!.exploredBitset,index);
+    const cmd = {type:'TRADE_DEAL' as const, civId, targetCivId, offer:{gold:15,resources:[]},request:{gold:0,resources:[],charts:true}};
+    const deal = applyCommand(state,cmd);
+    expect(deal.events[0]?.type).toBe('DIPLOMACY_CHANGED');
+    const tile = state.map.tiles[index]!;
+    expect(getTileVisibility(deal.nextState.civs[0]!, tile.x,tile.y,state.map.width)).toBe('EXPLORED');
+    expect(newChartTiles(deal.nextState,deal.nextState.civs[1]!,deal.nextState.civs[0]!)).toBe(0);
+    expect(applyCommand(deal.nextState,cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+  });
+
+  it('drafts affordable offers for spare goods, preserving the last domestic copy', () => {
+    const {state,civId,targetCivId} = audience();
+    const [source,target] = state.civs;
+    const terms = merchantOffer(state,source!,target!)!;
+    expect(terms.offer.resources).toEqual(['iron']);
+    expect(terms.request.gold).toBeGreaterThan(0);
+    expect(assessDeal(state,civId,targetCivId,terms).accepted).toBe(true);
+    target!.resources!.silk = 2;
+    expect(merchantOffer(state,source!,target!)?.request.resources).toEqual(['silk']);
+  });
+
+  it('reveals both partners’ city centers for a supply agreement and restores fog when it expires', () => {
+    const {state,civId,targetCivId,trade} = audience();
+    const partner = Object.values(state.cities).find(c => c.ownerCivId === targetCivId)!;
+    const capital = Object.values(state.cities).find(c => c.ownerCivId === civId)!;
+    const signed = trade(barter).nextState;
+    const sight = (s:typeof state, whom:number, city:typeof capital) => getTileVisibility(s.civs[whom]!,city.pos.x,city.pos.y,s.map.width);
+    expect(sight(signed,0,partner)).toBe('VISIBLE');
+    expect(sight(signed,1,capital)).toBe('VISIBLE');
+    const pair = relation(signed,civId,targetCivId);
+    for (const deal of pair.deals) deal.expires = signed.turn + 1;
+    signed.activeCivIndex = signed.civs.length - 1;
+    const expired = applyCommand(signed,{type:'END_TURN',civId:signed.civs[signed.activeCivIndex]!.id}).nextState;
+    expect(expired.turn).toBe(signed.turn + 1);
+    expect(sight(expired,0,partner)).toBe('EXPLORED');
+    expect(sight(expired,1,capital)).toBe('EXPLORED');
+  });
   it('ratifies both sides together, pays once, and restores every supply from a saved game', () => {
     const { state, civId, targetCivId, trade } = audience();
     const signed = trade(barter);

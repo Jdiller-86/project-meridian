@@ -110,6 +110,9 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
 
   switch (cmd.type) {
     case 'DECLARE_WAR':
+    case 'SEND_DELEGATION':
+    case 'DECLARE_FRIENDSHIP':
+    case 'DENOUNCE':
     case 'OFFER_PEACE':
     case 'OFFER_ALLIANCE':
     case 'TRADE_DEAL':

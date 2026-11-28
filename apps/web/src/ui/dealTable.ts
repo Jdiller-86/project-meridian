@@ -1,11 +1,12 @@
 import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID } from '@meridian/content';
-import { assessDeal, availableResource, TRADE_DURATION, type Civilization, type DealSide, type DealTerms, type GameState, type ResourceId } from '@meridian/sim-core';
+import { assessDeal, availableResource, merchantOffer, newChartTiles, TRADE_DURATION, type Civilization, type DealSide, type DealTerms, type GameState, type ResourceId } from '@meridian/sim-core';
 import { entries } from './codexEntries.js';
 import { codexBook } from './codexLinks.js';
 
 export function describeSide(side: DealSide) {
   const items = side.resources.map(id => RESOURCES_BY_ID[id]!.name);
   if (side.gold) items.unshift(side.gold + ' gold');
+  if (side.charts) items.push('survey charts');
   return new Intl.ListFormat('en').format(items);
 }
 
@@ -14,7 +15,7 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
   const note = document.getElementById('dip-trade-note')!;
   form.hidden = war;
   note.textContent = war ? 'Make peace to reopen the negotiating table.' :
-    'Gold changes hands now. Each selected resource supplies one copy for ' + TRADE_DURATION + ' turns.';
+    'Gold and charts change hands now. A supply agreement delivers one copy of each resource and shares city locations for ' + TRADE_DURATION + ' turns.';
   if (war) return;
   function column(id: string, heading: string, owner: Civilization) {
     const field = form.querySelector<HTMLFieldSetElement>(id)!;
@@ -34,6 +35,19 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     treasury.textContent = owner.gold + ' available';
     label.append('Gold', gold, treasury);
     field.replaceChildren(legend, label);
+    const chart = document.createElement('input'), chartLabel = document.createElement('label');
+    const tiles = newChartTiles(state, owner, owner.id === human.id ? rival : human);
+    chart.type = 'checkbox';
+    chart.setAttribute('aria-label', heading + ' survey charts');
+    chart.disabled = !tiles;
+    chartLabel.className = 'dip-good dip-charts';
+    const chartArt = document.createElement('img');
+    chartArt.alt = ''; chartArt.src = '/assets/diplomacy/survey-charts.webp';
+    chartLabel.append(chart, chartArt, 'Survey charts');
+    const chartCount = document.createElement('small');
+    chartCount.textContent = tiles ? tiles + ' new ' + (tiles === 1 ? 'tile' : 'tiles') : 'Already mapped';
+    chartLabel.append(chartCount);
+    field.append(chartLabel);
     const checks = new Map<ResourceId, HTMLInputElement>();
     for (const res of RESOURCE_LIST) {
       if (res.category === 'bonus') continue;
@@ -60,8 +74,13 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
       empty.textContent = 'No resources to export';
       field.append(empty);
     }
-    return { gold, read: (): DealSide => ({
+    return { gold, write: (side: DealSide) => {
+      gold.value = String(side.gold);
+      chart.checked = !!side.charts;
+      for (const [id, checkbox] of checks) checkbox.checked = side.resources.includes(id);
+    }, read: (): DealSide => ({
       gold: gold.value === '' && !gold.validity.badInput ? 0 : gold.valueAsNumber,
+      ...(chart.checked && {charts:true}),
       resources: [...checks].filter(([, check]) => check.checked).map(([resource]) => resource),
     }) };
   }
@@ -75,11 +94,11 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     const draft = terms();
     const result = assessDeal(state, human.id, rival.id, draft);
     submit.disabled = !result.accepted;
-    const gift = !draft.request.gold && !draft.request.resources.length;
+    const gift = !draft.request.gold && !draft.request.resources.length && !draft.request.charts;
     submit.textContent = result.accepted && gift ? 'Send gift' : 'Propose deal';
     const net = draft.offer.gold - draft.request.gold + result.shortfall;
     const balanced = { offer: { ...draft.offer, gold: Math.max(0, net) }, request: { ...draft.request, gold: Math.max(0, -net) } };
-    const canCounter = result.shortfall > 0 && (balanced.request.gold > 0 || balanced.request.resources.length > 0) &&
+    const canCounter = result.shortfall > 0 && (balanced.request.gold > 0 || balanced.request.resources.length > 0 || balanced.request.charts) &&
       assessDeal(state, human.id, rival.id, balanced).accepted;
     counter.hidden = !canCounter;
     counter.textContent = 'Use counteroffer';
@@ -96,6 +115,13 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     };
   }
   form.oninput = review;
+  const suggestion = form.querySelector<HTMLButtonElement>('#dip-suggestion')!;
+  const recommended = merchantOffer(state, human, rival);
+  suggestion.hidden = !recommended;
+  if (recommended) {
+    suggestion.textContent = 'Review offer · ' + describeSide(recommended.offer) + ' for ' + describeSide(recommended.request);
+    suggestion.onclick = () => { give.write(recommended.offer); ask.write(recommended.request); review(); submit.focus(); };
+  }
   form.onsubmit = e => {
     e.preventDefault();
     if (!submit.disabled) sign(terms());

@@ -58,6 +58,12 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         const name = (unit ? UNITS_BY_ID[event.id] : BUILDINGS_BY_ID[event.id])!.name;
         record(name + (unit ? ' trained' : ' completed'), (unit ? 'Trained in ' : 'Built in ') + city.name + '.');
       }
+    } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'SEND_DELEGATION' &&
+        [event.civId,event.targetCivId].includes(human.id)) {
+      const actor = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;
+      const name = CIVS_BY_ID[actor.templateId]!.name;
+      record('Delegation received', event.civId === human.id ? 'Your envoys arrived in ' + name + '. Their court gains +2 opinion of you.' :
+        name + ' established a delegation at your court.', [human.id,actor.id]);
     } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'TRADE_DEAL' &&
         (event.civId === human.id || event.targetCivId === human.id)) {
       const rival = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;

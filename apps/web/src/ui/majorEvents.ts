@@ -87,12 +87,23 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       case 'DIPLOMACY_CHANGED': {
         if ((event.civId !== player && event.targetCivId !== player) || event.action === 'TRADE_DEAL') break;
         const rival = nation(state, event.civId === player ? event.targetCivId : event.civId);
+        if (event.action === 'SEND_DELEGATION') break; // Enter routine visits in the chronicle.
+        if (event.action === 'DECLARE_FRIENDSHIP' || event.action === 'DENOUNCE') {
+          const friendly = event.action === 'DECLARE_FRIENDSHIP';
+          const title = friendly ? 'Friendship with ' + rival.name :
+            event.civId === player ? 'You denounced ' + rival.name : rival.name + ' denounced you';
+          const pair = relation(state, player, event.civId === player ? event.targetCivId : event.civId);
+          const body = friendly ? 'Both courts share city locations and pledge peace until turn ' + pair.friendshipUntil + '.' :
+            'Opinion falls by 4. New pacts are blocked until turn ' + pair.denouncedUntil + '.';
+          notices.push({title, body, pictures:[portrait(rival)], civIds:[event.civId, event.targetCivId]});
+          break;
+        }
         const war = event.action === 'DECLARE_WAR';
         const alliance = event.action === 'OFFER_ALLIANCE';
         const title = war ? (event.civId === player ? 'You declared war on ' + rival.name : rival.name + ' declared war on you')
           : (alliance ? 'Alliance with ' : 'Peace with ') + rival.name;
         const body = war ? 'Your units and cities are open to attack. Trade agreements with ' + rival.name + ' have ended.'
-          : alliance ? 'Your civilizations have entered an alliance.' : 'Hostilities between your civilizations have ended.';
+          : alliance ? 'Your alliance shares every city location on the map.' : 'Hostilities have ended. Your peace treaty shares every city location.';
         notices.push({ title, body, pictures: [portrait(rival)], urgent: war, civIds: [event.civId, event.targetCivId] });
         break;
       }

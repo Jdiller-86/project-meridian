@@ -12,6 +12,7 @@ import type {
 
 export interface DealSide {
   gold: number;
+  charts?: boolean;
   resources: ResourceId[];
 }
 export interface DealTerms {
@@ -42,7 +43,7 @@ export type PlayerCommand =
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
   | { type: 'DEFER_GOVERNMENT'; civId: CivId; techId: TechId }
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
-  | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE'; civId: CivId; targetCivId: CivId }
+  | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE'; civId: CivId; targetCivId: CivId }
   | ({ type: 'TRADE_DEAL'; civId: CivId; targetCivId: CivId } & DealTerms)
   | {
       type: 'TRADE_DEAL';

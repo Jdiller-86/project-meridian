@@ -1,6 +1,7 @@
 import { UNITS_BY_ID } from '@meridian/content';
 import { getTileIndex, wrapX } from '../grid/iso.js';
 import type { CivId, Civilization, GameState } from '../state/types.js';
+import { pairKey, sharesCityLocations } from './diplomacy.js';
 
 export type VisibilityState = 'UNEXPLORED' | 'EXPLORED' | 'VISIBLE';
 
@@ -67,8 +68,11 @@ export function recomputeVisibility(state: GameState, civId: CivId): void {
   }
 
   for (const city of Object.values(state.cities)) {
-    if (city.ownerCivId !== civId) continue;
-    revealRadius(state, civ, city.pos.x, city.pos.y, 2);
+    if (city.ownerCivId === civId) revealRadius(state, civ, city.pos.x, city.pos.y, 2);
+    else {
+      const pair = state.diplomacy[pairKey(city.ownerCivId, civId)];
+      if (pair && sharesCityLocations(pair, state.turn)) revealRadius(state, civ, city.pos.x, city.pos.y, 0);
+    }
   }
 
   for (let i = 0; i < tiles.length; i++) {

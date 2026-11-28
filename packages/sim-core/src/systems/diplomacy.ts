@@ -1,11 +1,33 @@
 import { victoryProgress, isEliminated } from './victory.js';
-import { CIVS_BY_ID, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
-import type { GameState, Relation, ResourceId } from '../state/types.js';
+import type { Civilization, GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
-import { hasBit } from './visibility.js';
+import { hasBit, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
+export const DELEGATION_COST = 10;
+
+export function sharesCityLocations(pair: Relation, turn: number) {
+  return pair.met && pair.status !== 'war' && (pair.treaty === true || pair.status === 'alliance' ||
+    (pair.friendshipUntil ?? 0) > turn || pair.deals.some(d => d.expires > turn));
+}
+
+export function canOfferAlliance(pair: Relation, turn: number) {
+  return pair.status === 'peace' && (pair.denouncedUntil ?? 0) <= turn &&
+    ((pair.friendshipUntil ?? 0) > turn || pair.deals.some(d => d.expires > turn));
+}
+
+export function newChartTiles(state: GameState, from: Civilization, to: Civilization) {
+  let count = 0;
+  const tiles = state.map.tiles.length;
+  for (let i = 0; i * 32 < tiles; i++) {
+    const valid = 0xffffffff >>> Math.max(0, (i + 1) * 32 - tiles);
+    let bits = (from.exploredBitset[i] ?? 0) & ~(to.exploredBitset[i] ?? 0) & valid;
+    while (bits) { bits &= bits - 1; count++; }
+  }
+  return count;
+}
 
 export const pairKey = (a: string, b: string) => (a < b ? a + '/' + b : b + '/' + a);
 export function relation(state: GameState, a: string, b: string): Relation {
@@ -83,6 +105,9 @@ export function relationshipFactors(state: GameState, observer: string, other: s
     'Close Borders Tension': -Math.floor(pair.contested / 4),
     'Active Trade': pair.deals.some((d) => d.expires > state.turn) ? 2 : 0,
     'Recent Gift': gift !== undefined && state.turn - gift < TRADE_DURATION ? 2 : 0,
+    'Delegation': pair.delegations?.includes(other) ? 2 : 0,
+    'Declared Friendship': (pair.friendshipUntil ?? 0) > state.turn ? 3 : 0,
+    'Denunciation': (pair.denouncedUntil ?? 0) > state.turn ? -4 : 0,
     'Military Strength': military(other) < military(observer) * 0.5 ? -2 : 0,
     'Peace Treaty / Shared War': pair.treaty || pair.status === 'alliance' || sharedWar ? 2 : 0,
     'Victory Threat': threat ? -3 : 0,
@@ -93,8 +118,9 @@ export function relationshipFactors(state: GameState, observer: string, other: s
   };
 }
 
-function earnsGoodwill({ offer, request }: DealTerms) {
-  return !request.gold && !request.resources.length && (offer.resources.length > 0 || offer.gold >= 5);
+function earnsGoodwill({ offer, request }: DealTerms, chartTiles: number) {
+  return !request.gold && !request.charts && !request.resources.length &&
+    (offer.resources.length > 0 || offer.gold >= 5 || chartTiles >= 24);
 }
 
 // Both the negotiating table and the command handler use the receiving court's valuation.
@@ -106,7 +132,7 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
     return refuse('Establish contact with a living civilization.');
   if (pair.status === 'war') return refuse('Make peace before opening trade.');
   function valid(side: DealSide, owner: string, treasury: number) {
-    return side && Number.isSafeInteger(side.gold) && side.gold >= 0 && side.gold <= treasury &&
+    return side && (side.charts === undefined || typeof side.charts === 'boolean') && Number.isSafeInteger(side.gold) && side.gold >= 0 && side.gold <= treasury &&
       Array.isArray(side.resources) && new Set(side.resources).size === side.resources.length &&
       side.resources.every(id => Object.hasOwn(RESOURCES_BY_ID, id) && RESOURCES_BY_ID[id]!.category !== 'bonus' &&
         availableResource(state, owner, id, false) >= 1);
@@ -115,13 +141,18 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
     return refuse('Each court can offer only its available gold and connected resources.');
   if ((offer.gold && request.gold) || offer.resources.some(id => request.resources.includes(id)))
     return refuse('Place each item on only one side of the table.');
-  if (!offer.gold && !request.gold && !offer.resources.length && !request.resources.length)
-    return refuse('Choose gold or a resource to begin.');
+  if (!offer.gold && !request.gold && !offer.resources.length && !request.resources.length && !offer.charts && !request.charts)
+    return refuse('Choose gold, charts or a resource to begin.');
+  const givingTiles = offer.charts ? newChartTiles(state, source, target) : 0;
+  const askingTiles = request.charts ? newChartTiles(state, target, source) : 0;
+  if ((offer.charts && !givingTiles) || (request.charts && !askingTiles))
+    return refuse('These charts contain no new territory for their recipient.');
+  const chartPrice = (tiles: number) => Math.min(12, Math.ceil(tiles / 8));
 
   const giving = offer.resources.reduce((sum, id) =>
-    sum + (availableResource(state, to, id) > 0 ? 2 : 8), offer.gold);
+    sum + (availableResource(state, to, id) > 0 ? 2 : 8), offer.gold + chartPrice(givingTiles));
   const asking = request.resources.reduce((sum, id) =>
-    sum + (availableResource(state, to, id) > 1 ? 5 : 9), request.gold);
+    sum + (availableResource(state, to, id) > 1 ? 5 : 9), request.gold + chartPrice(askingTiles));
   const opinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
   const premium = asking ? Math.min(4, Math.max(0, -opinion)) : 0;
   const shortfall = asking + premium - giving;
@@ -133,8 +164,44 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
     return refuse(reason, shortfall);
   }
   const reason = asking ? 'The court will accept these terms.' : 'The court will accept your gift.';
-  const goodwill = earnsGoodwill({ offer, request }) ? ' Goodwill lasts ' + TRADE_DURATION + ' turns.' : '';
+  const goodwill = earnsGoodwill({ offer, request }, givingTiles) ? ' Goodwill lasts ' + TRADE_DURATION + ' turns.' : '';
   return { accepted: true, reason: reason + goodwill, shortfall: 0 };
+}
+
+// A merchant first offers spare goods the other court lacks. Quote against the
+// same price used to ratify the deal so the draft is immediately actionable.
+export function merchantOffer(state: GameState, source: Civilization, target: Civilization): DealTerms | undefined {
+  const spare = (a: Civilization, b: Civilization) => RESOURCE_LIST.find(r => r.category !== 'bonus' &&
+    availableResource(state, a.id, r.id, false) > 1 && availableResource(state, b.id, r.id) === 0)?.id;
+  const sale = spare(source, target), purchase = spare(target, source);
+  if (!sale && !purchase) return;
+  const terms = { offer: { gold: 0, resources: sale ? [sale] : [] }, request: { gold: sale && !purchase ? Math.min(8, Math.floor(target.gold)) : 0, resources: purchase ? [purchase] : [] } };
+  const quote = assessDeal(state, source.id, target.id, terms);
+  if (quote.shortfall) {
+    if (purchase) terms.offer.gold = quote.shortfall;
+    else terms.request.gold = Math.max(0, terms.request.gold - quote.shortfall);
+  }
+  if ((purchase || terms.request.gold) && assessDeal(state, source.id, target.id, terms).accepted) return terms;
+}
+
+export type CourtAction = 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE';
+export function courtActionBlock(state: GameState, from: string, to: string, action: CourtAction): string | undefined {
+  const pair = relation(state, from, to);
+  if (!pair.met || pair.status === 'war') return 'Requires peaceful contact.';
+  const friends = (pair.friendshipUntil ?? 0) > state.turn;
+  const denounced = (pair.denouncedUntil ?? 0) > state.turn;
+  if (action === 'DENOUNCE') {
+    if (friends || pair.status === 'alliance') return 'Your pact prevents denunciation.';
+    if (denounced) return 'Denunciation ends on turn ' + pair.denouncedUntil + '.';
+  } else if (denounced) return 'Denunciation ends on turn ' + pair.denouncedUntil + '.';
+  else if (action === 'SEND_DELEGATION') {
+    if (pair.delegations?.includes(from)) return 'Your delegation is in residence.';
+    if (state.civs.find(c => c.id === from)!.gold < DELEGATION_COST) return 'Requires ' + DELEGATION_COST + ' gold.';
+  } else {
+    if (pair.status === 'alliance') return 'You are already allies.';
+    if (friends) return 'Friendship ends on turn ' + pair.friendshipUntil + '.';
+    if (Object.values(relationshipFactors(state, to, from)).reduce((a,b) => a+b, 0) < 1) return 'Requires a favorable relationship (+1).';
+  }
 }
 
 export function resolveDiplomacy(
@@ -151,19 +218,32 @@ export function resolveDiplomacy(
   const rival = state.civs.find(c => c.id === targetCivId);
   if (!rival || isEliminated(state, rival)) return reject('Civilization unavailable');
   if (!pair.met || civId === targetCivId) return reject('Contact required');
-  if (cmd.type === 'DECLARE_WAR') {
+  const source = state.civs.find(c => c.id === civId)!;
+  const wasSharing = sharesCityLocations(pair, state.turn);
+  let signedTerms: DealTerms | undefined;
+  if (cmd.type === 'SEND_DELEGATION' || cmd.type === 'DECLARE_FRIENDSHIP' || cmd.type === 'DENOUNCE') {
+    const blocked = courtActionBlock(state, civId, targetCivId, cmd.type);
+    if (blocked) return reject(blocked);
+    if (cmd.type === 'SEND_DELEGATION') {
+      source.gold -= DELEGATION_COST;
+      pair.delegations = [...(pair.delegations ?? []), civId];
+    } else if (cmd.type === 'DENOUNCE') pair.denouncedUntil = state.turn + TRADE_DURATION;
+    else pair.friendshipUntil = state.turn + TRADE_DURATION;
+  } else if (cmd.type === 'DECLARE_WAR') {
     if (pair.status === 'war') return reject('Already at war');
+    if ((pair.friendshipUntil ?? 0) > state.turn) return reject('Your friendship prevents war until turn ' + pair.friendshipUntil + '.');
     pair.status = 'war';
     pair.treaty = false;
     pair.pastWarTurn = state.turn;
     pair.deals = [];
+    delete pair.delegations;
   } else if (cmd.type === 'OFFER_PEACE') {
     if (pair.status !== 'war') return reject('Already at peace');
     pair.status = 'peace';
     pair.treaty = true;
   } else if (cmd.type === 'OFFER_ALLIANCE') {
-    if (pair.status !== 'peace' || !pair.deals.some((d) => d.expires > state.turn))
-      return reject('An active trade agreement and peace are required');
+    if (!canOfferAlliance(pair, state.turn))
+      return reject('Requires friendship or an active supply agreement, and no current denunciation.');
     pair.status = 'alliance';
   } else if (cmd.type === 'TRADE_DEAL') {
     let terms: DealTerms;
@@ -176,7 +256,6 @@ export function resolveDiplomacy(
     const assessment = assessDeal(state, civId, targetCivId, terms);
     if (!assessment.accepted) return reject(assessment.reason);
     const { offer, request } = terms;
-    const source = state.civs.find(c => c.id === civId)!;
     source.gold += request.gold - offer.gold;
     rival.gold += offer.gold - request.gold;
     const singleResource = offer.resources.length + request.resources.length === 1;
@@ -187,9 +266,20 @@ export function resolveDiplomacy(
     }
     supply(offer, civId, targetCivId, request.gold);
     supply(request, targetCivId, civId, offer.gold);
-    if (earnsGoodwill(terms))
+    if (earnsGoodwill(terms, offer.charts ? newChartTiles(state, source, rival) : 0))
       pair.giftTurns = { ...pair.giftTurns, [civId]: state.turn };
-    return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId, terms };
+    if (offer.charts || request.charts) {
+      for (let i = 0; i * 32 < state.map.tiles.length; i++) {
+        const combined = (source.exploredBitset[i] ?? 0) | (rival.exploredBitset[i] ?? 0);
+        if (offer.charts) rival.exploredBitset[i] = combined;
+        if (request.charts) source.exploredBitset[i] = combined;
+      }
+    }
+    signedTerms = terms;
   }
-  return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId };
+  if (wasSharing !== sharesCityLocations(pair, state.turn)) {
+    recomputeVisibility(state, civId);
+    recomputeVisibility(state, targetCivId);
+  }
+  return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId, ...(signedTerms && {terms:signedTerms}) };
 }

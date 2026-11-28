@@ -140,6 +140,9 @@ export interface Relation {
   contested: number;
   pastWarTurn?: number;
   giftTurns?: Record<CivId, number>;
+  delegations?: CivId[];
+  friendshipUntil?: number;
+  denouncedUntil?: number;
   treaty?: boolean;
   deals: TradeDeal[];
 }

@@ -136,7 +136,7 @@ export class HudController {
   constructor(initialState: GameState, actions: HudActions) {
     this.state = initialState;
     this.actions = actions;
-    this.diplomacy = new DiplomacyScreen(() => this.state, actions.dispatch);
+    this.diplomacy = new DiplomacyScreen(() => this.state, actions.dispatch, pos => actions.onSelectUnit(null, pos));
     document.getElementById('btn-diplomacy')!.onclick = () => {
       this.victory.close();
       this.diplomacy.open();

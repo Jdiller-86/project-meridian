@@ -1,7 +1,7 @@
 import { CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
 import {
-  isEliminated, relation, relationshipFactors, TRADE_DURATION,
-  type Civilization, type GameCommand, type GameState, type SimEvent,
+  canOfferAlliance, courtActionBlock, DELEGATION_COST, isEliminated, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
+  type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type Relation, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
 import { eras } from './codexEntries.js';
@@ -11,13 +11,19 @@ import './diplomacy.css';
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const signed = (n: number) => n > 0 ? '+' + n : String(n);
 const portrait = (civ: Civilization) => '/assets/diplomacy/' + civ.templateId + '.webp';
+function courtStatus(pair: Relation, turn: number) {
+  if (pair.status === 'peace' && (pair.friendshipUntil ?? 0) > turn) return 'Declared friends';
+  if (pair.status === 'peace' && (pair.denouncedUntil ?? 0) > turn) return 'Denounced';
+  return treatyLabels[pair.status];
+}
 
 export class DiplomacyScreen {
   private readonly dialog = byId<HTMLDialogElement>('diplomacy');
   private selected = '';
   private lastState?: GameState;
 
-  constructor(private readonly state: () => GameState, private readonly dispatch: (cmd: GameCommand) => SimEvent[] | undefined) {
+  constructor(private readonly state: () => GameState, private readonly dispatch: (cmd: GameCommand) => SimEvent[] | undefined,
+    private readonly locate: (pos: GridCoord) => void) {
     byId('dip-close').onclick = () => this.dialog.close();
     this.dialog.onclick = e => { if (e.target === this.dialog) this.dialog.close(); };
     this.dialog.onclose = () => {
@@ -48,6 +54,7 @@ export class DiplomacyScreen {
     this.lastState = undefined;
     byId('dip-receipt').textContent = '';
     byId<HTMLDetailsElement>('dip-relations').open = false;
+    byId<HTMLDetailsElement>('dip-atlas').open = false;
     this.reviewWar(false);
     this.render();
   }
@@ -94,7 +101,7 @@ export class DiplomacyScreen {
       img.alt = '';
       const name = document.createElement('strong'), status = document.createElement('small');
       name.textContent = CIVS_BY_ID[c.templateId]!.name;
-      status.textContent = treatyLabels[relation(state, human.id, c.id).status];
+      status.textContent = courtStatus(relation(state, human.id, c.id), state.turn);
       const copy = document.createElement('span');
       copy.append(name, status);
       btn.append(img, copy);
@@ -115,7 +122,9 @@ export class DiplomacyScreen {
     byId('dip-style').textContent = def.personality.style + ' · ' + eras[rival.era - 1] + ' era';
     byId('dip-trait').querySelector('b')!.textContent = def.alwaysOnTrait.name;
     byId('dip-trait').querySelector('span')!.textContent = def.alwaysOnTrait.description;
-    byId('dip-status').textContent = treatyLabels[pair.status];
+    const friends = (pair.friendshipUntil ?? 0) > state.turn;
+    const denounced = (pair.denouncedUntil ?? 0) > state.turn;
+    byId('dip-status').textContent = courtStatus(pair, state.turn);
     byId('dip-status').dataset.status = pair.status;
     const factors = relationshipFactors(state, rival.id, human.id);
     const score = Object.values(factors).reduce((sum, n) => sum + n, 0);
@@ -125,6 +134,9 @@ export class DiplomacyScreen {
       'Close Borders Tension': 'Your borders compete for ' + pair.contested + ' tiles.',
       'Active Trade': 'Your courts maintain an active supply agreement.',
       'Recent Gift': 'Your gift is remembered for ' + ((pair.giftTurns?.[human.id] ?? state.turn) + TRADE_DURATION - state.turn) + ' more turns.',
+      'Delegation': 'Your delegation is in residence at this court.',
+      'Declared Friendship': 'Your declaration of friendship lasts until turn ' + pair.friendshipUntil + '.',
+      'Denunciation': 'Public denunciation weighs on both courts until turn ' + pair.denouncedUntil + '.',
       'Military Strength': 'Your army has less than half their fighting strength.',
       'Peace Treaty / Shared War': pair.status === 'alliance' ? 'Your civilizations are allies.' : pair.treaty ? 'You have signed a peace treaty.' : 'You share an enemy.',
       'Victory Threat': 'Your progress toward victory worries this court.',
@@ -142,17 +154,62 @@ export class DiplomacyScreen {
       return [key, amount];
     }));
     if (!active.length) byId('dip-factors').textContent = 'No active relationship modifiers.';
+    const atlas = byId<HTMLDetailsElement>('dip-atlas');
+    atlas.hidden = !sharesCityLocations(pair, state.turn);
+    const cities = atlas.hidden ? [] : Object.values(state.cities).filter(c => c.ownerCivId === rival.id)
+      .sort((a,b) => Number(b.isCapital) - Number(a.isCapital) || a.name.localeCompare(b.name));
+    atlas.querySelector('summary')!.textContent = 'Treaty map · ' + cities.length + (cities.length === 1 ? ' city' : ' cities');
+    byId('dip-cities').replaceChildren(...cities.map(city => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'hud-btn';
+      button.textContent = city.name + (city.isCapital ? ' · capital' : '');
+      button.setAttribute('aria-label', 'Locate ' + city.name + ' on the map');
+      button.onclick = () => { this.dialog.close(); this.locate(city.pos); };
+      return button;
+    }));
+    const actions: [CourtAction,string,string,string][] = [
+      ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war','Delegation received.'],
+      ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and prevent war for ' + TRADE_DURATION + ' turns','Friendship declared.'],
+      ['DENOUNCE','Denounce','−4 opinion · Blocks new pacts for ' + TRADE_DURATION + ' turns','Denunciation issued.'],
+    ];
+    byId('dip-envoys').replaceChildren(...(war ? [] : actions.map(([type,label,effect,receipt]) => {
+      const row = document.createElement('div'), button = document.createElement('button'), note = document.createElement('small');
+      const blocked = courtActionBlock(state, human.id, rival.id, type);
+      button.id = 'dip-' + type.toLowerCase(); button.className = 'hud-btn'; button.type = 'button';
+      button.disabled = !!blocked;
+      const icon = document.createElement('img');
+      icon.alt = ''; icon.src = '/assets/diplomacy/' + type.toLowerCase() + '.webp';
+      const caption = document.createElement('span');
+      caption.textContent = label; button.append(icon, caption);
+      note.id = button.id + '-note'; note.textContent = blocked ?? effect;
+      button.setAttribute('aria-describedby', note.id);
+      const begin = () => {
+        if (type === 'DENOUNCE') {
+          caption.textContent = 'Confirm denunciation';
+          const cancel = document.createElement('button');
+          cancel.type = 'button'; cancel.className = 'hud-btn'; cancel.textContent = 'Cancel';
+          cancel.onclick = () => { cancel.remove(); caption.textContent = label; button.onclick = begin; button.focus(); };
+          row.append(cancel);
+          button.onclick = () => this.issue({ ...parties, type }, receipt, 'dip-receipt');
+          cancel.focus();
+        } else this.issue({ ...parties, type }, receipt, 'dip-receipt');
+      };
+      button.onclick = begin;
+      row.append(button,note); return row;
+    })));
     const treaty = byId<HTMLButtonElement>('dip-treaty-action');
     treaty.hidden = pair.status === 'alliance';
-    treaty.disabled = !war && !deals.length;
+    treaty.disabled = !war && !canOfferAlliance(pair, state.turn);
     treaty.textContent = war ? 'Propose peace' : 'Offer alliance';
     treaty.onclick = () => this.issue({ ...parties, type: war ? 'OFFER_PEACE' : 'OFFER_ALLIANCE' },
       war ? 'Peace agreed with ' + def.name + '.' : 'Alliance formed with ' + def.name + '.', 'dip-war');
-    byId('dip-treaty-note').textContent = war ? 'Peace ends hostilities and reopens trade.' :
-      pair.status === 'alliance' ? 'Your civilizations are bound by an alliance.' :
-      deals.length ? 'Your active trade agreement makes an alliance possible.' : 'Sign a resource trade to unlock an alliance.';
+    byId('dip-treaty-note').textContent = war ? 'Peace ends hostilities, reopens trade and reveals both sides’ cities.' :
+      pair.status === 'alliance' ? 'Allied courts share the locations of every city.' :
+      denounced ? 'An alliance must wait until turn ' + pair.denouncedUntil + '.' :
+      friends || deals.length ? 'Your courts can now sign an alliance and keep sharing city maps.' : 'Declare friendship or sign a supply agreement to unlock an alliance.';
     byId('dip-war').hidden = war;
-    if (war) this.reviewWar(false);
+    byId<HTMLButtonElement>('dip-war').disabled = friends;
+    if (war || friends) this.reviewWar(false);
     byId('dip-war-terms').textContent = 'Declare war on ' + def.name + '? ' +
       (pair.status === 'alliance' ? 'This breaks your alliance. ' : '') +
       (deals.length ? 'All ' + (deals.length === 1 ? 'trade with this court ends' : deals.length + ' trade agreements end') + ' immediately.' : 'Your units may attack each other immediately.');

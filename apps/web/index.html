@@ -286,12 +286,14 @@
             </div>
             <p id="dip-viewpoint"></p>
             <details id="dip-relations"><summary>Relationship <strong id="dip-score"></strong></summary><dl id="dip-factors"></dl></details>
+            <details id="dip-atlas" hidden><summary></summary><div class="dip-buttons" id="dip-cities"></div></details>
             <div class="dip-negotiations">
-              <section aria-labelledby="dip-treaties"><h4 id="dip-treaties">Treaties</h4><p id="dip-treaty-note"></p><div class="dip-buttons"><button id="dip-treaty-action" class="hud-btn" type="button"></button><button id="dip-war" class="dip-danger" type="button" aria-controls="dip-war-review">Declare war</button></div>
+              <section aria-labelledby="dip-treaties"><h4 id="dip-treaties">Diplomatic actions</h4><div id="dip-envoys"></div><p id="dip-treaty-note"></p><div class="dip-buttons"><button id="dip-treaty-action" class="hud-btn" type="button"></button><button id="dip-war" class="dip-danger" type="button" aria-controls="dip-war-review">Declare war</button></div>
                 <div id="dip-war-review" hidden><p id="dip-war-terms"></p><div class="dip-buttons"><button id="dip-cancel" class="hud-btn" type="button">Stay at peace</button><button id="dip-confirm" class="dip-danger" type="button">Confirm war</button></div></div>
               </section>
               <section aria-labelledby="dip-trade-title"><h4 id="dip-trade-title">Negotiating table</h4><p id="dip-trade-note"></p>
                 <form id="dip-form">
+                  <button id="dip-suggestion" type="button" class="hud-btn" hidden></button>
                   <div class="dip-table"><fieldset id="dip-give"><legend>You offer</legend></fieldset><fieldset id="dip-ask"><legend>You request</legend></fieldset></div>
                   <p id="dip-offer" role="status"></p>
                   <div class="dip-buttons"><button id="dip-trade" type="submit" class="hud-btn hud-btn-primary">Propose deal</button><button id="dip-counter" class="hud-btn" type="button" hidden></button></div>

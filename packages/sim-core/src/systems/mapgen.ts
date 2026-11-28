@@ -18,7 +18,7 @@ import {
 import { campaignHandicap } from './handicap.js';
 import { isEliminated, removeDefeatedForces } from './victory.js';
 import { rebuildBorders } from './borders.js';
-import { updateContacts } from './diplomacy.js';
+import { pairKey, sharesCityLocations, updateContacts } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type {
@@ -33,7 +33,7 @@ import type {
   Unit,
 } from '../state/types.js';
 import { WORLD_TYPES, STARTING_FORCES } from '../state/types.js';
-import { recomputeVisibility } from './visibility.js';
+import { hasBit, recomputeVisibility, setBit } from './visibility.js';
 
 const DEFAULT_WIDTH = 32;
 const DEFAULT_HEIGHT = 22;
@@ -582,6 +582,8 @@ export function restoreGameState(saved: GameState): GameState {
         (pair) =>
           pair &&
           ['peace', 'war', 'alliance'].includes(pair.status) &&
+          [pair.friendshipUntil, pair.denouncedUntil].every(t => t === undefined || (Number.isSafeInteger(t) && t >= 0)) &&
+          (pair.delegations === undefined || (Array.isArray(pair.delegations) && pair.delegations.every(id => owners.has(id)))) &&
           (pair.giftTurns === undefined || (pair.giftTurns !== null && typeof pair.giftTurns === 'object' &&
             !Array.isArray(pair.giftTurns) && Object.entries(pair.giftTurns).every(([id, turn]) =>
               owners.has(id) && Number.isSafeInteger(turn) && turn >= 0 && turn <= saved.turn))) &&
@@ -601,8 +603,22 @@ export function restoreGameState(saved: GameState): GameState {
   }
   const beached = Object.values(saved.units).filter(u => UNITS_BY_ID[u.typeId]!.domain === 'naval' &&
     TERRAIN_BY_ID[saved.map.tiles[getTileIndex(u.pos.x, u.pos.y, saved.map.width)]!.terrain]!.domain !== 'naval');
-  if (saved.version === 2 && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
+  // Older saves have valid local sight but lack the city charts for treaties already signed.
+  const missingCharts: { civIndex: number; tile: number }[] = [];
+  if (saved.version === 2) for (const city of Object.values(saved.cities)) {
+    const tile = getTileIndex(city.pos.x, city.pos.y, saved.map.width);
+    for (const [civIndex, civ] of saved.civs.entries()) {
+      const pair = saved.diplomacy[pairKey(civ.id, city.ownerCivId)];
+      if (pair && sharesCityLocations(pair, saved.turn) && !hasBit(civ.visibleBitset, tile))
+        missingCharts.push({ civIndex, tile });
+    }
+  }
+  if (saved.version === 2 && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
   const state = structuredClone(saved);
+  for (const {civIndex, tile} of missingCharts) {
+    setBit(state.civs[civIndex]!.visibleBitset, tile);
+    setBit(state.civs[civIndex]!.exploredBitset, tile);
+  }
   for (const civ of state.civs) Reflect.deleteProperty(civ, 'scienceRate');
   if (state.version === 1) {
     state.version = 2;

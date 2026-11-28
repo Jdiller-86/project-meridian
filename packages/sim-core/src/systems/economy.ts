@@ -500,9 +500,6 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     }
   }
 
-  for (const player of state.civs) recomputeVisibility(state, player.id);
-  updateContacts(state);
-
   events.push(...checkVictory(state, civ));
 
   // 8. Advance active civ / turn
@@ -512,6 +509,8 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     if (nextIndex === 0) state.turn++;
   } while (nextIndex !== state.activeCivIndex && isEliminated(state, state.civs[nextIndex]!));
   state.activeCivIndex = nextIndex;
+  for (const player of state.civs) recomputeVisibility(state, player.id);
+  updateContacts(state);
   const nextCiv = state.civs[nextIndex]!;
   events.push({
     type: 'TURN_ENDED',

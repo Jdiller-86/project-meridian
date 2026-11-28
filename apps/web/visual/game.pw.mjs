@@ -103,7 +103,7 @@ for (const width of [390, 1280]) {
     await expect(screen.locator('#dip-leader')).toHaveText('Pericles');
     await expect(screen.locator('#dip-portrait')).toHaveAttribute('src', /greece.webp$/);
     await expect(screen.locator('#dip-agreements')).toBeHidden();
-    await screen.locator('summary').click();
+    await screen.locator('#dip-relations summary').click();
     await expect(screen.locator('#dip-factors')).toContainText('Your borders compete for 8 tiles.');
     const iron = screen.getByRole('checkbox', { name: 'You offer Iron' });
     await expect(iron).toHaveCSS('background-image', /socket\.webp/);
@@ -145,6 +145,60 @@ test('diplomacy shows exploration guidance before first contact', async ({ page 
   await expect(page.getByText('No foreign contacts yet')).toBeVisible();
   await expect(page.locator('#dip-content')).toBeHidden();
   await expect(page.locator('#dip-portrait')).not.toHaveAttribute('src', /./);
+});
+
+for (const width of [390,1280]) test('envoys, charts and treaty city maps at ' + width, async ({page}, info) => {
+  await page.setViewportSize({width,height:844});
+  await start(page,'embassies');
+  if (!(await page.locator('#btn-diplomacy').isVisible())) await page.locator('#btn-actions').click();
+  await page.locator('#btn-diplomacy').click();
+  const court = page.locator('#diplomacy');
+  await court.getByRole('button',{name:/England/}).click();
+  await court.getByRole('button',{name:'Denounce',exact:true}).click();
+  await court.getByRole('button',{name:'Confirm denunciation'}).click();
+  await page.getByRole('button',{name:'Acknowledge'}).click();
+  await expect(court.locator('#dip-status')).toHaveText('Denounced');
+  await court.getByRole('button',{name:/Greece/}).click();
+  await expect(court.locator('#dip-atlas')).toBeHidden();
+  const offer = court.getByRole('button',{name:/Review offer/});
+  await offer.click();
+  if (width === 1280) {
+    await court.locator('#dip-envoys').scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath('negotiation.png')});
+  }
+  await expect(court.getByRole('checkbox',{name:'You offer Iron'})).toBeChecked();
+  await expect(court.locator('#dip-agreements')).toBeHidden();
+  await court.getByRole('button',{name:'Send delegation'}).click();
+  await expect(court.locator('#dip-send_delegation-note')).toContainText('in residence');
+  const charts = court.getByRole('checkbox',{name:'Greece offers survey charts'});
+  await charts.check();
+  await court.getByRole('spinbutton',{name:'You offer in gold'}).fill('20');
+  await court.getByRole('button',{name:'Propose deal'}).click();
+  await expect(charts).toBeDisabled();
+  const denounce = court.getByRole('button',{name:'Denounce',exact:true});
+  await denounce.click();
+  await court.getByRole('button',{name:'Cancel',exact:true}).click();
+  await court.getByRole('button',{name:'Declare friendship'}).click();
+  await page.getByRole('button',{name:'Acknowledge'}).click();
+  await expect(court.getByRole('button',{name:'Declare war',exact:true})).toBeDisabled();
+  await court.locator('#dip-atlas summary').click();
+  const city = court.getByRole('button',{name:/Locate .* on the map/}).first();
+  await expect(city).toBeVisible();
+  await court.locator('#dip-atlas').scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('treaty-'+width+'.png')});
+  await city.click();
+  await expect(court).toBeHidden();
+  await expect(page.locator('#app canvas').first()).toBeVisible();
+  const center = await page.evaluate(async () => {
+    const state = await (await import('/src/storage/saveStore.ts')).loadGameState('autosave');
+    return Object.values(state.cities).find(c => c.name === 'Athens').pos;
+  });
+  await expect.poll(async () => {
+    await page.mouse.move(width / 2 + 2,422);
+    await page.mouse.move(width / 2,422);
+    return page.locator('#hud-coord').textContent();
+  }).toBe('(' + center.x + ', ' + center.y + ')');
+  await page.screenshot({path:info.outputPath('city-map-'+width+'.png')});
 });
 
 for (const [width, height] of [[390,844], [1280,720], [844,390]]) {

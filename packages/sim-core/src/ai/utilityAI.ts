@@ -12,7 +12,7 @@ import type { GameCommand, PlayerCommand, CommandResult, SimEvent } from '../com
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
-import { atWar, relation, relationshipFactors } from '../systems/diplomacy.js';
+import { atWar, courtActionBlock, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
   calculateRushBuyCost,
   getProductionItemCost,
@@ -224,22 +224,37 @@ export function runAiTurn(
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
-      const score = Object.values(relationshipFactors(state, civId, other.id)).reduce(
-        (a, b) => a + b,
-        0,
-      );
+      const factors = relationshipFactors(state, civId, other.id);
+      const score = Object.values(factors).reduce((a, b) => a + b, 0);
+      // A warning changes prices and treaties. It cannot be its own cause for war.
+      const warScore = score - factors.Denunciation;
       if (
         pair.status === 'peace' &&
+        (pair.friendshipUntil ?? 0) <= state.turn &&
         !pair.treaty &&
-        (score <= -2 || (leader.personality.style === 'Aggressive' && score <= 0))
-      )
-        issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
+        (warScore <= -2 || (style === 'Aggressive' && warScore <= 0))
+      ) {
+        if (style === 'Aggressive') issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
+        else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id });
+        else if (state.turn >= pair.denouncedUntil! - TRADE_DURATION + 3)
+          issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
+      }
       else if (
         pair.status === 'war' &&
         score >= 0 &&
         state.turn - (pair.pastWarTurn ?? state.turn) >= 8
       )
         issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
+      else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && civ.gold >= 35 && score > 0 &&
+        !courtActionBlock(state, civId, other.id, 'SEND_DELEGATION'))
+        issue({ type: 'SEND_DELEGATION', civId, targetCivId: other.id });
+      else if (!other.isHuman && pair.status === 'peace' && score >= 4 && pair.delegations?.length === 2 &&
+        !courtActionBlock(state, civId, other.id, 'DECLARE_FRIENDSHIP'))
+        issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: other.id });
+      else if (!other.isHuman && pair.status !== 'war' && !pair.deals.length && state.turn % TRADE_DURATION === 1) {
+        const terms = merchantOffer(state, civ, other);
+        if (terms) issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
+      }
     }
     if (!civ.activeTechId) {
       const goal =
