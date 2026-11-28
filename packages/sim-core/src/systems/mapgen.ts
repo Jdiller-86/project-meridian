@@ -1,4 +1,5 @@
 import { createUnit } from './units.js';
+import { findShipLaunch } from './pathfinding.js';
 import {
   BUILDINGS_BY_ID,
   CIVS_BY_ID,
@@ -575,8 +576,10 @@ export function restoreGameState(saved: GameState): GameState {
       )
     )
       throw new Error('Invalid diplomacy data');
-    if (!saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
   }
+  const beached = Object.values(saved.units).filter(u => UNITS_BY_ID[u.typeId]!.domain === 'naval' &&
+    TERRAIN_BY_ID[saved.map.tiles[getTileIndex(u.pos.x, u.pos.y, saved.map.width)]!.terrain]!.domain !== 'naval');
+  if (saved.version === 2 && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
   const state = structuredClone(saved);
   for (const civ of state.civs) Reflect.deleteProperty(civ, 'scienceRate');
   if (state.version === 1) {
@@ -592,5 +595,18 @@ export function restoreGameState(saved: GameState): GameState {
       recomputeVisibility(state, civ.id);
     }
   }
+  const relocated = new Set<string>();
+  for (const { id } of beached) {
+    const ship = state.units[id];
+    if (!ship) continue; // Its owner was eliminated.
+    const civ = state.civs.find(c => c.id === ship.ownerCivId)!;
+    const water = findShipLaunch(state, ship.pos, UNITS_BY_ID[ship.typeId]!, civ, true);
+    if (!water) throw new Error('Cannot restore ship: no navigable water is available');
+    ship.pos = water;
+    for (const passenger of ship.cargoUnitIds) state.units[passenger]!.pos = { ...water };
+    relocated.add(civ.id);
+  }
+  for (const id of relocated) recomputeVisibility(state, id);
+  if (relocated.size) updateContacts(state);
   return state;
 }

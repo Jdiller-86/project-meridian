@@ -30,6 +30,28 @@ test('a saved Egyptian wonder is readable in the city holdings after a change of
   await expect(holding.locator('img')).toHaveJSProperty('naturalWidth', 192);
 });
 
+test('a galley saved in a city can be selected on its coastal tile after loading', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('orders');
+    const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const { x, y } = state.cities.city_rome_1.pos;
+    for (const tile of state.map.tiles) {
+      if (Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1)
+        tile.terrain = tile.x === x + 1 && tile.y === y ? 'coast' : 'grassland';
+    }
+    Object.values(state.units).find(u => u.typeId === 'galley').pos = { x, y };
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await enterCampaign(page);
+  await page.mouse.click(720 + 64, 450 + 32);
+  await expect(page.locator('#unit-name')).toHaveText('Galley');
+  await expect(page.locator('#hud-terrain')).toHaveText('Coast');
+});
+
 test('city production, loyalty, diplomacy and trade controls', async ({ page }) => {
   await start(page, 'orders');
   await page.getByRole('button', { name: /Loyalty falling/ }).click();

@@ -1,0 +1,78 @@
+import { expect, it } from 'vitest';
+import { applyCommand, getAvailableBuilds, getTileIndex, restoreGameState, type GameCommand } from '../src/index.js';
+import { established } from './established.js';
+
+function port() {
+  const state = established(2026);
+  const city = state.cities.city_rome_1!;
+  const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const y = city.pos.y;
+  city.pos = { x: 0, y };
+  state.units = {};
+  for (const tile of state.map.tiles) tile.terrain = 'plains';
+  const berth = { x: state.map.width - 1, y };
+  const water = state.map.tiles[getTileIndex(berth.x, y, state.map.width)]!;
+  water.terrain = 'coast';
+  civ.gold = 1000;
+  civ.unlockedTechs.push('alphabet');
+  city.productionQueue = [{ kind: 'unit', id: 'galley' }];
+  city.productionProgress = 29;
+  return { state, city, civ, berth, water };
+}
+
+it.each(['RUSH_BUY', 'END_TURN'] as const)('launches a galley across the wrap on %s', type => {
+  const { state, city, civ, berth } = port();
+  const cmd: GameCommand = type === 'RUSH_BUY' ? { type, cityId: city.id } : { type, civId: civ.id };
+  const { nextState, events } = applyCommand(state, cmd);
+  const completed = events.find(e => e.type === 'PRODUCTION_COMPLETED');
+  expect(completed?.spawnedUnitId).toBeTruthy();
+  expect(nextState.units[completed!.spawnedUnitId!]).toMatchObject({ typeId: 'galley', pos: berth });
+  expect(nextState.cities[city.id]!.productionQueue).toHaveLength(0);
+});
+
+it('retains a blockaded ship and its production, and requires Navigation to launch into ocean', () => {
+  const { state, city, civ, berth, water } = port();
+  water.terrain = 'ocean';
+  const offered = () => getAvailableBuilds(state, city).units.map(u => u.id);
+  expect(offered()).not.toContain('galley');
+  civ.unlockedTechs.push('navigation');
+  expect(offered()).toContain('caravel');
+  const ship = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id }).nextState;
+  const blocker = Object.values(ship.units)[0]!;
+  state.units[blocker.id] = { ...blocker, ownerCivId: state.civs[1]!.id };
+  expect(blocker.pos).toEqual(berth);
+  const rush = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id });
+  expect(rush.events[0]?.type).toBe('COMMAND_REJECTED');
+  expect(rush.nextState.civs[0]!.gold).toBe(civ.gold);
+  const waiting = applyCommand(state, { type: 'END_TURN', civId: civ.id }).nextState.cities[city.id]!;
+  expect(waiting.productionQueue).toEqual(city.productionQueue);
+  expect(waiting.productionProgress).toBe(city.productionProgress);
+});
+
+it('repairs a legacy stranded transport and its passenger once without modifying the save', () => {
+  const { state, city, berth } = port();
+  const saved = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id }).nextState;
+  const ship = Object.values(saved.units)[0]!;
+  ship.pos = { ...city.pos };
+  ship.hp = 3;
+  ship.cargoUnitIds = ['passenger'];
+  saved.units.passenger = { ...ship, typeId: 'warrior', id: 'passenger', movesLeft: 0, transportId: ship.id, cargoUnitIds: [] };
+  const loaded = restoreGameState(saved);
+  expect(loaded.units[ship.id]).toEqual({ ...ship, pos: berth });
+  expect(loaded.units.passenger).toEqual({ ...saved.units.passenger, pos: berth });
+  expect(ship.pos).toEqual(city.pos);
+  expect(restoreGameState(loaded)).toEqual(loaded);
+});
+
+it('recovers a stranded ship in the nearest available water when its original coast is blocked', () => {
+  const { state, city, water } = port();
+  const saved = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id }).nextState;
+  const ship = Object.values(saved.units)[0]!;
+  const nextBerth = { x: water.x - 1, y: water.y };
+  saved.map.tiles[getTileIndex(nextBerth.x, nextBerth.y, saved.map.width)] = { ...water, ...nextBerth };
+  saved.units.blocker = { ...ship, id: 'blocker', ownerCivId: saved.civs[1]!.id };
+  ship.pos = { ...city.pos };
+  const loaded = restoreGameState(saved);
+  expect(loaded.units[ship.id]!.pos).toEqual(nextBerth);
+  expect(loaded.units.blocker!.pos).toEqual({ x: water.x, y: water.y });
+});

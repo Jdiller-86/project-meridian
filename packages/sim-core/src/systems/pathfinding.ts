@@ -1,7 +1,7 @@
 import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
 import { atWar } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
-import type { GameState, GridCoord, Tile, Unit } from '../state/types.js';
+import type { Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 
 export function getTileMoveCost(
   tile: Tile,
@@ -76,6 +76,27 @@ function foreignOccupants(state: GameState, civId: string): Map<number, string> 
       occupied.set(getTileIndex(actor.pos.x, actor.pos.y, state.map.width), actor.ownerCivId);
   }
   return occupied;
+}
+
+export function findShipLaunch(state: GameState, origin: GridCoord, ship: UnitDef, civ: Civilization, recoverInland = false): GridCoord | undefined {
+  const { width, height, tiles } = state.map;
+  const occupied = foreignOccupants(state, civ.id);
+  const canLaunch = (tile: Tile) => getTileMoveCost(tile, ship, civ.unlockedTechs) !== null &&
+    !occupied.has(getTileIndex(tile.x, tile.y, width));
+  const shore = getNeighbors8(origin, width, height).find(p => canLaunch(tiles[getTileIndex(p.x, p.y, width)]!));
+  if (shore || !recoverInland) return shore;
+
+  // Older saves can have a ship ashore with every adjacent berth occupied.
+  let nearest: GridCoord | undefined;
+  let distance = Infinity;
+  for (const tile of tiles) {
+    const d = chebyshevDistance(origin, tile, width);
+    if (d < distance && canLaunch(tile)) {
+      nearest = { x: tile.x, y: tile.y };
+      distance = d;
+    }
+  }
+  return nearest;
 }
 
 export function findPath(

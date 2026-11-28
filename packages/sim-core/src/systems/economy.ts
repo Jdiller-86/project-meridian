@@ -1,4 +1,5 @@
 import { createUnit, maxMoves } from './units.js';
+import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { ECONOMIC_TARGET, checkVictory, isEliminated, removeDefeatedForces } from './victory.js';
@@ -226,11 +227,6 @@ export function computeCityYields(state: GameState, city: City, workforce = city
   };
 }
 
-function candidateCoast(state: GameState, city: City): boolean {
-  return getNeighbors8(city.pos, state.map.width, state.map.height).some(
-    (n) => state.map.tiles[getTileIndex(n.x, n.y, state.map.width)]!.terrain === 'coast',
-  );
-}
 export function getAvailableBuilds(
   state: GameState,
   city: City,
@@ -248,7 +244,7 @@ export function getAvailableBuilds(
         (id) => availableResource(state, city.ownerCivId, id as ResourceId) > 0,
       ) &&
       (!u.canFoundCity || city.population >= 2) &&
-      (u.domain !== 'naval' || candidateCoast(state, city)),
+      (u.domain !== 'naval' || !!(civ && findShipLaunch(state, city.pos, u, civ))),
   );
   const cities = Object.values(state.cities);
   const owned = cities.filter((c) => c.ownerCivId === city.ownerCivId);
@@ -302,6 +298,9 @@ export function completeCityProduction(
 ): SimEvent | null {
   const activeItem = city.productionQueue[0];
   if (!activeItem) return null;
+  const unitDef = activeItem.kind === 'unit' ? UNITS_BY_ID[activeItem.id] : undefined;
+  const spawn = unitDef?.domain === 'naval' ? findShipLaunch(state, city.pos, unitDef, civ) : city.pos;
+  if (!spawn) return null;
 
   const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
   const overflow = Math.min(
@@ -313,11 +312,10 @@ export function completeCityProduction(
 
   let spawnedUnitId: string | undefined;
   if (activeItem.kind === 'unit') {
-    const unitDef = UNITS_BY_ID[activeItem.id];
     if (unitDef) {
       state.nextEntitySeq += 1;
       spawnedUnitId = `unit_${civ.templateId}_${state.nextEntitySeq}`;
-      state.units[spawnedUnitId] = createUnit(spawnedUnitId, civ, unitDef.id, city.pos);
+      state.units[spawnedUnitId] = createUnit(spawnedUnitId, civ, unitDef.id, spawn);
       if (unitDef.id === 'settler' && city.population > 1) {
         city.population -= 1;
       }
