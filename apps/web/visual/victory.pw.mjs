@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { enterCampaign } from './enter-campaign.mjs';
 
 async function resume(page, conquestOnly = false) {
   const dispatch = page.locator('#event-notice[open]');
@@ -61,4 +62,37 @@ test('continued conquest has one path and a fixed close control on a small scree
   await expect(screen.locator('#victory-close')).toBeInViewport();
   await screen.locator('#victory-close').click();
   await expect(screen).toBeHidden();
+});
+
+test('two pinned paths follow the campaign through reload, turn end and removal', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/');
+  await enterCampaign(page);
+  await page.locator('#btn-victory').click();
+  const screen = page.locator('#victory-screen'), tracker = page.locator('#pinned-victories');
+  await screen.locator('[data-path=economic]').click();
+  await expect(screen.locator('#victory-goal')).toContainText('Save 100 gold');
+  await screen.locator('#victory-stages summary').click();
+  await expect(screen.locator('#victory-stages li')).toHaveCount(4);
+  await screen.getByRole('button',{name:'Pin Economic to map'}).click();
+  await screen.locator('[data-path=cultural]').click();
+  await screen.getByRole('button',{name:'Pin Cultural to map'}).click();
+  await page.keyboard.press('Escape');
+  await expect(tracker.locator('button:visible')).toHaveCount(2);
+  await page.reload();
+  await enterCampaign(page);
+  const economic = tracker.locator('[data-tracked-path=economic]');
+  await expect(economic).toContainText('25 / 100');
+  await page.locator('#btn-end-turn').click();
+  const orders = page.locator('#turn-decisions[open]');
+  if (await orders.isVisible()) await page.locator('#decision-end').click();
+  await expect(economic).not.toContainText('25 / 100');
+  await page.setViewportSize({width:390,height:844});
+  await economic.click();
+  await expect(screen.locator('#victory-path-name')).toHaveText('Economic');
+  await expect(screen.locator('#victory-pin')).toHaveAttribute('aria-pressed','true');
+  await screen.getByRole('button',{name:'Unpin Economic from map'}).click();
+  await screen.locator('#victory-close').click();
+  await expect(tracker.locator('button:visible')).toHaveCount(1);
+  await expect(tracker.locator('button:visible')).toContainText('Cultural');
 });

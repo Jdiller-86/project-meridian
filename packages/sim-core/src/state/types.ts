@@ -118,6 +118,7 @@ export interface CaravanRoute {
 }
 
 export interface Civilization {
+  victoryStages?: string[];
   governmentId?: string;
   lastGovernmentOffer?: TechId;
   id: CivId;

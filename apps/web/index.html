@@ -83,6 +83,7 @@
       </header>
 
 
+      <nav id="pinned-victories" aria-label="Pinned victory paths" hidden></nav>
       <div id="guide-map-slot"></div>
       <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
         <img class="guide-illustration" src="/assets/title/rose.webp" alt="" width="32" height="32" />
@@ -298,8 +299,13 @@
           <div id="victory-tracks">
             <section class="victory-path" aria-labelledby="victory-path-name">
               <header class="victory-plate"><div><h3 id="victory-path-name"></h3><p id="victory-rule"></p></div><img id="victory-illustration" alt="" /></header>
+              <section class="victory-roadmap" aria-labelledby="victory-goal-label">
+                <header><h4 id="victory-goal-label">Current goal</h4><button type="button" class="hud-btn" id="victory-pin" aria-pressed="false"><img src="/assets/ui/folio/map-pin.webp" alt=""><span>Pin to map</span></button></header>
+                <strong id="victory-goal"></strong><p id="victory-goal-hint"></p>
+                <details id="victory-stages"><summary><span></span></summary><p>Milestones are recorded at the end of your turn. You can earn them in any order.</p><ol></ol></details>
+              </section>
               <h4>Victory requirements</h4><ul id="victory-requirements"></ul>
-              <div class="victory-order"><h4>Next step</h4><p id="victory-next"></p><button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button></div>
+              <div class="victory-order"><h4>To secure victory</h4><p id="victory-next"></p><button class="hud-btn hud-btn-primary" id="launch-ship" hidden>Launch spaceship</button></div>
             </section>
             <section class="victory-nations" aria-labelledby="victory-nations-title">
               <h3 id="victory-nations-title">Known civilizations</h3><ul id="victory-standings"></ul>

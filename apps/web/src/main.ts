@@ -259,6 +259,7 @@ async function bootstrap(): Promise<void> {
     guide?.resetInspection();
   };
   hud = new HudController(state, {
+    campaignKey: () => shared ? 'table.' + shared.id : campaignId,
     onLoyaltySurvey:cityId=>mapView.showLoyalty(cityId),
     dispatch,
     onSelectUnit: selectUnit,

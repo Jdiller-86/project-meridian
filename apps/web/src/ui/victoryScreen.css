@@ -25,13 +25,15 @@
   border-image: var(--folio-vellum) 12 24 fill / 5px 9px; cursor: var(--cursor-action);
 }
 #victory-paths button[aria-pressed=true] { border-image-source: var(--folio-pine); color: #fff5dc; }
-#victory-paths button::before {
+#victory-paths button::before, #pinned-victories button::before {
   content: ''; grid-row: span 2; align-self: center; width: clamp(27px,3.2vw,48px); aspect-ratio: 1;
   background: url('/assets/ui/folio/victory-path-seals.webp') left top / 200% 200% no-repeat;
 }
-#victory-paths [data-path=tech]::before { background-position: right top; }
-#victory-paths [data-path=economic]::before { background-position: left bottom; }
-#victory-paths [data-path=cultural]::before { background-position: right bottom; }
+#victory-paths [data-path=tech]::before, #pinned-victories [data-tracked-path=tech]::before { background-position: right top; }
+#victory-paths [data-path=economic]::before, #pinned-victories [data-tracked-path=economic]::before { background-position: left bottom; }
+#victory-paths [data-path=cultural]::before, #pinned-victories [data-tracked-path=cultural]::before { background-position: right bottom; }
+#victory-paths button[data-pinned] { position: relative; }
+#victory-paths button[data-pinned]::after { content:''; position:absolute; top:-7px; right:-4px; width:20px; height:21px; background:url('/assets/ui/folio/map-pin.webp') center/contain no-repeat; }
 #victory-paths button:hover { filter: brightness(1.08); }
 #victory-paths strong { font: 650 clamp(.94rem,1.65vw,1.42rem)/1.2 var(--font-display); }
 #victory-paths small { font-size: .92rem; line-height: 1.15; }
@@ -65,6 +67,35 @@
 #victory-standings strong, #victory-standings span { display: block; }
 #victory-standings strong { font-family: var(--font-display); font-weight: 650; }
 #victory-contact-note { color: #635039; font-size: .95rem; line-height: 1.4; }
+.victory-roadmap { padding: 10px 16px 12px; border: 6px solid transparent; border-image: var(--folio-vellum) 12 24 fill / 6px 12px; }
+.victory-roadmap header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#victory-pin img { width: 24px; height: 24px; object-fit: contain; }
+#victory-pin[aria-pressed=true] { border-image-source: var(--folio-pine); color: #fff2cf; }
+#victory-goal { display: block; color: #294a3d; margin: 4px 0; font: 650 1.2rem/1.25 var(--font-body); }
+#victory-goal-hint, #victory-stages > p { margin: 4px 0 8px; }
+#victory-goal-hint:empty { display: none; }
+#victory-stages summary { display: flex; align-items: center; gap: 6px; cursor: var(--cursor-action); color: #473c25; font-weight: 650; }
+#victory-stages summary::-webkit-details-marker { display:none; }
+#victory-stages summary::before { content: ''; width: 12px; height: 13px; background: var(--folio-pointer) center/contain no-repeat; }
+#victory-stages[open] summary::before { transform: rotate(90deg); }
+#victory-stages ol { margin: 6px 0 0; padding: 0; list-style: none; }
+#victory-stages li { display: grid; grid-template-columns: 17px 1fr auto; align-items: center; gap: 8px; border-top: 1px solid #b79d72; padding: 6px 0; }
+#victory-stages li::before { content: ''; width: 17px; height: 17px; background: url('/assets/ui/folio/socket.webp') center/contain no-repeat; }
+#victory-stages li[data-earned]::before { background-image: url('/assets/ui/folio/checked.webp'); }
+#victory-stages li[aria-current] { color: #294a3d; font-weight: 650; }
+#pinned-victories { grid-area: 2/1 / 4/2; place-self: start start; display: grid; gap: 3px; width: min(226px, 42vw); max-height: 27dvh; overflow-y: auto; pointer-events: auto; }
+#pinned-victories button { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 0 5px; min-height: 42px; padding: 3px 8px; text-align: left; }
+#pinned-victories button::before { width: 28px; }
+#pinned-victories strong { font: 650 .92rem/1.2 var(--font-display); }
+#pinned-victories span { font: 500 .86rem/1.16 var(--font-body); white-space: normal; }
+@media (max-width:1099px) {
+  #hud:has(#pinned-victories:not([hidden])) { grid-template-rows: auto auto var(--tile-height) minmax(0,1fr) auto; --tile-height: min(5.5rem,19dvh); }
+  #pinned-victories { grid-area: 2/1; display:flex; width:auto; max-width:100%; overflow-x:auto; max-height:none; }
+  #pinned-victories button { flex:0 0 auto; width:min(185px,44vw); }
+  #hud:has(#pinned-victories:not([hidden])) #tile-readout { grid-row:3; }
+  #hud:has(#pinned-victories:not([hidden])) :is(.hud-side,#hud-toast,#ai-status:not(:empty)) { grid-row:4; }
+  #hud:has(#pinned-victories:not([hidden])) .hud-bottom { grid-row:5; }
+}
 @media (max-width: 700px) {
   #victory-tracks { grid-template-columns: 1fr; gap: 24px; }
   #victory-paths { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; margin-bottom: 10px; }

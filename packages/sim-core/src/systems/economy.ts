@@ -3,7 +3,7 @@ import { advanceCaravans, caravanFleet, closeHostileRoutes } from './caravans.js
 import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
-import { ECONOMIC_TARGET, checkVictory, isEliminated, removeDefeatedForces } from './victory.js';
+import { ECONOMIC_TARGET, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
 import { atWar, availableResource, relation, updateContacts } from './diplomacy.js';
 import {
   CIVS_BY_ID,
@@ -523,7 +523,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     }
   }
 
-  events.push(...checkVictory(state, civ));
+  events.push(...recordVictoryStages(state, civ), ...checkVictory(state, civ));
 
   // 8. Advance active civ / turn
   let nextIndex = state.activeCivIndex;

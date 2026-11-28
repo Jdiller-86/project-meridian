@@ -9,6 +9,7 @@ import {
 
 import { campaignYear } from './campaignYear.js';
 import { paths, pathStatus, type Path } from './victoryPaths.js';
+import { VictoryTracking } from './victoryTracking.js';
 import './victoryScreen.css';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
@@ -20,6 +21,8 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
 export class VictoryPanel {
   private readonly screen = document.querySelector<HTMLDialogElement>('#victory-screen')!;
   private path: Path = 'domination';
+  private readonly tracking: VictoryTracking;
+  private opener?: HTMLElement;
   private readonly toggle = document.getElementById('btn-victory')!;
   private readonly ending = document.querySelector<HTMLDialogElement>('#endgame')!;
   private readonly launch = document.querySelector<HTMLButtonElement>('#launch-ship')!;
@@ -28,7 +31,9 @@ export class VictoryPanel {
     launch: () => void,
     restart: () => void,
     continueConquest: () => void,
+    campaignKey: () => string,
   ) {
+    this.tracking = new VictoryTracking(campaignKey, (path, source) => this.open(path, source));
     const nav = document.getElementById('victory-paths')!;
     for (const key of Object.keys(paths) as Path[]) {
       const button = element('button');
@@ -39,21 +44,26 @@ export class VictoryPanel {
     }
     this.toggle.onclick = () => {
       const human = this.state().civs.find(c => c.isHuman)!;
-      if (this.state().conquestOnly) this.path = 'domination';
-      else if (canLaunch(human) || human.arrivalTurn !== undefined) this.path = 'tech';
-      this.screen.showModal();
-      this.render();
-      this.screen.querySelector('.victory-scroll')!.scrollTop = 0;
+      const path = this.state().conquestOnly ? 'domination' :
+        canLaunch(human) || human.arrivalTurn !== undefined ? 'tech' : this.path;
+      this.open(path, this.toggle);
     };
     document.getElementById('victory-close')!.onclick = () => this.close();
     this.screen.addEventListener('close', () => {
       if (!document.querySelector('dialog[open]'))
-        (this.toggle.getClientRects().length ? this.toggle : document.getElementById('btn-actions'))?.focus();
+        (this.opener?.getClientRects().length ? this.opener : this.toggle.getClientRects().length ? this.toggle : document.getElementById('btn-actions'))?.focus();
     });
     this.launch.onclick = launch;
     document.getElementById('continue-conquest')!.onclick = continueConquest;
     document.getElementById('new-campaign')!.onclick = restart;
     this.ending.oncancel = (event) => event.preventDefault();
+  }
+  private open(path: Path, source: HTMLElement) {
+    this.opener = source;
+    this.path = path;
+    this.screen.showModal();
+    this.render();
+    this.screen.querySelector('.victory-scroll')!.scrollTop = 0;
   }
   close() {
     if (this.screen.open) this.screen.close();
@@ -107,6 +117,7 @@ export class VictoryPanel {
         this.ending.showModal();
       }
     } else if (this.ending.open) this.ending.close();
+    this.tracking.render(state, this.screen.open ? this.path : undefined);
     if (!this.screen.open) return;
     const civName = CIVS_BY_ID[human.templateId]!.name;
     document.getElementById('victory-date')!.textContent = civName + ' · Turn ' + state.turn + ' · ' + campaignYear(state.turn);

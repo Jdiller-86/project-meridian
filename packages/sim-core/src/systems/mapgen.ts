@@ -15,6 +15,7 @@ import {
   RESOURCES_BY_ID,
   TECHS_BY_ID,
   UNITS_BY_ID,
+  VICTORY_STAGE_IDS,
 } from '@meridian/content';
 import { campaignHandicap } from './handicap.js';
 import { isEliminated, removeDefeatedForces } from './victory.js';
@@ -489,6 +490,8 @@ export function restoreGameState(saved: GameState): GameState {
         (CIVS_BY_ID[c.templateId] || c.templateId === 'barbarians') &&
         [1, 2, 3, 4].includes(c.era) &&
         typeof c.isHuman === 'boolean' &&
+        (c.victoryStages === undefined || (Array.isArray(c.victoryStages) &&
+          c.victoryStages.every(id => VICTORY_STAGE_IDS.has(id)) && new Set(c.victoryStages).size === c.victoryStages.length)) &&
         Number.isSafeInteger(c.culturalMilestones) && c.culturalMilestones >= 0 &&
         (c.greatPersonCulture === undefined || (Number.isSafeInteger(c.greatPersonCulture) && c.greatPersonCulture >= 0)) &&
         Array.isArray(c.unlockedTechs) &&

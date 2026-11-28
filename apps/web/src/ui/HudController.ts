@@ -58,6 +58,7 @@ function yieldMedal(id: string, label: string, value: string | number) {
 }
 
 export interface HudActions {
+  campaignKey: () => string;
   onLoyaltySurvey:(cityId:string)=>void;
   dispatch: (cmd: GameCommand) => SimEvent[] | undefined;
   onSelectUnit: (unitId: string | null, centerPos?: GridCoord) => void;
@@ -132,6 +133,7 @@ export class HudController {
     () => this.actions.dispatch({ type: 'LAUNCH_SPACESHIP', civId: this.human.id }),
     () => this.actions.onNewGame(),
     () => this.actions.onEndTurn(true),
+    () => this.actions.campaignKey(),
   );
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),

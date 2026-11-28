@@ -17,7 +17,7 @@ const lessons = {
   combat: ['Check the odds', 'Point to an enemy to see how its terrain affects each side. The odds stay here while a target is in range.'],
   diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
   council: ['Consult an advisor', 'Select a portrait to hear that advisor’s proposal. You decide whether to issue the order.'],
-  victory: ['Choose a victory path', 'Select a path to see its requirements, your next step and how the civilizations you know are doing.'],
+  victory: ['Choose a victory path', 'Select a path to see its win conditions and current goal. Choose Pin to map to follow that goal as you play.'],
   history: ['Revisit an event', 'Choose a civilization to filter its reports, or choose All events to read the full chronicle.'],
   map: ['Read a map tile', 'The tile readout shows terrain, yields and any forces on the square you inspect.'],
 } as const;

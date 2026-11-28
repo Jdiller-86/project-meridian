@@ -3,6 +3,7 @@ import caravanRules from '../data/caravans.json' with { type: 'json' };
 import difficulties from '../data/difficulties.json' with { type: 'json' };
 import siteDefenses from '../data/siteDefenses.json' with { type: 'json' };
 import healingJson from '../data/healing.json' with { type: 'json' };
+import victoryStages from '../data/victoryStages.json' with { type: 'json' };
 import discoveriesJson from '../data/discoveries.json' with { type: 'json' };
 import terrainJson from '../data/terrain.json' with { type: 'json' };
 import improvementsJson from '../data/improvements.json' with { type: 'json' };
@@ -29,6 +30,13 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+export const VICTORY_STAGES = z.record(z.enum(['domination', 'tech', 'economic', 'cultural']), z.array(z.object({
+  id: z.string().min(1), label: z.string().min(1), hint: z.string().min(1), target: z.number().int().positive(),
+  metric: z.enum(['cities','foreignCapital','cityShare','writing','university','rocketry','apollo','modules',
+    'gold','commerce','banking','cityCulture','milestones','democracy']),
+})).min(1)).parse(victoryStages);
+export type VictoryPath = keyof typeof VICTORY_STAGES;
+export const VICTORY_STAGE_IDS = new Set(Object.values(VICTORY_STAGES).flat().map(stage => stage.id));
 export const CARAVANS = z.object({
   range: z.number().int().positive(), populationPerSlot: z.number().int().positive(),
   domesticFoodPerTile: z.number().int().positive(), foreignGoldPerTile: z.number().int().positive(),

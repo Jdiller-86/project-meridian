@@ -157,6 +157,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'victory', name: 'Winning the game', illustration: ['icons', 'victory'],
     introduction: 'Open Victory during a campaign to compare civilizations and check what your chosen victory still requires.',
     sections: [
+      ['Following a path', 'Each path offers optional goals on the way to victory. At the end of your turn, the game records every goal you have reached in your chronicle. Select Pin to map on any paths you want to follow. Select a pinned goal to reopen its page.'],
       ['Domination', 'Control every city on the map, including ordinary towns and captured capitals. Victory is checked at the end of your turn. Rivals still seeking their first city can keep the campaign alive. After a solo victory, choose Continue conquest to play for the remaining cities.'],
       ['Spaceflight', `Build the Apollo Program and every spaceship module. With Space Flight researched, choose Launch spaceship in Victory. Your ship wins on arrival ${ARRIVAL_TURNS} turns after launch.`],
       ['Economic victory', `Save ${ECONOMIC_TARGET.toLocaleString('en-US')} gold, then build the World Bank in your capital. Keep that treasury through its ${BUILDINGS_BY_ID.world_bank!.cost} turns of construction. Spending below the target interrupts the project.`],

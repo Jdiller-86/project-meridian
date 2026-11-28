@@ -1,4 +1,4 @@
-import { BUILDING_LIST, TECH_LIST } from '@meridian/content';
+import { BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import type { Civilization, GameState } from '../state/types.js';
 
@@ -39,6 +39,38 @@ export function victoryProgress(state: GameState, civ: Civilization) {
     economic: Math.min(1, civ.gold / ECONOMIC_TARGET),
     cultural: Math.min(1, civ.culturalMilestones / CULTURAL_TARGET),
   };
+}
+
+export function victoryStageReport(state: GameState, civ: Civilization) {
+  const owned = Object.values(state.cities).filter(city => city.ownerCivId === civ.id);
+  const knows = (id: string) => Number(civ.unlockedTechs.includes(id));
+  const values = {
+    cities: owned.length,
+    foreignCapital: Number(state.civs.some(rival => rival.id !== civ.id && rival.templateId !== 'barbarians' &&
+      state.cities['city_' + rival.templateId + '_1']?.ownerCivId === civ.id)),
+    cityShare: Math.floor(100 * victoryProgress(state, civ).domination),
+    writing: knows('writing'), university: knows('university'), rocketry: knows('rocketry'), banking: knows('banking'),
+    apollo: Number(owned.some(c => c.wonders?.includes('apollo_program')) || civ.spaceshipModules.length > 0),
+    modules: civ.spaceshipModules.length, gold: civ.gold,
+    commerce: Number(owned.some(c => c.buildings.includes('market') || c.tradeRoutes?.length)),
+    cityCulture: owned.reduce((highest, city) => Math.max(highest, city.cultureTotal), 0),
+    milestones: civ.culturalMilestones,
+    democracy: Number(knows('democracy') || owned.some(c => c.wonders?.includes('united_nations'))),
+  };
+  const stagesFor = (path: VictoryPath) => VICTORY_STAGES[path].map(stage => ({
+    ...stage, value: values[stage.metric], earned: !!civ.victoryStages?.includes(stage.id),
+  }));
+  return {domination: stagesFor('domination'), tech: stagesFor('tech'), economic: stagesFor('economic'), cultural: stagesFor('cultural')};
+}
+
+export function recordVictoryStages(state: GameState, civ: Civilization): SimEvent[] {
+  if (civ.templateId === 'barbarians' || isEliminated(state, civ)) return [];
+  const report = victoryStageReport(state, civ);
+  const stages = state.conquestOnly ? report.domination : Object.values(report).flat();
+  const stageIds = stages.filter(s => !s.earned && s.value >= s.target).map(s => s.id);
+  if (!stageIds.length) return [];
+  civ.victoryStages = [...(civ.victoryStages ?? []), ...stageIds];
+  return [{type: 'VICTORY_STAGES_EARNED', civId: civ.id, stageIds}];
 }
 
 export function canContinueConquest(state: GameState) {

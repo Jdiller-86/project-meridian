@@ -12,6 +12,7 @@ interface Status {
   nations:string[]; code:string; state?:GameState; history?:HistoryEntry[];
 }
 export interface SharedSession {
+  id:string;
   label:string; showRoster:() => void; record:(order:PlayerCommand) => void; finish:() => Promise<void>;
 }
 type Launch = {state:GameState; history:HistoryEntry[]; shared:SharedSession};
@@ -99,6 +100,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
       state=result.nextState;
     }
     const shared:SharedSession={
+      id:table.id,
       label:(table.token ? 'Room '+table.id : 'Hot seat')+' · '+name(s.nations[s.seat]!),
       showRoster() {
         heading('Campaign table',table.token ? 'Room '+table.id : 'Hot seat',s.nations[s.seat]);
