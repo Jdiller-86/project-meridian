@@ -103,7 +103,7 @@ describe('later eras', () => {
       computeEffectiveStrength(s, guard, false, tile, u).modifiers.map((m) => m.label),
     ).not.toContain('City Walls');
   });
-  it('boards, carries and lands cargo without mutating earlier snapshots', () => {
+  it('lets an existing Galley carry and land passengers across Ocean after the Mathematics route to Navigation', () => {
     let s = setup();
     const u = s.units.unit_rome_warrior_1!,
       ship = s.units.unit_rome_warrior_2!;
@@ -113,13 +113,24 @@ describe('later eras', () => {
     ship.movesLeft = 3;
     for (const [x, y, terrain] of [
       [43, 5, 'coast'],
-      [43, 6, 'coast'],
+      [43, 6, 'ocean'],
       [0, 6, 'plains'],
     ] as const)
       s.map.tiles[getTileIndex(x, y, 44)]!.terrain = terrain;
     s = issue(s, { type: 'EMBARK', unitId: u.id, shipId: ship.id }).nextState;
     expect(ship.cargoUnitIds).toEqual([]);
-    s = issue(s, { type: 'MOVE_UNIT', unitId: ship.id, path: [{ x: 43, y: 6 }] }).nextState;
+    const crossing: PlayerCommand = { type: 'MOVE_UNIT', unitId: ship.id, path: [{ x: 43, y: 6 }] };
+    const research: PlayerCommand = { type: 'SELECT_TECH', civId: rome, techId: 'navigation' };
+    s.civs[0]!.unlockedTechs = ['alphabet', 'masonry'];
+    expect(applyCommand(s, research).events[0]?.type).toBe('COMMAND_REJECTED');
+    expect(applyCommand(s, crossing).events[0]?.type).toBe('COMMAND_REJECTED');
+    s.civs[0]!.unlockedTechs.push('mathematics');
+    s = issue(s, research).nextState;
+    expect(researchCost(s.civs[0]!, TECHS_BY_ID.navigation!, s)).toBe(100);
+    s.civs[0]!.techProgress = 99;
+    s = endRound(s);
+    expect(s.civs[0]!.era).toBe(2);
+    s = issue(s, crossing).nextState;
     expect(s.units[u.id]!.pos).toEqual({ x: 43, y: 6 });
     s = issue(s, { type: 'DISEMBARK', unitId: u.id, target: { x: 0, y: 6 } }).nextState;
     expect(s.units[u.id]!.transportId).toBeUndefined();

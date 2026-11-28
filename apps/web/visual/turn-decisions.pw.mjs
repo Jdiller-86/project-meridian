@@ -71,6 +71,29 @@ for (const width of [390, 1280]) {
   });
 }
 
+test('a resumed Ancient empire can research Navigation directly after Mathematics', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('discovery');
+    const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.civs[0].unlockedTechs = ['alphabet', 'masonry', 'mathematics'];
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-tech').click();
+  const navigation = page.locator('[data-tech="navigation"]');
+  await expect(navigation.locator('.tech-cost')).toContainText('100 science');
+  await navigation.locator('.tech-face').click();
+  const article = page.locator('#codex-modal article');
+  await expect(article).toContainText('Your existing Galleys');
+  await expect(article.getByRole('link', { name: 'Mathematics', exact:true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await navigation.locator('.tech-choice').click();
+  await expect(page.locator('#btn-tech')).toContainText('Navigation');
+});
+
 test.describe('touch research controls', () => {
   test.use({hasTouch: true, viewport: {width: 390, height: 844}});
   test('reading a discovery preserves the current project until Switch research is tapped', async ({page}) => {

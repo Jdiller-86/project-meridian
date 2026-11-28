@@ -1277,8 +1277,11 @@ export class IsoMapView {
           : 'Foreign caravan');
       }
     }
-    if (selectedUnit && !selectedUnit.transportId && UNITS_BY_ID[selectedUnit.typeId]?.domain === 'land' && terrainDef?.domain === 'naval') {
-      if (tile.terrain === 'ocean') details.push('Ocean crossing requires a transport');
+    if (selectedUnit && tile.terrain === 'ocean' && UNITS_BY_ID[selectedUnit.typeId]?.domain !== 'air' &&
+        !human.unlockedTechs.includes('navigation')) {
+      details.push('Research Navigation after Mathematics to sail ships across Ocean');
+    } else if (selectedUnit && !selectedUnit.transportId && UNITS_BY_ID[selectedUnit.typeId]?.domain === 'land' && terrainDef?.domain === 'naval') {
+      if (tile.terrain === 'ocean') details.push('Board a Galley or Caravel to cross Ocean');
       else if (terrainDef.embarkTech && human.unlockedTechs.includes(terrainDef.embarkTech)) details.push('Coastal passage · use Move to sail');
       else details.push('Board a transport, or research Navigation for coastal passage');
     }

@@ -120,7 +120,7 @@
     "advice": {
       "military": "Catapults can support a siege."
     },
-    "description": "Train Catapults to attack cities. Mathematics also leads to Engineering, which makes roads beside rivers more profitable."
+    "description": "Train Catapults to attack cities. Mathematics opens Navigation for ocean voyages and leads to Engineering for trade along river roads."
   },
   {
     "id": "code_of_laws",
@@ -301,25 +301,24 @@
     "unlocks": [
       "engineering"
     ],
-    "description": "Worked river tiles with a road produce one extra trade, including a qualifying city center. Engineering also opens the path to Navigation and Gunpowder."
+    "description": "Worked river tiles with a road produce one extra trade, including a qualifying city center. Engineering also opens the path to Gunpowder."
   },
   {
     "id": "navigation",
     "name": "Navigation",
     "era": 2,
-    "cost": 195,
+    "cost": 100,
     "prerequisites": [
-      "engineering",
-      "alphabet"
+      "mathematics"
     ],
     "unlocks": [
       "caravel",
       "coastal_embarkation"
     ],
     "advice": {
-      "foreign": "Caravels will extend our reach by sea."
+      "foreign": "Our Galleys could carry settlers across the ocean. Caravels would take them farther each turn."
     },
-    "description": "Land units can embark on Coast tiles using a Move order. Embarking and landing end their movement for the turn. For deep Ocean crossings, load them aboard a Galley or Caravel."
+    "description": "Your existing Galleys can now cross Ocean tiles with passengers aboard. Build Caravels for longer voyages. Land units can also embark independently on Coast tiles using Move. Embarking and landing end their movement for the turn."
   },
   {
     "id": "university",

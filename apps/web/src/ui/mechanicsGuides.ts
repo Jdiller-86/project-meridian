@@ -70,7 +70,8 @@ export const mechanicsGuides: Guide[] = [
     id: 'transport', name: 'Ships and transport', illustration: ['techs', 'navigation'],
     introduction: 'Build a ship in a city next to coast. Galleys and caravels can carry land units across water.',
     sections: [
-      ['Load a transport', 'Bring a Galley or Caravel alongside a friendly land unit with movement left. Open Cargo on the ship and choose Load, or select the land unit and choose Board. Move the ship to carry everyone aboard. Navigation opens Ocean tiles to your navy.'],
+      ['Sail beyond the coast', 'Alphabet unlocks the Galley for coastal voyages. Research Mathematics, then Navigation, to take your existing Galleys into the Ocean. Each can ferry two units. A Caravel carries three and sails farther each turn.'],
+      ['Load a transport', 'Bring a Galley or Caravel alongside a friendly land unit with movement left. Open Cargo on the ship and choose Load, or select the land unit and choose Board. Move the ship to carry everyone aboard.'],
       ['Cross shallow water independently', 'After Navigation, use Move to send any land unit onto Coast. Crossing the shoreline in either direction ends its movement for the turn. The unit travels in a small boat and can defend itself. Land before attacking or founding a city. Plan a route across several turns as usual.'],
       ['Land the passengers', 'Select a passenger and choose Land at the coordinates of an offered shore tile. Each passenger disembarks separately and spends its movement for the turn.'],
     ],
