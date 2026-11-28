@@ -9,3 +9,4 @@ When implementing features in this repository, follow these non-negotiable engin
 5. **Test Before Rendering:** Every new mechanic (combat, Army merging, cultural borders, loyalty flipping) must have passing Vitest unit tests in `packages/sim-core/test/` before wiring UI or PixiJS visuals.
 6. **Isometric Square Grid Only:** Use 2:1 diamond square-grid coordinates (`gridToIso` / `isoToGrid` with 8-directional Chebyshev neighbors and horizontal `x` wrap). Do not introduce hex math.
 7. **Publish completed requests:** After verifying each completed change, push it to GitHub and publish a new release with the desktop packages, web build, and checksums.
+8. **Artwork:** Before generating or revising game images, read [the visual design guide](DESIGN.md) and inspect its menu painting reference. Match the game's pen-and-watercolor sketchbook style.

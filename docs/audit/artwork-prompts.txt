@@ -34,3 +34,40 @@ Elizabeth I of England in middle age, poised, looking to our left with one archi
 
 america · trade advisor
 Abraham Lincoln. A long, spare, slightly asymmetrical face turns right with one eyebrow raised in dry amusement; set-back thoughtful eyes, prominent cheekbones and nose, characteristic short chin-curtain beard with bare upper lip. Recognizable tall black stovepipe hat at a slight tilt with a clear margin above its crown, dark charcoal frock coat, faded black bow tie, modest ivory shirt. One long angular finger raised low as if about to make a point. Distinguish the man by lanky silhouette and quiet resolve.
+
+Council and foreign courts — sketchbook revision (built-in ImageGen)
+References for each painting: its previous character portrait for identity and title/chart.webp for materials.
+Draw one original square HUMAN bust for Project Meridian, like a wry, closely observed naturalist's sketch in a vintage woodland storybook in the spirit of Frog and Toad. Reference 1 identifies the character and costume only: completely redraw the illustration. Reference 2, the game's sailing-chart watercolor, is the material and color reference. The thumbnail must look like an actual quick dip-pen drawing laid down by hand on light warm ivory paper: lively fine, uneven, broken dark sepia contours, occasional doubled searching marks, very sparse short hatching, a small number of diluted olive/umber/grey or faded brick accents. Let plenty of bare parchment show through flesh and clothing. Slightly uneven pools of transparent watercolor with feathered edges, stronger ink only on a nose tip, eyebrow, finger or fold. Give the adult a distinctive long or bent silhouette, slightly eccentric profile, purposeful hands and dry expression. Edge comes from character, pointed noses/elbows and selective ink, never from geometric facets or polygon-shaped shadows. Avoid the shiny angular cut-paper style of reference 1; no animation cel-render, vector planes, comic black outlines, orange overall filter, shiny eyes, lush detailing or cute plush roundness. Quiet blank warm cream paper around the bust. Center the face for a circle crop at 32 px; show all identifying headwear, shoulders and one telling gesture inside the square. No scenery, letters, borders, other people or animals.
+
+rome
+Julius Caesar. Middle-aged Roman, receding thin hair, narrow appraising eye, bony hooked nose, small lean laurel wreath. Brick-red mantle with a single bronze clasp; chin thrust forward, shoulders held square.
+
+egypt
+Cleopatra. Adult Egyptian queen with olive-brown complexion, very straight dark bob, small cobra diadem and one muted turquoise note at collar. An observant level gaze to the left, fingers steepled loosely.
+
+greece
+Pericles. Older orator, raised bronze Corinthian helmet with short crest above brow, straggling grey beard, slate cloak. Slight sidelong squint, hand lifting as if weighing a counterargument.
+
+mongolia
+Genghis Khan. Mature Mongol ruler with weathered face, broad cheekbones, sparse split moustache, modest fur cap and worn ochre deel. Folded arms below a narrow sideways gaze; quiet and formidable.
+
+england
+Elizabeth I. Middle-aged queen, long nose, wiry copper curls, small Tudor crown, a few lightly scribbled pleats for the white ruff. One finger near the collar, amused and alert; muted plum.
+
+america
+Abraham Lincoln. Gaunt, tall, asymmetric face, stovepipe hat, chin-curtain beard with bare upper lip, faded ink-grey coat. He leans forward with one finger raised and a dry, kindly half-smile.
+
+military
+The military advisor. Seasoned woman commander with cropped iron-grey hair, straying red headband and battered round shield, sharp brows and jutting chin. Hand on shield rim, listening skeptically in profile.
+
+science
+The science advisor. Black woman field botanist with dark tight curls tied in a mustard kerchief, wire spectacles low on nose, bending intently to examine a leaf with a magnifier. Long attentive fingers, faded blue-grey jacket.
+
+trade
+The trade advisor. Lanky middle-aged merchant, balding with flyaway hair, narrow forked beard and hooked nose. A tiny set of brass scales held between pinched fingers; he tilts his head to see where they settle. Faded rust waistcoat.
+
+foreign
+The foreign advisor. Slender dark-haired adult woman envoy with hair in a neat high bun, narrow face, long neck, one arched brow. Holding one sealed folded letter in a slightly extended hand, tea-stained plum coat.
+
+attitude
+The people's advisor. Lean elderly woman with a grey braid wound around her head, prominent knuckles, olive shawl, a wicker bread basket held in the crook of one elbow. A skeptical raised brow and kind, shrewd eyes.
