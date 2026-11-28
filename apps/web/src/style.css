@@ -107,7 +107,7 @@ body,
 
 .topbar-stat {
   white-space: nowrap;
-  font-size: 0.88rem;
+  font-size: 1.0625rem;
   display: flex;
   align-items: center;
   gap: 6px;
