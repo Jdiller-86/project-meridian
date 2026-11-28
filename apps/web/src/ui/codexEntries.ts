@@ -112,6 +112,8 @@ for (const u of UNIT_LIST)
     links: [
       group('Required technology', u.unlockTech ? [techKey(u.unlockTech)] : []),
       group('Required resources', byId('resources', u.requiredResources)),
+      group('Upgrades to', u.upgradesTo ? ['units/' + u.upgradesTo] : []),
+      group('Upgrades from', UNIT_LIST.filter(source => source.upgradesTo === u.id).map(source => 'units/' + source.id)),
     ],
   });
 for (const [index, era] of eras.entries()) {

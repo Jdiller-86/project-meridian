@@ -44,8 +44,9 @@ export const mechanicsGuides: Guide[] = [
   },
   {
     id: 'combat', name: 'Combat and defense', illustration: ['actions', 'attack'],
-    introduction: 'Select a combat unit and hover over a visible foreign unit, its nameplate, or its tile to see your chance to win against the defending unit. You can compare troops at peace or beyond reach. The nameplate names the civilization and tells you whether you are at war, at peace, or allied..',
+    introduction: 'Select a combat unit and hover over a visible foreign unit, its nameplate, or its tile to see your chance to win against the defending unit. You can compare troops at peace or beyond reach. The nameplate names the civilization and tells you whether you are at war, at peace, or allied.',
     sections: [
+      ['Upgrade a unit', 'Research its replacement and bring the unit onto a tile your civilization owns with movement left. The unit card shows the gold price and any missing strategic resources. Upgrading costs the difference in production costs in gold, tripled for an army. The unit keeps its health and veteran rank and spends its remaining movement.'],
       ['Choose your ground', 'The defender benefits from its tile. A warrior defending a forest has better odds than the same warrior on open plains. Fortify adds a defensive bonus, and city walls protect a garrison against most attackers.'],
       ['Attack a settlement', 'Declare war through Diplomacy before attacking another civilization. When a rival declares war on you, play pauses for its declaration. Select an At war alert on the map to visit that rival’s court. Barbarians are already hostile. Defeat the defenders to take a city. If several units defend the tile, you may need several attacks. Taking an established civilization’s last city eliminates it and disbands its remaining forces.'],
     ],

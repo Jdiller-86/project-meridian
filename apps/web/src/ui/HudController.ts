@@ -20,6 +20,7 @@ import {
   canEmbark,
   getMoveGroup,
   healingPerTurn,
+  unitUpgrade,
   isEliminated,
   canDisembark,
   getNeighbors8,
@@ -107,6 +108,7 @@ export class HudController {
   private readonly formArmyBtn = document.getElementById('btn-form-army')!;
   private readonly foundCityBtn = document.getElementById('btn-found-city')!;
   private readonly moveBtn = document.getElementById('btn-move')!;
+  private readonly upgradeBtn = document.querySelector<HTMLButtonElement>('#btn-upgrade')!;
   private readonly autoExploreBtn = document.querySelector<HTMLButtonElement>('#btn-auto-explore')!;
   private readonly cancelRoute = document.getElementById('btn-cancel-route')!;
   private readonly restBtn = document.querySelector<HTMLButtonElement>('#btn-rest')!;
@@ -395,6 +397,8 @@ export class HudController {
               ? 'Cavalry withdrew!'
               : 'Unit defeated!',
         );
+      } else if (ev.type === 'UNIT_UPGRADED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {
+        this.showToast(UNITS_BY_ID[ev.fromTypeId]!.name + ' upgraded to ' + UNITS_BY_ID[ev.toTypeId]!.name);
       } else if (ev.type === 'UNIT_REST_CHANGED') {
         const unit = this.state.units[ev.unitId];
         if (unit?.ownerCivId === this.human.id) {
@@ -532,6 +536,15 @@ export class HudController {
     const def = UNITS_BY_ID[unit.typeId];
     const status = unitStatus(unit);
     this.unitStatusEl.textContent = status === 'Ready' ? 'Ready for orders' : status;
+    const upgrade = unitUpgrade(this.state, unit);
+    document.getElementById('unit-upgrade')!.hidden = !upgrade;
+    if (upgrade) {
+      this.upgradeBtn.querySelector('img')!.src = unitPortrait(upgrade.target.id, unit.isArmy);
+      this.upgradeBtn.querySelector('span')!.textContent = 'Upgrade to ' + upgrade.target.name + ' · ' + upgrade.costGold + ' gold';
+      this.upgradeBtn.disabled = !!upgrade.reason;
+      document.getElementById('upgrade-note')!.textContent = upgrade.reason || 'Uses remaining movement';
+      this.upgradeBtn.onclick = () => this.actions.dispatch({ type: 'UPGRADE_UNIT', unitId: unit.id, targetTypeId: upgrade.target.id });
+    }
     this.cancelRoute.hidden = !unit.march;
     if (unit.march) {
       const target = unit.march.path[unit.march.path.length - 1]!;

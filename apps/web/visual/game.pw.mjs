@@ -265,6 +265,37 @@ test('group orders are contextual, cancellable and move all ready units just onc
   await expect(page.locator('#btn-move-group')).toBeHidden();
 });
 
+test('a researched replacement can be bought on home ground and is explained abroad', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('unit-cycle');
+    const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const human = state.civs.find(c => c.isHuman);
+    human.unlockedTechs.push('rifling');
+    human.gold = 50;
+    const away = { ...state.units.rider, typeId: 'musketman', movesLeft: 1 };
+    const home = { ...away, id: 'home-guard', pos: state.cities.city_rome_1.pos };
+    state.units = { [away.id]: away, [home.id]: home };
+    state.map.tiles[away.pos.y * state.map.width + away.pos.x].ownerCivId = null;
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-next-unit').click();
+  const upgrade = page.getByRole('button', { name: 'Upgrade to Rifleman · 15 gold' });
+  await expect(upgrade).toBeDisabled();
+  await expect(page.locator('#upgrade-note')).toHaveText('Return to your territory');
+  await page.locator('#btn-next-unit').click();
+  await expect(upgrade).toBeEnabled();
+  await expect(page.locator('#upgrade-note')).toHaveText('Uses remaining movement');
+  await upgrade.click();
+  await expect(page.locator('#hud-toast')).toHaveText('Musketman upgraded to Rifleman');
+  await page.locator('#btn-history').click();
+  await expect(page.locator('#event-history')).toContainText('Refitted as Rifleman for 15 gold.');
+});
+
 test('a scout can start and stop auto-exploration from its unit bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');

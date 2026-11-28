@@ -1,5 +1,7 @@
-import { CIVS_BY_ID, HEALING, UNITS_BY_ID } from '@meridian/content';
-import type { Civilization, GridCoord, Unit } from '../state/types.js';
+import { CIVS_BY_ID, HEALING, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { getTileIndex } from '../grid/iso.js';
+import { availableResource } from './diplomacy.js';
+import type { Civilization, GameState, GridCoord, ResourceId, Unit } from '../state/types.js';
 
 export function maxMoves(civ: Civilization, id: string): number {
   const def = UNITS_BY_ID[id]!,
@@ -10,6 +12,29 @@ export function maxMoves(civ: Civilization, id: string): number {
     (id === 'tank' && civ.era === 4 ? (effects?.tankMove ?? 0) : 0) +
     (id === 'horseman' ? (effects?.horseMove ?? 0) : 0)
   );
+}
+
+export function unitUpgrade(state: GameState, unit: Unit) {
+  const current = UNITS_BY_ID[unit.typeId]!;
+  const target = current.upgradesTo && UNITS_BY_ID[current.upgradesTo];
+  if (!target) return;
+  const civ = state.civs.find(c => c.id === unit.ownerCivId)!;
+  if (target.unlockTech && !civ.unlockedTechs.includes(target.unlockTech)) return;
+
+  const costGold = (target.cost - current.cost) * (unit.isArmy ? 3 : 1);
+  const tile = state.map.tiles[getTileIndex(unit.pos.x, unit.pos.y, state.map.width)]!;
+  let reason = '';
+  if (tile.ownerCivId !== civ.id) reason = 'Return to your territory';
+  else if (unit.transportId) reason = 'Disembark first';
+  else if (unit.resting) reason = 'Wake this unit first';
+  else if (!unit.movesLeft) reason = 'Wait for movement to refresh';
+  else if (unit.cargoUnitIds.length > (target.cargoCapacity ?? 0)) reason = 'Land excess cargo first';
+  else {
+    const missing = target.requiredResources.filter(id => availableResource(state, civ.id, id as ResourceId) < 1);
+    if (missing.length) reason = 'Requires ' + missing.map(id => RESOURCES_BY_ID[id]!.name).join(', ');
+    else if (civ.gold < costGold) reason = 'Need ' + (costGold - civ.gold) + ' more gold';
+  }
+  return { target, costGold, reason };
 }
 
 export function createUnit(id: string, civ: Civilization, typeId: string, pos: GridCoord, isArmy = false): Unit {

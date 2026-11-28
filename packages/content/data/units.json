@@ -16,6 +16,7 @@
   },
   {
     "id": "warrior",
+    "upgradesTo": "swordsman",
     "name": "Warrior",
     "era": 1,
     "unlockTech": null,
@@ -44,6 +45,7 @@
   },
   {
     "id": "archer",
+    "upgradesTo": "musketman",
     "name": "Archer",
     "era": 1,
     "unlockTech": "bronze_working",
@@ -58,6 +60,7 @@
   },
   {
     "id": "horseman",
+    "upgradesTo": "knight",
     "mounted": true,
     "name": "Horseman",
     "era": 1,
@@ -74,6 +77,7 @@
   },
   {
     "id": "swordsman",
+    "upgradesTo": "musketman",
     "name": "Legion / Swordsman",
     "era": 1,
     "unlockTech": "iron_working",
@@ -89,6 +93,7 @@
   },
   {
     "id": "galley",
+    "upgradesTo": "caravel",
     "name": "Galley",
     "era": 1,
     "unlockTech": "alphabet",
@@ -104,6 +109,7 @@
   },
   {
     "id": "pikeman",
+    "upgradesTo": "musketman",
     "name": "Pikeman",
     "era": 2,
     "unlockTech": "feudalism",
@@ -117,6 +123,7 @@
   },
   {
     "id": "knight",
+    "upgradesTo": "tank",
     "mounted": true,
     "name": "Knight",
     "era": 2,
@@ -134,6 +141,7 @@
   },
   {
     "id": "catapult",
+    "upgradesTo": "cannon",
     "name": "Catapult",
     "era": 2,
     "unlockTech": "mathematics",
@@ -149,6 +157,7 @@
   },
   {
     "id": "caravel",
+    "upgradesTo": "cruiser",
     "name": "Caravel",
     "era": 2,
     "unlockTech": "navigation",
@@ -163,6 +172,7 @@
   },
   {
     "id": "musketman",
+    "upgradesTo": "rifleman",
     "name": "Musketman",
     "era": 3,
     "unlockTech": "gunpowder",
@@ -179,6 +189,7 @@
   },
   {
     "id": "cannon",
+    "upgradesTo": "artillery",
     "name": "Cannon",
     "era": 3,
     "unlockTech": "metallurgy",
@@ -197,6 +208,7 @@
   },
   {
     "id": "rifleman",
+    "upgradesTo": "infantry",
     "name": "Rifleman",
     "era": 3,
     "unlockTech": "rifling",

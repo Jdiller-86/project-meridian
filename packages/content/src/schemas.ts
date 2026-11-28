@@ -28,6 +28,7 @@ export const TerrainDefSchema = z.object({
 export type TerrainDef = z.infer<typeof TerrainDefSchema>;
 
 export const UnitDefSchema = z.object({
+  upgradesTo: z.string().min(1).optional(),
   id: z.string().min(1),
   name: z.string().min(1),
   era: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),

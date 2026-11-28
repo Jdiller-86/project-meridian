@@ -40,6 +40,8 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
       const name = winner.isHuman || relation(state, human.id, winner.id).met ? CIVS_BY_ID[winner.templateId]!.name : 'A distant civilization';
       record(winner.isHuman ? 'Victory' : 'Defeat', name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.', [human.id, winner.id]);
+    } else if (event.type === 'UNIT_UPGRADED' && state.units[event.unitId]?.ownerCivId === human.id) {
+      record(UNITS_BY_ID[event.fromTypeId]!.name + ' upgraded', 'Refitted as ' + UNITS_BY_ID[event.toTypeId]!.name + ' for ' + event.costGold + ' gold.');
     } else if (event.type === 'TILE_IMPROVED') {
       const city = state.cities[event.cityId];
       if (city?.ownerCivId === human.id) record(IMPROVEMENTS_BY_ID[event.improvement]!.name + ' built',

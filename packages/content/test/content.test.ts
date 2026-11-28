@@ -51,6 +51,12 @@ describe('@meridian/content datasets', () => {
       for (const tech of civ.startingTechs) expect(TECHS_BY_ID[tech]).toBeDefined();
     }
     for (const unit of UNIT_LIST) {
+      if (unit.upgradesTo) {
+        const target = UNIT_LIST.find(u => u.id === unit.upgradesTo);
+        expect(target?.domain).toBe(unit.domain);
+        expect(target?.cost).toBeGreaterThan(unit.cost);
+        expect(target!.era).toBeGreaterThanOrEqual(unit.era);
+      }
       if (unit.unlockTech !== null) {
         expect(TECHS_BY_ID[unit.unlockTech]).toBeDefined();
       }

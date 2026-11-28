@@ -24,6 +24,7 @@ export type PlayerCommand =
   | { type: 'LAUNCH_SPACESHIP'; civId: CivId }
   | { type: 'MOVE_UNIT'; unitId: UnitId; path: GridCoord[]; moveStack?: boolean; queue?: boolean }
   | { type: 'SET_AUTO_EXPLORE'; unitId: UnitId; enabled: boolean }
+  | { type: 'UPGRADE_UNIT'; unitId: UnitId; targetTypeId: string }
   | { type: 'CANCEL_MOVE'; unitId: UnitId }
   | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord }
   | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
@@ -72,6 +73,7 @@ export type SimEvent =
     }
   | { type: 'ARMY_FORMED'; armyId: UnitId; consumedUnitIds: UnitId[]; tile: GridCoord }
   | { type: 'UNIT_REST_CHANGED'; unitId: UnitId; resting: boolean }
+  | { type: 'UNIT_UPGRADED'; unitId: UnitId; fromTypeId: string; toTypeId: string; costGold: number }
   | { type: 'UNIT_FORTIFIED'; unitId: UnitId }
   | { type: 'CITY_FOUNDED'; cityId: CityId; pos: GridCoord; name: string }
   | { type: 'CITY_GREW'; cityId: CityId; population: number }

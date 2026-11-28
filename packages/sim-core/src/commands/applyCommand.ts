@@ -1,4 +1,4 @@
-import { createUnit } from '../systems/units.js';
+import { createUnit, unitUpgrade } from '../systems/units.js';
 import { ARRIVAL_TURNS, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
 import {
@@ -299,6 +299,23 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
         delete unit.resting;
       }
       return { nextState, events: [{ type: 'UNIT_REST_CHANGED', unitId: unit.id, resting }] };
+    }
+    case 'UPGRADE_UNIT': {
+      const unit = nextState.units[cmd.unitId];
+      const upgrade = unit && unitUpgrade(nextState, unit);
+      if (!upgrade || upgrade.target.id !== cmd.targetTypeId)
+        return reject(state, cmd.type, 'No researched replacement available');
+      if (upgrade.reason) return reject(state, cmd.type, upgrade.reason);
+      const fromTypeId = unit.typeId;
+      nextState.civs[nextState.activeCivIndex]!.gold -= upgrade.costGold;
+      unit.typeId = upgrade.target.id;
+      unit.movesLeft = 0;
+      unit.fortified = false;
+      delete unit.march;
+      delete unit.autoExplore;
+      recomputeVisibility(nextState, unit.ownerCivId);
+      return { nextState, events: [{ type: 'UNIT_UPGRADED', unitId: unit.id, fromTypeId,
+        toTypeId: unit.typeId, costGold: upgrade.costGold }] };
     }
     case 'FORTIFY_UNIT': {
       const unit = nextState.units[cmd.unitId];
