@@ -21,6 +21,7 @@ export interface DealTerms {
 }
 
 export type PlayerCommand =
+  | { type: 'TERRAFORM_TILE'; cityId: CityId; tile: GridCoord; from: TerrainType }
   | { type: 'EMBARK'; unitId: UnitId; shipId: UnitId }
   | { type: 'SEND_CARAVAN' | 'RECALL_CARAVAN'; cityId: CityId; destinationId: CityId }
   | { type: 'DISEMBARK'; unitId: UnitId; target: GridCoord }
@@ -94,6 +95,7 @@ export type SimEvent =
   | { type: 'CITY_FOUNDED'; cityId: CityId; pos: GridCoord; name: string }
   | { type: 'CITY_GREW'; cityId: CityId; population: number }
   | { type: 'TILE_IMPROVED'; cityId: CityId; tile: GridCoord; improvement: string }
+  | { type: 'TILE_TERRAFORMED'; cityId: CityId; tile: GridCoord; from: TerrainType; to: TerrainType; gold: number }
   | { type: 'QUEUE_CHANGED'; cityId: CityId }
   | { type: 'WORK_TILE_CHANGED'; cityId: CityId; tile: GridCoord }
   | { type: 'PRODUCTION_SET'; cityId: CityId; itemId: string }

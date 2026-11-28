@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { governmentBenefit } from './codexEntries.js';
 import { majorEvents } from './majorEvents.js';
@@ -58,6 +58,11 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         ? 'The caravan is ready for a new assignment.' : 'The caravan has set out.';
       record(event.status === 'returned' ? 'Caravan delivery' : 'Caravan ' + event.status,
         towns + ' · ' + detail, [home.ownerCivId, host.ownerCivId]);
+    } else if (event.type === 'TILE_TERRAFORMED') {
+      const city = state.cities[event.cityId];
+      if (city?.ownerCivId === human.id) record('Earthworks completed', city.name + ' · ' +
+        TERRAIN_BY_ID[event.from]!.name + ' → ' + TERRAIN_BY_ID[event.to]!.name + ' at (' +
+        event.tile.x + ', ' + event.tile.y + ') for ' + event.gold + ' gold.');
     } else if (event.type === 'TILE_IMPROVED') {
       const city = state.cities[event.cityId];
       if (city?.ownerCivId === human.id) record(IMPROVEMENTS_BY_ID[event.improvement]!.name + ' built',

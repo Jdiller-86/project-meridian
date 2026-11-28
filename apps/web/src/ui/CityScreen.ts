@@ -1,7 +1,7 @@
-import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   improvementRecommendations, productionRecommendations, calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
-  caravanFleet, caravanDestinations, caravanReturns,
+  caravanFleet, caravanDestinations, caravanReturns, terraformPlots, tileYields,
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
@@ -61,12 +61,19 @@ export class CityScreen {
   private cityId = '';
   private section = 'production';
   private previewPlot = '';
+  private earthworks = false;
   private readonly dialog = document.querySelector<HTMLDialogElement>('#city-modal')!;
   private readonly focus = document.querySelector<CartographyDropdown>('#city-focus')!;
   private readonly filter = document.querySelector<CartographyDropdown>('#city-filter')!;
 
   constructor(private readonly dispatch: (cmd: GameCommand) => unknown, private readonly state: () => GameState) {
     id('btn-close-city').onclick = () => this.dialog.close();
+    id('city-earthworks').onclick = () => {
+      this.earthworks = !this.earthworks;
+      this.previewPlot = '';
+      id('growth-result').textContent = '';
+      this.render();
+    };
     this.dialog.onclick = e => { if (e.target === this.dialog) this.dialog.close(); };
     for (const btn of this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')) {
       btn.onclick = () => {
@@ -83,6 +90,7 @@ export class CityScreen {
   }
 
   open(cityId: string, section: 'production' | 'improvements' | 'trade' = 'production') {
+    this.earthworks = false;
     this.cityId = cityId;
     this.section = section;
     this.previewPlot = '';
@@ -233,10 +241,16 @@ export class CityScreen {
     const state = this.state();
     const width = state.map.width;
     const planning = this.section === 'improvements';
-    const choices = planning ? growthPlots(state, city, workforce.plots) : [];
+    const engineering = planning && this.earthworks;
+    const works = engineering ? terraformPlots(state, city) : [];
+    const choices = planning && !engineering ? growthPlots(state, city, workforce.plots) : [];
     const recommendations = choices.length ? improvementRecommendations(state, city, workforce, choices, y.netFood) : [];
     const civ = state.civs.find(c => c.id === city.ownerCivId)!;
     const remaining = city.pendingImprovements ?? 0;
+    const switchMode = id('city-earthworks') as HTMLButtonElement;
+    switchMode.disabled = !civ.unlockedTechs.includes(EARTHWORKS_TECH.id);
+    switchMode.textContent = switchMode.disabled ? 'Earthworks · requires ' + EARTHWORKS_TECH.name :
+      engineering ? 'Back to improvements' : 'Survey earthworks';
     id('city-growth').hidden = planning;
     id('city-growth-heading').hidden = planning;
     id('growth-plan').hidden = !planning;
@@ -250,6 +264,17 @@ export class CityScreen {
     if (planning) id('city-workers').textContent = choices.length ? 'Extra yield per turn when worked.' :
       workforce.plots.some(p => p.tile.improvement) ? '' : 'No improvements built yet.';
     const options = new Map(choices.map((p, index) => [p.tile, { ...p.improvement, number: index + 1 }]));
+    const surveys = new Map(works.map(({tile, work}, index) => [tile, {
+      name: TERRAIN_BY_ID[work.from]!.name + ' → ' + TERRAIN_BY_ID[work.to]!.name,
+      number:index + 1, work,
+    }]));
+    if (engineering) {
+      id('growth-title').textContent = 'Terraform terrain';
+      id('growth-help').textContent = 'Choose a numbered plot to preview a permanent change. Deposits, rivers and roads stay in place.';
+      id('city-plots-title').textContent = 'Earthworks survey';
+      id('city-workers').textContent = works.length ? 'Treasury · ' + civ.gold + ' gold' :
+        'No eligible mountains or hills in this city’s territory. Settlements, occupied enemy positions and discovery sites are excluded.';
+    }
     const preview = (key: string) => {
       this.previewPlot = key;
       id('growth-result').textContent = '';
@@ -269,7 +294,33 @@ export class CityScreen {
     const panel = id('growth-preview');
     panel.replaceChildren();
     const selected = planning && choices.find(p => this.previewPlot === p.tile.x + ', ' + p.tile.y);
-    panel.hidden = !selected;
+    const earthwork = works.find(p => this.previewPlot === p.tile.x + ', ' + p.tile.y);
+    panel.hidden = !selected && !earthwork;
+    if (earthwork) {
+      const {tile, work} = earthwork;
+      const before = tileYields(tile, civ, city);
+      const after = tileYields({...tile, terrain:work.to, improvement:undefined}, civ, city);
+      const report = (v: typeof after) => v.food + ' food · ' + v.prod + ' production · ' + v.trade + ' trade';
+      panel.append(entry('Plot ' + surveys.get(tile)!.number + ' · ' + surveys.get(tile)!.name,
+        'Now · ' + report(before) + '. After grading · ' + report(after) + ' when worked.',
+        '/assets/terrain_connected/portraits/' + work.to + '.png'),
+        el('p', work.from === 'mountain' ? 'Opens the pass to ordinary land units. Hills give defenders cover.' :
+          'Removes the hills’ defensive cover. Land units move faster on open plains.'));
+      if (tile.improvement) panel.append(el('p', 'Removes the ' + IMPROVEMENTS_BY_ID[tile.improvement]!.name + ' on this plot.'));
+      const build = action('Spend ' + work.gold + ' gold', 'Spend ' + work.gold + ' gold to terraform plot ' + surveys.get(tile)!.number,
+        'fund-earthworks', () => {
+          this.previewPlot = '';
+          this.dispatch({type:'TERRAFORM_TILE', cityId:city.id, tile:{x:tile.x,y:tile.y}, from:work.from});
+          if (this.state().map.tiles[tile.y * width + tile.x]?.terrain === work.to) {
+            id('growth-result').textContent = TERRAIN_BY_ID[work.to]!.name + ' at ' + tile.x + ', ' + tile.y + ' · ' + work.gold + ' gold spent.';
+            id('growth-result').focus();
+          }
+        });
+      build.disabled = civ.gold < work.gold;
+      build.classList.add('hud-btn-primary');
+      panel.append(build);
+      if (build.disabled) panel.append(el('small', 'Needs ' + (work.gold - civ.gold) + ' more gold.'));
+    }
     if (selected) {
       const {tile, improvement} = selected;
       const before = workforce.plots.find(p => p.tile === tile)!.yields[improvement.yield];
@@ -302,13 +353,13 @@ export class CityScreen {
     const cols = Math.max(...xs) - left + 2, rows = Math.max(...ys) - top + 2;
     const territory = id('city-territory');
     territory.classList.toggle('improvement-map', planning);
-    territory.setAttribute('aria-label', planning ? (choices.length ? 'Choose a plot to improve' : 'Improved land') : 'City territory and worker assignments');
+    territory.setAttribute('aria-label', engineering ? 'Choose a plot to terraform' : planning ? (choices.length ? 'Choose a plot to improve' : 'Improved land') : 'City territory and worker assignments');
     territory.style.aspectRatio = (2 * cols) + ' / ' + rows;
     territory.replaceChildren(...cells.map(({ tile, x, y }, i) => {
       const plot = workforce.plots[i - 1];
       const coord = tile.x + ', ' + tile.y;
       const pinned = plot?.locked ?? false;
-      const option = options.get(tile);
+      const option = engineering ? surveys.get(tile) : options.get(tile);
       const label = i === 0 ? 'City center' : planning ? (option ? 'Preview ' + option.name + ', plot ' + option.number : tile.improvement ? IMPROVEMENTS_BY_ID[tile.improvement]!.name : 'Unavailable') + ' at ' + coord :
         (pinned ? 'Unpin' : 'Pin') + ' ' + tile.terrain + ' at ' + coord;
       const tileButton = action('', label, 'map-' + tile.x + '-' + tile.y, () =>
@@ -353,8 +404,22 @@ export class CityScreen {
       }
       return tileButton;
     }));
-    const plotRows = workforce.plots.flatMap<HTMLElement>(({tile, yields, locked}, i) => {
+    const ledger = engineering ? workforce.plots.filter(p => surveys.has(p.tile))
+      .sort((a, b) => surveys.get(a.tile)!.number - surveys.get(b.tile)!.number) : workforce.plots;
+    const plotRows = ledger.flatMap<HTMLElement>(({tile, yields, locked}, i) => {
       const coord = tile.x + ', ' + tile.y;
+      if (engineering) {
+        const survey = surveys.get(tile)!;
+        const row = action('', 'Preview ' + survey.name + ' at ' + coord, 'earthwork-' + coord, () => preview(coord));
+        row.className = 'plot-choice';
+        row.setAttribute('aria-pressed', String(earthwork?.tile === tile));
+        const number = el('span', String(survey.number));
+        number.className = 'plot-number';
+        const copy = el('span');
+        copy.append(el('strong', survey.name), el('small', coord));
+        row.append(number, image('/assets/terrain_connected/portraits/' + tile.terrain + '.png'), copy, el('span', survey.work.gold + ' gold'));
+        return earthwork?.tile === tile ? [row, panel] : [row];
+      }
       if (planning && choices.length) {
         const option = options.get(tile);
         if (!option) return [];
@@ -398,7 +463,7 @@ export class CityScreen {
       row.append(btn);
       return row;
     });
-    if (!selected) plotRows.push(panel);
+    if (!selected && !earthwork) plotRows.push(panel);
     id('city-plots').replaceChildren(...plotRows);
   }
 

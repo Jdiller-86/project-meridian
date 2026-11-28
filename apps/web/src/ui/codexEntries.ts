@@ -5,6 +5,8 @@ import {
   CIV_LIST,
   TECHS_BY_ID,
   DISCOVERIES,
+  EARTHWORKS_TECH,
+  TERRAIN_BY_ID,
   SITE_DEFENSES,
   GOVERNMENTS,
   RESOURCE_LIST,
@@ -259,6 +261,11 @@ for (const [id, name, tech] of [['engineering','River road trade','engineering']
   add({ key: 'unlocks/' + id, name, kind: 'Infrastructure', category: 'techs', image: art('techs', discovery.id),
     description: discovery.description, facts: [], links: [group('Required technology', [techKey(discovery.id)]), group('Field guide', ['mechanics/roads'])] });
 }
+add({ key: 'unlocks/earthworks', name: 'Earthworks', kind: 'Infrastructure', category: 'techs',
+  image: art('techs', EARTHWORKS_TECH.id),
+  description: 'Open Improvements in a city and choose Survey earthworks. Select an owned plot to preview its yields and fund one permanent change. Grading removes its improvement and preserves its roads, rivers and resource deposit.',
+  facts: EARTHWORKS_TECH.earthworks!.map(work => [TERRAIN_BY_ID[work.from]!.name + ' → ' + TERRAIN_BY_ID[work.to]!.name, work.gold + ' gold']),
+  links: [group('Required technology', [techKey(EARTHWORKS_TECH.id)]), group('Terrain', ['terrain/mountain', 'terrain/hills', 'terrain/plains'])] });
 add({ key: 'unlocks/coastal_embarkation', name: 'Coastal embarkation', kind: 'Movement', category: 'techs',
   image: art('techs', 'navigation'), description: 'Move any land unit onto a Coast tile to launch a small boat. Embarking and landing use the rest of the turn. Embarked units can defend themselves. Load them aboard a Galley or Caravel to cross Ocean.',
   facts: [], links: [group('Field guide', ['mechanics/transport']), group('Required technology', [techKey('navigation')])] });

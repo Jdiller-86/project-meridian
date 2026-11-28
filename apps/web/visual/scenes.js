@@ -12,6 +12,7 @@ import {
 } from '@meridian/sim-core';
 import { CIVS_BY_ID } from '@meridian/content';
 import { saveGameState } from '../src/storage/saveStore.ts';
+export { applyCommand } from '@meridian/sim-core';
 
 // Paint an opaque environmental foreground directly behind the Greek starting stack.
 export async function unitMarkerScene() {

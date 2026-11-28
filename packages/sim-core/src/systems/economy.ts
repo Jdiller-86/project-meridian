@@ -4,9 +4,10 @@ import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { ECONOMIC_TARGET, checkVictory, isEliminated, removeDefeatedForces } from './victory.js';
-import { availableResource, relation, updateContacts } from './diplomacy.js';
+import { atWar, availableResource, relation, updateContacts } from './diplomacy.js';
 import {
   CIVS_BY_ID,
+  EARTHWORKS_TECH,
   GOVERNMENTS_BY_ID,
   HEALING,
   IMPROVEMENTS,
@@ -139,6 +140,19 @@ export function cityWorkforce(state: GameState, city: City) {
   const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
   const happyCap = 3 + luxuries.length + buildingBonus(city.buildings, 'happiness');
   return { plots, happyCap, workers: Math.min(city.population, happyCap, plots.length) };
+}
+
+export function terraformPlots(state: GameState, city: City) {
+  const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  if (!civ.unlockedTechs.includes(EARTHWORKS_TECH.id)) return [];
+  const occupied = new Set([...Object.values(state.cities), ...Object.values(state.units)
+    .filter(unit => atWar(state, civ.id, unit.ownerCivId))].map(actor => getTileIndex(actor.pos.x, actor.pos.y, state.map.width)));
+  return state.map.tiles.flatMap((tile, index) => {
+    if (tile.ownerCityId !== city.id || tile.ownerCivId !== civ.id || occupied.has(index) ||
+        tile.hasRuins || tile.hasVillage || tile.hasBarbarianCamp) return [];
+    const work = EARTHWORKS_TECH.earthworks!.find(rule => rule.from === tile.terrain);
+    return work ? [{tile, work}] : [];
+  });
 }
 
 export function growthPlots(state: GameState, city: City, plots?: ReturnType<typeof cityWorkforce>['plots']) {

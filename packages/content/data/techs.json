@@ -490,6 +490,10 @@
   },
   {
     "id": "industrialization",
+    "earthworks": [
+      { "from": "mountain", "to": "hills", "gold": 400 },
+      { "from": "hills", "to": "plains", "gold": 200 }
+    ],
     "name": "Industrialization",
     "era": 3,
     "cost": 520,
@@ -499,12 +503,13 @@
     ],
     "unlocks": [
       "factory",
-      "artillery"
+      "artillery",
+      "earthworks"
     ],
     "advice": {
       "trade": "Factories can expand the output of our workshops."
     },
-    "description": "Build Factories for a 50% production modifier. Industrialization also unlocks Artillery, which needs Oil from Combustion before you can train it."
+    "description": "Fund earthworks to cut mountains into hills or grade hills into plains. Build Factories for a 50% production modifier. Artillery requires Oil from Combustion."
   },
   {
     "id": "medicine",

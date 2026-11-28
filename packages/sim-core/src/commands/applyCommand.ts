@@ -21,6 +21,7 @@ import {
   getAvailableBuilds,
   cityWorkforce,
   growthPlots,
+  terraformPlots,
   startWorldBank,
   isProductionAvailable,
   getProductionItemCost,
@@ -35,7 +36,7 @@ import type { CommandResult, GameCommand, SimEvent } from './types.js';
 
 // Keep snapshots replayable without copying every tile for a unit order.
 function cloneState(state: GameState, cmd: GameCommand): GameState {
-  const changesTerritory = ['END_TURN', 'FOUND_CITY', 'ATTACK_TILE'].includes(cmd.type);
+  const changesTerritory = ['END_TURN', 'FOUND_CITY', 'ATTACK_TILE', 'TERRAFORM_TILE'].includes(cmd.type);
   const tiles = changesTerritory ? state.map.tiles.map((t) => ({ ...t })) : state.map.tiles.slice();
   const units: GameState['units'] = {};
   for (const unit of Object.values(state.units))
@@ -431,6 +432,23 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
       };
     }
 
+    case 'TERRAFORM_TILE': {
+      const city = nextState.cities[cmd.cityId]!;
+      const plot = terraformPlots(nextState, city).find(({tile, work}) =>
+        tile.x === cmd.tile.x && tile.y === cmd.tile.y && work.from === cmd.from);
+      if (!plot) return reject(state, cmd.type, 'Earthworks unavailable on this plot');
+      const {tile, work} = plot;
+      const civ = nextState.civs[nextState.activeCivIndex]!;
+      if (civ.gold < work.gold) return reject(state, cmd.type, 'Insufficient gold for earthworks');
+      civ.gold -= work.gold;
+      tile.terrain = work.to;
+      delete tile.improvement;
+      rebuildBorders(nextState);
+      for (const player of nextState.civs) recomputeVisibility(nextState, player.id);
+      updateContacts(nextState);
+      return {nextState, events:[{type:'TILE_TERRAFORMED', cityId:city.id, tile:{x:tile.x, y:tile.y},
+        from:work.from, to:work.to, gold:work.gold}]};
+    }
     case 'IMPROVE_TILE': {
       const city = nextState.cities[cmd.cityId]!;
       const plot = growthPlots(nextState, city).find(p => p.tile.x === cmd.tile.x && p.tile.y === cmd.tile.y);

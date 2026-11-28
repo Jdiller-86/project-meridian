@@ -86,7 +86,7 @@ export const mechanicsGuides: Guide[] = [
       ['Improve a tile', 'Each population gain earns the city one tile improvement. Open Improvements in the city menu. Preview an advisor’s pick or another numbered plot beside the city center or an improved tile, then choose Build. Farms add food, mines add production, and trading posts add trade when a citizen works the land. A known resource can change which improvement fits. Unspent choices stay with the city.'],
       ['Check happiness', 'Pin a plot in the Citizens ledger to reserve a worker there. The governor fills improved plots first and uses your focus to rank assignments. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
     ],
-    related: ['units/settler', 'buildings/granary', 'mechanics/production', 'mechanics/roads'],
+    related: ['units/settler', 'buildings/granary', 'mechanics/production', 'mechanics/roads', 'unlocks/earthworks'],
   },
   {
     id: 'production', name: 'Production and rush-buying', illustration: ['actions', 'rush_buy'],
@@ -104,7 +104,7 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'Gold goes into your treasury. The campaign header shows your balance and net income per turn.',
     sections: [
       ['Expedition gold', 'Gold from a barbarian camp, village or ancient ruins is added immediately. Your event history records the amount.'],
-      ['Spend gold', 'Use the treasury to rush eligible city production or pay for a resource in Diplomacy.'],
+      ['Spend gold', 'Use the treasury to rush eligible city production or pay for a resource in Diplomacy. After Industrialization, open a city’s Improvements and select Survey earthworks to reshape a mountain or hill in its territory.'],
     ],
     related: ['mechanics/production', 'mechanics/diplomacy', 'sites/camp', 'sites/village', 'sites/ruins'],
   },

@@ -4,6 +4,7 @@ import {
   BUILDINGS_BY_ID,
   CIVS_BY_ID,
   GOVERNMENTS,
+  EARTHWORKS_TECH,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
   UNITS_BY_ID,
@@ -20,6 +21,7 @@ import {
   getProductionItemCost,
   getAvailableBuilds,
   growthPlots,
+  terraformPlots,
   isProductionAvailable,
   getAvailableTechs,
 } from '../systems/economy.js';
@@ -288,6 +290,17 @@ export function runAiTurn(
     }
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
+      if (civ.unlockedTechs.includes(EARTHWORKS_TECH.id)) {
+        const neighbors = (p: GridCoord) => getNeighbors8(p, state.map.width, state.map.height);
+        const openLand = (p: GridCoord) => TERRAIN_BY_ID[tileAt(state, p).terrain]!.domain === 'land';
+        // An isolated city can open a pass to surveyed land beyond its ring of peaks.
+        if (!neighbors(city.pos).some(openLand)) {
+          const pass = terraformPlots(state, city).find(({tile, work}) => work.from === 'mountain' &&
+            distance(state, tile, city.pos) === 1 && state.civs[state.activeCivIndex]!.gold >= 2 * work.gold &&
+            neighbors(tile).some(p => !same(p, city.pos) && isVisible(state, p) && openLand(p)));
+          if (pass) issue({type:'TERRAFORM_TILE', cityId:city.id, tile:{x:pass.tile.x, y:pass.tile.y}, from:pass.work.from});
+        }
+      }
       if ((city.caravans ?? 0) > (city.tradeRoutes?.length ?? 0)) {
         const routes = caravanDestinations(state,city);
         const destination = routes.find(r => r.city.ownerCivId !== civId) ?? routes[0];

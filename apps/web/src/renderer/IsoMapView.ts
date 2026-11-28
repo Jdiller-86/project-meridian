@@ -506,6 +506,10 @@ export class IsoMapView {
     ) {
       this.ground.reset();
       this.variants = terrainVariants(nextState);
+    } else if (events.some(event => event.type === 'TILE_TERRAFORMED') ||
+        (!events.length && nextState.map.tiles !== previous.map.tiles &&
+          nextState.map.tiles.some((tile, i) => tile.terrain !== previous.map.tiles[i]?.terrain))) {
+      this.variants = terrainVariants(nextState);
     }
     for (const id of this.unitFacing.keys()) if (!nextState.units[id]) this.unitFacing.delete(id);
     this.hoverKey = '';

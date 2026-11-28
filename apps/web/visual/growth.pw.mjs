@@ -1,5 +1,98 @@
 import { expect, test } from '@playwright/test';
 
+test('the map redraws a surveyed mountain as hills, then removes its relief on plains', async ({page}) => {
+  await page.goto('/');
+  const stages = await page.evaluate(async () => {
+    const {applyCommand, prepareScene} = await import('/visual/scenes.js');
+    const {loadGameState} = await import('/src/storage/saveStore.ts');
+    const {IsoMapView} = await import('/src/renderer/IsoMapView.ts');
+    await prepareScene('city-growth');
+    let state = await loadGameState('autosave');
+    const city = state.cities.city_rome_1;
+    const civ = state.civs.find(c => c.id === city.ownerCivId);
+    civ.gold = 600;
+    civ.unlockedTechs.push('industrialization');
+    const tile = state.map.tiles.find(t => t.ownerCityId === city.id &&
+      (t.x !== city.pos.x || t.y !== city.pos.y) && !t.hasRuins && !t.hasVillage && !t.hasBarbarianCamp);
+    tile.terrain = 'mountain';
+    const view = await IsoMapView.create(document.querySelector('#app'), state);
+    view.app.ticker.stop();
+    view.centerOnHome();
+    view.camera.tick(10, true);
+    view.world.position.set(view.camera.x, view.camera.y);
+    const key = tile.x + ',' + tile.y;
+    function relief() {
+      view.renderVisibleWindow(true);
+      view.app.render();
+      if (!view.tileSprites.has(key)) return 'offscreen';
+      const sprite = view.reliefSprites.get(key);
+      return sprite ? Object.keys(view.features.textures).find(name => view.features.textures[name] === sprite.texture) : 'flat';
+    }
+    const stages = [relief()];
+    for (const from of ['mountain','hills']) {
+      const result = applyCommand(state, {type:'TERRAFORM_TILE', cityId:city.id, tile:{x:tile.x,y:tile.y}, from});
+      state = result.nextState;
+      view.setState(state, result.events);
+      stages.push(relief());
+    }
+    return stages;
+  });
+  expect(stages).toEqual([expect.stringMatching(/^mountain_/), expect.stringMatching(/^hills_/), 'flat']);
+});
+
+for (const width of [390, 1280]) {
+  test('an industrial city surveys and funds earthworks at ' + width, async ({page}, info) => {
+    await page.setViewportSize({width, height:844});
+    await page.goto('/');
+    const plot = await page.evaluate(async () => {
+      await (await import('/visual/scenes.js')).prepareScene('city-growth');
+      const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+      const state = await loadGameState('autosave');
+      const city = state.cities.city_rome_1;
+      city.productionQueue = [];
+      const owner = state.civs.find(c => c.id === city.ownerCivId);
+      owner.unlockedTechs.push('industrialization');
+      owner.era = 3;
+      owner.gold = 600;
+      const tile = state.map.tiles.find(t => t.ownerCityId === city.id &&
+        (t.x !== city.pos.x || t.y !== city.pos.y) &&
+        !Object.values(state.units).some(u => u.pos.x === t.x && u.pos.y === t.y));
+      Object.assign(tile, {terrain:'mountain', improvement:undefined, hasRuins:false, hasVillage:false, hasBarbarianCamp:false});
+      await saveGameState('autosave', state);
+      return {x:tile.x, y:tile.y};
+    });
+    await page.reload();
+    await page.locator('#start-continue').click();
+    await page.getByRole('button', {name:/Choose production.*Rome/}).click();
+    const city = page.locator('#city-modal');
+    await city.getByRole('button', {name:/^Improvements/}).click();
+    await city.getByRole('button', {name:'Survey earthworks'}).click();
+    const marker = city.locator('[data-city-action="map-' + plot.x + '-' + plot.y + '"]');
+    await marker.click();
+    const preview = city.locator('#growth-preview');
+    await expect(preview).toContainText('Opens the pass');
+    await expect(preview).toContainText('After grading');
+    await preview.locator('img').evaluate(img => img.decode());
+    await page.screenshot({path:info.outputPath('earthworks-preview.png')});
+    await preview.getByRole('button', {name:/Spend 400 gold/}).click();
+    await expect(city.locator('#growth-result')).toContainText('400 gold spent');
+    await expect(marker).toHaveCSS('background-image', /hills\.png/);
+    await expect(city.locator('#city-workers')).toContainText('200 gold');
+    await city.locator('[data-city-action="earthwork-' + plot.x + ', ' + plot.y + '"]').click();
+    await preview.getByRole('button', {name:/Spend 200 gold/}).click();
+    await expect(marker).toHaveCSS('background-image', /plains\.png/);
+    await expect(marker).toBeDisabled();
+    await expect(city.locator('#growth-result')).toContainText('200 gold spent');
+    await city.locator('#city-plots').getByRole('button', {name:/^Preview Hills/}).first().click();
+    await expect(preview.getByRole('button', {name:/Spend 200 gold/})).toBeDisabled();
+    await expect(preview).toContainText('Needs 200 more gold');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', {name:'Back to map'}).click();
+    await page.locator('#btn-history').click();
+    await expect(page.locator('#event-history')).toContainText('Earthworks completed');
+  });
+}
+
 test('a city keeps its remaining improvement when it runs out of eligible land', async ({page}) => {
   await page.goto('/');
   await page.evaluate(async () => {
@@ -21,6 +114,7 @@ test('a city keeps its remaining improvement when it runs out of eligible land',
   await page.getByRole('button', {name:/Choose production.*Rome/}).click();
   const city = page.locator('#city-modal');
   await city.getByRole('button', {name:/^Improvements/}).click();
+  await expect(city.getByRole('button', {name:'Earthworks · requires Industrialization'})).toBeDisabled();
   await city.locator('#growth-advice button').click();
   await expect(city.locator('#city-improvement-count')).toHaveText('2');
   await city.getByRole('button', {name:'Build Farm'}).click();
