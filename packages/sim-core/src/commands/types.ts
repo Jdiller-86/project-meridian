@@ -69,7 +69,8 @@ export interface CombatTerrain {
 
 export type SimEvent =
   | { type: 'CONQUEST_CONTINUED'; civId: CivId }
-  | { type: 'CARAVAN_ROUTE'; cityId: CityId; destinationId: CityId; status: 'departed' | 'recalled' | 'interrupted' | 'returned'; food?: number; gold?: number; hostGold?: number }
+  | { type: 'FREIGHT_MOVED'; cityId: CityId; destinationId: CityId; tiles: number[] }
+  | { type: 'CARAVAN_ROUTE'; cityId: CityId; destinationId: CityId; status: 'departed' | 'recalled' | 'interrupted' | 'returned'; freight?: boolean; food?: number; gold?: number; hostGold?: number }
   | { type: 'SITE_DEFENSE_RECOVERED'; target: GridCoord; hp: number }
   | { type: 'RANGED_ATTACK_RESOLVED'; attackerId: UnitId; defenderId: UnitId | null; siteOwnerId?: CivId; target: GridCoord;
       damage: number; defenderHpAfter: number; terrain: CombatTerrain | null }

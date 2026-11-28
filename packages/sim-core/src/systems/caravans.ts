@@ -2,8 +2,8 @@ import { BUILDINGS_BY_ID, CARAVANS, TERRAIN_BY_ID } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { CaravanRoute, City, GameState } from '../state/types.js';
-import { ROAD_DIRECTIONS } from './borders.js';
-import { atWar, relation } from './diplomacy.js';
+import { roadConnected, ROAD_DIRECTIONS } from './borders.js';
+import { atWar, availableResource, relation } from './diplomacy.js';
 import { hasBit, knowsCity } from './visibility.js';
 
 export function caravanFleet(state: GameState, civId: string) {
@@ -21,7 +21,7 @@ export function caravanReturns(distance: number, foreign: boolean) {
     hostGold: foreign ? distance * CARAVANS.hostGoldPerTile : 0};
 }
 
-export function caravanDestinations(state: GameState, home: City) {
+function findDestinations(state: GameState, home: City, railOnly: boolean) {
   const civ = state.civs.find(c => c.id === home.ownerCivId)!;
   const {tiles, width, height} = state.map;
   const start = getTileIndex(home.pos.x, home.pos.y, width);
@@ -40,6 +40,7 @@ export function caravanDestinations(state: GameState, home: City) {
       const t = tiles[n]!;
       if (TERRAIN_BY_ID[t.terrain]!.domain !== 'land' || t.hasBarbarianCamp ||
           (t.ownerCivId && atWar(state,civ.id,t.ownerCivId))) continue;
+      if (railOnly && !railLink(state,index,n)) continue;
       parent.set(n,index);
       next.push(n);
       const city = targets.get(n);
@@ -53,6 +54,42 @@ export function caravanDestinations(state: GameState, home: City) {
     frontier = next;
   }
   return options;
+}
+
+export function freightPowered(state: GameState, civId: string) {
+  return !!state.civs.find(c => c.id === civId)?.unlockedTechs.includes('railroads') && availableResource(state,civId,'coal') > 0;
+}
+
+function roadDirection(state: GameState, from: number, to: number) {
+  const {tiles,width} = state.map, a = tiles[from]!, b = tiles[to]!;
+  return ROAD_DIRECTIONS.findIndex(([dx,dy]) => wrapX(a.x + dx,width) === b.x && a.y + dy === b.y);
+}
+
+function railLink(state: GameState, from: number, to: number) {
+  const a = state.map.tiles[from]!, b = state.map.tiles[to]!;
+  if (!a.hasRailroad || !b.hasRailroad) return false;
+  const d = roadDirection(state,from,to);
+  return d >= 0 && roadConnected(a,b,d);
+}
+
+export function caravanService(state: GameState, owner: string, path: number[], step = 0) {
+  const distance = path.length - 1;
+  const powered = freightPowered(state,owner);
+  const train = powered && path.every((to,i) => i === 0 || railLink(state,path[i-1]!,to));
+  const speed = train ? CARAVANS.freightSpeed : 1;
+  const turns = Math.ceil(Math.max(0,distance-step)/speed) + Math.ceil(Math.min(distance,2*distance-step)/speed);
+  return {powered,train,speed,turns};
+}
+
+export function caravanDestinations(state: GameState, home: City) {
+  const roads = findDestinations(state,home,false);
+  if (!roads.length || !freightPowered(state,home.ownerCivId)) return roads;
+  // A continuous railway can beat the shortest road, even if it bends around a hill.
+  const rails = new Map(findDestinations(state,home,true).map(r => [r.city.id,r]));
+  return roads.map(road => {
+    const rail = rails.get(road.city.id);
+    return rail && Math.ceil((rail.path.length-1)/CARAVANS.freightSpeed) <= road.path.length-1 ? rail : road;
+  });
 }
 
 export function caravanTile(route: CaravanRoute, step = route.step) {
@@ -83,30 +120,43 @@ export function advanceCaravans(state: GameState, home: City): SimEvent[] {
   const {tiles,width} = state.map;
   home.tradeRoutes = home.tradeRoutes.flatMap(route => {
     const distance = route.path.length - 1;
-    const from = tiles[caravanTile(route)]!, to = tiles[caravanTile(route,route.step + 1)]!;
-    if (to.hasBarbarianCamp || Object.values(state.units).some(u => u.pos.x === to.x && u.pos.y === to.y && atWar(state,home.ownerCivId,u.ownerCivId))) {
-      events.push({type:'CARAVAN_ROUTE',cityId:home.id,destinationId:route.destinationId,status:'interrupted'});
-      return [];
+    const {powered,train,speed} = caravanService(state,home.ownerCivId,route.path,route.step);
+    const stop = route.step < distance ? distance : 2 * distance;
+    const end = Math.min(route.step + speed,stop);
+    for (let leg = route.step; leg < end; leg++) {
+      const fromIndex = caravanTile(route,leg), toIndex = caravanTile(route,leg+1);
+      const from = tiles[fromIndex]!, to = tiles[toIndex]!;
+      if (to.hasBarbarianCamp || (to.ownerCivId && atWar(state,home.ownerCivId,to.ownerCivId)) ||
+          Object.values(state.units).some(u => u.pos.x === to.x && u.pos.y === to.y && atWar(state,home.ownerCivId,u.ownerCivId))) {
+        events.push({type:'CARAVAN_ROUTE',cityId:home.id,destinationId:route.destinationId,status:'interrupted'});
+        return [];
+      }
+      if (train) continue;
+      const dir = roadDirection(state,fromIndex,toIndex);
+      // Older saves can represent intersections as adjoining cardinal road tiles.
+      for (const tile of [from,to]) if (tile.hasRoad && tile.roadLinks === undefined) {
+        tile.roadLinks = ROAD_DIRECTIONS.reduce((bits,[dx,dy],i) => {
+          const neighbor = tiles[getTileIndex(tile.x+dx,tile.y+dy,width)];
+          return neighbor && roadConnected(tile,neighbor,i) ? bits | (1 << i) : bits;
+        },0);
+      }
+      from.hasRoad = to.hasRoad = true;
+      from.roadLinks = (from.roadLinks ?? 0) | (1 << dir);
+      to.roadLinks = (to.roadLinks ?? 0) | (1 << ((dir+4)%8));
+      if (powered) {
+        if (!from.ownerCivId) from.hasRailroad = true;
+        if (!to.ownerCivId) to.hasRailroad = true;
+      }
     }
-    const dir = ROAD_DIRECTIONS.findIndex(([x,y]) => wrapX(from.x+x,width) === to.x && from.y+y === to.y);
-    // Older saves can represent intersections as adjoining cardinal road tiles.
-    for (const tile of [from,to]) if (tile.hasRoad && tile.roadLinks === undefined) {
-      tile.roadLinks = ROAD_DIRECTIONS.reduce((bits,[dx,dy],i) => {
-        const neighbor = tiles[getTileIndex(tile.x+dx,tile.y+dy,width)];
-        return neighbor?.hasRoad && (neighbor.roadLinks === undefined ? i % 2 === 0 : neighbor.roadLinks & (1 << ((i+4)%8)))
-          ? bits | (1 << i) : bits;
-      },0);
-    }
-    from.hasRoad = to.hasRoad = true;
-    from.roadLinks = (from.roadLinks ?? 0) | (1 << dir);
-    to.roadLinks = (to.roadLinks ?? 0) | (1 << ((dir+4)%8));
-    const step = (route.step + 1) % (2 * distance);
+    const step = end % (2 * distance);
+    if (train) events.push({type:'FREIGHT_MOVED',cityId:home.id,destinationId:route.destinationId,
+      tiles:Array.from({length:end-route.step+1},(_,i) => caravanTile(route,route.step+i))});
     if (!step) {
       const reward = caravanReturns(distance,home.ownerCivId !== route.partnerId);
       home.foodProgress += reward.food;
       state.civs.find(c => c.id === home.ownerCivId)!.gold += reward.gold;
       state.civs.find(c => c.id === route.partnerId)!.gold += reward.hostGold;
-      events.push({type:'CARAVAN_ROUTE',cityId:home.id,destinationId:route.destinationId,status:'returned',...reward});
+      events.push({type:'CARAVAN_ROUTE',cityId:home.id,destinationId:route.destinationId,status:'returned',...(train && {freight:true}),...reward});
     }
     return [{...route,step}];
   });

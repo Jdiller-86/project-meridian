@@ -321,6 +321,8 @@ async function bootstrap(): Promise<void> {
                 case 'GLOBAL_ALERT':
                 case 'VICTORY':
                   return true;
+                case 'FREIGHT_MOVED':
+                  return step.nextState.cities[e.cityId]?.ownerCivId === human.id || e.tiles.every(i => visible(step.nextState.map.tiles[i]!));
                 case 'UNIT_MOVED':
                   return step.nextState.units[e.unitId]?.ownerCivId === human.id || (visible(e.to) && visible(e.from));
                 case 'AUTO_EXPLORE_CHANGED':

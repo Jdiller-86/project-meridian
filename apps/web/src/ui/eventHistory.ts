@@ -62,7 +62,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       const detail = event.status === 'returned' ? earnings + '.' : event.status === 'interrupted'
         ? 'The route closed. The unfinished trip earned no payment.' : event.status === 'recalled'
         ? 'The caravan is ready for a new assignment.' : 'The caravan has set out.';
-      record(event.status === 'returned' ? 'Caravan delivery' : 'Caravan ' + event.status,
+      record(event.status === 'returned' ? (event.freight ? 'Rail freight delivery' : 'Caravan delivery') : 'Caravan ' + event.status,
         towns + ' · ' + detail, [home.ownerCivId, host.ownerCivId]);
     } else if (event.type === 'TILE_TERRAFORMED') {
       const city = state.cities[event.cityId];

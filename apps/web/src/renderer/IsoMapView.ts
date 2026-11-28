@@ -41,6 +41,8 @@ import {
   TILE_H,
   TILE_W,
   caravanTile,
+  caravanService,
+  ROAD_DIRECTIONS,
   tileYields,
   chebyshevDistance,
   canEmbark,
@@ -70,6 +72,7 @@ import {
 
 // The same tile appears one map width farther along the isometric x axis each lap.
 const nearestColumn = (x: number, near: number, width: number) => x + Math.round((near - x) / width) * width;
+const trainFrames = ['train_se','train_s','train_sw','train_w','train_nw','train_n','train_ne','train_e'] as const;
 const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
 interface CityAtlas extends SpritesheetData {
   frames: Record<string, SpritesheetFrameData & { chimney: GridCoord; diamondWidth: number }>;
@@ -221,6 +224,8 @@ export class IsoMapView {
 
   private readonly tileSprites = new Map<string, Sprite>();
   private readonly roadWaterMask = new Sprite();
+  private readonly freightTrips = new Map<string,{tiles:number[]; start:number}>();
+  private visibleTrains: {route:string; sprite:Sprite; stopped:Texture; dir:number; stopT:number; x:number; y:number}[] = [];
   private readonly landmarkSprites = new Map<string, Sprite>();
   private readonly citySprites = new Map<string, Sprite>();
   private readonly cityBanners = new Map<string, Container>();
@@ -422,7 +427,7 @@ export class IsoMapView {
         src: '/assets/' + path + '/atlas.json',
         data: {
           cachePrefix: path + '/',
-          textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') || path.startsWith('units/') || path === 'armies' || path === 'ui/resources' },
+          textureOptions: { autoGenerateMipmaps: path.startsWith('terrain_connected/') || path.startsWith('units/') || path === 'trade/locomotive' || path === 'armies' || path === 'ui/resources' },
         },
       });
     const [
@@ -437,6 +442,7 @@ export class IsoMapView {
       chrome,
       clouds,
       wildlife,
+      locomotives,
       cities,
       sites,
       village,
@@ -466,6 +472,7 @@ export class IsoMapView {
       ),
       atlas('ambient/clouds'),
       atlas('ambient/wildlife'),
+      atlas('trade/locomotive'),
       atlas<CityAtlas>('cities'),
       atlas('terrain_connected/sites'),
       Assets.load<Texture>({ src: '/assets/events/village.webp', data: { autoGenerateMipmaps: true } }),
@@ -492,7 +499,7 @@ export class IsoMapView {
       new AmbientWorldLayer(clouds, wildlife),
       cities,
       { ...sites.textures, village },
-      wildlife.textures,
+      {...wildlife.textures,...locomotives.textures},
       armies,
       Object.fromEntries(units),
       callbacks,
@@ -511,6 +518,7 @@ export class IsoMapView {
       nextState.map.width !== previous.map.width ||
       nextState.map.height !== previous.map.height
     ) {
+      this.freightTrips.clear();
       this.ground.reset();
       this.variants = terrainVariants(nextState);
     } else if (events.some(event => event.type === 'TILE_TERRAFORMED') ||
@@ -530,7 +538,9 @@ export class IsoMapView {
 
     for (const ev of events) {
       const animate = this.effects && !this.reducedMotion.matches;
-      if (ev.type === 'UNIT_MOVED') {
+      if (ev.type === 'FREIGHT_MOVED' && animate) {
+        this.freightTrips.set(ev.cityId+'/'+ev.destinationId,{tiles:ev.tiles,start:performance.now()});
+      } else if (ev.type === 'UNIT_MOVED') {
         const dir = computeFacing(ev.from, ev.to, this.state.map.width);
         this.unitFacing.set(ev.unitId, dir);
         if (!animate) {
@@ -730,6 +740,35 @@ export class IsoMapView {
 
   private updateAmbientAndTweens(): void {
     const now = performance.now();
+
+    for (const train of this.visibleTrains) {
+      const trip = this.freightTrips.get(train.route);
+      if (!trip) continue;
+      const progress = (now-trip.start)/310;
+      const i = Math.floor(progress), u = progress-i;
+      const from = this.state.map.tiles[trip.tiles[i]!], to = this.state.map.tiles[trip.tiles[i+1]!];
+      if (!from || !to || !this.effects || this.reducedMotion.matches) {
+        train.sprite.texture = train.stopped;
+        train.sprite.position.set(train.x,train.y);
+        continue;
+      }
+      const dx = nearestColumn(to.x,from.x,this.state.map.width)-from.x;
+      const dir = ROAD_DIRECTIONS.findIndex(([x,y]) => x === dx && y === to.y-from.y);
+      const reverse = (dir+4)%8, arrival = i === trip.tiles.length-2 && u >= .5;
+      const finish = arrival && train.dir === reverse ? train.stopT : 1;
+      let point = u < .5 ? this.roadArt.pointOnArm(trip.tiles[i]!,dir,1-2*u)
+        : this.roadArt.pointOnArm(trip.tiles[i+1]!,reverse,(2*u-1)*finish);
+      if (point && arrival && train.dir !== reverse) {
+        const blend = (2*u-1)**2;
+        point = {x:point.x+(train.x-point.x)*blend,y:point.y+(train.y-point.y)*blend};
+      }
+      if (point) {
+        train.sprite.texture = this.caravanTextures[trainFrames[dir]!]!;
+        train.sprite.position.set(point.x,point.y);
+      }
+    }
+    for (const [key,trip] of this.freightTrips)
+      if (now-trip.start >= (trip.tiles.length-1)*310) this.freightTrips.delete(key);
 
     for (const { unit, sprite, badge, badgeOffset, footing, footX, footY, height } of this.visibleUnits) {
       const tween = this.activeTweens.get(unit.id);
@@ -1300,9 +1339,10 @@ export class IsoMapView {
       if (!visible && home.ownerCivId !== human.id) continue;
       for (const route of home.tradeRoutes ?? []) {
         if (caravanTile(route) !== getTileIndex(tile.x, tile.y, this.state.map.width)) continue;
+        const service = caravanService(this.state,home.ownerCivId,route.path).train ? 'freight train' : 'caravan';
         details.push(home.ownerCivId === human.id
-          ? home.name + ' caravan · ' + (route.step < route.path.length - 1 ? 'to ' + this.state.cities[route.destinationId]!.name : 'returning home')
-          : 'Foreign caravan');
+          ? home.name + ' ' + service + ' · ' + (route.step < route.path.length - 1 ? 'to ' + this.state.cities[route.destinationId]!.name : 'returning home')
+          : 'Foreign ' + service);
       }
     }
     if (tile.terrain === 'ocean') {
@@ -1541,7 +1581,8 @@ export class IsoMapView {
     const activeUnitKeys = new Set<string>();
 
     const citiesByCoord = new Map<string, City>();
-    const carts = new Map<number, string[]>();
+    this.visibleTrains = [];
+    const carts = new Map<number, {frame:string; dir:number; train:boolean; routeKey:string}[]>();
     for (const city of Object.values(this.state.cities)) {
       if (knowsCity(humanCiv, city, width)) citiesByCoord.set(`${city.pos.x},${city.pos.y}`, city);
       for (const route of city.tradeRoutes ?? []) {
@@ -1549,9 +1590,13 @@ export class IsoMapView {
         const here = tiles[index]!;
         if (city.ownerCivId !== humanCiv.id && getTileVisibility(humanCiv, here.x, here.y, width) !== 'VISIBLE') continue;
         const next = tiles[caravanTile(route, (route.step + 1) % (2 * (route.path.length - 1)))]!;
-        const facing = nearestColumn(next.x, here.x, width) - here.x >= next.y - here.y ? 'ne' : 'nw';
+        const dx = nearestColumn(next.x,here.x,width) - here.x, dy = next.y - here.y;
+        const dir = ROAD_DIRECTIONS.findIndex(([x,y]) => x === dx && y === dy);
+        const train = caravanService(this.state,city.ownerCivId,route.path).train;
+        const frame = train ? trainFrames[dir]!
+          : 'trade_cart_' + (dx >= dy ? 'ne' : 'nw') + '.png';
         const group = carts.get(index) ?? [];
-        group.push('trade_cart_' + facing + '.png');
+        group.push({frame,dir,train,routeKey:city.id+'/'+route.destinationId});
         carts.set(index, group);
       }
     }
@@ -1823,10 +1868,10 @@ export class IsoMapView {
         }
 
         const convoy = carts.get(gy * width + gx) ?? [];
-        convoy.slice(0, 2).forEach((name, index) => {
+        convoy.slice(0, 2).forEach(({frame,dir,train,routeKey}, index) => {
           const spriteKey = key + '/caravan/' + index;
           activePinKeys.add(spriteKey);
-          const texture = this.caravanTextures[name]!;
+          const texture = this.caravanTextures[frame]!;
           let cart = this.landmarkSprites.get(spriteKey);
           if (!cart) {
             cart = this.actors.addChild(new Sprite(texture));
@@ -1834,9 +1879,14 @@ export class IsoMapView {
             this.landmarkSprites.set(spriteKey, cart);
           }
           cart.texture = texture;
-          cart.scale.set(44 / texture.orig.width);
+          cart.scale.set((train ? 62 : 44) / texture.orig.width);
+          cart.anchor.set(.5,train ? 108/128 : .76);
           const offset = city || unitsHere.length || convoy.length > 1 ? (index ? 28 : -28) : 0;
-          cart.position.set(sx + offset, sy + TILE_H * .74);
+          const stopT = offset ? .32 : .85;
+          const track = train && this.roadArt.pointOnArm(gy * width + gx,dir,stopT);
+          if (track) cart.position.set(track.x,track.y);
+          else cart.position.set(sx + offset, sy + TILE_H * .74);
+          if (train) this.visibleTrains.push({route:routeKey,sprite:cart,stopped:texture,dir,stopT,x:cart.x,y:cart.y});
           cart.zIndex = row * 10 + 5.25;
         });
         sites.forEach((name, index) => {

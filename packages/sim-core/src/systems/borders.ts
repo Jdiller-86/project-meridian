@@ -7,7 +7,7 @@ import {
 } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
-import type { City, GameState } from '../state/types.js';
+import type { City, GameState, Tile } from '../state/types.js';
 import { availableResource, pairKey, relation } from './diplomacy.js';
 
 export const ROAD_DIRECTIONS = [
@@ -20,6 +20,13 @@ export const ROAD_DIRECTIONS = [
   [0, -1],
   [1, -1],
 ] as const;
+// Before explicit junctions were saved, adjacent cardinal road tiles connected.
+export function roadConnected(a: Tile, b: Tile, dir: number): boolean {
+  if (!a.hasRoad || !b.hasRoad) return false;
+  if (a.roadLinks === undefined && b.roadLinks === undefined) return dir % 2 === 0;
+  return (a.roadLinks === undefined || !!(a.roadLinks & (1 << dir))) &&
+    (b.roadLinks === undefined || !!(b.roadLinks & (1 << ((dir+4)%8))));
+}
 export function cultureOutput(state: GameState, city: City): number {
   const civ = state.civs.find((c) => c.id === city.ownerCivId)!;
   const capital = city.isCapital
@@ -147,7 +154,7 @@ export function rebuildBorders(state: GameState): void {
       .map((c) => c.id),
   );
   for (const tile of tiles)
-    tile.hasRailroad = tile.hasRoad && railOwners.has(tile.ownerCivId ?? '');
+    tile.hasRailroad = tile.hasRoad && (tile.ownerCivId ? railOwners.has(tile.ownerCivId) : !!tile.hasRailroad);
 }
 function empireCulture(state: GameState) {
   const outputs = new Map<string, number>();

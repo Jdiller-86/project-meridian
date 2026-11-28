@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {applyCommand, caravanDestinations, caravanFleet, getTileIndex, pairKey, rebuildBorders, restoreGameState, setBit} from '../src/index.js';
+import {advanceCaravans, applyCommand, caravanService, caravanDestinations, caravanFleet, getTileIndex, pairKey, rebuildBorders, restoreGameState, setBit} from '../src/index.js';
 import {established} from './established.js';
 
 function market() {
@@ -104,4 +104,88 @@ it('requires contact, a surveyed continuous land corridor, and a destination in 
   for (const tile of state.map.tiles) tile.terrain = 'plains';
   dest.pos = {x:13,y:10};
   expect(caravanDestinations(state,home)).toHaveLength(0);
+});
+
+it('replaces a wagon with freight after it lays the last neutral link, and falls back when coal is lost', () => {
+  const {state,home,dest,civ} = market();
+  civ.unlockedTechs.push('currency','steam_power','railroads');
+  home.caravans = 1;
+  const path = caravanDestinations(state,home)[0]!.path;
+  const [a,b,c] = path.map(i => state.map.tiles[i]!);
+  a!.resource = 'coal';
+  dest.ownerCivId = civ.id;
+  rebuildBorders(state);
+  b!.ownerCivId = null;
+  home.tradeRoutes = [{path,partnerId:civ.id,originOwner:civ.id,destinationId:dest.id,step:0}];
+  expect(caravanService(state,civ.id,path)).toMatchObject({train:false,turns:4});
+  advanceCaravans(state,home);
+  expect(b!.hasRailroad).toBe(true);
+  advanceCaravans(state,home);
+  rebuildBorders(state);
+  expect(caravanService(state,civ.id,path,2)).toMatchObject({train:true,turns:1});
+  const before = home.foodProgress;
+  expect(advanceCaravans(state,home)).toContainEqual(expect.objectContaining({status:'returned',food:4,freight:true}));
+  expect(home.foodProgress).toBe(before + 4);
+  expect(home.tradeRoutes[0]!.step).toBe(0);
+  c!.roadLinks = 0;
+  expect(caravanService(state,civ.id,path).train).toBe(false);
+  c!.roadLinks = 1;
+  b!.hasBarbarianCamp = true;
+  expect(advanceCaravans(state,home)).toContainEqual(expect.objectContaining({status:'interrupted'}));
+  expect(home.foodProgress).toBe(before + 4);
+  b!.hasBarbarianCamp = false;
+  civ.resources = {};
+  expect(caravanService(state,civ.id,path)).toMatchObject({train:false,turns:4});
+});
+
+it('chooses the connected rail detour and stops at the destination on an odd-length run', () => {
+  const {state,civ,home,dest} = market();
+  civ.unlockedTechs.push('railroads');
+  civ.resources = {coal:1};
+  const w = state.map.width;
+  const rail = [[0,10],[0,9],[-1,9],[-2,10]].map(([x,y]) => getTileIndex(x!,y!,w));
+  const links = [1<<6,(1<<2)|(1<<4),(1<<0)|(1<<3),1<<7];
+  rail.forEach((idx,i) => {
+    Object.assign(state.map.tiles[idx]!,{terrain:'plains',hasRoad:true,hasRailroad:true,roadLinks:links[i]});
+    setBit(civ.exploredBitset,idx);
+  });
+  const path = caravanDestinations(state,home)[0]!.path;
+  expect(path).toEqual(rail);
+  expect(caravanService(state,civ.id,path)).toMatchObject({train:true,turns:4});
+  home.tradeRoutes = [{path,partnerId:dest.ownerCivId,originOwner:civ.id,destinationId:dest.id,step:0}];
+  for (const step of [2,3,5,0]) {
+    const events = advanceCaravans(state,home);
+    const traveled = step === 2 ? rail.slice(0,3) : step === 3 ? rail.slice(2) : step === 5 ? rail.slice(1).reverse() : rail.slice(0,2).reverse();
+    expect(events).toContainEqual({type:'FREIGHT_MOVED',cityId:home.id,destinationId:dest.id,tiles:traveled});
+    expect(home.tradeRoutes[0]!.step).toBe(step);
+    expect(events.some(e => e.type === 'CARAVAN_ROUTE' && e.status === 'returned')).toBe(step===0);
+  }
+});
+
+it('keeps a rail across unclaimed land after recall and waits for a foreign city to equip its own road', () => {
+  const {state,home,dest,civ} = market(), w = state.map.width;
+  dest.pos = {x:6,y:10};
+  civ.unlockedTechs.push('currency','steam_power','railroads');
+  const path = [];
+  for(let x=0;x<=6;x++) {
+    const i = getTileIndex(x,10,w);
+    path.push(i);
+    Object.assign(state.map.tiles[i]!,{terrain:'plains',resource:x===0?'coal':null,hasRoad:false,hasRailroad:false});
+  }
+  rebuildBorders(state);
+  expect(state.map.tiles[path[3]!]!.ownerCivId).toBeNull();
+  home.caravans=1;
+  home.tradeRoutes=[{path,partnerId:dest.ownerCivId,originOwner:civ.id,destinationId:dest.id,step:0}];
+  for(let i=0;i<6;i++) {advanceCaravans(state,home);rebuildBorders(state);}
+  expect(state.map.tiles[path[3]!]!.hasRailroad).toBe(true);
+  expect(state.map.tiles[path[6]!]!.hasRailroad).toBe(false);
+  expect(caravanService(state,civ.id,path).train).toBe(false);
+  const partner=state.civs.find(c=>c.id===dest.ownerCivId)!;
+  partner.unlockedTechs.push('steam_power','railroads');
+  state.map.tiles[path[6]!]!.resource='coal';
+  rebuildBorders(state);
+  expect(caravanService(state,civ.id,path).train).toBe(true);
+  const recalled=applyCommand(state,{type:'RECALL_CARAVAN',cityId:home.id,destinationId:dest.id}).nextState;
+  rebuildBorders(recalled);
+  expect(recalled.map.tiles[path[3]!]!.hasRailroad).toBe(true);
 });

@@ -5,6 +5,7 @@ Complete the applicable rows for **each changed asset family and each visually d
 | Check | How to verify |
 | --- | --- |
 | Reference and purpose | Open the shipped reference beside the new art. Name the role, era, and smallest place the art appears. Identify the feature players should recognize there. |
+| Hand-sketched map art | Compare each in-game subject to the warrior and settler at play size. Identify the sharp turns in its silhouette, a searching or broken pencil edge, and areas where the hand-filled color and pencil line remain distinct. Rework forms that depend on soft volume shading to read. |
 | Outer ink | Compare at equal painted height or length on light parchment. Check thin or pointed ends, broad edges and joins. The pen varies in weight, breaks at a highlight, and stays visible around the defining shape. Flag heavy bands, pale fringes and outlines that vanish against the map. |
 | Interior marks | Compare their weight with the contour. Reserve the darkest strokes for structural overlaps. Paper and washes should remain visible between marks. |
 | Geometry and face | For map figures, compare head, shoulders, elbows, hips, shins and feet with the warrior and settler. Look for a small blank face plane, slim limbs and angular joints. Check riders and crews separately. For objects, look for the same economy in spars, wheels, armor and tools. |

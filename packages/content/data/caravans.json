@@ -1,4 +1,5 @@
 {
+  "freightSpeed": 2,
   "range": 12,
   "populationPerSlot": 6,
   "domesticFoodPerTile": 2,

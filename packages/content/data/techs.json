@@ -583,8 +583,8 @@
     "unlocks": [
       "rail_network"
     ],
-    "purpose": "Shift troops quickly between fronts along your own roads with a supply of Coal.",
-    "description": "With a supply of Coal, your territorial roads become railroads. Entering a rail tile costs a land unit one third of a move."
+    "purpose": "Move troops by rail and deliver food or gold more often between connected cities.",
+    "description": "With Coal, your roads become railroads. Land units enter a rail tile for one third of a move. Open Trade in a city to send freight. Caravans on continuous track become trains and travel up to two tiles per turn."
   },
   {
     "id": "combustion",

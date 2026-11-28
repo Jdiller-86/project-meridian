@@ -38,6 +38,7 @@ export const VICTORY_STAGES = z.record(z.enum(['domination', 'tech', 'economic',
 export type VictoryPath = keyof typeof VICTORY_STAGES;
 export const VICTORY_STAGE_IDS = new Set(Object.values(VICTORY_STAGES).flat().map(stage => stage.id));
 export const CARAVANS = z.object({
+  freightSpeed: z.number().int().min(2),
   range: z.number().int().positive(), populationPerSlot: z.number().int().positive(),
   domesticFoodPerTile: z.number().int().positive(), foreignGoldPerTile: z.number().int().positive(),
   hostGoldPerTile: z.number().int().positive(),

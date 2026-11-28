@@ -114,6 +114,27 @@ export class RoadArt extends Container {
       path.moveTo(cx + e.x, cy + e.y).bezierCurveTo(
         cx + .66 * e.x, cy + .66 * e.y, hubX + tx, hubY + ty, hubX, hubY,
       );
+      if (rail) {
+        // Follow the local tangent so sleepers stay square to the rails through bends.
+        const samples = Math.ceil(Math.hypot(e.x,e.y) / 4);
+        const left = new GraphicsPath(), right = new GraphicsPath(), sleepers = new GraphicsPath();
+        for (let k = 0; k <= samples; k++) {
+          const t = k/samples, p = point(t), ahead = point(t+.002);
+          const dx = ahead.x-p.x, dy = ahead.y-p.y, len = Math.hypot(dx,dy);
+          const nx = -dy/len, ny = dx/len;
+          if (k % 2 === 1) sleepers.moveTo(p.x-2.8*nx,p.y-2.8*ny).lineTo(p.x+2.8*nx,p.y+2.8*ny);
+          if (k === 0) {
+            left.moveTo(p.x-1.6*nx,p.y-1.6*ny);
+            right.moveTo(p.x+1.6*nx,p.y+1.6*ny);
+          } else {
+            left.lineTo(p.x-1.6*nx,p.y-1.6*ny);
+            right.lineTo(p.x+1.6*nx,p.y+1.6*ny);
+          }
+        }
+        this.ruts.path(sleepers).stroke({width:1.05,color:0x745b42,alpha:.88});
+        this.ruts.path(left).path(right).stroke({width:.85,color:explored ? 0x615b52 : 0x4b5254});
+        continue;
+      }
       // Short, broken pencil ruts follow the approach and stop before the fork.
       // Evaluate the same cubic as the roadbed so the pen never cuts a corner.
       for (const side of [-1, 1]) {
@@ -132,7 +153,7 @@ export class RoadArt extends Container {
       width: 4.1, texture: this.pigment, textureSpace: 'global', matrix: this.paperScale,
       color: rail ? 0x9caeb9 : explored ? 0xc7b99e : 0xe3d8bf, cap: 'round',
     });
-    this.ruts.stroke({ width: .58, color: rail ? 0x62636a : 0x846440, alpha: .47, cap: 'round' });
+    if (!rail) this.ruts.stroke({ width: .58, color: 0x846440, alpha: .47, cap: 'round' });
     return arms.length;
   }
 }
