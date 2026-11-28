@@ -27,7 +27,20 @@
         </nav>
         <p id="start-status" role="status">Opening the atlas…</p>
       </div>
-      <small id="start-version">__MERIDIAN_VERSION__</small>
+      <div class="start-edition">
+        <small id="start-version">__MERIDIAN_VERSION__</small>
+        <aside id="update-dispatch" aria-label="Game update" hidden>
+          <img src="/assets/ui/chrome/sealed-dispatch.webp" width="46" height="40" alt="" />
+          <div class="dispatch-copy">
+            <strong id="dispatch-title" role="status"></strong>
+            <span id="dispatch-message" role="status"></span>
+            <div class="dispatch-actions">
+              <button type="button" class="hud-btn hud-btn-gold" id="dispatch-apply">Update now</button>
+              <button type="button" class="hud-btn" id="dispatch-later" hidden>Later</button>
+            </div>
+          </div>
+        </aside>
+      </div>
     </section>
     <main id="app" aria-label="Game map" inert>
     <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center. Y toggles tile yields. With a unit selected, M chooses a destination and Enter issues the order.</p>

@@ -1294,7 +1294,7 @@ cartography-dropdown { display: inline-block; min-width: 0; }
   #unit-bar { margin-bottom: 22px; max-height: 34dvh; overflow-y: auto; }
 }
 .setup-pair .setup-field { flex: 1; min-width: 0; }
-#hud .hud-btn:not(.icon-control), dialog .hud-btn:not(.icon-control) {
+#hud .hud-btn:not(.icon-control), dialog .hud-btn:not(.icon-control), #update-dispatch .hud-btn {
   --button-texture: var(--button-art);
   border: 3px solid transparent; border-image: var(--button-texture) 30 42 fill / 6px 8px;
   border-radius: 0; background: #efdfbe padding-box; color: #372414;
@@ -1302,6 +1302,7 @@ cartography-dropdown { display: inline-block; min-width: 0; }
 }
 #hud button:is(.hud-btn-primary, .hud-btn-gold, [aria-pressed=true]):not(.icon-control),
 dialog .hud-btn:is(.hud-btn-primary, .hud-btn-gold, [aria-pressed=true]),
+#update-dispatch .hud-btn-gold,
 #hud .end-turn span {
   --button-texture: var(--gold-art);
   border-inline: 7px solid transparent; background-clip: padding-box;

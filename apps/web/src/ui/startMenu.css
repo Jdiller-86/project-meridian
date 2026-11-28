@@ -88,13 +88,44 @@
   justify-content: center;
 }
 #start-sound img { width: 27px; height: 27px; }
-#start-version {
+.start-edition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
   justify-self: start;
   margin: 0 0 max(clamp(17px, 2.3vw, 34px), env(safe-area-inset-bottom)) max(clamp(20px, 2.5vw, 38px), env(safe-area-inset-left));
   color: #55432e;
   font: 600 13px/1.3 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
+#update-dispatch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: min(360px, calc(100vw - 48px));
+  padding: 5px 8px;
+  border: 9px solid transparent;
+  border-image: url('/assets/ui/frames/parchment_panel.png') 72 fill / 9px;
+  color: #34281c;
+  font: 500 15px/1.3 var(--font-body);
+  pointer-events: auto;
+}
+#update-dispatch[hidden] { display: none; }
+#update-dispatch img { object-fit: contain; flex: none; }
+#dispatch-title { font: 650 16px/1.3 var(--font-display); }
+#dispatch-message:not(:empty) { display: block; margin-top: 3px; }
+.dispatch-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.dispatch-actions .hud-btn { min-height: 44px; padding-inline: 12px; }
+#hud > #update-dispatch { position: fixed; z-index: 12; top: max(90px, 15vh); left: 50%; transform: translateX(-50%); width: max-content; }
+body:has(dialog[open]) #hud > #update-dispatch, #hud[aria-busy=true] > #update-dispatch { visibility: hidden; }
+#start-status[data-opening]::before {
+  content: ''; display: inline-block; vertical-align: middle; width: 22px; height: 22px; margin-right: 7px;
+  background: url('/assets/title/rose.webp') center / contain no-repeat;
+}
+#start-status[data-opening] { animation: reveal-opening 1.5s step-end both; }
+@keyframes reveal-opening { from { visibility: hidden; } to { visibility: visible; } }
 #settings { width: min(420px, 94vw); color-scheme: light; }
 #settings .folio-body { display: grid; gap: 16px; max-height: 80dvh; overflow: auto; }
 #settings .folio-header { display: flex; align-items: center; justify-content: space-between; }

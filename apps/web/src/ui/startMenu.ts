@@ -5,7 +5,7 @@ import { openingHistory } from './eventHistory.js';
 import type { CodexModal } from './CodexModal.js';
 import type { NewGameModal } from './NewGameModal.js';
 
-export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
+export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, resumeId?: string) {
   const choices = document.getElementById('campaign-choices')!;
   const status = document.getElementById('start-status')!;
   const resume = document.querySelector<HTMLButtonElement>('#start-continue')!;
@@ -19,11 +19,23 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal) {
     } catch { status.textContent = 'Saved games are unavailable. You can still start a new campaign.'; }
   }
   await refresh();
+  if (resumeId) {
+    try {
+      const saved = await loadCampaign(resumeId);
+      if (!saved) throw new Error('Missing campaign');
+      status.dataset.opening = '';
+      status.textContent = 'Opening the atlas…';
+      return {...saved, campaignId:resumeId, autosaveReady:true, isNew:false};
+    } catch {
+      status.textContent = 'Could not reopen the saved campaign. Choose Load game to return to it.';
+    }
+  }
   choices.inert = false;
   return new Promise<CampaignSave & {campaignId: string; autosaveReady: boolean; isNew: boolean}>(resolve => {
     const enter = (game: CampaignSave, campaignId: string, autosaveReady = true, isNew = false) => {
       choices.inert = true;
-      status.textContent = 'Opening campaign…';
+      status.dataset.opening = '';
+      status.textContent = 'Opening the atlas…';
       resolve({...game, campaignId, autosaveReady, isNew});
     };
     resume.onclick = async () => {

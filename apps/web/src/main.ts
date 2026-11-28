@@ -32,6 +32,9 @@ import { bindEventHistory, campaignEvents, openingHistory } from './ui/eventHist
 import { chooseGovernment } from './ui/governmentChoice.js';
 import { showNotices } from './ui/eventNotice.js';
 import { HudController } from './ui/HudController.js';
+import { resumeKey, UpdateDispatch } from './ui/updateDispatch.js';
+
+const updates = new UpdateDispatch();
 
 async function bootstrap(): Promise<void> {
   const container = document.getElementById('app');
@@ -68,12 +71,19 @@ async function bootstrap(): Promise<void> {
   const attachMapSettings = bindSettings(sound);
   const setup = new NewGameModal();
   const codex = new CodexModal();
-  const campaign = await chooseCampaign(setup, codex);
+  let resume: {id:string; unit:string | null} | null = null;
+  try {
+    resume = JSON.parse(sessionStorage.getItem(resumeKey) ?? 'null');
+    sessionStorage.removeItem(resumeKey);
+  } catch { /* Ordinary starts also work without session storage. */ }
+  const campaign = await chooseCampaign(setup, codex, resume?.id);
   let { state, history, campaignId } = campaign;
   const refreshHistory = bindEventHistory(() => history, () => state);
   sound.setCampaign(state.civs.find(c => c.isHuman)!, campaign.isNew ? 'start' : 'load');
   const hudRoot = document.getElementById('hud')!;
   let selectedUnitId: string | null = foundingSettler(state)?.id ?? null;
+  if (resume?.id === campaignId && (!resume.unit || state.units[resume.unit]?.ownerCivId === state.civs.find(c => c.isHuman)?.id))
+    selectedUnitId = resume.unit;
 
   let busy = true;
   let mapView: IsoMapView;
@@ -312,6 +322,7 @@ async function bootstrap(): Promise<void> {
         hudRoot.removeAttribute('aria-busy');
         status.textContent = '';
         hud.promptDecisions();
+        if (!state.winner && state.civs[state.activeCivIndex]?.isHuman) updates.startTurn();
       }
     },
     onSave() {
@@ -381,12 +392,33 @@ async function bootstrap(): Promise<void> {
   hud.setState(state, selectedUnitId);
   hud.setBusy(false);
   hudRoot.inert = false;
+  updates.enterCampaign(async activateUpdate => {
+    if (busy || !state.civs[state.activeCivIndex]?.isHuman || document.querySelector('dialog[open]'))
+      throw new Error('Finish the current decision, then try again.');
+    busy = true;
+    hud.setBusy(true);
+    hudRoot.inert = true;
+    try {
+      try {
+        await saveGameState(campaignId, state, history, guide.progress);
+        sessionStorage.setItem(resumeKey, JSON.stringify({id:campaignId, unit:selectedUnitId}));
+      } catch { throw new Error('Could not save for the update. Your campaign is still open.'); }
+      await activateUpdate();
+    } catch (error) {
+      busy = false;
+      hudRoot.inert = false;
+      hud.setBusy(false);
+      try { sessionStorage.removeItem(resumeKey); } catch { /* Storage may be unavailable. */ }
+      throw error;
+    }
+  });
   container.querySelector('canvas')?.focus({ preventScroll: true });
   if (campaign.isNew) await welcome();
   else guide.restore(campaign.tutorial);
   await showNotices(wartimeSummary(state));
   await offerGovernment();
   hud.promptDecisions();
+  updates.startTurn();
   if (!campaign.autosaveReady)
     hud.showToast(
       'Autosave unavailable. Use Save to try a manual save.',
@@ -436,7 +468,7 @@ if (
       for (const path of played) navigator.serviceWorker.controller?.postMessage({played:path});
     }, {once:true});
   }
-  void navigator.serviceWorker.register('/sw.js').catch(() => {
+  void navigator.serviceWorker.register('/sw.js').then(reg => updates.watch(reg)).catch(() => {
     const status = document.getElementById('hud-toast')!;
     status.textContent = 'Offline installation unavailable. The game is available online.';
     status.classList.remove('hidden');

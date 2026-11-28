@@ -36,6 +36,8 @@ const musicHash = createHash('sha256');
 for (const file of music.sort()) musicHash.update(file).update(await readFile(join(dist, file)));
 const musicCache = 'project-meridian-music-' + musicHash.digest('hex').slice(0, 16);
 const cache = 'project-meridian-' + hash.digest('hex').slice(0, 16);
+const version = (await readFile(join(dist, 'index.html'), 'utf8')).match(/id="start-version">([^<]+)</)?.[1];
+if (!version) throw new Error('Missing build version');
 await writeFile(
   join(dist, 'sw.js'),
   `
@@ -68,6 +70,23 @@ async function recording(path, event) {
   return response;
 }
 self.addEventListener('message', event => {
+  const reply = event.ports[0];
+  if (reply && event.data === 'update-version') {
+    reply.postMessage(${JSON.stringify(version)});
+    return;
+  }
+  if (reply && (event.data === 'update-check' || event.data === 'update-apply')) {
+    event.waitUntil((async () => {
+      const tabs = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+      if (tabs.some(tab => tab.id !== event.source?.id && tab.url.startsWith(self.registration.scope))) {
+        reply.postMessage('Save and close your other Meridian tabs, then try again.');
+        return;
+      }
+      reply.postMessage('ready');
+      if (event.data === 'update-apply') await self.skipWaiting();
+    })());
+    return;
+  }
   const path = event.data?.played;
   if (MUSIC.has(path)) event.waitUntil(recording(path, event).then(response => response.body?.cancel()));
 });
