@@ -58,17 +58,17 @@
         <div class="topbar-group">
           <h1 class="wordmark">Meridian</h1>
           <span class="turn-counter"><img src="/assets/ui/chrome/turn-hourglass.png" width="24" height="28" alt="" /><span class="turn-date"><span>Turn <strong id="hud-turn">1</strong></span><span id="hud-year"></span></span></span>
-          <span class="topbar-stat" data-tip="Treasury and net gold per turn"><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="Gold" /> <strong id="hud-gold">—</strong></span>
-          <span class="topbar-stat" data-tip="Science per turn"><img class="medal" src="/assets/ui/icons/frames/science.png" alt="Science" /> <strong id="hud-science">—</strong></span>
+          <span class="topbar-stat" tabindex="0" data-tip="The first number is the gold you can spend. The amount in parentheses is how much your treasury changes each turn."><img class="medal" src="/assets/ui/icons/frames/gold.png" alt="Gold" /> <strong id="hud-gold">—</strong></span>
+          <span class="topbar-stat" tabindex="0" data-tip="Your cities earn this much science each turn. It goes toward the technology you chose to research."><img class="medal" src="/assets/ui/icons/frames/science.png" alt="Science" /> <strong id="hud-science">—</strong></span>
           <span id="current-research"><button id="btn-tech" class="hud-btn">Research</button></span>
         </div>
         <button id="btn-actions" class="hud-btn" popovertarget="header-actions">Menu</button>
         <div id="header-actions" class="topbar-group" role="group" aria-label="Game actions">
           <div class="header-reference">
-            <button id="btn-advisors" class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
-            <button id="btn-victory" class="hud-btn" aria-controls="victory-screen" aria-haspopup="dialog"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
+            <button id="btn-advisors" data-tip="Find suggestions for what to build, research, or do with your units." class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
+            <button id="btn-victory" data-tip="See the ways to win. Pin one to track your progress while you play." class="hud-btn" aria-controls="victory-screen" aria-haspopup="dialog"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
             <button id="btn-diplomacy" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
-            <button id="btn-codex" class="hud-btn" data-tip="Meridian Codex (F1 or ?)" aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
+            <button id="btn-codex" class="hud-btn" data-tip="Look up units, technologies, and game rules in the Codex (F1 or ?)." aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
           </div>
           <span class="header-settings" role="group" aria-label="Settings and sound">
             <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
@@ -180,7 +180,7 @@
           <div class="unit-actions">
             <span id="transport-orders"></span>
             <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
-            <button id="btn-rally" class="hud-btn" type="button" aria-haspopup="dialog"><img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Rally units</button>
+            <button id="btn-rally" data-tip="Select units from across your empire, then choose a shared destination." class="hud-btn" type="button" aria-haspopup="dialog"><img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Rally units</button>
             <button id="btn-attack" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/ui/tactical/frames/path_dest_attack.png" alt="" /><span>Attack</span></button>
             <button id="btn-auto-explore" type="button" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/city-ledger/survey.webp" alt="" />Auto-explore</button>
             <button id="btn-cancel-route" class="hud-btn" hidden>Cancel route</button>
@@ -191,7 +191,7 @@
               <small id="upgrade-note"></small>
             </span>
             <button id="btn-rest" class="hud-btn" hidden><img class="medal" src="/assets/ui/actions/frames/rest.png" alt="" /><span>Rest</span></button>
-            <button id="btn-fortify" class="hud-btn"><img class="medal" src="/assets/ui/actions/frames/fortify.png" alt="" />Fortify</button>
+            <button id="btn-fortify" data-tip="Use this unit’s remaining moves to defend its tile. It will be harder to defeat while fortified." class="hud-btn"><img class="medal" src="/assets/ui/actions/frames/fortify.png" alt="" />Fortify</button>
           </div>
         </section>
 
@@ -207,7 +207,7 @@
           <span>Wheel or pinch to zoom</span>
           <strong id="hud-zoom">1.00x</strong>
         </div>
-        <button id="btn-end-turn" class="end-turn"><img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" /><span>End Turn</span></button>
+        <button id="btn-end-turn" data-tip="Finish your turn so cities can build and research can advance. If a decision needs your attention, you’ll see it first." class="end-turn"><img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" /><span>End Turn</span></button>
       </footer>
     </div>
 

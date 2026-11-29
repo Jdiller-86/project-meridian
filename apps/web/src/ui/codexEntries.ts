@@ -281,7 +281,7 @@ add({ key: 'unlocks/earthworks', name: 'Earthworks', kind: 'Infrastructure', cat
   facts: EARTHWORKS_TECH.earthworks!.map(work => [TERRAIN_BY_ID[work.from]!.name + ' → ' + TERRAIN_BY_ID[work.to]!.name, work.gold + ' gold']),
   links: [group('Required technology', [techKey(EARTHWORKS_TECH.id)]), group('Terrain', ['terrain/mountain', 'terrain/hills', 'terrain/plains'])] });
 add({ key: 'unlocks/ocean_voyages', name: 'Deep ocean travel', kind: 'Movement', category: 'techs',
-  image: unitPortrait('galley'), description: 'Build a coastal Galley after Alphabet. Research Writing, then Celestial Navigation. Select your existing ship and use Move to cross deep water. To take troops or settlers, bring them alongside and open Cargo to load them before sailing.',
+  image: unitPortrait('galley'), description: 'Celestial Navigation lets existing Galleys cross deep ocean. Build a Galley after Alphabet, research Writing and Celestial Navigation, then use Move to cross deep water. To take troops or settlers, bring them alongside and open Cargo to load them before sailing.',
   facts: [], links: [group('Required technology', [techKey('celestial_navigation')]),group('Transport', ['units/galley','mechanics/transport'])] });
 add({ key: 'unlocks/coastal_embarkation', name: 'Coastal embarkation', kind: 'Movement', category: 'techs',
   image: art('techs', 'navigation'), description: 'Move any land unit onto a Coast tile to launch a small boat. Embarking and landing use the rest of the turn. Embarked units can defend themselves. Load them aboard a Galley or Caravel to cross Ocean.',

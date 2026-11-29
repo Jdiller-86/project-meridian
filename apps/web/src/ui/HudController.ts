@@ -430,6 +430,9 @@ export class HudController {
 
   updateMoveMode(mode: MoveMode, hasTargets = false): void {
     this.attackBtn.setAttribute('aria-pressed', String(mode === 'attack'));
+    this.moveBtn.dataset.tip = mode === 'group' ? 'Stop choosing a destination for these units.' :
+      mode === 'unit' ? 'Choose a highlighted tile to move this turn, or a farther tile for a multi-turn march.' :
+      'Show where this unit can move this turn. Choose a farther tile and it will keep moving toward it on later turns.';
     this.moveBtn.setAttribute('aria-pressed', String(mode === 'unit' || mode === 'group'));
     this.moveBtn.replaceChildren(mode === 'group' ? medal('actions', 'move_stack') : medal('tactical', 'path_dest_move'),
       mode === 'group' ? 'Cancel group move' : mode === 'unit' ? 'Choose destination…' : 'Move');
@@ -577,18 +580,25 @@ export class HudController {
     this.scienceEl.textContent = `+${income.science}/turn`;
 
     this.techBtn.nextElementSibling?.remove();
+    this.techBtn.dataset.tip = 'Choose what to research next. Your cities earn science toward it each turn.';
     if (human.activeTechId) {
       const tech = TECHS_BY_ID[human.activeTechId];
       this.techBtn.replaceChildren(
         medal('techs', human.activeTechId),
         `${tech?.name ?? human.activeTechId} · ${human.techProgress}/${tech ? researchCost(human, tech, this.state) : '?'}`,
       );
-      if (tech) this.techBtn.after(codexBook('techs/' + tech.id));
+      if (tech) {
+        const remaining = Math.max(0, researchCost(human, tech, this.state) - human.techProgress);
+        const turns = Math.max(1, Math.ceil(remaining / income.science));
+        this.techBtn.dataset.tip = tech.name + ' needs ' + remaining + ' more science. ' + (income.science > 0
+          ? 'About ' + turns + (turns === 1 ? ' turn' : ' turns') + ' at your current rate.'
+          : 'Your cities currently produce no science per turn.');
+        this.techBtn.after(codexBook('techs/' + tech.id));
+      }
     } else {
       this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
     }
 
-    this.techBtn.dataset.tip = this.techBtn.textContent?.trim() ?? 'Research';
     this.techTree.render(this.state);
     const ready = nextReadyUnit(this.state, this.selectedUnitId);
     this.nextUnitBtn.classList.toggle('hidden', !ready);

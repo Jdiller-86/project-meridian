@@ -5,8 +5,18 @@ export function bindInterfaceFeedback() {
   tip.popover = 'manual';
   tip.setAttribute('role', 'tooltip');
   let anchor: HTMLElement | null = null;
+  let pending: HTMLElement | null = null;
+  let timer = 0;
+
+  const cancelPending = () => {
+    clearTimeout(timer);
+    pending = null;
+  };
 
   const hide = () => {
+    cancelPending();
+    visibility.disconnect();
+    content.disconnect();
     if (tip.matches(':popover-open')) tip.hidePopover();
     if (anchor) {
       const remaining = anchor.getAttribute('aria-describedby')?.split(' ').filter(id => id !== tip.id).join(' ');
@@ -15,17 +25,11 @@ export function bindInterfaceFeedback() {
     }
     anchor = null;
   };
-  const show = (target: EventTarget | null) => {
+  function targetOf(target: EventTarget | null) {
     const next = target instanceof Element ? target.closest<HTMLElement>('[data-tip]') : null;
-    if (!next?.dataset.tip || next.matches('#header-actions:popover-open .icon-control'))
-      return hide();
-    if (anchor === next && tip.textContent === next.dataset.tip) return;
-    hide();
-    anchor = next;
-    next.setAttribute('aria-describedby', [next.getAttribute('aria-describedby'),tip.id].filter(Boolean).join(' '));
-    (next.closest('dialog[open], :popover-open') ?? document.body).append(tip);
-    tip.textContent = next.dataset.tip;
-    tip.showPopover();
+    return next?.dataset.tip && !next.matches('#header-actions:popover-open .icon-control') ? next : null;
+  }
+  function position(next: HTMLElement) {
     const a = next.getBoundingClientRect(),
       b = tip.getBoundingClientRect();
     tip.style.left =
@@ -33,15 +37,44 @@ export function bindInterfaceFeedback() {
     tip.style.top =
       (a.bottom + b.height + 7 < innerHeight ? a.bottom + 4 : Math.max(4, a.top - b.height - 4)) +
       'px';
-  };
+  }
+  function refresh() {
+    if (!anchor?.isConnected || !anchor.getClientRects().length || !anchor.dataset.tip) return hide();
+    if (tip.textContent !== anchor.dataset.tip) tip.textContent = anchor.dataset.tip;
+    position(anchor);
+  }
+  const visibility = new ResizeObserver(refresh);
+  const content = new MutationObserver(refresh);
+  function show(next: HTMLElement | null) {
+    cancelPending();
+    if (next && anchor === next) return refresh();
+    hide();
+    if (!next?.isConnected || !next.getClientRects().length || !next.dataset.tip) return;
+    anchor = next;
+    (next.closest('dialog[open], :popover-open') ?? document.body).append(tip);
+    tip.textContent = next.dataset.tip;
+    next.setAttribute('aria-describedby', [next.getAttribute('aria-describedby'),tip.id].filter(Boolean).join(' '));
+    tip.showPopover();
+    position(next);
+    visibility.observe(next);
+    content.observe(next,{attributes:true,attributeFilter:['data-tip']});
+  }
   document.addEventListener('pointerover', (e) => {
-    if (e.pointerType !== 'touch') show(e.target);
+    if (e.pointerType === 'touch') return;
+    const next = targetOf(e.target);
+    if (next && (anchor === next || pending === next)) return;
+    hide();
+    if (next) {
+      pending = next;
+      timer = window.setTimeout(() => show(next), 350);
+    }
   });
   document.addEventListener('pointerout', (e) => {
-    if (anchor && !anchor.contains(e.relatedTarget as Node | null)) hide();
+    const current = pending ?? anchor;
+    if (current && !current.contains(e.relatedTarget as Node | null)) hide();
   });
   document.addEventListener('focusin', (e) => {
-    if (e.target instanceof Element && e.target.matches(':focus-visible')) show(e.target);
+    if (e.target instanceof Element && e.target.matches(':focus-visible')) show(targetOf(e.target));
   });
   document.addEventListener('focusout', hide);
   document.addEventListener('pointerdown', hide);

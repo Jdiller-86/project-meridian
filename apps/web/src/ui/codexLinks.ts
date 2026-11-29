@@ -62,7 +62,8 @@ export function codexLink(key: string, label = entries.get(key)!.name) {
   link.href = '#codex/' + key.split('/').map(encodeURIComponent).join('/');
   link.dataset.codex = key;
   link.setAttribute('aria-haspopup', 'dialog');
-  link.dataset.tip = 'Open ' + entries.get(key)!.name + ' in the Codex';
+  const {description} = entries.get(key)!;
+  link.dataset.tip = description.length <= 180 ? description : description.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;
   link.textContent = label;
   return link;
 }
@@ -71,7 +72,9 @@ export function codexBook(key: string) {
   const link = codexLink(key);
   const icon = document.createElement('img');
   icon.src = art('codex', 'codex_button');
-  icon.alt = link.dataset.tip!;
+  const name = entries.get(key)!.name;
+  icon.alt = 'Open ' + name + ' in the Codex';
+  link.dataset.tip = name + ' · ' + link.dataset.tip;
   link.classList.add('codex-book');
   link.replaceChildren(icon);
   return link;

@@ -168,6 +168,8 @@ export class CityScreen {
   private production(state: GameState, city: City, civ: Civilization, output: number) {
     const avail = getAvailableBuilds(state, city);
     const recommendations = productionRecommendations(state, city, avail);
+    const rateFor = (id: string) => id === 'world_bank' ? 1 :
+      output * (id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
     const head = city.productionQueue[0];
     const current = id('city-active-prod');
     const rush = id('btn-rush-buy') as HTMLButtonElement;
@@ -183,7 +185,7 @@ export class CityScreen {
     else {
       const cost = getProductionItemCost(head.kind, head.id, civ);
       const fixed = head.id === 'world_bank';
-      const rate = fixed ? 1 : output * (head.id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
+      const rate = rateFor(head.id);
       const left = Math.max(1, Math.ceil((cost - city.productionProgress) / rate));
       const ready = isProductionAvailable(avail, head);
       const project = el('div');
@@ -201,6 +203,9 @@ export class CityScreen {
       const mustBuild = head.kind === 'wonder' || !!BUILDINGS_BY_ID[head.id]?.program;
       rush.hidden = mustBuild;
       rush.disabled = !ready || civ.gold < price;
+      rush.dataset.tip = !ready ? 'Production requirements must be met before you can rush this order.' :
+        civ.gold < price ? 'You need ' + (price - civ.gold) + ' more gold to finish ' + orderName(head) + ' immediately.' :
+        'Finish ' + orderName(head) + ' immediately. Your treasury will have ' + (civ.gold - price) + ' gold left.';
       id('city-rush-note').textContent = !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
         fixed ? 'Moving the World Bank out of first place resets its construction time.' :
         mustBuild ? 'This project must be built over time.' : 'Treasury · ' + civ.gold + ' gold';
@@ -232,6 +237,14 @@ export class CityScreen {
       const queued = kind !== 'unit' && city.productionQueue.some(p => p.id === def.id);
       const btn = action(queued ? 'Queued' : 'Queue', (queued ? 'Queued ' : 'Queue ') + def.name, 'add-' + def.id, () =>
         this.dispatch({ type: 'QUEUE_PRODUCTION', cityId: city.id, kind, id: def.id }));
+      const rate = rateFor(def.id);
+      const progress = head || def.id === 'world_bank' ? 0 : city.productionProgress;
+      const turns = Math.max(1, Math.ceil((cost - progress) / rate));
+      const estimate = rate > 0 ? 'About ' + turns + (turns === 1 ? ' turn' : ' turns') + ' to finish once work begins.' :
+        'The city needs to produce more before it can finish this order.';
+      btn.dataset.tip = queued ? def.name + ' is already in this city’s queue.' :
+        (head ? 'Add ' + def.name + ' after ' + (city.productionQueue.length === 1 ? 'the current order' :
+          'the ' + city.productionQueue.length + ' orders already in line') + '. ' : 'Start ' + def.name + ' now. ') + estimate;
       btn.disabled = queued;
       choice.append(btn);
       const picks = recommendations.filter(pick => pick.itemId === def.id);
