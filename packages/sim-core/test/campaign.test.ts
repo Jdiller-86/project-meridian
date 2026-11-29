@@ -3,10 +3,12 @@ import { createInitialGameState, runAiTurn } from '../src/index.js';
 
 // Deterministic benchmark campaigns cover all four victory paths under the independent economy.
 it.each([
-  { seed: 2347, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
+  { seed: 2401, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2296, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2157, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
   { seed: 2109, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },
+  // The previous conquest benchmark now reaches a spacecraft arrival. Keep the fixed map in coverage.
+  { seed: 2347, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–160 turns',
   ({ seed, path, worldType, startingForces }) => {

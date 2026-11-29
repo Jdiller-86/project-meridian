@@ -1,3 +1,4 @@
+import { insightNote } from './insightNote.js';
 import { CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
 import {
   canOfferAlliance, courtActionBlock, DELEGATION_COST, isEliminated, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
@@ -163,7 +164,7 @@ export class DiplomacyScreen {
       return button;
     }));
     const actions: [CourtAction,string,string,string][] = [
-      ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war','Delegation received.'],
+      ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war' + insightNote(state, human, 'delegation'),'Delegation received.'],
       ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and prevent war for ' + TRADE_DURATION + ' turns','Friendship declared.'],
       ['DENOUNCE','Denounce','−4 opinion · Blocks new pacts for ' + TRADE_DURATION + ' turns','Denunciation issued.'],
     ];

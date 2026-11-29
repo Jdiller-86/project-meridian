@@ -295,7 +295,7 @@ for (const t of TECH_LIST) {
     kind: eras[t.era - 1] + ' ' + t.kind + (government ? ' and government' : ''),
     image: government?.image ?? art('techs', t.id),
     description: t.description,
-    sections: [['When to research', t.purpose], ...(government ? [['Government benefit', government.description] as [string, string], ...(government.sections ?? [])] : [])],
+    sections: [['When to research', t.purpose], ...(t.insight ? [['Research insight', t.insight.hint + ' to save ' + t.insight.percent + '% of the current science cost.'] as [string, string]] : []), ...(government ? [['Government benefit', government.description] as [string, string], ...(government.sections ?? [])] : [])],
     facts: facts({ 'Base science cost': t.cost }),
     links: [
       group('Prerequisites', t.prerequisites.map(techKey)),

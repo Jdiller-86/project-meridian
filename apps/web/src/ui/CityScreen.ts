@@ -1,3 +1,4 @@
+import { insightNote } from './insightNote.js';
 import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   improvementRecommendations, productionRecommendations, calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
@@ -214,7 +215,7 @@ export class CityScreen {
       const cost = getProductionItemCost(kind, def.id, civ);
       const stats = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move +
         (def.sightBonus ? ' · +' + def.sightBonus + ' sight' : '') : undefined;
-      const row = entry(def.name, 'attack' in def ? def.role : def.description, kind === 'unit' ? unitPortrait(def.id) : asset('projects/' + def.id), stats);
+      const row = entry(def.name, 'attack' in def ? def.role : def.description + insightNote(state, civ, def.id), kind === 'unit' ? unitPortrait(def.id) : asset('projects/' + def.id), stats);
       const choice = el('div');
       choice.className = 'city-price';
       choice.append(el('small', cost + (def.id === 'world_bank' ? ' turns' : ' prod.')));
@@ -333,7 +334,7 @@ export class CityScreen {
       const {tile, improvement} = selected;
       const before = workforce.plots.find(p => p.tile === tile)!.yields[improvement.yield];
       panel.append(entry('Plot ' + options.get(tile)!.number + ' · ' + improvement.name,
-        before + ' → ' + (before + improvement.bonus) + ' ' + yieldNames[improvement.yield] + ' per turn when worked',
+        before + ' → ' + (before + improvement.bonus) + ' ' + yieldNames[improvement.yield] + ' per turn when worked' + insightNote(state, civ, improvement.id),
         improvementArt(improvement.id)));
       const pick = recommendations.find(p => p.tile === tile);
       if (pick) panel.append(el('p', pick.reason));
@@ -521,7 +522,7 @@ export class CityScreen {
       const service = caravanService(state,civ.id,path);
       const row = entry(target.name, (foreign ? CIVS_BY_ID[nation.templateId]!.name : 'Domestic') + ' · ' +
         (service.train ? 'Rail · ' : '') + distance + ' tiles · ' + service.turns + ' turns round trip',service.train ? rail : undefined);
-      const payoff = el('small',foreign ? '+' + reward.gold + ' gold home · +' + reward.hostGold + ' gold to host' : '+' + reward.food + ' food to ' + city.name);
+      const payoff = el('small',foreign ? '+' + reward.gold + ' gold home · +' + reward.hostGold + ' gold to host' + insightNote(state, civ, 'foreign_delivery') : '+' + reward.food + ' food to ' + city.name);
       row.querySelector('div')!.append(payoff);
       const send = action(service.train ? 'Send by rail' : 'Send', 'Send ' + (service.train ? 'rail freight' : 'caravan') + ' to ' + target.name, 'trade-' + target.id,
         () => this.dispatch({type:'SEND_CARAVAN',cityId:city.id,destinationId:target.id}));

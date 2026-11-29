@@ -7,7 +7,7 @@ const lessons = {
   capital: ['Found your capital', 'Found City settles this square. You can also move your settler first.'],
   orders: ['Choose your next order', 'Pick any open order. You can return to the map and decide later.'],
   research: ['Choose a discovery', 'View details opens the Codex. Choose Start research to begin, or select an advisor portrait for advice.'],
-  production: ['Give the workshop an order', 'Choose Queue beside a project. Your city builds from the top of its queue.'],
+  production: ['Give the workshop an order', 'Choose Queue beside a project. Your city builds from the top of its queue. A Temple earns culture and an insight into Code of Laws.'],
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
   growth: ['Improve a tile', 'Preview the advisor’s pick or choose another numbered plot. Choose Build to spend one improvement.'],
   holdings: ['Read your city survey', 'The survey lists resources this city connects to your empire.'],

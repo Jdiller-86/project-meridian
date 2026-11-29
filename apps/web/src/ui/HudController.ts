@@ -463,6 +463,8 @@ export class HudController {
     for (const ev of events) {
       if (ev.type === 'LOYALTY_CHANGED' && ev.loss > 0)
         this.showToast(this.state.cities[ev.cityId]!.name + ' · Loyalty falling');
+      else if (ev.type === 'RESEARCH_INSIGHT' && ev.civId === this.human.id)
+        this.showToast(TECHS_BY_ID[ev.techId]!.name + ' insight · ' + ev.amount + ' science saved');
       else if (ev.type === 'RANGED_ATTACK_RESOLVED') {
         if (before.units[ev.attackerId]?.ownerCivId === this.human.id || (ev.defenderId ? before.units[ev.defenderId]?.ownerCivId : ev.siteOwnerId) === this.human.id)
           this.showToast((ev.damage ? 'Bow shot · −' + ev.damage + ' HP' + (ev.defenderHpAfter ? '' : ev.siteOwnerId ? ' · Ready for occupation' : ' · Unit defeated') : 'Bow shot missed') +

@@ -14,6 +14,7 @@ import type { GameState } from '../state/types.js';
 import { exploreTurn } from '../systems/exploration.js';
 import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
 import { nextCityName } from '../systems/cityNames.js';
+import { applyResearchInsights } from '../systems/researchInsights.js';
 import { visitSite } from '../systems/discoveries.js';
 import { canShootTarget, recoverSiteDefenses, siteDefense, resolveCombat, selectBestDefender } from '../systems/combat.js';
 import {
@@ -75,6 +76,12 @@ function reject(
 }
 
 export function applyCommand(state: GameState, cmd: GameCommand): CommandResult {
+  const result = resolveCommand(state, cmd);
+  applyResearchInsights(result, state.civs[state.activeCivIndex]!.id);
+  return result;
+}
+
+function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
   if (cmd.type === 'CONTINUE_CONQUEST') {
     if (!canContinueConquest(state) || !state.civs.some(c => c.isHuman && c.id === cmd.civId))
       return reject(state, cmd.type, 'This campaign cannot continue');
@@ -88,7 +95,7 @@ export function applyCommand(state: GameState, cmd: GameCommand): CommandResult 
     if (!cmd.choices.length) return reject(state, cmd.type, 'No choices');
     const rng = { rngState: state.rngState };
     const choice = cmd.choices[Math.floor(nextRandom(rng) * cmd.choices.length)]!;
-    return applyCommand({ ...state, rngState: rng.rngState }, choice);
+    return resolveCommand({ ...state, rngState: rng.rngState }, choice);
   }
   const actor =
     'civId' in cmd

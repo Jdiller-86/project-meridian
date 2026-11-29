@@ -124,6 +124,7 @@ export type SimEvent =
   | { type: 'CITY_FLIPPED'; cityId: CityId; from: CivId; to: CivId }
   | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId; terms?: DealTerms }
   | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }
+  | { type: 'RESEARCH_INSIGHT'; civId: CivId; techId: string; amount: number }
   | { type: 'VICTORY_STAGES_EARNED'; civId: CivId; stageIds: string[] }
   | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank'; turn: number }
   | { type: 'ERA_ADVANCED'; civId: CivId; era: number }

@@ -62,6 +62,10 @@ export const ResearchOfficeSchema = z.enum(['military', 'trade', 'foreign', 'att
 const governmentYield = z.enum(['gold', 'production', 'science']);
 export const TechDefSchema = z.object({
   purpose: z.string().min(1),
+  insight: z.object({
+    action: z.enum(['village', 'mine', 'fishery', 'temple', 'delegation', 'library', 'foreign_delivery']),
+    hint: z.string().min(1), percent: z.number().int().min(1).max(100),
+  }).optional(),
   earthworks: z.array(z.object({
     from: TerrainIdSchema, to: TerrainIdSchema, gold: z.number().int().positive(),
   })).nonempty().optional(),

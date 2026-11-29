@@ -32,6 +32,7 @@
   },
   {
     "id": "alphabet",
+    "insight": {"action": "village", "hint": "Visit a friendly village", "percent": 25},
     "name": "Alphabet",
     "era": 1,
     "cost": 35,
@@ -96,6 +97,7 @@
   },
   {
     "id": "celestial_navigation",
+    "insight": {"action": "fishery", "hint": "Establish a Fishery", "percent": 25},
     "name": "Celestial Navigation",
     "era": 1,
     "cost": 45,
@@ -113,6 +115,7 @@
   },
   {
     "id": "iron_working",
+    "insight": {"action": "mine", "hint": "Improve a hill or mineral deposit with a Mine", "percent": 25},
     "name": "Iron Working",
     "era": 1,
     "cost": 55,
@@ -149,6 +152,7 @@
   },
   {
     "id": "code_of_laws",
+    "insight": {"action": "temple", "hint": "Build a Temple", "percent": 25},
     "kind": "civic",
     "name": "Code of Laws",
     "era": 1,
@@ -188,7 +192,7 @@
       },
       {
         "id": "assembly",
-        "name": "CitizensÃ¢â‚¬â„¢ Assembly",
+        "name": "Citizens’ Assembly",
         "yieldType": "science",
         "amount": 2,
         "penaltyType": "gold",
@@ -199,6 +203,7 @@
   },
   {
     "id": "currency",
+    "insight": {"action": "delegation", "hint": "Send a delegation to another civilization", "percent": 25},
     "name": "Currency",
     "era": 2,
     "cost": 110,
@@ -356,6 +361,7 @@
   },
   {
     "id": "university",
+    "insight": {"action": "library", "hint": "Build a Library", "percent": 25},
     "name": "University",
     "era": 2,
     "cost": 215,
@@ -371,6 +377,7 @@
   },
   {
     "id": "banking",
+    "insight": {"action": "foreign_delivery", "hint": "Complete a round trip to a foreign city", "percent": 25},
     "name": "Banking",
     "era": 2,
     "cost": 240,

@@ -1,3 +1,4 @@
+import { availableInsight } from './researchInsights.js';
 import { isEliminated } from './victory.js';
 import {
   BUILDINGS_BY_ID,
@@ -102,8 +103,17 @@ export function productionRecommendations(state: GameState, city: City, builds =
 
   const space = buildings.find(b => b.kind === 'module' || b.id === 'apollo_program');
   if (space) pick('science', space, 'This project advances our space program.');
-  else pick('science', buildings.find(b => b.effects.science || b.effects.scienceMultiplier),
-    'Researchers here would bring the next discovery closer.');
+  else {
+    const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+    const project = buildings.find(b => b.effects.science || b.effects.scienceMultiplier) ??
+      buildings.find(b => availableInsight(state, civ, b.id));
+    if (project) {
+      const insight = availableInsight(state, civ, project.id);
+      pick('science', project, insight
+        ? 'Completing the ' + project.name + ' saves ' + insight.amount + ' science on ' + insight.tech.name + '.'
+        : 'Researchers here would bring the next discovery closer.');
+    }
+  }
 
   const workedTerrain = new Set(state.map.tiles.filter(t => t.ownerCityId === city.id).map(t => t.terrain));
   const localTileBonus = (b: typeof buildings[number]) => b.effects.tileBonus?.terrains.some(t => workedTerrain.has(t));
