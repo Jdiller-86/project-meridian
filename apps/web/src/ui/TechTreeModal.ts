@@ -12,9 +12,9 @@ import { codexLink } from './codexLinks.js';
 
 import { advisorSeal } from './advisorSeal.js';
 
-const gapX = 52,
-  gapY = 16,
-  top = 82,
+const gapX = 44,
+  gapY = 12,
+  top = 68,
   margin = 12;
 const depth = new Map<string, number>();
 function column(id: string): number {
@@ -28,11 +28,33 @@ function column(id: string): number {
   return value;
 }
 
+const ancestorsMap = new Map<string, Set<string>>();
+function ancestors(id: string): Set<string> {
+  const cached = ancestorsMap.get(id);
+  if (cached) return cached;
+  const set = new Set<string>();
+  for (const pre of TECHS_BY_ID[id]?.prerequisites ?? []) {
+    set.add(pre);
+    for (const a of ancestors(pre)) set.add(a);
+  }
+  ancestorsMap.set(id, set);
+  return set;
+}
+const dependentsMap = new Map<string, Set<string>>();
+for (const tech of TECH_LIST) {
+  for (const pre of tech.prerequisites) {
+    if (!dependentsMap.has(pre)) dependentsMap.set(pre, new Set());
+    dependentsMap.get(pre)!.add(tech.id);
+  }
+}
+
 export class TechTreeModal {
   private readonly dialog = document.querySelector<HTMLDialogElement>('#tech-modal')!;
   private readonly board = this.dialog.querySelector<HTMLElement>('.tree-board')!;
   private readonly scroll = this.dialog.querySelector<HTMLElement>('.tree-scroll')!;
   private readonly nav = this.dialog.querySelector<HTMLElement>('.era-nav')!;
+  private eraStarts: { era: number; x: number; btn: HTMLButtonElement }[] = [];
+  private filterAvailable = false;
   constructor(
     private readonly select: (civId: string, techId: string) => boolean,
     private readonly adopt: (civId: string, governmentId: string) => void,
@@ -42,34 +64,119 @@ export class TechTreeModal {
     this.dialog.addEventListener('click', (e) => {
       if (e.target === this.dialog) this.dialog.close();
     });
+    this.scroll.addEventListener('scroll', () => this.syncActiveEra(), { passive: true });
+    this.scroll.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const canPanX = this.scroll.scrollWidth > this.scroll.clientWidth + 2;
+      const canPanY = this.scroll.scrollHeight > this.scroll.clientHeight + 4;
+      if (canPanX && (e.shiftKey || !canPanY)) {
+        e.preventDefault();
+        this.scroll.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+    let drag: { id: number; x: number; y: number; left: number; top: number; moved: boolean } | null = null;
+    this.scroll.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, summary, input')) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: this.scroll.scrollLeft, top: this.scroll.scrollTop, moved: false };
+    });
+    this.scroll.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) > 4) {
+        drag.moved = true;
+        this.scroll.classList.add('is-panning');
+        this.scroll.setPointerCapture(e.pointerId);
+      }
+      if (drag.moved) {
+        this.scroll.scrollLeft = drag.left - dx;
+        this.scroll.scrollTop = drag.top - dy;
+      }
+    });
+    const endDrag = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.moved && this.scroll.hasPointerCapture(e.pointerId)) this.scroll.releasePointerCapture(e.pointerId);
+      drag = null;
+      this.scroll.classList.remove('is-panning');
+    };
+    this.scroll.addEventListener('pointerup', endDrag);
+    this.scroll.addEventListener('pointercancel', endDrag);
+    this.board.addEventListener('pointerover', (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>('.tech-card')?.dataset.tech ?? null;
+      this.setPathFocus(id);
+    });
+    this.board.addEventListener('pointerleave', () => this.setPathFocus(null));
+    this.board.addEventListener('focusin', (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>('.tech-card')?.dataset.tech ?? null;
+      this.setPathFocus(id);
+    });
+    this.board.addEventListener('focusout', (e) => {
+      if (!this.board.contains(e.relatedTarget as Node | null)) this.setPathFocus(null);
+    });
   }
   private renderedState?: GameState;
 
   private prompted = false;
 
+  private syncActiveEra() {
+    if (!this.eraStarts.length) return;
+    const probe = this.scroll.scrollLeft + Math.min(180, this.scroll.clientWidth * 0.25);
+    let active = this.eraStarts[0]!;
+    for (const entry of this.eraStarts) {
+      if (entry.x <= probe) active = entry;
+    }
+    for (const entry of this.eraStarts) {
+      entry.btn.setAttribute('aria-pressed', String(entry === active));
+    }
+  }
+
+  private setPathFocus(techId: string | null) {
+    this.board.classList.toggle('has-focus', Boolean(techId));
+    const prereqs = techId ? ancestors(techId) : null;
+    const unlocksSet = techId ? dependentsMap.get(techId) ?? null : null;
+    for (const card of this.board.querySelectorAll<HTMLElement>('.tech-card')) {
+      const id = card.dataset.tech!;
+      card.classList.toggle('path-target', id === techId);
+      card.classList.toggle('path-prereq', Boolean(prereqs?.has(id)));
+      card.classList.toggle('path-unlock', Boolean(unlocksSet?.has(id)));
+    }
+    for (const path of this.board.querySelectorAll<SVGPathElement>('svg path')) {
+      const from = path.dataset.from!, to = path.dataset.to!;
+      const inChain = Boolean(
+        techId && (
+          (to === techId && prereqs?.has(from)) ||
+          (prereqs?.has(to) && prereqs?.has(from)) ||
+          (from === techId && unlocksSet?.has(to))
+        ),
+      );
+      path.classList.toggle('path-edge', inChain);
+    }
+  }
+
   open(state: GameState, prompted = false) {
     this.prompted = prompted;
+    this.filterAvailable = prompted;
     this.renderedState = undefined;
     this.dialog.querySelector<HTMLDetailsElement>('#tree-government')!.open = false;
     this.dialog.showModal();
     this.render(state);
     const civ = state.civs.find((c) => c.isHuman)!;
     const target =
-      this.board.querySelector<HTMLElement>('.tech-card.active') ??
       (prompted ? this.board.querySelector<HTMLElement>('.tech-card.available') : null) ??
+      this.board.querySelector<HTMLElement>('.tech-card.active') ??
       this.board.querySelector<HTMLElement>('[data-era="' + civ.era + '"]');
     if (target)
       this.scroll.scrollTo({
-        left: target.offsetLeft - margin,
+        left: Math.max(0, target.offsetLeft - margin),
         top: Math.max(0, target.offsetTop - top),
       });
+    this.syncActiveEra();
   }
   render(state: GameState) {
     if (!this.dialog.open || state === this.renderedState) return;
     this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
-    const width = touch ? 264 : 240,
-      height = touch ? 310 : 274;
+    const width = touch ? 252 : 220,
+      height = touch ? 274 : 222;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
@@ -131,9 +238,11 @@ export class TechTreeModal {
         }),
       );
     }
+    this.eraStarts = [];
     for (const [i, name] of eras.entries()) {
       const techs = TECH_LIST.filter((t) => t.era === i + 1);
       if (!techs.length) continue;
+      const done = techs.filter((t) => civ.unlockedTechs.includes(t.id)).length;
       const xs = techs.map((t) => positions.get(t.id)!.x),
         start = Math.min(...xs);
       const header = document.createElement('h3');
@@ -147,10 +256,47 @@ export class TechTreeModal {
       header.style.width = Math.max(...xs) - start + width + 'px';
       this.board.append(header);
       const jump = document.createElement('button');
-      jump.textContent = name;
-      jump.onclick = () => this.scroll.scrollTo({ left: start - margin, top: 0 });
+      jump.type = 'button';
+      const count = document.createElement('small');
+      count.textContent = `${done}/${techs.length}`;
+      jump.append(name + ' ', count);
+      jump.onclick = () => this.scroll.scrollTo({ left: Math.max(0, start - margin), top: 0, behavior: 'smooth' });
       this.nav.append(jump);
+      this.eraStarts.push({ era: i + 1, x: start, btn: jump });
     }
+    const divider = document.createElement('span');
+    divider.className = 'era-divider';
+    divider.setAttribute('aria-hidden', 'true');
+    this.nav.append(divider);
+    if (available.size > 0) {
+      const availBtn = document.createElement('button');
+      availBtn.type = 'button';
+      availBtn.setAttribute('aria-pressed', String(this.filterAvailable));
+      const badge = document.createElement('small');
+      badge.textContent = String(available.size);
+      availBtn.append('Available ', badge);
+      availBtn.onclick = () => {
+        this.filterAvailable = !this.filterAvailable;
+        availBtn.setAttribute('aria-pressed', String(this.filterAvailable));
+        this.board.classList.toggle('filter-available', this.filterAvailable);
+        if (this.filterAvailable) {
+          const first = this.board.querySelector<HTMLElement>('.tech-card.available');
+          if (first) this.scroll.scrollTo({ left: Math.max(0, first.offsetLeft - margin), top: Math.max(0, first.offsetTop - top), behavior: 'smooth' });
+        }
+      };
+      this.nav.append(availBtn);
+    }
+    if (civ.activeTechId) {
+      const currentBtn = document.createElement('button');
+      currentBtn.type = 'button';
+      currentBtn.textContent = 'Current';
+      currentBtn.onclick = () => {
+        const activeCard = this.board.querySelector<HTMLElement>('.tech-card.active');
+        if (activeCard) this.scroll.scrollTo({ left: Math.max(0, activeCard.offsetLeft - margin), top: Math.max(0, activeCard.offsetTop - top), behavior: 'smooth' });
+      };
+      this.nav.append(currentBtn);
+    }
+    this.board.classList.toggle('filter-available', this.filterAvailable && available.size > 0);
     let rail = 0;
     for (const tech of TECH_LIST) {
       const { x, y } = positions.get(tech.id)!;
@@ -167,15 +313,19 @@ export class TechTreeModal {
         const parent = positions.get(pre)!,
           x1 = parent.x + width,
           y1 = parent.y + height / 2;
-        const y2 = y + height / 2 + index * 5;
+        const y2 = y + height / 2 + (index - (tech.prerequisites.length - 1) / 2) * 8;
         const path = document.createElementNS(svg.namespaceURI, 'path');
-        const lane = x - 14 - index * 7;
-        const elbow =
-          column(tech.id) - column(pre) > 1
-            ? `H${x1 + 14} V${58 + 3 * (rail++ % 6)} H${lane}`
-            : `H${lane}`;
-        path.setAttribute('d', `M${x1} ${y1} ${elbow} V${y2} H${x}`);
-        path.setAttribute('class', civ.unlockedTechs.includes(pre) ? 'completed' : '');
+        if (column(tech.id) - column(pre) === 1) {
+          const mx = x1 + gapX * 0.5;
+          path.setAttribute('d', `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x} ${y2}`);
+        } else {
+          const lane = x - 12 - index * 6;
+          const gutterY = top - 14 + (rail++ % 4) * 3;
+          path.setAttribute('d', `M${x1} ${y1} H${x1 + 12} V${gutterY} H${lane} V${y2} H${x}`);
+        }
+        path.setAttribute('data-from', pre);
+        path.setAttribute('data-to', tech.id);
+        path.setAttribute('class', civ.unlockedTechs.includes(pre) ? 'completed' : 'pending');
         svg.append(path);
       }
       const card = document.createElement('div');
@@ -259,6 +409,7 @@ export class TechTreeModal {
       this.board.append(card);
     }
     this.scroll.scrollLeft = left;
+    this.syncActiveEra();
     if (focused) {
       const card = this.board.querySelector<HTMLElement>(`[data-tech="${focused}"]`);
       (card?.querySelector<HTMLElement>('.tech-choice') ?? card?.querySelector<HTMLElement>('.tech-face'))

@@ -20,6 +20,7 @@ button { appearance: none; }
 }
 .folio #chronicle-tabs button[aria-selected=true], .folio #dip-contacts button[aria-pressed=true],
 .folio #council-offices button[aria-pressed=true], #city-modal .city-sections button[aria-pressed=true], .folio .codex-tabs button[aria-pressed=true],
+.folio .era-nav button[aria-pressed=true],
 .folio .codex-index [aria-current=true],
 .cartography-list [role=option].active, #city-modal .plot-choice[aria-pressed=true] {
   border-image-source: var(--folio-pine);
@@ -27,7 +28,7 @@ button { appearance: none; }
   background: transparent;
   box-shadow: none;
 }
-.folio #dip-contacts [aria-pressed=true] small, .folio .codex-tabs [aria-pressed=true] span,
+.folio #dip-contacts [aria-pressed=true] small, .folio .codex-tabs [aria-pressed=true] span, .folio .era-nav [aria-pressed=true] small,
 .folio .codex-index [aria-current=true] small, #city-modal .plot-choice[aria-pressed=true] :is(small,.plot-gain,.plot-advice) { color: #f6e4ba; }
 :is(#chronicle-tabs,#dip-contacts,.city-sections,.era-nav,.codex-tabs) button:enabled:hover { filter: brightness(1.08); }
 :is(#settings,#dip-content,#campaign-setup) input[type=checkbox] {
