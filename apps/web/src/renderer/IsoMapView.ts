@@ -1452,17 +1452,17 @@ export class IsoMapView {
       else details.push(type?.crossesMountains ? 'Climbing ends movement for the turn' : 'Riflemen and Infantry can climb');
     }
     const defense = visible ? siteDefense(this.state, tile) : null;
-    if (tile.hasBarbarianCamp) details.push('Barbarian camp Â· Capture to claim gold');
+    if (tile.hasBarbarianCamp) details.push('Barbarian camp · Capture to claim gold');
     if (defense) details.push(defense.name + ' · Base defense ' + defense.base.strength + ' · ' + defense.hp + '/' + defense.base.hp + ' HP');
-    if (tile.hasRuins) details.push('Ancient ruins Â· Move a unit here to investigate');
-    if (tile.hasVillage) details.push('Village Â· Move a unit here to receive a gift');
+    if (tile.hasRuins) details.push('Ancient ruins · Move a unit here to investigate');
+    if (tile.hasVillage) details.push('Village · Move a unit here to receive a gift');
     if (tile.improvement) {
       const improvement = IMPROVEMENTS_BY_ID[tile.improvement]!;
       const yieldName = {food:'food', prod:'production', trade:'trade'}[improvement.yield];
-      details.push(improvement.name + ' Â· +' + improvement.bonus + ' ' + yieldName + ' when worked');
+      details.push(improvement.name + ' · +' + improvement.bonus + ' ' + yieldName + ' when worked');
     }
     const resource = this.revealedResource(tile);
-    if (resource) details.push(resource.name + ' Â· ' + resource.category + ' resource' + (tile.connectedResource ? ' Â· Connected' : ''));
+    if (resource) details.push(resource.name + ' · ' + resource.category + ' resource' + (tile.connectedResource ? ' · Connected' : ''));
     if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
     if (tile.ownerCivId) {
       const owner = this.state.civs.find(c => c.id === tile.ownerCivId);

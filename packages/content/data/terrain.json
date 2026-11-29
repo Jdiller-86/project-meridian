@@ -108,6 +108,6 @@
     "domain": "naval",
     "defenseBonus": 0,
     "navalTech": "celestial_navigation",
-    "notes": "Research Celestial Navigation after Writing to take ships into deep ocean. Land units must travel as passengers."
+    "notes": "Learn Alphabet to launch Galleys, then Writing and Celestial Navigation to sail them across deep ocean. Land units must travel as passengers."
   }
 ]

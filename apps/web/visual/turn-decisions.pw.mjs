@@ -41,6 +41,8 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#codex-modal article h3')).toHaveText('Granary');
     await page.keyboard.press('Escape');
     await expect(adviceLink).toBeFocused();
+    await expect(page.locator('[data-tech="celestial_navigation"] .tech-status')).toHaveText('Locked · Requires Writing');
+    await expect(page.locator('[data-tech="celestial_navigation"] .tech-choice')).toHaveCount(0);
     await expect(page.locator('[data-tech="alphabet"]')).toHaveClass(/researched/);
     await expect(page.locator('.tech-card.researched .research-seals, .tech-card.locked .research-seals')).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -76,6 +78,20 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#hud-turn')).toHaveText('1');
   });
 }
+
+test("Rome's starting Writing leaves ocean research locked until Alphabet", async ({page}, info) => {
+  await page.goto('/');
+  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('discovery'));
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#btn-tech').click();
+  const card = page.locator('[data-tech="celestial_navigation"]');
+  await expect(card.locator('.tech-status')).toHaveText('Locked · Requires Alphabet');
+  await expect(card.locator('.tech-choice')).toHaveCount(0);
+  await card.screenshot({path:info.outputPath('rome-ocean-research.png')});
+  await page.locator('[data-tech="alphabet"] .tech-choice').click();
+  await expect(page.locator('#btn-tech')).toContainText('Alphabet');
+});
 
 test('a resumed Ancient empire can research Navigation after Mathematics and Celestial Navigation', async ({page}) => {
   await page.goto('/');

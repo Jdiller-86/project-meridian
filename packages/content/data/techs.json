@@ -102,6 +102,7 @@
     "era": 1,
     "cost": 45,
     "prerequisites": [
+      "alphabet",
       "writing"
     ],
     "unlocks": [
@@ -110,8 +111,8 @@
     "advice": {
       "foreign": "Our captains can use the stars to keep their course beyond sight of land."
     },
-    "purpose": "Cross open ocean with the Galleys you already own.",
-    "description": "After Writing, learn to steer by the stars. Select a Galley and use Move to enter an Ocean tile with up to two passengers aboard. Land units need a ship for deep water throughout the game."
+    "purpose": "Teach Galley crews to follow the stars across open ocean.",
+    "description": "With Alphabet, your cities can launch coastal Galleys. With Writing, crews can record star paths and bearings. Celestial Navigation lets those Galleys sail beyond sight of land. Select a Galley and use Move to enter an Ocean tile with up to two passengers aboard. Land units need a ship for deep water throughout the game."
   },
   {
     "id": "iron_working",

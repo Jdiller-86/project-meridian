@@ -189,7 +189,14 @@ export class TechTreeModal {
       });
       const heading = document.createElement('div');
       heading.className = 'tech-status';
-      heading.append(active ? 'Researching' : status);
+      if (status === 'Locked') {
+        const missing = tech.prerequisites.filter(id => !civ.unlockedTechs.includes(id));
+        const requirements = document.createElement('span');
+        requirements.textContent = 'Locked · Requires ' + missing.map(id => TECHS_BY_ID[id]!.name).join(' and ');
+        heading.append(requirements);
+      } else {
+        heading.textContent = active ? 'Researching' : status;
+      }
       const picks = recommendations.filter(pick => pick.techId === tech.id);
       if (picks.length) heading.append(advisorSeal(tech.name, picks, this.dialog.querySelector('#research-advice')!, techKey(tech.id)));
       const details = codexLink(techKey(tech.id));

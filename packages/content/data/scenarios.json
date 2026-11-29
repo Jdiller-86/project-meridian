@@ -43,7 +43,7 @@
     "world": "Archipelago",
     "theme": "Exploration",
     "image": "/assets/units/galley/frames/idle_se.png",
-    "brief": "London has a seaworthy galley, but its charts end at the coast. Survey the islands and bring an English ship into open ocean.",
+    "brief": "London starts with Alphabet, Writing and a coastal Galley. Survey the islands and learn to steer by the stars to bring your ship into open ocean.",
     "hint": "Research Celestial Navigation. While London studies the stars, move your Galley along the coast to reveal water. Once the discovery is complete, move onto an Ocean tile and end your turn there.",
     "ending": "Your charts now reach beyond the coastal shallows. English captains can steer by the stars.",
     "techs": [

@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
-import { applyCommand, getAvailableBuilds, getTileIndex, restoreGameState, type GameCommand } from '../src/index.js';
+import { CIV_LIST } from '@meridian/content';
+import { applyCommand, createInitialGameState, getAvailableTechs, getAvailableBuilds, getTileIndex, restoreGameState, type GameCommand } from '../src/index.js';
 import { established } from './established.js';
+
+it.each(CIV_LIST.map(c => c.id))('gates ocean research behind both Galley construction and Writing for %s', id => {
+  const state = createInitialGameState(2026, 32, 32, 2, id);
+  const civ = state.civs.find(c => c.isHuman)!;
+  const order = {type:'SELECT_TECH', civId:civ.id, techId:'celestial_navigation'} as const;
+  expect(getAvailableTechs(state, civ.id).map(t => t.id)).not.toContain(order.techId);
+  expect(applyCommand(state, order).events[0]?.type).toBe('COMMAND_REJECTED');
+  civ.unlockedTechs = [...new Set([...civ.unlockedTechs, 'alphabet', 'writing'])];
+  expect(applyCommand(state, order).events[0]?.type).toBe('TECH_SELECTED');
+});
 
 function port() {
   const state = established(2026);
