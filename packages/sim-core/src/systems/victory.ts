@@ -1,4 +1,6 @@
 import { chebyshevDistance } from '../grid/iso.js';
+import { caravanService } from './caravans.js';
+import { pairKey } from './diplomacy.js';
 import { hasBit } from './visibility.js';
 import { scenarioById, UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
@@ -70,9 +72,39 @@ export function scenarioProgress(state: GameState) {
   if (!scenario) return [];
   const player = state.civs.find(c => c.isHuman)!;
   const held = (id: string) => state.cities[id]?.ownerCivId === player.id ? state.cities[id] : undefined;
+  const owned = Object.values(state.cities).filter(c => c.ownerCivId === player.id);
+  const capital = held('city_' + scenario.player + '_1');
+  const routeTo = (id:string) => capital?.tradeRoutes?.find(r => r.destinationId === id);
   return scenario.goals.map(goal => {
     let value: number;
     switch (goal.metric) {
+      case 'temples': value = owned.filter(c => c.buildings.includes('temple')).length; break;
+      case 'culture': value = Math.max(0,...owned.map(c => c.cultureTotal)); break;
+      case 'camp': {
+        const site = scenario.setup!.camp!;
+        value = Number(!state.map.tiles[site.y*state.map.width+site.x]!.hasBarbarianCamp);
+        break;
+      }
+      case 'horseArmy': value = Number(Object.values(state.units).some(u => u.ownerCivId === player.id && u.isArmy && u.typeId === 'horseman')); break;
+      case 'foreignRoute': value = Number(!!routeTo('city_' + scenario.rival + '_1') && state.cities['city_' + scenario.rival + '_1']?.ownerCivId === state.civs[1]!.id); break;
+      case 'friendship': {
+        const pair = state.diplomacy[pairKey(player.id,state.civs[1]!.id)];
+        value = Number(pair?.status === 'alliance' || (pair?.friendshipUntil ?? 0) > state.turn);
+        break;
+      }
+      case 'spy': value = Number(state.scenarioDispatch === true); break;
+      case 'courthouse': value = Number(!!capital?.buildings.includes('courthouse')); break;
+      case 'reserve': value = player.gold; break;
+      case 'fair': value = Number(state.scenarioFair === true); break;
+      case 'domesticRoute':
+      case 'freight': {
+        const destination = 'city_' + scenario.player + '_scenario';
+        const route = held(destination) && routeTo(destination);
+        value = Number(!!route && (goal.metric === 'domesticRoute' || caravanService(state,player.id,route.path).train));
+        break;
+      }
+      case 'modules': value = new Set(player.spaceshipModules).size; break;
+      case 'apolloHome': value = Number(!!capital?.wonders?.includes('apollo_program')); break;
       case 'granary': value = Number(!!held('city_egypt_1')?.buildings.includes('granary')); break;
       case 'population': value = held('city_egypt_1')?.population ?? 0; break;
       case 'water': value = state.map.tiles.filter((t,i) => (t.terrain === 'ocean' || t.terrain === 'coast') && hasBit(player.exploredBitset,i)).length; break;

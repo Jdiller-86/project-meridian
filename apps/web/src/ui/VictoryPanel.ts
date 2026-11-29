@@ -10,7 +10,7 @@ import {
   type GameState,
 } from '@meridian/sim-core';
 
-import { campaignYear } from './campaignYear.js';
+import { campaignDate } from './campaignYear.js';
 import { paths, pathStatus, type Path } from './victoryPaths.js';
 import { EndgameReport } from './endgameReport.js';
 import { VictoryTracking } from './victoryTracking.js';
@@ -120,7 +120,7 @@ export class VictoryPanel {
     this.tracking.render(state, this.screen.open ? this.path : undefined);
     if (!this.screen.open) return;
     const civName = CIVS_BY_ID[human.templateId]!.name;
-    document.getElementById('victory-date')!.textContent = civName + ' · Turn ' + state.turn + ' · ' + campaignYear(state.turn);
+    document.getElementById('victory-date')!.textContent = civName + ' · Turn ' + state.turn + ' · ' + campaignDate(state);
     for (const button of this.screen.querySelectorAll<HTMLButtonElement>('[data-path]')) {
       const key = button.dataset.path as Path;
       button.hidden = !!state.conquestOnly && key !== 'domination';

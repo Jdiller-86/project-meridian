@@ -8,7 +8,7 @@
     "world": "Frontier",
     "theme": "City building",
     "image": "/assets/city-ledger/projects/granary.webp",
-    "brief": "Families are gathering at Thebes for the next harvest. Give the town a permanent grain store and enough food to support them.",
+    "brief": "Families are gathering at Thebes for the next harvest. Give the town a permanent grain store and enough food to support them. The same households work the fields and supply the building crew. Decide when the harvest can spare them.",
     "hint": "Open Thebes and queue a Granary under Production. Under Citizens, set Governor focus to Food so the city grows faster.",
     "ending": "The granary doors open on a harvest that can feed a growing Thebes.",
     "techs": [
@@ -32,7 +32,12 @@
         "label": "Grow Thebes to 3 population",
         "target": 3
       }
-    ]
+    ],
+    "distinctionTurn": 15,
+    "calendar": {
+      "firstYear": -2400,
+      "yearsPerTurn": 10
+    }
   },
   {
     "id": "soundings",
@@ -43,7 +48,7 @@
     "world": "Archipelago",
     "theme": "Exploration",
     "image": "/assets/units/galley/frames/idle_se.png",
-    "brief": "London starts with Alphabet, Writing and a coastal Galley. Survey the islands and learn to steer by the stars to bring your ship into open ocean.",
+    "brief": "London starts with Alphabet, Writing and a coastal Galley. Survey the islands and learn to steer by the stars to bring your ship into open ocean. A voyage along the shallows can fill in your chart while the scholars work.",
     "hint": "Research Celestial Navigation. While London studies the stars, move your Galley along the coast to reveal water. Once the discovery is complete, move onto an Ocean tile and end your turn there.",
     "ending": "Your charts now reach beyond the coastal shallows. English captains can steer by the stars.",
     "techs": [
@@ -73,7 +78,13 @@
         "label": "Finish the turn with a ship on Ocean",
         "target": 1
       }
-    ]
+    ],
+    "distinctionTurn": 12,
+    "calendar": {
+      "firstYear": 900,
+      "yearsPerTurn": 2
+    },
+    "openingUnit": 0
   },
   {
     "id": "standards",
@@ -84,7 +95,7 @@
     "world": "Pangaea",
     "theme": "Siege warfare",
     "image": "/assets/armies/portraits/swordsman.webp",
-    "brief": "Your legion has reached Athens, but Rome is a long march away. Take the Greek capital and settle a Roman outpost within four tiles of Athens to secure the frontier.",
+    "brief": "Your legion has reached Athens, but Rome is a long march away. Take the Greek capital and settle a Roman outpost within four tiles of Athens to secure the frontier. Your archers can break a garrison, but only troops on the ground can keep the road home open.",
     "hint": "Use the Archers to weaken Athens, then attack with the Legion army to occupy it. Send the Settler from Rome toward Athens. Found the outpost on unclaimed land three or four tiles from the city, clear of other towns.",
     "ending": "A Roman town now stands on the approach to Athens. From the new outpost to the old capital, your frontier holds.",
     "techs": [
@@ -135,6 +146,382 @@
         "label": "Found and hold a Roman outpost within 4 tiles of Athens",
         "target": 1
       }
-    ]
+    ],
+    "distinctionTurn": 5,
+    "calendar": {
+      "firstYear": -200,
+      "yearsPerTurn": 1
+    },
+    "openingUnit": 1
+  },
+  {
+    "id": "shrines",
+    "name": "The Two Sanctuaries",
+    "player": "egypt",
+    "rival": "greece",
+    "seed": 31,
+    "world": "Pangaea",
+    "theme": "Settlement & culture",
+    "image": "/assets/city-ledger/projects/temple.webp",
+    "brief": "Thebes has promised the southern villages a festival of their own. A Settler waits on the southern plain. Choose where the second town will stand and divide the building work between the two towns.",
+    "hint": "Found a town with the Settler south of Thebes, or scout a more productive site nearby. Queue a Temple in each town. A Festival of Arts at either Temple can help that town reach 60 culture.",
+    "ending": "Two temple lamps burn on the plain. Musicians can now follow the festival from one town to the next.",
+    "techs": [],
+    "units": [
+      {
+        "type": "settler",
+        "x": 11,
+        "y": 10
+      },
+      {
+        "type": "warrior",
+        "x": 11,
+        "y": 7
+      },
+      {
+        "type": "archer",
+        "x": 11,
+        "y": 10
+      }
+    ],
+    "goals": [
+      {
+        "metric": "temples",
+        "label": "Hold two cities with a Temple",
+        "target": 2
+      },
+      {
+        "metric": "culture",
+        "label": "Reach 60 culture in one city",
+        "target": 60
+      }
+    ],
+    "setup": {
+      "population": 2,
+      "buildings": [
+        "city_walls"
+      ]
+    },
+    "distinctionTurn": 15,
+    "calendar": {
+      "firstYear": -1900,
+      "yearsPerTurn": 10
+    },
+    "openingUnit": 0
+  },
+  {
+    "id": "riders",
+    "name": "Riders of the Eastern Pass",
+    "player": "mongolia",
+    "rival": "rome",
+    "seed": 7,
+    "world": "Pangaea",
+    "theme": "Frontier warfare",
+    "image": "/assets/armies/portraits/horseman.webp",
+    "brief": "Three bands of riders await orders at Karakorum. Raiders have taken the wooded pass just east of town. Their camp is close enough to strike before the bands learn to fight together.",
+    "hint": "Select the stacked Horsemen at Karakorum and form an Army. Move the riders toward the camp at (12, 4). Use the Archer to weaken its defenders before riding in. Keep the mounted Army alive.",
+    "ending": "The riders return through the eastern pass under one standard. The road to Karakorum is open again.",
+    "techs": [
+      "horseback_riding"
+    ],
+    "units": [
+      {
+        "type": "horseman",
+        "x": 9,
+        "y": 5
+      },
+      {
+        "type": "horseman",
+        "x": 9,
+        "y": 5
+      },
+      {
+        "type": "horseman",
+        "x": 9,
+        "y": 5
+      },
+      {
+        "type": "archer",
+        "x": 10,
+        "y": 4
+      }
+    ],
+    "goals": [
+      {
+        "metric": "horseArmy",
+        "label": "Field a Horseman Army",
+        "target": 1
+      },
+      {
+        "metric": "camp",
+        "label": "Clear the eastern camp at (12, 4)",
+        "target": 1
+      }
+    ],
+    "setup": {
+      "camp": {
+        "x": 12,
+        "y": 4
+      }
+    },
+    "distinctionTurn": 3,
+    "calendar": {
+      "firstYear": 1200,
+      "yearsPerTurn": 1
+    },
+    "openingUnit": 0
+  },
+  {
+    "id": "compact",
+    "name": "The Athenian Compact",
+    "player": "rome",
+    "rival": "greece",
+    "seed": 44,
+    "world": "Pangaea",
+    "theme": "Trade & diplomacy",
+    "image": "/assets/city-ledger/projects/caravan.webp",
+    "brief": "A survey from Rome to Athens has reached the Senate. Athens will receive an envoy, but Rome has yet to outfit a caravan. Keep the court friendly long enough to put merchants on the road.",
+    "hint": "Open Diplomacy with Greece and send a delegation. In Rome, produce a Caravan, then open Trade and send it to Athens. Declare Friendship once Greece views Rome favorably. Both the friendship and the route must be active together.",
+    "ending": "Greek and Roman merchants travel under the seals of both courts. The first road between them belongs to trade.",
+    "techs": [
+      "currency"
+    ],
+    "units": [
+      {
+        "type": "warrior",
+        "x": 12,
+        "y": 8
+      }
+    ],
+    "goals": [
+      {
+        "metric": "foreignRoute",
+        "label": "Operate a caravan route to Athens",
+        "target": 1
+      },
+      {
+        "metric": "friendship",
+        "label": "Hold a declared friendship or alliance with Greece",
+        "target": 1
+      }
+    ],
+    "setup": {
+      "survey": true,
+      "population": 3,
+      "gold": 75,
+      "buildings": [
+        "market"
+      ],
+      "government": "republic"
+    },
+    "distinctionTurn": 12,
+    "calendar": {
+      "firstYear": -120,
+      "yearsPerTurn": 1
+    }
+  },
+  {
+    "id": "cipher",
+    "name": "The Sealed Dispatch",
+    "player": "england",
+    "rival": "greece",
+    "seed": 18,
+    "world": "Pangaea",
+    "theme": "Espionage & research",
+    "image": "/assets/city-ledger/projects/courthouse.webp",
+    "brief": "A courier from Athens brings word of a new Greek legal code. London knows where the archives stand. Your scholars need a copy, and your magistrates want a courthouse to put their discoveries to work.",
+    "hint": "Select Code of Laws in Research. Open Diplomacy with Greece and send a spy to copy research in Athens. An exposed agent still fulfills the dispatch. Finish the discovery, then build a Courthouse in London. If research finishes early, another operation in Athens also counts.",
+    "ending": "The dispatch is filed under seal. London opens its courthouse with a legal code its magistrates can finally consult.",
+    "techs": [
+      "writing"
+    ],
+    "units": [
+      {
+        "type": "warrior",
+        "x": 14,
+        "y": 9
+      }
+    ],
+    "goals": [
+      {
+        "metric": "spy",
+        "label": "Dispatch a spy to Athens",
+        "target": 1
+      },
+      {
+        "metric": "courthouse",
+        "label": "Build a Courthouse in London",
+        "target": 1
+      }
+    ],
+    "setup": {
+      "survey": true,
+      "rivalTechs": [
+        "code_of_laws"
+      ],
+      "population": 3,
+      "gold": 65
+    },
+    "distinctionTurn": 22,
+    "calendar": {
+      "firstYear": 1450,
+      "yearsPerTurn": 1
+    }
+  },
+  {
+    "id": "exchange",
+    "name": "A Fair on the Agora",
+    "player": "greece",
+    "rival": "egypt",
+    "seed": 21,
+    "world": "Pangaea",
+    "theme": "Commerce",
+    "image": "/assets/city-ledger/projects/market.webp",
+    "brief": "Athens has a charter to hold a fair, but the stalls and countinghouse still have to be built. Every drachma spent rushing construction delays the reserve the city has promised its merchants.",
+    "hint": "Build a Market in Athens. When it opens, queue a Trade Fair under city projects. Fairs pay into the treasury. Switch citizens between Production and Trade to finish the fair and retain 180 gold.",
+    "ending": "The stalls empty at dusk. The merchants leave Athens with paid accounts and enough capital to return next season.",
+    "techs": [
+      "currency"
+    ],
+    "units": [
+      {
+        "type": "warrior",
+        "x": 13,
+        "y": 12
+      }
+    ],
+    "goals": [
+      {
+        "metric": "fair",
+        "label": "Complete a Trade Fair in Athens",
+        "target": 1
+      },
+      {
+        "metric": "reserve",
+        "label": "Keep 180 gold in the treasury",
+        "target": 180
+      }
+    ],
+    "setup": {
+      "population": 3,
+      "gold": 30,
+      "government": "assembly"
+    },
+    "distinctionTurn": 12,
+    "calendar": {
+      "firstYear": -400,
+      "yearsPerTurn": 1
+    }
+  },
+  {
+    "id": "railway",
+    "name": "The Washington Main Line",
+    "player": "america",
+    "rival": "england",
+    "seed": 50,
+    "world": "Pangaea",
+    "theme": "Industrial logistics",
+    "image": "/assets/city-ledger/projects/factory.webp",
+    "brief": "Washington has a coal supply and New York has freight waiting in its yards. A caravan is ready at the capital, but there is no roadbed yet. Your job is to deliver a working rail service between the two cities.",
+    "hint": "In Washington, open Trade and send the waiting caravan to New York. Let it lay the road, then choose Commission railway on that route. Keep Coal connected and gold available until the route shows rail freight.",
+    "ending": "A freight manifest reaches Washington from New York with every wagon accounted for. The two cities now share a working main line.",
+    "techs": [
+      "railroads"
+    ],
+    "units": [
+      {
+        "type": "rifleman",
+        "x": 12,
+        "y": 8
+      }
+    ],
+    "goals": [
+      {
+        "metric": "domesticRoute",
+        "label": "Operate the Washington–New York caravan",
+        "target": 1
+      },
+      {
+        "metric": "freight",
+        "label": "Run powered freight over the completed line",
+        "target": 1
+      }
+    ],
+    "setup": {
+      "survey": true,
+      "coal": true,
+      "population": 4,
+      "gold": 105,
+      "caravans": 1,
+      "secondCity": {
+        "x": 15,
+        "y": 11
+      },
+      "buildings": [
+        "factory"
+      ],
+      "government": "merchant_league",
+      "rivalGuard": "rifleman"
+    },
+    "distinctionTurn": 8,
+    "calendar": {
+      "firstYear": 1860,
+      "yearsPerTurn": 1
+    }
+  },
+  {
+    "id": "flight",
+    "name": "The Last Launch Window",
+    "player": "america",
+    "rival": "greece",
+    "seed": 12,
+    "world": "Pangaea",
+    "theme": "Space engineering",
+    "image": "/assets/city-ledger/projects/propulsion.webp",
+    "brief": "Washington has finished Apollo. New York has a second factory, but neither workshop has assembled flight hardware. Divide the four modules between your cities while the ground crews prepare for launch.",
+    "hint": "Open Production in each city. Assign different modules to the two workshops. Each finished module counts empire-wide. Keep Washington and its Apollo Program under your control until the fourth module is ready.",
+    "ending": "The final life-support checks come back green. The crews sign off on a complete spacecraft and hand it to flight control.",
+    "techs": [
+      "space_flight"
+    ],
+    "units": [
+      {
+        "type": "infantry",
+        "x": 14,
+        "y": 6
+      }
+    ],
+    "goals": [
+      {
+        "metric": "apolloHome",
+        "label": "Hold Washington and its Apollo Program",
+        "target": 1
+      },
+      {
+        "metric": "modules",
+        "label": "Complete all four different spacecraft modules",
+        "target": 4
+      }
+    ],
+    "setup": {
+      "population": 5,
+      "secondCity": {
+        "x": 17,
+        "y": 9
+      },
+      "buildings": [
+        "factory"
+      ],
+      "wonders": [
+        "apollo_program"
+      ],
+      "government": "federal_republic",
+      "rivalGuard": "infantry"
+    },
+    "distinctionTurn": 12,
+    "calendar": {
+      "firstYear": 1960,
+      "yearsPerTurn": 1
+    }
   }
 ]

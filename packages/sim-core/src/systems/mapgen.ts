@@ -447,13 +447,65 @@ export function createScenarioGame(id: Scenario['id']): GameState {
     {worldType: scenario.world, startingForces: 'Established'}, [scenario.rival]);
   state.scenarioId = id;
   const player = state.civs[0]!;
-  player.unlockedTechs = [...new Set([...player.unlockedTechs, ...scenario.techs])];
+  const rival = state.civs[1]!;
+  const capital = state.cities['city_' + player.templateId + '_1']!;
+  const setup = scenario.setup;
+  function grantTechs(civ: Civilization, techs: string[]) {
+    const known = new Set(civ.unlockedTechs);
+    function learn(id: string) {
+      if (known.has(id)) return;
+      const tech = TECHS_BY_ID[id]!;
+      tech.prerequisites.forEach(learn);
+      known.add(id);
+    }
+    techs.forEach(learn);
+    civ.unlockedTechs = [...known];
+    civ.era = Math.max(...civ.unlockedTechs.map(id => TECHS_BY_ID[id]!.era), 1) as Civilization['era'];
+  }
+  grantTechs(player,scenario.techs);
+  if (setup) {
+    grantTechs(rival,setup.rivalTechs ?? scenario.techs);
+    if (rival.activeTechId && rival.unlockedTechs.includes(rival.activeTechId)) rival.activeTechId = null;
+    if (setup.government) player.governmentId = setup.government;
+    if (setup.rivalGuard) {
+      for (const u of Object.values(state.units)) {
+        if (u.ownerCivId === rival.id && u.typeId === 'warrior')
+          state.units[u.id] = createUnit(u.id,rival,setup.rivalGuard,u.pos);
+      }
+      state.cities['city_' + rival.templateId + '_1']!.productionQueue = [{kind:'unit',id:setup.rivalGuard}];
+    }
+    capital.population = setup.population ?? capital.population;
+    capital.buildings.push(...setup.buildings ?? []);
+    if (setup.secondCity) {
+      const id = 'city_' + player.templateId + '_scenario';
+      state.cities[id] = {...structuredClone(capital), id, isCapital:false, pos:{...setup.secondCity},
+        name:CIVS_BY_ID[player.templateId]!.cityNames[1]!, wonders:[]};
+    }
+    if (setup.wonders) capital.wonders = [...capital.wonders ?? [], ...setup.wonders];
+    if (setup.coal) state.map.tiles[getTileIndex(capital.pos.x,capital.pos.y,state.map.width)]!.resource = 'coal';
+    if (setup.caravans) capital.caravans = setup.caravans;
+    if (setup.gold !== undefined) player.gold = setup.gold;
+    rebuildBorders(state);
+  }
   for (const unit of Object.values(state.units)) if (unit.ownerCivId === player.id) delete state.units[unit.id];
   for (const [index, unit] of scenario.units.entries()) {
     const key = 'expedition_' + index;
     state.units[key] = createUnit(key, player, unit.type, {x:unit.x,y:unit.y}, unit.army);
   }
   player.exploredBitset.fill(0);
+  if (setup?.survey) {
+    const destination = setup.secondCity ?? state.cities['city_' + rival.templateId + '_1']!.pos;
+    // Mark the surveyed corridor as explored. Troops still need line of sight to see activity.
+    for (const [i,tile] of state.map.tiles.entries()) {
+      if (tile.x >= Math.min(capital.pos.x,destination.x)-2 && tile.x <= Math.max(capital.pos.x,destination.x)+2 &&
+          tile.y >= Math.min(capital.pos.y,destination.y)-2 && tile.y <= Math.max(capital.pos.y,destination.y)+2) setBit(player.exploredBitset,i);
+    }
+    if (!setup.secondCity) {
+      const target = state.cities['city_' + rival.templateId + '_1']!;
+      target.seenBy = [...new Set([...(target.seenBy ?? []),player.id,rival.id])];
+      state.diplomacy[pairKey(player.id,rival.id)] = {status:'peace',met:true,contested:0,deals:[]};
+    }
+  }
   recomputeVisibility(state, player.id);
   updateContacts(state);
   if (id === 'standards') state.diplomacy[pairKey(player.id,state.civs[1]!.id)] =
@@ -504,6 +556,8 @@ export function restoreGameState(saved: GameState): GameState {
     actor.pos.y < saved.map.height;
   if (
     owners.size !== saved.civs.length ||
+    (saved.scenarioFair !== undefined && (saved.scenarioFair !== true || saved.scenarioId !== 'exchange')) ||
+    (saved.scenarioDispatch !== undefined && (saved.scenarioDispatch !== true || saved.scenarioId !== 'cipher')) ||
     (saved.scenarioId !== undefined && (!mission || !!saved.sharedSeats || !!saved.conquestOnly ||
       !saved.civs.some(c => c.isHuman && c.templateId === mission.player))) ||
     (saved.campaignRecord !== undefined && (!Array.isArray(saved.campaignRecord) ||

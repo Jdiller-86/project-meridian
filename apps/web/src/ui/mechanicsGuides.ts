@@ -186,7 +186,7 @@ export const mechanicsGuides: Guide[] = [
   },
   {
     id: 'scenarios', name: 'Playing a scenario', illustration: ['codex', 'cat_terrain'],
-    introduction: 'Choose Scenarios on the title screen for a short campaign with a prepared map, forces and a specific assignment. Read How to win and First orders in the atlas. During play, select the objective tracker to see what remains. The game checks your scenario objectives at the end of your turn.',
+    introduction: 'Choose Scenarios on the title screen for a short campaign with a prepared map, forces and a specific assignment. Read How to win and First orders in the atlas. During play, select the objective tracker to see what remains. The game checks your scenario objectives at the end of your turn. Finishing by the distinction turn earns a mark in the atlas. You can still win after that turn.',
     sections: SCENARIOS.map(s => [s.name, s.goals.map(g => g.label + '.').join(' ') + ' ' + s.hint]),
     related: ['mechanics/growth', 'mechanics/transport', 'mechanics/combat', 'mechanics/victory'],
   },

@@ -59,6 +59,7 @@ export function resolveSpyMission(state: GameState, order: Order): SimEvent {
   const actor = state.civs[state.activeCivIndex]!;
   const rival = state.civs.find(c => c.id === order.rivalId)!;
   const city = state.cities[order.cityId]!;
+  if (state.scenarioId === 'cipher' && actor.isHuman && city.id === 'city_greece_1') state.scenarioDispatch = true;
   const success = nextRandom(state) * 100 < odds;
   actor.gold -= rules.fee;
   actor.spyReadyTurn = state.turn + rules.recoveryTurns;

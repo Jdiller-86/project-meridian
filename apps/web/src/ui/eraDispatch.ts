@@ -1,6 +1,6 @@
 import { CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
-import { campaignYear } from './campaignYear.js';
+import { campaignDate } from './campaignYear.js';
 import { eras } from './codexEntries.js';
 import { describeRefit } from './unitSelection.js';
 import { unitPortrait } from './unitArt.js';
@@ -13,7 +13,7 @@ export function showEraDispatch(getState: () => GameState, upgrade: (unitId: str
   const title = document.getElementById('era-title')!, finish = document.getElementById('era-continue')!;
   const receipt = document.getElementById('era-result')!;
   title.textContent = arrival ? 'The ' + era + ' Era' : 'Review your forces';
-  document.getElementById('era-date')!.textContent = nation.name + ' · ' + campaignYear(state.turn) + ' · Turn ' + state.turn;
+  document.getElementById('era-date')!.textContent = nation.name + ' · ' + campaignDate(state) + ' · Turn ' + state.turn;
   dialog.querySelector<HTMLImageElement>('#era-seal')!.src = '/assets/ui/eras/frames/era_' + key + '.png';
   document.getElementById('era-arrival')!.hidden = !arrival;
   if (arrival) {

@@ -1,3 +1,13 @@
+import { scenarioById, type Scenario } from '@meridian/content';
+
+export function campaignDate(state: {turn:number; scenarioId?:Scenario['id']}, turn = state.turn): string {
+  const scenario = state.scenarioId && scenarioById(state.scenarioId);
+  if (!scenario) return campaignYear(turn);
+  const {firstYear,yearsPerTurn} = scenario.calendar;
+  const year = firstYear + (turn-1)*yearsPerTurn;
+  return year < 0 ? -year + ' BCE' : (firstYear < 0 ? year + 1 : year) + ' CE';
+}
+
 // Years advance in smaller steps as Meridian's short campaign approaches the present.
 const calendar = [
   { fromTurn: 141, year: 2000, step: 1 },

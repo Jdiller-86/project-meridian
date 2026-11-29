@@ -2,7 +2,7 @@ import { recordScenarioWin } from './scenarioAtlas.js';
 import { scenarioById, BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
 import { scenarioProgress, canContinueConquest, computeEmpireIncome, isEliminated, sampleCampaign,
   type CampaignSample, type Civilization, type GameState } from '@meridian/sim-core';
-import { campaignYear } from './campaignYear.js';
+import { campaignDate } from './campaignYear.js';
 import { paths, pathStatus, type Path } from './victoryPaths.js';
 import './endgameReport.css';
 
@@ -118,10 +118,10 @@ export class EndgameReport {
     byId('endgame-scenarios').hidden = !scenario;
     const title = scenario && won ? scenario.name + ' complete' : won && path ? paths[path].name + ' victory' : 'Defeat';
     byId('endgame-title').textContent = title;
-    byId('endgame-date').textContent = campaignYear(turn) + ' · Turn ' + turn + (state.difficulty ? ' · ' + state.difficulty : '');
+    byId('endgame-date').textContent = campaignDate(state,turn) + ' · Turn ' + turn + (state.difficulty ? ' · ' + state.difficulty : '');
     const summary = won ? nameOf(human)+' · '+CIVS_BY_ID[human.templateId]!.leader : winner && path ? nameOf(winner) + ' won ' + (path === 'economic' ? 'an ' : 'a ') + paths[path].name.toLowerCase() + ' victory.' :
       nameOf(human) + ' has been eliminated. No civilization had secured victory at the time of your defeat.';
-    byId('endgame-summary').textContent = scenario && won ? scenario.ending : summary;
+    byId('endgame-summary').textContent = scenario && won ? scenario.ending + (turn <= scenario.distinctionTurn ? ' You earned a distinction by finishing by turn ' + scenario.distinctionTurn + '.' : '') : summary;
     document.querySelector<HTMLImageElement>('#endgame .victory-seal')!.src = won ? '/assets/ui/icons/frames/victory.png' : '/assets/events/defeat.webp';
     const painting = byId('outcome-painting') as HTMLImageElement;
     painting.src = scenario ? scenario.image : path ? paths[path].image : '/assets/diplomacy/'+human.templateId+'.webp';

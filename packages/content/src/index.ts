@@ -32,12 +32,22 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+const scenarioPoint = z.object({x:z.number().int().min(0).max(23), y:z.number().int().min(0).max(23)});
 export const SCENARIOS = z.array(z.object({
-  id: z.enum(['granaries', 'soundings', 'standards']), name: z.string(), player: z.string(), rival: z.string(),
+  id: z.enum(['granaries', 'soundings', 'standards', 'shrines', 'riders', 'compact', 'cipher', 'exchange', 'railway', 'flight']), name: z.string(), player: z.string(), rival: z.string(),
   seed: z.number().int(), world: z.enum(['Frontier', 'Archipelago', 'Pangaea']), theme: z.string(),
   brief: z.string(), hint: z.string(), ending: z.string(), image: z.string(), techs: z.array(z.string()),
   units: z.array(z.object({type:z.string(), x:z.number().int().nonnegative(), y:z.number().int().nonnegative(), army:z.boolean().optional()})),
-  goals: z.array(z.object({metric:z.enum(['granary','population','water','ocean','rome','athens','outpost']), label:z.string(), target:z.number().int().positive()})).nonempty(),
+  distinctionTurn:z.number().int().positive(), openingUnit:z.number().int().nonnegative().optional(),
+  calendar:z.object({firstYear:z.number().int(), yearsPerTurn:z.number().int().positive()}),
+  setup: z.object({
+    population:z.number().int().positive().optional(), gold:z.number().int().nonnegative().optional(),
+    buildings:z.array(z.string()).optional(), wonders:z.array(z.string()).optional(), rivalTechs:z.array(z.string()).optional(),
+    caravans:z.number().int().positive().optional(), secondCity:scenarioPoint.optional(), camp:scenarioPoint.optional(),
+    government:z.string().optional(), rivalGuard:z.string().optional(),
+    survey:z.boolean().optional(), coal:z.boolean().optional(),
+  }).optional(),
+  goals: z.array(z.object({metric:z.enum(['granary','population','water','ocean','rome','athens','outpost','temples','culture','horseArmy','camp','foreignRoute','friendship','spy','courthouse','fair','reserve','domesticRoute','freight','apolloHome','modules']), label:z.string(), target:z.number().int().positive()})).nonempty(),
 })).parse(scenarioData);
 export type Scenario = typeof SCENARIOS[number];
 export const scenarioById = (id: string) => SCENARIOS.find(s => s.id === id);

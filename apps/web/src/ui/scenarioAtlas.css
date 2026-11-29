@@ -3,12 +3,12 @@
 #scenario-atlas > header, #scenario-atlas footer { display:flex; flex:none; align-items:center; justify-content:space-between; gap:12px; padding:12px 20px; }
 #scenario-atlas > header { border-bottom:1px solid #ac8c5c; }
 #scenario-atlas h2, #scenario-atlas h3 { margin:0; color:#30483d; font-family:var(--font-display); }
-#scenario-atlas .atlas-scroll { display:flex; min-height:0; overflow-y:auto; }
-#atlas-index { flex:0 0 32%; padding:16px 10px; border-right:1px solid #bba07b; }
+#scenario-atlas .atlas-scroll { display:flex; min-height:0; overflow:hidden; }
+#atlas-index { overflow-y:auto; overscroll-behavior:contain; flex:0 0 34%; padding:16px 10px; border-right:1px solid #bba07b; }
 #atlas-index button { display:block; text-align:left; width:100%; padding:7px 10px; margin:0 0 6px; }
 #atlas-index strong, #atlas-index small { display:block; }
 #atlas-index [aria-pressed=true] { border-image:var(--folio-pine) 12 24 fill / 5px 9px; color:#fff0cb; }
-.atlas-brief { flex:1; min-width:0; padding:16px 20px; }
+.atlas-brief { overflow-y:auto; overscroll-behavior:contain; flex:1; min-width:0; padding:16px 20px; }
 #atlas-byline { color:#675237; font-weight:600; }
 .atlas-brief h3 { font-size:clamp(1.2rem,3.5vw,1.75rem); }
 #atlas-art { float:right; width:clamp(70px,11vw,108px); height:82px; object-fit:contain; margin:6px 0 6px 12px; }
@@ -20,11 +20,13 @@
 #scenario-atlas footer { border-top:1px solid #ac8c5c; }
 #atlas-play { flex:none; min-height:42px; }
 @media (max-width:620px) {
-  #scenario-atlas .atlas-scroll { display:block; }
+  #scenario-atlas .atlas-scroll { flex-direction:column; }
+  #atlas-index:not([hidden]) { display:grid; grid-auto-flow:column; grid-auto-columns:min(63vw,15rem); gap:6px; overflow-x:auto; scroll-snap-type:x proximity; flex:0 0 auto; }
+  #atlas-index button { scroll-snap-align:start; }
+  .atlas-brief { flex:1 1 auto; }
   #atlas-index { padding:8px 12px; border:0; border-bottom:1px solid #bba07b; }
   #atlas-index button { padding:3px 8px; margin-bottom:2px; }
-  #atlas-index small { display:inline; margin-left:8px; }
-  #atlas-index strong { display:inline; }
+  #atlas-index strong, #atlas-index small { display:block; }
   .atlas-brief { padding:10px 14px; }
   #scenario-atlas > header, #scenario-atlas footer { padding:8px 12px; }
 }

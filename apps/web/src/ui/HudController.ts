@@ -1,4 +1,4 @@
-import { campaignYear } from './campaignYear.js';
+import { campaignDate } from './campaignYear.js';
 import { CityScreen } from './CityScreen.js';
 import { cityOutlook, frontierClaims } from './loyaltySurvey.js';
 import { wartimeOpponents } from './majorEvents.js';
@@ -573,7 +573,7 @@ export class HudController {
     this.diplomacy.render();
     const human = this.human;
     this.turnEl.textContent = String(this.state.turn);
-    this.yearEl.textContent = campaignYear(this.state.turn);
+    this.yearEl.textContent = campaignDate(this.state);
     this.victory.render();
     const income = computeEmpireIncome(this.state, human);
     this.goldEl.textContent = `${human.gold} (${income.gold >= 0 ? '+' : '−'}${Math.abs(income.gold)}/turn)`;

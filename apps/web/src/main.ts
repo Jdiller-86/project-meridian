@@ -251,10 +251,9 @@ async function bootstrap(): Promise<void> {
   };
 
   function showScenarioOpening() {
-    if (state.scenarioId === 'soundings' || state.scenarioId === 'standards') {
-      const unit = Object.values(state.units).find(u => u.ownerCivId === state.civs[0]!.id && (u.isArmy || u.typeId === 'galley'));
-      if (unit) selectUnit(unit.id,unit.pos);
-    }
+    const index = SCENARIOS.find(s => s.id === state.scenarioId)?.openingUnit;
+    const unit = index !== undefined && state.units['expedition_' + index];
+    if (unit) selectUnit(unit.id,unit.pos);
   }
   const startFresh = (fresh:GameState, guided = false) => storageAction(async () => {
     const opening = openingHistory(fresh);

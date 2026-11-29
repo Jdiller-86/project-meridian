@@ -354,6 +354,8 @@ export function completeCityProduction(
       }
     }
   } else if (activeItem.kind === 'project') {
+    if (state.scenarioId === 'exchange' && civ.isHuman && city.id === 'city_greece_1' && activeItem.id === 'trade_fair')
+      state.scenarioFair = true;
     const program = BUILDINGS_BY_ID[activeItem.id]?.program;
     if (activeItem.id === 'caravan') city.caravans = (city.caravans ?? 0) + 1;
     else if (program?.yield === 'gold') civ.gold += program.amount;

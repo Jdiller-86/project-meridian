@@ -180,6 +180,8 @@ export interface CampaignSample {
 }
 
 export interface GameState {
+  scenarioDispatch?: true;
+  scenarioFair?: true;
   scenarioId?: import('@meridian/content').Scenario['id'];
   campaignRecord?: CampaignSample[];
   sharedSeats?: number;

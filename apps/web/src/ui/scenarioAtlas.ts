@@ -18,7 +18,8 @@ export function openScenarioAtlas(options: {start:(id:Scenario['id']) => void; i
   const index = byId('atlas-index');
   const close = () => dialog.close();
   byId('atlas-close').onclick = close;
-  byId('atlas-title').textContent = state ? 'Scenario orders' : 'Scenarios';
+  byId('atlas-title').textContent = state ? 'Scenario orders' : 'Scenario atlas';
+  byId('atlas-count').textContent = state ? '' : SCENARIOS.length + ' campaigns';
   index.hidden = !!state;
   index.replaceChildren();
   function show(s:Scenario) {
@@ -41,7 +42,9 @@ export function openScenarioAtlas(options: {start:(id:Scenario['id']) => void; i
       return row;
     }));
     const best = bestTurn(s.id);
-    byId('atlas-record').textContent = best ? 'Personal best · Turn ' + best : 'Objectives are checked at the end of your turn.';
+    byId('atlas-record').textContent = 'Distinction by turn ' + s.distinctionTurn + (best ? ' · Best ' + best : ' · No turn limit');
+    const sheet = dialog.querySelector<HTMLElement>('.atlas-brief')!;
+    sheet.scrollTop = 0;
     const play = byId('atlas-play');
     play.textContent = state ? 'Return to map' : 'Play as ' + civ.name;
     play.onclick = () => { close(); if ('start' in options) options.start(s.id); };
@@ -50,7 +53,9 @@ export function openScenarioAtlas(options: {start:(id:Scenario['id']) => void; i
     const tab = document.createElement('button');
     tab.className = 'hud-btn'; tab.dataset.id = s.id;
     const name = document.createElement('strong'), theme = document.createElement('small');
-    name.textContent = s.name; theme.textContent = s.theme + (bestTurn(s.id) ? ' · Completed' : '');
+    const best = bestTurn(s.id);
+    name.textContent = s.name;
+    theme.textContent = s.theme + (best ? best <= s.distinctionTurn ? ' · Distinction' : ' · Completed' : '');
     tab.append(name,theme); tab.onclick = () => show(s); index.append(tab);
   }
   const id = state?.scenarioId ?? ('initial' in options ? options.initial : undefined);
