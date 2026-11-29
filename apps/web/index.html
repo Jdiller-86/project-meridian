@@ -328,10 +328,36 @@
       </div>
     </dialog>
     <dialog id="endgame" class="folio" aria-labelledby="endgame-title">
-      <div class="folio-body"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt="" />
-        <h2 id="endgame-title">Victory</h2><p id="endgame-summary"></p>
-        <h3>Your empire</h3><div id="empire-stats"></div>
-        <p id="endgame-conquest" hidden></p>
+      <header class="outcome-hero">
+        <div class="outcome-heading">
+          <p id="endgame-date"></p>
+          <div class="outcome-title"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt=""/><h2 id="endgame-title" tabindex="-1">Victory</h2></div>
+          <p id="endgame-summary"></p>
+        </div>
+        <img id="outcome-painting" alt=""/>
+      </header>
+      <nav id="report-nav" aria-label="Campaign report">
+        <button class="hud-btn" data-page="result" aria-pressed="true">Result</button>
+        <button class="hud-btn" data-page="nations" aria-pressed="false">Compare civilizations</button>
+        <button class="hud-btn" data-page="record" aria-pressed="false">Campaign record</button>
+      </nav>
+      <div id="report-scroll" tabindex="0" aria-label="Report details">
+        <section id="report-result">
+          <div class="result-spread">
+            <section><h3 id="result-heading">Victory conditions</h3><p id="result-rule"></p><ul id="result-criteria"></ul>
+              <p id="endgame-conquest" hidden></p>
+            </section>
+            <section><h3 id="result-nations-label">Civilizations at the finish</h3><ul id="result-nations"></ul></section>
+          </div>
+          <h3>Your empire at the finish</h3><div id="empire-stats"></div>
+        </section>
+        <section id="report-nations" hidden><h3>Compare civilizations</h3><div class="report-options" id="nation-metrics" role="group" aria-label="Statistics category"></div><div class="report-table-scroll" tabindex="0" aria-label="Civilization statistics"><table id="nation-table"></table></div></section>
+        <section id="report-record" hidden><h3>Campaign record</h3><div class="report-options" id="record-metrics" role="group" aria-label="Historical statistic"></div>
+          <p id="record-coverage"></p><div id="record-legend"></div><div id="record-chart"></div>
+          <div class="report-table-scroll" tabindex="0" aria-label="Recorded values by turn"><table id="record-table"></table></div>
+        </section>
+      </div>
+      <footer>
         <div class="endgame-actions">
           <button id="continue-conquest" class="hud-btn hud-btn-primary" hidden><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Continue conquest</button>
           <button id="new-campaign" class="hud-btn hud-btn-primary" aria-haspopup="dialog" aria-controls="campaign-setup"><img class="medal" src="/assets/ui/controls/frames/ctrl_new_game.png" alt="" />New campaign</button>
@@ -340,7 +366,7 @@
           <button id="endgame-load" class="hud-btn" aria-haspopup="dialog"><img class="medal" src="/assets/ui/controls/frames/ctrl_load.png" alt="" />Load saved game</button>
         </div>
         <p id="endgame-status" role="status"></p>
-      </div>
+      </footer>
     </dialog>
     <dialog id="diplomacy" class="folio" aria-labelledby="dip-title">
       <div class="dip-book">

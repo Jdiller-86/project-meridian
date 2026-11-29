@@ -1,4 +1,5 @@
 import {
+  applyCommand, MODULES, CULTURAL_TARGET,
   createInitialGameState,
   getTileIndex,
   gridToIso,
@@ -279,7 +280,7 @@ export async function roadSurfaceScene() {
 
 // These saves live only in the audit browser's isolated IndexedDB.
 export async function prepareScene(scene) {
-  const state = createInitialGameState(2026, 44, 28, 6, ['foreign-standards', 'war-dispatch'].includes(scene) ? 'greece' : 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
+  let state = createInitialGameState(2026, 44, 28, 6, ['foreign-standards', 'war-dispatch'].includes(scene) ? 'greece' : 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
   const human = state.civs.find((c) => c.isHuman);
   const home = Object.values(state.cities).find((c) => c.ownerCivId === human.id);
   human.activeTechId = 'pottery';
@@ -448,8 +449,28 @@ export async function prepareScene(scene) {
     human.visibleBitset.fill(-1);
     human.exploredBitset.fill(-1);
   }
-  if (scene === 'defeat' || scene === 'victory')
-    state.winner = { civId: scene === 'defeat' ? rival.id : human.id, victoryType: 'economic' };
+  if (['domination-ending','spaceflight-ending','cultural-ending'].includes(scene)) {
+    if (scene === 'domination-ending') {
+      for (const city of Object.values(state.cities)) city.ownerCivId = human.id;
+    } else if (scene === 'spaceflight-ending') {
+      human.spaceshipModules = [...MODULES];
+      human.unlockedTechs.push('space_flight');
+      human.arrivalTurn = state.turn;
+    } else {
+      home.wonders = ['united_nations'];
+      human.culturalMilestones = CULTURAL_TARGET;
+    }
+    state = applyCommand(state,{type:'END_TURN',civId:human.id}).nextState;
+  }
+  if (scene === 'defeat' || scene === 'victory') {
+    const winner = scene === 'defeat' ? rival : human;
+    const bank = Object.values(state.cities).find(c => c.ownerCivId === winner.id && c.isCapital);
+    bank.wonders = [...(bank.wonders ?? []),'world_bank'];
+    winner.gold = 22140;
+    if (scene === 'defeat') delete state.campaignRecord; // A finished campaign saved before history was recorded.
+    state.turn = state.victoryTurn = 124;
+    state.winner = {civId:winner.id,victoryType:'economic'};
+  }
   if (scene === 'unit-cycle') {
     const warrior = Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior');
     state.units = Object.fromEntries([

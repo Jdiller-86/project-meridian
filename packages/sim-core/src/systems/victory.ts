@@ -1,6 +1,6 @@
 import { UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
-import type { Civilization, GameState } from '../state/types.js';
+import type { CampaignSample, Civilization, GameState } from '../state/types.js';
 
 export const MODULES = BUILDING_LIST.filter((b) => b.kind === 'module').map((b) => b.id);
 export const ECONOMIC_TARGET = 20_000;
@@ -107,4 +107,18 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
   state.victoryTurn = state.turn;
   state.winner = { civId: civ.id, victoryType };
   return [{ type: 'VICTORY', ...state.winner }];
+}
+
+export function sampleCampaign(state: GameState): CampaignSample {
+  const nations: CampaignSample['nations'] = {};
+  for (const civ of state.civs) {
+    if (civ.templateId !== 'barbarians') nations[civ.id] = {
+      cities: 0, population: 0, gold: civ.gold, discoveries: civ.unlockedTechs.length,
+    };
+  }
+  for (const city of Object.values(state.cities)) {
+    const nation = nations[city.ownerCivId];
+    if (nation) { nation.cities++; nation.population += city.population; }
+  }
+  return {turn:state.turn, nations};
 }

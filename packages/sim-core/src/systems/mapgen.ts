@@ -1,3 +1,4 @@
+import { sampleCampaign } from './victory.js';
 import { createUnit } from './units.js';
 import { findShipLaunch } from './pathfinding.js';
 import { validMarchPath } from './march.js';
@@ -428,6 +429,7 @@ export function createInitialGameState(
     winner: null,
   };
 
+  state.campaignRecord = [sampleCampaign(state)];
   rebuildBorders(state);
   for (const civ of state.civs) {
     recomputeVisibility(state, civ.id);
@@ -478,6 +480,12 @@ export function restoreGameState(saved: GameState): GameState {
     actor.pos.y < saved.map.height;
   if (
     owners.size !== saved.civs.length ||
+    (saved.campaignRecord !== undefined && (!Array.isArray(saved.campaignRecord) ||
+      !saved.campaignRecord.every((sample, i, list) => sample && Number.isSafeInteger(sample.turn) &&
+        sample.turn > (i ? list[i-1]!.turn : 0) && sample.turn <= saved.turn &&
+        sample.nations && typeof sample.nations === 'object' && !Array.isArray(sample.nations) &&
+        Object.entries(sample.nations).every(([id,n]) => owners.has(id) && n &&
+          [n.cities,n.population,n.gold,n.discoveries].every(v => Number.isSafeInteger(v) && v >= 0))))) ||
     (saved.conquestOnly !== undefined && (saved.conquestOnly !== true || !!saved.sharedSeats)) ||
     (saved.winner != null &&
       (!saved.civs.some((c) => c.id === saved.winner!.civId && CIVS_BY_ID[c.templateId]) ||

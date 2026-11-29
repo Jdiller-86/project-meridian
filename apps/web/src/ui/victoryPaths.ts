@@ -63,14 +63,16 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
         requirement('Reach the destination', flight && state.turn >= civ.arrivalTurn!, flight ? eta : 'Awaiting launch')] };
   }
   if (path === 'economic') {
-    const capital = owned.find(c => c.isCapital);
+    const capitals = owned.filter(c => c.isCapital);
+    const capital = capitals.find(c => c.wonders?.includes('world_bank')) ??
+      capitals.find(c => c.productionQueue[0]?.id === 'world_bank') ?? capitals[0];
     const bank = !!capital?.wonders?.includes('world_bank');
     const building = capital?.productionQueue[0]?.id === 'world_bank';
     const rich = civ.gold >= ECONOMIC_TARGET;
     const funds = civ.gold.toLocaleString('en-US') + ' gold';
     const elsewhere = cities.some(c => c.id !== capital?.id && c.wonders?.includes('world_bank'));
-    const bankStatus = bank ? 'Built' : building ? (capital.bankTurns ?? 0) + ' / ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns' :
-      elsewhere ? 'Outside capital' : 'Unbuilt';
+    const bankStatus = bank ? 'Built in ' + capital!.name : building ? (capital.bankTurns ?? 0) + ' / ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns' :
+      elsewhere ? 'Held elsewhere' : 'Unbuilt';
     const action = !capital ? (state.cities['city_' + civ.templateId + '_1'] ? 'Recover your original capital to house the World Bank.' :
       'Found your capital to begin building an economy.') :
       elsewhere ? 'The World Bank already stands outside your capital. Pursue another victory path.' :
@@ -78,7 +80,7 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
       !rich ? 'Save another ' + (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US') + ' gold.' :
       bank ? end : building ? 'Keep your treasury at or above the required minimum while construction finishes.' :
       'Queue the World Bank in ' + capital.name + ' and keep your treasury at the target for ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns.';
-    return { metric: funds, action, standing: funds + ' · World Bank ' + bankStatus.toLowerCase(),
+    return { metric: funds, action, standing: funds + (bank ? ' · World Bank in ' + capital!.name : ' · World Bank ' + bankStatus.toLowerCase()),
       measure: measure('Gold in treasury', civ.gold, ECONOMIC_TARGET),
       steps: [requirement('Accumulate ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold', rich, funds),
         requirement('Hold the World Bank in your capital', bank, bankStatus)] };

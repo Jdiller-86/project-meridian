@@ -1096,14 +1096,9 @@ body,
 @media(max-height:560px){.hud-controls {display:none;}.unit-bar {max-height:36dvh;overflow:auto;}.hud-side{max-height:100%;overflow:auto;}}
 @media(any-pointer:coarse){.era-nav button,.index-link,.codex-tabs button,.codex-index button{min-height:44px;}}
 
-#endgame { width: min(470px, 95vw); height: fit-content; overflow-y: auto; text-align: center; }
-#endgame .folio-body { display: block; padding: 14px; }
-#endgame .victory-seal { width: 76px; height: 76px; }
-#endgame h2 { font: 600 2.8rem var(--font-display); margin: 0; }
-#endgame h3 { margin: 22px 0 0; }
-#empire-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0 18px; border-block: 1px solid #a08451; }
-#empire-stats p { margin: 8px 0; font-size: .8rem; }
-#empire-stats span { display: block; font: 600 1.35rem var(--font-display); }
+#empire-stats { display:grid; margin:10px 0 18px; border-block:1px solid #a08451; }
+#empire-stats p { margin:8px 0; font-size:.9rem; }
+#empire-stats span { display:block; font:600 1.35rem var(--font-display); }
 #transport-orders:empty { display: none; }
 @media(max-width: 480px) { .era-nav { flex-wrap:wrap; gap:4px; } .era-nav button {padding-inline:8px;} }
 .endgame-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

@@ -1,5 +1,5 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
-import { ARRIVAL_TURNS, canContinueConquest, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
+import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
 import { caravanDestinations, caravanFleet, closeHostileRoutes } from '../systems/caravans.js';
 import {
@@ -646,6 +646,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
             events.push(...exploreTurn(nextState, unit));
         }
       }
+      if (!nextState.campaignRecord?.length) nextState.campaignRecord = [sampleCampaign(state)];
+      if (nextState.turn !== state.turn && nextState.turn % 10 === 0 && !nextState.winner)
+        nextState.campaignRecord = [...nextState.campaignRecord, sampleCampaign(nextState)];
       return { nextState, events };
     }
   }

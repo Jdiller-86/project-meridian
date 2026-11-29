@@ -173,7 +173,13 @@ export interface CampaignOptions {
   startingForces: StartingForces;
 }
 
+export interface CampaignSample {
+  turn: number;
+  nations: Record<CivId, { cities: number; population: number; gold: number; discoveries: number }>;
+}
+
 export interface GameState {
+  campaignRecord?: CampaignSample[];
   sharedSeats?: number;
   difficulty?: import('@meridian/content').Difficulty;
   campaignOptions?: CampaignOptions;

@@ -11,6 +11,7 @@ import {
 
 import { campaignYear } from './campaignYear.js';
 import { paths, pathStatus, type Path } from './victoryPaths.js';
+import { EndgameReport } from './endgameReport.js';
 import { VictoryTracking } from './victoryTracking.js';
 import './victoryScreen.css';
 
@@ -29,6 +30,7 @@ export class VictoryPanel {
   private readonly tracking: VictoryTracking;
   private opener?: HTMLElement;
   private readonly toggle = document.getElementById('btn-victory')!;
+  private readonly report = new EndgameReport();
   private readonly ending = document.querySelector<HTMLDialogElement>('#endgame')!;
   private readonly launch = document.querySelector<HTMLButtonElement>('#launch-ship')!;
   constructor(
@@ -88,49 +90,13 @@ export class VictoryPanel {
     const state = this.state(),
       human = state.civs.find((c) => c.isHuman)!;
     if (state.winner || isEliminated(state, human)) {
-      const winner = state.civs.find(c => c.id === state.winner?.civId);
-      const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
-      const won = winner?.id === human.id;
-      document.getElementById('endgame-title')!.textContent = won ? 'Victory' : 'Defeat';
-      this.ending.querySelector<HTMLImageElement>('.victory-seal')!.src =
-        won ? '/assets/ui/icons/frames/victory.png' : '/assets/events/defeat.webp';
-      document.getElementById('endgame-summary')!.textContent =
-        state.winner && winner ? CIVS_BY_ID[winner.templateId]!.name +
-        ' won ' +
-        (state.winner.victoryType === 'economic' ? 'an ' : 'a ') +
-        paths[state.winner.victoryType].name.toLowerCase() +
-        ' victory on turn ' +
-        (state.victoryTurn ?? state.turn) +
-        '.' : 'Your civilization has been eliminated on turn ' + state.turn + '.';
-      const canContinue = canContinueConquest(state);
-      document.getElementById('continue-conquest')!.hidden = !canContinue;
-      const conquest = document.getElementById('endgame-conquest')!;
-      conquest.hidden = !canContinue;
-      if (canContinue) {
-        const total = Object.keys(state.cities).length;
-        conquest.textContent = 'You control ' + cities.length + ' of ' + total +
-          ' cities. Continue this campaign until one civilization controls them all.';
-        if (state.winner?.victoryType === 'domination')
-          document.getElementById('endgame-summary')!.textContent = 'This save recorded a victory under the earlier domination rules.';
-      }
-      document.getElementById('empire-stats')!.replaceChildren(
-        ...[
-          [cities.length, 'Cities'],
-          [cities.reduce((n, c) => n + c.population, 0), 'Population'],
-          [human.gold.toLocaleString(), 'Gold'],
-          [human.unlockedTechs.length, 'Technologies'],
-          [human.culturalMilestones, 'Milestones'],
-          [Object.values(state.units).filter((u) => u.ownerCivId === human.id).length, 'Units'],
-        ].map(([value, label]) => {
-          const stat = element('p');
-          stat.append(element('span', String(value)), String(label));
-          return stat;
-        }),
-      );
+      this.report.render(state,human,this.campaignKey());
+      document.getElementById('continue-conquest')!.hidden = !canContinueConquest(state);
       this.close();
       if (!this.ending.open) {
         document.getElementById('endgame-status')!.textContent = '';
         this.ending.showModal();
+        document.getElementById('endgame-title')!.focus({preventScroll:true});
       }
     } else if (this.ending.open) this.ending.close();
     this.tracking.render(state, this.screen.open ? this.path : undefined);

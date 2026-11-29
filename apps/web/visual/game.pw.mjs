@@ -604,6 +604,25 @@ for (const ending of ['defeat', 'victory']) {
     await expect(actions.getByRole('button')).toHaveCount(5);
     await actions.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
     await page.locator('#endgame').screenshot({path:info.outputPath(ending + '.png')});
+    await expect(page.locator('#result-criteria img[alt="Met"]')).toHaveCount(2);
+    await expect(page.locator('#result-nations li')).toHaveCount(6);
+    await expect(page.locator('#result-nations li').first()).toContainText('Victor');
+    const nav = page.getByRole('navigation',{name:'Campaign report'});
+    await nav.getByRole('button',{name:'Compare civilizations'}).click();
+    await expect(page.locator('#nation-table thead th')).toHaveCount(7);
+    for (const [category,stat] of [['Economy','22,140'],['Armed forces','Battles won'],['Knowledge & culture','Great People'],['Victory paths','World Bank']]) {
+      await page.getByRole('button',{name:category,exact:true}).click();
+      await expect(page.locator('#nation-table')).toContainText(stat);
+    }
+    await page.getByRole('button',{name:'Economy',exact:true}).click();
+    await page.locator('#endgame').screenshot({path:info.outputPath(ending+'-comparison.png')});
+    await nav.getByRole('button',{name:'Campaign record'}).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button',{name:'Treasury',exact:true}).click();
+    await expect(page.locator('#record-table tbody tr').first()).toContainText('22,140');
+    await expect(page.locator('#record-chart svg')).toHaveCount(ending === 'defeat' ? 0 : 1);
+    await expect(page.locator('#record-coverage')).toContainText(ending === 'defeat' ? 'Only the final figures' : 'turn 1 through turn 124');
+    await page.locator('#endgame').screenshot({path:info.outputPath(ending+'-record.png')});
     await actions.getByRole('button', {name:'Main menu'}).click();
     await expect(page.locator('#start-menu')).toBeVisible();
     await page.locator('#start-continue').click();
@@ -621,6 +640,19 @@ for (const ending of ['defeat', 'victory']) {
     await expect(page.locator('#hud:not([inert])')).toBeVisible();
   });
 }
+
+for (const [scene,title,steps] of [
+  ['domination-ending','Domination',2], ['spaceflight-ending','Spaceflight',4], ['cultural-ending','Cultural',2],
+]) test('campaign ending: '+title+' requirements at the winning turn', async ({page}) => {
+  await start(page,scene);
+  await expect(page.locator('#endgame-title')).toHaveText(title+' victory');
+  await expect(page.locator('#result-criteria img[alt="Met"]')).toHaveCount(steps);
+  await expect(page.locator('#result-nations li')).toHaveCount(6);
+  if (title === 'Domination') {
+    await expect(page.locator('#result-nations li').filter({hasText:'Eliminated'})).toHaveCount(5);
+    await expect(page.locator('#continue-conquest')).toBeHidden();
+  }
+});
 
 for (const touch of [false, true]) test.describe(touch ? 'touch city selection' : 'mouse city selection', () => {
   const width = touch ? 390 : 1280, height = 844;
