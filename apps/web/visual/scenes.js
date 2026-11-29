@@ -2,7 +2,9 @@ import {
   createInitialGameState,
   getTileIndex,
   gridToIso,
+  TILE_W,
   TILE_H,
+  wrapX,
   foodToGrow,
   getTileVisibility,
   pairKey,
@@ -13,6 +15,66 @@ import {
 import { CIVS_BY_ID } from '@meridian/content';
 import { saveGameState } from '../src/storage/saveStore.ts';
 export { applyCommand } from '@meridian/sim-core';
+
+// Compare the rendered map with a second frame in which only the ground is hidden.
+// Everything drawn on unexplored parchment must be identical in both frames.
+export async function checkTerrainFootprint(seed = 2026) {
+  const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const state = createInitialGameState(seed, 36, 36, 6, 'rome', 'Prince');
+  const player = state.civs.find(c => c.isHuman);
+  for (const tile of state.map.tiles) {
+    if (tile.y > 11 || (tile.x > 8 && tile.x < 30)) continue;
+    setBit(player.exploredBitset, tile.y * 36 + tile.x);
+    setBit(player.visibleBitset, tile.y * 36 + tile.x);
+  }
+  const view = await IsoMapView.create(document.getElementById('app'), state);
+  const { app, world } = view;
+  app.ticker.stop();
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  ctx.canvas.width = app.canvas.width;
+  ctx.canvas.height = app.canvas.height;
+  const capture = () => {
+    app.render();
+    ctx.drawImage(app.canvas, 0, 0);
+    return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
+  };
+  const frames = [];
+  for (const [column, zoom, effects] of [[1, .94, true], [-2, .8, false], [0, 1.2, false], [2, .94, true]]) {
+    view.camera.zoom = zoom;
+    const { sx, sy } = gridToIso(column + .5, 11.5);
+    world.scale.set(zoom);
+    world.position.set(app.screen.width / 2 - sx * zoom, app.screen.height / 2 - sy * zoom);
+    view.setEffects(effects);
+    view.renderVisibleWindow(true);
+    view.updateAmbientAndTweens();
+    app.render();
+    world.x += 3;
+    if (!frames.length) capture(); // Warm Chrome's canvas readback before comparing frames.
+    const on = capture();
+    view.groundLayer.visible = false;
+    const off = capture();
+    view.groundLayer.visible = true;
+    let parchment = 0, leaks = 0, painted = 0;
+    for (let py = 8; py < app.screen.height; py += 8) {
+      for (let px = 8; px < app.screen.width; px += 8) {
+        const wx = (px - world.x) / zoom, wy = (py - world.y) / zoom;
+        const x = wx / TILE_W + wy / TILE_H, y = wy / TILE_H - wx / TILE_W;
+        if (y < 0 || y >= 36 || Math.abs(x - Math.round(x)) < .05 || Math.abs(y - Math.round(y)) < .05) continue;
+        const gx = wrapX(Math.floor(x), 36);
+        const scale = app.renderer.resolution;
+        const i = (Math.floor(py * scale) * app.canvas.width + Math.floor(px * scale)) * 4;
+        const changed = [0, 1, 2].some(c => Math.abs(on[i+c] - off[i+c]) > 4);
+        if (getTileVisibility(player, gx, Math.floor(y), 36) === 'UNEXPLORED') {
+          parchment++;
+          if (changed) leaks++;
+        } else if (changed) painted++;
+      }
+    }
+    frames.push({ parchment, leaks, painted, masksMatch: view.cloudMask.visible === view.atmosphere.cloudLayer.visible &&
+      view.sea.clip.visible === view.sea.visible });
+  }
+  return { renderer: app.renderer.name, frames };
+}
 
 // Paint an opaque environmental foreground directly behind the Greek starting stack.
 export async function unitMarkerScene() {

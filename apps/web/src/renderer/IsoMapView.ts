@@ -223,6 +223,9 @@ export class IsoMapView {
   private readonly reliefSprites = new Map<string, Sprite>();
   private readonly unitSheets: Record<string, Spritesheet>;
 
+  // Keep tile vertices in their own batch. Full-map masks and changing overlays
+  // must never reuse the buffer that holds the ground diamonds.
+  private readonly groundLayer = new Container({ isRenderGroup: true, sortableChildren: true });
   private readonly tileSprites = new Map<string, Sprite>();
   private readonly roadWaterMask = new Sprite();
   private readonly landmarkSprites = new Map<string, Sprite>();
@@ -293,9 +296,11 @@ export class IsoMapView {
     this.unitSheets = unitSheets;
     this.callbacks = callbacks;
 
-    this.world = new Container();
+    this.world = new Container({ isRenderGroup: true });
     this.world.sortableChildren = true;
     this.app.stage.addChild(this.world);
+    this.groundLayer.zIndex = -1000000;
+    this.world.addChild(this.groundLayer);
 
     this.atmosphere.zIndex = 15000;
     this.atmosphere.birdLayer.zIndex = 17000;
@@ -328,7 +333,8 @@ export class IsoMapView {
     this.sea.clip.updateLocalTransform();
     this.roadWaterMask.setFromMatrix(this.sea.clip.localTransform);
     this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.roadArt, this.atmosphere);
-    this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
+    if (app.renderer.name === 'canvas') this.roadWaterMask.visible = false;
+    else this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
     this.resourceIcons.visible = false;
     this.resourceIcons.zIndex = this.yields.zIndex;
@@ -413,6 +419,7 @@ export class IsoMapView {
   ): Promise<IsoMapView> {
     const app = new Application();
     await app.init({
+      preference: new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : undefined,
       antialias: true,
       backgroundColor: 0x45483c,
       resolution: window.devicePixelRatio || 1,
@@ -806,9 +813,11 @@ export class IsoMapView {
         this.dirty = true;
       }
     this.atmosphere.visible = this.effects && !this.reducedMotion.matches;
-    this.atmosphere.cloudLayer.visible = this.atmosphere.visible;
+    this.cloudMask.visible = this.atmosphere.cloudLayer.visible = this.atmosphere.visible;
     this.atmosphere.birdLayer.visible = this.atmosphere.visible;
-    this.sea.visible = this.atmosphere.visible && this.sea.hasWater;
+    // The canvas backend paints the shoreline but cannot clip moving waves with a sprite mask.
+    this.sea.clip.visible = this.sea.visible =
+      this.atmosphere.visible && this.sea.hasWater && this.app.renderer.name !== 'canvas';
     if (this.atmosphere.visible) {
       const elapsed = this.app.ticker.elapsedMS;
       const dt = Math.min(250, elapsed) / 1000;
@@ -1673,7 +1682,7 @@ export class IsoMapView {
         if (this.ground.paintWaterMask(waterMask, gx, gy, width, displayX - minGx)) this.sea.hasWater = true;
         let tileSprite = this.tileSprites.get(key);
         if (!tileSprite) {
-          tileSprite = this.world.addChild(new Sprite(texture));
+          tileSprite = this.groundLayer.addChild(new Sprite(texture));
           // Overlap subpixel antialiasing at the join between adjacent quads.
           const halfW = (TILE_W / 2 + 0.4) / GROUND_SAMPLES;
           const halfH = (TILE_H / 2 + 0.2) / GROUND_SAMPLES;
@@ -1682,7 +1691,7 @@ export class IsoMapView {
         }
         tileSprite.texture = texture;
         const row = displayX + gy;
-        tileSprite.zIndex = -1000000 + row;
+        tileSprite.zIndex = row;
         tileSprite.tint = vis === 'EXPLORED' ? 0xc7b99e : 0xffffff;
 
         const variant = this.variants[gy * width + gx]!;
