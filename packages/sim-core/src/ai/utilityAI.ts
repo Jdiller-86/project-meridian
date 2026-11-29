@@ -25,6 +25,7 @@ import {
   getProductionItemCost,
   getAvailableBuilds,
   growthPlots,
+  productionGoldPrice,
   terraformPlots,
   isProductionAvailable,
   getAvailableTechs,
@@ -139,6 +140,10 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
         civ.unlockedTechs.includes(RESOURCES_BY_ID[t.resource]!.revealTech!)) &&
       distance(s, city.pos, t) <= city.borderLevel + 1,
   );
+  const ownCombat = own.filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0);
+  const atWarNow = s.civs.some(
+    (c) => c.id !== civ.id && c.templateId !== 'barbarians' && !isEliminated(s, c) && atWar(s, civ.id, c.id),
+  );
   const candidates: { cmd: PlayerCommand; score: number }[] = [];
   for (const unit of builds.units) {
     const settler = unit.canFoundCity;
@@ -157,7 +162,15 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
     if (!settler && own.length >= cities.length * 3 + 4 && threat <= garrison) continue;
     const base = settler ? 2.2 : 1 + unit.defense * 0.33 + unit.attack * 0.25;
     const eraNeed = settler ? 1 : (1 + unit.era * 0.15) * (unit.domain === 'naval' ? 0.4 : 1);
-    const urgency = settler ? 3 : unit === defender && threat > garrison ? 4 : 1;
+    const urgency = settler
+      ? 3
+      : unit === defender && threat > garrison
+        ? 5
+        : unit.domain === 'land' && ownCombat.length < cities.length * 2 && !needSettler
+          ? 2.2
+          : unit.domain === 'land' && atWarNow
+            ? 1.8
+            : 1;
     const score =
       base * eraNeed * (settler ? personality.expansion : personality.military) * urgency;
     candidates.push({
@@ -403,6 +416,31 @@ export function runAiTurn(
       const available = getAvailableBuilds(state, city);
       const eligible = project && isProductionAvailable(available, project);
       const currentCiv = state.civs[state.activeCivIndex]!;
+      // Emergency-buy a land defender if a wartime enemy threatens this city and treasury allows.
+      const cityThreat = Object.values(state.units)
+        .filter(
+          (u) =>
+            !u.transportId &&
+            UNITS_BY_ID[u.typeId]!.attack > 0 &&
+            atWar(state, civId, u.ownerCivId) &&
+            isVisible(state, u.pos) &&
+            distance(state, city.pos, u.pos) <= 4,
+        )
+        .reduce((n, u) => n + (UNITS_BY_ID[u.typeId]!.attack ?? 0) * (u.isArmy ? 2.25 : 1), 0);
+      const cityGarrison = own()
+        .filter((u) => same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)
+        .reduce((n, u) => n + (UNITS_BY_ID[u.typeId]!.defense ?? 0) * (u.isArmy ? 2.25 : 1), 0);
+      if (cityThreat > cityGarrison) {
+        const emergency = available.units
+          .filter((u) => u.attack > 0 && u.domain === 'land' && !u.canFoundCity)
+          .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
+        if (emergency) {
+          const buyPrice = productionGoldPrice(currentCiv, { kind: 'unit', id: emergency.id }, 0);
+          if (canFund(buyPrice)) {
+            issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
+          }
+        }
+      }
       const focus =
         project?.kind === 'wonder'
           ? 'production'

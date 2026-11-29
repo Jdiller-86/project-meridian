@@ -1,9 +1,9 @@
 {
   "Settler": {
     "beneficiary": "player",
-    "startingGold": 100,
-    "cityYield": 3,
-    "strengthPercent": 15
+    "startingGold": 60,
+    "cityYield": 2,
+    "strengthPercent": 10
   },
   "Chieftain": {
     "beneficiary": "player",

@@ -85,7 +85,7 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
     };
     guidedStart.onclick = () => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-      return start(createInitialGameState(seed, 28, 28, 4, 'rome', 'Settler', { worldType: 'Continents', startingForces: 'Escorted' }), true);
+      return start(createInitialGameState(seed, 36, 36, 4, 'rome', 'Settler', { worldType: 'Continents', startingForces: 'Escorted' }), true);
     };
     document.getElementById('start-scenarios')!.onclick = () => openScenarioAtlas({start:id => start(createScenarioGame(id))});
     document.getElementById('start-new')!.onclick = () => setup.open(s => start(createInitialGameState(

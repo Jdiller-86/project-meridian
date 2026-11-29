@@ -211,7 +211,8 @@ export function computeCityYields(state: GameState, city: City, workforce = city
   const government = civ.governmentId ? GOVERNMENTS_BY_ID[civ.governmentId] : undefined;
   const governmentYield = (yieldType: 'gold' | 'science' | 'production') =>
     government?.yieldType === yieldType ? government.amount : government?.penaltyType === yieldType ? -government.penalty : 0;
-  const bonus = campaignHandicap(state, civ).cityYield;
+  const handicap = campaignHandicap(state, civ);
+  const bonus = handicap.cityYield;
   const center = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
   const centerYield = tileYields(center, civ, city);
   let food = Math.max(2, centerYield.food);
@@ -245,7 +246,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
     (city.buildings.includes('nuclear_plant') && city.buildings.includes('power_plant')
       ? (BUILDINGS_BY_ID.power_plant?.effects.productionMultiplier ?? 0)
       : 0);
-  const handicapScale = 1 + bonus * 0.06;
+  const handicapScale = handicap.beneficiary === 'rival' ? 1 + bonus * 0.06 : 1;
   prod =
     Math.floor(
       prod *

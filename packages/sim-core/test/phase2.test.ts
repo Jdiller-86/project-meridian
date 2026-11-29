@@ -328,6 +328,18 @@ describe('Six-civ utility turns and diplomacy', () => {
     const picked = settleSite(s, rome.pos, rome.ownerCivId)!;
     expect(Math.max(Math.abs(picked.x - 3), Math.abs(picked.y - 10))).toBeLessThanOrEqual(1);
   });
+  it('emergency-buys a defender when a city is threatened by wartime enemies', () => {
+    const { s, rome, egypt } = fixture();
+    s.civs[0]!.gold = 200;
+    s.units = {};
+    s.diplomacy[pairKey(rome.ownerCivId, egypt.ownerCivId)] = { status: 'war', met: true, contested: 0, deals: [] };
+    const raider = established(2).units.unit_egypt_warrior_1!;
+    raider.pos = { x: 2, y: 10 };
+    s.units[raider.id] = raider;
+    recomputeVisibility(s, rome.ownerCivId);
+    const res = runAiTurn(s);
+    expect(res.events.some((e) => e.type === 'UNIT_PURCHASED' && e.cityId === rome.id)).toBe(true);
+  });
   it('records domination when both cities belong to one civilization', () => {
     const { s, rome, egypt } = fixture();
     egypt.ownerCivId = rome.ownerCivId;
