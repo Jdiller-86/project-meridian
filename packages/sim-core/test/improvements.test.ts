@@ -1,6 +1,84 @@
 import { expect, it } from 'vitest';
-import { applyCommand, cityWorkforce, foodToGrow, getTileIndex, growthPlots, improvementRecommendations, restoreGameState, runAiTurn, tileYields } from '../src/index.js';
+import { IMPROVEMENTS, RESOURCE_LIST } from '@meridian/content';
+import { applyCommand, availableResource, cityWorkforce, depositCopies, foodToGrow, getTileIndex, growthPlots, improvementRecommendations, pairKey, rebuildBorders, restoreGameState, runAiTurn, tileYields } from '../src/index.js';
 import { established } from './established.js';
+
+it('provides a matching improvement for every tradeable resource and keeps disconnected deposits out of supply', () => {
+  const state = established(42), city = state.cities.city_rome_1!, civ = state.civs[0]!;
+  city.pendingImprovements = 1;
+  const tile = state.map.tiles[getTileIndex(city.pos.x + 1, city.pos.y, state.map.width)]!;
+  Object.assign(tile, {hasRuins:false, hasVillage:false, hasBarbarianCamp:false, connectedResource:false});
+  for (const resource of RESOURCE_LIST.filter(r => r.category !== 'bonus')) {
+    if (resource.revealTech) civ.unlockedTechs.push(resource.revealTech);
+    tile.resource = resource.id;
+    tile.terrain = resource.validTerrains[0]!;
+    const choices = IMPROVEMENTS.filter(i => i.resources.includes(resource.id));
+    expect(choices).toHaveLength(1);
+    const choice = growthPlots(state, city).find(p => p.tile === tile)!;
+    expect(choice.improvement.id).toBe(choices[0]!.id);
+    expect(choice.extraCopies).toBe(1);
+    const built = applyCommand(state, {type:'IMPROVE_TILE', cityId:city.id, tile:{x:tile.x,y:tile.y}});
+    expect(built.events[0]?.type).toBe('TILE_IMPROVED');
+    expect(built.nextState.civs[0]!.resources).toEqual(civ.resources);
+  }
+});
+
+it('farms an unworked Spices deposit and trades a spare while keeping the domestic luxury', () => {
+  const state = established(42), city = state.cities.city_rome_1!;
+  const owner = state.civs[0]!, rival = state.civs[1]!;
+  city.pendingImprovements = 2;
+  city.cultureTotal = 300;
+  for (const t of state.map.tiles) t.resource = null;
+  const pos = {x:city.pos.x + 2, y:city.pos.y};
+  const index = getTileIndex(pos.x, pos.y, state.map.width), tile = state.map.tiles[index]!;
+  Object.assign(tile, {terrain:'forest', resource:'spices', improvement:'trading_post', hasRuins:false, hasVillage:false, hasBarbarianCamp:false});
+  const other = state.map.tiles[getTileIndex(city.pos.x + 1, city.pos.y, state.map.width)]!;
+  other.terrain = 'grassland';
+  city.population = 1;
+  city.lockedTiles = [{x:other.x, y:other.y}];
+  rebuildBorders(state);
+  state.diplomacy[pairKey(owner.id, rival.id)] = {met:true, status:'peace', contested:0, deals:[]};
+  const cmd = {type:'IMPROVE_TILE', cityId:city.id, tile:pos} as const;
+  const result = applyCommand(state, cmd);
+  expect(result.events[0]).toMatchObject({type:'TILE_IMPROVED', improvement:'farm'});
+  const improved = result.nextState;
+  expect(availableResource(state, owner.id, 'spices')).toBe(1);
+  expect(tile.improvement).toBe('trading_post');
+  expect(availableResource(improved, owner.id, 'spices')).toBe(2);
+  const workforce = cityWorkforce(improved, improved.cities[city.id]!);
+  expect(workforce.plots.slice(0, workforce.workers).some(p => p.tile.resource === 'spices')).toBe(false);
+  expect(applyCommand(improved, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+  const saved = structuredClone(improved);
+  saved.civs[0]!.resources!.spices = 1;
+  expect(restoreGameState(saved).civs[0]!.resources!.spices).toBe(2);
+  expect(saved.civs[0]!.resources!.spices).toBe(1);
+  const deal = applyCommand(improved, {type:'TRADE_DEAL', civId:owner.id, targetCivId:rival.id,
+    offer:{gold:0, resources:['spices']}, request:{gold:0, resources:[]}});
+  const traded = deal.nextState;
+  rebuildBorders(traded);
+  expect(availableResource(traded, owner.id, 'spices')).toBe(1);
+  expect(availableResource(traded, rival.id, 'spices')).toBe(1);
+  expect(cityWorkforce(traded, traded.cities[city.id]!).happyCap).toBe(workforce.happyCap);
+  traded.map.tiles[index]!.resource = null;
+  rebuildBorders(traded);
+  expect(availableResource(traded, rival.id, 'spices')).toBe(0);
+});
+
+it('requires discovery to mine mountain Iron and keeps bonus deposits out of trade supply', () => {
+  const state = established(42), city = state.cities.city_rome_1!, civ = state.civs[0]!;
+  city.pendingImprovements = 1;
+  const tile = state.map.tiles[getTileIndex(city.pos.x + 1, city.pos.y, state.map.width)]!;
+  Object.assign(tile, {terrain:'mountain', resource:'iron', hasRuins:false, hasVillage:false, hasBarbarianCamp:false});
+  civ.unlockedTechs = [];
+  rebuildBorders(state);
+  expect(growthPlots(state, city).some(p => p.tile === tile)).toBe(false);
+  civ.unlockedTechs.push('iron_working');
+  rebuildBorders(state);
+  expect(growthPlots(state, city).find(p => p.tile === tile)?.improvement.id).toBe('mine');
+  const improved = applyCommand(state, {type:'IMPROVE_TILE', cityId:city.id, tile:{x:tile.x,y:tile.y}}).nextState;
+  expect(availableResource(improved, civ.id, 'iron')).toBe(availableResource(state, civ.id, 'iron') + 1);
+  expect(depositCopies({...tile, resource:'wheat', improvement:'farm'})).toBe(0);
+});
 
 it('recommends eligible sites by yield and staffing, and retires spent choices', () => {
   const state = established(42), city = state.cities.city_rome_1!;

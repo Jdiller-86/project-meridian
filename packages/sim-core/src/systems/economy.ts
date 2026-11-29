@@ -2,7 +2,7 @@ import { createUnit, maxMoves } from './units.js';
 import { advanceCaravans, caravanFleet, closeHostileRoutes } from './caravans.js';
 import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
-import { rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
+import { depositCopies, rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { ECONOMIC_TARGET, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
 import { atWar, availableResource, relation, updateContacts } from './diplomacy.js';
 import {
@@ -166,19 +166,23 @@ export function growthPlots(state: GameState, city: City, plots?: ReturnType<typ
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
   const centers = new Set(Object.values(state.cities).map(c => getTileIndex(c.pos.x, c.pos.y, width)));
   return (plots ?? cityWorkforce(state, city).plots).flatMap(({tile}) => {
-    if (tile.improvement || tile.hasBarbarianCamp || tile.hasRuins || tile.hasVillage || tile.terrain === 'mountain' ||
+    if (tile.hasBarbarianCamp || tile.hasRuins || tile.hasVillage ||
         tile.terrain === 'ocean' || centers.has(getTileIndex(tile.x, tile.y, width))) return [];
+    const resource = tile.resource && RESOURCES_BY_ID[tile.resource];
+    const visible = resource && (!resource.revealTech || civ.unlockedTechs.includes(resource.revealTech));
+    const matching = visible && IMPROVEMENTS.find(i => i.resources.includes(resource.id));
+    if (matching && resource && resource.category !== 'bonus') {
+      return tile.improvement === matching.id ? [] : [{tile, improvement: matching, extraCopies: depositCopies(tile, matching.id) - depositCopies(tile)}];
+    }
+    if (tile.improvement || tile.terrain === 'mountain') return [];
     const adjacent = getNeighbors8(tile, width, height).some(p => {
       if (p.x === city.pos.x && p.y === city.pos.y) return true;
       const neighbor = tiles[getTileIndex(p.x, p.y, width)]!;
       return neighbor.ownerCityId === city.id && !!neighbor.improvement;
     });
     if (!adjacent) return [];
-    const resource = tile.resource && RESOURCES_BY_ID[tile.resource];
-    const visible = resource && (!resource.revealTech || civ.unlockedTechs.includes(resource.revealTech));
-    const improvement = (visible && IMPROVEMENTS.find(i => i.resources.includes(resource.id))) ||
-      IMPROVEMENTS.find(i => i.terrains.includes(tile.terrain));
-    return improvement ? [{tile, improvement}] : [];
+    const improvement = matching || IMPROVEMENTS.find(i => i.terrains.includes(tile.terrain));
+    return improvement ? [{tile, improvement, extraCopies: 0}] : [];
   });
 }
 

@@ -3,7 +3,7 @@ import { insightNote } from './insightNote.js';
 import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   improvementRecommendations, productionRecommendations, productionGoldPrice, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
-  caravanFleet, caravanDestinations, caravanReturns, caravanService, railwayQuote, freightPowered, terraformPlots, tileYields,
+  caravanFleet, caravanDestinations, caravanReturns, caravanService, railwayQuote, freightPowered, terraformPlots, tileYields, depositCopies,
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
@@ -310,14 +310,14 @@ export class CityScreen {
     id('growth-plan').hidden = !planning;
     id('growth-result').hidden = !planning;
     id('growth-title').textContent = remaining ? remaining + (remaining === 1 ? ' improvement ready' : ' improvements ready') : 'Improved land';
-    id('growth-help').textContent = choices.length ? 'Choose a numbered plot on the map or in the list. Review its yield, then choose Build.' :
-      remaining ? 'Your improvement is saved. It needs eligible land beside the city center or an improved plot.' :
-      'Each new citizen earns one tile improvement. A citizen must work the improved plot to collect its extra yield.';
+    id('growth-help').textContent = choices.length ? 'Choose a numbered plot on the map or in the list. Review the improvement, then choose Build.' :
+      remaining ? 'Your improvement is saved. Look for a luxury or strategic deposit, or eligible land beside the city or another improvement.' :
+      'Each new citizen earns one tile improvement. Improve a luxury or strategic deposit for extra supply, or improve land for a citizen to work.';
     id('city-governor').hidden = id('worker-help').hidden = planning;
     id('city-plots-title').textContent = planning ? (choices.length ? 'Choose a plot' : 'Built improvements') : 'Workable land';
-    if (planning) id('city-workers').textContent = choices.length ? 'Extra yield per turn when worked.' :
+    if (planning) id('city-workers').textContent = choices.length ? 'Resource copies are available for trade. Food, production and trade yields require a citizen.' :
       workforce.plots.some(p => p.tile.improvement) ? '' : 'No improvements built yet.';
-    const options = new Map(choices.map((p, index) => [p.tile, { ...p.improvement, number: index + 1 }]));
+    const options = new Map(choices.map((p, index) => [p.tile, { ...p.improvement, extraCopies: p.extraCopies, number: index + 1 }]));
     const surveys = new Map(works.map(({tile, work}, index) => [tile, {
       name: TERRAIN_BY_ID[work.from]!.name + ' → ' + TERRAIN_BY_ID[work.to]!.name,
       number:index + 1, work,
@@ -360,7 +360,12 @@ export class CityScreen {
         '/assets/terrain_connected/portraits/' + work.to + '.png'),
         el('p', work.from === 'mountain' ? 'Opens the pass to ordinary land units. Hills give defenders cover.' :
           'Removes the hills’ defensive cover. Land units move faster on open plains.'));
-      if (tile.improvement) panel.append(el('p', 'Removes the ' + IMPROVEMENTS_BY_ID[tile.improvement]!.name + ' on this plot.'));
+      if (tile.improvement) {
+        panel.append(el('p', 'Removes the ' + IMPROVEMENTS_BY_ID[tile.improvement]!.name + ' on this plot.'));
+        if (tile.resource && tile.connectedResource && depositCopies(tile) > 1) {
+          panel.append(el('p', RESOURCES_BY_ID[tile.resource]!.name + ' supply falls from ' + depositCopies(tile) + ' copies to 1. An export may end.'));
+        }
+      }
       const build = action('Spend ' + work.gold + ' gold', 'Spend ' + work.gold + ' gold to terraform plot ' + surveys.get(tile)!.number,
         'fund-earthworks', () => {
           this.previewPlot = '';
@@ -377,17 +382,29 @@ export class CityScreen {
     }
     if (selected) {
       const {tile, improvement} = selected;
-      const before = workforce.plots.find(p => p.tile === tile)!.yields[improvement.yield];
+      const before = tileYields(tile, civ, city);
+      const after = tileYields({...tile, improvement: improvement.id}, civ, city);
+      const changes = (['food', 'prod', 'trade'] as const).filter(key => before[key] !== after[key])
+        .map(key => before[key] + ' → ' + after[key] + ' ' + yieldNames[key]);
       panel.append(entry('Plot ' + options.get(tile)!.number + ' · ' + improvement.name,
-        before + ' → ' + (before + improvement.bonus) + ' ' + yieldNames[improvement.yield] + ' per turn when worked' + insightNote(state, civ, improvement.id),
+        (changes.length ? changes.join(' · ') + ' per turn when worked' : 'Worked tile yields stay the same') + insightNote(state, civ, improvement.id),
         improvementArt(improvement.id)));
+      let supply = '';
+      if (selected.extraCopies && tile.resource) {
+        const name = RESOURCES_BY_ID[tile.resource]!.name;
+        const copies = depositCopies(tile, improvement.id);
+        supply = tile.connectedResource ? name + ' supply · ' + depositCopies(tile) + ' → ' + copies + ' copies' :
+          name + ' supply · ' + copies + ' copies once connected';
+        panel.append(entry(supply, 'This plot supplies your empire even without a citizen working here.', entries.get('resources/' + tile.resource)?.image));
+      }
+      if (tile.improvement) panel.append(el('p', 'Replaces the ' + IMPROVEMENTS_BY_ID[tile.improvement]!.name + '.'));
       const pick = recommendations.find(p => p.tile === tile);
       if (pick) panel.append(el('p', pick.reason));
       const build = action('Build ' + improvement.name, 'Build ' + improvement.name, 'build-improvement', () => {
         this.dispatch({type: 'IMPROVE_TILE', cityId: city.id, tile: {x: tile.x, y: tile.y}});
         if (this.state().map.tiles[tile.y * width + tile.x]?.improvement === improvement.id) {
           this.previewPlot = '';
-          id('growth-result').textContent = improvement.name + ' built at ' + tile.x + ', ' + tile.y + '.';
+          id('growth-result').textContent = improvement.name + ' built at ' + tile.x + ', ' + tile.y + '. ' + supply;
           id('growth-result').focus();
         }
       });
@@ -486,13 +503,15 @@ export class CityScreen {
         row.className = 'plot-choice';
         const pick = recommendations.find(p => p.tile === tile);
         const advice = pick ? offices[pick.office] + ' advisor: ' + pick.reason : '';
-        row.setAttribute('aria-description', [site, 'Adds ' + option.bonus + ' ' + yieldNames[option.yield] + ' per turn when worked.', advice].filter(Boolean).join(' '));
+        const benefit = option.extraCopies && resource ? '+' + option.extraCopies + ' ' + resource.name + (tile.connectedResource ? '' : ' once connected') :
+          '+' + option.bonus + ' ' + yieldNames[option.yield];
+        row.setAttribute('aria-description', [site, benefit, advice].filter(Boolean).join(' '));
         row.setAttribute('aria-pressed', String(coord === this.previewPlot));
         const number = el('span', String(option.number));
         number.className = 'plot-number';
         const copy = el('span');
         copy.append(el('strong', option.name), el('small', site + ' · ' + coord));
-        const gain = el('span', '+' + option.bonus + ' ' + yieldNames[option.yield]);
+        const gain = el('span', benefit);
         gain.className = 'plot-gain';
         row.append(number, image(improvementArt(option.id)), copy, gain);
         if (pick) {
@@ -612,11 +631,15 @@ export class CityScreen {
     }));
     if (!inventory.length) buildings.append(el('p', 'No completed buildings or wonders yet.'));
     const tiles = state.map.tiles.filter(t => t.ownerCityId === city.id);
-    const resources = new Set(tiles.filter(t => t.connectedResource && t.resource).map(t => RESOURCES_BY_ID[t.resource!]!.name));
+    const resources = new Map<string, number>();
+    for (const tile of tiles) if (tile.connectedResource && tile.resource) {
+      const name = RESOURCES_BY_ID[tile.resource]!.name;
+      resources.set(name, (resources.get(name) ?? 0) + depositCopies(tile));
+    }
     const garrison = Object.values(state.units).filter(u => u.ownerCivId === city.ownerCivId && !u.transportId && u.pos.x === city.pos.x && u.pos.y === city.pos.y);
     id('city-survey').replaceChildren(
       entry('Territory', tiles.length + ' plots · ' + Math.floor(city.cultureTotal) + ' accumulated culture', asset('survey')),
-      entry('Connected resources', [...resources].join(', ') || 'No connected resources'),
+      entry('Connected resources', [...resources].map(([name, count]) => name + ' ×' + count).join(', ') || 'No connected resources'),
       entry('Garrison', garrison.map(u => UNITS_BY_ID[u.typeId]!.name + (u.isArmy ? ' army' : '')).join(', ') || 'No stationed units'),
       entry('Building upkeep', city.buildings.reduce((sum, key) => sum + (BUILDINGS_BY_ID[key]?.maintenance ?? 0), 0) + ' gold per turn'),
     );

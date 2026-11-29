@@ -1,5 +1,47 @@
 import { expect, test } from '@playwright/test';
 
+test('a spice farm previews its supply and the spare can be traded from the court', async ({page}, info) => {
+  await page.goto('/');
+  const coord = await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('city-growth');
+    const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    const city = state.cities.city_rome_1;
+    city.pendingImprovements = 1;
+    city.productionQueue = [];
+    const [owner, rival] = state.civs;
+    state.diplomacy[[owner.id,rival.id].sort().join('/')] = {met:true, status:'peace', deals:[], contested:0};
+    for (const tile of state.map.tiles) if (tile.resource === 'spices') tile.resource = null;
+    const plot = state.map.tiles.find(t => t.ownerCityId === city.id && (t.x !== city.pos.x || t.y !== city.pos.y));
+    Object.assign(plot, {terrain:'forest', resource:'spices', connectedResource:true, hasRuins:false, hasVillage:false, hasBarbarianCamp:false});
+    owner.resources.spices = 1;
+    await saveGameState('autosave', state);
+    return plot.x + ', ' + plot.y;
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.getByRole('button', {name:/Choose a tile improvement.*Rome/}).click();
+  const row = page.locator('[data-city-action="preview-' + coord + '"]');
+  await expect(row).toContainText('+1 Spices');
+  await row.click();
+  const preview = page.locator('#growth-preview');
+  await expect(preview).toContainText('Spices supply · 1 → 2 copies');
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('spices-preview.png')});
+  await preview.getByRole('button', {name:'Build Farm'}).click();
+  await expect(page.locator('#growth-result')).toContainText('Spices supply · 1 → 2 copies');
+  await page.locator('#btn-close-city').click();
+  await page.getByRole('button', {name:'Back to map'}).click();
+  if (!await page.locator('#btn-diplomacy').isVisible()) await page.locator('#btn-actions').click();
+  await page.locator('#btn-diplomacy').click();
+  const spices = page.locator('#dip-give .dip-good').filter({hasText:'Spices'});
+  await expect(spices).toContainText('×2');
+  await spices.click();
+  await page.getByRole('button', {name:'Send gift'}).click();
+  await expect(spices).toContainText('×1');
+  await expect(page.locator('#dip-receipt')).toContainText('Spices');
+});
+
 test('the map redraws a surveyed mountain as hills, then removes its relief on plains', async ({page}) => {
   await page.goto('/');
   const stages = await page.evaluate(async () => {
@@ -187,7 +229,7 @@ for (const width of [390, 1440]) {
     await expect(listChoices.nth(1)).toHaveAttribute('aria-pressed', 'false');
     const panel = city.locator('#growth-preview');
     await expect(panel).toContainText('per turn when worked');
-    await panel.locator('img').evaluate(img => img.decode());
+    await panel.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
     await page.screenshot({path: info.outputPath('growth-preview.png')});
     const build = panel.getByRole('button');
     const name = (await build.innerText()).slice('Build '.length);

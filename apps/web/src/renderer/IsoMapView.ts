@@ -52,7 +52,7 @@ import {
   isCoastEmbarked,
   findPath,
   routeTurns,
-  roadDirection, roadConnected,
+  roadDirection, roadConnected, depositCopies,
   getProductionItemCost,
   getReachableTiles,
   getMoveGroup,
@@ -1462,7 +1462,7 @@ export class IsoMapView {
       details.push(improvement.name + ' · +' + improvement.bonus + ' ' + yieldName + ' when worked');
     }
     const resource = this.revealedResource(tile);
-    if (resource) details.push(resource.name + ' · ' + resource.category + ' resource' + (tile.connectedResource ? ' · Connected' : ''));
+    if (resource) details.push(resource.name + ' · ' + resource.category + ' resource' + (tile.connectedResource ? ' · Connected ×' + depositCopies(tile) : ''));
     if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/6 move along track' : 'Road / 1/2 move');
     if (tile.ownerCivId) {
       const owner = this.state.civs.find(c => c.id === tile.ownerCivId);

@@ -128,6 +128,7 @@ export const TERRAIN_BY_ID: Record<string, TerrainDef> = indexById(TERRAIN_LIST)
 export const IMPROVEMENTS = z.array(z.object({
   id: z.string().min(1), name: z.string().min(1),
   terrains: z.array(TerrainIdSchema), resources: z.array(ResourceIdSchema),
+  extraResourceCopies: z.number().int().nonnegative().default(0),
   yield: z.enum(['food', 'prod', 'trade']), bonus: z.number().int().positive(),
 })).parse(improvementsJson);
 export const IMPROVEMENTS_BY_ID = indexById(IMPROVEMENTS);

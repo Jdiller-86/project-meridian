@@ -21,7 +21,7 @@ import {
 } from '@meridian/content';
 import { campaignHandicap } from './handicap.js';
 import { isEliminated, removeDefeatedForces } from './victory.js';
-import { rebuildBorders } from './borders.js';
+import { depositCopies, rebuildBorders } from './borders.js';
 import { pairKey, sharesCityLocations, updateContacts } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
@@ -743,8 +743,18 @@ export function restoreGameState(saved: GameState): GameState {
     saved.map.tiles[getTileIndex(u.pos.x, u.pos.y, saved.map.width)]!.terrain === 'ocean').map(u => u.ownerCivId));
   const legacyNavigators = saved.civs.filter(c => !c.unlockedTechs.includes('celestial_navigation') &&
     (oceanCrews.has(c.id) || c.unlockedTechs.includes('navigation') || c.activeTechId === 'navigation'));
-  if (saved.version === 2 && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
+  // Older saves counted one copy even when a connected deposit had the matching improvement.
+  const supplyUpdates = saved.civs.flatMap((civ, index) => {
+    const deposits = saved.map.tiles.filter(t => t.ownerCivId === civ.id && t.connectedResource && t.resource);
+    const improved = new Set(deposits.filter(t => depositCopies(t) > 1).map(t => t.resource!));
+    return [...improved].flatMap(resource => {
+      const total = deposits.reduce((sum, t) => sum + (t.resource === resource ? depositCopies(t) : 0), 0);
+      return total === civ.resources?.[resource] ? [] : [{index, resource, total}];
+    });
+  });
+  if (saved.version === 2 && !supplyUpdates.length && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
   const state = structuredClone(saved);
+  for (const {index, resource, total} of supplyUpdates) (state.civs[index]!.resources ??= {})[resource] = total;
   for (const civ of legacyNavigators) state.civs.find(c => c.id === civ.id)!.unlockedTechs.push('celestial_navigation');
   for (const {civIndex, tile} of missingCharts) {
     setBit(state.civs[civIndex]!.visibleBitset, tile);

@@ -16,6 +16,7 @@ import {
   calculateRushBuyCost,
   cityWorkforce,
   growthPlots,
+  tileYields,
   getProductionItemCost,
   getAvailableBuilds,
   computeCityYields,
@@ -58,17 +59,19 @@ export function researchRecommendations(state: GameState, civId: string) {
 export function improvementRecommendations(state: GameState, city: City, workforce = cityWorkforce(state, city),
   choices = growthPlots(state, city, workforce.plots), netFood = computeCityYields(state, city, workforce).netFood) {
   const picks = [];
-  const candidates = workforce.plots.flatMap(({tile, yields}, i) => {
+  const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const candidates = workforce.plots.flatMap(({tile}, i) => {
     const choice = choices.find(p => p.tile === tile);
     if (!choice) return [];
     const {improvement} = choice;
-    return [{tile, improvement, worked: i < workforce.workers, after: yields[improvement.yield] + improvement.bonus}];
+    return [{tile, improvement, extraCopies: tile.connectedResource ? choice.extraCopies : 0,
+      worked: i < workforce.workers, after: tileYields({...tile, improvement: improvement.id}, civ, city)[improvement.yield]}];
   });
   for (const [yieldType, office, output] of [
     ['food', 'attitude', 'food'], ['prod', 'military', 'production'], ['trade', 'trade', 'trade'],
   ] as const) {
     const best = candidates.filter(p => p.improvement.yield === yieldType)
-      .sort((a,b) => Number(b.worked) - Number(a.worked) || b.after - a.after)[0];
+      .sort((a,b) => b.extraCopies - a.extraCopies || Number(b.worked) - Number(a.worked) || b.after - a.after)[0];
     if (!best) continue;
     const project = city.productionQueue[0];
     const projectName = project && (project.kind === 'unit' ? UNITS_BY_ID[project.id] : BUILDINGS_BY_ID[project.id])?.name;

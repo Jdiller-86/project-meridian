@@ -1,6 +1,7 @@
 import {
   buildingBonus,
   CIVS_BY_ID,
+  IMPROVEMENTS_BY_ID,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
   UNITS_BY_ID,
@@ -43,6 +44,13 @@ export function cultureOutput(state: GameState, city: City): number {
   );
 }
 
+/** Copies supplied by this deposit while connected. Bonus resources only affect tile yields. */
+export function depositCopies(tile: Tile, improvement = tile.improvement): number {
+  if (!tile.resource || RESOURCES_BY_ID[tile.resource]?.category === 'bonus') return 0;
+  const site = improvement && IMPROVEMENTS_BY_ID[improvement];
+  return 1 + (site && site.resources.includes(tile.resource) ? site.extraResourceCopies : 0);
+}
+
 // Supply can reach an owned resource from any friendly city without paving the land.
 function connectResources(state: GameState, cities: City[]): void {
   const { width, height, tiles } = state.map;
@@ -70,7 +78,7 @@ function connectResources(state: GameState, cities: City[]): void {
       if (targets.delete(i)) {
         t.connectedResource = true;
         const id = t.resource!;
-        civ.resources[id] = (civ.resources[id] ?? 0) + 1;
+        civ.resources[id] = (civ.resources[id] ?? 0) + depositCopies(t);
       }
       if (TERRAIN_BY_ID[t.terrain]?.domain !== 'land') continue;
       for (const [dx, dy] of ROAD_DIRECTIONS) {

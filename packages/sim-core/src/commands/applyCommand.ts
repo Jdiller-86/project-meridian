@@ -1,6 +1,6 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
 import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
-import { rebuildBorders } from '../systems/borders.js';
+import { depositCopies, rebuildBorders } from '../systems/borders.js';
 import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
 import {
   atWar,
@@ -492,7 +492,13 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const city = nextState.cities[cmd.cityId]!;
       const plot = growthPlots(nextState, city).find(p => p.tile.x === cmd.tile.x && p.tile.y === cmd.tile.y);
       if (!plot) return reject(state, cmd.type, 'No growth improvement is available on that tile');
-      tiles[getTileIndex(plot.tile.x, plot.tile.y, width)] = { ...plot.tile, improvement: plot.improvement.id };
+      const improved = { ...plot.tile, improvement: plot.improvement.id };
+      tiles[getTileIndex(plot.tile.x, plot.tile.y, width)] = improved;
+      if (improved.connectedResource && improved.resource) {
+        const civ = nextState.civs[nextState.activeCivIndex]!;
+        const gain = depositCopies(improved) - depositCopies(plot.tile);
+        civ.resources = {...civ.resources, [improved.resource]: (civ.resources?.[improved.resource] ?? 0) + gain};
+      }
       city.pendingImprovements = city.pendingImprovements! - 1;
       return { nextState, events: [{ type: 'TILE_IMPROVED', cityId: city.id, tile: {x: plot.tile.x, y: plot.tile.y}, improvement: plot.improvement.id }] };
     }

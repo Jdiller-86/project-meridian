@@ -10,6 +10,7 @@ import {
   TERRAIN_BY_ID,
   SITE_DEFENSES,
   GOVERNMENTS,
+  IMPROVEMENTS,
   RESOURCE_LIST,
   TECH_LIST,
   TERRAIN_LIST,
@@ -192,6 +193,7 @@ for (const t of TERRAIN_LIST) {
   });
 }
 for (const r of RESOURCE_LIST) {
+  const improvement = IMPROVEMENTS.find(i => i.resources.includes(r.id));
   const benefit = Object.entries(r.bonusYields).map(([yieldId, n]) =>
     '+' + n + ' ' + (yieldId === 'prod' ? 'production' : yieldId)).join(' and ');
   add({
@@ -203,7 +205,9 @@ for (const r of RESOURCE_LIST) {
     description: 'A worked tile containing ' + r.name + ' provides ' + benefit + '. ' +
       (r.category === 'luxury' ? 'Connect a domestic supply or import one to raise the happiness cap in every city by one. Extra copies can be traded.' :
         r.category === 'strategic' ? 'A domestic supply connection or a trade agreement supplies this resource for the units listed below.' :
-        'Its benefit goes to the city working the tile.'),
+        'Its benefit goes to the city working the tile.') +
+      (r.category !== 'bonus' && improvement ? ' Build a ' + improvement.name + ' on a connected deposit to supply ' +
+        (1 + improvement.extraResourceCopies) + ' copies, even while the plot is unworked.' : ''),
     facts: facts({
       'Bonus food': r.bonusYields.food ?? 0,
       'Bonus production': r.bonusYields.prod ?? 0,

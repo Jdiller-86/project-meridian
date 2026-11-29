@@ -10,7 +10,7 @@ const lessons = {
   research: ['Choose a discovery', 'View details opens the Codex. Choose Start research to begin, or select an advisor portrait for advice.'],
   production: ['Give the workshop an order', 'Choose Queue beside a project. Buy beside a unit recruits it immediately for gold while the workshop keeps building. A Temple earns culture and an insight into Code of Laws.'],
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
-  growth: ['Improve a tile', 'Preview the advisor’s pick or choose another numbered plot. Choose Build to spend one improvement.'],
+  growth: ['Improve a tile', 'Preview a numbered plot, then choose Build. A Farm on connected Spices gives you a second copy to trade, even if the plot is unworked.'],
   holdings: ['Read your city survey', 'Check the city’s buildings and wonders here. The survey lists the resources it connects to your empire.'],
   trade: ['Send a caravan', 'After Currency, outfit a caravan here, then choose a reachable city. A domestic route brings food home. Foreign trade pays gold. The wagon lays roads as it travels.'],
   rail: ['Commission a railway', 'Send a caravan to pave a route. With Railroads and Coal, choose Commission railway beside its destination. Crews lay one tile per turn for 8 gold. Troops can travel six connected rail tiles per movement point.'],

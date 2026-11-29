@@ -28,12 +28,12 @@ it.each([2429,2437])('builds a commissioned railway in an AI campaign on seed %i
 
 // Deterministic benchmark campaigns cover all four victory paths under the independent economy.
 it.each([
-  { seed: 2393, civs: 3, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
-  { seed: 2432, civs: 3, path: 'cultural', worldType: 'Frontier', startingForces: 'Established' },
-  { seed: 2401, civs: 6, path: 'economic', worldType: 'Frontier', startingForces: 'Established' },
+  { seed: 2453, civs: 3, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
+  { seed: 2392, civs: 3, path: 'cultural', worldType: 'Frontier', startingForces: 'Established' },
+  { seed: 2208, civs: 6, path: 'economic', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2296, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
-  { seed: 2157, civs: 6, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
-  { seed: 2109, civs: 6, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },
+  { seed: 2035, civs: 6, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
+  { seed: 2115, civs: 6, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },
   // The previous conquest benchmark now reaches a spacecraft arrival. Keep the fixed map in coverage.
   { seed: 2347, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
 ] as const)(
