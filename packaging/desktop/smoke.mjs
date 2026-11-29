@@ -74,6 +74,8 @@ try {
   await js('[...document.querySelectorAll("#setup-player [role=option]")].find(el => el.textContent === "Rome").click()');
   await js('document.querySelector("#campaign-seed").value = "42"');
   await js('document.querySelector("#campaign-setup form").requestSubmit()');
+  await visible('document.querySelector("#guide-invitation").open');
+  await js('document.querySelector("#guide-invitation").close("skip")');
   await visible('!document.querySelector("#guide-invitation").open && document.querySelector("#unit-field-note").textContent.includes("Found City")');
   await visible('!!document.querySelector("canvas") && !document.querySelector("#hud").inert');
   await visible('document.querySelector("#unit-name").textContent === "Settler"');
