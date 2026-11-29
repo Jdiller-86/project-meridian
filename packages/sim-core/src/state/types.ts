@@ -85,6 +85,7 @@ export interface ProductionOrder {
 export interface City {
   /** Newly founded cities record who has seen them, even if the land was surveyed earlier. */
   seenBy?: CivId[];
+  spyAlertUntil?: number;
   caravans?: number;
   tradeRoutes?: CaravanRoute[];
   id: CityId;
@@ -118,6 +119,7 @@ export interface CaravanRoute {
 }
 
 export interface Civilization {
+  spyReadyTurn?: number;
   pendingEraTech?: TechId;
   victoryStages?: string[];
   governmentId?: string;
@@ -153,6 +155,7 @@ export interface Relation {
   met: boolean;
   contested: number;
   pastWarTurn?: number;
+  caughtSpiesUntil?: Record<CivId, number>;
   giftTurns?: Record<CivId, number>;
   delegations?: CivId[];
   friendshipUntil?: number;

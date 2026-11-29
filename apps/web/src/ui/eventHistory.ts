@@ -1,3 +1,4 @@
+import { spyReport } from './espionage.js';
 import { campaignYear } from './campaignYear.js';
 import { TECHS_BY_ID, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, VICTORY_STAGES } from '@meridian/content';
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
@@ -38,6 +39,10 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
     } else if (event.type === 'GOVERNMENT_ADOPTED' && event.civId === human.id) {
       const g = GOVERNMENTS_BY_ID[event.governmentId]!;
       record(g.name + ' adopted', governmentBenefit(g) + '.');
+    } else if (event.type === 'SPY_RESOLVED') {
+      const detail = spyReport(before, event, human.id);
+      if (detail) record(event.success ? 'Espionage report' : 'Spy captured', detail,
+        event.success && event.rivalId === human.id ? [human.id] : [event.civId, event.rivalId]);
     } else if (event.type === 'RESEARCH_INSIGHT' && event.civId === human.id) {
       const tech = TECHS_BY_ID[event.techId]!;
       record(tech.name + ' insight', tech.insight!.hint + ' · Completed. Saved ' + event.amount + ' science.');

@@ -59,7 +59,7 @@
     "effects": {
       "loyaltyPerTurn": 3
     },
-    "description": "Adds 3 loyalty per turn to frontier cities, offsetting pressure from neighboring civilizations."
+    "description": "Adds 3 loyalty per turn to frontier cities, offsetting pressure from neighboring civilizations. Its watch lowers the success chance of foreign spies."
   },
   {
     "id": "temple",

@@ -6,6 +6,7 @@ import {
   CIVS_BY_ID,
   GOVERNMENTS,
   EARTHWORKS_TECH,
+  ESPIONAGE,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
   UNITS_BY_ID,
@@ -15,6 +16,7 @@ import type { GameCommand, PlayerCommand, CommandResult, SimEvent } from '../com
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
+import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations } from '../systems/caravans.js';
 import { atWar, courtActionBlock, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
@@ -238,6 +240,19 @@ export function runAiTurn(
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
+      const treasuryThreat = pair.status === 'war' && other.gold >= ECONOMIC_TARGET * 0.75;
+      const agent = state.civs[state.activeCivIndex]!;
+      const protectingBank = agent.unlockedTechs.includes('economics') && agent.gold >= ECONOMIC_TARGET;
+      if ((treasuryThreat || (pair.caughtSpiesUntil?.[other.id] ?? 0) > state.turn) &&
+          agent.gold >= ESPIONAGE.fee + (protectingBank ? ECONOMIC_TARGET : ESPIONAGE.fee * 2) &&
+          (agent.spyReadyTurn ?? 0) <= state.turn) {
+        const options = Object.values(state.cities).filter(city => city.ownerCivId === other.id)
+          .map(city => ({ type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'payroll' as const }))
+          .map(order => ({ order, preview: spyPreview(state, order) }))
+          .filter(({ preview }) => preview.amount * preview.odds / 100 > ESPIONAGE.fee)
+          .sort((a, b) => b.preview.odds - a.preview.odds);
+        if (options[0]) issue(options[0].order);
+      }
       const factors = relationshipFactors(state, civId, other.id);
       const score = Object.values(factors).reduce((a, b) => a + b, 0);
       // A warning changes prices and treaties. It cannot be its own cause for war.

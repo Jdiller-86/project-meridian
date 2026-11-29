@@ -8,6 +8,7 @@ const side = z.object({gold,resources:z.array(id).max(24),charts:z.boolean().opt
 const unit = {unitId:id}, city = {cityId:id}, civ = {civId:id}, rival = {...civ,targetCivId:id};
 const production = {...city,kind:z.enum(['unit','building','wonder']),id};
 const fields = {
+  SPY_MISSION:{...civ,...city,rivalId:id,mission:z.enum(['payroll','research','sabotage'])},
   TERRAFORM_TILE:{...city,tile:coord,from:z.enum(['mountain','hills'])},
   EMBARK:{...unit,shipId:id}, DISEMBARK:{...unit,target:coord}, SEND_CARAVAN:{...city,destinationId:id},
   RECALL_CARAVAN:{...city,destinationId:id}, LAUNCH_SPACESHIP:civ,

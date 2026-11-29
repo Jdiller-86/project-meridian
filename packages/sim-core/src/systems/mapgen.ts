@@ -503,6 +503,7 @@ export function restoreGameState(saved: GameState): GameState {
         (c.governmentId === undefined || (typeof c.governmentId === 'string' && GOVERNMENTS_BY_ID[c.governmentId] &&
           c.unlockedTechs.includes(GOVERNMENTS_BY_ID[c.governmentId]!.civic))) &&
         (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&
+        (c.spyReadyTurn === undefined || (Number.isSafeInteger(c.spyReadyTurn) && c.spyReadyTurn >= 0)) &&
         Number.isFinite(c.techProgress) &&
         (c.researchBoosts === undefined || (c.researchBoosts !== null && typeof c.researchBoosts === 'object' &&
           !Array.isArray(c.researchBoosts) && Object.entries(c.researchBoosts).every(([id, points]) =>
@@ -563,6 +564,7 @@ export function restoreGameState(saved: GameState): GameState {
         ['balanced', 'food', 'production', 'trade'].includes(c.focus) &&
         Number.isFinite(c.cultureTotal) && Number.isFinite(c.loyalty) && c.loyalty >= 0 && c.loyalty <= 100 &&
         (c.wonders === undefined || (Array.isArray(c.wonders) && c.wonders.every(w => typeof w === 'string'))) &&
+        (c.spyAlertUntil === undefined || (Number.isSafeInteger(c.spyAlertUntil) && c.spyAlertUntil >= 0)) &&
         Number.isFinite(c.productionProgress) &&
         Number.isFinite(c.foodProgress) &&
         Number.isSafeInteger(c.population) &&
@@ -615,6 +617,9 @@ export function restoreGameState(saved: GameState): GameState {
           ['peace', 'war', 'alliance'].includes(pair.status) &&
           [pair.friendshipUntil, pair.denouncedUntil].every(t => t === undefined || (Number.isSafeInteger(t) && t >= 0)) &&
           (pair.delegations === undefined || (Array.isArray(pair.delegations) && pair.delegations.every(id => owners.has(id)))) &&
+          (pair.caughtSpiesUntil === undefined || (pair.caughtSpiesUntil !== null && typeof pair.caughtSpiesUntil === 'object' &&
+            !Array.isArray(pair.caughtSpiesUntil) && Object.entries(pair.caughtSpiesUntil).every(([id, until]) =>
+              owners.has(id) && Number.isSafeInteger(until) && until >= 0))) &&
           (pair.giftTurns === undefined || (pair.giftTurns !== null && typeof pair.giftTurns === 'object' &&
             !Array.isArray(pair.giftTurns) && Object.entries(pair.giftTurns).every(([id, turn]) =>
               owners.has(id) && Number.isSafeInteger(turn) && turn >= 0 && turn <= saved.turn))) &&

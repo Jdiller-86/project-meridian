@@ -1,3 +1,4 @@
+import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
 import { CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
 import {
@@ -49,6 +50,8 @@ export class DiplomacyScreen {
     this.selected = id;
     this.lastState = undefined;
     byId('dip-receipt').textContent = '';
+    byId('spy-report').textContent = '';
+    byId<HTMLDetailsElement>('dip-espionage').open = false;
     byId<HTMLDetailsElement>('dip-relations').open = false;
     byId<HTMLDetailsElement>('dip-atlas').open = false;
     this.reviewWar(false);
@@ -129,6 +132,7 @@ export class DiplomacyScreen {
       'Base Personality': def.leader + (factors['Base Personality'] > 0 ? ' is inclined to cooperate.' : ' is wary of foreign powers.'),
       'Close Borders Tension': 'Your borders compete for ' + pair.contested + ' tiles.',
       'Active Trade': 'Your courts maintain an active supply agreement.',
+      'Captured Spy': 'Their watch caught your spy. The grievance lasts until turn ' + pair.caughtSpiesUntil?.[human.id] + '.',
       'Recent Gift': 'Your gift is remembered for ' + ((pair.giftTurns?.[human.id] ?? state.turn) + TRADE_DURATION - state.turn) + ' more turns.',
       'Delegation': 'Your delegation is in residence at this court.',
       'Declared Friendship': 'Your declaration of friendship lasts until turn ' + pair.friendshipUntil + '.',
@@ -163,6 +167,7 @@ export class DiplomacyScreen {
       button.onclick = () => { this.dialog.close(); this.locate(city.pos); };
       return button;
     }));
+    renderEspionage(state, human, rival, this.dispatch);
     const actions: [CourtAction,string,string,string][] = [
       ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war' + insightNote(state, human, 'delegation'),'Delegation received.'],
       ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and prevent war for ' + TRADE_DURATION + ' turns','Friendship declared.'],

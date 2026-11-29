@@ -20,7 +20,11 @@ export interface DealTerms {
   request: DealSide;
 }
 
+export const SPY_MISSIONS = ['payroll', 'research', 'sabotage'] as const;
+export type SpyMission = typeof SPY_MISSIONS[number];
+
 export type PlayerCommand =
+  | { type: 'SPY_MISSION'; civId: CivId; rivalId: CivId; cityId: CityId; mission: SpyMission }
   | { type: 'CONTINUE_CONQUEST'; civId: CivId }
   | { type: 'TERRAFORM_TILE'; cityId: CityId; tile: GridCoord; from: TerrainType }
   | { type: 'EMBARK'; unitId: UnitId; shipId: UnitId }
@@ -68,6 +72,7 @@ export interface CombatTerrain {
 }
 
 export type SimEvent =
+  | { type: 'SPY_RESOLVED'; civId: CivId; rivalId: CivId; cityId: CityId; mission: SpyMission; success: boolean; amount: number }
   | { type: 'CONQUEST_CONTINUED'; civId: CivId }
   | { type: 'FREIGHT_MOVED'; cityId: CityId; destinationId: CityId; tiles: number[] }
   | { type: 'CARAVAN_ROUTE'; cityId: CityId; destinationId: CityId; status: 'departed' | 'recalled' | 'interrupted' | 'returned'; freight?: boolean; food?: number; gold?: number; hostGold?: number }

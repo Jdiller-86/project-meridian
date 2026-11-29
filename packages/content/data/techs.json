@@ -93,7 +93,7 @@
       "foreign": "Writing opens the path to a code of laws for our civilization."
     },
     "purpose": "Build Libraries to shorten research times and start charting a route overseas.",
-    "description": "Build a Library for 2 base science, a 50% city science bonus and 2 culture per turn. Writing also leads to Code of Laws."
+    "description": "Build a Library for 2 base science, a 50% city science bonus and 2 culture per turn. Writing unlocks espionage in Diplomacy and leads to Code of Laws."
   },
   {
     "id": "celestial_navigation",

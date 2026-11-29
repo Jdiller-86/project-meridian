@@ -15,6 +15,7 @@ import { exploreTurn } from '../systems/exploration.js';
 import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
 import { nextCityName } from '../systems/cityNames.js';
 import { applyResearchInsights } from '../systems/researchInsights.js';
+import { resolveSpyMission } from '../systems/espionage.js';
 import { visitSite } from '../systems/discoveries.js';
 import { canShootTarget, recoverSiteDefenses, siteDefense, resolveCombat, selectBestDefender } from '../systems/combat.js';
 import {
@@ -129,6 +130,8 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
   const { width, height, tiles } = nextState.map;
 
   switch (cmd.type) {
+    case 'SPY_MISSION':
+      return { nextState, events: [resolveSpyMission(nextState, cmd)] };
     case 'DECLARE_WAR':
     case 'SEND_DELEGATION':
     case 'DECLARE_FRIENDSHIP':

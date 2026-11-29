@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import intelligence from '../data/espionage.json' with { type: 'json' };
 import caravanRules from '../data/caravans.json' with { type: 'json' };
 import difficulties from '../data/difficulties.json' with { type: 'json' };
 import siteDefenses from '../data/siteDefenses.json' with { type: 'json' };
@@ -37,6 +38,13 @@ export const VICTORY_STAGES = z.record(z.enum(['domination', 'tech', 'economic',
 })).min(1)).parse(victoryStages);
 export type VictoryPath = keyof typeof VICTORY_STAGES;
 export const VICTORY_STAGE_IDS = new Set(Object.values(VICTORY_STAGES).flat().map(stage => stage.id));
+const points = z.number().int().positive();
+const percent = points.max(100);
+export const ESPIONAGE = z.object({
+  unlockTech: z.string(), defenseBuilding: z.string(), fee: points, recoveryTurns: points, alertTurns: points,
+  successPercent: percent, defendedPercent: percent, grievance: points, grievanceTurns: points,
+  payrollPercent: percent, payrollCap: points, scienceCap: points, productionCap: points,
+}).strict().parse(intelligence);
 export const CARAVANS = z.object({
   freightSpeed: z.number().int().min(2),
   range: z.number().int().positive(), populationPerSlot: z.number().int().positive(),

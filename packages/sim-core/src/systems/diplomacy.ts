@@ -1,5 +1,5 @@
 import { victoryProgress, isEliminated } from './victory.js';
-import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { Civilization, GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
@@ -104,6 +104,7 @@ export function relationshipFactors(state: GameState, observer: string, other: s
     'Base Personality': CIVS_BY_ID[leader.templateId]?.personality.base ?? 0,
     'Close Borders Tension': -Math.floor(pair.contested / 4),
     'Active Trade': pair.deals.some((d) => d.expires > state.turn) ? 2 : 0,
+    'Captured Spy': (pair.caughtSpiesUntil?.[other] ?? 0) > state.turn ? -ESPIONAGE.grievance : 0,
     'Recent Gift': gift !== undefined && state.turn - gift < TRADE_DURATION ? 2 : 0,
     'Delegation': pair.delegations?.includes(other) ? 2 : 0,
     'Declared Friendship': (pair.friendshipUntil ?? 0) > state.turn ? 3 : 0,
