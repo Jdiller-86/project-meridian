@@ -397,6 +397,16 @@
             </div>
             <p id="dip-viewpoint"></p>
             <details id="dip-relations"><summary>Relationship <strong id="dip-score"></strong></summary><dl id="dip-factors"></dl></details>
+            <section id="dip-ledger" aria-labelledby="dip-ledger-title">
+              <h4 id="dip-ledger-title" tabindex="-1"><img src="/assets/events/chronicle.webp" alt=""><span>Court record</span></h4>
+              <p id="dip-ledger-empty"></p>
+              <div class="dip-ledger-columns">
+                <section id="dip-agreements"><h5>In effect</h5><ul id="dip-deals"></ul></section>
+                <section id="dip-exchanges"><h5>Latest exchange</h5><div id="dip-latest"></div>
+                  <details id="dip-earlier"><summary></summary><ol></ol></details>
+                </section>
+              </div>
+            </section>
             <details id="dip-atlas" hidden><summary></summary><div class="dip-buttons" id="dip-cities"></div></details>
             <details id="dip-espionage"><summary><img src="/assets/diplomacy/survey-charts.webp" alt="">Espionage</summary>
               <div class="spy-dossier"><div class="dip-buttons" role="group" aria-label="Target city" id="spy-cities"></div>
@@ -416,11 +426,10 @@
                 </form>
               </section>
             </div>
-            <section id="dip-agreements"><h4>Active agreements</h4><ul id="dip-deals"></ul></section>
-            <p id="dip-receipt" role="status" aria-live="polite" tabindex="-1"></p>
           </div>
         </div>
       </div>
+      <div id="dip-response" hidden><p id="dip-receipt" role="status" tabindex="-1"></p><button id="dip-view-record" class="hud-btn" type="button">View record</button></div>
     </dialog>
 
     <dialog id="advisor-council" class="folio" aria-labelledby="council-title">

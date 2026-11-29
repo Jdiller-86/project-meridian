@@ -24,7 +24,7 @@ const lessons = {
   destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
   turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
   combat: ['Check the odds', 'Point to an enemy to see how its terrain affects each side. The odds stay here while a target is in range.'],
-  diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
+  diplomacy: ['Meet a foreign court', 'The Court record shows what this leader has agreed to. Open Relationship to see what shapes their opinion of you.'],
   council: ['Consult an advisor', 'Select a portrait to read that advisor’s proposal. You decide whether to issue the order.'],
   victory: ['Choose a victory path', 'Select a path to see its win conditions and current goal. Choose Pin to map to follow that goal as you play.'],
   history: ['Revisit an event', 'Choose a civilization to filter its reports, or choose All events to read the full chronicle.'],

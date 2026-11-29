@@ -106,7 +106,7 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     if (result.shortfall) feedback += canCounter
       ? ' They would agree if ' + (net > 0 ? 'you paid ' + net + ' gold.' : net < 0 ? 'they paid ' + -net + ' gold.' : 'the goods traded hands without gold.')
       : ' Reduce your request or offer more goods.';
-    verdict.textContent = feedback;
+    verdict.textContent = (result.accepted ? 'Draft · ' : '') + feedback;
     counter.onclick = () => {
       give.gold.value = String(balanced.offer.gold);
       ask.gold.value = String(balanced.request.gold);

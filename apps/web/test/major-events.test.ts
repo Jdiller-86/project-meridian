@@ -126,6 +126,17 @@ it('indexes shared reports under both participants and keeps anonymous world new
   expect(restoreHistory([distant, ...records], state)).toEqual([distant, ...records]);
 });
 
+it('keeps incoming trade terms in the receiving player’s court record after loading a save', () => {
+  const {before,state,human,rival} = campaign();
+  state.diplomacy[pairKey(human.id,rival.id)] = {met:true,status:'peace',deals:[],contested:0};
+  const {records} = campaignEvents(before,state,[{type:'DIPLOMACY_CHANGED',action:'TRADE_DEAL',civId:rival.id,
+    targetCivId:human.id,terms:{offer:{gold:0,resources:['silk']},request:{gold:5,resources:[]}}}]);
+  const exchanges = restoreHistory(JSON.parse(JSON.stringify(records)),state).filter(e => e.diplomatic);
+  expect(exchanges).toHaveLength(1);
+  expect(exchanges[0]?.body).toContain('You gave Egypt 5 gold. Egypt gave you Silk.');
+  expect(exchanges[0]?.civIds).toEqual([human.id,rival.id]);
+});
+
 it('attributes identifiable legacy reports and preserves ambiguous entries in the full timeline', () => {
   const { state, human, rival } = campaign();
   state.diplomacy[pairKey(human.id, rival.id)] = { met: true, status: 'peace', deals: [], contested: 0 };

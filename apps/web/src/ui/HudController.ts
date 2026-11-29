@@ -59,6 +59,7 @@ function yieldMedal(id: string, label: string, value: string | number) {
 }
 
 export interface HudActions {
+  history: () => import('./eventHistory.js').HistoryEntry[];
   onReviewUpgrades: () => void;
   campaignKey: () => string;
   onLoyaltySurvey:(cityId:string)=>void;
@@ -148,7 +149,7 @@ export class HudController {
   constructor(initialState: GameState, actions: HudActions) {
     this.state = initialState;
     this.actions = actions;
-    this.diplomacy = new DiplomacyScreen(() => this.state, actions.dispatch, pos => actions.onSelectUnit(null, pos));
+    this.diplomacy = new DiplomacyScreen(() => this.state, actions.history, actions.dispatch, pos => actions.onSelectUnit(null, pos));
     document.getElementById('btn-diplomacy')!.onclick = () => {
       this.victory.close();
       this.diplomacy.open();

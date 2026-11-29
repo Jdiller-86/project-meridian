@@ -36,7 +36,7 @@ export function wartimeSummary(state: GameState): EventNotice[] {
 export function majorEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const human = state.civs.find(civ => civ.isHuman)!;
   const player = human.id;
-  const notices: (EventNotice & { civIds: string[] })[] = [];
+  const notices: (EventNotice & { civIds: string[]; diplomatic?: true })[] = [];
   const report = (title: string, body: string, src: string, urgent = false, civIds = [player]) =>
     notices.push({ title, body, pictures: [{ src }], urgent, civIds });
   const rivals = state.civs.filter(civ => civ.id !== player && civ.templateId !== 'barbarians');
@@ -102,7 +102,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           const pair = relation(state, player, event.civId === player ? event.targetCivId : event.civId);
           const body = friendly ? 'Both courts share city locations and pledge peace until turn ' + pair.friendshipUntil + '.' :
             'Opinion falls by 4. New pacts are blocked until turn ' + pair.denouncedUntil + '.';
-          notices.push({title, body, pictures:[portrait(rival)], civIds:[event.civId, event.targetCivId]});
+          notices.push({title, body, diplomatic:true, pictures:[portrait(rival)], civIds:[event.civId, event.targetCivId]});
           break;
         }
         const war = event.action === 'DECLARE_WAR';
@@ -111,7 +111,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           : (alliance ? 'Alliance with ' : 'Peace with ') + rival.name;
         const body = war ? 'Your units and cities are open to attack. Trade agreements with ' + rival.name + ' have ended.'
           : alliance ? 'Your alliance shares every city location on the map.' : 'Hostilities have ended. Your peace treaty shares every city location.';
-        notices.push({ title, body, pictures: [portrait(rival)], urgent: war, civIds: [event.civId, event.targetCivId] });
+        notices.push({ title, body, diplomatic:true, pictures: [portrait(rival)], urgent: war, civIds: [event.civId, event.targetCivId] });
         break;
       }
       case 'CIV_ELIMINATED': {

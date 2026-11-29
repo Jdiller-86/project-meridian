@@ -2,7 +2,7 @@ import { programReward } from './cityPrograms.js';
 import { spyReport } from './espionage.js';
 import { campaignDate } from './campaignYear.js';
 import { scenarioById, TECHS_BY_ID, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, VICTORY_STAGES } from '@meridian/content';
-import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
+import { DELEGATION_COST, TRADE_DURATION, isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { governmentBenefit } from './codexEntries.js';
 import { majorEvents } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
@@ -13,6 +13,7 @@ export interface HistoryEntry {
   title: string;
   body: string;
   civIds?: string[];
+  diplomatic?: true;
 }
 
 export function openingHistory(state: GameState): HistoryEntry[] {
@@ -29,15 +30,15 @@ export function openingHistory(state: GameState): HistoryEntry[] {
 export function campaignEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const reports = majorEvents(before, state, events);
   const turn = before.turn;
-  const entries = reports.map(({ title, body, rewards, civIds, reveal }) => {
+  const entries: HistoryEntry[] = reports.map(({ title, body, rewards, civIds, reveal, diplomatic }) => {
     const summary = rewards?.items.length
       ? rewards.label + ' ' + new Intl.ListFormat('en').format(rewards.items.map(item => item.name)) + '.'
       : '';
     // A queued march can discover a site after the turn counter advances.
-    return { turn: reveal === 'Expedition report' ? state.turn : turn, title, body: [body, summary].filter(Boolean).join(' '), civIds };
+    return { turn: reveal === 'Expedition report' ? state.turn : turn, title, body: [body, summary].filter(Boolean).join(' '), civIds, ...(diplomatic && {diplomatic}) };
   });
   const human = state.civs.find(c => c.isHuman)!;
-  const record = (title: string, body: string, civIds = [human.id]) => entries.push({turn, title, body, civIds});
+  const record = (title: string, body: string, civIds = [human.id], diplomatic?: true) => entries.push({turn, title, body, civIds, ...(diplomatic && {diplomatic})});
   for (const event of events) {
     if (event.type === 'CIV_ELIMINATED' && event.civId === human.id) {
       record('Defeat', 'Your civilization was eliminated.');
@@ -111,8 +112,8 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         [event.civId,event.targetCivId].includes(human.id)) {
       const actor = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;
       const name = CIVS_BY_ID[actor.templateId]!.name;
-      record('Delegation received', event.civId === human.id ? 'Your envoys arrived in ' + name + '. Their court gains +2 opinion of you.' :
-        name + ' established a delegation at your court.', [human.id,actor.id]);
+      record('Delegation received', event.civId === human.id ? 'Your envoys arrived in ' + name + '. You paid ' + DELEGATION_COST + ' gold. Their court gains +2 opinion of you.' :
+        name + ' established a delegation at your court.', [human.id,actor.id], true);
     } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'TRADE_DEAL' &&
         (event.civId === human.id || event.targetCivId === human.id)) {
       const rival = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;
@@ -121,9 +122,11 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         const playerOffered = event.civId === human.id;
         const given = describeSide(playerOffered ? event.terms.offer : event.terms.request);
         const received = describeSide(playerOffered ? event.terms.request : event.terms.offer);
-        const body = [given && 'You gave ' + name + ' ' + given + '.', received && name + ' gave you ' + received + '.'].filter(Boolean).join(' ');
-        record(given && received ? 'Trade agreement signed' : 'Diplomatic gift', body, [human.id, rival.id]);
-      } else record('Trade agreement signed', 'Your civilization signed a trade agreement with ' + name + '.', [human.id, rival.id]);
+        const supply = event.terms.offer.resources.length || event.terms.request.resources.length;
+        const body = [given && 'You gave ' + name + ' ' + given + '.', received && name + ' gave you ' + received + '.',
+          supply && 'Resource supply agreed through turn ' + (state.turn + TRADE_DURATION - 1) + '.'].filter(Boolean).join(' ');
+        record(given && received ? 'Trade agreement signed' : 'Diplomatic gift', body, [human.id, rival.id], true);
+      } else record('Trade agreement signed', 'Your civilization signed a trade agreement with ' + name + '.', [human.id, rival.id], true);
     } else if (event.type === 'RANGED_ATTACK_RESOLVED') {
       const sides = [before.units[event.attackerId]?.ownerCivId, event.defenderId ? before.units[event.defenderId]?.ownerCivId : event.siteOwnerId].filter((id): id is string => !!id);
       if (sides.includes(human.id)) record(event.damage ? 'Bow shot hit' : 'Bow shot missed',
@@ -162,15 +165,17 @@ export function restoreHistory(raw: unknown, state: GameState): HistoryEntry[] {
     if (!entry || !Number.isInteger(entry.turn) || typeof entry.title !== 'string' || typeof entry.body !== 'string') return [];
     const {turn, title, body} = entry as HistoryEntry;
     if (Array.isArray(entry.civIds)) {
-      return [{turn, title, body, civIds: civs.filter(c => entry.civIds.includes(c.id)).map(c => c.id)}];
+      return [{turn, title, body, ...(entry.diplomatic === true && {diplomatic:true as const}), civIds: civs.filter(c => entry.civIds.includes(c.id)).map(c => c.id)}];
     }
     for (const civ of civs.slice(1)) {
       const name = CIVS_BY_ID[civ.templateId]!.name;
       if ([name + ' eliminated', name + ' launched a spaceship', name + ' began the World Bank'].includes(title) ||
         (title.endsWith(' completed') && body.startsWith(name + ' completed ')))
         return [{turn, title, body, civIds: [civ.id]}];
-      if (['First contact with ' + name, 'Peace with ' + name, 'Alliance with ' + name,
+      if (['First contact with ' + name, 'Peace with ' + name, 'Alliance with ' + name, 'Friendship with ' + name,
+        'You denounced ' + name, name + ' denounced you',
         name + ' declared war on you', 'You declared war on ' + name].includes(title) ||
+        (title === 'Delegation received' && (body.startsWith('Your envoys arrived in ' + name + '.') || body.startsWith(name + ' established a delegation'))) ||
         (['Trade agreement signed','Diplomatic gift'].includes(title) && (body.includes('with ' + name + '.') ||
           body.includes('You gave ' + name + ' ') || body.includes(name + ' gave you '))) ||
         (title === 'Defeat' && body.startsWith(name + ' won ')))

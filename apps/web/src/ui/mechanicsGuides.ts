@@ -159,7 +159,7 @@ export const mechanicsGuides: Guide[] = [
   },
   {
     id: 'diplomacy', name: 'Diplomacy and trade', illustration: ['icons', 'diplomacy'],
-    introduction: 'Discover another civilization’s territory, city or unit to establish contact. Open Diplomacy to see the relationship and available agreements.',
+    introduction: 'Discover another civilization’s territory, city or unit to establish contact. Choose a leader in Diplomacy. Their Court record shows agreements in effect, when timed agreements end, and dated exchanges including gifts and payments.',
     sections: [
       ['Make an offer', 'At peace, put gold and connected resources on either side of the negotiating table. Gold is paid immediately. Each selected resource supplies one copy for up to 15 turns and ends early if its source is lost. A court values its last copy and resources it lacks. Distrust can raise its asking price. Use counteroffer to review revised terms, then propose the deal to sign.'],
       ['Give a gift', 'Leave the other side empty to give a gift. A resource, at least 5 gold, or charts of at least 24 new tiles improves the recipient’s opinion by 2 for 15 turns. Further gifts refresh the duration.'],

@@ -121,15 +121,27 @@ for (const width of [390, 1280]) {
     await expect(screen.locator('#dip-offer')).toContainText('available gold');
     await price.fill('12');
     await screen.getByRole('button', { name: 'Use counteroffer' }).click();
+    await expect(screen.locator('#dip-exchanges')).toBeHidden();
     const agreed = await price.inputValue();
     expect(Number(agreed)).toBeGreaterThan(0);
     expect(Number(agreed)).toBeLessThan(12);
     await screen.getByRole('button', { name: 'Propose deal' }).click();
+    await expect(screen.locator('#dip-receipt')).toBeInViewport();
+    await expect(screen.locator('#dip-receipt')).toContainText('Greece accepted the deal.');
+    await screen.getByRole('button',{name:'View record'}).click();
+    await expect(screen.locator('#dip-ledger-title')).toBeFocused();
+    await expect(screen.locator('#dip-latest')).toContainText('Trade agreement signed');
+    await expect(screen.locator('#dip-latest')).toContainText('You gave Greece Iron.');
     await expect(screen.locator('#dip-deals')).toContainText(agreed + ' gold received');
     await screen.getByRole('spinbutton', { name: 'You offer in gold' }).fill('5');
     await screen.getByRole('button', { name: 'Send gift' }).click();
+    await expect(screen.locator('#dip-latest')).toContainText('You gave Greece 5 gold.');
+    await screen.locator('#dip-earlier summary').click();
+    await expect(screen.locator('#dip-earlier ol')).toContainText(agreed + ' gold.');
     await expect(screen.locator('#dip-factors')).toContainText('Your gift is remembered for 15 more turns.');
     await roster.getByRole('button', { name: /Mongolia/ }).click();
+    await expect(screen.locator('#dip-response')).toBeHidden();
+    await expect(screen.locator('#dip-exchanges')).toBeHidden();
     await expect(screen.locator('#dip-form')).toBeHidden();
     await screen.getByRole('button', { name: 'Propose peace' }).click();
     await page.getByRole('button', { name: 'Acknowledge' }).click();
@@ -141,6 +153,49 @@ for (const width of [390, 1280]) {
     await expect(page.locator(width === 390 ? '#btn-actions' : '#btn-diplomacy')).toBeFocused();
   });
 }
+
+test('reopening a saved court separates an old exchange from an expired agreement', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('embassies');
+    const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.turn = 17;
+    const pair = state.diplomacy['civ_greece/civ_rome'];
+    pair.friendshipUntil = 16;
+    pair.delegations = ['civ_rome'];
+    const history = [{turn:1,title:'Friendship with Greece',body:'Both courts pledged peace until turn 16.',
+      civIds:['civ_rome','civ_greece']}];
+    await saveGameState('autosave',state,history);
+  });
+  await page.reload();
+  await enterCampaign(page);
+  await page.locator('#btn-diplomacy').click();
+  const court = page.locator('#diplomacy');
+  await court.locator('[data-court=civ_greece]').click();
+  await expect(court.locator('#dip-deals')).toContainText('Your delegation in Greece');
+  await expect(court.locator('#dip-deals')).not.toContainText('Declared friendship');
+  await expect(court.locator('#dip-latest')).toContainText('Friendship with Greece');
+  await court.getByRole('spinbutton',{name:'You offer in gold'}).fill('5');
+  await court.getByRole('button',{name:'Send gift'}).click();
+  await court.locator('#dip-close').click();
+  if (!(await page.locator('#btn-save').isVisible())) await page.locator('#btn-actions').click();
+  await page.locator('#btn-save').click();
+  await page.locator('#new-save').getByRole('button',{name:'Create save'}).click();
+  await expect(page.locator('#save-library')).toBeHidden();
+  await page.reload();
+  await page.locator('#start-manual').click();
+  await page.locator('#save-list [data-kind=manual]').first().getByRole('button',{name:'Load',exact:true}).click();
+  await page.locator('#hud:not([inert])').waitFor();
+  await enterCampaign(page);
+  await page.locator('#btn-diplomacy').click();
+  await court.locator('[data-court=civ_greece]').click();
+  await expect(court.locator('#dip-latest')).toContainText('You gave Greece 5 gold.');
+  await court.locator('#dip-earlier summary').click();
+  await expect(court.locator('#dip-earlier ol')).toContainText('Friendship with Greece');
+  await court.locator('[data-court=civ_mongolia]').click();
+  await expect(court.locator('#dip-ledger')).not.toContainText('5 gold');
+});
 
 test('diplomacy shows exploration guidance before first contact', async ({ page }) => {
   await start(page, 'no-contacts');
@@ -173,6 +228,8 @@ for (const width of [390,1280]) test('envoys, charts and treaty city maps at ' +
   await expect(court.locator('#dip-agreements')).toBeHidden();
   await court.getByRole('button',{name:'Send delegation'}).click();
   await expect(court.locator('#dip-send_delegation-note')).toContainText('in residence');
+  await expect(court.locator('#dip-deals')).toContainText('Your delegation in Greece');
+  await expect(court.locator('#dip-latest')).toContainText('Delegation received');
   const charts = court.getByRole('checkbox',{name:'Greece offers survey charts'});
   await charts.check();
   await court.getByRole('spinbutton',{name:'You offer in gold'}).fill('20');
@@ -184,6 +241,14 @@ for (const width of [390,1280]) test('envoys, charts and treaty city maps at ' +
   await court.getByRole('button',{name:'Declare friendship'}).click();
   await page.getByRole('button',{name:'Acknowledge'}).click();
   await expect(court.getByRole('button',{name:'Declare war',exact:true})).toBeDisabled();
+  await expect(court.locator('#dip-receipt')).toBeInViewport();
+  await court.getByRole('button',{name:'View record'}).click();
+  await expect(court.locator('#dip-latest')).toContainText('Friendship with Greece');
+  await expect(court.locator('#dip-deals')).toContainText('15 turns left');
+  await court.locator('#dip-earlier summary').click();
+  await expect(court.locator('#dip-earlier ol')).toContainText('survey charts');
+  await expect(court.locator('#dip-earlier ol')).toContainText('Delegation received');
+  await page.screenshot({path:info.outputPath('court-record-'+width+'.png')});
   await court.locator('#dip-atlas summary').click();
   const city = court.getByRole('button',{name:/Locate .* on the map/}).first();
   await expect(city).toBeVisible();

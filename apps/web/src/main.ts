@@ -287,6 +287,7 @@ async function bootstrap(): Promise<void> {
     guide?.resetInspection();
   };
   hud = new HudController(state, {
+    history: () => history,
     onReviewUpgrades: () => storageAction(async () => {
       const before = state;
       await reviewUpgrades(false);

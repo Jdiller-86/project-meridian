@@ -1,6 +1,8 @@
+import { renderCourtRecord } from './courtRecord.js';
+import type { HistoryEntry } from './eventHistory.js';
 import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
-import { CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID } from '@meridian/content';
 import {
   canOfferAlliance, courtActionBlock, DELEGATION_COST, isEliminated, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
   type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
@@ -19,7 +21,7 @@ export class DiplomacyScreen {
   private selected = '';
   private lastState?: GameState;
 
-  constructor(private readonly state: () => GameState, private readonly dispatch: (cmd: GameCommand) => SimEvent[] | undefined,
+  constructor(private readonly state: () => GameState, private readonly history: () => HistoryEntry[], private readonly dispatch: (cmd: GameCommand) => SimEvent[] | undefined,
     private readonly locate: (pos: GridCoord) => void) {
     byId('dip-close').onclick = () => this.dialog.close();
     this.dialog.onclick = e => { if (e.target === this.dialog) this.dialog.close(); };
@@ -27,6 +29,12 @@ export class DiplomacyScreen {
       const toggle = byId('btn-diplomacy');
       toggle.setAttribute('aria-expanded', 'false');
       (toggle.getClientRects().length ? toggle : byId('btn-actions')).focus();
+    };
+    byId('dip-view-record').onclick = () => {
+      byId('dip-response').hidden = true;
+      const record = byId('dip-ledger-title');
+      record.scrollIntoView({block:'center'});
+      record.focus({preventScroll:true});
     };
     byId('dip-cancel').onclick = () => {
       this.reviewWar(false);
@@ -50,6 +58,8 @@ export class DiplomacyScreen {
     this.selected = id;
     this.lastState = undefined;
     byId('dip-receipt').textContent = '';
+    byId('dip-response').hidden = true;
+    byId<HTMLDetailsElement>('dip-earlier').open = false;
     byId('spy-report').textContent = '';
     byId<HTMLDetailsElement>('dip-espionage').open = false;
     byId<HTMLDetailsElement>('dip-relations').open = false;
@@ -66,8 +76,12 @@ export class DiplomacyScreen {
   private issue(cmd: GameCommand, message: string, focusId: string) {
     const events = this.dispatch(cmd);
     const rejection = events?.find(e => e.type === 'COMMAND_REJECTED');
-    byId('dip-receipt').textContent = rejection?.reason ??
-      (events?.some(e => e.type === 'DIPLOMACY_CHANGED') ? message : 'Wait for your turn to issue this order.');
+    const completed = events?.some(e => e.type === 'DIPLOMACY_CHANGED');
+    const response = byId('dip-response');
+    response.hidden = false;
+    response.dataset.result = completed ? 'signed' : 'unissued';
+    byId('dip-view-record').hidden = !completed;
+    byId('dip-receipt').textContent = completed ? message : rejection ? 'Order declined. ' + rejection.reason : 'Wait for your turn to issue this order.';
     const next = byId<HTMLButtonElement>(focusId);
     (next.disabled || !next.getClientRects().length ? byId('dip-close') : next).focus({ preventScroll: true });
   }
@@ -79,6 +93,10 @@ export class DiplomacyScreen {
     const human = state.civs.find(c => c.isHuman)!;
     const met = state.civs.filter(c => c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c) && relation(state, human.id, c.id).met);
     const rival = met.find(c => c.id === this.selected) ?? met[0];
+    if (rival?.id !== this.selected) {
+      byId('dip-response').hidden = true;
+      byId<HTMLDetailsElement>('dip-earlier').open = false;
+    }
     byId('dip-content').hidden = !rival;
     byId('dip-empty').hidden = !!rival;
     byId('dip-date').textContent = eras[human.era - 1] + ' · Turn ' + state.turn;
@@ -169,9 +187,9 @@ export class DiplomacyScreen {
     }));
     renderEspionage(state, human, rival, this.dispatch);
     const actions: [CourtAction,string,string,string][] = [
-      ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war' + insightNote(state, human, 'delegation'),'Delegation received.'],
-      ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and prevent war for ' + TRADE_DURATION + ' turns','Friendship declared.'],
-      ['DENOUNCE','Denounce','−4 opinion · Blocks new pacts for ' + TRADE_DURATION + ' turns','Denunciation issued.'],
+      ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war' + insightNote(state, human, 'delegation'),def.name + ' received your delegation. ' + DELEGATION_COST + ' gold paid.'],
+      ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and prevent war for ' + TRADE_DURATION + ' turns',def.name + ' accepted your friendship. Ends turn ' + (state.turn + TRADE_DURATION) + '.'],
+      ['DENOUNCE','Denounce','−4 opinion · Blocks new pacts for ' + TRADE_DURATION + ' turns','Denunciation of ' + def.name + ' issued.'],
     ];
     byId('dip-envoys').replaceChildren(...(war ? [] : actions.map(([type,label,effect,receipt]) => {
       const row = document.createElement('div'), button = document.createElement('button'), note = document.createElement('small');
@@ -181,7 +199,10 @@ export class DiplomacyScreen {
       const icon = document.createElement('img');
       icon.alt = ''; icon.src = '/assets/diplomacy/' + type.toLowerCase() + '.webp';
       const caption = document.createElement('span');
-      caption.textContent = label; button.append(icon, caption);
+      caption.textContent = type === 'SEND_DELEGATION' && pair.delegations?.includes(human.id) ? 'Delegation in residence' :
+        type === 'DECLARE_FRIENDSHIP' && friends ? 'Declared friends' :
+        type === 'DENOUNCE' && denounced ? 'Denunciation active' : label;
+      button.append(icon, caption);
       note.id = button.id + '-note'; note.textContent = blocked ?? effect;
       button.setAttribute('aria-describedby', note.id);
       const begin = () => {
@@ -218,19 +239,12 @@ export class DiplomacyScreen {
       this.reviewWar(false);
       this.issue({ ...parties, type: 'DECLARE_WAR' }, 'War declared on ' + def.name + '.', 'dip-treaty-action');
     };
-    byId('dip-agreements').hidden = !deals.length;
-    byId('dip-deals').replaceChildren(...deals.map(d => {
-      const row = document.createElement('li'), name = document.createElement('strong'), duration = document.createElement('span');
-      const buying = d.buyer === human.id, turns = d.expires - state.turn;
-      name.textContent = (buying ? 'Importing ' : 'Exporting ') + RESOURCES_BY_ID[d.resource]!.name;
-      duration.textContent = (d.gold ? d.gold + ' gold ' + (buying ? 'paid' : 'received') + ' · ' : '') + turns + (turns === 1 ? ' turn left' : ' turns left') + ' · Ends turn ' + d.expires;
-      row.append(name, duration);
-      return row;
-    }));
+    renderCourtRecord(pair,state.turn,human,rival,this.history());
     renderDealTable(state, human, rival, war, terms => {
       const offered = describeSide(terms.offer), requested = describeSide(terms.request);
-      const message = requested ? 'Agreement signed. You give ' + offered + ' and receive ' + requested + '.' :
-        'You gave ' + def.name + ' ' + offered + '.';
+      const message = requested ? def.name + ' accepted the deal. ' +
+        [offered && 'You gave ' + offered + '.', 'You received ' + requested + '.'].filter(Boolean).join(' ') :
+        def.name + ' received your gift of ' + offered + '.';
       this.issue({ ...parties, type: 'TRADE_DEAL', ...terms }, message, 'dip-receipt');
     });
   }
