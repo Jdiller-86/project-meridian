@@ -39,7 +39,7 @@ describe('@meridian/content datasets', () => {
         expect([
           Math.min(...techs.map((t) => t.cost)),
           Math.max(...techs.map((t) => t.cost)),
-        ]).toEqual(era === 3 ? [250, 490] : [395, 1400]);
+        ]).toEqual(era === 3 ? [250, 490] : [395, 1750]);
     }
   });
 

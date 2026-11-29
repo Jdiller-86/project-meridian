@@ -225,7 +225,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
     const { tile, yields: y } = plots[i]!;
     if (tile.terrain === 'coast') {
       coastScience += effects?.coastScience ?? 0;
-      if (civ.era >= 2) trade += effects?.coastGold ?? 0;
+      if (civ.era >= 1) trade += effects?.coastGold ?? 0;
     }
     food += y.food;
     prod += y.prod;

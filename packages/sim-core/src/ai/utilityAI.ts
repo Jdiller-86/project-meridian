@@ -19,7 +19,7 @@ import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { atWar, courtActionBlock, DELEGATION_COST, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
+import { atWar, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
   calculateRushBuyCost,
   getProductionItemCost,
@@ -47,16 +47,32 @@ function choose(candidates: { score: number; cmd: PlayerCommand }[]): GameComman
 // Search access from the actual settler (or its producing city). A promising
 // tile across an ocean is not an expansion opportunity.
 export function settleSite(s: GameState, origin: GridCoord, civId: string): GridCoord | undefined {
-  const techs = s.civs.find(c => c.id === civId)!.unlockedTechs;
+  const civ = s.civs.find(c => c.id === civId)!;
+  const techs = civ.unlockedTechs;
+  const maritime = CIVS_BY_ID[civ.templateId]?.personality.style === 'Maritime';
   const cities = Object.values(s.cities);
   const blocked = new Set(
     Object.values(s.units)
       .filter((u) => u.ownerCivId !== civId)
       .map((u) => getTileIndex(u.pos.x, u.pos.y, s.map.width)),
   );
+  const hasCity = cities.some((c) => c.ownerCivId === civId);
+  const originTile = tileAt(s, origin);
+  if (
+    !hasCity &&
+    (!originTile.ownerCivId || originTile.ownerCivId === civId) &&
+    !originTile.hasBarbarianCamp &&
+    cities.every((c) => distance(s, c.pos, origin) > 2) &&
+    TERRAIN_BY_ID[originTile.terrain]?.domain === 'land'
+  ) {
+    return origin;
+  }
   const seen = new Set<number>(),
     queue = [origin];
-  for (let head = 0; head < queue.length; head++) {
+  let bestSite: GridCoord | undefined;
+  let bestScore = -Infinity;
+  let found = 0;
+  for (let head = 0; head < queue.length && found < 16; head++) {
     const p = queue[head]!,
       tile = tileAt(s, p);
     if (
@@ -64,8 +80,21 @@ export function settleSite(s: GameState, origin: GridCoord, civId: string): Grid
       !tile.hasBarbarianCamp &&
       cities.every((c) => distance(s, c.pos, p) > 2) &&
       TERRAIN_BY_ID[tile.terrain]?.domain === 'land'
-    )
-      return p;
+    ) {
+      let score = -distance(s, origin, p) * 0.5;
+      for (const ring of [p, ...getNeighbors8(p, s.map.width, s.map.height)]) {
+        const rt = tileAt(s, ring);
+        const def = TERRAIN_BY_ID[rt.terrain];
+        if (def) score += def.food + def.prod + def.trade;
+        if (rt.resource) score += 4;
+        if (maritime && rt.terrain === 'coast') score += 2;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestSite = p;
+      }
+      found++;
+    }
     for (const n of getNeighbors8(p, s.map.width, s.map.height)) {
       const k = getTileIndex(n.x, n.y, s.map.width);
       if (seen.has(k) || blocked.has(k) || distance(s, origin, n) > 8) continue;
@@ -77,6 +106,7 @@ export function settleSite(s: GameState, origin: GridCoord, civId: string): Grid
         queue.push(n);
     }
   }
+  return bestSite;
 }
 export function productionOrder(s: GameState, city: City): GameCommand | undefined {
   const civ = s.civs[s.activeCivIndex]!,
@@ -243,7 +273,7 @@ export function runAiTurn(
     const canFund = (cost: number, minimumGold = cost) =>
       canFundAiExpense(state, state.civs[state.activeCivIndex]!, cost, minimumGold);
     const style = leader.personality.style;
-    const priority = style === 'Expansionist' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
+    const priority = style === 'Expansionist' || style === 'Maritime' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
     const government = GOVERNMENTS.filter(g => g.yieldType === priority && civ.unlockedTechs.includes(g.civic))
       .sort((a, b) => b.era - a.era)[0];
     if (government && government.id !== civ.governmentId)
@@ -254,26 +284,49 @@ export function runAiTurn(
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
       const treasuryThreat = pair.status === 'war' && other.gold >= ECONOMIC_TARGET * 0.75;
       const agent = state.civs[state.activeCivIndex]!;
-      if ((treasuryThreat || (pair.caughtSpiesUntil?.[other.id] ?? 0) > state.turn) &&
-          canFund(ESPIONAGE.fee, ESPIONAGE.fee * 3) &&
-          (agent.spyReadyTurn ?? 0) <= state.turn) {
-        const options = Object.values(state.cities).filter(city => city.ownerCivId === other.id)
-          .map(city => ({ type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'payroll' as const }))
-          .map(order => ({ order, preview: spyPreview(state, order) }))
-          .filter(({ preview }) => preview.amount * preview.odds / 100 > ESPIONAGE.fee)
-          .sort((a, b) => b.preview.odds - a.preview.odds);
-        if (options[0]) issue(options[0].order);
+      if ((agent.spyReadyTurn ?? 0) <= state.turn && canFund(ESPIONAGE.fee, ESPIONAGE.fee * 3)) {
+        const rivalCities = Object.values(state.cities).filter(city => city.ownerCivId === other.id);
+        if (treasuryThreat || (pair.caughtSpiesUntil?.[other.id] ?? 0) > state.turn) {
+          const options = rivalCities
+            .map(city => ({ type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'payroll' as const }))
+            .map(order => ({ order, preview: spyPreview(state, order) }))
+            .filter(({ preview }) => !preview.reason && preview.amount * preview.odds / 100 > ESPIONAGE.fee)
+            .sort((a, b) => b.preview.odds - a.preview.odds);
+          if (options[0]) issue(options[0].order);
+        } else if (pair.status === 'war') {
+          const options = rivalCities
+            .map(city => ({ type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'sabotage' as const }))
+            .map(order => ({ order, preview: spyPreview(state, order) }))
+            .filter(({ preview }) => !preview.reason && preview.amount >= 10)
+            .sort((a, b) => b.preview.odds - a.preview.odds);
+          if (options[0]) issue(options[0].order);
+        } else if (
+          agent.activeTechId &&
+          other.unlockedTechs.includes(agent.activeTechId) &&
+          pair.status !== 'alliance' &&
+          (pair.friendshipUntil ?? 0) <= state.turn
+        ) {
+          const options = rivalCities
+            .map(city => ({ type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'research' as const }))
+            .map(order => ({ order, preview: spyPreview(state, order) }))
+            .filter(({ preview }) => !preview.reason && preview.amount >= 10)
+            .sort((a, b) => b.preview.odds - a.preview.odds);
+          if (options[0]) issue(options[0].order);
+        }
       }
       const factors = relationshipFactors(state, civId, other.id);
       const score = Object.values(factors).reduce((a, b) => a + b, 0);
       // A warning changes prices and treaties. It cannot be its own cause for war.
       const warScore = score - factors.Denunciation;
+      const victoryThreat =
+        other.arrivalTurn !== undefined ||
+        other.culturalMilestones >= 17 ||
+        Object.values(state.cities).some(c => c.ownerCivId === other.id && c.productionQueue[0]?.id === 'world_bank');
       if (
         pair.status === 'peace' &&
         (pair.friendshipUntil ?? 0) <= state.turn &&
-        (pair.truceUntil ?? 0) <= state.turn &&
-        !pair.treaty &&
-        (warScore <= -2 || (style === 'Aggressive' && warScore <= 0))
+        !hasActiveTruce(pair, state.turn) &&
+        (warScore <= -2 || (style === 'Aggressive' && warScore <= 0) || (victoryThreat && warScore <= 2))
       ) {
         if (style === 'Aggressive') issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
         else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id });
@@ -299,7 +352,8 @@ export function runAiTurn(
     }
     if (!civ.activeTechId) {
       const goal =
-        leader.personality.style === 'Expansionist' && !civ.unlockedTechs.includes('economics')
+        (leader.personality.style === 'Expansionist' || leader.personality.style === 'Maritime') &&
+        !civ.unlockedTechs.includes('economics')
           ? 'economics'
           : leader.personality.style === 'Builder' && !civ.unlockedTechs.includes('democracy')
             ? 'democracy'
@@ -354,7 +408,7 @@ export function runAiTurn(
           ? 'production'
           : currentCiv.era >= 2 &&
               city.population >= 3 &&
-              (leader.personality.style === 'Expansionist' || currentCiv.gold < 50)
+              (leader.personality.style === 'Expansionist' || leader.personality.style === 'Maritime' || currentCiv.gold < 50)
             ? 'trade'
             : 'balanced';
       if (focus !== city.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus });
@@ -372,9 +426,8 @@ export function runAiTurn(
           city.productionProgress,
         );
         if (
-          state.civs[state.activeCivIndex]!.gold > price + 50 &&
-          city.productionProgress > 0 &&
-          !civ.unlockedTechs.includes('economics')
+          canFund(price, price + 50) &&
+          city.productionProgress > 0
         )
           issue({ type: 'RUSH_BUY', cityId: city.id });
       }
@@ -440,6 +493,20 @@ export function runAiTurn(
         if (site && !same(site, u.pos)) issue(moveToward(state, u, site));
         if (site && same(state.units[u.id]!.pos, site))
           issue({ type: 'FOUND_CITY', settlerId: u.id });
+        continue;
+      }
+      if (
+        UNITS_BY_ID[u.typeId]!.attack > 0 &&
+        u.hp <= Math.floor(u.maxHp / 2) &&
+        !Object.values(state.units).some(
+          (e) =>
+            !e.transportId &&
+            atWar(state, civId, e.ownerCivId) &&
+            isVisible(state, e.pos) &&
+            distance(state, u.pos, e.pos) <= 2,
+        )
+      ) {
+        issue({ type: 'REST_UNIT', unitId: u.id });
         continue;
       }
       const reachableMap = getReachableTiles(state, u.id);
@@ -527,9 +594,8 @@ export function runAiTurn(
           return { score, t };
         });
       const best = Math.max(...candidates.map((c) => c.score));
-      // Once the frontier is explored, leave a defender in each city.
+      // Keep the best defender in each city and fortify it rather than abandoning the city.
       if (
-        best === 0 &&
         Object.values(state.cities).some((c) => c.ownerCivId === civId && same(c.pos, u.pos)) &&
         own()
           .filter((other) => same(other.pos, u.pos) && UNITS_BY_ID[other.typeId]!.attack > 0)
@@ -538,8 +604,10 @@ export function runAiTurn(
               UNITS_BY_ID[b.typeId]!.defense * (b.isArmy ? 3 : 1) -
                 UNITS_BY_ID[a.typeId]!.defense * (a.isArmy ? 3 : 1) || a.id.localeCompare(b.id),
           )[0]?.id === u.id
-      )
+      ) {
+        if (!u.fortified && u.movesLeft > 0) issue({ type: 'FORTIFY_UNIT', unitId: u.id });
         continue;
+      }
       const orders = candidates
         .filter((c) => c.score === best)
         .map(({ t, score }) => ({

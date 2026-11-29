@@ -20,6 +20,7 @@ import {
   loyaltyOutlook,
   runAiTurn,
   restoreGameState,
+  settleSite,
 } from '../src/index.js';
 
 function fixture() {
@@ -312,7 +313,20 @@ describe('Six-civ utility turns and diplomacy', () => {
     s.civs[0]!.exploredBitset.fill(-1);
     const res = runAiTurn(s);
     expect(res.nextState.units.first!.pos).toEqual(rome.pos);
+    expect(res.nextState.units.first!.fortified).toBe(true);
     expect(res.events.some((e) => e.type === 'UNIT_MOVED' && e.unitId === 'second')).toBe(true);
+  });
+  it('rests wounded AI units when safe and scores settleSite by tile yields', () => {
+    const { s, rome, tile } = fixture();
+    const u = s.units.unit_rome_warrior_1!;
+    s.units = { wounded: { ...u, id: 'wounded', pos: { x: 4, y: 10 }, hp: 2, maxHp: 6 } };
+    const res = runAiTurn(s);
+    expect(res.events).toContainEqual({ type: 'UNIT_REST_CHANGED', unitId: 'wounded', resting: true });
+    for (const t of s.map.tiles) Object.assign(t, { terrain: 'tundra', resource: null });
+    tile(3, 10).terrain = 'grassland';
+    tile(3, 10).resource = 'wheat';
+    const picked = settleSite(s, rome.pos, rome.ownerCivId)!;
+    expect(Math.max(Math.abs(picked.x - 3), Math.abs(picked.y - 10))).toBeLessThanOrEqual(1);
   });
   it('records domination when both cities belong to one civilization', () => {
     const { s, rome, egypt } = fixture();

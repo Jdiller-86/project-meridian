@@ -777,7 +777,7 @@
     "id": "space_flight",
     "name": "Space Flight",
     "era": 4,
-    "cost": 1400,
+    "cost": 1750,
     "prerequisites": [
       "rocketry",
       "computers"
