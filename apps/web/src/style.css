@@ -1136,9 +1136,6 @@ body,
   flex: none; width: 34px; height: 34px; object-fit: cover;
   border-radius: 50%; background-color: #ecdbb7;
 }
-#setup-player [role=option]:not(.active, [aria-selected=true]) { border: 5px solid transparent; }
-#setup-player [role=option] { gap: 9px; padding-block: 2px; }
-#setup-player .cartography-trigger::after { margin-inline-start: auto; }
 #city-modal-title { display: flex; align-items: center; gap: .45em; }
 .city-population-seal {
   position: relative;
@@ -1199,6 +1196,10 @@ cartography-dropdown { display: inline-block; min-width: 0; }
 .cartography-list [role=option] {
   display: flex; align-items: center; padding: 6px 10px; min-height: 40px; cursor: var(--cursor-action);
 }
+.cartography-list:has(.choice-portrait) [role=option] { gap: 12px; padding-block: 2px; }
+.cartography-list:has(.choice-portrait) [role=option]:not(.active, [aria-selected=true]) { border: 5px solid transparent; }
+.cartography-trigger:has(.choice-portrait) { justify-content: flex-start; gap: 12px; }
+.cartography-trigger:has(.choice-portrait)::after { margin-inline-start: auto; }
 .cartography-list [role=option]:hover, .cartography-list .active {
   background: #e2be7a; outline: 1px solid #82613b; outline-offset: -1px;
 }
