@@ -36,7 +36,7 @@ export type PlayerCommand =
   | { type: 'SET_AUTO_EXPLORE'; unitId: UnitId; enabled: boolean }
   | { type: 'UPGRADE_UNIT'; unitId: UnitId; targetTypeId: string }
   | { type: 'CANCEL_MOVE'; unitId: UnitId }
-  | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord }
+  | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord; surpriseWarOn?: CivId }
   | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
   | { type: 'REST_UNIT' | 'WAKE_UNIT'; unitId: UnitId }
   | { type: 'FORTIFY_UNIT'; unitId: UnitId }

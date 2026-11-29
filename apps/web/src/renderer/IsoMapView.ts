@@ -63,6 +63,7 @@ import {
   isoToGrid,
   wrapX,
   previewCombat,
+  surpriseWarTarget,
   siteDefense,
   type City,
   type CombatPreview,
@@ -158,6 +159,7 @@ export interface HoverInfo {
 }
 
 export interface CombatReadout {
+  surpriseWarOn?: string;
   odds: CombatPreview;
   target: GridCoord;
   context: string;
@@ -178,7 +180,7 @@ export interface IsoMapCallbacks {
   onCancelRally?: () => void;
   onOpenCity?: (cityId: string) => void;
   onMoveUnit?: (unitId: string, path: GridCoord[], moveStack?: boolean, queue?: boolean) => void;
-  onAttackTile?: (attackerId: string, target: GridCoord) => void;
+  onAttackTile?: (attackerId: string, target: GridCoord, surpriseWarOn?: string) => void;
   onBoardShip?: (unitId: string, shipId: string) => void;
 }
 
@@ -653,13 +655,18 @@ export class IsoMapView {
     this.rallyMarker.visible = true;
   }
 
-  private rallyTile(x: number, y: number): GridCoord | undefined {
-    const wx = (x - this.world.x) / this.zoom, wy = (y - this.world.y) / this.zoom;
-    const tile = isoToGrid(wx,wy);
+  private cityBannerAt(wx: number, wy: number) {
     for (const banner of this.cityBanners.values()) {
       if (banner.visible && banner.getLocalBounds().containsPoint((wx-banner.x)/banner.scale.x,(wy-banner.y)/banner.scale.y))
-        return this.state.cities[banner.label]?.pos;
+        return this.state.cities[banner.label];
     }
+  }
+
+  private rallyTile(x: number, y: number): GridCoord | undefined {
+    const wx = (x - this.world.x) / this.zoom, wy = (y - this.world.y) / this.zoom;
+    const city = this.cityBannerAt(wx, wy);
+    if (city) return city.pos;
+    const tile = isoToGrid(wx,wy);
     if (tile.y < 0 || tile.y >= this.state.map.height || this.displayColumn(wrapX(tile.x,this.state.map.width)) !== tile.x) return;
     return {x:wrapX(tile.x,this.state.map.width),y:tile.y};
   }
@@ -704,6 +711,10 @@ export class IsoMapView {
         for (const [key,tile] of this.reachable)
           if (!tile.isAttackTarget || !this.isVisible(tile.coord.x, tile.coord.y) || (UNITS_BY_ID[unit.typeId]?.rangedShot && !tile.shot))
             this.reachable.delete(key);
+        for (const actor of [...Object.values(this.state.units), ...Object.values(this.state.cities)]) {
+          if (actor.ownerCivId !== unit.ownerCivId && surpriseWarTarget(this.state, unit, actor.pos))
+            this.reachable.set(actor.pos.x + ',' + actor.pos.y, {coord:actor.pos, cost:1, isAttackTarget:true, shot:!!UNITS_BY_ID[unit.typeId]!.rangedShot});
+        }
       }
     }
     const previous = this.pinnedCombat;
@@ -724,6 +735,7 @@ export class IsoMapView {
     const defender = odds.defenderId && this.state.units[odds.defenderId];
     const ownerId = defender ? defender.ownerCivId : odds.siteOwnerId;
     const owner = ownerId ? unitAllegiance(this.state, this.humanId, ownerId) : undefined;
+    const surprise = (this.moveMode === 'attack' || !this.moveMode) && surpriseWarTarget(this.state, this.state.units[unitId]!, target);
     let context = `In range · ${owner ? owner.name + ' ' : ''}(${target.x}, ${target.y})`;
     if (!inRange) {
       const attacker = this.state.units[unitId]!;
@@ -733,7 +745,8 @@ export class IsoMapView {
           bow && odds.shot && chebyshevDistance(attacker.pos, target, this.state.map.width) > bow.range
             ? 'Outside bow range' : 'Attack unavailable this turn';
     }
-    return {odds, target, context, inRange};
+    if (surprise && this.moveMode === 'attack') context = 'Attacking starts a war with ' + owner?.name + '.';
+    return {odds, target, context, inRange, ...(surprise && {surpriseWarOn:surprise})};
   }
 
   private spawnCombatFx(target: GridCoord, attackerWon: boolean, label?: string): void {
@@ -1107,7 +1120,7 @@ export class IsoMapView {
       // Re-evaluate the pointer even when the release stays on the same tile.
       this.hoverKey = '';
       if (previewPointer === e.pointerId) {
-        if (overMap && e.button === 2) this.handleMoveOrAttackAt(p.x, p.y);
+        if (overMap && e.button === 2) this.issueOrderTo(this.pickOrderTile(p.x, p.y));
         endPreview();
         if (overMap) this.updateHover(p.x, p.y);
         else this.clearHover();
@@ -1132,7 +1145,7 @@ export class IsoMapView {
           const target = this.rallyTile(p.x,p.y);
           if (target) this.callbacks.onRally?.(target);
         } else if (this.moveMode && this.selectedUnitId) {
-          this.handleMoveOrAttackAt(p.x, p.y);
+          this.issueOrderTo(this.pickOrderTile(p.x, p.y));
         } else {
           this.handleTileClick(p.x, p.y);
         }
@@ -1222,7 +1235,7 @@ export class IsoMapView {
           const target = this.rallyTile(x,y);
           if (target) this.callbacks.onRally?.(target);
         } else if (this.moveMode) {
-          this.handleMoveOrAttackAt(x, y);
+          this.issueOrderTo(this.pickOrderTile(x, y));
         } else this.handleTileClick(x, y, true);
         return;
       }
@@ -1263,6 +1276,8 @@ export class IsoMapView {
     // Resolve the same tile for the forecast and for an order at that point.
     const label = this.visibleUnits.find(({badge}) => badge.getLocalBounds().containsPoint(
       (wx - badge.x) / badge.scale.x, (wy - badge.y) / badge.scale.y));
+    const city = !label && this.cityBannerAt(wx, wy);
+    if (city) return {x: nearestColumn(city.pos.x, picked.x, this.state.map.width), y: city.pos.y};
     const hit = label ?? this.visibleUnits.find(({sprite}) => {
       const {minX, minY, maxX, maxY} = sprite.visualBounds;
       const x = (wx - sprite.x) / sprite.scale.x, y = (wy - sprite.y) / sprite.scale.y;
@@ -1271,18 +1286,23 @@ export class IsoMapView {
     const unit = hit && this.state.units[hit.unit.id];
     if (!unit || unit.transportId || !this.isVisible(unit.pos.x, unit.pos.y)) return picked;
     if (unit.ownerCivId === this.humanId) {
-      if (!(this.isRightPreview || this.moveMode === 'unit') || !canEmbark(this.state, selected, unit)) return picked;
+      const orderingGarrison = hit?.garrison && (this.moveMode || this.isRightPreview);
+      if (!orderingGarrison && (!(this.isRightPreview || this.moveMode === 'unit') || !canEmbark(this.state, selected, unit))) return picked;
     } else if (!UNITS_BY_ID[selected.typeId]?.attack) return picked;
     return { x: nearestColumn(unit.pos.x, picked.x, this.state.map.width), y: unit.pos.y };
   }
 
-  private handleMoveOrAttackAt(screenX: number, screenY: number): void {
+  private issueOrderTo(tile: GridCoord): void {
     if (!this.selectedUnitId) return;
-    const picked = this.pickOrderTile(screenX, screenY);
-    picked.x = wrapX(picked.x, this.state.map.width);
+    const picked = {x: wrapX(tile.x, this.state.map.width), y: tile.y};
     if (picked.y < 0 || picked.y >= this.state.map.height) return;
 
     const unit = this.state.units[this.selectedUnitId]!;
+    const surprise = (this.moveMode === 'attack' || !this.moveMode) && surpriseWarTarget(this.state, unit, picked);
+    if (surprise) {
+      this.callbacks.onAttackTile?.(unit.id, picked, surprise);
+      return;
+    }
     const group = this.moveMode === 'group';
     const route = this.routeTo(unit, picked);
     if (!route) return;
@@ -1315,10 +1335,8 @@ export class IsoMapView {
         (x - item.x) / item.scale.x, (y - item.y) / item.scale.y);
       const badge = this.visibleUnits.find(entry => entry.garrison && hits(entry.badge));
       if (badge?.garrison) return { city: badge.garrison, troop: true };
-      for (const banner of this.cityBanners.values()) {
-        const city = this.state.cities[banner.label];
-        if (banner.visible && city?.ownerCivId === owner && hits(banner)) return { city, troop: false };
-      }
+      const city = this.cityBannerAt(x, y);
+      if (city?.ownerCivId === owner) return { city, troop: false };
       // The garrison stands to the right of the buildings. Keep the city center easy to hit.
       const figure = this.visibleUnits.find(entry => entry.garrison &&
         Math.abs(x - entry.sprite.x) <= 14 && hits(entry.sprite));
@@ -1333,7 +1351,8 @@ export class IsoMapView {
   private handleTileClick(screenX: number, screenY: number, tileOnly = false): void {
     const target = this.cityTarget(screenX, screenY, tileOnly);
     if (target && !target.troop) {
-      this.callbacks.onOpenCity?.(target.city.id);
+      if (this.reachable.has(target.city.pos.x + ',' + target.city.pos.y)) this.issueOrderTo(target.city.pos);
+      else this.callbacks.onOpenCity?.(target.city.id);
       return;
     }
     const picked = target ? {...target.city.pos} : this.pickOrderTile(screenX, screenY);
@@ -1353,8 +1372,8 @@ export class IsoMapView {
       return;
     }
 
-    if (this.selectedUnitId && reach) {
-      this.handleMoveOrAttackAt(screenX, screenY);
+    if (this.selectedUnitId && (reach || surpriseWarTarget(this.state, this.state.units[this.selectedUnitId]!, picked))) {
+      this.issueOrderTo(picked);
       return;
     }
     this.callbacks.onSelectUnit?.(null);
@@ -1431,7 +1450,13 @@ export class IsoMapView {
     this.app.canvas.dataset.hover = this.rallyPicking ? 'action' : nextCursor;
 
     const details: string[] = [];
-    if (target) details.push(target.troop ? 'Select garrison' : 'Open ' + target.city.name);
+    const surprise = selectedUnit && (!this.moveMode || this.moveMode === 'attack') && surpriseWarTarget(this.state, selectedUnit, picked);
+    if (surprise) {
+      this.app.canvas.dataset.hover = 'attack';
+      details.push('Attack to review a declaration of war');
+    }
+    if (target) details.push(target.troop ? 'Select garrison' :
+      (this.reachable.has(picked.x + ',' + picked.y) ? 'Move to ' : 'Open ') + target.city.name);
     for (const home of Object.values(this.state.cities)) {
       if (!visible && home.ownerCivId !== human.id) continue;
       for (const route of home.tradeRoutes ?? []) {

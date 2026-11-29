@@ -705,6 +705,9 @@ export function restoreGameState(saved: GameState): GameState {
           pair &&
           ['peace', 'war', 'alliance'].includes(pair.status) &&
           [pair.friendshipUntil, pair.denouncedUntil].every(t => t === undefined || (Number.isSafeInteger(t) && t >= 0)) &&
+          (pair.warReactions === undefined || (Array.isArray(pair.warReactions) && pair.warReactions.every(r =>
+            r && owners.has(r.aggressor) && owners.has(r.victim) && Number.isInteger(r.change) && r.change >= -4 && r.change <= 2 &&
+            Number.isSafeInteger(r.until) && r.until >= 0))) &&
           (pair.delegations === undefined || (Array.isArray(pair.delegations) && pair.delegations.every(id => owners.has(id)))) &&
           (pair.caughtSpiesUntil === undefined || (pair.caughtSpiesUntil !== null && typeof pair.caughtSpiesUntil === 'object' &&
             !Array.isArray(pair.caughtSpiesUntil) && Object.entries(pair.caughtSpiesUntil).every(([id, until]) =>

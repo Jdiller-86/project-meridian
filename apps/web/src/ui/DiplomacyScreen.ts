@@ -152,6 +152,9 @@ export class DiplomacyScreen {
       'Active Trade': 'Your courts maintain an active supply agreement.',
       'Captured Spy': 'Their watch caught your spy. The grievance lasts until turn ' + pair.caughtSpiesUntil?.[human.id] + '.',
       'Recent Gift': 'Your gift is remembered for ' + ((pair.giftTurns?.[human.id] ?? state.turn) + TRADE_DURATION - state.turn) + ' more turns.',
+      'Surprise Wars': (pair.warReactions ?? []).filter(r => r.aggressor === human.id && r.until > state.turn).map(r =>
+        'Your surprise attack on ' + CIVS_BY_ID[state.civs.find(c => c.id === r.victim)!.templateId]!.name +
+        (r.change > 0 ? ' pleased this court' : ' angered this court') + ' until turn ' + r.until + '.').join(' '),
       'Delegation': 'Your delegation is in residence at this court.',
       'Declared Friendship': 'Your declaration of friendship lasts until turn ' + pair.friendshipUntil + '.',
       'Denunciation': 'Public denunciation weighs on both courts until turn ' + pair.denouncedUntil + '.',
@@ -188,7 +191,7 @@ export class DiplomacyScreen {
     renderEspionage(state, human, rival, this.dispatch);
     const actions: [CourtAction,string,string,string][] = [
       ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war' + insightNote(state, human, 'delegation'),def.name + ' received your delegation. ' + DELEGATION_COST + ' gold paid.'],
-      ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and prevent war for ' + TRADE_DURATION + ' turns',def.name + ' accepted your friendship. Ends turn ' + (state.turn + TRADE_DURATION) + '.'],
+      ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and pledge peace for ' + TRADE_DURATION + ' turns',def.name + ' accepted your friendship. Ends turn ' + (state.turn + TRADE_DURATION) + '.'],
       ['DENOUNCE','Denounce','−4 opinion · Blocks new pacts for ' + TRADE_DURATION + ' turns','Denunciation of ' + def.name + ' issued.'],
     ];
     byId('dip-envoys').replaceChildren(...(war ? [] : actions.map(([type,label,effect,receipt]) => {

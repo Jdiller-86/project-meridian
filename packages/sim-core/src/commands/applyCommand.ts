@@ -35,7 +35,7 @@ import {
   pendingGovernmentTier,
   latestGovernmentTier,
 } from '../systems/economy.js';
-import { canEmbark, canDisembark, getMoveGroup, getTileMoveCost } from '../systems/pathfinding.js';
+import { canEmbark, canDisembark, getMoveGroup, getTileMoveCost, surpriseWarTarget } from '../systems/pathfinding.js';
 import { recomputeVisibility } from '../systems/visibility.js';
 import type { CommandResult, GameCommand, SimEvent } from './types.js';
 
@@ -276,6 +276,14 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const defender = selectBestDefender(nextState, target, active.id, unit);
       const site = siteDefense(nextState, tile);
       const owner = defender?.ownerCivId ?? site?.owner;
+      const warEvents: SimEvent[] = [];
+      if (cmd.surpriseWarOn !== undefined) {
+        if (!owner || cmd.surpriseWarOn !== owner || surpriseWarTarget(state, unit, target) !== owner)
+          return reject(state, cmd.type, 'The confirmed surprise attack is no longer available');
+        const war = resolveDiplomacy(nextState, {type:'DECLARE_WAR', civId:active.id, targetCivId:owner}, true);
+        if (war.type === 'COMMAND_REJECTED') return reject(state, cmd.type, war.reason);
+        warEvents.push(war, ...closeHostileRoutes(nextState));
+      }
       if (!owner || !atWar(nextState, active.id, owner)) return reject(state, cmd.type, 'Declare war first');
       if (atkDef.rangedShot) {
         if (!canShootTarget(nextState, unit, target, owner) || (!defender && !site?.hp))
@@ -287,7 +295,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const defendingCiv = state.civs.find(c => c.id === owner)!;
       const events = resolveCombat(nextState, cmd.attackerId, cmd.target);
       if (events.length === 0) {
-        return reject(nextState, cmd.type, 'No valid combat target on tile');
+        return reject(state, cmd.type, 'No valid combat target on tile');
       }
       delete unit.autoExplore;
       delete unit.march;
@@ -304,7 +312,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
       for (const c of nextState.civs) recomputeVisibility(nextState, c.id);
       updateContacts(nextState);
-      return { nextState, events };
+      return { nextState, events: [...warEvents, ...events] };
     }
 
     case 'FORM_ARMY': {

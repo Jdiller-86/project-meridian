@@ -753,12 +753,25 @@ for (const touch of [false, true]) test.describe(touch ? 'touch city selection' 
   });
 });
 
-test('a Move order can still send a unit into a friendly city', async ({page}) => {
+for (const mode of ['select', 'Move']) test(mode + ' sends a unit to the clicked friendly city ribbon', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});
   await start(page, 'seam-orders');
+  if (mode === 'select') {
+    await page.evaluate(async () => {
+      const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+      const state = await loadGameState('autosave');
+      const warrior = Object.values(state.units)[0];
+      state.units.guard = {...warrior, id:'guard', fortified:true, pos:{x:0,y:14}};
+      await saveGameState('autosave',state);
+    });
+    await page.reload();
+    await enterCampaign(page);
+  }
   await page.mouse.click(656,418);
-  await page.locator('#btn-move').click();
-  await page.mouse.click(720,450);
+  if (mode === 'Move') await page.locator('#btn-move').click();
+  await page.mouse.move(720,490);
+  if (mode === 'select') await expect(page.locator('#hud-feature')).toContainText('Move to Rome');
+  await page.mouse.click(720,490);
   await expect(page.locator('#city-modal')).toBeHidden();
   // Once the order is complete, the city's ribbon opens its ledger and the new garrison is selectable.
   await page.mouse.click(720,490);
@@ -766,6 +779,7 @@ test('a Move order can still send a unit into a friendly city', async ({page}) =
   await page.getByRole('button',{name:'Close city'}).click();
   await page.mouse.click(751,445);
   await expect(page.locator('#unit-position')).toHaveText('Tile (0, 14)');
+  if (mode === 'select') await expect(page.locator('#stack-trigger')).toHaveText('2 units here');
 });
 
 test('newly founded city opens from its map tile', async ({ page }) => {

@@ -84,6 +84,19 @@ export function availableResource(
     }
   return count;
 }
+export function surpriseWarReactions(state: GameState, aggressor: string, victim: string) {
+  const pact = relation(state, aggressor, victim);
+  const betrayal = pact.status === 'alliance' || (pact.friendshipUntil ?? 0) > state.turn;
+  return state.civs.flatMap(c => {
+    if (c.id === aggressor || c.id === victim || c.templateId === 'barbarians' || isEliminated(state, c) ||
+        !relation(state, c.id, aggressor).met) return [];
+    const ties = relation(state, c.id, victim);
+    if (!ties.met) return [];
+    const change = ties.status === 'war' ? 2 : ties.status === 'alliance' || (ties.friendshipUntil ?? 0) > state.turn ? -3 : -1;
+    return [{observer:c.id, change:change - Number(betrayal)}];
+  });
+}
+
 export function relationshipFactors(state: GameState, observer: string, other: string) {
   const leader = state.civs.find((c) => c.id === observer)!;
   const rival = state.civs.find((c) => c.id === other)!;
@@ -106,6 +119,7 @@ export function relationshipFactors(state: GameState, observer: string, other: s
     'Active Trade': pair.deals.some((d) => d.expires > state.turn) ? 2 : 0,
     'Captured Spy': (pair.caughtSpiesUntil?.[other] ?? 0) > state.turn ? -ESPIONAGE.grievance : 0,
     'Recent Gift': gift !== undefined && state.turn - gift < TRADE_DURATION ? 2 : 0,
+    'Surprise Wars': (pair.warReactions ?? []).reduce((sum, r) => sum + (r.aggressor === other && r.until > state.turn ? r.change : 0), 0),
     'Delegation': pair.delegations?.includes(other) ? 2 : 0,
     'Declared Friendship': (pair.friendshipUntil ?? 0) > state.turn ? 3 : 0,
     'Denunciation': (pair.denouncedUntil ?? 0) > state.turn ? -4 : 0,
@@ -208,6 +222,7 @@ export function courtActionBlock(state: GameState, from: string, to: string, act
 export function resolveDiplomacy(
   state: GameState,
   cmd: Extract<GameCommand, { targetCivId: string }>,
+  surpriseAttack = false,
 ): SimEvent {
   const { civId, targetCivId } = cmd;
   const pair = relation(state, civId, targetCivId);
@@ -232,7 +247,15 @@ export function resolveDiplomacy(
     else pair.friendshipUntil = state.turn + TRADE_DURATION;
   } else if (cmd.type === 'DECLARE_WAR') {
     if (pair.status === 'war') return reject('Already at war');
-    if ((pair.friendshipUntil ?? 0) > state.turn) return reject('Your friendship prevents war until turn ' + pair.friendshipUntil + '.');
+    if (!surpriseAttack && (pair.friendshipUntil ?? 0) > state.turn) return reject('Your friendship prevents war until turn ' + pair.friendshipUntil + '.');
+    if (surpriseAttack) {
+      for (const {observer, change} of surpriseWarReactions(state, civId, targetCivId)) {
+        const witness = relation(state, observer, civId);
+        witness.warReactions = [...(witness.warReactions ?? []).filter(r => r.until > state.turn &&
+          (r.aggressor !== civId || r.victim !== targetCivId)), {aggressor:civId, victim:targetCivId, change, until:state.turn + TRADE_DURATION}];
+      }
+    }
+    delete pair.friendshipUntil;
     pair.status = 'war';
     pair.treaty = false;
     pair.pastWarTurn = state.turn;

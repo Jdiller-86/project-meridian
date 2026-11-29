@@ -1,9 +1,9 @@
 import { CARAVANS, TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
 import { railLink } from './caravans.js';
-import { atWar } from './diplomacy.js';
-import { canShootUnit, canShootTarget, siteDefense } from './combat.js';
+import { atWar, relation } from './diplomacy.js';
+import { canShootUnit, canShootTarget, selectBestDefender, siteDefense } from './combat.js';
 import { getTileVisibility } from './visibility.js';
-import { maxMoves } from './units.js';
+import { isCoastEmbarked, maxMoves } from './units.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 
@@ -270,6 +270,24 @@ export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]):
     first = false;
   }
   return turns;
+}
+
+/** A surprise declaration requires a visible target the unit can strike from its current tile. */
+export function surpriseWarTarget(state: GameState, unit: Unit, pos: GridCoord): string | undefined {
+  const type = UNITS_BY_ID[unit.typeId]!;
+  if (!type.attack || unit.movesLeft <= 0 || unit.transportId || unit.resting || isCoastEmbarked(state, unit)) return;
+  const distance = chebyshevDistance(unit.pos, pos, state.map.width);
+  if (!distance || distance > (type.rangedShot?.range ?? 1)) return;
+  const civ = state.civs.find(c => c.id === unit.ownerCivId)!;
+  if (getTileVisibility(civ, pos.x, pos.y, state.map.width) !== 'VISIBLE') return;
+  const tile = state.map.tiles[getTileIndex(pos.x, pos.y, state.map.width)];
+  if (!tile || (!type.rangedShot && (getTileMoveCost(tile, type, civ.unlockedTechs) === null ||
+      (type.domain === 'land' && TERRAIN_BY_ID[tile.terrain]!.domain === 'naval')))) return;
+  const defender = selectBestDefender(state, pos, civ.id, unit);
+  const site = siteDefense(state, tile);
+  const owner = defender?.ownerCivId ?? site?.owner;
+  if (owner && owner !== civ.id && !atWar(state, civ.id, owner) && relation(state, civ.id, owner).met &&
+      (!type.rangedShot || defender || site?.hp)) return owner;
 }
 
 export function getReachableTiles(state: GameState, unitId: string, group?: readonly Unit[]): Map<string, ReachableTile> {

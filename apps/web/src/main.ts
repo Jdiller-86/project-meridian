@@ -22,6 +22,7 @@ import {
   isEliminated,
   runAiTurn,
   pendingGovernmentTier,
+  relation, surpriseWarReactions, TRADE_DURATION,
   type CommandResult,
   type GridCoord,
   type GameCommand,
@@ -165,7 +166,32 @@ async function bootstrap(): Promise<void> {
     return res.events;
   };
 
-  const dispatch = (cmd: GameCommand) => busy ? undefined : issueCommand(cmd);
+  const dispatch = (cmd: GameCommand) => {
+    if (busy) return;
+    if (cmd.type !== 'ATTACK_TILE' || !cmd.surpriseWarOn) return issueCommand(cmd);
+    const dialog = document.querySelector<HTMLDialogElement>('#surprise-war')!;
+    const attacker = state.units[cmd.attackerId], victim = cmd.surpriseWarOn;
+    if (!attacker || dialog.open) return;
+    const nation = (id: string) => CIVS_BY_ID[state.civs.find(c => c.id === id)!.templateId]!.name;
+    const target = nation(victim), pair = relation(state, attacker.ownerCivId, victim);
+    const pacts = [pair.status === 'alliance' && 'alliance', (pair.friendshipUntil ?? 0) > state.turn && 'friendship',
+      pair.treaty && 'peace treaty', pair.deals.length > 0 && 'supply agreements'].filter((s): s is string => !!s);
+    dialog.querySelector('h2')!.textContent = 'Attack ' + target + '?';
+    dialog.querySelector('#surprise-terms')!.textContent = 'Your ' + UNITS_BY_ID[attacker.typeId]!.name +
+      ' will attack and start a war with ' + target + '.' + (pacts.length ? ' This ends your ' + new Intl.ListFormat('en').format(pacts) + '.' : '');
+    const reactions = surpriseWarReactions(state, attacker.ownerCivId, victim);
+    const opinion = dialog.querySelector<HTMLElement>('#surprise-opinion')!;
+    opinion.hidden = !reactions.length;
+    opinion.textContent = 'Reactions to this attack (' + TRADE_DURATION + ' turns) · ' + reactions.map(r => nation(r.observer) +
+      ' ' + (r.change > 0 ? '+' : '−') + Math.abs(r.change)).join(' · ');
+    const turn = state.turn;
+    dialog.returnValue = '';
+    dialog.onclose = () => {
+      if (dialog.returnValue === 'attack' && !busy && state.turn === turn && selectedUnitId === cmd.attackerId) issueCommand(cmd);
+    };
+    dialog.showModal();
+    return undefined;
+  };
 
   const rally = bindRallyOrders(() => state, () => selectedUnitId,
     () => !busy && !state.winner && !!state.civs[state.activeCivIndex]?.isHuman,
@@ -457,8 +483,8 @@ async function bootstrap(): Promise<void> {
     onMoveUnit: (unitId, path, moveStack, queue = true) => {
       dispatch({ type: 'MOVE_UNIT', unitId, path, moveStack, queue });
     },
-    onAttackTile: (attackerId, target) => {
-      dispatch({ type: 'ATTACK_TILE', attackerId, target });
+    onAttackTile: (attackerId, target, surpriseWarOn) => {
+      dispatch({ type: 'ATTACK_TILE', attackerId, target, ...(surpriseWarOn && {surpriseWarOn}) });
     },
   });
   attachMapSettings(mapView, shared ? undefined : () => saveAndResume(async () => location.reload(), true));

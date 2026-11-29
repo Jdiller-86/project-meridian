@@ -409,9 +409,11 @@ export class HudController {
     if (odds.shot) shotLine.textContent = 'On hit: −' + odds.shot.damage + ' HP' +
       (odds.shot.damage === odds.defenderHp ? (odds.siteOwnerId ? ' · Opens site to capture' : ' · Lethal') : '') + ' · No retaliation';
     this.fireButton.hidden = !odds.shot || !readout.inRange;
+    this.fireButton.textContent = readout.surpriseWarOn ? 'Review surprise attack' : 'Fire shot';
     this.fireButton.onclick = this.fireButton.hidden ? null : () => {
       if (this.selectedUnitId === odds.attackerId)
-        this.actions.dispatch({type:'ATTACK_TILE', attackerId:odds.attackerId, target:readout.target});
+        this.actions.dispatch({type:'ATTACK_TILE', attackerId:odds.attackerId, target:readout.target,
+          ...(readout.surpriseWarOn && {surpriseWarOn:readout.surpriseWarOn})});
     };
     this.combatWinEl.textContent = chance > 0 && chance < 1 ? '<1%' : chance > 99 && chance < 100 ? '>99%' : `${Math.round(chance)}%`;
     this.combatContext.textContent = context;

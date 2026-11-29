@@ -15,7 +15,7 @@ const fields = {
   RALLY_UNITS:{unitIds:z.array(id).min(1).max(256),target:coord},
   MOVE_UNIT:{...unit,path:z.array(coord).min(1).max(1024),moveStack:z.boolean().optional(),queue:z.boolean().optional()},
   SET_AUTO_EXPLORE:{...unit,enabled:z.boolean()}, UPGRADE_UNIT:{...unit,targetTypeId:id},
-  CANCEL_MOVE:unit, ATTACK_TILE:{attackerId:id,target:coord}, FORM_ARMY:{tile:coord,unitTypeId:id},
+  CANCEL_MOVE:unit, ATTACK_TILE:{attackerId:id,target:coord,surpriseWarOn:id.optional()}, FORM_ARMY:{tile:coord,unitTypeId:id},
   REST_UNIT:unit, WAKE_UNIT:unit, FORTIFY_UNIT:unit, FOUND_CITY:{settlerId:id,name:z.string().trim().min(1).max(64).optional()},
   SET_PRODUCTION:production, QUEUE_PRODUCTION:production,
   EDIT_QUEUE:{...city,index:z.number().int().nonnegative(),action:z.enum(['earlier','later','remove'])},

@@ -5,15 +5,19 @@ async function selectHomeGarrison(page) {
   await page.mouse.click(width / 2 + 31, height / 2 - 5);
 }
 
-async function openCombatScene(page, tutorial, nearby = true, cavalry = false) {
+async function openCombatScene(page, tutorial, nearby = true, cavalry = false, alliance = false) {
   await page.goto('/');
-  await page.evaluate(async ({tutorial, nearby, cavalry}) => {
+  await page.evaluate(async ({tutorial, nearby, cavalry, alliance}) => {
     await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
     const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
     const state = await loadGameState('autosave');
     const human = state.civs.find(c => c.isHuman);
     const pos = {x:20, y:14};
     const warrior = {...state.units['rome-test'], id:'player-guard', ownerCivId:human.id, pos, movesLeft:1};
+    if (alliance) {
+      Object.assign(state.diplomacy['civ_egypt/civ_greece'], {status:'alliance', friendshipUntil:state.turn + 10});
+      state.diplomacy['civ_egypt/civ_rome'] = {met:true, status:'war', deals:[], contested:0};
+    }
     state.units[warrior.id] = warrior;
     state.units['player-settler'] = {...warrior, id:'player-settler', typeId:'settler'};
     state.units['distant-guard'] = {...state.units['rome-test'], id:'distant-guard', pos:{x:20,y:17}};
@@ -26,7 +30,7 @@ async function openCombatScene(page, tutorial, nearby = true, cavalry = false) {
       state.units['egypt-test'].typeId = 'settler';
     }
     await saveGameState('autosave', state, [], tutorial);
-  }, {tutorial, nearby, cavalry});
+  }, {tutorial, nearby, cavalry, alliance});
   await page.reload();
   await page.locator('#start-continue').click();
   await page.getByRole('button', {name:'Acknowledge'}).click();
@@ -133,6 +137,31 @@ test('inspecting a defender and dismissing the combat lesson resumes the same fi
   await page.mouse.move(592, 450);
   await expect(odds).toContainText('In range · Rome (19, 15)');
   await expect(guide).toContainText('Give a field order');
+});
+
+test('a map attack can be canceled or confirmed without opening Diplomacy', async ({page}, info) => {
+  await page.setViewportSize({width:1440,height:900});
+  await openCombatScene(page, undefined, true, false, true);
+  await selectHomeGarrison(page);
+  await page.mouse.click(848,450);
+  const review = page.getByRole('dialog', {name:'Attack Egypt?'});
+  await expect(review).toBeVisible();
+  await expect(review).toContainText('start a war with Egypt');
+  await expect(review).toContainText('ends your alliance and friendship');
+  await expect(review).toContainText('Rome +1');
+  await expect(review.getByRole('button',{name:'Stay at peace'})).toBeFocused();
+  await review.getByRole('button',{name:'Stay at peace'}).click();
+  await page.mouse.move(848,450);
+  await expect(page.locator('#combat-context')).toContainText('Egypt');
+  await expect(page.locator('#turn-alerts')).not.toContainText('At war with Egypt');
+  await page.locator('#btn-attack').click();
+  await page.mouse.click(848,450);
+  await expect(review).toBeVisible();
+  await page.screenshot({path:info.outputPath('surprise-war.png')});
+  await review.getByRole('button',{name:'Attack now'}).click();
+  await expect(page.locator('#event-notice')).toContainText('You declared war on Egypt');
+  await page.getByRole('button',{name:'Acknowledge'}).click();
+  await expect(page.locator('#diplomacy')).toBeHidden();
 });
 
 test('ordinary map hover compares the selected combat unit to visible foreign defenders', async ({ page }) => {

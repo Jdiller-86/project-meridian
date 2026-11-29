@@ -16,6 +16,10 @@
 .chronicle-pages li { padding: .45rem 0; border-bottom: 1px solid #bda67b80; }
 .chronicle-pages p { margin: .15rem 0 .35rem; }
 #event-notice { width: min(480px, 96vw); }
+#surprise-war { width: min(440px, 94vw); }
+#surprise-war .folio-body { overflow: auto; padding: 16px; gap: 12px; }
+#surprise-war h2, #surprise-war p { margin: 0; }
+#surprise-war h2 { color: #782e24; }
 #event-notice .folio-body { overflow: auto; align-items: center; gap: 12px; padding: 12px 16px; text-align: center; }
 #event-title { margin: 0; text-wrap: balance; color: #44371e; font: 650 clamp(1.5rem, 3.6vw, 2rem)/1.14 var(--font-display); }
 #event-notice[data-urgent] h2 { color: #782e24; }

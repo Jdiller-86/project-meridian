@@ -158,6 +158,7 @@ export interface Relation {
   pastWarTurn?: number;
   caughtSpiesUntil?: Record<CivId, number>;
   giftTurns?: Record<CivId, number>;
+  warReactions?: {aggressor: CivId; victim: CivId; change: number; until: number}[];
   delegations?: CivId[];
   friendshipUntil?: number;
   denouncedUntil?: number;
