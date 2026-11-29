@@ -2,6 +2,7 @@ import { CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { campaignYear } from './campaignYear.js';
 import { eras } from './codexEntries.js';
+import { describeRefit } from './unitSelection.js';
 import { unitPortrait } from './unitArt.js';
 import './eraDispatch.css';
 
@@ -42,13 +43,9 @@ export function showEraDispatch(getState: () => GameState, upgrade: (unitId: str
       const row = document.createElement('li'), portrait = document.createElement('img'), copy = document.createElement('div');
       portrait.src = unitPortrait(target.id, unit.isArmy); portrait.alt = '';
       const name = document.createElement('strong'), detail = document.createElement('small');
-      const current = UNITS_BY_ID[unit.typeId]!, strength = document.createElement('span'), multiplier = unit.isArmy ? 3 : 1;
+      const current = UNITS_BY_ID[unit.typeId]!, strength = document.createElement('span');
       name.textContent = current.name + (unit.isArmy ? ' army' : '') + ' → ' + target.name;
-      strength.textContent = 'Attack ' + current.attack * multiplier + ' → ' + target.attack * multiplier +
-        ' · Defense ' + current.defense * multiplier + ' → ' + target.defense * multiplier +
-        (current.move !== target.move ? ' · Movement ' + current.move + ' → ' + target.move : '') +
-        (current.sightBonus !== target.sightBonus ? ' · Extra sight ' + (current.sightBonus ?? 0) + ' → ' + (target.sightBonus ?? 0) : '') +
-        (current.rangedShot && !target.rangedShot ? ' · Loses bow shot' : '');
+      strength.textContent = describeRefit(current,target,unit.isArmy);
       const city = cities.find(c => c.pos.x === unit.pos.x && c.pos.y === unit.pos.y);
       detail.textContent = (city?.name ?? 'Tile (' + unit.pos.x + ', ' + unit.pos.y + ')') + ' · ' +
         (unit.veteranTier ? 'Veteran ' + unit.veteranTier + ' · ' : '') + unit.hp + '/' + unit.maxHp + ' HP' + (reason ? ' · ' + reason : '');

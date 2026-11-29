@@ -46,6 +46,21 @@ it('illustrates a building even when it has the same name as the completed techn
   expect(records[0]!.body).toContain('University');
 });
 
+it('relates discoveries to the owner’s fielded units and cultural milestones to the goal', () => {
+  const {before,state,human} = campaign();
+  const guard = Object.values(state.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior')!;
+  guard.typeId = 'musketman';
+  human.unlockedTechs.push('rifling');
+  human.culturalMilestones = 6;
+  const reports = majorEvents(before,state,[
+    {type:'TECH_UNLOCKED',civId:human.id,techId:'rifling'}, {type:'GREAT_PERSON',civId:human.id},
+  ]);
+  expect(reports.find(n => n.title.includes('Rifling'))?.body).toContain('1 unit can now upgrade (Musketman → Rifleman)');
+  expect(reports.find(n => n.title.includes('Great Person'))?.body).toContain('6 milestones. Cultural victory requires 20');
+  state.conquestOnly = true;
+  expect(majorEvents(before,state,[{type:'GREAT_PERSON',civId:human.id}])[0]!.body).not.toContain('Cultural victory');
+});
+
 it('announces new contact once and keeps private research and everyday production quiet', () => {
   const { before, state, human, rival, home } = campaign();
   const pair = pairKey(human.id, rival.id);
@@ -68,7 +83,9 @@ it('reports city loss through combat or loyalty, and gives the endgame priority'
     attackerHpAfter: 10, defenderHpAfter: 0, attackerWon: true, terrain:null, capturedCityId: home.id };
   const flip: SimEvent = { type: 'CITY_FLIPPED', cityId: home.id, from: human.id, to: rival.id };
   for (const event of [capture, flip]) {
-    expect(majorEvents(before, state, [event])[0]).toMatchObject({ title: 'Rome lost', urgent: true, body: expect.stringContaining('Egypt') });
+    const report = majorEvents(before,state,[event])[0]!;
+    expect(report.body).toContain('You hold 0 of 6 cities');
+    expect(report).toMatchObject({ title: 'Rome lost', urgent: true, body: expect.stringContaining('Egypt') });
   }
   state.winner = { civId: rival.id, victoryType: 'domination' };
   const { notices, records } = campaignEvents(before, state, [capture, { type: 'VICTORY', ...state.winner }]);

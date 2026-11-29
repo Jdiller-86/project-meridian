@@ -6,6 +6,7 @@ test('a founder learns on the map and can choose production before research on a
   await page.goto('/');
   await page.locator('#start-new').click();
   await chooseCivilization(page, 'Rome');
+  await page.getByRole('checkbox',{name:'Include guided tutorial'}).check();
   await page.locator('#campaign-seed').fill('42');
   await page.getByRole('button', {name:'Start campaign', exact:true}).click();
   const welcome = page.getByRole('dialog', {name:'Welcome to Meridian'});
@@ -21,8 +22,8 @@ test('a founder learns on the map and can choose production before research on a
   await win.focus();
   await page.keyboard.press('Enter');
   await expect(welcome.locator('details[open]')).toHaveCount(1);
-  await expect(welcome.locator('dt')).toHaveText(['Domination','Spaceflight','Economic victory','Cultural victory']);
-  await welcome.getByText('Cultural victory', {exact:true}).scrollIntoViewIfNeeded();
+  await expect(welcome.locator('dt')).toHaveText(['Domination','Spaceflight','Economic','Cultural']);
+  await welcome.getByText('Cultural', {exact:true}).scrollIntoViewIfNeeded();
   await expect(welcome.getByRole('button',{name:'Play tutorial'})).toBeInViewport();
   await page.getByRole('button', {name:'Play tutorial', exact:true}).click();
   const tour = page.locator('#interface-tour');
@@ -124,6 +125,7 @@ test('an established empire gets its own opening advice and can skip the tutoria
   await page.getByRole('combobox', {name:'Starting forces'}).click();
   await page.getByRole('option', {name:'Established empire'}).click();
   const start = page.getByRole('button',{name:'Start campaign',exact:true});
+  await page.getByRole('checkbox',{name:'Include guided tutorial'}).check();
   await start.click();
   const welcome = page.getByRole('dialog',{name:'Welcome to Meridian'});
   await expect(page.locator('#app canvas')).toBeVisible();

@@ -7,7 +7,7 @@ import { VictoryPanel } from './VictoryPanel.js';
 import { AdvisorCouncil } from './AdvisorCouncil.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
-import { awaitsOrders, nextReadyUnit, unitStatus } from './unitSelection.js';
+import { awaitsOrders, describeRefit, foundingSettler, nextReadyUnit, oceanResearch, unitStatus } from './unitSelection.js';
 import { art } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 import { codexBook, codexLink } from './codexLinks.js';
@@ -232,7 +232,8 @@ export class HudController {
     if (!this.human.activeTechId && Object.values(this.state.cities).some(c => c.ownerCivId === this.human.id)) {
       const count = getAvailableTechs(this.state, this.human.id).length;
       if (count) choices.push({ icon: 'science', label: 'Choose research',
-        detail: count === 1 ? '1 technology available' : count + ' technologies available',
+        detail: this.state.turn === 1 ? 'Choose a discovery for your cities to study each turn.' :
+            count === 1 ? '1 technology available' : count + ' technologies available',
         visit: () => this.techTree.open(this.state, this.decisions.open) });
     }
     for (const city of Object.values(this.state.cities)) {
@@ -615,7 +616,7 @@ export class HudController {
       this.upgradeBtn.querySelector('img')!.src = unitPortrait(upgrade.target.id, unit.isArmy);
       this.upgradeBtn.querySelector('span')!.textContent = 'Upgrade to ' + upgrade.target.name + ' · ' + upgrade.costGold + ' gold';
       this.upgradeBtn.disabled = !!upgrade.reason;
-      document.getElementById('upgrade-note')!.textContent = upgrade.reason || 'Uses remaining movement';
+      document.getElementById('upgrade-note')!.textContent = upgrade.reason || describeRefit(def!,upgrade.target,unit.isArmy) + '. Uses remaining movement.';
       this.upgradeBtn.onclick = () => this.actions.dispatch({ type: 'UPGRADE_UNIT', unitId: unit.id, targetTypeId: upgrade.target.id });
     }
     this.cancelRoute.hidden = !unit.march;
@@ -633,6 +634,18 @@ export class HudController {
       (u) => u.ownerCivId === unit.ownerCivId && u.pos.x === unit.pos.x && u.pos.y === unit.pos.y,
     );
     const capacity = def?.cargoCapacity ?? 0;
+    const note = document.getElementById('unit-field-note')!;
+    let instruction = '';
+    if (def?.canFoundCity && !afloat && !unit.transportId && !unit.resting && foundingSettler(this.state)?.id === unit.id)
+      instruction = 'Found City establishes your capital here. Then choose what to build and research.';
+    else if (def?.domain === 'naval') {
+      const research = oceanResearch(this.human);
+      instruction = research ? 'Sail along the coast. ' + research + '.' :
+        capacity ? (unit.cargoUnitIds.length ? 'Cross open ocean with your passengers. Open Cargo to select a unit for landing.' :
+          'This ship can cross open ocean. Select a nearby land unit and choose Board to take it along.') : '';
+    } else if (afloat) instruction = 'This unit can sail along the coast. Board a transport to cross open ocean.';
+    note.hidden = !instruction;
+    if (note.textContent !== instruction) note.textContent = instruction;
     this.stackTrigger.hidden = !capacity && stack.length < 2;
     this.stackTrigger.textContent = capacity ? `Cargo · ${unit.cargoUnitIds.length}/${capacity}` : `${stack.length} units here`;
     document.getElementById('stack-title')!.textContent = capacity ? def!.name + ' cargo' : 'Units on this tile';

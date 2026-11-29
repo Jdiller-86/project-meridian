@@ -1,5 +1,5 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
-import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { CULTURAL_TARGET, isEliminated, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eras, unlocks } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 
@@ -34,7 +34,8 @@ export function wartimeSummary(state: GameState): EventNotice[] {
 }
 
 export function majorEvents(before: GameState, state: GameState, events: SimEvent[]) {
-  const player = state.civs.find(civ => civ.isHuman)!.id;
+  const human = state.civs.find(civ => civ.isHuman)!;
+  const player = human.id;
   const notices: (EventNotice & { civIds: string[] })[] = [];
   const report = (title: string, body: string, src: string, urgent = false, civIds = [player]) =>
     notices.push({ title, body, pictures: [{ src }], urgent, civIds });
@@ -65,11 +66,15 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const keys = unlocked.length ? unlocked : leadsTo.map(next => 'techs/' + next.id);
         const era = eras[tech.era - 1]!;
         const civ = nation(state, player);
+        const refits = unitUpgradeRoster(state,player).filter(row => row.target.unlockTech === tech.id);
+        const refitTypes = new Set(refits.map(({unit,target}) => UNITS_BY_ID[unit.typeId]!.name + ' → ' + target.name));
+        const upgrade = refits.length ? refits.length + (refits.length === 1 ? ' unit can' : ' units can') +
+          ' now upgrade (' + list.format([...refitTypes]) + '). Open Unit upgrades on the map for locations and gold costs.' : '';
         const entersEra = advance?.type === 'ERA_ADVANCED' && tech.era === advance.era;
         notices.push({
           civIds: [player], reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
           title: tech.name + (tech.kind === 'civic' ? ' researched' : ' discovered'),
-          body: [tech.description, tech.governments ? 'Three governments are now available. Choose a form for your cities when your turn begins.' : '',
+          body: [tech.description, upgrade, tech.governments ? 'Three governments are now available. Choose a form for your cities when your turn begins.' : '',
             entersEra ? civ.name + ' enters the ' + era + ' Era. ' + civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : ''].filter(Boolean).join(' '),
           pictures: [{ src: art('techs', tech.id), key: 'techs/' + tech.id }],
           rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
@@ -82,7 +87,9 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       case 'GREAT_PERSON':
         if (event === people[0])
           report(earned === 1 ? 'A Great Person emerges' : earned + ' Great People emerge',
-            'Your civilization gained ' + (earned === 1 ? 'a cultural milestone.' : earned + ' cultural milestones.'), '/assets/events/great-person.webp');
+            'Your civilization gained ' + (earned === 1 ? 'a cultural milestone.' : earned + ' cultural milestones.') +
+            (state.conquestOnly ? '' : ' You have ' + human.culturalMilestones + ' milestones. Cultural victory requires ' +
+              CULTURAL_TARGET + ' and control of the United Nations.'), '/assets/events/great-person.webp');
         break;
       case 'DIPLOMACY_CHANGED': {
         if ((event.civId !== player && event.targetCivId !== player) || event.action === 'TRADE_DEAL') break;
@@ -123,16 +130,21 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         if (!city || (!wasYours && city.ownerCivId !== player)) break;
         const peaceful = event.type === 'CITY_FLIPPED';
         const title = city.name + (wasYours ? ' lost' : peaceful ? ' joins your civilization' : ' captured');
+        const cities = Object.values(state.cities);
+        const owned = cities.filter(c => c.ownerCivId === player).length;
+        const standing = ' You hold ' + owned + ' of ' + cities.length + ' cities. Domination requires every city. No rival may still be able to found its first.';
         report(title, city.name + (peaceful ? ' has pledged allegiance to ' : ' is now under the control of ') +
           (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.' +
-          (event.type === 'COMBAT_RESOLVED' ? ' ' + combatGround(event.terrain).summary : ''), '/assets/events/city-allegiance.webp', wasYours,
+          (event.type === 'COMBAT_RESOLVED' ? ' ' + combatGround(event.terrain).summary : '') + standing, '/assets/events/city-allegiance.webp', wasYours,
           [previousOwner ?? player, city.ownerCivId]);
         break;
       }
       case 'CITY_FOUNDED':
         if (state.cities[event.cityId]?.ownerCivId === player && !events.some(e =>
           e.type === 'SITE_DISCOVERED' && e.site === 'camp' && e.pos.x === event.pos.x && e.pos.y === event.pos.y))
-          report(event.name + ' founded', 'Your settlers have established a new city.', art('actions', 'found_city'));
+          report(event.name + ' founded', state.cities[event.cityId]!.isCapital ?
+            'Choose what your capital will build and which discovery your people will research. Both advance as you end turns.' :
+            'Your settlers have established a new city.', art('actions', 'found_city'));
         break;
       case 'ARMY_FORMED':
         if (state.units[event.armyId]?.ownerCivId === player)

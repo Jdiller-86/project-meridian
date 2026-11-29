@@ -4,7 +4,7 @@ import { visibleRoadLinks } from './tradeRoutes.js';
 import { LoyaltyOverlay } from './LoyaltyOverlay.js';
 import { cityOutlook } from '../ui/loyaltySurvey.js';
 import { unitAllegiance } from '../ui/unitAllegiance.js';
-import { unitStatus } from '../ui/unitSelection.js';
+import { oceanResearch, unitStatus } from '../ui/unitSelection.js';
 import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
@@ -1433,8 +1433,8 @@ export class IsoMapView {
     }
     if (tile.terrain === 'ocean') {
       const domain = selectedUnit && UNITS_BY_ID[selectedUnit.typeId]?.domain;
-      if (domain !== 'air' && terrainDef?.navalTech && !human.unlockedTechs.includes(terrainDef.navalTech))
-        details.push('Research Writing, then Celestial Navigation for deep ocean travel');
+      const research = oceanResearch(human);
+      if (domain !== 'air' && research) details.push(research);
       else if (domain === 'naval') details.push('Deep ocean · use Move to sail');
       else if (selectedUnit?.transportId) details.push('Select the transport to sail');
       else if (domain !== 'air') details.push('Board a Galley or Caravel to cross deep ocean');

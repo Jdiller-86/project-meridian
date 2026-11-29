@@ -30,12 +30,12 @@ button { appearance: none; }
 .folio #dip-contacts [aria-pressed=true] small, .folio .codex-tabs [aria-pressed=true] span,
 .folio .codex-index [aria-current=true] small, #city-modal .plot-choice[aria-pressed=true] :is(small,.plot-gain,.plot-advice) { color: #f6e4ba; }
 :is(#chronicle-tabs,#dip-contacts,.city-sections,.era-nav,.codex-tabs) button:enabled:hover { filter: brightness(1.08); }
-#settings input[type=checkbox], #dip-content input[type=checkbox] {
+:is(#settings,#dip-content,#campaign-setup) input[type=checkbox] {
   appearance: none; flex: none; box-sizing: border-box; width: 22px; height: 22px; margin: 0;
   border: 0; border-radius: 0; box-shadow: none;
   background: url('/assets/ui/folio/socket.webp') center / contain no-repeat;
 }
-#settings input[type=checkbox]:checked, #dip-content input[type=checkbox]:checked {
+:is(#settings,#dip-content,#campaign-setup) input[type=checkbox]:checked {
   background-image: url('/assets/ui/folio/checked.webp');
 }
 #settings label:has([type=checkbox]) { min-height: 40px; cursor: var(--cursor-action); }
@@ -72,7 +72,7 @@ button { appearance: none; }
 #city-queue [data-city-action^=later] img { transform: rotate(90deg); }
 #city-queue [data-city-action^=remove] img { width: 23px; height: 23px; }
 @media (forced-colors: active) {
-  #settings input[type=checkbox], #dip-content input[type=checkbox] { appearance: auto; }
+  :is(#settings,#dip-content,#campaign-setup) input[type=checkbox] { appearance: auto; }
   .folio :is(button,input,summary):focus-visible { outline: 2px solid Highlight; }
   .folio button:is([aria-selected=true],[aria-pressed=true],[aria-current=true]) { outline: 2px solid Highlight; outline-offset: -3px; }
 }

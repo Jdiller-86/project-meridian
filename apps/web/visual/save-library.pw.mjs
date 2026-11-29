@@ -35,7 +35,6 @@ test('two campaigns keep independent autosaves and named checkpoints', async ({p
   await page.locator('#start-new').click();
   await chooseCivilization(page,'Greece');
   await page.getByRole('button',{name:'Start campaign',exact:true}).click();
-  await page.getByRole('button',{name:'Skip tutorial'}).click();
   await saveAs(page,'Greek expedition');
   await toolbar(page,'btn-load');
   const autos = library(page).locator('[data-kind=auto]');

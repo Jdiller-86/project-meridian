@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { chooseCivilization } from './enter-campaign.mjs';
 
 for (const width of [390, 1280]) {
-  test('players choose a civilization and inspect research advice at ' + width, async ({ page }) => {
+  test('players choose a civilization and inspect research advice at ' + width, async ({ page },info) => {
     await page.setViewportSize({width, height: 844});
     await page.goto('/');
     await page.locator('#start-new').click();
@@ -15,9 +15,12 @@ for (const width of [390, 1280]) {
     await page.getByRole('combobox', {name: 'Difficulty'}).click();
     await page.getByRole('option', {name: 'Deity'}).click();
     await expect(page.locator('#difficulty-help')).toContainText('+4 science and production');
+    await expect(page.getByRole('checkbox',{name:'Include guided tutorial'})).not.toBeChecked();
     await start.click();
-    await page.getByRole('button', { name: 'Skip tutorial' }).click();
+    await expect(page.locator('#guide-invitation')).toBeHidden();
+    await expect(page.locator('#unit-field-note')).toContainText('Found City');
     await expect(page.locator('#unit-name')).toHaveText('Settler');
+    await page.screenshot({path:info.outputPath('opening-orders.png')});
     await expect(page.locator('#turn-decisions')).toBeHidden();
     await page.locator('#btn-found-city').click();
     await page.getByRole('button', {name:'Acknowledge'}).click();

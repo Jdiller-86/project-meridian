@@ -10,6 +10,7 @@ export interface CampaignSettings extends CampaignOptions {
   opponents: number;
   difficulty: Difficulty;
   seed: number;
+  guided: boolean;
 }
 const sizes = { Quick: [28, 28], Standard: [36, 36], Large: [44, 44] } as const;
 const worlds: Record<WorldType, string> = {
@@ -90,6 +91,7 @@ export class NewGameModal {
       const [width, height] = sizes[size.value as keyof typeof sizes];
       this.dialog.close();
       this.start?.({
+        guided: form.querySelector<HTMLInputElement>('#setup-tutorial')!.checked,
         player: this.player.value, width, height, opponents: Number(opponents.value),
         startingForces: forces.value as StartingForces, worldType: world.value as WorldType,
         difficulty: difficulty.value as Difficulty, seed: seed.value === '' ? rollSeed() : seed.valueAsNumber,
@@ -99,6 +101,7 @@ export class NewGameModal {
   open(start: (settings: CampaignSettings) => void) {
     this.start = start;
     this.player.value = '';
+    this.dialog.querySelector<HTMLInputElement>('#setup-tutorial')!.checked = false;
     this.preview();
     this.dialog.showModal();
     this.player.trigger.focus();

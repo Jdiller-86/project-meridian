@@ -50,6 +50,7 @@ test('a galley saved in a city can be selected on its coastal tile after loading
   await page.mouse.click(720 + 64, 450 + 32);
   await expect(page.locator('#unit-name')).toHaveText('Galley');
   await expect(page.locator('#hud-terrain')).toHaveText('Coast');
+  await expect(page.locator('#unit-field-note')).toContainText('Celestial Navigation');
 });
 
 test('city production, loyalty, diplomacy and trade controls', async ({ page }) => {
@@ -444,7 +445,7 @@ test('a researched replacement can be bought on home ground and is explained abr
   await expect(page.locator('#upgrade-note')).toHaveCSS('color', await page.locator('#unit-stats').evaluate(el => getComputedStyle(el).color));
   await page.locator('#btn-next-unit').click();
   await expect(upgrade).toBeEnabled();
-  await expect(page.locator('#upgrade-note')).toHaveText('Uses remaining movement');
+  await expect(page.locator('#upgrade-note')).toHaveText('Attack 4 → 6 · Defense 5 → 7. Uses remaining movement.');
   await upgrade.click();
   await expect(page.locator('#hud-toast')).toHaveText('Musketman upgraded to Rifleman');
   await page.locator('#btn-history').click();
@@ -632,11 +633,10 @@ for (const ending of ['defeat', 'victory']) {
     await chooseCivilization(page);
     await page.getByRole('button', {name:'Start campaign', exact:true}).click();
     const welcome = page.getByRole('dialog', {name:'Welcome to Meridian'});
-    await expect(welcome).toBeVisible();
+    await expect(welcome).toBeHidden();
     await expect(page.locator('#endgame')).toBeHidden();
     await expect(page.locator('#unit-name')).toHaveText('Settler');
-    await page.keyboard.press('Escape');
-    await expect(welcome).toBeHidden();
+    await expect(page.locator('#unit-field-note')).toContainText('Found City');
     await expect(page.locator('#hud:not([inert])')).toBeVisible();
   });
 }

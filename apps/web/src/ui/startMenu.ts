@@ -80,7 +80,7 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
       const history = openingHistory(state);
       const id = newSlot('campaign');
       const ready = await saveGameState(id, state, history).then(() => true, () => false);
-      enter({state, history}, id, ready, true);
+      enter({state, history, tutorial:s.guided ? 'welcome' : undefined}, id, ready, true);
     });
   });
 }

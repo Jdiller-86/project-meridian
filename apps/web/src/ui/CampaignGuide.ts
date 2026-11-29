@@ -1,6 +1,6 @@
 import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
 import { awaitsOrders, foundingSettler, nextReadyUnit } from './unitSelection.js';
-import { mechanicsGuides } from './mechanicsGuides.js';
+import { paths } from './victoryPaths.js';
 import './campaignGuide.css';
 
 const lessons = {
@@ -42,10 +42,10 @@ export class CampaignGuide {
     private readonly markMap: (show: boolean) => void, private readonly tileBounds: () => DOMRect | undefined,
     private readonly locateTile: () => void, private readonly save: () => void, startTour: () => void) {
     const routes = byId('guide-victories');
-    for (const [name, rule] of mechanicsGuides.find(guide => guide.id === 'victory')!.sections) {
+    for (const {name, objective} of Object.values(paths)) {
       const term = document.createElement('dt'), description = document.createElement('dd');
       term.textContent = name;
-      description.textContent = rule;
+      description.textContent = objective;
       routes.append(term, description);
     }
     this.locate.type = 'button';

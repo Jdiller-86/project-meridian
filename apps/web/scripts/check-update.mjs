@@ -51,8 +51,11 @@ try {
   await page.getByRole('option', {name:'Established empire'}).click();
   await page.locator('#campaign-seed').fill('2026');
   await page.getByRole('button', {name:'Start campaign', exact:true}).click();
-  await page.getByRole('button', {name:'Skip tutorial'}).click();
   const orders = page.locator('#turn-decisions');
+  const invitation = page.getByRole('button', {name:'Skip tutorial'});
+  // The pre-update build may still invite every player to the tutorial.
+  await orders.or(invitation).filter({visible:true}).first().waitFor();
+  if (await invitation.isVisible()) await invitation.click();
   await orders.getByRole('button', {name:/Choose research/}).click();
   await page.locator('[data-tech="pottery"] .tech-choice').click();
   await orders.getByRole('button', {name:/Choose production/}).click();

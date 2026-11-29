@@ -235,6 +235,7 @@ async function bootstrap(): Promise<void> {
   }
 
   const resumeGuide = async (saved?: string) => {
+    if (saved === 'welcome') saved = await guide.welcome() ? 'tour:overview' : undefined;
     if (!saved?.startsWith('tour:')) {
       guide.restore(saved);
       return;
@@ -247,9 +248,8 @@ async function bootstrap(): Promise<void> {
     await showInterfaceTour(saved.slice(5), saveProgress);
     guide.restore('field:');
   };
-  const welcome = async () => resumeGuide(await guide.welcome() ? 'tour:overview' : undefined);
 
-  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces }) => {
+  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces, guided }) => {
     void storageAction(async () => {
       const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty, { worldType, startingForces });
       const opening = openingHistory(fresh);
@@ -262,7 +262,7 @@ async function bootstrap(): Promise<void> {
       syncAll(fresh, [], 'start');
       guide.restore();
       mapView.centerOnHome();
-      await welcome();
+      if (guided) await resumeGuide('welcome');
       hud.promptDecisions();
     }, 'Could not start the campaign. Check browser storage and try again.');
   });
@@ -489,8 +489,7 @@ async function bootstrap(): Promise<void> {
   }
   if (!shared) updates.enterCampaign(saveAndResume);
   container.querySelector('canvas')?.focus({ preventScroll: true });
-  if (campaign.isNew) await welcome();
-  else await resumeGuide(campaign.tutorial);
+  await resumeGuide(campaign.tutorial);
   await showNotices(wartimeSummary(state));
   await offerTurnBriefing();
   hud.promptDecisions();
