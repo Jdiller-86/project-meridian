@@ -1789,7 +1789,7 @@ export class IsoMapView {
           const bank = terrain === 'mountain' ? .85 : terrain === 'hills' ? .58 : variant % 2 ? .33 : -.29;
           const bendX = city ? 0 : shoulder && isRelief(terrain) ? shoulder.x * bank : 4 * Math.sin(gx * 3 + gy);
           const bendY = city ? 0 : shoulder && isRelief(terrain) ? shoulder.y * bank : 2.8 * Math.cos(gx - gy * 3);
-          branches = this.roadArt.draw(gy * width + gx, sx, sy + TILE_H / 2, links, bendX, bendY, vis === 'EXPLORED', !!tile.hasRailroad);
+          branches = this.roadArt.draw(gy * width + gx, sx, sy + TILE_H / 2, links, bendX, bendY, vis === 'EXPLORED', !!tile.hasRailroad, terrain);
         }
 
         if (isRelief(terrain) && !city) {
@@ -1968,6 +1968,8 @@ export class IsoMapView {
           cart.position.set(sx + offset, sy + TILE_H * .74);
           cart.zIndex = row * 10 + 5.25;
         });
+        const railField = links && tile.hasRailroad && sites.includes('farm')
+          ? this.roadArt.fieldPlots(gy * width + gx, sx, sy + TILE_H / 2) : undefined;
         sites.forEach((name, index) => {
           const texture = this.siteTextures[name]!;
           const spriteKey = key + '/' + index;
@@ -1984,14 +1986,14 @@ export class IsoMapView {
           const isResource = !!resource && index === sites.length - 1;
           const spread = sites.length > 2 ? 13 : 17;
           const column = paired ? (index % 2 ? 1 : -1) : 0;
-          const offsetX = (paired ? clearingX * .42 : clearingX) + column * spread;
-          const offsetY = paired
-            ? 8 + column * 3 + Math.floor(index / 2) * 9
-            : clearingY;
-          const width = isResource ? (paired ? 30 : 45) : (paired ? 41 : 54);
+          const plot = name === 'farm' ? railField?.field : isResource ? railField?.resource : undefined;
+          const offsetX = plot?.x ?? ((paired ? clearingX * .42 : clearingX) + column * spread);
+          const offsetY = plot ? plot.y + 4 : paired ? 8 + column * 3 + Math.floor(index / 2) * 9 : clearingY;
+          const fullWidth = isResource ? (paired ? 30 : 45) : (paired ? 41 : 54);
+          const width = plot ? Math.min(fullWidth, Math.max(29, Math.sqrt(plot.gap) * 1.65)) : fullWidth;
           sprite.scale.set(width * (unitsHere.length ? .84 : 1) / texture.orig.width);
           // Occupied sites still show beside the unit's feet.
-          const flank = unitsHere.length && !paired ? (offsetX < 0 ? -13 : 13) : 0;
+          const flank = unitsHere.length && !paired && !plot ? (offsetX < 0 ? -13 : 13) : 0;
           sprite.position.set(sx + offsetX + flank, sy + TILE_H / 2 + offsetY);
           sprite.tint = vis === 'EXPLORED' ? Color.shared.setValue(siteLight[terrain]).multiply(tileSprite.tint).toNumber() : siteLight[terrain];
           sprite.zIndex = row * 10 + 1 + offsetY / TILE_H;

@@ -5,6 +5,7 @@ import {
   TILE_H,
   TILE_W,
   type GameState,
+  type TerrainType,
 } from '@meridian/sim-core';
 
 export function tileArtHash(x: number, y: number, seed: number): number {
@@ -70,6 +71,14 @@ export function roadShoulder(links: number, variant: number) {
   return best;
 }
 
+const fieldBanks = [[-32, 0], [32, 0], [0, -17], [0, 17], [-20, -9], [20, 9], [-20, 9], [20, -9]] as const;
+
+// Transparent earth washes pick up the underlying watercolor and its paper grain.
+const railEarth: Record<TerrainType, number> = {
+  grassland: 0x969364, plains: 0xb8a16e, forest: 0x837e5d, hills: 0x9a8b6c,
+  mountain: 0x928875, tundra: 0xa8a599, desert: 0xc5a376, coast: 0xa39979, ocean: 0xa39979,
+};
+
 // Ink the verges of the whole network first, then paint all the roadbeds.
 // Shared endpoints have the same position and tangent on both tiles.
 export class RoadArt extends Container {
@@ -78,6 +87,26 @@ export class RoadArt extends Container {
   pointOnArm(tile: number, dir: number, t: number) {
     return this.armPoints.get(tile * 8 + dir)?.(t);
   }
+  // Fit the painted centers of the crop rows and their resource to the open ground.
+  fieldPlots(tile: number, cx: number, cy: number) {
+    const plots = fieldBanks.map(([x, y]) => ({ x, y, gap: Infinity }));
+    for (let dir = 0; dir < 8; dir++) {
+      const arm = this.armPoints.get(tile * 8 + dir);
+      if (!arm) continue;
+      for (let step = 0; step <= 8; step++) {
+        const p = arm(step / 8);
+        for (const plot of plots) {
+          const dx = plot.x - (p.x - cx), dy = plot.y - (p.y - cy);
+          plot.gap = Math.min(plot.gap, dx * dx + 3 * dy * dy);
+        }
+      }
+    }
+    plots.sort((a, b) => b.gap - a.gap);
+    const field = plots[0]!;
+    const resource = plots.find(p => p.x * field.x + 3 * p.y * field.y < 0)!;
+    return { field, resource };
+  }
+
   private readonly verges = this.addChild(new Graphics());
   private readonly beds = this.addChild(new Graphics());
   private readonly ruts = this.addChild(new Graphics());
@@ -98,7 +127,7 @@ export class RoadArt extends Container {
     this.iron.clear();
   }
 
-  draw(tile: number, cx: number, cy: number, links: number, bendX: number, bendY: number, explored: boolean, rail: boolean) {
+  draw(tile: number, cx: number, cy: number, links: number, bendX: number, bendY: number, explored: boolean, rail: boolean, terrain: TerrainType) {
     const arms = [...exits.entries()].filter(([dir]) => links & (1 << dir));
     const hubX = cx + bendX, hubY = cy + bendY;
     const path = new GraphicsPath();
@@ -120,29 +149,32 @@ export class RoadArt extends Container {
         cx + .66 * e.x, cy + .66 * e.y, hubX + tx, hubY + ty, hubX, hubY,
       );
       if (rail) {
-        const samples = 2 * Math.ceil(Math.hypot(e.x, e.y) / 9);
+        const samples = 2 * Math.ceil(Math.hypot(e.x, 2 * e.y) / 7.8);
         const left = new GraphicsPath(), right = new GraphicsPath();
         const sleepers = new GraphicsPath(), highlights = new GraphicsPath();
         const bankA: number[] = [], bankB: number[] = [];
         for (let k = 0; k <= samples; k++) {
-          const t = k / samples, p = point(t);
-          const before = point(t - .001), after = point(t + .001);
-          const dx = after.x - before.x, dy = after.y - before.y, len = Math.hypot(dx, dy);
-          const nx = -dy / len, ny = dx / len;
-          // Project the wheel gauge into the same 2:1 view as the train.
-          const halfGauge = 2.6 * Math.hypot(nx * 2, ny);
-          const bed = halfGauge + 2.2;
-          bankA.push(p.x - bed * nx, p.y - bed * ny);
-          bankB.unshift(p.x + bed * nx, p.y + bed * ny);
-          // Keep the gauge fixed at seams. Vary the pencil and timber inside each arm.
           const grain = tileArtHash(tile, dir, k);
-          const drift = k === 0 || k === samples ? 0 : ((grain & 15) / 15 - .5) * .38;
+          const spacing = k % 2 ? ((grain >>> 8 & 7) - 3.5) * .045 : 0;
+          const t = (k + spacing) / samples, p = point(t);
+          const before = point(t - .001), after = point(t + .001);
+          const dx = after.x - before.x, dy = after.y - before.y, len = Math.hypot(dx, 2 * dy);
+          // Turn the tangent in ground space before projecting the gauge and ties.
+          const nx = -2 * dy / len, ny = .5 * dx / len;
+          const halfGauge = 3.8;
+          const edge = k === 0 || k === samples;
+          const bankLeft = 6.3 + (edge ? 0 : (grain & 3) * .62);
+          const bankRight = 6.3 + (edge ? 0 : ((grain >>> 2) & 3) * .62);
+          bankA.push(p.x - bankLeft * nx, p.y - bankLeft * ny);
+          bankB.unshift(p.x + bankRight * nx, p.y + bankRight * ny);
+          // Keep the gauge fixed at seams. Vary the pencil and timber inside each arm.
+          const drift = edge ? 0 : ((grain & 15) / 15 - .5) * .38;
           const lx = p.x + (drift - halfGauge) * nx, ly = p.y + (drift - halfGauge) * ny;
           const rx = p.x + (drift + halfGauge) * nx, ry = p.y + (drift + halfGauge) * ny;
           if (k % 2 === 1) {
-            const end = halfGauge + 1.6 + (grain % 5) * .16;
+            const end = halfGauge + 1.1 + (grain % 5) * .23;
             const skew = ((grain >>> 4 & 7) - 3) * .13;
-            sleepers.moveTo(p.x - (halfGauge + 1.8) * nx, p.y - (halfGauge + 1.8) * ny)
+            sleepers.moveTo(p.x - (halfGauge + 1.3) * nx, p.y - (halfGauge + 1.3) * ny)
               .lineTo(p.x + end * nx + skew * ny, p.y + end * ny - skew * nx);
           }
           if (k === 0) {
@@ -158,11 +190,11 @@ export class RoadArt extends Container {
         }
         this.beds.poly([...bankA, ...bankB]).fill({
           texture: this.pigment, textureSpace: 'global', matrix: this.paperScale,
-          color: explored ? 0xb2a28b : 0xc7b399,
+          color: railEarth[terrain], alpha: explored ? .31 : .38,
         });
-        this.ruts.path(sleepers).stroke({ width: 1.6, color: explored ? 0x77664e : 0x775638, alpha: .91 });
-        this.iron.path(left).path(right).stroke({ width: 1.04, color: explored ? 0x645e51 : 0x524c40, alpha: .95 });
-        this.iron.path(highlights).stroke({ width: .55, color: 0xd5c19e, alpha: .82 });
+        this.ruts.path(sleepers).stroke({ width: 1.28, color: explored ? 0x6e624e : 0x735839, alpha: .85 });
+        this.iron.path(left).path(right).stroke({ width: 1, color: explored ? 0x585647 : 0x494b3f, alpha: .92 });
+        this.iron.path(highlights).stroke({ width: .48, color: 0xe3d1a9, alpha: .72 });
         continue;
       }
       // Short, broken pencil ruts follow the approach and stop before the fork.
