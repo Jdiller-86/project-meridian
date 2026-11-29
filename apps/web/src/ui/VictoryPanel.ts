@@ -1,7 +1,8 @@
+import { openScenarioAtlas } from './scenarioAtlas.js';
 import { programReward } from './cityPrograms.js';
-import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, scenarioById } from '@meridian/content';
 import {
-  ECONOMIC_TARGET, CULTURAL_TARGET,
+  ECONOMIC_TARGET, CULTURAL_TARGET, scenarioProgress,
   canContinueConquest,
   canLaunch,
   isEliminated,
@@ -50,7 +51,10 @@ export class VictoryPanel {
       button.onclick = () => { this.path = key; this.render(); };
       nav.append(button);
     }
+    const orders = () => openScenarioAtlas({state:this.state()});
+    document.getElementById('scenario-tracker')!.onclick = orders;
     this.toggle.onclick = () => {
+      if (this.state().scenarioId) { orders(); return; }
       const state = this.state(), human = state.civs.find(c => c.isHuman)!;
       const path = state.conquestOnly ? 'domination' : canLaunch(human) || human.arrivalTurn !== undefined ? 'tech' :
         this.lastViewer === this.campaignKey() + '/' + human.id ? this.path :
@@ -99,6 +103,20 @@ export class VictoryPanel {
         document.getElementById('endgame-title')!.focus({preventScroll:true});
       }
     } else if (this.ending.open) this.ending.close();
+    const tracker = document.getElementById('scenario-tracker')!;
+    tracker.hidden = !state.scenarioId || !!state.winner || isEliminated(state,human);
+    this.toggle.setAttribute('aria-controls',state.scenarioId ? 'scenario-atlas' : 'victory-screen');
+    this.toggle.dataset.tip = state.scenarioId ? 'Review your scenario objectives and first orders.' :
+      'See the ways to win. Pin one to track your progress while you play.';
+    if (state.scenarioId) {
+      const map = document.getElementById('pinned-victories')!;
+      map.hidden = tracker.hidden;
+      for (const pin of map.querySelectorAll<HTMLButtonElement>('[data-tracked-path]')) pin.hidden = true;
+      tracker.querySelector('strong')!.textContent = scenarioById(state.scenarioId)!.name;
+      const goal = scenarioProgress(state).find(g => !g.done);
+      tracker.querySelector('span')!.textContent = goal ? goal.label + (goal.target > 1 ? ' · '+goal.value+'/'+goal.target : '') : 'End your turn to finish';
+      return;
+    }
     this.tracking.render(state, this.screen.open ? this.path : undefined);
     if (!this.screen.open) return;
     const civName = CIVS_BY_ID[human.templateId]!.name;

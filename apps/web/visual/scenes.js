@@ -661,3 +661,16 @@ export async function movementWashScene(naval = false) {
   return {move:shown[coord(-1,0)], attack:shown[coord(1,0)], blocked:!!shown[coord(1,1)], contrastPixels,
     hidden:!!hidden[coord(1,0)], cleared:Object.keys(cleared).length};
 }
+
+export async function finishedHarvest() {
+  const {createScenarioGame,applyCommand,runAiTurn} = await import('@meridian/sim-core');
+  let state = createScenarioGame('granaries');
+  const player = state.civs[0];
+  state = applyCommand(state,{type:'SET_CITY_FOCUS',cityId:'city_egypt_1',focus:'food'}).nextState;
+  state = applyCommand(state,{type:'QUEUE_PRODUCTION',cityId:'city_egypt_1',kind:'building',id:'granary'}).nextState;
+  while (!state.winner && state.turn < 60) {
+    state = state.civs[state.activeCivIndex].isHuman ? applyCommand(state,{type:'END_TURN',civId:player.id}).nextState : runAiTurn(state).nextState;
+  }
+  if (!state.winner) throw new Error('Harvest scenario failed');
+  await saveGameState('autosave',state);
+}

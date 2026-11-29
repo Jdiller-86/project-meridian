@@ -1,5 +1,6 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
-import { canContinueConquest, computeEmpireIncome, isEliminated, sampleCampaign,
+import { recordScenarioWin } from './scenarioAtlas.js';
+import { scenarioById, BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
+import { scenarioProgress, canContinueConquest, computeEmpireIncome, isEliminated, sampleCampaign,
   type CampaignSample, type Civilization, type GameState } from '@meridian/sim-core';
 import { campaignYear } from './campaignYear.js';
 import { paths, pathStatus, type Path } from './victoryPaths.js';
@@ -102,7 +103,8 @@ export class EndgameReport {
   private key = '';
   render(state: GameState, human: Civilization, campaign: string) {
     const winner = state.civs.find(c => c.id === state.winner?.civId);
-    const path = state.winner?.victoryType, turn = state.victoryTurn ?? state.turn;
+    const scenario = state.scenarioId ? scenarioById(state.scenarioId) : undefined;
+    const path = state.winner?.victoryType === 'scenario' ? undefined : state.winner?.victoryType, turn = state.victoryTurn ?? state.turn;
     const key = [campaign,state.seed,human.id,path,turn,state.conquestOnly].join('/');
     if (key !== this.key || !document.querySelector<HTMLDialogElement>('#endgame')!.open) {
       this.page = 'result'; this.category = 'Empire'; this.metric = 'population'; this.key = key;
@@ -111,18 +113,21 @@ export class EndgameReport {
     const privateSeat = !!state.sharedSeats && !winner;
     const nations = state.civs.filter(c => c.templateId !== 'barbarians' && (!privateSeat || c.id === human.id))
       .sort((a,b) => Number(b === winner)-Number(a === winner) || nameOf(a).localeCompare(nameOf(b)));
-    const won = winner === human, title = won && path ? paths[path].name + ' victory' : 'Defeat';
+    const won = winner === human;
+    if (scenario && won) recordScenarioWin(scenario.id,turn);
+    byId('endgame-scenarios').hidden = !scenario;
+    const title = scenario && won ? scenario.name + ' complete' : won && path ? paths[path].name + ' victory' : 'Defeat';
     byId('endgame-title').textContent = title;
     byId('endgame-date').textContent = campaignYear(turn) + ' · Turn ' + turn + (state.difficulty ? ' · ' + state.difficulty : '');
     const summary = won ? nameOf(human)+' · '+CIVS_BY_ID[human.templateId]!.leader : winner && path ? nameOf(winner) + ' won ' + (path === 'economic' ? 'an ' : 'a ') + paths[path].name.toLowerCase() + ' victory.' :
       nameOf(human) + ' has been eliminated. No civilization had secured victory at the time of your defeat.';
-    byId('endgame-summary').textContent = summary;
+    byId('endgame-summary').textContent = scenario && won ? scenario.ending : summary;
     document.querySelector<HTMLImageElement>('#endgame .victory-seal')!.src = won ? '/assets/ui/icons/frames/victory.png' : '/assets/events/defeat.webp';
     const painting = byId('outcome-painting') as HTMLImageElement;
-    painting.src = path ? paths[path].image : '/assets/diplomacy/'+human.templateId+'.webp';
-    byId('result-heading').textContent = path ? 'The winning conditions' : 'Your final position';
-    byId('result-rule').textContent = path ? paths[path].objective : 'A civilization is eliminated when it loses its last city, or its last founding settler before establishing a city.';
-    const steps = winner && path ? pathStatus(state,winner,path).steps : [];
+    painting.src = scenario ? scenario.image : path ? paths[path].image : '/assets/diplomacy/'+human.templateId+'.webp';
+    byId('result-heading').textContent = scenario ? 'Scenario objectives' : path ? 'The winning conditions' : 'Your final position';
+    byId('result-rule').textContent = scenario ? scenario.brief : path ? paths[path].objective : 'A civilization is eliminated when it loses its last city, or its last founding settler before establishing a city.';
+    const steps = scenario ? scenarioProgress(state).map(g => ({...g,status:g.target > 1 ? g.value+'/'+g.target : g.done ? 'Met' : 'Outstanding'})) : winner && path ? pathStatus(state,winner,path).steps : [];
     byId('result-criteria').replaceChildren(...steps.map(step => {
       const li = el('li'), img = el('img'); img.src = '/assets/ui/folio/'+(step.done?'checked':'socket')+'.webp';
       img.alt = step.done?'Met':'Outstanding'; li.append(img,el('span',step.label),el('strong',step.status)); return li;
@@ -168,7 +173,7 @@ export class EndgameReport {
         b.setAttribute('aria-pressed',String(b.dataset.page === page)); byId('report-'+b.dataset.page).hidden = b.dataset.page !== page;
       }
       if (page === 'nations') {
-        options('nation-metrics',categories,this.category,k => k,k => {this.category=k; comparisons();}); comparisons();
+        options('nation-metrics',scenario ? categories.filter(c=>c !== 'Victory paths') : categories,this.category,k => k,k => {this.category=k; comparisons();}); comparisons();
       } else if (page === 'record') {
         options('record-metrics',Object.keys(metrics) as (keyof NationSample)[],this.metric,k => metrics[k],k => {this.metric=k; record();}); record();
       }

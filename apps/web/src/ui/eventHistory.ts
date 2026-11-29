@@ -1,7 +1,7 @@
 import { programReward } from './cityPrograms.js';
 import { spyReport } from './espionage.js';
 import { campaignYear } from './campaignYear.js';
-import { TECHS_BY_ID, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, VICTORY_STAGES } from '@meridian/content';
+import { scenarioById, TECHS_BY_ID, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, VICTORY_STAGES } from '@meridian/content';
 import { isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { governmentBenefit } from './codexEntries.js';
 import { majorEvents } from './majorEvents.js';
@@ -17,6 +17,10 @@ export interface HistoryEntry {
 
 export function openingHistory(state: GameState): HistoryEntry[] {
   const human = state.civs.find(c => c.isHuman)!;
+  if (state.scenarioId) {
+    const s = scenarioById(state.scenarioId)!;
+    return [{turn:state.turn,civIds:[human.id],title:s.name,body:s.brief}];
+  }
   const capital = Object.values(state.cities).find(city => city.isCapital && city.ownerCivId === human.id);
   if (!capital) return [{ turn: state.turn, civIds: [human.id], title: 'The first settlers', body: 'Your settlers set out to found a capital.' }];
   return [{ turn: state.turn, civIds: [human.id], title: capital.name + ' founded', body: capital.name + ' became your capital.' }];
@@ -56,7 +60,9 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
       const name = winner.isHuman || relation(state, human.id, winner.id).met ? CIVS_BY_ID[winner.templateId]!.name : 'A distant civilization';
-      record(winner.isHuman ? 'Victory' : 'Defeat', name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.', [human.id, winner.id]);
+      const scenario = state.scenarioId && scenarioById(state.scenarioId);
+      record(winner.isHuman ? 'Victory' : 'Defeat', scenario ? scenario.name + ' complete. ' + scenario.ending :
+        name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.', [human.id, winner.id]);
     } else if (event.type === 'UNIT_UPGRADED' && state.units[event.unitId]?.ownerCivId === human.id) {
       record(UNITS_BY_ID[event.fromTypeId]!.name + ' upgraded', 'Refitted as ' + UNITS_BY_ID[event.toTypeId]!.name + ' for ' + event.costGold + ' gold.');
     } else if (event.type === 'CARAVAN_ROUTE') {

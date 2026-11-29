@@ -70,7 +70,7 @@ export function recordCampaign(id:string, state:GameState, history:HistoryEntry[
       if (tech && !discoveries.has(tech)) discoveries.set(tech,event.turn);
     }
     const report = {build:document.getElementById('start-version')!.textContent!.trim(), seed:state.seed,
-      difficulty:state.difficulty ?? 'Prince', world:state.campaignOptions?.worldType ?? null,
+      difficulty:state.difficulty ?? 'Prince', scenario:state.scenarioId, world:state.campaignOptions?.worldType ?? null,
       start:state.campaignOptions?.startingForces ?? null, width:state.map.width, height:state.map.height,
       player:player.templateId, turn:state.turn, outcome, winner:winner?.templateId ?? null, civs, battles,
       discoveries:Array.from(discoveries, ([tech,turn]) => ({tech,turn}))};

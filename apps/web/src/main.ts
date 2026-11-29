@@ -6,6 +6,7 @@ import { CodexModal } from './ui/CodexModal.js';
 import { showInterfaceTour } from './ui/interfaceTour.js';
 import { CampaignGuide } from './ui/CampaignGuide.js';
 import { openSaveLibrary } from './ui/saveLibrary.js';
+import { openScenarioAtlas } from './ui/scenarioAtlas.js';
 import { chooseCampaign } from './ui/startMenu.js';
 import { awaitsOrders, foundingSettler, nextReadyUnit } from './ui/unitSelection.js';
 import './style.css';
@@ -13,10 +14,10 @@ import './ui/startMenu.css';
 import './ui/folioControls.css';
 import { bindInterfaceFeedback } from './ui/interfaceFeedback.js';
 import { SoundManager } from './audio/SoundManager.js';
-import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, UNITS_BY_ID, SCENARIOS } from '@meridian/content';
 import {
   applyCommand,
-  createInitialGameState,
+  createInitialGameState, createScenarioGame,
   getTileVisibility,
   isEliminated,
   runAiTurn,
@@ -249,23 +250,33 @@ async function bootstrap(): Promise<void> {
     guide.restore('field:');
   };
 
-  const newCampaign = () => setup.open(({ seed, width, height, opponents, player, difficulty, worldType, startingForces, guided }) => {
-    void storageAction(async () => {
-      const fresh = createInitialGameState(seed, width, height, opponents + 1, player, difficulty, { worldType, startingForces });
-      const opening = openingHistory(fresh);
-      await saveGameState(campaignId, state, history, guide.progress);
-      const id = newSlot('campaign');
-      await saveGameState(id, fresh, opening);
-      campaignId = id;
-      history = opening;
-      selectedUnitId = foundingSettler(fresh)?.id ?? null;
-      syncAll(fresh, [], 'start');
-      guide.restore();
-      mapView.centerOnHome();
-      if (guided) await resumeGuide('welcome');
-      hud.promptDecisions();
-    }, 'Could not start the campaign. Check browser storage and try again.');
-  });
+  function showScenarioOpening() {
+    if (state.scenarioId === 'soundings' || state.scenarioId === 'standards') {
+      const unit = Object.values(state.units).find(u => u.ownerCivId === state.civs[0]!.id && (u.isArmy || u.typeId === 'galley'));
+      if (unit) selectUnit(unit.id,unit.pos);
+    }
+  }
+  const startFresh = (fresh:GameState, guided = false) => storageAction(async () => {
+    const opening = openingHistory(fresh);
+    await saveGameState(campaignId, state, history, guide.progress);
+    const id = newSlot('campaign');
+    await saveGameState(id, fresh, opening);
+    campaignId = id;
+    history = opening;
+    selectedUnitId = foundingSettler(fresh)?.id ?? null;
+    syncAll(fresh, [], 'start');
+    guide.restore();
+    mapView.centerOnHome();
+    if (guided) await resumeGuide('welcome');
+    if (fresh.scenarioId) showScenarioOpening();
+    else hud.promptDecisions();
+  }, 'Could not start the campaign. Check browser storage and try again.');
+  const newCampaign = () => setup.open(s => startFresh(createInitialGameState(s.seed,s.width,s.height,s.opponents+1,s.player,s.difficulty,
+    {worldType:s.worldType,startingForces:s.startingForces}), s.guided));
+  document.getElementById('endgame-scenarios')!.onclick = () => {
+    const next = SCENARIOS[SCENARIOS.findIndex(s => s.id === state.scenarioId) + 1];
+    openScenarioAtlas({initial:next?.id ?? state.scenarioId, start:id => startFresh(createScenarioGame(id))});
+  };
 
   const selectUnit = (unitId: string | null, centerPos?: GridCoord) => {
     rally.close();
@@ -490,9 +501,12 @@ async function bootstrap(): Promise<void> {
   if (!shared) updates.enterCampaign(saveAndResume);
   container.querySelector('canvas')?.focus({ preventScroll: true });
   await resumeGuide(campaign.tutorial);
-  await showNotices(wartimeSummary(state));
-  await offerTurnBriefing();
-  hud.promptDecisions();
+  if (campaign.isNew && state.scenarioId) showScenarioOpening();
+  else {
+    await showNotices(wartimeSummary(state));
+    await offerTurnBriefing();
+    hud.promptDecisions();
+  }
   updates.startTurn();
   if (!campaign.autosaveReady)
     hud.showToast(

@@ -1,4 +1,4 @@
-import { CIVS_BY_ID } from '@meridian/content';
+import { scenarioById, CIVS_BY_ID } from '@meridian/content';
 import { restoreGameState, type GameState } from '@meridian/sim-core';
 
 import { restoreHistory, type HistoryEntry } from '../ui/eventHistory.js';
@@ -55,6 +55,7 @@ export interface SaveInfo {
   civilization: string;
   turn: number;
   seed?: number;
+  scenarioName?: string;
   updated: number;
 }
 
@@ -69,8 +70,9 @@ export function civilizationName(state: GameState) {
 
 function summary(id: string, campaignId: string, state: GameState, name?: string): SaveInfo {
   const civilization = civilizationName(state);
-  return {id, campaignId, civilization, turn: state.turn, seed: state.seed, updated: Date.now(),
-    name: name ?? (id === campaignId ? civilization + ' campaign' : 'Manual save')};
+  const scenarioName = state.scenarioId && scenarioById(state.scenarioId)?.name;
+  return {id, campaignId, civilization, ...(scenarioName && {scenarioName}), turn: state.turn, seed: state.seed, updated: Date.now(),
+    name: name ?? (id === campaignId ? scenarioName ?? civilization + ' campaign' : 'Manual save')};
 }
 
 function serialize({state, history, tutorial}: CampaignSave) {

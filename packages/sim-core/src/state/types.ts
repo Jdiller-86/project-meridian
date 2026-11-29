@@ -179,6 +179,7 @@ export interface CampaignSample {
 }
 
 export interface GameState {
+  scenarioId?: import('@meridian/content').Scenario['id'];
   campaignRecord?: CampaignSample[];
   sharedSeats?: number;
   difficulty?: import('@meridian/content').Difficulty;
@@ -196,5 +197,5 @@ export interface GameState {
   diplomacy: Record<string, Relation>;
   conquestOnly?: true;
   victoryTurn?: number;
-  winner: { civId: CivId; victoryType: 'domination' | 'tech' | 'economic' | 'cultural' } | null;
+  winner: { civId: CivId; victoryType: 'domination' | 'tech' | 'economic' | 'cultural' | 'scenario' } | null;
 }

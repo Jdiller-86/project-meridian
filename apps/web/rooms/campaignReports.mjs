@@ -1,7 +1,7 @@
 import {mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {z} from 'zod';
-import {CIV_LIST, DIFFICULTIES, GOVERNMENTS_BY_ID, TECHS_BY_ID} from '@meridian/content';
+import {SCENARIOS, CIV_LIST, DIFFICULTIES, GOVERNMENTS_BY_ID, TECHS_BY_ID} from '@meridian/content';
 import {WORLD_TYPES, STARTING_FORCES} from '@meridian/sim-core';
 
 const nation = z.enum(CIV_LIST.map(c => c.id));
@@ -12,9 +12,10 @@ const empire = z.object({nation, era:z.number().int().min(1).max(4), gold:count,
   technologies:z.array(tech).max(Object.keys(TECHS_BY_ID).length), modules:count}).strict();
 const schema = z.object({
   build:z.string().regex(/^v\d{1,5}\.\d{1,5}\.\d{1,5}(?:\+\d{1,8}\.[a-f0-9]{7})?$/),
+  scenario:z.enum(SCENARIOS.map(s=>s.id)).optional(),
   seed:z.number().int().safe(), difficulty:z.enum(Object.keys(DIFFICULTIES)), world:z.enum(WORLD_TYPES).nullable(),
   start:z.enum(STARTING_FORCES).nullable(), width:count.positive(), height:count.positive(), player:nation,
-  turn:count.positive(), outcome:z.enum(['playing','eliminated','domination','tech','economic','cultural']),
+  turn:count.positive(), outcome:z.enum(['playing','eliminated','domination','tech','economic','cultural','scenario']),
   winner:nation.nullable(), civs:z.array(empire).min(1).max(CIV_LIST.length),
   battles:z.object({won:count,lost:count,withdrew:count,shotsHit:count,shotsMissed:count}).strict(),
   discoveries:z.array(z.object({tech,turn:count}).strict()).max(Object.keys(TECHS_BY_ID).length)
@@ -39,9 +40,10 @@ export function campaignArchive(root) {
   return (key,body,limitNew) => {
     const parsed = schema.safeParse(body);
     if (!parsed.success) return 400;
-    const {seed,difficulty,world,start,width,height,player,...point} = parsed.data;
+    const {scenario,seed,difficulty,world,start,width,height,player,...point} = parsed.data;
     const nations = new Set(point.civs.map(c => c.nation));
-    if (nations.size !== point.civs.length || !nations.has(player) || (point.winner && !nations.has(point.winner)) ||
+    if ((point.outcome === 'scenario' && (!scenario || point.winner !== player)) ||
+        (scenario && !['playing','eliminated','scenario'].includes(point.outcome)) || nations.size !== point.civs.length || !nations.has(player) || (point.winner && !nations.has(point.winner)) ||
         (point.winner === null) !== ['playing','eliminated'].includes(point.outcome)) return 400;
     const path = join(directory,key+'.json');
     let report;
@@ -50,9 +52,9 @@ export function campaignArchive(root) {
       if (e.code !== 'ENOENT') throw e;
       limitNew();
       if (clean() >= 1024) return 503;
-      report = {schema:1,seed,difficulty,world,start,width,height,player,firstReceived:new Date().toISOString(),points:[]};
+      report = {schema:1,scenario,seed,difficulty,world,start,width,height,player,firstReceived:new Date().toISOString(),points:[]};
     }
-    if (report.seed !== seed || report.player !== player) return 400;
+    if (report.seed !== seed || report.player !== player || report.scenario !== scenario) return 400;
     const last = report.points.at(-1);
     // Reopening or rewinding a save must not erase a previously reported outcome.
     if (last && last.outcome !== 'playing' && (point.turn >= last.turn || point.outcome !== 'playing')) return 200;

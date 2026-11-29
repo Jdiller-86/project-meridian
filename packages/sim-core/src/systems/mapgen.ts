@@ -3,6 +3,7 @@ import { createUnit } from './units.js';
 import { findShipLaunch } from './pathfinding.js';
 import { validMarchPath } from './march.js';
 import {
+  scenarioById, type Scenario,
   BUILDINGS_BY_ID,
   CARAVANS,
   CIVS_BY_ID,
@@ -439,6 +440,28 @@ export function createInitialGameState(
   return state;
 }
 
+export function createScenarioGame(id: Scenario['id']): GameState {
+  const scenario = scenarioById(id);
+  if (!scenario) throw new Error('Unknown scenario');
+  const state = createInitialGameState(scenario.seed, 24, 24, 2, scenario.player, 'Chieftain',
+    {worldType: scenario.world, startingForces: 'Established'}, [scenario.rival]);
+  state.scenarioId = id;
+  const player = state.civs[0]!;
+  player.unlockedTechs = [...new Set([...player.unlockedTechs, ...scenario.techs])];
+  for (const unit of Object.values(state.units)) if (unit.ownerCivId === player.id) delete state.units[unit.id];
+  for (const [index, unit] of scenario.units.entries()) {
+    const key = 'expedition_' + index;
+    state.units[key] = createUnit(key, player, unit.type, {x:unit.x,y:unit.y}, unit.army);
+  }
+  player.exploredBitset.fill(0);
+  recomputeVisibility(state, player.id);
+  updateContacts(state);
+  if (id === 'standards') state.diplomacy[pairKey(player.id,state.civs[1]!.id)] =
+    {status:'war', met:true, contested:0, deals:[]};
+  state.campaignRecord = [sampleCampaign(state)];
+  return state;
+}
+
 function validProductionOrder(item: City['productionQueue'][number]) {
   return item && ((item.kind === 'unit' && Object.hasOwn(UNITS_BY_ID, item.id)) ||
     (item.kind === 'project' && BUILDINGS_BY_ID[item.id]?.kind === 'project') ||
@@ -468,6 +491,7 @@ export function restoreGameState(saved: GameState): GameState {
     !saved.cities
   )
     throw new Error('Unsupported or incomplete game save');
+  const mission = saved.scenarioId && scenarioById(saved.scenarioId);
   const owners = new Set(saved.civs.map((c) => c.id));
   const validActor = (actor: Unit | City) =>
     actor &&
@@ -480,6 +504,8 @@ export function restoreGameState(saved: GameState): GameState {
     actor.pos.y < saved.map.height;
   if (
     owners.size !== saved.civs.length ||
+    (saved.scenarioId !== undefined && (!mission || !!saved.sharedSeats || !!saved.conquestOnly ||
+      !saved.civs.some(c => c.isHuman && c.templateId === mission.player))) ||
     (saved.campaignRecord !== undefined && (!Array.isArray(saved.campaignRecord) ||
       !saved.campaignRecord.every((sample, i, list) => sample && Number.isSafeInteger(sample.turn) &&
         sample.turn > (i ? list[i-1]!.turn : 0) && sample.turn <= saved.turn &&
@@ -489,7 +515,8 @@ export function restoreGameState(saved: GameState): GameState {
     (saved.conquestOnly !== undefined && (saved.conquestOnly !== true || !!saved.sharedSeats)) ||
     (saved.winner != null &&
       (!saved.civs.some((c) => c.id === saved.winner!.civId && CIVS_BY_ID[c.templateId]) ||
-        !['domination', 'tech', 'economic', 'cultural'].includes(saved.winner.victoryType))) ||
+        (saved.scenarioId ? saved.winner.victoryType !== 'scenario' || !saved.civs.some(c => c.isHuman && c.id === saved.winner!.civId) :
+          !['domination', 'tech', 'economic', 'cultural'].includes(saved.winner.victoryType)))) ||
     !Number.isSafeInteger(saved.turn) ||
     !Number.isSafeInteger(saved.rngState) ||
     !Number.isSafeInteger(saved.nextEntitySeq) ||

@@ -19,6 +19,7 @@
           <button id="start-continue" class="start-order" hidden>Continue campaign <small></small></button>
           <button id="start-manual" class="start-order" aria-haspopup="dialog">Load game</button>
           <button id="start-shared" class="start-order" aria-haspopup="dialog">Multiplayer</button>
+          <button id="start-scenarios" class="start-order" aria-haspopup="dialog">Scenarios</button>
           <button id="start-new" class="start-order">New campaign</button>
           <button id="start-settings" class="start-order" aria-haspopup="dialog">Settings</button>
           <div class="start-links">
@@ -43,6 +44,19 @@
         </aside>
       </div>
     </section>
+    <dialog id="scenario-atlas" class="folio" aria-labelledby="atlas-title">
+      <header><div><small>Campaign atlas</small><h2 id="atlas-title">Scenarios</h2></div>
+        <button class="hud-btn icon-control" id="atlas-close" aria-label="Close scenarios"><img src="/assets/ui/controls/frames/ctrl_close.png" alt=""></button></header>
+      <div class="atlas-scroll">
+        <nav id="atlas-index" aria-label="Choose a scenario"></nav>
+        <article class="atlas-brief">
+          <p id="atlas-byline"></p><h3 id="atlas-name"></h3><img id="atlas-art" src="/assets/city-ledger/projects/granary.webp" alt="">
+          <p id="atlas-story"></p><h4>How to win</h4><ul id="atlas-goals"></ul>
+          <h4>First orders</h4><p id="atlas-hint"></p>
+        </article>
+      </div>
+      <footer><small id="atlas-record"></small><button class="hud-btn hud-btn-primary" id="atlas-play"></button></footer>
+    </dialog>
     <dialog id="shared-table" class="folio" aria-labelledby="table-title">
       <header><img id="table-portrait" src="/assets/title/rose.webp" alt=""><div><small id="table-kicker">Campaign table</small><h2 id="table-title">Multiplayer</h2></div>
         <button class="hud-btn" id="table-close" aria-label="Return to main menu">Close</button></header>
@@ -83,7 +97,7 @@
       </header>
 
 
-      <nav id="pinned-victories" aria-label="Pinned victory paths" hidden></nav>
+      <nav id="pinned-victories" aria-label="Tracked goals" hidden><button class="hud-btn" id="scenario-tracker" aria-haspopup="dialog" hidden><strong></strong><span></span></button></nav>
       <div id="guide-map-slot"></div>
       <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
         <img class="guide-illustration" src="/assets/title/rose.webp" alt="" width="32" height="32" />
@@ -362,6 +376,7 @@
         <div class="endgame-actions">
           <button id="continue-conquest" class="hud-btn hud-btn-primary" hidden><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Continue conquest</button>
           <button id="new-campaign" class="hud-btn hud-btn-primary" aria-haspopup="dialog" aria-controls="campaign-setup"><img class="medal" src="/assets/ui/controls/frames/ctrl_new_game.png" alt="" />New campaign</button>
+          <button id="endgame-scenarios" class="hud-btn" aria-haspopup="dialog" hidden>Choose scenario</button>
           <button id="endgame-main-menu" class="hud-btn"><img class="medal" src="/assets/title/rose.webp" alt="" />Main menu</button>
           <button id="endgame-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img class="medal" src="/assets/events/chronicle.webp" alt="" />Event history</button>
           <button id="endgame-load" class="hud-btn" aria-haspopup="dialog"><img class="medal" src="/assets/ui/controls/frames/ctrl_load.png" alt="" />Load saved game</button>

@@ -1,4 +1,5 @@
-import { createInitialGameState } from '@meridian/sim-core';
+import { openScenarioAtlas } from './scenarioAtlas.js';
+import { createScenarioGame, createInitialGameState, type GameState } from '@meridian/sim-core';
 import { listSaves, loadCampaign, newSlot, saveGameState, type CampaignSave, type SaveInfo } from '../storage/saveStore.js';
 import { openSaveLibrary } from './saveLibrary.js';
 import { openingHistory } from './eventHistory.js';
@@ -16,7 +17,7 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
     try {
       latest = (await listSaves()).find(s => s.id === s.campaignId && s.turn > 0);
       resume.hidden = !latest;
-      if (latest) resume.querySelector('small')!.textContent = latest.civilization + ' · Turn ' + latest.turn;
+      if (latest) resume.querySelector('small')!.textContent = (latest.scenarioName ?? latest.civilization) + ' · Turn ' + latest.turn;
       status.textContent = '';
     } catch { status.textContent = 'Saved games are unavailable. You can still start a new campaign.'; }
   }
@@ -72,15 +73,17 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
       choices.inert = false;
     };
     document.getElementById('start-codex')!.onclick = () => codex.open();
-    document.getElementById('start-new')!.onclick = () => setup.open(async s => {
+    const start = async (state:GameState, guided = false) => {
       choices.inert = true;
       status.textContent = 'Charting the world…';
-      const state = createInitialGameState(s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
-        {worldType:s.worldType, startingForces:s.startingForces});
       const history = openingHistory(state);
       const id = newSlot('campaign');
       const ready = await saveGameState(id, state, history).then(() => true, () => false);
-      enter({state, history, tutorial:s.guided ? 'welcome' : undefined}, id, ready, true);
-    });
+      enter({state, history, tutorial:guided ? 'welcome' : undefined}, id, ready, true);
+    };
+    document.getElementById('start-scenarios')!.onclick = () => openScenarioAtlas({start:id => start(createScenarioGame(id))});
+    document.getElementById('start-new')!.onclick = () => setup.open(s => start(createInitialGameState(
+      s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
+      {worldType:s.worldType, startingForces:s.startingForces}), s.guided));
   });
 }

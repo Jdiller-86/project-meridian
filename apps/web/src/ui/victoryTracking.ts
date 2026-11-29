@@ -88,7 +88,7 @@ export class VictoryTracking {
     this.map.hidden = !!state.winner || !keys.some(k => this.pinned.has(k) && (!state.conquestOnly || k === 'domination'));
     if (!selected && this.map.hidden) return;
     const report = this.report ??= victoryStageReport(state, human);
-    for (const button of this.map.querySelectorAll('button')) {
+    for (const button of this.map.querySelectorAll<HTMLButtonElement>('[data-tracked-path]')) {
       const key = button.dataset.trackedPath as Path;
       button.hidden = !this.pinned.has(key) || (!!state.conquestOnly && key !== 'domination');
       if (button.hidden) continue;

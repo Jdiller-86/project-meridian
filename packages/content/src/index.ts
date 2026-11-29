@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import scenarioData from '../data/scenarios.json' with { type: 'json' };
 import intelligence from '../data/espionage.json' with { type: 'json' };
 import caravanRules from '../data/caravans.json' with { type: 'json' };
 import difficulties from '../data/difficulties.json' with { type: 'json' };
@@ -31,6 +32,15 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+export const SCENARIOS = z.array(z.object({
+  id: z.enum(['granaries', 'soundings', 'standards']), name: z.string(), player: z.string(), rival: z.string(),
+  seed: z.number().int(), world: z.enum(['Frontier', 'Archipelago', 'Pangaea']), theme: z.string(),
+  brief: z.string(), hint: z.string(), ending: z.string(), image: z.string(), techs: z.array(z.string()),
+  units: z.array(z.object({type:z.string(), x:z.number().int().nonnegative(), y:z.number().int().nonnegative(), army:z.boolean().optional()})),
+  goals: z.array(z.object({metric:z.enum(['granary','population','water','ocean','rome','athens','outpost']), label:z.string(), target:z.number().int().positive()})).nonempty(),
+})).parse(scenarioData);
+export type Scenario = typeof SCENARIOS[number];
+export const scenarioById = (id: string) => SCENARIOS.find(s => s.id === id);
 export const VICTORY_STAGES = z.record(z.enum(['domination', 'tech', 'economic', 'cultural']), z.array(z.object({
   id: z.string().min(1), label: z.string().min(1), hint: z.string().min(1), target: z.number().int().positive(),
   metric: z.enum(['cities','foreignCapital','cityShare','writing','university','rocketry','apollo','modules',

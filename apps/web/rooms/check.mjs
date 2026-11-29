@@ -7,7 +7,7 @@ const origin=process.argv[2] || 'http://127.0.0.1:47833';
 const civs=['rome','greece','egypt','america','england','mongolia'];
 const reportToken=randomBytes(24).toString('hex');
 const reportUrl=origin+'/rooms/v1/campaign-report';
-const sendReport=body=>fetch(reportUrl,{method:'POST',headers:{authorization:'Bearer '+reportToken,
+const sendReport=(body,token=reportToken)=>fetch(reportUrl,{method:'POST',headers:{authorization:'Bearer '+token,
   'content-type':'application/json'},body:JSON.stringify(body)});
 const empire={nation:'rome',era:1,gold:20,cities:1,population:2,units:3,culture:0,government:null,
   research:null,technologies:[],modules:0};
@@ -25,6 +25,10 @@ if (process.argv[3]) {
   const archive=JSON.parse(readFileSync(join(process.argv[3],'campaign-reports',id+'.json'),'utf8'));
   assert.deepEqual(archive.points.map(p=>[p.turn,p.outcome]),[[1,'playing'],[5,'playing'],[10,'economic']]);
 }
+const scenarioToken=randomBytes(24).toString('hex');
+assert.equal((await sendReport({...report,scenario:'standards'},scenarioToken)).status,200);
+assert.equal((await sendReport({...report,scenario:'standards',turn:8,outcome:'scenario',winner:'rome'},scenarioToken)).status,200);
+assert.equal((await sendReport({...report,scenario:'unknown'},scenarioToken)).status,400);
 for (const count of [2,6]) {
   const tokens=Array.from({length:count},()=>randomBytes(24).toString('hex'));
   async function call(path,seat,body,expected=200) {

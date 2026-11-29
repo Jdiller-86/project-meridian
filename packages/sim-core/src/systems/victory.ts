@@ -1,4 +1,6 @@
-import { UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
+import { chebyshevDistance } from '../grid/iso.js';
+import { hasBit } from './visibility.js';
+import { scenarioById, UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import type { CampaignSample, Civilization, GameState } from '../state/types.js';
 
@@ -63,8 +65,34 @@ export function victoryStageReport(state: GameState, civ: Civilization) {
   return {domination: stagesFor('domination'), tech: stagesFor('tech'), economic: stagesFor('economic'), cultural: stagesFor('cultural')};
 }
 
+export function scenarioProgress(state: GameState) {
+  const scenario = state.scenarioId && scenarioById(state.scenarioId);
+  if (!scenario) return [];
+  const player = state.civs.find(c => c.isHuman)!;
+  const held = (id: string) => state.cities[id]?.ownerCivId === player.id ? state.cities[id] : undefined;
+  return scenario.goals.map(goal => {
+    let value: number;
+    switch (goal.metric) {
+      case 'granary': value = Number(!!held('city_egypt_1')?.buildings.includes('granary')); break;
+      case 'population': value = held('city_egypt_1')?.population ?? 0; break;
+      case 'water': value = state.map.tiles.filter((t,i) => (t.terrain === 'ocean' || t.terrain === 'coast') && hasBit(player.exploredBitset,i)).length; break;
+      case 'ocean': value = Number(Object.values(state.units).some(u => u.ownerCivId === player.id && UNITS_BY_ID[u.typeId]?.domain === 'naval' &&
+        state.map.tiles[u.pos.y*state.map.width+u.pos.x]?.terrain === 'ocean')); break;
+      case 'outpost': {
+        const athens = state.cities.city_greece_1;
+        value = Number(!!athens && Object.values(state.cities).some(city => city.ownerCivId === player.id &&
+          city.id.startsWith('city_rome_') && city.id !== 'city_rome_1' && chebyshevDistance(city.pos,athens.pos,state.map.width) <= 4));
+        break;
+      }
+      case 'rome': value = Number(!!held('city_rome_1')); break;
+      case 'athens': value = Number(!!held('city_greece_1')); break;
+    }
+    return {label:goal.label, value, target:goal.target, done:value >= goal.target};
+  });
+}
+
 export function recordVictoryStages(state: GameState, civ: Civilization): SimEvent[] {
-  if (civ.templateId === 'barbarians' || isEliminated(state, civ)) return [];
+  if (state.scenarioId || civ.templateId === 'barbarians' || isEliminated(state, civ)) return [];
   const report = victoryStageReport(state, civ);
   const stages = state.conquestOnly ? report.domination : Object.values(report).flat();
   const stageIds = stages.filter(s => !s.earned && s.value >= s.target).map(s => s.id);
@@ -74,7 +102,7 @@ export function recordVictoryStages(state: GameState, civ: Civilization): SimEve
 }
 
 export function canContinueConquest(state: GameState) {
-  if (!state.winner || state.sharedSeats) return false;
+  if (!state.winner || state.scenarioId || state.sharedSeats) return false;
   const player = state.civs.find(c => c.isHuman);
   return !!player && !isEliminated(state, player) &&
     state.civs.every(c => c.templateId === 'barbarians' || victoryProgress(state, c).domination < 1);
@@ -93,7 +121,10 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
   const progress = victoryProgress(state, civ);
   const owned = Object.values(state.cities).filter((c) => c.ownerCivId === civ.id);
   let victoryType: NonNullable<GameState['winner']>['victoryType'];
-  if (progress.domination === 1) victoryType = 'domination';
+  if (state.scenarioId) {
+    if (!civ.isHuman || !scenarioProgress(state).every(goal => goal.done)) return [];
+    victoryType = 'scenario';
+  } else if (progress.domination === 1) victoryType = 'domination';
   else if (state.conquestOnly) return [];
   else if (civ.arrivalTurn !== undefined && state.turn >= civ.arrivalTurn) victoryType = 'tech';
   else if (

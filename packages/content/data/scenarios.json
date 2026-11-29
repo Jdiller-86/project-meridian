@@ -1,0 +1,140 @@
+[
+  {
+    "id": "granaries",
+    "name": "Bread for Thebes",
+    "player": "egypt",
+    "rival": "greece",
+    "seed": 34,
+    "world": "Frontier",
+    "theme": "City building",
+    "image": "/assets/city-ledger/projects/granary.webp",
+    "brief": "Families are gathering at Thebes for the next harvest. Give the town a permanent grain store and enough food to support them.",
+    "hint": "Open Thebes and queue a Granary under Production. Under Citizens, set Governor focus to Food so the city grows faster.",
+    "ending": "The granary doors open on a harvest that can feed a growing Thebes.",
+    "techs": [
+      "pottery"
+    ],
+    "units": [
+      {
+        "type": "warrior",
+        "x": 7,
+        "y": 9
+      }
+    ],
+    "goals": [
+      {
+        "metric": "granary",
+        "label": "Build a Granary in Thebes",
+        "target": 1
+      },
+      {
+        "metric": "population",
+        "label": "Grow Thebes to 3 population",
+        "target": 3
+      }
+    ]
+  },
+  {
+    "id": "soundings",
+    "name": "Beyond the Soundings",
+    "player": "england",
+    "rival": "egypt",
+    "seed": 31,
+    "world": "Archipelago",
+    "theme": "Exploration",
+    "image": "/assets/units/galley/frames/idle_se.png",
+    "brief": "London has a seaworthy galley, but its charts end at the coast. Survey the islands and bring an English ship into open ocean.",
+    "hint": "Research Celestial Navigation. While London studies the stars, move your Galley along the coast to reveal water. Once the discovery is complete, move onto an Ocean tile and end your turn there.",
+    "ending": "Your charts now reach beyond the coastal shallows. English captains can steer by the stars.",
+    "techs": [
+      "alphabet",
+      "writing"
+    ],
+    "units": [
+      {
+        "type": "galley",
+        "x": 8,
+        "y": 4
+      },
+      {
+        "type": "warrior",
+        "x": 9,
+        "y": 5
+      }
+    ],
+    "goals": [
+      {
+        "metric": "water",
+        "label": "Chart 55 Coast or Ocean tiles",
+        "target": 55
+      },
+      {
+        "metric": "ocean",
+        "label": "Finish the turn with a ship on Ocean",
+        "target": 1
+      }
+    ]
+  },
+  {
+    "id": "standards",
+    "name": "Standards at Athens",
+    "player": "rome",
+    "rival": "greece",
+    "seed": 31,
+    "world": "Pangaea",
+    "theme": "Siege warfare",
+    "image": "/assets/armies/portraits/swordsman.webp",
+    "brief": "Your legion has reached Athens, but Rome is a long march away. Take the Greek capital and settle a Roman outpost within four tiles of Athens to secure the frontier.",
+    "hint": "Use the Archers to weaken Athens, then attack with the Legion army to occupy it. Send the Settler from Rome toward Athens. Found the outpost on unclaimed land three or four tiles from the city, clear of other towns.",
+    "ending": "A Roman town now stands on the approach to Athens. From the new outpost to the old capital, your frontier holds.",
+    "techs": [
+      "bronze_working",
+      "iron_working"
+    ],
+    "units": [
+      {
+        "type": "warrior",
+        "x": 11,
+        "y": 7
+      },
+      {
+        "type": "swordsman",
+        "x": 12,
+        "y": 17,
+        "army": true
+      },
+      {
+        "type": "archer",
+        "x": 13,
+        "y": 17
+      },
+      {
+        "type": "archer",
+        "x": 11,
+        "y": 17
+      },
+      {
+        "type": "settler",
+        "x": 11,
+        "y": 7
+      }
+    ],
+    "goals": [
+      {
+        "metric": "rome",
+        "label": "Keep control of Rome",
+        "target": 1
+      },
+      {
+        "metric": "athens",
+        "label": "Capture and hold Athens",
+        "target": 1
+      },
+      {
+        "metric": "outpost",
+        "label": "Found and hold a Roman outpost within 4 tiles of Athens",
+        "target": 1
+      }
+    ]
+  }
+]
