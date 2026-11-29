@@ -38,6 +38,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'groups', name: 'Group orders and armies', illustration: ['actions', 'form_army'],
     introduction: 'Several units can share a tile. You can march them together or combine three matching fighters into a single army.',
     sections: [
+      ['Rally across the map', 'Select a unit and choose Rally units. Mark individual units or choose Select military, then choose a destination on the map. On a keyboard, Shift-click friendly troops to add or remove a tile’s units from your selection. Units travel independently and continue in later turns. Selecting a foreign city gathers them on its approaches. Order attacks separately.'],
       ['March together', 'Open the unit count on the selected unit’s card and choose Move units together. Ready units of the same movement domain follow the route together at the slowest member’s pace. Cancel route stops the group. For an attack, select an individual unit.'],
       ['Form an army', 'Gather three combat units of the same type on one tile and choose Form Army. Wake resting units and unload any cargo first. The three units become one army with triple base strength and the best veteran rank among them.'],
     ],

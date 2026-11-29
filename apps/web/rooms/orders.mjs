@@ -12,6 +12,7 @@ const fields = {
   TERRAFORM_TILE:{...city,tile:coord,from:z.enum(['mountain','hills'])},
   EMBARK:{...unit,shipId:id}, DISEMBARK:{...unit,target:coord}, SEND_CARAVAN:{...city,destinationId:id},
   RECALL_CARAVAN:{...city,destinationId:id}, LAUNCH_SPACESHIP:civ,
+  RALLY_UNITS:{unitIds:z.array(id).min(1).max(256),target:coord},
   MOVE_UNIT:{...unit,path:z.array(coord).min(1).max(1024),moveStack:z.boolean().optional(),queue:z.boolean().optional()},
   SET_AUTO_EXPLORE:{...unit,enabled:z.boolean()}, UPGRADE_UNIT:{...unit,targetTypeId:id},
   CANCEL_MOVE:unit, ATTACK_TILE:{attackerId:id,target:coord}, FORM_ARMY:{tile:coord,unitTypeId:id},

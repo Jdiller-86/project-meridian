@@ -492,7 +492,7 @@ export class HudController {
           complete: 'Scout stopped exploring · No safe route to uncharted ground',
         };
         this.showToast(notes[ev.status]);
-      } else if (ev.type === 'MOVE_ORDER_CHANGED') {
+      } else if (ev.type === 'MOVE_ORDER_CHANGED' && !events.some(e => e.type === 'RALLY_ORDERED')) {
         const unit = this.state.units[ev.unitId];
         if (unit?.ownerCivId === this.human.id) {
           const notes = {queued:'Route queued', cancelled:'Route cancelled', blocked:'Route blocked', arrived:'Arrived'};

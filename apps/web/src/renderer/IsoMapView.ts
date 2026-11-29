@@ -171,6 +171,9 @@ export interface IsoMapCallbacks {
   onViewport?: (v: MapViewport) => void;
   onZoomChange?: (zoom: number) => void;
   onSelectUnit?: (unitId: string | null) => void;
+  onRallySelect?: (unitIds: string[]) => void;
+  onRally?: (target: GridCoord) => void;
+  onCancelRally?: () => void;
   onOpenCity?: (cityId: string) => void;
   onMoveUnit?: (unitId: string, path: GridCoord[], moveStack?: boolean, queue?: boolean) => void;
   onAttackTile?: (attackerId: string, target: GridCoord) => void;
@@ -215,6 +218,11 @@ export class IsoMapView {
   private readonly resourceIcons = new Graphics();
   private readonly pathGraphic: Graphics;
   private readonly pathLabel: Text;
+  private rallyIds = new Set<string>();
+  private rallyPicking = false;
+  private rallyTarget?: GridCoord;
+  private readonly rallyMarker = new Container();
+  private readonly rallySeal: Sprite;
   private readonly selectionRing: Sprite;
   private selectionRingScale = 0.63;
   private readonly fxContainer: Container;
@@ -362,6 +370,16 @@ export class IsoMapView {
     this.pathLabel.visible = false;
     this.world.addChild(this.pathLabel);
 
+    const rallyDiamond = [-TILE_W/2,0, 0,-TILE_H/2, TILE_W/2,0, 0,TILE_H/2];
+    this.rallyMarker.addChild(new Graphics()
+      .poly(rallyDiamond).fill({color:0xffcf75,alpha:.18}).stroke({color:0x30251a,width:6,join:'round'})
+      .poly(rallyDiamond).stroke({color:0xffda86,width:3,join:'round'}));
+    this.rallySeal = this.rallyMarker.addChild(new Sprite(tactical.textures['path_dest_move.png']));
+    this.rallySeal.anchor.set(.5);
+    this.world.addChild(this.rallyMarker);
+    this.rallyMarker.zIndex = 100001;
+    this.rallyMarker.visible = false;
+
     this.selectionRing = new Sprite(tactical.textures['select_ring.png']);
     this.selectionRing.anchor.set(0.5);
     this.selectionRing.zIndex = 4;
@@ -405,6 +423,7 @@ export class IsoMapView {
         if (oldZoom !== this.zoom) this.callbacks.onZoomChange?.(this.zoom);
       }
       if (this.dirty || moved) {
+        if (this.rallyTarget) this.positionRallyMarker(this.rallyTarget);
         this.renderVisibleWindow(this.dirty);
         this.dirty = false;
         if (!this.isDragging && this.hoverPoint)
@@ -614,6 +633,34 @@ export class IsoMapView {
     this.dirty = true;
   }
 
+  setRally(ids: Set<string>, picking: boolean, target?: GridCoord) {
+    this.rallyIds = new Set(ids);
+    this.rallyPicking = picking;
+    this.rallyTarget = target;
+    this.rallyMarker.visible = false;
+    this.setMoveMode(false);
+    if (target) this.positionRallyMarker(target);
+    this.dirty = true;
+  }
+
+  private positionRallyMarker(tile: GridCoord) {
+    const {sx,sy} = gridToIso(this.displayColumn(tile.x), tile.y);
+    this.rallyMarker.position.set(sx, sy + TILE_H / 2);
+    this.rallySeal.setSize(40 / this.zoom, 40 / this.zoom);
+    this.rallyMarker.visible = true;
+  }
+
+  private rallyTile(x: number, y: number): GridCoord | undefined {
+    const wx = (x - this.world.x) / this.zoom, wy = (y - this.world.y) / this.zoom;
+    const tile = isoToGrid(wx,wy);
+    for (const banner of this.cityBanners.values()) {
+      if (banner.visible && banner.getLocalBounds().containsPoint((wx-banner.x)/banner.scale.x,(wy-banner.y)/banner.scale.y))
+        return this.state.cities[banner.label]?.pos;
+    }
+    if (tile.y < 0 || tile.y >= this.state.map.height || this.displayColumn(wrapX(tile.x,this.state.map.width)) !== tile.x) return;
+    return {x:wrapX(tile.x,this.state.map.width),y:tile.y};
+  }
+
   private displayColumn(x: number) {
     const center = (this.app.screen.width / 2 - this.camera.x) / TILE_W
       + (this.app.screen.height / 2 - this.camera.y) / TILE_H;
@@ -638,7 +685,7 @@ export class IsoMapView {
   }
 
   private refreshReachable(): void {
-    const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
+    const unit = !this.rallyPicking && !this.rallyTarget && this.selectedUnitId && this.state.units[this.selectedUnitId];
     if (this.moveMode === 'group' && unit) {
       const members = getMoveGroup(this.state, unit);
       this.reachable = getReachableTiles(this.state, unit.id, members);
@@ -1004,7 +1051,7 @@ export class IsoMapView {
       this.camera.grab(e.timeStamp);
       this.hoverPoint = undefined;
       const p = localPoint(e);
-      if (e.button === 2 && this.selectedUnitId && !pointers.size) {
+      if (e.button === 2 && !this.rallyPicking && this.selectedUnitId && !pointers.size) {
         previewPointer = e.pointerId;
         this.isRightPreview = true;
         canvas.setPointerCapture(e.pointerId);
@@ -1069,7 +1116,17 @@ export class IsoMapView {
       if (!tapped && !pointers.size && !this.reducedMotion.matches)
         this.camera.release(e.timeStamp);
       if (tapped) {
-        if (this.moveMode && this.selectedUnitId) {
+        if (e.shiftKey) {
+          const wx = (p.x - this.world.x) / this.zoom, wy = (p.y - this.world.y) / this.zoom;
+          const hit = this.visibleUnits.find(({unit, badge, sprite}) => unit.ownerCivId === this.humanId &&
+            [badge,sprite].some(obj => obj.getLocalBounds().containsPoint((wx-obj.x)/obj.scale.x,(wy-obj.y)/obj.scale.y)));
+          const tile = hit?.unit.pos ?? this.rallyTile(p.x,p.y);
+          if (tile) this.callbacks.onRallySelect?.(Object.values(this.state.units).filter(u => u.ownerCivId === this.humanId &&
+            u.pos.x === tile.x && u.pos.y === tile.y).map(u => u.id));
+        } else if (this.rallyPicking) {
+          const target = this.rallyTile(p.x,p.y);
+          if (target) this.callbacks.onRally?.(target);
+        } else if (this.moveMode && this.selectedUnitId) {
           this.handleMoveOrAttackAt(p.x, p.y);
         } else {
           this.handleTileClick(p.x, p.y);
@@ -1152,17 +1209,21 @@ export class IsoMapView {
           y = this.app.screen.height / 2;
         this.camera.stop();
         this.updateHover(x, y);
-        if (this.moveMode) {
+        if (this.rallyPicking) {
+          const target = this.rallyTile(x,y);
+          if (target) this.callbacks.onRally?.(target);
+        } else if (this.moveMode) {
           this.handleMoveOrAttackAt(x, y);
         } else this.handleTileClick(x, y, true);
         return;
       }
       if (e.key === 'Escape') {
+        if (this.rallyPicking || this.rallyTarget) this.callbacks.onCancelRally?.();
         endPreview();
         this.setMoveMode(false);
         return;
       }
-      if ((e.key === 'm' || e.key === 'M') && this.selectedUnitId) {
+      if (!this.rallyPicking && (e.key === 'm' || e.key === 'M') && this.selectedUnitId) {
         this.toggleMoveMode();
         return;
       }
@@ -1291,6 +1352,7 @@ export class IsoMapView {
   }
 
   private clearHover(clearReadout = true) {
+    if (this.rallyPicking) this.rallyMarker.visible = false;
     this.hoverKey = '';
     this.hoverGraphic.visible = false;
     this.clearRoute();
@@ -1300,8 +1362,11 @@ export class IsoMapView {
   }
 
   private updateHover(screenX: number, screenY: number): void {
-    const picked = this.pickOrderTile(screenX, screenY);
-    const target = !this.moveMode && !this.isRightPreview ? this.cityTarget(screenX, screenY) : undefined;
+    const rallyTile = this.rallyPicking ? this.rallyTile(screenX,screenY) : undefined;
+    if (this.rallyPicking && !rallyTile) { this.clearHover(); return; }
+    if (rallyTile) this.positionRallyMarker(rallyTile);
+    const picked = rallyTile ? {x:this.displayColumn(rallyTile.x),y:rallyTile.y} : this.pickOrderTile(screenX, screenY);
+    const target = !this.rallyPicking && !this.moveMode && !this.isRightPreview ? this.cityTarget(screenX, screenY) : undefined;
     if (target) {
       picked.x = nearestColumn(target.city.pos.x, picked.x, this.state.map.width);
       picked.y = target.city.pos.y;
@@ -1320,12 +1385,12 @@ export class IsoMapView {
       return;
     }
     this.clearRoute();
-    const selectedUnit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
+    const selectedUnit = !this.rallyPicking && this.selectedUnitId ? this.state.units[this.selectedUnitId] : null;
     const preview = selectedUnit && (this.isRightPreview || this.moveMode) ? this.routeTo(selectedUnit, picked) : null;
     if (preview && selectedUnit) this.drawRoute(selectedUnit, displayX, preview);
     if (getTileVisibility(human, picked.x, picked.y, this.state.map.width) === 'UNEXPLORED') {
       this.hoverGraphic.visible = false;
-      this.app.canvas.dataset.hover = preview ? 'action' : 'map';
+      this.app.canvas.dataset.hover = preview || this.rallyPicking ? 'action' : 'map';
       this.callbacks.onHover?.(null);
       this.callbacks.onCombat?.(this.pinnedCombat);
       return;
@@ -1352,7 +1417,7 @@ export class IsoMapView {
         );
       if (hasUnitOrCity) nextCursor = 'action';
     }
-    this.app.canvas.dataset.hover = nextCursor;
+    this.app.canvas.dataset.hover = this.rallyPicking ? 'action' : nextCursor;
 
     const details: string[] = [];
     if (target) details.push(target.troop ? 'Select garrison' : 'Open ' + target.city.name);
@@ -2152,8 +2217,9 @@ export class IsoMapView {
           const labelled = active && selected ? selected : topUnit;
           const unitName = UNITS_BY_ID[labelled.typeId]!.name;
           const garrison = city?.ownerCivId === humanCiv.id && !foreign ? city : undefined;
-          const showName = active || (garrison && stack.length === 1);
-          const identity = [garrison && 'Garrison', showName && unitName, labelled.isArmy && 'Army', embarked && 'Coastal passage',
+          const rallied = this.rallyIds.size ? stack.filter(u => this.rallyIds.has(u.id)).length : 0;
+          const showName = active || ((rallied || garrison) && stack.length === 1);
+          const identity = [rallied && (stack.length === 1 ? 'Rally' : 'Rally · ' + rallied + '/' + stack.length), garrison && 'Garrison', showName && unitName, labelled.isArmy && 'Army', embarked && 'Coastal passage',
             stack.length > 1 && `${stack.length} units`].filter(Boolean).join(' · ');
           const health = `HP ${labelled.hp}/${labelled.maxHp}`;
           const status = labelled.ownerCivId === humanCiv.id ? unitStatus(labelled) : '';
@@ -2182,7 +2248,7 @@ export class IsoMapView {
           }
           const [plate, label, heading, swatch] = uBadge.children as [NineSliceSprite, Text, Text, Graphics];
           label.text = badgeText;
-          label.tint = active ? 0xffdc83 : 0xfff4da;
+          label.tint = rallied || active ? 0xffdc83 : 0xfff4da;
           label.y = -4;
           heading.visible = swatch.visible = foreign;
           let titleWidth = 0, titleHeight = 0;
@@ -2210,7 +2276,7 @@ export class IsoMapView {
             footY,
             height,
           });
-          uBadge.zIndex = active ? 1 : 0;
+          uBadge.zIndex = rallied ? 2 : active ? 1 : 0;
         }
       }
     }

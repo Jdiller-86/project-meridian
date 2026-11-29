@@ -31,6 +31,7 @@ export type PlayerCommand =
   | { type: 'SEND_CARAVAN' | 'RECALL_CARAVAN'; cityId: CityId; destinationId: CityId }
   | { type: 'DISEMBARK'; unitId: UnitId; target: GridCoord }
   | { type: 'LAUNCH_SPACESHIP'; civId: CivId }
+  | { type: 'RALLY_UNITS'; unitIds: UnitId[]; target: GridCoord }
   | { type: 'MOVE_UNIT'; unitId: UnitId; path: GridCoord[]; moveStack?: boolean; queue?: boolean }
   | { type: 'SET_AUTO_EXPLORE'; unitId: UnitId; enabled: boolean }
   | { type: 'UPGRADE_UNIT'; unitId: UnitId; targetTypeId: string }
@@ -72,6 +73,7 @@ export interface CombatTerrain {
 }
 
 export type SimEvent =
+  | { type: 'RALLY_ORDERED'; target: GridCoord; moving: UnitId[]; arrived: UnitId[]; blocked: UnitId[] }
   | { type: 'SPY_RESOLVED'; civId: CivId; rivalId: CivId; cityId: CityId; mission: SpyMission; success: boolean; amount: number }
   | { type: 'CONQUEST_CONTINUED'; civId: CivId }
   | { type: 'FREIGHT_MOVED'; cityId: CityId; destinationId: CityId; tiles: number[] }

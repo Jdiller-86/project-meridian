@@ -133,3 +133,48 @@ it('estimates uncharted ground without revealing a mountain and stops when it re
   expect(stopped.march).toBeUndefined();
   expect(stopped.movesLeft).toBe(1);
 });
+
+it('rallies dispersed units independently, persists spent-unit orders, and leaves bystanders alone', () => {
+  const {s,unit,path} = road();
+  const target = path.at(-1)!;
+  s.units.rider = {...unit,id:'rider',typeId:'horseman',pos:path[1]!,movesLeft:0};
+  s.units.ship = {...unit,id:'ship',typeId:'galley',pos:{x:6,y:8}};
+  s.map.tiles[getTileIndex(6,8,s.map.width)]!.terrain = 'coast';
+  const cmd = {type:'RALLY_UNITS' as const,target,unitIds:[unit.id,'rider','ship']};
+  const res = applyCommand(s,cmd);
+  expect(res.events.at(-1)).toMatchObject({type:'RALLY_ORDERED',moving:[unit.id,'rider'],blocked:['ship']});
+  expect(res.nextState.units.rider!.pos).toEqual(path[1]);
+  expect(unit.march).toBeUndefined();
+  let next = restoreGameState(JSON.parse(JSON.stringify(res.nextState)));
+  for (let i=0;i<5;i++) next = nextTurn(next);
+  for (const id of [unit.id,'rider']) expect(next.units[id]!.pos).toEqual(target);
+  expect(next.units.ship!.pos).toEqual(s.units.ship!.pos);
+  expect(applyCommand(s,{...cmd,unitIds:[unit.id,'civ_egypt_settler']}).nextState).toBe(s);
+});
+
+it('stages outside a foreign city and never initiates combat', () => {
+  const {s,unit,path} = road();
+  const city = Object.values(established(2026).cities)[0]!;
+  const target = path[1]!;
+  s.cities[city.id] = {...city,pos:target,ownerCivId:'civ_egypt',seenBy:[unit.ownerCivId]};
+  unit.movesLeft = 3;
+  const res = applyCommand(s,{type:'RALLY_UNITS',unitIds:[unit.id],target});
+  expect(res.events.at(-1)).toMatchObject({type:'RALLY_ORDERED',arrived:[unit.id]});
+  expect(res.nextState.units[unit.id]!.pos).toEqual(path[0]);
+  expect(res.nextState.cities[city.id]!.ownerCivId).toBe('civ_egypt');
+  expect(res.events.some(e => e.type === 'COMBAT_RESOLVED')).toBe(false);
+});
+
+it('rallies a ship to a coastal approach while land forces enter their own city', () => {
+  const {s,unit,path} = road();
+  const city = Object.values(established(2026).cities)[0]!;
+  const target = path[1]!;
+  s.cities[city.id] = {...city,ownerCivId:unit.ownerCivId,pos:target};
+  for (const tile of s.map.tiles) tile.terrain = 'plains';
+  for (const x of [0,1]) s.map.tiles[getTileIndex(x,9,s.map.width)]!.terrain = 'coast';
+  s.units.ship = {...unit,id:'ship',typeId:'galley',pos:{x:0,y:9},movesLeft:2};
+  const res = applyCommand(s,{type:'RALLY_UNITS',unitIds:[unit.id,'ship'],target});
+  expect(res.nextState.units[unit.id]!.pos).toEqual(target);
+  expect(res.nextState.units.ship!.pos).toEqual({x:0,y:9});
+  expect(res.events.at(-1)).toMatchObject({type:'RALLY_ORDERED',arrived:[unit.id,'ship']});
+});

@@ -1,0 +1,19 @@
+#rally-roster { width:min(32rem,94vw); max-height:88dvh; box-sizing:border-box; padding:clamp(6px,1.5vw,16px); }
+#rally-roster[open] { display:flex; flex-direction:column; gap:9px; }
+#rally-roster .modal-header { display:flex; justify-content:space-between; align-items:center; }
+#rally-roster h2, #rally-roster p, #rally-order p { margin:0; }
+#rally-roster p { color:#493a28; }
+#rally-list { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
+.rally-tools, #rally-roster footer { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#rally-roster footer { justify-content:space-between; border-top:1px solid #937b53; padding-top:8px; }
+#rally-list .rally-row { display:flex; align-items:center; width:100%; gap:10px; padding:6px 9px; text-align:left; color:#32281d; background:transparent; border:1px solid transparent; border-bottom-color:#ab926e; font:inherit; }
+#rally-list .rally-row[aria-pressed=true] { background:#344a40; color:#fff3cb; border-color:#baa266; }
+.rally-row small,.rally-row strong { display:block; }
+.rally-row img { width:40px; height:44px; object-fit:contain; }
+.rally-row:disabled { opacity:.65; }
+.rally-check { flex:none; margin-left:auto; width:1.25em; height:1.25em; text-align:center; line-height:1.2; border:1px solid currentColor; }
+#rally-order[hidden],.hud-bottom:has(#rally-order:not([hidden])) :is(#unit-bar,.hud-controls) { display:none; }
+#rally-order { pointer-events:auto; max-width:min(29rem,95vw); padding:8px 12px; }
+.rally-heading { display:flex; align-items:center; gap:8px; color:#ffde90; font:700 1.05rem var(--font-display); }
+.rally-heading img { width:28px; height:28px; }
+#rally-order p { margin:4px 0 8px; max-height:5em; overflow:auto; color:#fff2d8; }

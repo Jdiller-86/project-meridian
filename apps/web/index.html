@@ -179,6 +179,7 @@
           <div class="unit-actions">
             <span id="transport-orders"></span>
             <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
+            <button id="btn-rally" class="hud-btn" type="button" aria-haspopup="dialog"><img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Rally units</button>
             <button id="btn-attack" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/ui/tactical/frames/path_dest_attack.png" alt="" /><span>Attack</span></button>
             <button id="btn-auto-explore" type="button" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/city-ledger/survey.webp" alt="" />Auto-explore</button>
             <button id="btn-cancel-route" class="hud-btn" hidden>Cancel route</button>
@@ -193,6 +194,12 @@
           </div>
         </section>
 
+        <section id="rally-order" class="hud-card unit-bar" aria-label="Rally order" hidden>
+          <div class="rally-heading"><img src="/assets/ui/actions/frames/move_stack.png" alt="" /><strong id="rally-heading"></strong></div>
+          <p id="rally-message" role="status"></p>
+          <div class="rally-tools"><button id="rally-edit" class="hud-btn">Change units</button>
+          <button id="rally-dismiss" class="hud-btn">Cancel</button></div>
+        </section>
         <div class="hud-card hud-controls">
           <span>Tap or click to select</span>
           <span>Drag to pan</span>
@@ -408,6 +415,13 @@
         <div id="decision-list"></div>
         <footer><button id="decision-map" class="hud-btn" type="button">Back to map</button><button id="decision-end" class="hud-btn" type="button" hidden>End turn anyway</button></footer>
       </div>
+    </dialog>
+    <dialog id="rally-roster" class="folio" aria-labelledby="rally-title">
+      <header class="modal-header"><h2 id="rally-title">Rally units</h2><button class="hud-btn icon-control" data-close aria-label="Close rally roster"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
+      <p>Choose units from anywhere on the map. You can also Shift-click troops directly on the map.</p>
+      <div class="rally-tools"><button class="hud-btn" id="rally-military">Select military</button><button class="hud-btn" id="rally-clear">Clear selection</button></div>
+      <div id="rally-list" role="group" aria-label="Your units"></div>
+      <footer><strong id="rally-count" aria-live="polite"></strong><button class="hud-btn hud-btn-gold" id="rally-pick">Choose destination</button></footer>
     </dialog>
     <dialog id="era-dispatch" class="folio" aria-labelledby="era-title">
       <header><img id="era-seal" alt=""><div><p id="era-date"></p><h2 id="era-title" tabindex="-1"></h2></div></header>

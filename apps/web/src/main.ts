@@ -35,6 +35,7 @@ import { bindEventHistory, campaignEvents, openingHistory } from './ui/eventHist
 import { chooseGovernment } from './ui/governmentChoice.js';
 import { showEraDispatch } from './ui/eraDispatch.js';
 import { showNotices } from './ui/eventNotice.js';
+import { bindRallyOrders } from './ui/rallyOrders.js';
 import { HudController } from './ui/HudController.js';
 import { resumeKey, UpdateDispatch } from './ui/updateDispatch.js';
 
@@ -97,6 +98,7 @@ async function bootstrap(): Promise<void> {
   let guide: CampaignGuide;
 
   const syncAll = (nextState: GameState, events: SimEvent[] = [], musicChange: 'start' | 'load' | 'update' = 'update') => {
+    if (musicChange !== 'update') rally.close();
     sound.play(events);
     state = nextState;
     if (!shared && (musicChange !== 'update' || events.some(e => e.type === 'VICTORY' ||
@@ -155,7 +157,7 @@ async function bootstrap(): Promise<void> {
       });
       if (needsProduction) hud.promptDecisions();
     }
-    if (finished && selectedUnitId) {
+    if (finished && selectedUnitId && cmd.type !== 'RALLY_UNITS') {
       const { x, y } = state.units[selectedUnitId]!.pos;
       mapView.panToTile(x, y);
     }
@@ -163,6 +165,11 @@ async function bootstrap(): Promise<void> {
   };
 
   const dispatch = (cmd: GameCommand) => busy ? undefined : issueCommand(cmd);
+
+  const rally = bindRallyOrders(() => state, () => selectedUnitId,
+    () => !busy && !state.winner && !!state.civs[state.activeCivIndex]?.isHuman,
+    (ids,picking,target) => mapView.setRally(ids,picking,target),
+    (unitIds,target) => dispatch({type:'RALLY_UNITS',unitIds,target}));
 
   const reviewUpgrades = (arrival: boolean) => showEraDispatch(() => state,
     (unitId, targetTypeId) => issueCommand({type:'UPGRADE_UNIT', unitId, targetTypeId}), arrival);
@@ -261,6 +268,7 @@ async function bootstrap(): Promise<void> {
   });
 
   const selectUnit = (unitId: string | null, centerPos?: GridCoord) => {
+    rally.close();
     if (unitId && unitId !== selectedUnitId) sound.tap();
     selectedUnitId = unitId;
     mapView.setSelectedUnit(unitId);
@@ -282,6 +290,7 @@ async function bootstrap(): Promise<void> {
     onToggleAttack: () => mapView.toggleAttackMode(),
     async onEndTurn(continueConquest = false) {
       if (busy) return;
+      rally.close();
       busy = true;
       const status = document.getElementById('ai-status')!;
       const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -423,6 +432,9 @@ async function bootstrap(): Promise<void> {
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   const { IsoMapView: MapRenderer } = await import('./renderer/IsoMapView.js');
   mapView = await MapRenderer.create(container, state, {
+    onRallySelect: rally.toggleUnits,
+    onRally: target => rally.send(target),
+    onCancelRally: rally.close,
     onViewport: (v) => { minimap.draw(state, v); guide.trackTile(); },
     onHover: (info) => hud.updateHover(info),
     onCombat: (readout, inspecting) => hud.updateCombat(readout, inspecting),

@@ -11,6 +11,7 @@ import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@me
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
+import { rallyUnits } from '../systems/rally.js';
 import { exploreTurn } from '../systems/exploration.js';
 import { moveAlongPath, resumeMarches, validMarchPath } from '../systems/march.js';
 import { nextCityName } from '../systems/cityNames.js';
@@ -206,6 +207,16 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: false },
           ...visitSite(nextState, unit.ownerCivId, tiles[getTileIndex(target.x, target.y, width)]!)],
       };
+    }
+    case 'RALLY_UNITS': {
+      const {unitIds, target} = cmd;
+      if (!Number.isInteger(target.x) || target.x < 0 || target.x >= width ||
+          !Number.isInteger(target.y) || target.y < 0 || target.y >= height)
+        return reject(state, cmd.type, 'Choose a tile on the map');
+      if (!unitIds.length || unitIds.length > 256 || new Set(unitIds).size !== unitIds.length ||
+          unitIds.some(id => state.units[id]?.ownerCivId !== active.id))
+        return reject(state, cmd.type, 'Choose units belonging to the active civilization');
+      return {nextState, events:rallyUnits(nextState, unitIds, target)};
     }
     case 'MOVE_UNIT': {
       const unit = nextState.units[cmd.unitId];
