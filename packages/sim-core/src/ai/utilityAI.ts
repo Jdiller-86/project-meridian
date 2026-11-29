@@ -1,4 +1,5 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
+import { canFundAiExpense } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
   TECHS_BY_ID,
@@ -18,7 +19,7 @@ import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { atWar, courtActionBlock, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
+import { atWar, courtActionBlock, DELEGATION_COST, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
   calculateRushBuyCost,
   getProductionItemCost,
@@ -238,6 +239,9 @@ export function runAiTurn(
     }
   }
   if (leader && !isEliminated(state, civ)) {
+    // A sale or another order can change the available treasury during this turn.
+    const canFund = (cost: number, minimumGold = cost) =>
+      canFundAiExpense(state, state.civs[state.activeCivIndex]!, cost, minimumGold);
     const style = leader.personality.style;
     const priority = style === 'Expansionist' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
     const government = GOVERNMENTS.filter(g => g.yieldType === priority && civ.unlockedTechs.includes(g.civic))
@@ -250,9 +254,8 @@ export function runAiTurn(
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
       const treasuryThreat = pair.status === 'war' && other.gold >= ECONOMIC_TARGET * 0.75;
       const agent = state.civs[state.activeCivIndex]!;
-      const protectingBank = agent.unlockedTechs.includes('economics') && agent.gold >= ECONOMIC_TARGET;
       if ((treasuryThreat || (pair.caughtSpiesUntil?.[other.id] ?? 0) > state.turn) &&
-          agent.gold >= ESPIONAGE.fee + (protectingBank ? ECONOMIC_TARGET : ESPIONAGE.fee * 2) &&
+          canFund(ESPIONAGE.fee, ESPIONAGE.fee * 3) &&
           (agent.spyReadyTurn ?? 0) <= state.turn) {
         const options = Object.values(state.cities).filter(city => city.ownerCivId === other.id)
           .map(city => ({ type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'payroll' as const }))
@@ -282,7 +285,7 @@ export function runAiTurn(
         state.turn - (pair.pastWarTurn ?? state.turn) >= 8
       )
         issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
-      else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && civ.gold >= 35 && score > 0 &&
+      else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && canFund(DELEGATION_COST, 35) && score > 0 &&
         !courtActionBlock(state, civId, other.id, 'SEND_DELEGATION'))
         issue({ type: 'SEND_DELEGATION', civId, targetCivId: other.id });
       else if (!other.isHuman && pair.status === 'peace' && score >= 4 && pair.delegations?.length === 2 &&
@@ -290,7 +293,7 @@ export function runAiTurn(
         issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: other.id });
       else if (!other.isHuman && pair.status !== 'war' && !pair.deals.length && state.turn % TRADE_DURATION === 1) {
         const terms = merchantOffer(state, civ, other);
-        if (terms) issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
+        if (terms && canFund(terms.offer.gold)) issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
       }
     }
     if (!civ.activeTechId) {
@@ -320,7 +323,7 @@ export function runAiTurn(
         // An isolated city can open a pass to surveyed land beyond its ring of peaks.
         if (!neighbors(city.pos).some(openLand)) {
           const pass = terraformPlots(state, city).find(({tile, work}) => work.from === 'mountain' &&
-            distance(state, tile, city.pos) === 1 && state.civs[state.activeCivIndex]!.gold >= 2 * work.gold &&
+            distance(state, tile, city.pos) === 1 && canFund(work.gold, 2 * work.gold) &&
             neighbors(tile).some(p => !same(p, city.pos) && isVisible(state, p) && openLand(p)));
           if (pass) issue({type:'TERRAFORM_TILE', cityId:city.id, tile:{x:pass.tile.x, y:pass.tile.y}, from:pass.work.from});
         }
@@ -335,7 +338,7 @@ export function runAiTurn(
         for (const route of city.tradeRoutes ?? []) {
           if (route.buildingRail) continue;
           const quote = railwayQuote(state,city,route);
-          if (!quote.reason && civ.gold >= quote.gold * 2) {
+          if (!quote.reason && canFund(quote.gold, quote.gold * 2)) {
             issue({type:'COMMISSION_RAILWAY',cityId:city.id,destinationId:route.destinationId});
             break;
           }
@@ -383,9 +386,6 @@ export function runAiTurn(
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
       else if (!eligible) issue(productionOrder(state, city));
     }
-    // Protect the treasury needed to start or finish the World Bank.
-    const reserve = civ.unlockedTechs.includes('economics') && civ.gold >= ECONOMIC_TARGET ? ECONOMIC_TARGET : 0;
-    const canFund = (cost: number) => state.civs[state.activeCivIndex]!.gold - cost >= reserve;
     for (const order of unitUpgradeRoster(state, civId)) {
       if (!order.reason && canFund(order.costGold))
         issue({type:'UPGRADE_UNIT', unitId:order.unit.id, targetTypeId:order.target.id});

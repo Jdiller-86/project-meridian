@@ -62,11 +62,11 @@ When implementing features in this repository, follow these non-negotiable engin
 
 * **Exit Gate:** 50 consecutive headless 6-civ AI games complete 150 turns with zero unhandled exceptions and `< 50ms` average AI turn time; human player can play a full competitive Ancient + Medieval match against 5 AI leaders.
 
-### Phase 3 — Full 4-Era Content, 36 Techs & All 4 Victories (Weeks 9–12)
+### Phase 3 — Full 4-Era Content, 37 Techs & All 4 Victories (Weeks 9–12)
 
 * **Tasks:**
 
-  * Populate full `packages/content/data/*.json` for all 4 eras: 36 technologies, 18 units (including Naval transport/bombardment and Modern Aircraft/Tanks), 6 launch civilizations with era bonuses, and all Wonders.
+  * Populate full `packages/content/data/*.json` for all 4 eras: 37 technologies, 19 base units (including Naval transport/bombardment and Modern Aircraft/Tanks), 6 launch civilizations with era bonuses, and 4 Wonders.
 
   * Implement all **4 Victory Conditions** (Domination, Technology Spaceship countdown, Economic World Bank, Cultural United Nations) and the live Victory Progress drawer.
 
@@ -78,15 +78,15 @@ When implementing features in this repository, follow these non-negotiable engin
 
 * **Tasks:**
 
-  * Replace placeholder shapes with **Hand-Inked Painted Cartography** 2x texture atlases (terrain, coastlines, rivers, 4-era cities, 18 units + triple-banner Armies).
+  * Replace placeholder shapes with **Hand-Inked Painted Cartography** 2x texture atlases (terrain, coastlines, rivers, 4-era cities, 19 base units + triple-banner Armies).
 
   * Add animated living-map details: staggered 4-frame coastal surf, swaying forest canopy shader, city chimney smoke emitters, fluttering flags, animated road trade carts, march tweens, and combat spark/dust bursts.
 
   * Add Web Audio SFX (unit march, sword/cannon clash, horn on Army formation, parchment rustle on tech unlock, subtle era ambient bed).
 
-  * Add PWA manifest + offline Service Worker, plus initial [Tauri 2.0](https://v2.tauri.app/start/) desktop wrapper and [Capacitor](https://capacitorjs.com/docs/getting-started) mobile build scripts.
+  * Add PWA manifest + offline Service Worker, and package the desktop game with the Go launcher in `packaging/desktop`. See [Packaging](PACKAGING.md) for alternative wrappers.
 
-* **Exit Gate:** Steady `60 FPS` on desktop and mobile browsers, `< 25` draw calls per frame, offline PWA install works, and Tauri desktop build boots cleanly.
+* **Exit Gate:** Steady `60 FPS` on desktop and mobile browsers, `< 25` draw calls per frame, offline PWA install works, and packaged Go launcher opens the game.
 
 ## 3. Recommended First Prompt for Antigravity / Codex
 

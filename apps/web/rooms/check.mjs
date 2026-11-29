@@ -1,7 +1,7 @@
 // Run against an isolated room service. Each case creates a private campaign.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const origin=process.argv[2] || 'http://127.0.0.1:47833';
 const civs=['rome','greece','egypt','america','england','mongolia'];
@@ -43,6 +43,16 @@ for (const count of [2,6]) {
   await call(code+'/start',1,{},403);
   await call(code+'/start',0,{});
   assert.equal((await call(code+'/play',1)).state,undefined);
+  if (count === 2 && process.argv[3]) {
+    // Seed only this harness's new, isolated room one discovery before a handoff.
+    const path = join(process.argv[3],code+'.json');
+    const room = JSON.parse(readFileSync(path,'utf8')), player = room.state.civs[0];
+    const techs = JSON.parse(readFileSync(new URL('../../../packages/content/data/techs.json',import.meta.url),'utf8'));
+    player.unlockedTechs.push('code_of_laws');
+    player.activeTechId = 'currency';
+    player.techProgress = techs.find(tech => tech.id === 'currency').cost - 1;
+    writeFileSync(path,JSON.stringify(room));
+  }
   const timings=[];
   for (let revision=0;revision<count*4;revision++) {
     const seat=revision%count;
@@ -51,6 +61,15 @@ for (const count of [2,6]) {
     assert.equal(play.turn,1+Math.floor(revision/count));
     const city=Object.values(play.state.cities).find(c=>c.ownerCivId===play.state.civs[seat].id);
     const orders=[{type:'SET_CITY_FOCUS',cityId:city.id,focus:'production'}];
+    if (count === 2 && process.argv[3]) {
+      const ack = {type:'ACKNOWLEDGE_ERA',civId:'civ_rome',techId:'currency'};
+      if (revision === 1) await call(code+'/turn',seat,{revision,orders:[ack]},400);
+      if (revision === 2) {
+        assert.equal(play.state.civs[0].pendingEraTech,'currency');
+        orders.push(ack);
+      }
+      if (revision === 4) assert.equal(play.state.civs[0].pendingEraTech,undefined);
+    }
     const start=performance.now();
     const end=await call(code+'/turn',seat,{revision,orders});
     if (seat===count-1) timings.push(Math.round(performance.now()-start));

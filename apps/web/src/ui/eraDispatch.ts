@@ -1,16 +1,21 @@
 import { CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { campaignDate } from './campaignYear.js';
-import { eras } from './codexEntries.js';
+import { eraBonus, eras } from './codexEntries.js';
 import { describeRefit } from './unitSelection.js';
 import { unitPortrait } from './unitArt.js';
 import './eraDispatch.css';
 
-export function showEraDispatch(getState: () => GameState, upgrade: (unitId: string, target: string) => SimEvent[] | undefined, arrival: boolean) {
+export function showEraDispatch(
+  getState: () => GameState,
+  upgrade: (unitId: string, target: string) => {events: SimEvent[]; recordError: string | undefined},
+  arrival: boolean,
+  save?: () => Promise<void>,
+) {
   const dialog = document.querySelector<HTMLDialogElement>('#era-dispatch')!;
   const state = getState(), human = state.civs[state.activeCivIndex]!, nation = CIVS_BY_ID[human.templateId]!;
   const era = eras[human.era - 1]!, key = era.toLowerCase() as keyof typeof nation.eraBonuses;
-  const title = document.getElementById('era-title')!, finish = document.getElementById('era-continue')!;
+  const title = document.getElementById('era-title')!, finish = dialog.querySelector<HTMLButtonElement>('#era-continue')!;
   const receipt = document.getElementById('era-result')!;
   title.textContent = arrival ? 'The ' + era + ' Era' : 'Review your forces';
   document.getElementById('era-date')!.textContent = nation.name + ' · ' + campaignDate(state) + ' · Turn ' + state.turn;
@@ -19,11 +24,13 @@ export function showEraDispatch(getState: () => GameState, upgrade: (unitId: str
   if (arrival) {
     dialog.querySelector<HTMLImageElement>('#era-painting')!.src = '/assets/ui/eras/' + key + '-panorama.webp';
     document.getElementById('era-bonus')!.textContent = TECHS_BY_ID[human.pendingEraTech!]!.name +
-      ' brings ' + nation.name + ' into the ' + era + ' Era. ' + nation.eraBonuses[key] + '.';
+      ' brings ' + nation.name + ' into the ' + era + ' Era. ' + eraBonus(nation, era) + '.';
   }
   receipt.textContent = '';
   finish.textContent = arrival ? 'Continue' : 'Return to map';
   finish.onclick = () => dialog.close();
+  let pending = false;
+  dialog.oncancel = event => { if (pending) event.preventDefault(); };
   function render() {
     const live = getState(), civ = live.civs[live.activeCivIndex]!;
     const roster = unitUpgradeRoster(live, civ.id);
@@ -53,10 +60,32 @@ export function showEraDispatch(getState: () => GameState, upgrade: (unitId: str
       const buy = document.createElement('button');
       buy.className = 'hud-btn'; buy.disabled = !!reason; buy.textContent = 'Upgrade · ' + costGold + ' gold';
       buy.setAttribute('aria-label', name.textContent + ', ' + detail.textContent + ', upgrade for ' + costGold + ' gold');
-      buy.onclick = () => {
-        const events = upgrade(unit.id,target.id);
-        const success = events?.some(e => e.type === 'UNIT_UPGRADED' && e.unitId === unit.id);
-        receipt.textContent = success ? target.name + ' refitted for ' + costGold + ' gold.' : 'Upgrade unavailable. Review the current requirements.';
+      buy.onclick = async () => {
+        if (pending) return;
+        const {events, recordError} = upgrade(unit.id,target.id);
+        if (recordError !== undefined) {
+          receipt.textContent = 'Order not recorded. Your unit was not upgraded. ' + recordError;
+        } else if (!events.some(e => e.type === 'UNIT_UPGRADED' && e.unitId === unit.id)) {
+          receipt.textContent = 'Upgrade unavailable. Review the current requirements.';
+        } else {
+          const success = target.name + ' refitted for ' + costGold + ' gold.';
+          if (save) {
+            pending = true;
+            for (const button of dialog.querySelectorAll('button')) button.disabled = true;
+            receipt.textContent = 'Saving refit…';
+            try {
+              await save();
+              receipt.textContent = success;
+            } catch {
+              receipt.textContent = 'The refit was applied but could not be saved. Use Save to try again.';
+            } finally {
+              pending = false;
+              finish.disabled = false;
+            }
+          } else {
+            receipt.textContent = success;
+          }
+        }
         render();
         (dialog.querySelector<HTMLButtonElement>('#era-units button:enabled') ?? finish).focus({preventScroll:true});
       };

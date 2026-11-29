@@ -2050,7 +2050,9 @@ export class IsoMapView {
           const column = paired ? (index % 2 ? 1 : -1) : 0;
           const plot = name === 'farm' ? railField?.field : isResource ? railField?.resource : undefined;
           const offsetX = plot?.x ?? ((paired ? clearingX * .42 : clearingX) + column * spread);
-          const offsetY = plot ? plot.y + 4 : paired ? 8 + column * 3 + Math.floor(index / 2) * 9 : clearingY;
+          // Leave the painted resource visible below the round map marker on the same shoulder.
+          const markerClearance = paired && isResource && resourceSide === column ? 6 : 0;
+          const offsetY = plot ? plot.y + 4 : paired ? 8 + column * 3 + Math.floor(index / 2) * 9 + markerClearance : clearingY;
           // A shoal and an oil slick have open water between their painted marks.
           const resourceWidth = (paired ? 35 : 51) * (water ? 1.2 : 1);
           const fullWidth = isResource ? resourceWidth : paired ? 45 : 60;

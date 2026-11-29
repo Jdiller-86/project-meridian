@@ -3,6 +3,7 @@ import { ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } fr
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { Civilization, GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
+import { canFundAiExpense } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
@@ -154,6 +155,8 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
   }
   if (!valid(offer, from, source.gold) || !valid(request, to, target.gold))
     return refuse('Each court can offer only its available gold and connected resources.');
+  if (!canFundAiExpense(state, target, request.gold))
+    return refuse('The court is holding that gold for the World Bank.');
   if ((offer.gold && request.gold) || offer.resources.some(id => request.resources.includes(id)))
     return refuse('Place each item on only one side of the table.');
   if (!offer.gold && !request.gold && !offer.resources.length && !request.resources.length && !offer.charts && !request.charts)

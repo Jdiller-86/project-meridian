@@ -76,7 +76,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'transport', name: 'Ships and transport', illustration: ['techs', 'navigation'],
     introduction: 'Build a ship in a city beside Coast or Ocean. Galleys and Caravels can carry land units to other continents.',
     sections: [
-      ['Cross deep ocean', 'Build a coastal Galley after Alphabet. Learn both Alphabet and Writing, then research the Ancient discovery Celestial Navigation to carry two land units across open ocean in that same Galley. Navigation later unlocks the faster Caravel with room for three.'],
+      ['Cross deep ocean', 'Build a coastal Galley after Alphabet. Learn both Alphabet and Writing, then research the Ancient discovery Celestial Navigation to carry two land units across open ocean in that same Galley. Navigation later unlocks the faster Caravel with room for three. England pays half the base science cost even when Navigation is its first Medieval discovery.'],
       ['Load a transport', 'Bring a Galley or Caravel alongside a friendly land unit with movement left. Open Cargo on the ship and choose Load, or select the land unit and choose Board. Move the ship to carry everyone aboard.'],
       ['Cross shallow water independently', 'After Navigation, use Move to send any land unit onto Coast. Crossing the shoreline in either direction ends its movement for the turn. The unit travels in a small boat and can defend itself. Land before attacking or founding a city. Plan a route across several turns as usual.'],
       ['Land the passengers', 'Select a passenger and choose Land at the coordinates of an offered shore tile. Each passenger disembarks separately and spends its movement for the turn.'],

@@ -4,6 +4,7 @@ import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { CaravanRoute, City, GameState } from '../state/types.js';
 import { roadConnected, ROAD_DIRECTIONS } from './borders.js';
 import { atWar, availableResource, relation } from './diplomacy.js';
+import { canFundAiExpense } from './treasury.js';
 import { hasBit, knowsCity } from './visibility.js';
 
 export function caravanFleet(state: GameState, civId: string) {
@@ -85,6 +86,8 @@ export function railwayQuote(state: GameState, home: City, route: CaravanRoute) 
   else if (!remaining.length) reason = 'Track complete.';
   else if (!freightPowered(state,civ.id)) reason = 'Connect or import Coal.';
   else if (civ.gold < CARAVANS.railGoldPerTile) reason = 'Needs ' + CARAVANS.railGoldPerTile + ' gold for the next tile.';
+  else if (!canFundAiExpense(state, civ, CARAVANS.railGoldPerTile))
+    reason = 'Holding gold for the World Bank.';
   return {paved, remaining:remaining.length, nextTile:remaining[0], gold:remaining.length * CARAVANS.railGoldPerTile, reason};
 }
 

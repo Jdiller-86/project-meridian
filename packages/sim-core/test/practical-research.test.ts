@@ -66,3 +66,16 @@ it.each([['mine','iron_working'], ['fishery','celestial_navigation'], ['library'
     expect(availableInsight(state,civ,action)).toBeUndefined();
   },
 );
+
+it('lets Ancient England research its first Medieval discovery at half cost', () => {
+  const state = established(17, 32, 24, 2, 'england');
+  const civ = state.civs[0]!;
+  civ.unlockedTechs = ['alphabet','writing','mathematics','celestial_navigation'];
+  expect(civ.era).toBe(1);
+  expect(researchCost(civ,TECHS_BY_ID.navigation!,state)).toBe(50);
+  const choice = applyCommand(state,{type:'SELECT_TECH',civId:civ.id,techId:'navigation'});
+  expect(choice.events[0]?.type).toBe('TECH_SELECTED');
+  choice.nextState.civs[0]!.techProgress = 49;
+  const end = applyCommand(choice.nextState,{type:'END_TURN',civId:civ.id});
+  expect(end.events).toContainEqual({type:'ERA_ADVANCED',civId:civ.id,era:2});
+});

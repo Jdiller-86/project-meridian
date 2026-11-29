@@ -57,11 +57,18 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await expect(rows.last()).toContainText('Return to your territory');
   await expect(rows.last().getByRole('button')).toBeDisabled();
   await capture(dialog,info,'industrial');
+  const blocked = rows.last().getByRole('button');
+  // Obsolete UI choices must still be validated by the simulation.
+  await blocked.evaluate(button => { button.disabled = false; button.click(); });
+  await expect(dialog.getByRole('status')).toHaveText('Upgrade unavailable. Review the current requirements.');
   const before = parseInt(await dialog.locator('#era-gold').innerText());
   await rows.first().getByRole('button').click();
   await expect(dialog.getByRole('status')).toHaveText('Musketman refitted for 35 gold.');
   await expect(dialog.locator('#era-gold')).toHaveText((before-35)+' gold');
   await expect(rows).toHaveCount(1);
+  const persisted = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
+  expect(persisted.units.home.typeId).toBe('musketman');
+  expect(persisted.civs[0].gold).toBe(before - 35);
   await dialog.getByRole('button',{name:'Continue',exact:true}).click();
   await page.locator('#turn-decisions').getByRole('button',{name:'Back to map'}).click();
   await page.getByRole('button',{name:'Review unit upgrades'}).click();
@@ -108,6 +115,51 @@ for (const [era,name] of [[2,'Medieval'],[4,'Modern']]) {
       const saved = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
       expect(saved.units.guard.typeId).toBe('infantry');
       expect(saved.civs[0].gold).toBe(30);
+      await expect(page.locator('#btn-review-upgrades:focus, #btn-end-turn:focus')).toHaveCount(1);
     }
   });
 }
+
+test('a failed solo save keeps the applied refit visible and explains how to save it', async ({page}) => {
+  await openCampaign(page,2);
+  const dialog = page.locator('#era-dispatch');
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function(...args) {
+      if (args[1] === 'readwrite') throw new DOMException('Storage full','QuotaExceededError');
+      return original.apply(this,args);
+    };
+  });
+  await dialog.getByRole('button',{name:/Scout → Pathfinder/}).click();
+  await expect(dialog.getByRole('status')).toHaveText('The refit was applied but could not be saved. Use Save to try again.');
+  await expect(dialog.locator('#era-gold')).toHaveText('36 gold');
+  const saved = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
+  expect(saved.units.guard.typeId).toBe('scout');
+});
+
+test('a full shared order sheet leaves the unit unchanged and explains the remedy', async ({page}) => {
+  await page.goto('/');
+  await page.locator('#start-shared').click();
+  await page.getByRole('button',{name:'Hot seat',exact:true}).click();
+  await page.getByRole('button',{name:'Start hot seat'}).click();
+  await expect(page.getByRole('button',{name:'Open my map'})).toBeVisible();
+  await page.evaluate(() => {
+    const [{id}] = JSON.parse(localStorage.getItem('meridian.table.seats'));
+    const key = 'meridian.table.' + id, game = JSON.parse(localStorage.getItem(key));
+    const civ = game.state.civs[0], city = Object.values(game.state.cities).find(c => c.ownerCivId === civ.id);
+    const unit = Object.values(game.state.units).find(u => u.ownerCivId === civ.id);
+    Object.assign(unit,{typeId:'scout',pos:city.pos,movesLeft:2});
+    Object.assign(civ,{gold:50,era:2,pendingEraTech:'feudalism'});
+    civ.unlockedTechs.push('feudalism','mathematics');
+    localStorage.setItem(key,JSON.stringify(game));
+    const orders = Array.from({length:256},()=>({type:'SET_CITY_FOCUS',cityId:city.id,focus:'balanced'}));
+    localStorage.setItem(key+'.draft.0',JSON.stringify({revision:game.revision,orders}));
+  });
+  await page.getByRole('button',{name:'Open my map'}).click();
+  const dialog = page.locator('#era-dispatch'), upgrade = dialog.getByRole('button',{name:/Scout → Pathfinder/});
+  await upgrade.click();
+  await expect(dialog.getByRole('status')).toHaveText('Order not recorded. Your unit was not upgraded. The order sheet is full. End the turn to send it.');
+  await expect(upgrade).toBeEnabled();
+  await expect(dialog.locator('#era-gold')).toHaveText('50 gold');
+});

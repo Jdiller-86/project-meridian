@@ -2,6 +2,7 @@ import { programReward, projectArt } from './cityPrograms.js';
 import { unitPortrait } from './unitArt.js';
 import { mechanicsGuides } from './mechanicsGuides.js';
 import {
+  type CivDef,
   BUILDING_LIST,
   CIV_LIST,
   TECHS_BY_ID,
@@ -18,6 +19,9 @@ import {
 } from '@meridian/content';
 
 export const eras = ['Ancient', 'Medieval', 'Industrial', 'Modern'] as const;
+export function eraBonus(nation: CivDef, era: typeof eras[number]) {
+  return nation.eraBonuses[era.toLowerCase() as keyof CivDef['eraBonuses']];
+}
 export const categories = {
   mechanics: 'Game mechanics',
   units: 'Units',

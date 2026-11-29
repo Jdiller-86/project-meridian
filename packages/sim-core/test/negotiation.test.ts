@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, assessDeal, availableResource, pairKey, relation, relationshipFactors, restoreGameState, TRADE_DURATION, type DealTerms } from '../src/index.js';
 import { established } from './established.js';
-import { DELEGATION_COST, getTileVisibility, merchantOffer, newChartTiles, recomputeVisibility, setBit } from '../src/index.js';
+import { DELEGATION_COST, ECONOMIC_TARGET, getTileVisibility, merchantOffer, newChartTiles, recomputeVisibility, setBit } from '../src/index.js';
 
 function audience() {
   const state = established(2026);
@@ -16,6 +16,21 @@ function audience() {
 const barter: DealTerms = { offer: { gold: 2, resources: ['iron', 'gems'] }, request: { gold: 0, resources: ['silk'] } };
 
 describe('negotiating with a court', () => {
+  it('protects the receiving AI court’s World Bank reserve and lets a shared player spend it', () => {
+    const {state, civId, targetCivId, trade} = audience();
+    const target = state.civs[1]!;
+    target.unlockedTechs.push('economics');
+    target.gold = ECONOMIC_TARGET;
+    const sale: DealTerms = {offer:{gold:0, resources:['iron']}, request:{gold:5, resources:[]}};
+    expect(assessDeal(state, civId, targetCivId, sale).reason).toContain('World Bank');
+    expect(trade(sale).events[0]?.type).toBe('COMMAND_REJECTED');
+    target.gold += 5;
+    expect(trade(sale).nextState.civs[1]!.gold).toBe(ECONOMIC_TARGET);
+    target.gold = ECONOMIC_TARGET;
+    state.sharedSeats = 2;
+    expect(trade(sale).nextState.civs[1]!.gold).toBe(ECONOMIC_TARGET - 5);
+  });
+
   it('exchanges a delegation, friendship and city locations, and prevents war until the pact expires', () => {
     const {state, civId, targetCivId} = audience();
     const parties = {civId, targetCivId};

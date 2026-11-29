@@ -28,11 +28,17 @@ it.each([2429,2437])('builds a commissioned railway in an AI campaign on seed %i
 
 // Deterministic benchmark campaigns cover all four victory paths under the independent economy.
 it.each([
+  // Three established civilizations on Frontier ground give conquest a reachable last city.
   { seed: 2363, civs: 3, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
+  // The same Frontier start also supports a cultural win with three civilizations.
   { seed: 2392, civs: 3, path: 'cultural', worldType: 'Frontier', startingForces: 'Established' },
+  // Six established Frontier economies can fund the World Bank in a crowded game.
   { seed: 2208, civs: 6, path: 'economic', worldType: 'Frontier', startingForces: 'Established' },
+  // Three established Frontier civilizations leave room for a space race.
   { seed: 2453, civs: 3, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
+  // The six-seat Continents opening checks economic victory and time to play in Modern.
   { seed: 2035, civs: 6, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
+  // A six-seat escorted start on Continents can also win through culture.
   { seed: 2250, civs: 6, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },
   // The previous conquest benchmark now reaches a spacecraft arrival. Keep the fixed map in coverage.
   { seed: 2347, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },

@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { CULTURAL_TARGET, isEliminated, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
-import { art, entries, eras, unlocks } from './codexEntries.js';
+import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 
 type Illustration = { src: string; caption?: string; key?: string };
@@ -75,7 +75,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           civIds: [player], reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
           title: tech.name + (tech.kind === 'civic' ? ' researched' : ' discovered'),
           body: [tech.description, upgrade, tech.governments ? 'Three governments are now available. Choose a form for your cities when your turn begins.' : '',
-            entersEra ? civ.name + ' enters the ' + era + ' Era. ' + civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses] : ''].filter(Boolean).join(' '),
+            entersEra ? civ.name + ' enters the ' + era + ' Era. ' + eraBonus(civ, era) : ''].filter(Boolean).join(' '),
           pictures: [{ src: art('techs', tech.id), key: 'techs/' + tech.id }],
           rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
             const { name, image } = entries.get(key)!;

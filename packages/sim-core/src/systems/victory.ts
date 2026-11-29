@@ -1,4 +1,5 @@
 import { chebyshevDistance } from '../grid/iso.js';
+import { ECONOMIC_TARGET } from './treasury.js';
 import { caravanService } from './caravans.js';
 import { pairKey } from './diplomacy.js';
 import { hasBit } from './visibility.js';
@@ -7,7 +8,7 @@ import type { SimEvent } from '../commands/types.js';
 import type { CampaignSample, Civilization, GameState } from '../state/types.js';
 
 export const MODULES = BUILDING_LIST.filter((b) => b.kind === 'module').map((b) => b.id);
-export const ECONOMIC_TARGET = 20_000;
+export { ECONOMIC_TARGET } from './treasury.js';
 export const CULTURAL_TARGET = 20;
 export const ARRIVAL_TURNS = 5;
 

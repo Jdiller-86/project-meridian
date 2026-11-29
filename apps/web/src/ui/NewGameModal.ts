@@ -1,7 +1,7 @@
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { CIV_LIST, CIVS_BY_ID, DIFFICULTIES } from '@meridian/content';
 import type { CampaignOptions, Difficulty, StartingForces, WorldType } from '@meridian/sim-core';
-import { eras } from './codexEntries.js';
+import { eraBonus, eras } from './codexEntries.js';
 
 export interface CampaignSettings extends CampaignOptions {
   player: string;
@@ -122,7 +122,7 @@ export class NewGameModal {
       const term = document.createElement('dt'),
         value = document.createElement('dd');
       term.textContent = era;
-      value.textContent = civ.eraBonuses[era.toLowerCase() as keyof typeof civ.eraBonuses];
+      value.textContent = eraBonus(civ, era);
       list.append(term, value);
     }
   }

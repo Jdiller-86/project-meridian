@@ -127,11 +127,11 @@ async function bootstrap(): Promise<void> {
     guide.observe(events);
   };
 
-  const issueCommand = (cmd: GameCommand) => {
+  const issueCommand = (cmd: GameCommand, onRecordError = (reason: string) => hud.showToast(reason)) => {
     const res = applyCommand(state, cmd);
     if (shared && cmd.type !== 'AI_CHOICE' && !res.events.some(e => e.type==='COMMAND_REJECTED')) {
       try { shared.record(cmd); }
-      catch(e) { hud.showToast(e instanceof Error ? e.message : 'Orders could not be saved on this device.'); return []; }
+      catch(e) { onRecordError(e instanceof Error ? e.message : 'Orders could not be saved on this device.'); return []; }
     }
     const current = selectedUnitId ? state.units[selectedUnitId] : undefined;
     const remaining = current && res.nextState.units[current.id];
@@ -199,7 +199,11 @@ async function bootstrap(): Promise<void> {
     (unitIds,target) => dispatch({type:'RALLY_UNITS',unitIds,target}));
 
   const reviewUpgrades = (arrival: boolean) => showEraDispatch(() => state,
-    (unitId, targetTypeId) => issueCommand({type:'UPGRADE_UNIT', unitId, targetTypeId}), arrival);
+    (unitId, targetTypeId) => {
+      let recordError: string | undefined;
+      const events = issueCommand({type:'UPGRADE_UNIT', unitId, targetTypeId}, reason => { recordError = reason; });
+      return {events, recordError};
+    }, arrival, shared ? undefined : () => saveGameState(campaignId, state, history, guide.progress));
 
   async function offerTurnBriefing() {
     const human = state.civs[state.activeCivIndex]!;
@@ -314,11 +318,15 @@ async function bootstrap(): Promise<void> {
   };
   hud = new HudController(state, {
     history: () => history,
-    onReviewUpgrades: () => storageAction(async () => {
-      const before = state;
-      await reviewUpgrades(false);
-      if (!shared && state !== before) await saveGameState(campaignId, state, history, guide.progress);
-    }, 'Could not save your refits. Use Save to try again.'),
+    onReviewUpgrades: async () => {
+      if (busy) return;
+      await storageAction(() => reviewUpgrades(false), 'Could not open the upgrade review.');
+      // Let the browser finish closing the dialog and removing the HUD's inert state.
+      requestAnimationFrame(() => {
+        if (!document.querySelector('dialog[open]'))
+          (document.getElementById('btn-review-upgrades') ?? document.getElementById('btn-end-turn'))?.focus({preventScroll:true});
+      });
+    },
     campaignKey: () => shared ? 'table.' + shared.id : campaignId,
     onLoyaltySurvey:cityId=>mapView.showLoyalty(cityId),
     dispatch,

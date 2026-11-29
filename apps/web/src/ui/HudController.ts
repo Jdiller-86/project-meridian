@@ -322,6 +322,7 @@ export class HudController {
       const ready = refits.filter(order => !order.reason).length;
       const button = add(ready ? 'Unit upgrades · ' + ready + ' ready' : 'Review unit upgrades', this.actions.onReviewUpgrades);
       button.setAttribute('aria-haspopup','dialog');
+      button.id = 'btn-review-upgrades';
       button.setAttribute('aria-controls','era-dispatch');
     }
     for (const choice of this.pendingChoices())

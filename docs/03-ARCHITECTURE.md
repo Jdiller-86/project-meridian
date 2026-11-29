@@ -1,6 +1,6 @@
 # 03 — Technical Architecture & Implementation Spec
 
-This document specifies the web-first monorepo architecture, TypeScript data contracts, **2:1 isometric square-grid** math, **[PixiJS 8](https://pixijs.com/8.x/guides/getting-started/intro)** living-cartography rendering pipeline, and cross-platform packaging path via **[Tauri 2.0](https://v2.tauri.app/start/)** and **[Capacitor](https://capacitorjs.com/docs/getting-started)**.
+This document specifies the web-first monorepo architecture, TypeScript data contracts, **2:1 isometric square-grid** math, **[PixiJS 8](https://pixijs.com/8.x/guides/getting-started/intro)** living-cartography rendering pipeline, and desktop distribution via the Go launcher in `packaging/desktop`.
 
 ---
 
@@ -22,19 +22,21 @@ project-meridian/
 │       │   ├── state/           # GameState, Tile, City, Unit, Civ interfaces
 │       │   ├── commands/        # Command union types + pure reducer applyCommand(state, cmd)
 │       │   ├── systems/         # combat.ts, economy.ts, borders.ts, mapgen.ts, pathfinding.ts, victory.ts
-│       │   ├── ai/              # utilityAI.ts, tacticalAI.ts, diplomacyAI.ts
+│       │   ├── ai/              # utilityAI.ts chooses and issues simulation commands
 │       │   ├── rng/             # Mulberry32 deterministic PRNG
 │       │   └── index.ts
-│       └── test/                # Vitest unit tests + headless 100-game AI balance runner
+│       ├── test/                # Vitest rules and campaign regressions
+│       └── bench.ts             # Headless AI campaign benchmark
+├── packaging/desktop/           # Go desktop launcher and package builder
 └── apps/
-    └── web/                     # Vite + TypeScript + PixiJS 8 + React (or Svelte) HUD
+    └── web/                     # Vite, PixiJS 8 and a vanilla TypeScript HUD
         ├── src/
-        │   ├── renderer/        # IsoCamera, TileLayer, BorderLayer, AmbientFXLayer, UnitLayer, FogLayer
-        │   ├── ui/              # TopBar, CityModal, TechTreeModal, CombatPreview, DiplomacyDrawer, VictoryDrawer
-        │   ├── store/           # Thin bridge subscribing to sim-core snapshots & dispatching GameCommands
+        │   ├── renderer/        # IsoMapView, TerrainGround, CameraMotion, AmbientWorldLayer
+        │   ├── ui/              # HudController, CityScreen, TechTreeModal, DiplomacyScreen, VictoryPanel
         │   ├── storage/         # IndexedDB save/load + JSON import/export
         │   └── main.ts
-        ├── public/assets/       # 2x TexturePacker atlases (hand-inked tiles, units, animated FX)
+        ├── public/assets/       # Map art, units, interface art and audio
+        ├── rooms/               # Hosted turn handoff and campaign reports
         └── vite.config.ts
 ```
 
@@ -220,7 +222,7 @@ Built on [PixiJS 8](https://pixijs.com/8.x/guides/getting-started/intro) (WebGPU
 
 ## 5. HTML/CSS Strategy HUD & Persistence
 
-- **Why HTML/CSS Overlay over PixiJS:** Strategy games are 50% map and 50% crisp typography (tech trees, city build queues, diplomacy modifiers, combat breakdowns). Rendering the HUD in React/Svelte + CSS on top of the full-screen `<canvas>` gives accessible keyboard navigation, instant responsive mobile layouts, and zero blurry canvas text.
+- **Why HTML/CSS Overlay over PixiJS:** Strategy games are 50% map and 50% crisp typography (tech trees, city build queues, diplomacy modifiers, combat breakdowns). Rendering the HUD with TypeScript, HTML and CSS on top of the full-screen `<canvas>` gives accessible keyboard navigation, instant responsive mobile layouts, and zero blurry canvas text.
 - **Persistence (Local-First):**
   - Auto-save `GameState` JSON + `commandLog` to browser **IndexedDB** at the start of every turn (compressed with native browser `CompressionStream('gzip')` to keep saves under `150 KB`).
   - One-click `.meridian.json` export/import for sharing saves or reproducing bug reports.
@@ -229,8 +231,7 @@ Built on [PixiJS 8](https://pixijs.com/8.x/guides/getting-started/intro) (WebGPU
 
 ## 6. Cross-Platform Packaging Path
 
-Because the entire app is a static Vite bundle (`dist/`) with zero server requirement for v1:
+The Vite bundle supports offline solo play. The hosted web version also connects to the shared-room service.
 
-- **Web / PWA (Primary Launch):** Host on any static edge host or self-hosted Caddy server with a Service Worker for full offline play.
-- **Desktop (Windows / macOS / Linux):** Wrap `apps/web/dist` with [Tauri 2.0](https://v2.tauri.app/start/) for tiny native binaries, native file-dialog saves, and optional Steamworks integration later.
-- **Mobile (iOS / Android):** Wrap `apps/web/dist` with [Capacitor](https://capacitorjs.com/docs/getting-started) (or Tauri 2.0 Mobile), enabling touch pinch-zoom, safe-area HUD insets, and native haptics on combat clashes and End Turn.
+- **Web / PWA:** Caddy serves the web build with a service worker for offline play.
+- **Desktop:** The Go launcher embeds the web build and opens it in its own fullscreen browser window. Release packaging and optional Tauri and Capacitor wrappers are documented in [Packaging](PACKAGING.md).
