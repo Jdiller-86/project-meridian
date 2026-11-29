@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { BUILDINGS_BY_ID } from '@meridian/content';
+import { applyCommand, productionOrder, restoreGameState } from '../src/index.js';
+import { established } from './established.js';
+
+it.each(['symposium', 'trade_fair', 'arts_festival'])('%s needs its venue and pays once when production finishes', id => {
+  const state = established(2026), civ = state.civs[0]!;
+  const city = Object.values(state.cities).find(c => c.ownerCivId === civ.id)!;
+  const def = BUILDINGS_BY_ID[id]!, program = def.program!;
+  civ.gold = 500; civ.activeTechId = null;
+  if (def.unlockTech && !civ.unlockedTechs.includes(def.unlockTech)) civ.unlockedTechs.push(def.unlockTech);
+  city.productionQueue = []; city.buildings = [];
+  const queue = {type:'QUEUE_PRODUCTION', cityId:city.id, kind:'project', id} as const;
+  expect(applyCommand(state,queue).events[0]?.type).toBe('COMMAND_REJECTED');
+  city.buildings.push(program.venue);
+  city.productionProgress = def.cost - 1;
+  const queued = applyCommand(state,queue);
+  expect(queued.events[0]?.type).toBe('QUEUE_CHANGED');
+  const saved = restoreGameState(JSON.parse(JSON.stringify(queued.nextState)));
+  expect(applyCommand(saved,{type:'RUSH_BUY',cityId:city.id}).events[0]?.type).toBe('COMMAND_REJECTED');
+  const end = {type:'END_TURN',civId:civ.id} as const;
+  const without = applyCommand(state,end).nextState;
+  const {nextState,events} = applyCommand(saved,end);
+  expect(events).toContainEqual(expect.objectContaining({type:'PRODUCTION_COMPLETED',id,kind:'project'}));
+  expect(nextState.cities[city.id]!.productionQueue).toHaveLength(0);
+  expect(nextState.cities[city.id]!.caravans ?? 0).toBe(0);
+  expect(nextState.civs[0]!.gold - without.civs[0]!.gold).toBe(program.yield === 'gold' ? 100 : 0);
+  expect(nextState.civs[0]!.techProgress - without.civs[0]!.techProgress).toBe(program.yield === 'science' ? 36 : 0);
+  expect(nextState.cities[city.id]!.cultureTotal - without.cities[city.id]!.cultureTotal).toBe(program.yield === 'culture' ? 60 : 0);
+  expect(nextState.civs[0]!.greatPersonCulture! - without.civs[0]!.greatPersonCulture!).toBe(program.yield === 'culture' ? 60 : 0);
+  nextState.activeCivIndex = 0;
+  expect(applyCommand(nextState,queue).events[0]?.type).toBe('QUEUE_CHANGED');
+});
+
+it('lets a safe city host a festival to finish the cultural path and earn a Great Person', () => {
+  const state = established(123), civ = state.civs[0]!;
+  const city = Object.values(state.cities).find(c => c.ownerCivId === civ.id)!;
+  city.buildings = ['temple']; city.wonders = ['united_nations']; city.productionQueue = [];
+  civ.greatPersonCulture = 200; civ.culturalMilestones = 19; city.productionProgress = 25;
+  const order = productionOrder(state,city)!;
+  expect(order).toMatchObject({type:'SET_PRODUCTION',id:'arts_festival'});
+  const ready = applyCommand(state,order).nextState;
+  expect(applyCommand(ready,{type:'END_TURN',civId:civ.id}).nextState.winner).toEqual({civId:civ.id,victoryType:'cultural'});
+});

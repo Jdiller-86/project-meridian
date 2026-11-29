@@ -1,3 +1,4 @@
+import { programReward } from './cityPrograms.js';
 import { spyReport } from './espionage.js';
 import { campaignYear } from './campaignYear.js';
 import { TECHS_BY_ID, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, VICTORY_STAGES } from '@meridian/content';
@@ -89,7 +90,9 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       } else if (event.kind !== 'wonder') {
         const unit = event.kind === 'unit';
         const name = (unit ? UNITS_BY_ID[event.id] : BUILDINGS_BY_ID[event.id])!.name;
-        record(name + (unit ? ' trained' : ' completed'), (unit ? 'Trained in ' : 'Built in ') + city.name + '.');
+        const reward = programReward(event.id);
+        record(name + (unit ? ' trained' : ' completed'), reward ? city.name + ' earned ' + reward + '.' :
+          (unit ? 'Trained in ' : 'Built in ') + city.name + '.');
       }
     } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'SEND_DELEGATION' &&
         [event.civId,event.targetCivId].includes(human.id)) {

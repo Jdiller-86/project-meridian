@@ -1,4 +1,4 @@
-import { canLaunch, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
+import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
   TECHS_BY_ID,
@@ -135,6 +135,14 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
     });
   }
   for (const b of builds.buildings) {
+    if (b.program) {
+      if (threat > garrison || s.conquestOnly || cities.some(c => c.id !== city.id && c.productionQueue.some(p => p.id === b.id))) continue;
+      const finish = b.program.yield === 'culture' ? civ.culturalMilestones >= CULTURAL_TARGET - 2 && civ.culturalMilestones < CULTURAL_TARGET && cities.some(c => c.wonders?.includes('united_nations')) :
+        b.program.yield === 'gold' ? civ.unlockedTechs.includes('economics') && civ.gold < ECONOMIC_TARGET && civ.gold + b.program.amount * 2 >= ECONOMIC_TARGET :
+        personality.style === 'Scholar' && civ.activeTechId === 'space_flight' && cities.some(c => c.wonders?.includes('apollo_program'));
+      if (finish) candidates.push({ score: 20, cmd: {type:'SET_PRODUCTION',cityId:city.id,kind:'project',id:b.id} });
+      continue;
+    }
     if (b.kind === 'project') {
       if (threat <= garrison && caravanDestinations(s,city).length)
         candidates.push({score: 5 * personality.infrastructure, cmd:{type:'SET_PRODUCTION',cityId:city.id,kind:'project',id:b.id}});

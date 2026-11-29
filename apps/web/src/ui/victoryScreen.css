@@ -72,6 +72,9 @@
 #victory-pin img { width: 24px; height: 24px; object-fit: contain; }
 #victory-pin[aria-pressed=true] { border-image-source: var(--folio-pine); color: #fff2cf; }
 #victory-goal { display: block; color: #294a3d; margin: 4px 0; font: 650 1.2rem/1.25 var(--font-body); }
+#victory-program { border-top: 1px solid #b79d72; padding: 6px 0 9px; }
+#victory-program p { margin: 0 0 5px; line-height: 1.35; }
+#victory-program button { max-width: 100%; white-space: normal; }
 #victory-goal-hint, #victory-stages > p { margin: 4px 0 8px; }
 #victory-goal-hint:empty { display: none; }
 #victory-stages summary { display: flex; align-items: center; gap: 6px; cursor: var(--cursor-action); color: #473c25; font-weight: 650; }

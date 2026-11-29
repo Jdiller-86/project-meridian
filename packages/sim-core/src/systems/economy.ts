@@ -269,6 +269,7 @@ export function getAvailableBuilds(
     if (b.unlockTech && !unlocked.has(b.unlockTech)) return false;
     if (b.requiresOwnedTerrain && !state.map.tiles.some(t => t.ownerCityId === city.id && t.terrain === b.requiresOwnedTerrain)) return false;
     if (b.kind === 'building') return !city.buildings.includes(b.id);
+    if (b.program) return city.buildings.includes(b.program.venue);
     if (b.kind === 'project') {
       const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
       return built < capacity && (built + queued < capacity || city.productionQueue.some(p => p.id === b.id));
@@ -353,7 +354,14 @@ export function completeCityProduction(
       }
     }
   } else if (activeItem.kind === 'project') {
-    city.caravans = (city.caravans ?? 0) + 1;
+    const program = BUILDINGS_BY_ID[activeItem.id]?.program;
+    if (activeItem.id === 'caravan') city.caravans = (city.caravans ?? 0) + 1;
+    else if (program?.yield === 'gold') civ.gold += program.amount;
+    else if (program?.yield === 'science') civ.techProgress += program.amount;
+    else if (program?.yield === 'culture') {
+      city.cultureTotal += program.amount;
+      civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + program.amount;
+    }
   } else if (activeItem.kind === 'wonder') {
     if (BUILDINGS_BY_ID[activeItem.id]?.kind === 'module') civ.spaceshipModules.push(activeItem.id);
     else {

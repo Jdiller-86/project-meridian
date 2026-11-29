@@ -5,6 +5,21 @@
     "description": "Outfit a reusable trading caravan. Open Trade in its home city to choose a surveyed overland route. Caravans build roads and bring home food or gold."
   },
   {
+    "id": "symposium", "name": "Scholars’ Symposium", "kind": "project", "era": 1, "unlockTech": "writing",
+    "cost": 24, "maintenance": 0, "effects": {}, "program": {"venue":"library","yield":"science","amount":36},
+    "description": "Gather scholars at this city’s Library. Their research goes toward your current or next discovery."
+  },
+  {
+    "id": "trade_fair", "name": "Trade Fair", "kind": "project", "era": 2, "unlockTech": "currency",
+    "cost": 28, "maintenance": 0, "effects": {}, "program": {"venue":"market","yield":"gold","amount":100},
+    "description": "Invite merchants to this city’s Market. The fair pays its proceeds into your treasury."
+  },
+  {
+    "id": "arts_festival", "name": "Festival of Arts", "kind": "project", "era": 1, "unlockTech": null,
+    "cost": 26, "maintenance": 0, "effects": {}, "program": {"venue":"temple","yield":"culture","amount":60},
+    "description": "Host artists at this city’s Temple. Their work grows local culture and counts toward your next Great Person."
+  },
+  {
     "id": "granary",
     "name": "Granary",
     "era": 1,
@@ -47,7 +62,7 @@
       "culturePerTurn": 2,
       "science": 2
     },
-    "description": "Adds 2 base Science. Increases city Science output by +50% and adds +2 Culture per turn."
+    "description": "Adds 2 base Science. Increases city Science output by +50% and adds +2 Culture per turn. Hosts the Scholars’ Symposium."
   },
   {
     "id": "courthouse",
@@ -72,7 +87,7 @@
       "happiness": 2,
       "culturePerTurn": 2
     },
-    "description": "Adds +2 Happiness and +2 Culture per turn."
+    "description": "Adds +2 Happiness and +2 Culture per turn. Hosts the Festival of Arts."
   },
   {
     "id": "harbor",
@@ -111,7 +126,7 @@
         "trade": 1
       }
     },
-    "description": "Adds 1 trade to worked Plains, Grassland and Coast, then increases city trade by 50%."
+    "description": "Adds 1 trade to worked Plains, Grassland and Coast, then increases city trade by 50%. Hosts the Trade Fair."
   },
   {
     "id": "university",

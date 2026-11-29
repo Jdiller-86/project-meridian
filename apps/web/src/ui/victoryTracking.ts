@@ -71,6 +71,8 @@ export class VictoryTracking {
     };
   }
 
+  firstPin(): Path | undefined { return this.pinned.values().next().value; }
+
   render(state: GameState, selected?: Path) {
     const human = state.civs.find(c => c.isHuman)!;
     const storageKey = 'meridian.victory-pins.' + this.campaignKey() + '.' + human.id;

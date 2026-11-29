@@ -1,5 +1,7 @@
-import { CIVS_BY_ID } from '@meridian/content';
+import { programReward } from './cityPrograms.js';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
 import {
+  ECONOMIC_TARGET, CULTURAL_TARGET,
   canContinueConquest,
   canLaunch,
   isEliminated,
@@ -12,6 +14,8 @@ import { paths, pathStatus, type Path } from './victoryPaths.js';
 import { VictoryTracking } from './victoryTracking.js';
 import './victoryScreen.css';
 
+const pathPrograms = { tech: 'symposium', economic: 'trade_fair', cultural: 'arts_festival' } as const;
+
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -21,6 +25,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
 export class VictoryPanel {
   private readonly screen = document.querySelector<HTMLDialogElement>('#victory-screen')!;
   private path: Path = 'domination';
+  private lastViewer = '';
   private readonly tracking: VictoryTracking;
   private opener?: HTMLElement;
   private readonly toggle = document.getElementById('btn-victory')!;
@@ -31,7 +36,8 @@ export class VictoryPanel {
     launch: () => void,
     restart: () => void,
     continueConquest: () => void,
-    campaignKey: () => string,
+    private readonly campaignKey: () => string,
+    private readonly reviewProduction: (cityId: string, itemId: string) => void,
   ) {
     this.tracking = new VictoryTracking(campaignKey, (path, source) => this.open(path, source));
     const nav = document.getElementById('victory-paths')!;
@@ -43,9 +49,10 @@ export class VictoryPanel {
       nav.append(button);
     }
     this.toggle.onclick = () => {
-      const human = this.state().civs.find(c => c.isHuman)!;
-      const path = this.state().conquestOnly ? 'domination' :
-        canLaunch(human) || human.arrivalTurn !== undefined ? 'tech' : this.path;
+      const state = this.state(), human = state.civs.find(c => c.isHuman)!;
+      const path = state.conquestOnly ? 'domination' : canLaunch(human) || human.arrivalTurn !== undefined ? 'tech' :
+        this.lastViewer === this.campaignKey() + '/' + human.id ? this.path :
+        this.tracking.firstPin() ?? this.openingPath(state, human.id);
       this.open(path, this.toggle);
     };
     document.getElementById('victory-close')!.onclick = () => this.close();
@@ -58,7 +65,16 @@ export class VictoryPanel {
     document.getElementById('new-campaign')!.onclick = restart;
     this.ending.oncancel = (event) => event.preventDefault();
   }
+  private openingPath(state: GameState, owner: string): Path {
+    const cities = Object.values(state.cities).filter(c => c.ownerCivId === owner);
+    if (state.civs.some(r => r.id !== owner && state.cities['city_' + r.templateId + '_1']?.ownerCivId === owner)) return 'domination';
+    const venues = (path: keyof typeof pathPrograms) => cities.filter(c =>
+      c.buildings.includes(BUILDINGS_BY_ID[pathPrograms[path]]!.program!.venue)).length;
+    const best = (Object.keys(pathPrograms) as (keyof typeof pathPrograms)[]).sort((a,b) => venues(b) - venues(a))[0]!;
+    return venues(best) ? best : 'cultural';
+  }
   private open(path: Path, source: HTMLElement) {
+    this.lastViewer = this.campaignKey() + '/' + this.state().civs.find(c => c.isHuman)!.id;
     this.opener = source;
     this.path = path;
     this.screen.showModal();
@@ -128,6 +144,26 @@ export class VictoryPanel {
       button.querySelector('small')!.textContent = pathStatus(state, human, key).metric;
     }
     const path = paths[this.path], report = pathStatus(state, human, this.path);
+    const box = document.getElementById('victory-program')!;
+    box.hidden = this.path === 'domination' || (this.path === 'tech' && human.unlockedTechs.includes('space_flight')) ||
+      (this.path === 'economic' && human.gold >= ECONOMIC_TARGET) || (this.path === 'cultural' && human.culturalMilestones >= CULTURAL_TARGET);
+    if (!box.hidden && this.path !== 'domination') {
+      const project = BUILDINGS_BY_ID[pathPrograms[this.path]]!;
+      const venue = BUILDINGS_BY_ID[project.program!.venue]!;
+      const cities = Object.values(state.cities).filter(c => c.ownerCivId === human.id);
+      const host = cities.find(c => c.buildings.includes(venue.id));
+      const city = host ?? cities.find(c => c.isCapital) ?? cities[0];
+      const known = !project.unlockTech || human.unlockedTechs.includes(project.unlockTech);
+      const item = host ? project : venue;
+      box.querySelector('p')!.textContent = project.name + ' · ' + project.cost + ' production for ' + programReward(project.id) + '. ' +
+        (this.path === 'cultural' ? 'Counts toward your next Great Person. ' : '') +
+        (!known ? 'Research ' + TECHS_BY_ID[project.unlockTech!]!.name + ' to unlock the ' + venue.name + '.' :
+          !host ? 'Build a ' + venue.name + ' to host it.' : '');
+      const button = box.querySelector('button')!;
+      button.hidden = !city || !known;
+      button.textContent = 'Review ' + item.name + ' in ' + (city?.name ?? '');
+      button.onclick = city && known ? () => { this.close(); this.reviewProduction(city.id, item.id); } : null;
+    }
     document.getElementById('victory-path-name')!.textContent = path.name;
     document.getElementById('victory-rule')!.textContent = path.rule;
     this.screen.querySelector<HTMLImageElement>('#victory-illustration')!.src = path.image;

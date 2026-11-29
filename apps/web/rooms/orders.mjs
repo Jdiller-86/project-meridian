@@ -6,7 +6,7 @@ const coord = z.object({x:z.number().int().min(0).max(35),y:z.number().int().min
 const gold = z.number().int().nonnegative().max(10_000_000);
 const side = z.object({gold,resources:z.array(id).max(24),charts:z.boolean().optional()}).strict();
 const unit = {unitId:id}, city = {cityId:id}, civ = {civId:id}, rival = {...civ,targetCivId:id};
-const production = {...city,kind:z.enum(['unit','building','wonder']),id};
+const production = {...city,kind:z.enum(['unit','building','wonder','project']),id};
 const fields = {
   SPY_MISSION:{...civ,...city,rivalId:id,mission:z.enum(['payroll','research','sabotage'])},
   TERRAFORM_TILE:{...city,tile:coord,from:z.enum(['mountain','hills'])},

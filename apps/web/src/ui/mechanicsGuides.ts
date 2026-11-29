@@ -160,6 +160,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'victory', name: 'Winning the game', illustration: ['icons', 'victory'],
     introduction: 'Open Victory during a campaign to compare civilizations and check what your chosen victory still requires.',
     sections: [
+      ['City programs', 'In Victory, select a peaceful path to review its program in a city. The Scholars’ Symposium at a Library advances research, a Trade Fair at a Market earns gold, and a Festival of Arts at a Temple grows culture and helps attract Great People. Each takes a production slot and can be repeated after completion.'],
       ['Following a path', 'Each path offers optional goals on the way to victory. At the end of your turn, the game records every goal you have reached in your chronicle. Select Pin to map on any paths you want to follow. Select a pinned goal to reopen its page.'],
       ['Domination', 'Control every city on the map, including ordinary towns and captured capitals. Victory is checked at the end of your turn. Rivals still seeking their first city can keep the campaign alive. After a solo victory, choose Continue conquest to play for the remaining cities.'],
       ['Spaceflight', `Build the Apollo Program and every spaceship module. With Space Flight researched, choose Launch spaceship in Victory. Your ship wins on arrival ${ARRIVAL_TURNS} turns after launch.`],

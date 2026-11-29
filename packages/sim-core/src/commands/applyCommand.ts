@@ -7,7 +7,7 @@ import {
   resolveDiplomacy,
   updateContacts,
 } from '../systems/diplomacy.js';
-import { CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
@@ -539,6 +539,8 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       if (!activeItem) return reject(nextState, cmd.type, 'No active production item');
       if (activeItem.kind === 'wonder')
         return reject(nextState, cmd.type, 'Cannot rush-buy Wonders');
+      if (activeItem.kind === 'project' && BUILDINGS_BY_ID[activeItem.id]?.program)
+        return reject(state, cmd.type, 'City programs must be completed with production.');
 
       const civ = nextState.civs.find((c) => c.id === city.ownerCivId);
       if (!civ) return reject(nextState, cmd.type, 'Civilization not found');

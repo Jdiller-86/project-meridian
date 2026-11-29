@@ -93,6 +93,7 @@ export const BuildingDefSchema = z.object({
   unlockTech: z.string().min(1).nullable(),
   cost: z.number().int().min(1),
   kind: z.enum(['building', 'wonder', 'module', 'project']).default('building'),
+  program: z.object({ venue: z.string().min(1), yield: z.enum(['science','gold','culture']), amount: z.number().int().positive() }).strict().optional(),
   requiresOwnedTerrain: TerrainIdSchema.optional(),
   maintenance: z.number().int().min(0),
   effects: z

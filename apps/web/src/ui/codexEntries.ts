@@ -1,3 +1,4 @@
+import { programReward, projectArt } from './cityPrograms.js';
 import { unitPortrait } from './unitArt.js';
 import { mechanicsGuides } from './mechanicsGuides.js';
 import {
@@ -141,13 +142,14 @@ for (const b of BUILDING_LIST)
     category: 'buildings',
     name: b.name,
     kind: eras[b.era - 1] + ' ' + b.kind,
-    image: '/assets/city-ledger/projects/' + b.id + '.webp',
+    image: projectArt(b.id),
     description: b.description,
     facts: facts({
       [b.id === 'world_bank' ? 'Construction turns' : 'Production']: b.cost,
-      'Gold upkeep': b.maintenance,
+      ...(b.program ? { 'On completion': programReward(b.id) } : { 'Gold upkeep': b.maintenance }),
     }),
-    links: [group('Required technology', b.unlockTech ? [techKey(b.unlockTech)] : [])],
+    links: [group('Required technology', b.unlockTech ? [techKey(b.unlockTech)] : []),
+      ...(b.program ? [group('Required building', ['buildings/' + b.program.venue])] : [])],
   });
 for (const t of TERRAIN_LIST) {
   add({

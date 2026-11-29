@@ -1,3 +1,4 @@
+import { programReward, projectArt } from './cityPrograms.js';
 import { insightNote } from './insightNote.js';
 import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
@@ -105,6 +106,14 @@ export class CityScreen {
     id('city-pages').scrollTop = 0;
   }
 
+  reviewProduction(cityId: string, itemId: string) {
+    this.open(cityId);
+    const order = this.dialog.querySelector<HTMLButtonElement>('[data-city-action="add-' + CSS.escape(itemId) + '"]');
+    if (!order) return;
+    order.scrollIntoView({ block: 'center' });
+    if (!order.disabled) order.focus({ preventScroll: true });
+  }
+
   render() {
     if (!this.dialog.open) return;
     const state = this.state();
@@ -165,8 +174,8 @@ export class CityScreen {
     current.replaceChildren();
     const finished = city.lastCompletedProduction;
     if (finished) {
-      current.append(entry(orderName(finished), 'Last completed · Turn ' + finished.turn,
-        finished.kind === 'unit' ? unitPortrait(finished.id) : asset('projects/' + finished.id)));
+      current.append(entry(orderName(finished), ['Last completed · Turn ' + finished.turn, programReward(finished.id)].filter(Boolean).join(' · '),
+        finished.kind === 'unit' ? unitPortrait(finished.id) : projectArt(finished.id)));
     }
     rush.hidden = !head;
     id('city-rush-note').textContent = '';
@@ -181,7 +190,7 @@ export class CityScreen {
       project.className = 'current-project';
       const caption = el('div');
       caption.append(el('small', 'Producing'), el('h4', orderName(head)));
-      project.append(image(head.kind === 'unit' ? unitPortrait(head.id) : asset('projects/' + head.id)), caption);
+      project.append(image(head.kind === 'unit' ? unitPortrait(head.id) : projectArt(head.id)), caption);
       current.append(project,
         progress('City production', city.productionProgress, cost),
         el('p', Math.floor(city.productionProgress) + ' / ' + cost + (fixed ? ' turns' : ' production') + ' · ' +
@@ -189,11 +198,12 @@ export class CityScreen {
       const price = calculateRushBuyCost(cost, city.productionProgress,
         head.kind === 'unit' && civ.era === 4 ? CIVS_BY_ID[civ.templateId]?.effects.unitRushDiscount : 0);
       rush.textContent = 'Rush buy · ' + price + ' gold';
-      rush.hidden = head.kind === 'wonder';
+      const mustBuild = head.kind === 'wonder' || !!BUILDINGS_BY_ID[head.id]?.program;
+      rush.hidden = mustBuild;
       rush.disabled = !ready || civ.gold < price;
       id('city-rush-note').textContent = !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
         fixed ? 'Moving the World Bank out of first place resets its construction time.' :
-        head.kind === 'wonder' ? 'This project must be built over time.' : 'Treasury · ' + civ.gold + ' gold';
+        mustBuild ? 'This project must be built over time.' : 'Treasury · ' + civ.gold + ' gold';
     }
     id('city-queue').replaceChildren(...city.productionQueue.map((order, index, queue) => {
       const item = el('li');
@@ -209,13 +219,13 @@ export class CityScreen {
     }));
     const list = id('city-build-list');
     list.replaceChildren();
-    for (const def of [...avail.units, ...avail.buildings]) {
+    for (const def of [...avail.buildings.filter(b => b.program), ...avail.units, ...avail.buildings.filter(b => !b.program)]) {
       const kind = 'attack' in def ? 'unit' : def.kind === 'module' ? 'wonder' : def.kind;
       if (this.filter.value !== 'all' && this.filter.value !== (kind === 'project' ? 'wonder' : kind)) continue;
       const cost = getProductionItemCost(kind, def.id, civ);
       const stats = 'attack' in def ? 'Attack ' + def.attack + ' · Defense ' + def.defense + ' · Moves ' + def.move +
-        (def.sightBonus ? ' · +' + def.sightBonus + ' sight' : '') : undefined;
-      const row = entry(def.name, 'attack' in def ? def.role : def.description + insightNote(state, civ, def.id), kind === 'unit' ? unitPortrait(def.id) : asset('projects/' + def.id), stats);
+        (def.sightBonus ? ' · +' + def.sightBonus + ' sight' : '') : programReward(def.id) || undefined;
+      const row = entry(def.name, 'attack' in def ? def.role : def.description + insightNote(state, civ, def.id), kind === 'unit' ? unitPortrait(def.id) : projectArt(def.id), stats);
       const choice = el('div');
       choice.className = 'city-price';
       choice.append(el('small', cost + (def.id === 'world_bank' ? ' turns' : ' prod.')));

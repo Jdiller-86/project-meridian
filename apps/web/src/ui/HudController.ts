@@ -136,6 +136,7 @@ export class HudController {
     () => this.actions.onNewGame(),
     () => this.actions.onEndTurn(true),
     () => this.actions.campaignKey(),
+    (cityId, itemId) => this.cities.reviewProduction(cityId, itemId),
   );
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),

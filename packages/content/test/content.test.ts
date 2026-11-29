@@ -15,7 +15,7 @@ describe('@meridian/content datasets', () => {
     expect(TERRAIN_LIST).toHaveLength(9);
     expect(UNIT_LIST).toHaveLength(19);
     expect(TECH_LIST).toHaveLength(37);
-    expect(BUILDING_LIST).toHaveLength(25);
+    expect(BUILDING_LIST).toHaveLength(28);
     expect(BUILDING_LIST.find(b => b.id === 'caravan')).toMatchObject({kind:'project', unlockTech:'currency'});
     expect(RESOURCE_LIST).toHaveLength(16);
     expect(CIV_LIST).toHaveLength(6);
@@ -67,6 +67,10 @@ describe('@meridian/content datasets', () => {
     }
 
     for (const building of BUILDING_LIST) {
+      if (building.program) {
+        expect(building.kind).toBe('project');
+        expect(BUILDING_LIST.find(b => b.id === building.program!.venue)).toMatchObject({kind:'building', unlockTech:building.unlockTech});
+      }
       if (building.unlockTech !== null) {
         expect(TECHS_BY_ID[building.unlockTech]).toBeDefined();
       }
