@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, SCENARIOS, HEALING, SITE_DEFENSES } from '@meridian/content';
+import { BUILDINGS_BY_ID, SCENARIOS, HEALING, POSITION_DEFENSE, SITE_DEFENSES } from '@meridian/content';
 import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET } from '@meridian/sim-core';
 
 interface Guide {
@@ -56,7 +56,7 @@ export const mechanicsGuides: Guide[] = [
       ['Compare targets', 'When your selected unit can attack this turn, the odds panel marks a target In range and shows its tile coordinates. Hover over another reachable enemy to keep that matchup on screen. Hovering over a more distant unit gives you a temporary comparison.'],
       ['Fire a bow', 'Select an archer and choose Shoot to highlight visible enemies up to two tiles away, including diagonals. Select a red target or choose Fire shot in its forecast. A hit deals up to two HP. The archer stays in place, takes no return damage, and spends its attack even on a miss. A bow shot cannot occupy a city.'],
       ['Upgrade a unit', 'Every unit a city trains has an upgrade path. Open its Codex entry to see the research and gold needed for the next step. The last step is a field refit purchased for an existing unit. Each new era opens a review of your forces. Reopen Unit upgrades on the map whenever your troops have researched replacements. Bring them onto your territory with movement left. The review shows each price and any missing resources. An upgrade costs the difference in production costs in gold, tripled for an army. The unit keeps its health and veteran rank and spends its remaining movement.'],
-      ['Choose your ground', 'Read the terrain beneath the two strength totals. The target tile determines the bonus, and the displayed strengths and odds already include it. Forests and hills give defenders cover. Ships gain defense in coastal water. Horsemen, knights, and tanks gain attack strength when striking into plains. Fortification and city walls can add further defense.'],
+      ['Choose your ground', `Read the terrain beneath the two strength totals. The target tile determines the bonus, and the displayed strengths and odds already include it. Forests and hills give defenders cover. Ships gain defense in coastal water. Horsemen, knights, and tanks gain attack strength when striking into plains. Terrain, Fortify, a city’s Archer garrison and City Walls together add up to ${POSITION_DEFENSE.maximumPercent}% defensive strength.`],
       ['City militia and camp guards', `Every city starts with a militia of strength ${SITE_DEFENSES.city.strength} and ${SITE_DEFENSES.city.hp} HP. A camp has guards of strength ${SITE_DEFENSES.camp.strength} and ${SITE_DEFENSES.camp.hp} HP. Units on the tile fight first. Keep a combat unit beside the site to maintain the siege. Otherwise the defenders recover 1 HP at the end of their turn. Archers can wear it down from two tiles away. Send a close-combat unit to occupy the site.`],
       ['Attack a settlement', 'Select a combat unit and click a visible foreign unit or city in striking distance. At peace, you can review the consequences and choose Attack now to start a surprise war. Melee units must be adjacent and archers can fire from two tiles away. Barbarians are already hostile. Defeat the defenders to take a city. Multiple defenders may require several attacks. Taking an established civilization’s last city eliminates it and disbands its remaining forces.'],
     ],
@@ -67,7 +67,7 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'A wounded unit can hold a defensive position or spend its remaining moves to recover faster.',
     sections: [
       ['Rest a wounded unit', `Choose Rest while the unit has movement left. Rest ends fortification and adds ${HEALING.restBonusHp} HP to each turn of healing. The unit leaves the ready-unit rotation until it reaches full health or you choose Wake. Waking it does not refund spent movement.`],
-      ['Hold a position', 'Fortify spends the unit’s remaining movement and strengthens its defense. Fortified units heal each turn. A unit that keeps its full movement allowance also heals.'],
+      ['Hold a position', `Fortify spends the unit’s remaining movement for up to ${POSITION_DEFENSE.fortifiedPercent}% extra defensive strength. Fortified units heal each turn. A unit that keeps its full movement allowance also heals.`],
       ['Pick a recovery site', 'Healing is fastest in one of your cities, followed by your territory, then the field. A badly wounded defender can recover sooner if you rotate it back to the city.'],
     ],
     related: ['mechanics/combat', 'mechanics/movement'],

@@ -1,6 +1,6 @@
 import { visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
-import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, POSITION_DEFENSE, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
 import type { CombatTerrain, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
@@ -49,13 +49,28 @@ function getCityAt(state: GameState, coord: GridCoord): City | undefined {
   return Object.values(state.cities).find((c) => c.pos.x === wx && c.pos.y === coord.y);
 }
 
-function fortifications(city: City, opponent?: Unit): CombatModifier[] {
-  return city.buildings.flatMap(id => {
-    const building = BUILDINGS_BY_ID[id];
-    const bonus = building?.effects.cityDefenseBonus;
-    if (!bonus || (id === 'city_walls' && opponent && UNITS_BY_ID[opponent.typeId]?.ignoresWalls)) return [];
-    return [{label:building.name, value:bonus}];
-  });
+function positionDefense(tile: Tile, city?: City, opponent?: Unit, unit?: Unit) {
+  const terrain = TERRAIN_BY_ID[tile.terrain]!;
+  const modifiers: CombatModifier[] = [];
+  let remaining = POSITION_DEFENSE.maximumPercent;
+  function add(label: string, percent: number) {
+    const used = Math.min(remaining, percent);
+    if (used > 0) modifiers.push({label, value: used / 100});
+    remaining -= used;
+    return used / 100;
+  }
+  const terrainBonus = add(terrain.name, Math.round(terrain.defenseBonus * 100));
+  if (unit?.fortified) add('Fortified', POSITION_DEFENSE.fortifiedPercent);
+  if (city && (!unit || city.ownerCivId === unit.ownerCivId)) {
+    if (unit?.typeId === 'archer') add('Garrison Archer', POSITION_DEFENSE.garrisonArcherPercent);
+    for (const id of city.buildings) {
+      const building = BUILDINGS_BY_ID[id];
+      if (!building?.effects.cityDefenseBonus) continue;
+      if (id === 'city_walls' && opponent && UNITS_BY_ID[opponent.typeId]?.ignoresWalls) continue;
+      add(building.name, Math.round(building.effects.cityDefenseBonus * 100));
+    }
+  }
+  return {modifiers, terrainBonus, bonus: (POSITION_DEFENSE.maximumPercent - remaining) / 100};
 }
 
 export function computeEffectiveStrength(
@@ -86,7 +101,8 @@ export function computeEffectiveStrength(
   let modPct = campaignHandicap(state, civ).strengthPercent / 100;
   if (modPct) modifiers.push({label: state.difficulty!, value: modPct});
   const terrain = TERRAIN_BY_ID[targetTile.terrain]!;
-  const terrainBonus = isAttacker ? (def?.mounted ? terrain.mountedAttackBonus ?? 0 : 0) : terrain.defenseBonus;
+  let terrainBonus = isAttacker && def?.mounted ? terrain.mountedAttackBonus ?? 0 : 0;
+  let positionModifiers: CombatModifier[] = [];
   if (terrainBonus) {
     modPct += terrainBonus;
     modifiers.push({ label: terrain.name, value: terrainBonus });
@@ -131,25 +147,15 @@ export function computeEffectiveStrength(
     }
   }
   if (!isAttacker) {
-    if (unit.fortified) {
-      modPct += 0.5;
-      modifiers.push({ label: 'Fortified', value: 0.5 });
-    }
-    const city = getCityAt(state, targetTile);
-    if (city && city.ownerCivId === unit.ownerCivId) {
-      if (unit.typeId === 'archer') {
-        modPct += 0.5;
-        modifiers.push({ label: 'Garrison Archer', value: 0.5 });
-      }
-      for (const modifier of fortifications(city, opponent)) {
-        modPct += modifier.value;
-        modifiers.push(modifier);
-      }
-    }
+    const position = positionDefense(targetTile, getCityAt(state, targetTile), opponent, unit);
+    modPct += position.bonus;
+    terrainBonus = position.terrainBonus;
+    positionModifiers = position.modifiers;
+    modifiers.push(...positionModifiers);
   }
 
   const strength = Math.max(0.5, baseStat * armyMult * (1 + modPct));
-  return { strength, modifiers, terrainBonus };
+  return { strength, modifiers, terrainBonus, positionModifiers };
 }
 
 export function selectBestDefender(
@@ -253,16 +259,15 @@ function matchup(state: GameState, attacker: Unit, defender: Unit | null, tile: 
   if (defender) defense = computeEffectiveStrength(state, defender, false, tile, attacker);
   else {
     if (!site || site.owner === attacker.ownerCivId) return null;
-    const ground = TERRAIN_BY_ID[tile.terrain]!;
-    const modifiers: CombatModifier[] = [];
-    if (ground.defenseBonus) modifiers.push({label: ground.name, value: ground.defenseBonus});
-    if (site.city) modifiers.push(...fortifications(site.city, attacker));
-    defense = {strength: site.base.strength * (1 + modifiers.reduce((sum, m) => sum + m.value, 0)),
-      modifiers, terrainBonus: ground.defenseBonus};
+    const position = positionDefense(tile, site.city, attacker);
+    defense = {strength: site.base.strength * (1 + position.bonus), modifiers: position.modifiers,
+      terrainBonus: position.terrainBonus, positionModifiers: position.modifiers};
   }
   const unopposed = defender ? !!UNITS_BY_ID[defender.typeId]?.canFoundCity && !UNITS_BY_ID[attacker.typeId]?.rangedShot : site!.hp === 0;
+  const otherDefense = defense.positionModifiers.slice(defense.terrainBonus ? 1 : 0);
   const terrain = unopposed ? null : {
     id: tile.terrain, attackBonus: attack.terrainBonus, defenseBonus: defense.terrainBonus,
+    ...(otherDefense.length > 0 && {otherDefense}),
   };
   return {attack, defense, terrain, site, hp: defender?.hp ?? site!.hp,
     pAtkHits: attack.strength / (attack.strength + defense.strength)};

@@ -40,15 +40,15 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | **Grassland** | 2 | 0 | 1 | 1 | +0% | Prime city growth terrain |
 | **Plains** | 1 | 1 | 1 | 1 | +0% | Mounted units and tanks gain +25% attack into plains |
-| **Forest** | 1 | 2 | 0 | 2 | +50% | Strong early production & ambush cover |
-| **Hills** | 0 | 2 | 1 | 2 | +40% | Mines & defensive chokepoints |
+| **Forest** | 1 | 2 | 0 | 2 | +15% | Strong early production & ambush cover |
+| **Hills** | 0 | 2 | 1 | 2 | +10% | Mines & defensive chokepoints |
 | **Desert** | 0 | 1 | 1 | 1 | +0% | Hosts Oil, Gold, and Oasis (+2 Food) |
 | **Tundra** | 1 | 1 | 0 | 1 | +0% | Polar fringes; hosts Fur and Oil |
 | **Mountains** | 0 | 0 | 0 | Riflemen and Infantry spend their remaining movement to enter. Aircraft fly over. | — | Natural borders with nearby Iron/Coal |
-| **Coast** | 1 | 0 | 2 | 1 (Naval) | +15% | Sheltered water for naval defenders |
+| **Coast** | 1 | 0 | 2 | 1 (Naval) | +5% | Sheltered water for naval defenders |
 | **Ocean** | 0 | 0 | 1 | 1 (Deep Naval) | +0% | Ships can cross after Ancient Celestial Navigation |
 
-- **Rivers:** Run along tile edges (or river-overlay tiles), granting `+1 Trade` to adjacent land tiles, fresh water (no Aqueduct needed for size > 6), and a `+25%` defense bonus against attacks across the river.
+- **Rivers:** Run along tile edges (or river-overlay tiles), granting `+1 Trade` to adjacent land tiles and fresh water (no Aqueduct needed for size > 6).
 
 ---
 
@@ -84,6 +84,7 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
   - Combined promotion inheritance (keeps the highest veteran tier among the 3 units).
   - Full heal on formation and distinct triple-banner visual presentation on the map.
 - **Combat Resolution:** When attacking a stacked tile, the defender with the highest effective Defense automatically defends first. Attacking displays a live pre-combat preview showing **Attacker Effective Strength**, **Defender Effective Strength**, **Modifiers**, and **Estimated Win %**.
+- **Defensive position:** Terrain, Fortify (+10%), a garrisoned Archer (+5%) and City Walls (+15%) share a +20% defensive strength ceiling.
 - **Veterancy & Promotions:** Winning 2 combats promotes a unit to **Veteran** (`+50%` strength). Winning 4 combats promotes to **Elite** (`+75%` strength + 1 special trait such as *March*, *Blitz*, *Infiltration*, or *Guerrilla*).
 
 ### Core Unit Roster
@@ -93,7 +94,7 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 | **Settler** | Ancient | None | 0 | 1 | 2 | 40 | None | Founds a new city (consumes unit; requires Pop >= 2) |
 | **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Starting escort and early defender |
 | **Scout** | Ancient | None | 0 | 1 | 3 | 12 | None | Frontier exploration, +1 sight on all terrain |
-| **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Fires up to 2 tiles for 2 HP on hit, without moving or taking return damage. Early city garrison (`+50%` city defense). |
+| **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Fires up to 2 tiles for 2 HP on hit, without moving or taking return damage. Early city garrison (`+5%` city defense). |
 | **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider with mounted withdrawal at 1 HP |
 | **Legion / Swordsman** | Ancient | Iron Working | 3 | 2 | 1 | 30 | Iron | Heavy ancient assault infantry |
 | **Galley** | Ancient | Alphabet | 1 | 1 | 3 | 30 | None | Coastal transport, then ocean after Celestial Navigation (carries 2 land units/armies) |

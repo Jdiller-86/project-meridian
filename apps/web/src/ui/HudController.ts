@@ -12,7 +12,6 @@ import { art } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 import { codexBook, codexLink } from './codexLinks.js';
 import {
-  BUILDINGS_BY_ID,
   CIVS_BY_ID,
   TECHS_BY_ID,
   UNITS_BY_ID,
@@ -427,8 +426,7 @@ export class HudController {
     if (ground) this.combatGroundArt.src = '/assets/terrain_connected/portraits/' + ground.id + '.png';
     const {name, effect} = combatGround(ground);
     this.combatGroundName.textContent = name;
-    const walls = ground && odds.defenderModifiers.find(m => m.label === BUILDINGS_BY_ID.city_walls!.name);
-    this.combatGroundEffect.textContent = walls ? effect + ' · Walls +' + Math.round(walls.value * 100) + '%' : effect;
+    this.combatGroundEffect.textContent = effect;
   }
 
   updateMoveMode(mode: MoveMode, hasTargets = false): void {

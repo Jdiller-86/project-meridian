@@ -3,6 +3,7 @@ import scenarioData from '../data/scenarios.json' with { type: 'json' };
 import intelligence from '../data/espionage.json' with { type: 'json' };
 import caravanRules from '../data/caravans.json' with { type: 'json' };
 import difficulties from '../data/difficulties.json' with { type: 'json' };
+import positionDefense from '../data/positionDefense.json' with { type: 'json' };
 import siteDefenses from '../data/siteDefenses.json' with { type: 'json' };
 import healingJson from '../data/healing.json' with { type: 'json' };
 import victoryStages from '../data/victoryStages.json' with { type: 'json' };
@@ -87,6 +88,10 @@ const handicap = z.object({
   strengthPercent: z.number().int().nonnegative(),
 });
 export const DIFFICULTIES = z.record(z.enum(Object.keys(difficulties) as Difficulty[]), handicap).parse(difficulties);
+
+export const POSITION_DEFENSE = z.object({
+  maximumPercent: percent, fortifiedPercent: percent, garrisonArcherPercent: percent,
+}).strict().parse(positionDefense);
 
 export const SITE_DEFENSES = z.record(z.enum(['camp', 'city']), z.object({
   strength: z.number().positive(), hp: z.number().int().positive(),

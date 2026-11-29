@@ -49,15 +49,15 @@ describe('Civ Rev 2 stacking, FORM_ARMY, and combat', () => {
   });
 
   it.each([
-    ['grassland', 'warrior', 0, 0, 1, 1, 149, true],
-    ['forest', 'warrior', 0, 0.5, 1, 1.5, 149, false],
-    ['hills', 'warrior', 0, 0.4, 1, 1.4, 149, false],
-    ['plains', 'warrior', 0, 0, 1, 1, 149, true],
+    ['grassland', 'warrior', 0, 0, 1, 1, 58, true],
+    ['forest', 'warrior', 0, 0.15, 1, 1.15, 58, false],
+    ['hills', 'warrior', 0, 0.1, 1, 1.1, 58, false],
+    ['plains', 'warrior', 0, 0, 1, 1, 58, true],
     ['grassland', 'horseman', 0, 0, 2, 1, 5, false],
     ['plains', 'horseman', 0.25, 0, 2.5, 1, 5, true],
-    ['plains', 'tank', 0.25, 0, 15, 1, 149, true],
-    ['coast', 'galley', 0, 0.15, 1, 1.15, 149, false],
-    ['ocean', 'galley', 0, 0, 1, 1, 149, true],
+    ['plains', 'tank', 0.25, 0, 15, 1, 58, true],
+    ['coast', 'galley', 0, 0.05, 1, 1.05, 58, false],
+    ['ocean', 'galley', 0, 0, 1, 1, 58, true],
   ] as const)('applies %s terrain to the preview and resolved %s attack', (terrain, unit, attackBonus, defenseBonus, attack, defense, roll, wins) => {
     const state = established(2026);
     const attacker = state.units.unit_rome_warrior_1!;
@@ -249,8 +249,25 @@ it.each(['camp', 'city'] as const)('previews, damages and occupies a %s with no 
   expect(odds.winProbability).toBeLessThan(100);
   if (kind === 'city') {
     city.buildings.push('city_walls');
-    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(3);
+    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(2.3);
     expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBe(2); // Tanks ignore walls.
+    tile.terrain = 'forest';
+    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(2.4);
+    expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBe(2.3);
+    const guard = {...bow, id:'guard', pos:target, ownerCivId:owner, fortified:true};
+    s.units.guard = guard;
+    const capped = previewCombat(s, bow.id, target)!;
+    expect(capped.defenderEffective).toBe(2.4);
+    expect(capped.defenderModifiers).toEqual([{label:'Forest',value:0.15},{label:'Fortified',value:0.05}]);
+    // This roll hits at +20% defense but misses if all four bonuses stack.
+    s.rngState = 12;
+    expect(applyCommand(s, {type:'ATTACK_TILE',attackerId:bow.id,target}).events[0]).toMatchObject({
+      type:'RANGED_ATTACK_RESOLVED',damage:2,terrain:capped.terrain,
+    });
+    tile.terrain = 'plains';
+    guard.fortified = false;
+    expect(previewCombat(s, infantry.id, target)?.defenderModifiers).toContainEqual({label:'Garrison Archer',value:0.05});
+    delete s.units.guard;
     city.buildings.pop();
   }
   s.rngState = 7;

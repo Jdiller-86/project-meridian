@@ -33,7 +33,7 @@
     "moveCost": 2,
     "passable": true,
     "domain": "land",
-    "defenseBonus": 0.5,
+    "defenseBonus": 0.15,
     "notes": "Strong early production and ambush cover"
   },
   {
@@ -45,7 +45,7 @@
     "moveCost": 2,
     "passable": true,
     "domain": "land",
-    "defenseBonus": 0.4,
+    "defenseBonus": 0.1,
     "notes": "Mines and defensive chokepoints"
   },
   {
@@ -94,7 +94,7 @@
     "moveCost": 1,
     "passable": true,
     "domain": "naval",
-    "defenseBonus": 0.15,
+    "defenseBonus": 0.05,
     "notes": "Galleys carry passengers here. After Navigation, land units can embark independently."
   },
   {

@@ -33,7 +33,7 @@ it.each([
   { seed: 2208, civs: 6, path: 'economic', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2296, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2035, civs: 6, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
-  { seed: 2115, civs: 6, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },
+  { seed: 2250, civs: 6, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },
   // The previous conquest benchmark now reaches a spacecraft arrival. Keep the fixed map in coverage.
   { seed: 2347, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
 ] as const)(

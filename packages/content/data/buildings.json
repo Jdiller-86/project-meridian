@@ -46,9 +46,9 @@
     "cost": 45,
     "maintenance": 0,
     "effects": {
-      "cityDefenseBonus": 0.5
+      "cityDefenseBonus": 0.15
     },
-    "description": "Grants +50% defense to the city militia and units garrisoned in the city."
+    "description": "Adds up to 15% defensive strength to the militia and garrison. Cover, fortification and walls together can add up to 20%."
   },
   {
     "id": "library",

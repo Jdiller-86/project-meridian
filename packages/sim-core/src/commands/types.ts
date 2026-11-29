@@ -71,6 +71,7 @@ export interface CombatTerrain {
   id: TerrainType;
   attackBonus: number;
   defenseBonus: number;
+  otherDefense?: { label: string; value: number }[];
 }
 
 export type SimEvent =
