@@ -65,6 +65,7 @@
     <main id="app" aria-label="Game map" inert>
     <p id="map-keys" class="sr-only">Focus the map and hold the arrow keys or WASD to pan. Enter selects the tile at the center and opens a friendly city there. Y toggles tile yields. Q toggles resource icons. With a unit selected, M chooses a destination and Enter issues the order.</p>
     <span id="map-position" role="status" class="sr-only"></span>
+    <div id="resource-tooltip" role="tooltip" hidden></div>
     </main>
     <div id="hud" hidden inert>
       <!-- Top Strategy Bar -->
@@ -162,7 +163,7 @@
           <div class="minimap-layers" role="group" aria-label="Map layers">
             <button type="button" id="btn-grid" class="icon-control" aria-pressed="true" aria-keyshortcuts="G" aria-label="Map grid (G)" data-tip="Map grid (G)"><img src="/assets/ui/controls/frames/ctrl_grid.png" alt="" />Grid</button>
             <button type="button" id="btn-yields" class="icon-control" aria-pressed="false" aria-keyshortcuts="Y" aria-label="Tile yields (Y)" data-tip="Tile yields (Y)"><img src="/assets/ui/yields/toggle.webp" alt="" />Yields</button>
-            <button type="button" id="btn-resources" class="icon-control" aria-pressed="false" aria-keyshortcuts="Q" aria-label="Resource icons (Q)" data-tip="Resource icons (Q)"><img src="/assets/ui/resources/toggle.webp" alt="" />Resources</button>
+            <button type="button" id="btn-resources" class="icon-control" aria-pressed="true" aria-keyshortcuts="Q" aria-label="Resource icons (Q)" data-tip="Resource icons (Q)"><img src="/assets/ui/resources/toggle.webp" alt="" />Resources</button>
             <button type="button" id="btn-effects" class="icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" />Effects</button>
           </div>
           <details class="minimap-frame hud-card"><summary>Minimap</summary>
@@ -281,7 +282,7 @@
           <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
           <label><input type="checkbox" id="settings-grid" checked /> Tile grid</label>
           <label><input type="checkbox" id="settings-yields" /> Tile yields</label>
-          <label><input type="checkbox" id="settings-resources" /> Resource icons</label>
+          <label><input type="checkbox" id="settings-resources" checked /> Resource icons</label>
         </fieldset>
         <fieldset hidden><legend>Campaign reports</legend>
           <label><input type="checkbox" id="settings-reports" /> Share solo campaign progress for game balancing</label>

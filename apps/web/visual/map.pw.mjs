@@ -364,7 +364,19 @@ test('resource stamps respect survey and discovery, coexist with yields, and per
   await page.reload();
   await enterCampaign(page);
   const button = page.getByRole('button', {name:'Resource icons (Q)'});
-  await expect(button).toHaveAttribute('aria-pressed','false');
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  const tip = page.locator('#resource-tooltip');
+  await page.mouse.move(624,482);
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText('Fish');
+  await page.screenshot({path:info.outputPath('fish-hover.png'),clip:{x:538,y:404,width:180,height:112}});
+  await page.mouse.move(648,482);
+  await expect(tip).toBeHidden();
+  await page.mouse.move(816,482);
+  await expect(tip).toBeHidden(); // Iron still needs Iron Working.
+  await page.mouse.move(688,418);
+  await expect(tip).toBeHidden(); // Uncharted Silk.
+  await button.click();
   const capture = async () => {
     const patches = [];
     for (const [x,y] of [[1,8],[2,9],[3,9],[2,8],[3,8],[4,9]]) {
@@ -388,6 +400,11 @@ test('resource stamps respect survey and discovery, coexist with yields, and per
   await expect(button).toHaveAttribute('aria-pressed','true');
   await page.keyboard.press('q');
   await expect(button).toHaveAttribute('aria-pressed','false');
+  await page.reload();
+  await enterCampaign(page);
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await page.mouse.move(624,482);
+  await expect(tip).toBeHidden();
   await expect(page.locator('#btn-yields')).toHaveAttribute('aria-pressed','true');
   await page.locator('#btn-settings').click();
   await page.locator('#settings-resources').check();
@@ -405,7 +422,7 @@ test('resource stamps respect survey and discovery, coexist with yields, and per
 
 test('every resource has a distinct illustrated stamp on the map', async ({page}, info) => {
   await page.setViewportSize({width:1440, height:900});
-  await page.goto('/');
+  await page.goto('/?renderer=canvas');
   const resources = JSON.parse(await readFile(new URL('../../../packages/content/data/resources.json', import.meta.url), 'utf8'));
   const samples = await page.evaluate(async (resources) => {
     await (await import('/visual/scenes.js')).prepareScene('clouds');
@@ -421,26 +438,37 @@ test('every resource has a distinct illustrated stamp on the map', async ({page}
       const tile = state.map.tiles[y * state.map.width + x];
       Object.assign(tile, {terrain:resource.validTerrains[0], resource:resource.id});
       if (resource.revealTech && !human.unlockedTechs.includes(resource.revealTech)) human.unlockedTechs.push(resource.revealTech);
-      return {id:resource.id,x,y};
+      return {name:resource.name,x,y};
     });
     await saveGameState('autosave', state);
     return samples;
   }, resources);
   await page.reload();
   await enterCampaign(page);
-  await page.keyboard.press('q');
   const icons = new Set();
-  for (const {x,y} of samples) {
+  for (const {name,x,y} of samples) {
     const markX = 720 + ((x-2)-(y-8))*64 + (x===2 && y===9 ? -32 : 32);
     const markY = 450 + ((x-2)+(y-8))*32 + (x===3 && y===9 ? 6 : 0);
     const icon = await page.screenshot({clip:{x:markX-8,y:markY-8,width:16,height:16}});
     icons.add(icon.toString('base64'));
+    await page.mouse.move(markX,markY);
+    await expect(page.locator('#resource-tooltip')).toBeVisible();
+    await expect(page.locator('#resource-tooltip')).toHaveText(name);
+    await page.mouse.move(1,1);
   }
   expect(icons.size).toBe(samples.length);
   await page.screenshot({path:info.outputPath('resource-survey.png'),clip:{x:452,y:343,width:536,height:274}});
   await page.mouse.move(720,450);
   await page.mouse.wheel(0,32);
   await expect(page.locator('#hud-zoom')).toHaveText('0.77x');
+  const fishTile = samples.find(s => s.name === 'Fish');
+  const fishX = ((fishTile.x - 2) - (fishTile.y - 8)) * 64 + 32;
+  const fishY = ((fishTile.x - 2) + (fishTile.y - 8)) * 32;
+  await page.mouse.move(720 + fishX * .77, 450 + fishY * .77);
+  await expect(page.locator('#resource-tooltip')).toBeVisible();
+  await expect(page.locator('#resource-tooltip')).toHaveText('Fish');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#resource-tooltip')).toBeHidden();
   await page.mouse.move(1,1);
   await page.screenshot({path:info.outputPath('resource-survey-small.png'),clip:{x:500,y:369,width:440,height:218}});
 });

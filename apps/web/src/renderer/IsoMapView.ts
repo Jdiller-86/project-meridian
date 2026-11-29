@@ -131,6 +131,7 @@ const isRelief = (terrain: TerrainType) =>
   terrain === 'forest' || terrain === 'hills' || terrain === 'mountain';
 
 type ScreenPoint = { x: number; y: number };
+const resourceStampRadius = 13;
 
 type FacingDir = 'ne' | 'nw' | 'sw' | 'se';
 
@@ -217,6 +218,8 @@ export class IsoMapView {
   private readonly loyaltyOverlay = new LoyaltyOverlay();
   private loyaltyCityId = '';
   private readonly resourceIcons = new Graphics();
+  private readonly resourceStamps: (ScreenPoint & {name: string})[] = [];
+  private readonly resourceTip = document.getElementById('resource-tooltip')!;
   private readonly pathGraphic: Graphics;
   private readonly pathLabel: Text;
   private rallyIds = new Set<string>();
@@ -347,7 +350,6 @@ export class IsoMapView {
     if (app.renderer.name === 'canvas') this.roadWaterMask.visible = false;
     else this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
-    this.resourceIcons.visible = false;
     this.resourceIcons.zIndex = this.yields.zIndex;
     this.world.addChild(this.yields, this.resourceIcons, this.atmosphere.birdLayer);
 
@@ -897,6 +899,7 @@ export class IsoMapView {
   setResourceIcons(enabled: boolean) {
     if (this.resourceIcons.visible === enabled) return;
     this.resourceIcons.visible = enabled;
+    if (!enabled) this.resourceTip.hidden = true;
     this.dirty = true;
   }
   setEffects(enabled: boolean) {
@@ -1049,6 +1052,7 @@ export class IsoMapView {
     });
 
     canvas.addEventListener('pointerdown', (e) => {
+      this.resourceTip.hidden = true;
       this.camera.grab(e.timeStamp);
       this.hoverPoint = undefined;
       const p = localPoint(e);
@@ -1180,6 +1184,10 @@ export class IsoMapView {
       this.clearHover();
     });
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !this.resourceTip.hidden) {
+        this.resourceTip.hidden = true;
+        this.hoverPoint = undefined;
+      }
       if (
         e.defaultPrevented ||
         e.ctrlKey ||
@@ -1353,6 +1361,7 @@ export class IsoMapView {
   }
 
   private clearHover(clearReadout = true) {
+    this.resourceTip.hidden = true;
     if (this.rallyPicking) this.rallyMarker.visible = false;
     this.hoverKey = '';
     this.hoverGraphic.visible = false;
@@ -1363,6 +1372,7 @@ export class IsoMapView {
   }
 
   private updateHover(screenX: number, screenY: number): void {
+    this.updateResourceTip(screenX, screenY);
     const rallyTile = this.rallyPicking ? this.rallyTile(screenX,screenY) : undefined;
     if (this.rallyPicking && !rallyTile) { this.clearHover(); return; }
     if (rallyTile) this.positionRallyMarker(rallyTile);
@@ -1581,6 +1591,25 @@ export class IsoMapView {
       : null;
   }
 
+  private updateResourceTip(screenX: number, screenY: number) {
+    const tip = this.resourceTip;
+    const x = (screenX - this.world.x) / this.zoom, y = (screenY - this.world.y) / this.zoom;
+    const stamp = this.resourceIcons.visible && this.hoverPoint && !this.isDragging && !this.isRightPreview &&
+      this.resourceStamps.find(s => Math.abs(s.x - x) <= resourceStampRadius && Math.abs(s.y - y) <= resourceStampRadius);
+    if (!stamp) {
+      tip.hidden = true;
+      return;
+    }
+    if (tip.textContent !== stamp.name) tip.textContent = stamp.name;
+    tip.hidden = false;
+    const rect = this.app.canvas.getBoundingClientRect();
+    const cx = rect.left + this.world.x + stamp.x * this.zoom;
+    const cy = rect.top + this.world.y + stamp.y * this.zoom;
+    const gap = resourceStampRadius * this.zoom + 4;
+    tip.style.left = Math.max(4, Math.min(innerWidth - tip.offsetWidth - 4, cx - tip.offsetWidth / 2)) + 'px';
+    tip.style.top = (cy - gap - tip.offsetHeight >= 4 ? cy - gap - tip.offsetHeight : cy + gap) + 'px';
+  }
+
   private renderVisibleWindow(force: boolean): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
@@ -1717,6 +1746,7 @@ export class IsoMapView {
     for (const marks of this.groundMarks.values()) marks.clear();
     this.yields.clear();
     this.resourceIcons.clear();
+    this.resourceStamps.length = 0;
     this.selectionRing.visible = false;
 
     const destination = this.guideDestination;
@@ -1928,7 +1958,9 @@ export class IsoMapView {
           resourceSide = citiesByCoord.has(`${gx},${gy - 1}`) ? -1 : 1;
           const belowRibbon = citiesByCoord.has(`${wrapX(gx - 1, width)},${gy - 1}`);
           const x = sx + resourceSide * TILE_W / 4, y = sy + TILE_H / 2 + (belowRibbon ? 6 : 0);
-          this.resourceIcons.texture(this.resourceSheet.textures[resource.id]!, 0xffffff, x - 13, y - 13, 26, 26);
+          this.resourceStamps.push({x, y, name: resource.name});
+          this.resourceIcons.texture(this.resourceSheet.textures[resource.id]!, 0xffffff,
+            x - resourceStampRadius, y - resourceStampRadius, resourceStampRadius * 2, resourceStampRadius * 2);
         }
         if (this.yields.visible) {
           const ownerCity = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;
