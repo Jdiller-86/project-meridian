@@ -277,7 +277,7 @@ body,
 }
 
 #unit-upgrade:not([hidden]) { display: grid; gap: 2px; }
-#upgrade-note { text-align: center; color: var(--text-muted); }
+#upgrade-note { text-align: center; font: 600 .875rem/1.25 var(--font-body); }
 
 .hud-controls {
   display: flex;

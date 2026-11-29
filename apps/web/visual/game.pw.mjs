@@ -441,6 +441,7 @@ test('a researched replacement can be bought on home ground and is explained abr
   const upgrade = page.getByRole('button', { name: 'Upgrade to Rifleman · 15 gold' });
   await expect(upgrade).toBeDisabled();
   await expect(page.locator('#upgrade-note')).toHaveText('Return to your territory');
+  await expect(page.locator('#upgrade-note')).toHaveCSS('color', await page.locator('#unit-stats').evaluate(el => getComputedStyle(el).color));
   await page.locator('#btn-next-unit').click();
   await expect(upgrade).toBeEnabled();
   await expect(page.locator('#upgrade-note')).toHaveText('Uses remaining movement');
