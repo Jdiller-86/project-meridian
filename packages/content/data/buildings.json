@@ -271,7 +271,7 @@
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},
-    "description": "Maintain 20,000 gold and complete five turns of construction in your capital."
+    "description": "Maintain 15,000 gold and complete five turns of construction in your capital."
   },
   {
     "id": "apollo_program",

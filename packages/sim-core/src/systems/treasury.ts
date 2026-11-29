@@ -1,6 +1,6 @@
 import type { Civilization, GameState } from '../state/types.js';
 
-export const ECONOMIC_TARGET = 20_000;
+export const ECONOMIC_TARGET = 15_000;
 
 export function canFundAiExpense(state: GameState, civ: Civilization, cost: number, minimumGold = cost): boolean {
   const playerSeat = civ.isHuman || state.civs.indexOf(civ) < (state.sharedSeats ?? 0);

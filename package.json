@@ -7,7 +7,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "sim-bench": "vite-node packages/sim-core/bench.ts"
+    "sim-bench": "vite-node packages/sim-core/bench.ts",
+    "sim-bench-human": "vite-node packages/sim-core/bench.ts --suite human"
   },
   "devDependencies": {
     "vite-node": "3.2.4"

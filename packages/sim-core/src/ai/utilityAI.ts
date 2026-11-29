@@ -474,15 +474,18 @@ export function runAiTurn(
         )
           issue({ type: 'RUSH_BUY', cityId: city.id });
       }
-      const priority = available.buildings.find(
+      const freshCity = state.cities[city.id]!;
+      const freshAvailable = getAvailableBuilds(state, freshCity);
+      const freshProject = freshCity.productionQueue[0];
+      const priority = freshAvailable.buildings.find(
         (b) =>
           b.id === 'world_bank' ||
           b.kind === 'module' ||
           (b.id === 'apollo_program' && civ.unlockedTechs.includes('space_flight')),
       );
-      if (priority && project?.kind !== 'wonder')
+      if (priority && freshProject?.kind !== 'wonder')
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
-      else if (!eligible) issue(productionOrder(state, city));
+      else if (!eligible) issue(productionOrder(state, freshCity));
     }
     for (const order of unitUpgradeRoster(state, civId)) {
       if (!order.reason && canFund(order.costGold))
