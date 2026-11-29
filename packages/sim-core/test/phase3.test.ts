@@ -136,7 +136,7 @@ describe('later eras', () => {
     expect(s.units[u.id]!.transportId).toBeUndefined();
     expect(s.units[ship.id]!.cargoUnitIds).toEqual([]);
   });
-  it('upgrades connected roads with coal and railroads', () => {
+  it('leaves an ordinary road in place when Railroads is researched', () => {
     const s = setup(),
       c = s.civs[0]!,
       pos = s.cities[capital]!.pos,
@@ -149,8 +149,8 @@ describe('later eras', () => {
     expect(t.hasRailroad).toBe(false);
     c.unlockedTechs.push('railroads');
     rebuildBorders(s);
-    expect(t.hasRailroad).toBe(true);
-    expect(getTileMoveCost(t, UNITS_BY_ID.warrior!, [])).toBeCloseTo(1 / 3);
+    expect(t.hasRailroad).toBe(false);
+    expect(getTileMoveCost(t, UNITS_BY_ID.warrior!, [])).toBe(0.5);
   });
 });
 

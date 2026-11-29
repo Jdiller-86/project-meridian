@@ -610,7 +610,7 @@ export function restoreGameState(saved: GameState): GameState {
           new Set(c.tradeRoutes.map(r => r?.destinationId)).size === c.tradeRoutes.length &&
           c.tradeRoutes.every(r => {
             const dest = r && saved.cities[r.destinationId];
-            if (!dest || dest.id === id || r.originOwner !== c.ownerCivId || r.partnerId !== dest.ownerCivId ||
+            if (!dest || (r.buildingRail !== undefined && typeof r.buildingRail !== 'boolean') || dest.id === id || r.originOwner !== c.ownerCivId || r.partnerId !== dest.ownerCivId ||
               !Array.isArray(r.path) || r.path.length < 2 || r.path.length > CARAVANS.range + 1 ||
               !Number.isInteger(r.step) || r.step < 0 || r.step >= (r.path.length-1)*2 ||
               r.path[0] !== getTileIndex(c.pos.x,c.pos.y,saved.map.width) ||

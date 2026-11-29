@@ -13,6 +13,7 @@ const lessons = {
   growth: ['Improve a tile', 'Preview the advisor’s pick or choose another numbered plot. Choose Build to spend one improvement.'],
   holdings: ['Read your city survey', 'Check the city’s buildings and wonders here. The survey lists the resources it connects to your empire.'],
   trade: ['Send a caravan', 'After Currency, outfit a caravan here, then choose a reachable city. A domestic route brings food home. Foreign trade pays gold. The wagon lays roads as it travels.'],
+  rail: ['Commission a railway', 'Send a caravan to pave a route. With Railroads and Coal, choose Commission railway beside its destination. Crews lay one tile per turn for 8 gold. Troops can travel six connected rail tiles per movement point.'],
   loyalty: ['Read the border survey', 'Match the letters on the survey to nearby cities. Choose Show claims on map to see which neighbor is pressing on your border.'],
   earthworks: ['Survey an earthwork', 'Select an eligible hill or mountain to preview the new terrain and gold price. Funding the work permanently reshapes the plot and clears its existing improvement.'],
   government: ['Weigh the trade-offs', 'Compare what each form adds and costs per city each turn. Adopt one now, or choose Decide later and return through Government in the research tree.'],
@@ -32,7 +33,7 @@ const lessons = {
 type Lesson = keyof typeof lessons;
 const reading: Record<Lesson, string> = {
   capital:'growth', orders:'turns', research:'research', production:'production', workers:'growth', growth:'growth',
-  holdings:'roads', trade:'roads', loyalty:'borders', earthworks:'growth', government:'research', upgrades:'combat',
+  holdings:'roads', trade:'roads', rail:'roads', loyalty:'borders', earthworks:'growth', government:'research', upgrades:'combat',
   rally:'groups', espionage:'diplomacy', units:'movement', destination:'movement', turn:'turns', combat:'combat',
   diplomacy:'diplomacy', council:'turns', victory:'victory', history:'turns', map:'movement',
 };
@@ -168,6 +169,7 @@ export class CampaignGuide {
         if (e.type === 'PRODUCTION_SET' || (e.type === 'QUEUE_CHANGED' && state.cities[e.cityId]!.productionQueue.length)) this.seen.add('production');
         if (e.type === 'WORK_TILE_CHANGED') this.seen.add('workers');
         if (e.type === 'TILE_TERRAFORMED') this.seen.add('earthworks');
+        if (e.type === 'RAILWAY_WORK' && e.status === 'commissioned') { this.seen.add('rail'); this.seen.add('trade'); }
         if (e.type === 'CARAVAN_ROUTE' && e.status === 'departed') this.seen.add('trade');
         if (e.type === 'TILE_IMPROVED') this.seen.add('growth');
       }
@@ -190,7 +192,12 @@ export class CampaignGuide {
       case 'turn-decisions': return tip('orders','#decision-list button','#decision-list');
       case 'tech-modal': return tip('research','.tech-card.available .tech-choice','.tree-scroll');
       case 'city-modal':
-        if (!byId('trade-page').hidden) return tip('trade','#city-caravans','#city-caravans');
+        if (!byId('trade-page').hidden) {
+          if (document.getElementById('city-rail-office') && !this.seen.has('rail'))
+            return tip('rail',document.querySelector('#city-caravans [data-city-action^="rail-"]:enabled')
+              ? '#city-caravans [data-city-action^="rail-"]:enabled' : '#city-rail-office','#city-caravans');
+          return tip('trade','#city-caravans','#city-caravans');
+        }
         if (!byId('loyalty-page').hidden) return tip('loyalty','#loyalty-locate','#loyalty-chart');
         if (!byId('holdings-page').hidden) return tip('holdings','#city-survey','#city-survey');
         if (!byId('citizens-page').hidden) {

@@ -28,7 +28,7 @@ export type PlayerCommand =
   | { type: 'CONTINUE_CONQUEST'; civId: CivId }
   | { type: 'TERRAFORM_TILE'; cityId: CityId; tile: GridCoord; from: TerrainType }
   | { type: 'EMBARK'; unitId: UnitId; shipId: UnitId }
-  | { type: 'SEND_CARAVAN' | 'RECALL_CARAVAN'; cityId: CityId; destinationId: CityId }
+  | { type: 'SEND_CARAVAN' | 'RECALL_CARAVAN' | 'COMMISSION_RAILWAY'; cityId: CityId; destinationId: CityId }
   | { type: 'DISEMBARK'; unitId: UnitId; target: GridCoord }
   | { type: 'LAUNCH_SPACESHIP'; civId: CivId }
   | { type: 'RALLY_UNITS'; unitIds: UnitId[]; target: GridCoord }
@@ -77,6 +77,7 @@ export type SimEvent =
   | { type: 'SPY_RESOLVED'; civId: CivId; rivalId: CivId; cityId: CityId; mission: SpyMission; success: boolean; amount: number }
   | { type: 'CONQUEST_CONTINUED'; civId: CivId }
   | { type: 'FREIGHT_MOVED'; cityId: CityId; destinationId: CityId; tiles: number[] }
+  | { type: 'RAILWAY_WORK'; cityId: CityId; destinationId: CityId; status: 'commissioned' | 'building' | 'complete' }
   | { type: 'CARAVAN_ROUTE'; cityId: CityId; destinationId: CityId; status: 'departed' | 'recalled' | 'interrupted' | 'returned'; freight?: boolean; food?: number; gold?: number; hostGold?: number }
   | { type: 'SITE_DEFENSE_RECOVERED'; target: GridCoord; hp: number }
   | { type: 'RANGED_ATTACK_RESOLVED'; attackerId: UnitId; defenderId: UnitId | null; siteOwnerId?: CivId; target: GridCoord;

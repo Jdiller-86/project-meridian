@@ -4,7 +4,7 @@ import { getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { Civilization, GameState, Tile, Unit } from '../state/types.js';
 import { atWar } from './diplomacy.js';
 import { moveAlongPath } from './march.js';
-import { canTakeStep, crossesShore, getTileMoveCost } from './pathfinding.js';
+import { terrainCostFor, canTakeStep, crossesShore, getTileMoveCost } from './pathfinding.js';
 import { hasBit, unitSightRadius } from './visibility.js';
 
 function wouldReveal(state: GameState, civ: Civilization, scout: Unit, tile: Tile): boolean {
@@ -63,8 +63,8 @@ export function exploreTurn(state: GameState, scout: Unit): SimEvent[] {
       events.push({ type: 'AUTO_EXPLORE_CHANGED', unitId: scout.id, status: step });
       break;
     }
-    const cost = getTileMoveCost(step, UNITS_BY_ID[scout.typeId]!, civ.unlockedTechs)!;
     const from = state.map.tiles[getTileIndex(scout.pos.x, scout.pos.y, state.map.width)]!;
+    const cost = terrainCostFor(state,[scout],civ.unlockedTechs)(step,from)!;
     if (!crossesShore(UNITS_BY_ID[scout.typeId]!, from, step) && !canTakeStep(scout.movesLeft, cost, first)) break;
     const movement = moveAlongPath(state, [scout], [step], false);
     if (!movement.length) {

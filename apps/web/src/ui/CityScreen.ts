@@ -3,7 +3,7 @@ import { insightNote } from './insightNote.js';
 import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   improvementRecommendations, productionRecommendations, calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
-  caravanFleet, caravanDestinations, caravanReturns, caravanService, freightPowered, terraformPlots, tileYields,
+  caravanFleet, caravanDestinations, caravanReturns, caravanService, railwayQuote, freightPowered, terraformPlots, tileYields,
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
@@ -519,10 +519,12 @@ export class CityScreen {
       'Queue a caravan in ' + city.name, 'trade-build', () => this.dispatch({type:'QUEUE_PRODUCTION',cityId:city.id,kind:'project',id:'caravan'}));
     build.disabled = queued || fleet.built + fleet.queued >= fleet.capacity;
     ledger.append(build, el('p','Your empire supports one caravan, plus one for every ' + CARAVANS.populationPerSlot + ' citizens.'));
-    if (civ.unlockedTechs.includes('railroads')) {
-      ledger.append(entry('Rail freight', freightPowered(state,civ.id)
-        ? 'Coal supplied. A continuous rail line carries freight up to ' + CARAVANS.freightSpeed + ' tiles per turn. Your assigned caravans switch automatically.'
-        : 'Connect Coal inside your borders or import it by treaty to run rail freight.', rail));
+    const railUnlocked = civ.unlockedTechs.includes('railroads');
+    if (railUnlocked) {
+      const office = entry('Build a railway', 'Send a caravan and let it pave the road to its destination. Then commission that route below. ' +
+        (freightPowered(state,civ.id) ? 'Coal supplied.' : 'Connect or import Coal to start work.'), rail);
+      office.id = 'city-rail-office';
+      ledger.append(office);
     }
     for (const route of routes) {
       const length = route.path.length - 1;
@@ -533,12 +535,31 @@ export class CityScreen {
       const reward = caravanReturns(length, route.partnerId !== civ.id);
       row.querySelector('div')!.append(el('small', reward.food
         ? '+' + reward.food + ' food to ' + city.name : '+' + reward.gold + ' gold home · +' + reward.hostGold + ' gold to host'));
+      const copy = row.querySelector('div')!;
+      if (railUnlocked) {
+        const quote = railwayQuote(state,city,route);
+        if (quote.remaining) {
+          const estimate = quote.remaining + (quote.remaining === 1 ? ' tile' : ' tiles') + ' · ' + quote.gold +
+            ' gold remaining · ' + quote.remaining + (quote.remaining === 1 ? ' working turn' : ' working turns');
+          copy.append(el('strong', route.buildingRail ? 'Railway under construction' : 'Railway estimate'), el('small',estimate));
+          if (route.buildingRail) {
+            copy.append(progress('Track laid to ' + name,route.path.length - quote.remaining,route.path.length),
+              el('small',quote.reason ? 'Work paused. ' + quote.reason : CARAVANS.railGoldPerTile + ' gold per turn. Recall ends work and keeps the track.'));
+          } else {
+            const commission = action('Commission railway', 'Commission railway to ' + name,'rail-' + route.destinationId,
+              () => this.dispatch({type:'COMMISSION_RAILWAY',cityId:city.id,destinationId:route.destinationId}));
+            commission.disabled = !!quote.reason;
+            copy.append(el('small',quote.reason ?? ('Pay ' + CARAVANS.railGoldPerTile + ' gold as each tile is laid.')),commission);
+          }
+        } else if (!quote.paved) copy.append(el('small','The caravan is joining the road between existing rail tiles.'));
+        else copy.append(el('small',service.train ? 'Track complete.' : 'Track complete. Connect Coal to run freight.'));
+      }
       row.append(action('Recall', 'Recall ' + (service.train ? 'rail freight' : 'caravan') + ' from ' + name + ' and forfeit this trip’s payment', 'recall-' + route.destinationId,
         () => this.dispatch({type:'RECALL_CARAVAN',cityId:city.id,destinationId:route.destinationId})));
       ledger.append(row);
     }
     const options = caravanDestinations(state,city);
-    destinations.append(el('p', freightPowered(state,civ.id) ? 'Choose a destination. Wagons lay missing track on unclaimed land. Foreign roads need local rail service. Each return delivers the listed cargo.' : 'Caravans lay one road segment per turn. They pay on returning home and repeat until recalled.'));
+    destinations.append(el('p','Caravans lay one road segment per turn. They pay on returning home and repeat until recalled.'));
     for (const {city:target,path} of options) {
       const foreign = target.ownerCivId !== civ.id, distance = path.length-1;
       const reward = caravanReturns(distance,foreign);

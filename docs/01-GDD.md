@@ -120,7 +120,7 @@ Following [Civilization III's three-tier resource design](https://civfanatics.co
   - **Horses** (Horseback Riding): Unlocks Horsemen, Knights.
   - **Iron** (Iron Working): Unlocks Swordsmen, Knights, Cannons.
   - **Saltpeter** (Gunpowder): Unlocks Musketmen, Cannons.
-  - **Coal** (Steam Power): Unlocks Cruisers and automatic Railroad movement bonus (`+1` move on roads).
+  - **Coal** (Steam Power): Unlocks Cruisers and supplies commissioned railway construction and freight. A paved caravan route can be upgraded from the city Trade ledger after Railroads. Crews lay one tile per turn for 8 gold. Connected rail carries troops six tiles per movement point.
   - **Oil** (Combustion): Unlocks Tanks, Artillery, Aircraft.
 - **Luxury Resources (Empire Happiness & Trade):** Spices, Silk, Gems, Wine, Dye, Ivory. Each unique luxury connected grants `+1 Happiness` across all connected cities; excess copies can be traded to AI civilizations for Gold per turn or missing Strategic resources.
 - **Bonus Resources (Local Tile Boosts):** Wheat (`+2 Food`), Cattle (`+1 Food, +1 Prod`), Fish (`+2 Food`), Gold Ore (`+3 Trade`), Stone (`+2 Prod`).

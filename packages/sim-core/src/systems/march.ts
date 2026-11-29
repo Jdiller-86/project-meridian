@@ -22,7 +22,7 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
   const traversed: GridCoord[] = [];
   const events: SimEvent[] = [];
   let blocked = false;
-  const terrainCost = terrainCostFor(movers, civ.unlockedTechs);
+  const terrainCost = terrainCostFor(state, movers, civ.unlockedTechs);
   for (const step of path) {
     const remaining = Math.min(...movers.map(u => u.movesLeft));
     if (remaining <= 0) break;
@@ -30,8 +30,8 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
     if (!Number.isInteger(x) || !Number.isInteger(y) || y < 0 || y >= height ||
         chebyshevDistance(leader.pos, {x,y}, width) !== 1) { blocked = true; break; }
     const tile = state.map.tiles[getTileIndex(x,y,width)]!;
-    const cost = terrainCost(tile);
     const fromTile = state.map.tiles[getTileIndex(leader.pos.x, leader.pos.y, width)]!;
+    const cost = terrainCost(tile,fromTile);
     const crossing = crossesShore(UNITS_BY_ID[leader.typeId]!, fromTile, tile);
     if (cost !== null && !crossing && !canTakeStep(remaining, cost, !traversed.length)) break;
     if (cost === null || (tile.hasBarbarianCamp && civ.id !== 'civ_barbarians') || [...Object.values(state.units), ...Object.values(state.cities)].some(

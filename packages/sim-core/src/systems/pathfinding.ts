@@ -1,4 +1,5 @@
-import { TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
+import { CARAVANS, TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/content';
+import { railLink } from './caravans.js';
 import { atWar } from './diplomacy.js';
 import { canShootUnit, canShootTarget, siteDefense } from './combat.js';
 import { getTileVisibility } from './visibility.js';
@@ -6,10 +7,15 @@ import { maxMoves } from './units.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 
+// The movement budget uses sixths (including old saves) or a finer subdivision from content.
+const moveTicks = CARAVANS.railTilesPerMove;
+const roundMoves = (amount: number) => Math.round(amount * moveTicks) / moveTicks;
+
 export function getTileMoveCost(
   tile: Tile,
   unitDef: UnitDef,
   unlockedTechs: readonly string[],
+  alongRail = false,
 ): number | null {
   const terrainDef = TERRAIN_BY_ID[tile.terrain];
   if (unitDef.domain === 'air') return 1;
@@ -20,7 +26,7 @@ export function getTileMoveCost(
   if (unitDef.domain === 'land') {
     if (terrainDef.embarkTech && unlockedTechs.includes(terrainDef.embarkTech)) return terrainDef.moveCost;
     if (terrainDef.domain !== 'land') return null;
-    return tile.hasRailroad ? 1 / 3 : tile.hasRoad ? 0.5 : terrainDef.moveCost;
+    return alongRail ? 1 / CARAVANS.railTilesPerMove : tile.hasRoad ? 0.5 : terrainDef.moveCost;
   }
   if (unitDef.domain === 'naval') {
     if (terrainDef.navalTech && !unlockedTechs.includes(terrainDef.navalTech)) return null;
@@ -36,13 +42,15 @@ export function crossesShore(type: UnitDef, from: Tile, to: Tile) {
 }
 
 // A group shares a route and can only enter terrain accessible to every member.
-export function terrainCostFor(movers: readonly Unit[], techs: readonly string[]) {
+export function terrainCostFor(state: GameState, movers: readonly Unit[], techs: readonly string[]) {
   const types = [...new Set(movers.map(u => UNITS_BY_ID[u.typeId]!))];
-  if (types.length === 1) return (tile: Tile) => getTileMoveCost(tile, types[0]!, techs);
-  return (tile: Tile): number | null => {
+  const width = state.map.width;
+  return (tile: Tile, from?: Tile): number | null => {
+    const rail = !!(from?.hasRailroad && tile.hasRailroad && railLink(state,getTileIndex(from.x,from.y,width),getTileIndex(tile.x,tile.y,width)));
+    if (types.length === 1) return getTileMoveCost(tile,types[0]!,techs,rail);
     let cost = 0;
     for (const type of types) {
-      const step = getTileMoveCost(tile, type, techs);
+      const step = getTileMoveCost(tile, type, techs, rail);
       if (step === null) return null;
       cost = Math.max(cost, step);
     }
@@ -140,9 +148,9 @@ export function findPath(
 
   const { width, height, tiles } = state.map;
   const foreign = foreignOccupants(state, unit.ownerCivId, observer);
-  const terrainCost = terrainCostFor(group ?? [unit], unlockedTechs);
-  const costOf = (tile: Tile) => observer && getTileVisibility(observer, tile.x, tile.y, width) === 'UNEXPLORED'
-    ? 1 : terrainCost(tile);
+  const terrainCost = terrainCostFor(state, group ?? [unit], unlockedTechs);
+  const costOf = (tile: Tile, from?: Tile) => observer && getTileVisibility(observer, tile.x, tile.y, width) === 'UNEXPLORED'
+    ? 1 : terrainCost(tile,from);
   const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
   const target = { x: wrapX(goal.x, width), y: goal.y };
 
@@ -162,6 +170,8 @@ export function findPath(
   const startKey = key(start);
   const goalKey = key(target);
 
+  // Preserve established route choices on road-only maps. Track lowers the possible cost of a step.
+  const minimumStep = tiles.some(tile => tile.hasRailroad) ? 1 / CARAVANS.railTilesPerMove : 1 / 3;
   const open: GridCoord[] = [start];
   const cameFrom = new Map<string, GridCoord>();
   const gScore = new Map<string, number>([[startKey, 0]]);
@@ -195,7 +205,7 @@ export function findPath(
     for (const neighbor of getNeighbors8(current, width, height)) {
       const nKey = key(neighbor);
       const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
-      const stepCost = costOf(nTile);
+      const stepCost = costOf(nTile,from);
       if (stepCost === null) continue;
       const knownCamp = nTile.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians' &&
         (!observer || getTileVisibility(observer, neighbor.x, neighbor.y, width) !== 'UNEXPLORED');
@@ -204,11 +214,11 @@ export function findPath(
       const crossing = crossesShore(unitDef, from, nTile) &&
         (!observer || [from, nTile].every(t => getTileVisibility(observer, t.x, t.y, width) !== 'UNEXPLORED'));
       const weight = crossing ? unitDef.move : stepCost;
-      const tentativeG = Math.round((currentG + weight) * 6) / 6;
+      const tentativeG = roundMoves(currentG + weight);
       if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
         cameFrom.set(nKey, current);
         gScore.set(nKey, tentativeG);
-        fScore.set(nKey, tentativeG + (1 / 3) * chebyshevDistance(neighbor, target, width));
+        fScore.set(nKey, tentativeG + minimumStep * chebyshevDistance(neighbor, target, width));
         if (!open.some((o) => o.x === neighbor.x && o.y === neighbor.y)) {
           open.push(neighbor);
         }
@@ -230,7 +240,7 @@ export interface ReachableTile {
 export const canTakeStep = (remaining: number, cost: number, first: boolean) =>
   remaining > 0 && (first || cost <= remaining);
 export const spendMovement = (remaining: number, cost: number) =>
-  Math.max(0, Math.round((remaining - cost) * 6) / 6);
+  Math.max(0, roundMoves(remaining - cost));
 
 // One-based turn of travel per step. A spent unit starts moving on turn two.
 export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]): number[] {
@@ -241,12 +251,12 @@ export function routeTurns(state: GameState, movers: Unit[], path: GridCoord[]):
   let remaining = Math.min(...movers.map(u => u.movesLeft));
   let first = true, turn = 1;
   const turns: number[] = [];
-  const terrainCost = terrainCostFor(movers, civ.unlockedTechs);
+  const terrainCost = terrainCostFor(state, movers, civ.unlockedTechs);
   let from = state.map.tiles[getTileIndex(leader.pos.x, leader.pos.y, state.map.width)]!;
   for (const step of path) {
     const tile = state.map.tiles[getTileIndex(step.x, step.y, state.map.width)]!;
     const cost = getTileVisibility(civ, step.x, step.y, state.map.width) === 'UNEXPLORED'
-      ? 1 : terrainCost(tile);
+      ? 1 : terrainCost(tile,from);
     if (cost === null) return [];
     const crossing = crossesShore(UNITS_BY_ID[leader.typeId]!, from, tile) &&
       [from, tile].every(t => getTileVisibility(civ, t.x, t.y, state.map.width) !== 'UNEXPLORED');
@@ -272,7 +282,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
   const civ = state.civs.find((c) => c.id === unit.ownerCivId);
   const unlockedTechs = civ?.unlockedTechs ?? [];
   const movement = group ? Math.min(...group.map(u => u.movesLeft)) : unit.movesLeft;
-  const terrainCost = terrainCostFor(group ?? [unit], unlockedTechs);
+  const terrainCost = terrainCostFor(state, group ?? [unit], unlockedTechs);
 
   const { width, height, tiles } = state.map;
   const foreign = foreignOccupants(state, unit.ownerCivId);
@@ -293,7 +303,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
       const nKey = key(neighbor);
       const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
       const crossing = crossesShore(unitDef, from, nTile);
-      const stepCost = terrainCost(nTile);
+      const stepCost = terrainCost(nTile,from);
       if (stepCost === null) continue;
 
       const owner = foreign.get(getTileIndex(neighbor.x, neighbor.y, width)) ??
@@ -312,7 +322,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
         continue;
       }
 
-      const nextCost = crossing ? movement : Math.round((current.cost + stepCost) * 6) / 6;
+      const nextCost = crossing ? movement : roundMoves(current.cost + stepCost);
       const canStep = nextCost <= movement || (current.cost === 0 && movement > 0);
       if (!canStep) continue;
 

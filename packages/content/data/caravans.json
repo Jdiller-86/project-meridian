@@ -1,5 +1,7 @@
 {
-  "freightSpeed": 2,
+  "freightSpeed": 4,
+  "railGoldPerTile": 8,
+  "railTilesPerMove": 6,
   "range": 12,
   "populationPerSlot": 6,
   "domesticFoodPerTile": 2,

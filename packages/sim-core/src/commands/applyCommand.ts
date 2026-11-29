@@ -1,7 +1,7 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
 import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { rebuildBorders } from '../systems/borders.js';
-import { caravanDestinations, caravanFleet, closeHostileRoutes } from '../systems/caravans.js';
+import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
 import {
   atWar,
   resolveDiplomacy,
@@ -143,6 +143,15 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const event = resolveDiplomacy(nextState, cmd);
       const closures = event.type === 'DIPLOMACY_CHANGED' && cmd.type === 'DECLARE_WAR' ? closeHostileRoutes(nextState) : [];
       return { nextState, events: [event, ...closures] };
+    }
+    case 'COMMISSION_RAILWAY': {
+      const city = nextState.cities[cmd.cityId]!;
+      const route = city.tradeRoutes?.find(r => r.destinationId === cmd.destinationId);
+      if (!route || route.buildingRail) return reject(state,cmd.type,'Choose an active route without a rail commission.');
+      const quote = railwayQuote(nextState,city,route);
+      if (quote.reason) return reject(state,cmd.type,quote.reason);
+      city.tradeRoutes = city.tradeRoutes!.map(r => r === route ? {...r,buildingRail:true} : r);
+      return {nextState,events:[{type:'RAILWAY_WORK',cityId:city.id,destinationId:cmd.destinationId,status:'commissioned'}]};
     }
     case 'SEND_CARAVAN':
     case 'RECALL_CARAVAN': {

@@ -1463,7 +1463,7 @@ export class IsoMapView {
     }
     const resource = this.revealedResource(tile);
     if (resource) details.push(resource.name + ' · ' + resource.category + ' resource' + (tile.connectedResource ? ' · Connected' : ''));
-    if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
+    if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/6 move along track' : 'Road / 1/2 move');
     if (tile.ownerCivId) {
       const owner = this.state.civs.find(c => c.id === tile.ownerCivId);
       details.push((CIVS_BY_ID[owner?.templateId ?? '']?.name ?? 'Barbarians') + ' territory');

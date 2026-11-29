@@ -1,7 +1,7 @@
 import {expect,test} from '@playwright/test';
 import {enterCampaign} from './enter-campaign.mjs';
 
-test('Railroads turn a connected four-tile trade route into rail freight without adding a map piece',async ({page},info) => {
+test('commissioning a paved route explains its price, resumes construction and opens express freight',async ({page},info) => {
   await page.setViewportSize({width:1440,height:900});
   const locomotiveRequests = [];
   page.on('request', request => { if (request.url().includes('/trade/locomotive/')) locomotiveRequests.push(request.url()); });
@@ -27,8 +27,13 @@ test('Railroads turn a connected four-tile trade route into rail freight without
       Object.assign(tile,{terrain:k===2?'grassland':'plains',resource:k===0?'coal':null,ownerCivId:civ.id,
         ownerCityId:k<3?home.id:second.id,hasRoad:true,hasRailroad:true,roadLinks:(k>0?16:0)|(k<4?1:0),hasBarbarianCamp:false,hasVillage:false,hasRuins:false});
     }
+    const path = Array.from({length:5},(_,i) => y*w+(x+i)%w);
+    // Three tiles of this road already carry track from an older campaign.
+    for (const i of path.slice(3)) state.map.tiles[i].hasRailroad = false;
+    home.tradeRoutes = [{destinationId:second.id,originOwner:civ.id,partnerId:civ.id,path,step:0}];
+    civ.gold = 200;
     state.units = {};
-    await saveGameState('autosave',state);
+    await saveGameState('autosave',state,[],'field:trade,orders,turn,map');
     return {x,y,w};
   });
   await page.reload();
@@ -39,39 +44,55 @@ test('Railroads turn a connected four-tile trade route into rail freight without
     await city.locator('[data-section=trade]').click();
   };
   await openTrade();
-  const send = city.getByRole('button',{name:'Send rail freight to Ostia',exact:true});
-  await expect(send.locator('..')).toContainText('4 tiles · 4 turns round trip');
-  await send.click();
-  await expect(city.locator('#city-caravans')).toContainText('Rail freight · Outbound · 4 turns until payment');
-  await city.screenshot({path:info.outputPath('freight-ledger.png')});
+  const ledger = city.locator('#city-caravans');
+  const commission = city.getByRole('button',{name:'Commission railway to Ostia'});
+  await expect(ledger).toContainText('2 tiles · 16 gold remaining · 2 working turns');
+  const guide = city.locator('#campaign-guide[data-lesson=rail]');
+  await expect(guide).toContainText('six connected rail tiles');
+  await guide.locator('#guide-reading a').click();
+  await expect(page.locator('#codex-modal article')).toContainText('Pay for construction');
+  await page.keyboard.press('Escape');
   await page.setViewportSize({width:390,height:844});
-  await expect(city.getByRole('button',{name:/Recall rail freight from Ostia/})).toBeVisible();
-  await city.screenshot({path:info.outputPath('freight-ledger-mobile.png')});
+  await commission.scrollIntoViewIfNeeded();
+  await expect(commission).toBeInViewport();
+  await city.screenshot({path:info.outputPath('rail-commission-mobile.png')});
+  await commission.click();
+  await expect(ledger).toContainText('Railway under construction');
+  await expect(commission).toHaveCount(0);
   await page.setViewportSize({width:1440,height:900});
-  await city.locator('#btn-close-city').click();
-  await page.locator('#btn-end-turn').click();
-  if (await page.locator('#decision-end').isVisible()) await page.locator('#decision-end').click();
   await page.addLocatorHandler(page.locator('#event-notice[open]'),()=>page.getByRole('button',{name:'Acknowledge',exact:true}).click(),{noWaitAfter:true});
-  await expect(async () => {
-    const step = await page.evaluate(async () =>
-      (await (await import('/src/storage/saveStore.ts')).loadGameState('autosave')).cities.city_rome_1.tradeRoutes?.[0]?.step);
-    expect(step).toBe(2);
-  }).toPass({timeout:30000,intervals:[300,500,1000]});
-  await page.reload();
-  await enterCampaign(page);
-  // The view centers on the origin. Inspect the freight route at its second rail tile.
+  async function finishTurn(expectedStep) {
+    await city.locator('#btn-close-city').click();
+    await page.locator('#btn-end-turn').click();
+    if (await page.locator('#decision-end').isVisible()) await page.locator('#decision-end').click();
+    await expect.poll(() => page.evaluate(async () =>
+      (await (await import('/src/storage/saveStore.ts')).loadGameState('autosave')).cities.city_rome_1.tradeRoutes?.[0]?.step),
+      {timeout:30000}).toBe(expectedStep);
+    await page.reload();
+    await enterCampaign(page);
+    await openTrade();
+  }
+  await finishTurn(1);
+  await expect(ledger).toContainText('1 tile · 8 gold remaining · 1 working turn');
+  await finishTurn(2);
+  await expect(ledger).toContainText('Track complete.');
+  await expect(ledger).toContainText('Rail freight · Outbound · 2 turns until payment');
+  await city.screenshot({path:info.outputPath('freight-ledger.png')});
+  await city.locator('#btn-close-city').click();
   const coord = '('+((pos.x+2)%pos.w)+', '+pos.y+')';
   const canvas = page.locator('#app canvas');
-  for(let dx=50;dx<=180;dx+=8) {
+  for (let dx=50;dx<=180;dx+=8) {
     await canvas.hover({position:{x:720+dx,y:450+dx/2}});
-    if ((await page.locator('#hud-coord').textContent())===coord) break;
+    if (await page.locator('#hud-coord').textContent() === coord) break;
   }
   await expect(page.locator('#tile-readout')).toContainText(/rail freight/i);
   await page.screenshot({path:info.outputPath('freight-map.png')});
   await openTrade();
-  await expect(city.locator('#city-caravans')).toContainText('3 turns until payment');
+  await finishTurn(4);
+  await expect(ledger).toContainText('Rail freight · Homeward · 1 turn until payment');
   await city.getByRole('button',{name:/Recall rail freight from Ostia/}).click();
-  await expect(send).toBeEnabled();
+  await expect(city.getByRole('button',{name:'Send rail freight to Ostia',exact:true})).toBeEnabled();
+  await expect(city.locator('#city-trade-destinations')).toContainText('4 tiles · 2 turns round trip');
   expect(locomotiveRequests).toEqual([]);
 });
 

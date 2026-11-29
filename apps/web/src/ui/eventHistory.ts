@@ -65,6 +65,10 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.', [human.id, winner.id]);
     } else if (event.type === 'UNIT_UPGRADED' && state.units[event.unitId]?.ownerCivId === human.id) {
       record(UNITS_BY_ID[event.fromTypeId]!.name + ' upgraded', 'Refitted as ' + UNITS_BY_ID[event.toTypeId]!.name + ' for ' + event.costGold + ' gold.');
+    } else if (event.type === 'RAILWAY_WORK' && event.status !== 'building') {
+      const home = state.cities[event.cityId], dest = state.cities[event.destinationId];
+      if (home?.ownerCivId === human.id && dest)
+        record(event.status === 'complete' ? 'Railway completed' : 'Railway commissioned', home.name + ' – ' + dest.name);
     } else if (event.type === 'CARAVAN_ROUTE') {
       const home = before.cities[event.cityId] ?? state.cities[event.cityId];
       const host = before.cities[event.destinationId] ?? state.cities[event.destinationId];

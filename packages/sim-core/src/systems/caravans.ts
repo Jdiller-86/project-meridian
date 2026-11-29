@@ -65,11 +65,27 @@ export function roadDirection(state: GameState, from: number, to: number) {
   return ROAD_DIRECTIONS.findIndex(([dx,dy]) => wrapX(a.x + dx,width) === b.x && a.y + dy === b.y);
 }
 
-function railLink(state: GameState, from: number, to: number) {
+export function railLink(state: GameState, from: number, to: number) {
   const a = state.map.tiles[from]!, b = state.map.tiles[to]!;
   if (!a.hasRailroad || !b.hasRailroad) return false;
   const d = roadDirection(state,from,to);
   return d >= 0 && roadConnected(a,b,d);
+}
+
+// A commission follows the existing road, including its junctions and peaceful border crossings.
+export function railwayQuote(state: GameState, home: City, route: CaravanRoute) {
+  const path = route.path;
+  const remaining = path.filter(i => !state.map.tiles[i]!.hasRailroad);
+  const civ = state.civs.find(c => c.id === home.ownerCivId)!;
+  const paved = path.every((to,i) => !i || roadConnected(state.map.tiles[path[i-1]!]!, state.map.tiles[to]!,
+    roadDirection(state,path[i-1]!,to)));
+  let reason: string | undefined;
+  if (!civ.unlockedTechs.includes('railroads')) reason = 'Research Railroads.';
+  else if (!paved) reason = 'Let the caravan finish laying the road to its destination.';
+  else if (!remaining.length) reason = 'Track complete.';
+  else if (!freightPowered(state,civ.id)) reason = 'Connect or import Coal.';
+  else if (civ.gold < CARAVANS.railGoldPerTile) reason = 'Needs ' + CARAVANS.railGoldPerTile + ' gold for the next tile.';
+  return {paved, remaining:remaining.length, nextTile:remaining[0], gold:remaining.length * CARAVANS.railGoldPerTile, reason};
 }
 
 export function caravanService(state: GameState, owner: string, path: number[], step = 0) {
@@ -120,7 +136,7 @@ export function advanceCaravans(state: GameState, home: City): SimEvent[] {
   const {tiles,width} = state.map;
   home.tradeRoutes = home.tradeRoutes.flatMap(route => {
     const distance = route.path.length - 1;
-    const {powered,train,speed} = caravanService(state,home.ownerCivId,route.path,route.step);
+    const {train,speed} = caravanService(state,home.ownerCivId,route.path,route.step);
     const stop = route.step < distance ? distance : 2 * distance;
     const end = Math.min(route.step + speed,stop);
     for (let leg = route.step; leg < end; leg++) {
@@ -143,10 +159,17 @@ export function advanceCaravans(state: GameState, home: City): SimEvent[] {
       from.hasRoad = to.hasRoad = true;
       from.roadLinks = (from.roadLinks ?? 0) | (1 << dir);
       to.roadLinks = (to.roadLinks ?? 0) | (1 << ((dir+4)%8));
-      if (powered) {
-        if (!from.ownerCivId) from.hasRailroad = true;
-        if (!to.ownerCivId) to.hasRailroad = true;
+    }
+    let buildingRail = route.buildingRail;
+    if (buildingRail) {
+      const quote = railwayQuote(state,home,route);
+      if (!quote.reason && quote.nextTile !== undefined) {
+        state.civs.find(c => c.id === home.ownerCivId)!.gold -= CARAVANS.railGoldPerTile;
+        tiles[quote.nextTile]!.hasRailroad = true;
       }
+      if (!quote.remaining || (!quote.reason && quote.remaining === 1)) buildingRail = false;
+      if (!quote.reason || !buildingRail) events.push({type:'RAILWAY_WORK',cityId:home.id,destinationId:route.destinationId,
+        status:buildingRail ? 'building' : 'complete'});
     }
     const step = end % (2 * distance);
     if (train) events.push({type:'FREIGHT_MOVED',cityId:home.id,destinationId:route.destinationId,
@@ -158,7 +181,7 @@ export function advanceCaravans(state: GameState, home: City): SimEvent[] {
       state.civs.find(c => c.id === route.partnerId)!.gold += reward.hostGold;
       events.push({type:'CARAVAN_ROUTE',cityId:home.id,destinationId:route.destinationId,status:'returned',...(train && {freight:true}),...reward});
     }
-    return [{...route,step}];
+    return [{...route,buildingRail,step}];
   });
   return events;
 }

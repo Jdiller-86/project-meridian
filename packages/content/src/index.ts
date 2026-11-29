@@ -56,6 +56,7 @@ export const ESPIONAGE = z.object({
   payrollPercent: percent, payrollCap: points, scienceCap: points, productionCap: points,
 }).strict().parse(intelligence);
 export const CARAVANS = z.object({
+  railGoldPerTile: points, railTilesPerMove: points.multipleOf(6),
   freightSpeed: z.number().int().min(2),
   range: z.number().int().positive(), populationPerSlot: z.number().int().positive(),
   domesticFoodPerTile: z.number().int().positive(), foreignGoldPerTile: z.number().int().positive(),

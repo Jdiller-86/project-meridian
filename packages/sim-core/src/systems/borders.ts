@@ -8,7 +8,7 @@ import {
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, GameState, Tile } from '../state/types.js';
-import { availableResource, pairKey, relation } from './diplomacy.js';
+import { pairKey, relation } from './diplomacy.js';
 
 export const ROAD_DIRECTIONS = [
   [1, 0],
@@ -146,15 +146,6 @@ export function rebuildBorders(state: GameState): void {
       tiles[getTileIndex(p.x, p.y, width)]?.ownerCityId === city.id);
   }
   connectResources(state, cities);
-  const railOwners = new Set(
-    state.civs
-      .filter(
-        (c) => c.unlockedTechs.includes('railroads') && availableResource(state, c.id, 'coal') > 0,
-      )
-      .map((c) => c.id),
-  );
-  for (const tile of tiles)
-    tile.hasRailroad = tile.hasRoad && (tile.ownerCivId ? railOwners.has(tile.ownerCivId) : !!tile.hasRailroad);
 }
 function empireCulture(state: GameState) {
   const outputs = new Map<string, number>();

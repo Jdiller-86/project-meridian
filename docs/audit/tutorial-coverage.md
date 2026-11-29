@@ -14,7 +14,7 @@ This inventory follows the player commands in `packages/sim-core/src/commands/ty
 | Board a ship, unload, cross coasts and oceans | EMBARK, DISEMBARK | Ships and transport |
 | Settle, assign citizens, choose a focus, improve or reshape land | FOUND_CITY, TOGGLE_WORK_TILE, SET_CITY_FOCUS, IMPROVE_TILE, TERRAFORM_TILE | Founding and growing cities, Earthworks |
 | Build, reorder or buy production | SET_PRODUCTION, QUEUE_PRODUCTION, EDIT_QUEUE, RUSH_BUY | Production and rush-buying |
-| Send or recall a caravan, develop roads and rails | SEND_CARAVAN, RECALL_CARAVAN | Resources, roads and railroads |
+| Send or recall a caravan, commission a railway | SEND_CARAVAN, RECALL_CARAVAN, COMMISSION_RAILWAY | Resources, roads and railroads |
 | Research, enter an era, adopt or defer a government | SELECT_TECH, ACKNOWLEDGE_ERA, ADOPT_GOVERNMENT, DEFER_GOVERNMENT | Research and eras |
 | Negotiate, exchange goods or charts, make friends or enemies | TRADE_DEAL, DECLARE_WAR, OFFER_PEACE, OFFER_ALLIANCE, SEND_DELEGATION, DECLARE_FRIENDSHIP, DENOUNCE | Diplomacy and trade |
 | Assign a spy mission | SPY_MISSION | Diplomacy and trade |

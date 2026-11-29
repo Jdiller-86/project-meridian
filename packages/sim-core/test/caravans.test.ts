@@ -1,5 +1,6 @@
+import {CARAVANS} from '@meridian/content';
 import {expect,it} from 'vitest';
-import {advanceCaravans, applyCommand, caravanService, caravanDestinations, caravanFleet, getTileIndex, pairKey, rebuildBorders, restoreGameState, setBit} from '../src/index.js';
+import {advanceCaravans, applyCommand, caravanService, caravanDestinations, caravanFleet, railwayQuote, findPath, getReachableTiles, routeTurns, getTileIndex, pairKey, rebuildBorders, restoreGameState, setBit} from '../src/index.js';
 import {established} from './established.js';
 
 function market() {
@@ -106,7 +107,7 @@ it('requires contact, a surveyed continuous land corridor, and a destination in 
   expect(caravanDestinations(state,home)).toHaveLength(0);
 });
 
-it('replaces a wagon with freight after it lays the last neutral link, and falls back when coal is lost', () => {
+it('uses completed rail until coal is lost, then continues by wagon without removing track', () => {
   const {state,home,dest,civ} = market();
   civ.unlockedTechs.push('currency','steam_power','railroads');
   home.caravans = 1;
@@ -119,9 +120,10 @@ it('replaces a wagon with freight after it lays the last neutral link, and falls
   home.tradeRoutes = [{path,partnerId:civ.id,originOwner:civ.id,destinationId:dest.id,step:0}];
   expect(caravanService(state,civ.id,path)).toMatchObject({train:false,turns:4});
   advanceCaravans(state,home);
-  expect(b!.hasRailroad).toBe(true);
+  expect(b!.hasRailroad).toBe(false);
   advanceCaravans(state,home);
   rebuildBorders(state);
+  for (const tile of [a,b,c]) tile!.hasRailroad = true;
   expect(caravanService(state,civ.id,path,2)).toMatchObject({train:true,turns:1});
   const before = home.foodProgress;
   expect(advanceCaravans(state,home)).toContainEqual(expect.objectContaining({status:'returned',food:4,freight:true}));
@@ -151,41 +153,82 @@ it('chooses the connected rail detour and stops at the destination on an odd-len
   });
   const path = caravanDestinations(state,home)[0]!.path;
   expect(path).toEqual(rail);
-  expect(caravanService(state,civ.id,path)).toMatchObject({train:true,turns:4});
+  expect(caravanService(state,civ.id,path)).toMatchObject({train:true,turns:2});
   home.tradeRoutes = [{path,partnerId:dest.ownerCivId,originOwner:civ.id,destinationId:dest.id,step:0}];
-  for (const step of [2,3,5,0]) {
+  for (const step of [3,0]) {
     const events = advanceCaravans(state,home);
-    const traveled = step === 2 ? rail.slice(0,3) : step === 3 ? rail.slice(2) : step === 5 ? rail.slice(1).reverse() : rail.slice(0,2).reverse();
+    const traveled = step === 3 ? rail : rail.slice().reverse();
     expect(events).toContainEqual({type:'FREIGHT_MOVED',cityId:home.id,destinationId:dest.id,tiles:traveled});
     expect(home.tradeRoutes[0]!.step).toBe(step);
     expect(events.some(e => e.type === 'CARAVAN_ROUTE' && e.status === 'returned')).toBe(step===0);
   }
 });
 
-it('keeps a rail across unclaimed land after recall and waits for a foreign city to equip its own road', () => {
-  const {state,home,dest,civ} = market(), w = state.map.width;
+it('commissions a paved international corridor and pays only for track actually built', () => {
+  const {state,home,dest,civ} = market(), width = state.map.width;
+  const price = CARAVANS.railGoldPerTile;
   dest.pos = {x:6,y:10};
+  const path = Array.from({length:7},(_,x) => getTileIndex(x,10,width));
+  for (const i of path) Object.assign(state.map.tiles[i]!,{terrain:'plains',hasRoad:false,resource:null});
+  state.map.tiles[path[0]!]!.resource = 'coal';
   civ.unlockedTechs.push('currency','steam_power','railroads');
-  const path = [];
-  for(let x=0;x<=6;x++) {
-    const i = getTileIndex(x,10,w);
-    path.push(i);
-    Object.assign(state.map.tiles[i]!,{terrain:'plains',resource:x===0?'coal':null,hasRoad:false,hasRailroad:false});
-  }
+  civ.gold = 100;
+  home.caravans = 1;
+  home.tradeRoutes = [{path,partnerId:dest.ownerCivId,originOwner:civ.id,destinationId:dest.id,step:0}];
   rebuildBorders(state);
-  expect(state.map.tiles[path[3]!]!.ownerCivId).toBeNull();
-  home.caravans=1;
-  home.tradeRoutes=[{path,partnerId:dest.ownerCivId,originOwner:civ.id,destinationId:dest.id,step:0}];
-  for(let i=0;i<6;i++) {advanceCaravans(state,home);rebuildBorders(state);}
-  expect(state.map.tiles[path[3]!]!.hasRailroad).toBe(true);
-  expect(state.map.tiles[path[6]!]!.hasRailroad).toBe(false);
-  expect(caravanService(state,civ.id,path).train).toBe(false);
-  const partner=state.civs.find(c=>c.id===dest.ownerCivId)!;
-  partner.unlockedTechs.push('steam_power','railroads');
-  state.map.tiles[path[6]!]!.resource='coal';
-  rebuildBorders(state);
-  expect(caravanService(state,civ.id,path).train).toBe(true);
-  const recalled=applyCommand(state,{type:'RECALL_CARAVAN',cityId:home.id,destinationId:dest.id}).nextState;
-  rebuildBorders(recalled);
-  expect(recalled.map.tiles[path[3]!]!.hasRailroad).toBe(true);
+  const order = {type:'COMMISSION_RAILWAY',cityId:home.id,destinationId:dest.id} as const;
+  expect(applyCommand(state,order).events[0]).toMatchObject({type:'COMMAND_REJECTED',reason:expect.stringContaining('road')});
+  for (let i=0;i<6;i++) advanceCaravans(state,home);
+  expect(path.every(i => !state.map.tiles[i]!.hasRailroad)).toBe(true);
+  const next = applyCommand(state,order).nextState, city = next.cities[home.id]!, sponsor = next.civs[0]!;
+  expect(home.tradeRoutes[0]!.buildingRail).toBeUndefined();
+  expect(city.tradeRoutes![0]!.buildingRail).toBe(true);
+  expect(applyCommand(next,order).events[0]?.type).toBe('COMMAND_REJECTED');
+  expect(restoreGameState(structuredClone(next)).cities[home.id]!.tradeRoutes![0]!.buildingRail).toBe(true);
+  expect(railwayQuote(next,city,city.tradeRoutes![0]!)).toMatchObject({remaining:7,gold:7*price});
+  sponsor.gold = price;
+  advanceCaravans(next,city);
+  expect(sponsor.gold).toBe(0);
+  advanceCaravans(next,city);
+  expect(next.map.tiles.filter(t => t.hasRailroad)).toHaveLength(1);
+  sponsor.gold = 100;
+  sponsor.resources = {};
+  advanceCaravans(next,city);
+  expect(next.map.tiles.filter(t => t.hasRailroad)).toHaveLength(1);
+  sponsor.resources = {coal:1};
+  const recalled = applyCommand(next,{...order,type:'RECALL_CARAVAN'}).nextState;
+  advanceCaravans(recalled,recalled.cities[home.id]!);
+  expect(recalled.map.tiles.filter(t => t.hasRailroad)).toHaveLength(1);
+  const lastTile = next.map.tiles[path.at(-1)!]!;
+  expect(lastTile.ownerCivId).toBe(dest.ownerCivId);
+  next.map.tiles[path[3]!]!.hasRailroad = true; // Reuse existing track at a crossing.
+  for (let i=0;i<4;i++) advanceCaravans(next,city);
+  expect(lastTile.hasRailroad).toBe(false);
+  expect(advanceCaravans(next,city)).toContainEqual({...order,type:'RAILWAY_WORK',status:'complete'});
+  expect(city.tradeRoutes![0]!.buildingRail).toBe(false);
+  expect(caravanService(next,civ.id,path)).toMatchObject({train:true,speed:4});
+  expect(next.map.tiles.filter(t => t.hasRailroad)).toHaveLength(7);
+  // One foreign delivery paid for the six-step round trip during construction.
+  expect(sponsor.gold).toBe(100 - 5*price + 6*CARAVANS.foreignGoldPerTile);
+  const saved = restoreGameState(structuredClone(next));
+  expect(path.every(i => saved.map.tiles[i]!.hasRailroad)).toBe(true);
+});
+
+it('moves six connected rail steps for one move in previews and actual orders', () => {
+  const {state,home,dest,civ} = market(), width=state.map.width;
+  dest.pos={x:12,y:10};
+  const unit=Object.values(established(2026).units).find(u => u.typeId==='warrior')!;
+  state.units[unit.id]={...unit,ownerCivId:civ.id,pos:{...home.pos},movesLeft:1};
+  civ.visibleBitset.fill(-1);
+  civ.exploredBitset.fill(-1);
+  for (let x=0;x<=6;x++) Object.assign(state.map.tiles[getTileIndex(x,10,width)]!,
+    {terrain:'plains',hasRoad:true,hasRailroad:true,roadLinks:(x>0?16:0)|(x<6?1:0)});
+  const goal={x:6,y:10}, path=findPath(state,unit.id,goal)!;
+  expect(path.totalCost).toBe(1);
+  expect(getReachableTiles(state,unit.id).get('6,10')?.cost).toBe(1);
+  expect(routeTurns(state,[state.units[unit.id]!],path.path)).toEqual([1,1,1,1,1,1]);
+  expect(applyCommand(state,{type:'MOVE_UNIT',unitId:unit.id,path:path.path}).nextState.units[unit.id]).toMatchObject({pos:goal,movesLeft:0});
+  state.map.tiles[getTileIndex(3,10,width)]!.roadLinks = 16;
+  expect(findPath(state,unit.id,goal)!.totalCost).toBeGreaterThan(1);
+  expect(getReachableTiles(state,unit.id).has('6,10')).toBe(false);
 });

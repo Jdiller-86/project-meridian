@@ -17,7 +17,7 @@ import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
-import { caravanDestinations } from '../systems/caravans.js';
+import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
 import { atWar, courtActionBlock, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
   calculateRushBuyCost,
@@ -330,6 +330,16 @@ export function runAiTurn(
         const destination = routes.find(r => r.city.ownerCivId !== civId) ?? routes[0];
         if (destination && civ.unlockedTechs.includes(BUILDINGS_BY_ID.caravan!.unlockTech!))
           issue({type:'SEND_CARAVAN',cityId:city.id,destinationId:destination.city.id});
+      }
+      if (civ.unlockedTechs.includes('railroads')) {
+        for (const route of city.tradeRoutes ?? []) {
+          if (route.buildingRail) continue;
+          const quote = railwayQuote(state,city,route);
+          if (!quote.reason && civ.gold >= quote.gold * 2) {
+            issue({type:'COMMISSION_RAILWAY',cityId:city.id,destinationId:route.destinationId});
+            break;
+          }
+        }
       }
       const project = city.productionQueue[0];
       const available = getAvailableBuilds(state, city);

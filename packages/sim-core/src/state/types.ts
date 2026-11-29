@@ -111,6 +111,7 @@ export interface City {
 }
 
 export interface CaravanRoute {
+  buildingRail?: boolean;
   destinationId: CityId;
   partnerId: CivId;
   originOwner: CivId;
