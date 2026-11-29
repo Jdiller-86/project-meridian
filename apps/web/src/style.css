@@ -15,6 +15,8 @@
   --accent-crimson: #9e2a2b;
   font-family: var(--font-body);
   --cursor-action: pointer;
+  --cursor-idle: default;
+  --cursor-sight: crosshair;
   --cursor-map: grab;
   --cursor-pan: grabbing;
 }
@@ -24,6 +26,9 @@
     --pointer-image: url('/assets/ui/cursors/chart-pointer.png');
     --select-image: url('/assets/ui/cursors/chart-select.png');
     --pan-image: url('/assets/ui/cursors/chart-pan.png');
+    --sight-image: url('/assets/ui/cursors/chart-sight.png');
+    --cursor-idle: var(--pointer-image) 2 2, default;
+    --cursor-sight: var(--sight-image) 16 16, crosshair;
     --cursor-action: var(--select-image) 10 2, pointer;
     --cursor-pan: var(--pan-image) 16 16, grabbing;
     --cursor-map: var(--pointer-image) 2 2, grab;
@@ -34,6 +39,7 @@
       --pointer-image: image-set(url('/assets/ui/cursors/chart-pointer.png') 1x, url('/assets/ui/cursors/chart-pointer@2x.png') 2x);
       --select-image: image-set(url('/assets/ui/cursors/chart-select.png') 1x, url('/assets/ui/cursors/chart-select@2x.png') 2x);
       --pan-image: image-set(url('/assets/ui/cursors/chart-pan.png') 1x, url('/assets/ui/cursors/chart-pan@2x.png') 2x);
+      --sight-image: image-set(url('/assets/ui/cursors/chart-sight.png') 1x, url('/assets/ui/cursors/chart-sight@2x.png') 2x);
     }
   }
   :where(button:enabled, a[href], summary, input[type=checkbox]) { cursor: var(--cursor-action); }
@@ -66,7 +72,7 @@ body,
 }
 
 #app canvas[data-hover=action] { --map-pointer: var(--cursor-action); }
-#app canvas[data-hover=attack] { --map-pointer: crosshair; }
+#app canvas[data-hover=attack] { --map-pointer: var(--cursor-sight); }
 #app canvas[data-panning] { --map-pointer: var(--cursor-pan); }
 
 ::selection {
@@ -1086,7 +1092,7 @@ body,
   .hud-side { grid-row: 2 / 4; max-width: calc(50% - 17rem - 8px); }
 }
 #ai-status:empty {display:none;}
-.hud-btn:disabled {opacity:.65;cursor:default;}
+.hud-btn:disabled {opacity:.65;cursor:var(--cursor-idle);}
 .hud-btn[aria-pressed=true] {background:#604420;color:#fff2da;}
 :focus-visible {outline:3px solid #915318;outline-offset:2px;}
 #app canvas:focus-visible {outline-offset:-4px;}
@@ -1168,7 +1174,7 @@ body,
 .minimap-dock { pointer-events:auto; flex:none; width:clamp(200px,16vw,224px); }
 .minimap-frame {padding:3px 6px; color:#483820;}
 .minimap-frame summary {display:flex; align-items:center; min-height:24px; font:600 .85rem var(--font-display); cursor: var(--cursor-action);}
-.minimap-frame canvas {width:100%;height:auto;display:block;touch-action:none;cursor:crosshair;}
+.minimap-frame canvas {width:100%;height:auto;display:block;touch-action:none;cursor:var(--cursor-sight);}
 #turn-alerts {display:flex;flex-direction:column;align-items:flex-end;gap:4px;overflow-y:auto;max-height:27dvh;pointer-events:auto;}
 #turn-alerts:empty {display:none;}
 #turn-alerts button {font:650 .85rem var(--font-body);color:#382515;background:#eddbb7;border:4px solid transparent;border-image:var(--button-art) 30 42 fill / 6px 8px;padding:2px 8px;cursor: var(--cursor-action);}

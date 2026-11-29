@@ -65,7 +65,7 @@
 .city-price .research-seals { position: static; margin-left: auto; justify-content: end; }
 .city-price .research-seals img { width: 22px; height: 22px; }
 .city-price small { margin-bottom: 2px; font-variant-numeric: tabular-nums; }
-#city-modal button:disabled { opacity: .58; cursor: default; }
+#city-modal button:disabled { opacity: .58; cursor: var(--cursor-idle); }
 #city-growth .city-entry > img, #city-survey .city-entry:first-child > img { width: 60px; height: 60px; }
 @media (max-width: 700px) {
   #city-modal { width: 96vw; max-height: 94dvh; }
@@ -94,7 +94,7 @@
   clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);
   background: transparent bottom center / 100% auto no-repeat; cursor: var(--cursor-action);
 }
-#city-modal .city-land:disabled { opacity: 1; cursor: default; }
+#city-modal .city-land:disabled { opacity: 1; cursor: var(--cursor-idle); }
 .city-land img { width: 75%; height: 85%; object-fit: contain; }
 .city-land span { background: #254239; border: 1px solid #f4dc9d; color: #ffedba; border-radius: 50%; padding: 0 3px; font-size: 11px; }
 .city-land[aria-pressed=true] span { background: #79501b; }

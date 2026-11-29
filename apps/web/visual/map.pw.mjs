@@ -249,6 +249,8 @@ test('map drags use the compass until release, capture loss, or window blur', as
   const map = page.locator('#app canvas');
   const pan = /chart-pan.*16 16, grabbing/;
   await expect(page.locator('#btn-history')).toHaveCSS('cursor', /chart-select.*10 2, pointer/);
+  const minimap = page.locator('.minimap-frame canvas');
+  await expect(minimap).toHaveCSS('cursor', /chart-sight.*16 16, crosshair/);
   for (const end of ['release', 'capture loss', 'blur']) {
     await page.mouse.move(600, 400);
     await page.mouse.down();
@@ -267,6 +269,8 @@ test('map drags use the compass until release, capture loss, or window blur', as
     await expect(map).not.toHaveCSS('cursor', pan);
     if (end !== 'release') await page.mouse.up();
   }
+  await page.emulateMedia({forcedColors: 'active'});
+  await expect(minimap).toHaveCSS('cursor', 'crosshair');
 });
 
 test('a zoomed-out seam renders each tile, city and unit once after repeated laps', async ({page}) => {
