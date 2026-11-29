@@ -365,7 +365,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
 
       const toMerge = matching.slice(0, 3);
-      const highestVet = Math.max(...toMerge.map((u) => u.veteranTier)) as 0 | 1 | 2;
+      const mergedVet = Math.floor(toMerge.reduce((sum, u) => sum + u.veteranTier, 0) / 3) as 0 | 1 | 2;
       for (const u of toMerge) {
         delete nextState.units[u.id];
       }
@@ -373,7 +373,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       nextState.nextEntitySeq += 1;
       const armyId = `army_${cmd.unitTypeId}_${nextState.nextEntitySeq}`;
       const army = createUnit(armyId, active, def.id, { x: wx, y: cmd.tile.y }, true);
-      army.veteranTier = highestVet;
+      army.veteranTier = mergedVet;
       nextState.units[armyId] = army;
 
       return {

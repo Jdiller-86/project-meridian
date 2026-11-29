@@ -53,6 +53,8 @@ describe('negotiating with a court', () => {
     expect(relationshipFactors(denounced, targetCivId, civId).Denunciation).toBe(-4);
     expect(applyCommand(denounced, {type:'DECLARE_FRIENDSHIP', ...parties}).events[0]?.type).toBe('COMMAND_REJECTED');
     const war = applyCommand(denounced, {type:'DECLARE_WAR', ...parties}).nextState;
+    expect(applyCommand(war, {type:'OFFER_PEACE', ...parties}).events[0]?.type).toBe('COMMAND_REJECTED');
+    war.turn += 5;
     const peace = applyCommand(war, {type:'OFFER_PEACE', ...parties}).nextState;
     expect(sight(peace)).toBe('VISIBLE');
     const annex = { ...remote, id:'annex', pos:{x:remote.pos.x,y:(remote.pos.y+2)%state.map.height} };

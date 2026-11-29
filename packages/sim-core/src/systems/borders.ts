@@ -9,7 +9,7 @@ import {
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, GameState, Tile } from '../state/types.js';
-import { pairKey, relation } from './diplomacy.js';
+import { atWar, pairKey, relation } from './diplomacy.js';
 
 export const ROAD_DIRECTIONS = [
   [1, 0],
@@ -34,7 +34,7 @@ export function cultureOutput(state: GameState, city: City): number {
     ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.capitalCulture ?? 0)
     : 0;
   const effects = CIVS_BY_ID[civ.templateId]?.effects;
-  const temples = city.buildings.filter((b) => b === 'temple' || b === 'cathedral').length;
+  const temples = city.buildings.filter((b) => b === 'temple').length;
   return (
     capital +
     (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
@@ -54,12 +54,20 @@ export function depositCopies(tile: Tile, improvement = tile.improvement): numbe
 // Supply can reach an owned resource from any friendly city without paving the land.
 function connectResources(state: GameState, cities: City[]): void {
   const { width, height, tiles } = state.map;
+  const allUnits = Object.values(state.units);
   for (const civ of state.civs) {
     civ.resources = {};
+    const blockaded = new Set<number>();
+    for (const u of allUnits) {
+      if (u.transportId || !UNITS_BY_ID[u.typeId]?.attack) continue;
+      if (u.ownerCivId !== civ.id && atWar(state, civ.id, u.ownerCivId)) {
+        blockaded.add(getTileIndex(u.pos.x, u.pos.y, width));
+      }
+    }
     const targets = new Set<number>();
     for (let i = 0; i < tiles.length; i++) {
       const t = tiles[i]!;
-      if (t.ownerCivId !== civ.id || !t.resource) continue;
+      if (t.ownerCivId !== civ.id || !t.resource || blockaded.has(i)) continue;
       const def = RESOURCES_BY_ID[t.resource]!;
       if (
         def.category !== 'bonus' &&
@@ -170,17 +178,17 @@ export function loyaltyOutlook(state: GameState, city: City, outputs = empireCul
     if (owner && owner !== city.ownerCivId) counts.set(owner,(counts.get(owner) ?? 0)+1);
   }
   const contenders = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
-  const rival = !city.isCapital && contenders[0] && contenders[0][1] >= 4 ? contenders[0][0] : null;
+  const rival = !city.isCapital && contenders[0] && contenders[0][1] >= 3 ? contenders[0][0] : null;
   const homeCulture = outputs.get(city.ownerCivId) ?? 0;
   const rivalCulture = rival ? outputs.get(rival) ?? 0 : 0;
   const garrison = Object.values(state.units).filter(u => u.pos.x === city.pos.x && u.pos.y === city.pos.y &&
     u.ownerCivId === city.ownerCivId && UNITS_BY_ID[u.typeId]!.attack > 0).length;
   const culturalPressure = rival ? Math.ceil((rivalCulture-homeCulture)*0.5) : 0;
-  const garrisonProtection = 4*garrison;
+  const garrisonProtection = Math.min(6, 3*garrison);
   const buildingProtection = buildingBonus(city.buildings,'loyaltyPerTurn');
   const pressure = culturalPressure-garrisonProtection;
   const loss = Math.max(0,Math.min(15,pressure)-buildingProtection);
-  const rate = city.isCapital ? 0 : pressure > 0 ? -loss : 10+buildingProtection;
+  const rate = city.isCapital ? 0 : pressure > 0 ? -loss : 4+buildingProtection;
   const projected = Math.max(0,Math.min(100,city.loyalty+rate));
   return {neighbors,contenders,rival,homeCulture,rivalCulture,garrison,garrisonProtection,buildingProtection,
     culturalPressure,loss,rate,projected};

@@ -271,6 +271,7 @@ export function runAiTurn(
       if (
         pair.status === 'peace' &&
         (pair.friendshipUntil ?? 0) <= state.turn &&
+        (pair.truceUntil ?? 0) <= state.turn &&
         !pair.treaty &&
         (warScore <= -2 || (style === 'Aggressive' && warScore <= 0))
       ) {

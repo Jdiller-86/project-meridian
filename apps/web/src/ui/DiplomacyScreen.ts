@@ -159,7 +159,7 @@ export class DiplomacyScreen {
       'Declared Friendship': 'Your declaration of friendship lasts until turn ' + pair.friendshipUntil + '.',
       'Denunciation': 'Public denunciation weighs on both courts until turn ' + pair.denouncedUntil + '.',
       'Military Strength': 'Your army has less than half their fighting strength.',
-      'Peace Treaty / Shared War': pair.status === 'alliance' ? 'Your civilizations are allies.' : pair.treaty ? 'You have signed a peace treaty.' : 'You share an enemy.',
+      'Peace Treaty / Shared War': pair.status === 'alliance' ? 'Your civilizations are allies.' : (pair.treaty || (pair.truceUntil ?? 0) > state.turn) ? 'You have signed a peace treaty.' : 'You share an enemy.',
       'Victory Threat': 'Your progress toward victory worries this court.',
       'Past War': 'Your civilizations have been at war. The grievance fades over time.',
     };

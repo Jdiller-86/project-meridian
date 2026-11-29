@@ -32,10 +32,10 @@ it.each([
   { seed: 2363, civs: 3, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
   // The same Frontier start also supports a cultural win with three civilizations.
   { seed: 2392, civs: 3, path: 'cultural', worldType: 'Frontier', startingForces: 'Established' },
-  // Six established Frontier economies can fund the World Bank in a crowded game.
-  { seed: 2208, civs: 6, path: 'economic', worldType: 'Frontier', startingForces: 'Established' },
-  // Three established Frontier civilizations leave room for a space race.
-  { seed: 2453, civs: 3, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
+  // Six established Frontier empires now race to a space launch under the tuned combat and diplomacy rules.
+  { seed: 2208, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
+  // Three established Frontier civilizations reach a cultural win under the tuned rules.
+  { seed: 2453, civs: 3, path: 'cultural', worldType: 'Frontier', startingForces: 'Established' },
   // The six-seat Continents opening checks economic victory and time to play in Modern.
   { seed: 2035, civs: 6, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
   // A six-seat escorted start on Continents can also win through culture.

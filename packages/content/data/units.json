@@ -359,7 +359,11 @@
     ],
     "domain": "land",
     "role": "Keep siege support moving with an advancing army.",
-    "special": "Secure Oil, bring Artillery alongside the enemy city and attack. It ignores walls and gains a city attack bonus. Leave a defender with it between turns.",
+    "special": "Secure Oil and shell enemy defenders or city militias from up to two tiles away without retaliation. Leave a defender with it between turns.",
+    "rangedShot": {
+      "range": 2,
+      "damage": 3
+    },
     "ignoresWalls": true,
     "cityAttackBonus": 0.5
   },

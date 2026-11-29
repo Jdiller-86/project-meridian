@@ -9,8 +9,11 @@ import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 export const TRADE_DURATION = 15;
 export const DELEGATION_COST = 10;
 
+export const hasActiveTruce = (pair: Relation, turn: number) =>
+  (pair.truceUntil ?? 0) > turn || pair.treaty === true;
+
 export function sharesCityLocations(pair: Relation, turn: number) {
-  return pair.met && pair.status !== 'war' && (pair.treaty === true || pair.status === 'alliance' ||
+  return pair.met && pair.status !== 'war' && (hasActiveTruce(pair, turn) || pair.status === 'alliance' ||
     (pair.friendshipUntil ?? 0) > turn || pair.deals.some(d => d.expires > turn));
 }
 
@@ -125,7 +128,7 @@ export function relationshipFactors(state: GameState, observer: string, other: s
     'Declared Friendship': (pair.friendshipUntil ?? 0) > state.turn ? 3 : 0,
     'Denunciation': (pair.denouncedUntil ?? 0) > state.turn ? -4 : 0,
     'Military Strength': military(other) < military(observer) * 0.5 ? -2 : 0,
-    'Peace Treaty / Shared War': pair.treaty || pair.status === 'alliance' || sharedWar ? 2 : 0,
+    'Peace Treaty / Shared War': hasActiveTruce(pair, state.turn) || pair.status === 'alliance' || sharedWar ? 2 : 0,
     'Victory Threat': threat ? -3 : 0,
     'Past War':
       pair.pastWarTurn === undefined
@@ -167,10 +170,23 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
     return refuse('These charts contain no new territory for their recipient.');
   const chartPrice = (tiles: number) => Math.min(12, Math.ceil(tiles / 8));
 
+  if (request.resources.some(id => RESOURCES_BY_ID[id]?.category === 'strategic' && availableResource(state, to, id) <= 1)) {
+    return refuse('The court will not part with its last strategic supply.');
+  }
+  const valueFor = (id: ResourceId, needed: boolean) => {
+    const strategic = RESOURCES_BY_ID[id]?.category === 'strategic';
+    if (!needed) return 3;
+    return strategic ? 14 : 10;
+  };
+  const askPrice = (id: ResourceId) => {
+    const strategic = RESOURCES_BY_ID[id]?.category === 'strategic';
+    const spare = availableResource(state, to, id) > 1;
+    return strategic ? 18 : spare ? 12 : 24;
+  };
   const giving = offer.resources.reduce((sum, id) =>
-    sum + (availableResource(state, to, id) > 0 ? 2 : 8), offer.gold + chartPrice(givingTiles));
+    sum + valueFor(id, availableResource(state, to, id) === 0), offer.gold + chartPrice(givingTiles));
   const asking = request.resources.reduce((sum, id) =>
-    sum + (availableResource(state, to, id) > 1 ? 5 : 9), request.gold + chartPrice(askingTiles));
+    sum + askPrice(id), request.gold + chartPrice(askingTiles));
   const opinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
   const premium = asking ? Math.min(4, Math.max(0, -opinion)) : 0;
   const shortfall = asking + premium - giving;
@@ -222,6 +238,21 @@ export function courtActionBlock(state: GameState, from: string, to: string, act
   }
 }
 
+export function peaceBlock(state: GameState, civId: string, targetCivId: string): string | undefined {
+  const pair = relation(state, civId, targetCivId);
+  if (pair.status !== 'war') return 'Already at peace';
+  const source = state.civs.find(c => c.id === civId);
+  const rival = state.civs.find(c => c.id === targetCivId);
+  if (source?.isHuman && rival && !rival.isHuman) {
+    const duration = state.turn - (pair.pastWarTurn ?? 0);
+    const sourceCities = Object.values(state.cities).filter(c => c.ownerCivId === civId).length;
+    const rivalCities = Object.values(state.cities).filter(c => c.ownerCivId === targetCivId).length;
+    if (duration < 5 && rivalCities >= sourceCities) {
+      return 'The rival court refuses peace so soon after hostilities began.';
+    }
+  }
+}
+
 export function resolveDiplomacy(
   state: GameState,
   cmd: Extract<GameCommand, { targetCivId: string }>,
@@ -265,9 +296,11 @@ export function resolveDiplomacy(
     pair.deals = [];
     delete pair.delegations;
   } else if (cmd.type === 'OFFER_PEACE') {
-    if (pair.status !== 'war') return reject('Already at peace');
+    const blocked = peaceBlock(state, civId, targetCivId);
+    if (blocked) return reject(blocked);
     pair.status = 'peace';
-    pair.treaty = true;
+    pair.truceUntil = state.turn + 10;
+    delete pair.treaty;
   } else if (cmd.type === 'OFFER_ALLIANCE') {
     if (!canOfferAlliance(pair, state.turn))
       return reject('Requires friendship or an active supply agreement, and no current denunciation.');

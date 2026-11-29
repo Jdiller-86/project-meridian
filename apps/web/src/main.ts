@@ -178,7 +178,7 @@ async function bootstrap(): Promise<void> {
     const nation = (id: string) => CIVS_BY_ID[state.civs.find(c => c.id === id)!.templateId]!.name;
     const target = nation(victim), pair = relation(state, attacker.ownerCivId, victim);
     const pacts = [pair.status === 'alliance' && 'alliance', (pair.friendshipUntil ?? 0) > state.turn && 'friendship',
-      pair.treaty && 'peace treaty', pair.deals.length > 0 && 'supply agreements'].filter((s): s is string => !!s);
+      (pair.treaty || (pair.truceUntil ?? 0) > state.turn) && 'peace treaty', pair.deals.length > 0 && 'supply agreements'].filter((s): s is string => !!s);
     dialog.querySelector('h2')!.textContent = 'Attack ' + target + '?';
     dialog.querySelector('#surprise-terms')!.textContent = 'Your ' + UNITS_BY_ID[attacker.typeId]!.name +
       ' will attack and start a war with ' + target + '.' + (pacts.length ? ' This ends your ' + new Intl.ListFormat('en').format(pacts) + '.' : '');

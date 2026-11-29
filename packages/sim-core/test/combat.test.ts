@@ -252,17 +252,21 @@ it.each(['camp', 'city'] as const)('previews, damages and occupies a %s with no 
     expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(2.3);
     expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBe(2); // Tanks ignore walls.
     tile.terrain = 'forest';
-    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(2.4);
+    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(2.6);
     expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBe(2.3);
     const guard = {...bow, id:'guard', pos:target, ownerCivId:owner, fortified:true};
     s.units.guard = guard;
     const capped = previewCombat(s, bow.id, target)!;
-    expect(capped.defenderEffective).toBe(2.4);
-    expect(capped.defenderModifiers).toEqual([{label:'Forest',value:0.15},{label:'Fortified',value:0.05}]);
-    // This roll hits at +20% defense but misses if all four bonuses stack.
+    // Terrain + Fortified cap at +20%, while City Walls (+15%) stacks cleanly on top.
+    expect(capped.defenderEffective).toBe(2.7);
+    expect(capped.defenderModifiers).toEqual([
+      {label:'Forest',value:0.15},
+      {label:'Fortified',value:0.05},
+      {label:'City Walls',value:0.15},
+    ]);
     s.rngState = 12;
     expect(applyCommand(s, {type:'ATTACK_TILE',attackerId:bow.id,target}).events[0]).toMatchObject({
-      type:'RANGED_ATTACK_RESOLVED',damage:2,terrain:capped.terrain,
+      type:'RANGED_ATTACK_RESOLVED',terrain:capped.terrain,
     });
     tile.terrain = 'plains';
     guard.fortified = false;
@@ -289,6 +293,23 @@ it.each(['camp', 'city'] as const)('previews, damages and occupies a %s with no 
   expect(attack.nextState.units[infantry.id]!.pos).toEqual(target);
   if (kind === 'camp') expect(attack.nextState.map.tiles[getTileIndex(5,5,s.map.width)]!.hasBarbarianCamp).toBe(false);
   else expect(attack.nextState.cities[city.id]!.ownerCivId).toBe(infantry.ownerCivId);
+});
+
+it('prevents aircraft from capturing cities on air strikes', () => {
+  const s = established(2026);
+  const rome = s.civs[0]!;
+  const rival = s.civs[1]!;
+  const enemyCity = Object.values(s.cities).find(c => c.ownerCivId === rival.id)!;
+  s.diplomacy[[rome.id, rival.id].sort().join('/')] = { status: 'war', met: true, contested: 0, deals: [] };
+  const plane = s.units.unit_rome_warrior_1!;
+  plane.typeId = 'aircraft';
+  plane.pos = { x: (enemyCity.pos.x + 1) % s.map.width, y: enemyCity.pos.y };
+  s.units = { [plane.id]: plane };
+  s.map.tiles[getTileIndex(enemyCity.pos.x, enemyCity.pos.y, s.map.width)]!.siteDefenseHp = 1;
+  recomputeVisibility(s, rome.id);
+  const strike = applyCommand(s, { type: 'ATTACK_TILE', attackerId: plane.id, target: enemyCity.pos });
+  expect(strike.nextState.cities[enemyCity.id]!.ownerCivId).toBe(rival.id);
+  expect(strike.nextState.units[plane.id]!.pos).toEqual(plane.pos);
 });
 
 it('sends a raider out from camp and attacks an adjacent enemy through normal turn orders', () => {

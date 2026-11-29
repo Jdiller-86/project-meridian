@@ -162,6 +162,7 @@ export interface Relation {
   delegations?: CivId[];
   friendshipUntil?: number;
   denouncedUntil?: number;
+  truceUntil?: number;
   treaty?: boolean;
   deals: TradeDeal[];
 }

@@ -11,7 +11,7 @@ import type { PlayerCommand } from '../commands/types.js';
 import { getTileMoveCost } from './pathfinding.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
-import { assessDeal, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, relation } from './diplomacy.js';
+import { assessDeal, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, peaceBlock, relation } from './diplomacy.js';
 import {
   cityWorkforce,
   growthPlots,
@@ -539,7 +539,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     const pair = relation(state, human.id, rival.id);
     const parties = { civId: human.id, targetCivId: rival.id };
     const name = CIVS_BY_ID[rival.templateId]!.name;
-    if (pair.status === 'war')
+    if (pair.status === 'war' && !peaceBlock(state, human.id, rival.id))
       foreign.order = {
         label: 'Offer peace to ' + name,
         command: { type: 'OFFER_PEACE', ...parties },

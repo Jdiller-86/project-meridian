@@ -61,16 +61,19 @@ function positionDefense(tile: Tile, city?: City, opponent?: Unit, unit?: Unit) 
   }
   const terrainBonus = add(terrain.name, Math.round(terrain.defenseBonus * 100));
   if (unit?.fortified) add('Fortified', POSITION_DEFENSE.fortifiedPercent);
+  let wallBonus = 0;
   if (city && (!unit || city.ownerCivId === unit.ownerCivId)) {
     if (unit?.typeId === 'archer') add('Garrison Archer', POSITION_DEFENSE.garrisonArcherPercent);
     for (const id of city.buildings) {
       const building = BUILDINGS_BY_ID[id];
       if (!building?.effects.cityDefenseBonus) continue;
       if (id === 'city_walls' && opponent && UNITS_BY_ID[opponent.typeId]?.ignoresWalls) continue;
-      add(building.name, Math.round(building.effects.cityDefenseBonus * 100));
+      const value = building.effects.cityDefenseBonus;
+      modifiers.push({ label: building.name, value });
+      wallBonus += value;
     }
   }
-  return {modifiers, terrainBonus, bonus: (POSITION_DEFENSE.maximumPercent - remaining) / 100};
+  return {modifiers, terrainBonus, bonus: (POSITION_DEFENSE.maximumPercent - remaining) / 100 + wallBonus};
 }
 
 export function computeEffectiveStrength(
@@ -91,11 +94,11 @@ export function computeEffectiveStrength(
     if (isAttacker && unit.typeId === 'knight') baseStat += effect?.knightAttack ?? 0;
     if (!isAttacker && unit.typeId === 'pikeman') baseStat += effect?.pikemanDefense ?? 0;
   }
-  const armyMult = unit.isArmy ? 3.0 : 1.0;
+  const armyMult = unit.isArmy ? 2.25 : 1.0;
 
   const modifiers: CombatModifier[] = [];
   if (unit.isArmy) {
-    modifiers.push({ label: 'Army (3x)', value: 3.0 });
+    modifiers.push({ label: 'Army (2.25x)', value: 2.25 });
   }
 
   let modPct = campaignHandicap(state, civ).strengthPercent / 100;
@@ -117,13 +120,13 @@ export function computeEffectiveStrength(
 
   if (isAttacker) {
     const city = getCityAt(state, targetTile);
-    if (
-      city &&
-      def?.cityAttackBonus &&
-      (!def.againstWallsOnly || city.buildings.includes('city_walls'))
-    ) {
-      modPct += def.cityAttackBonus;
-      modifiers.push({ label: 'Siege', value: def.cityAttackBonus });
+    if (city && def?.cityAttackBonus) {
+      const siegeBonus =
+        !def.againstWallsOnly || city.buildings.includes('city_walls')
+          ? def.cityAttackBonus
+          : def.cityAttackBonus * 0.5;
+      modPct += siegeBonus;
+      modifiers.push({ label: 'Siege', value: siegeBonus });
     }
     if (TERRAIN_BY_ID[targetTile.terrain]?.domain === 'land') {
       const ships = Object.values(state.units).filter(
@@ -226,9 +229,11 @@ export function siteDefense(state: GameState, tile: Tile) {
   const city = getCityAt(state, tile);
   if (!city && !tile.hasBarbarianCamp) return null;
   const base = SITE_DEFENSES[city ? 'city' : 'camp'];
+  const ownerCiv = city ? state.civs.find((c) => c.id === city.ownerCivId) : undefined;
+  const scaled = city && ownerCiv ? { ...base, strength: base.strength + (ownerCiv.era - 1) } : base;
   return {
     owner: city?.ownerCivId ?? 'civ_barbarians', name: city ? city.name + ' militia' : 'Camp guards',
-    hp: tile.siteDefenseHp ?? base.hp, base, city,
+    hp: tile.siteDefenseHp ?? base.hp, base: scaled, city,
   };
 }
 
@@ -315,7 +320,8 @@ export function previewCombat(
 }
 
 function canWithdraw(attacker: Unit, defender: Unit | null) {
-  return !!UNITS_BY_ID[attacker.typeId]?.mounted && !(defender && UNITS_BY_ID[defender.typeId]?.mounted);
+  const atk = UNITS_BY_ID[attacker.typeId];
+  return !!atk?.mounted && atk.era <= 3 && !(defender && UNITS_BY_ID[defender.typeId]?.mounted);
 }
 
 function awardWinPromotion(unit: Unit): void {
@@ -340,7 +346,7 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | unde
   );
   city.ownerCivId = attacker.ownerCivId;
   city.isCapital = city.id === 'city_' + civ.templateId + '_1';
-  city.loyalty = 100;
+  city.loyalty = 50;
   city.loyaltyLoss = 0;
   tile.ownerCivId = attacker.ownerCivId;
   return city.id;
@@ -416,7 +422,8 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
     }
     // A field unit screens the site. Its defeat exposes the stationary defense.
     const siteStillDefends = defender && site && site.owner !== attacker.ownerCivId && site.hp > 0;
-    if (!siteStillDefends && !Object.values(state.units).some(u =>
+    const airRaid = UNITS_BY_ID[attacker.typeId]?.domain === 'air';
+    if (!airRaid && !siteStillDefends && !Object.values(state.units).some(u =>
       u.ownerCivId !== attacker.ownerCivId && u.pos.x === tile.x && u.pos.y === tile.y)) {
       if (site && site.owner !== attacker.ownerCivId) delete tile.siteDefenseHp;
       capturedCityId = occupyTile(state, attacker, tile);

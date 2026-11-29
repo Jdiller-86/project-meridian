@@ -36,7 +36,7 @@ export function renderCourtRecord(pair: Relation, turn: number, player: Civiliza
     return left + (left === 1 ? ' turn left' : ' turns left') + ' · Ends turn ' + end;
   }
   if (pair.status === 'alliance') add('Alliance', 'Both courts share city locations.');
-  else if (pair.treaty && pair.status === 'peace') add('Peace treaty', 'Both courts share city locations.');
+  else if ((pair.treaty || (pair.truceUntil ?? 0) > turn) && pair.status === 'peace') add('Peace treaty', (pair.truceUntil ?? 0) > turn ? duration(pair.truceUntil!) + ' · Both courts share city locations.' : 'Both courts share city locations.');
   if ((pair.friendshipUntil ?? 0) > turn) add('Declared friendship', duration(pair.friendshipUntil!));
   if (pair.delegations?.includes(player.id)) add('Your delegation in ' + nation, '+2 opinion until war');
   if (pair.delegations?.includes(rival.id)) add(nation + '’s delegation at your court', 'In residence until war');

@@ -50,7 +50,8 @@ it('issues legal, campaign-specific orders and withdraws them when the condition
   city.productionQueue = [];
   human.activeTechId = null;
   human.visibleBitset.fill(-1);
-  s.diplomacy[pairKey(human.id, rival.id)] = { status: 'war', met: true, deals: [], contested: 0 };
+  s.turn = 6;
+  s.diplomacy[pairKey(human.id, rival.id)] = { status: 'war', met: true, deals: [], contested: 0, pastWarTurn: 1 };
   const reports = councilBriefing(s);
   for (const [report, type] of [
     [reports.science, 'SELECT_TECH'],

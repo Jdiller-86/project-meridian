@@ -21,7 +21,7 @@ export function unitUpgrade(state: GameState, unit: Unit) {
   const civ = state.civs.find(c => c.id === unit.ownerCivId)!;
   if (target.unlockTech && !civ.unlockedTechs.includes(target.unlockTech)) return;
 
-  const costGold = (target.cost - current.cost) * (unit.isArmy ? 3 : 1);
+  const costGold = Math.ceil(((target.cost - current.cost) * 2 + 15) * (unit.isArmy ? 2.5 : 1));
   const tile = state.map.tiles[getTileIndex(unit.pos.x, unit.pos.y, state.map.width)]!;
   let reason = '';
   if (tile.ownerCivId !== civ.id) reason = 'Return to your territory';

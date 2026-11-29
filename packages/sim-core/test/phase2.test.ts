@@ -179,26 +179,26 @@ describe('Culture, supply and frontier loyalty', () => {
     Reflect.set(rome, 'wonders', 'Ancient Wonder');
     expect(() => restoreGameState(s)).toThrow('Invalid game data');
   });
-  it('requires four tiles from one rival, subtracts garrisons, clamps loss and flips exactly once', () => {
+  it('requires three tiles from one rival, caps garrison protection, clamps loss and flips once', () => {
     const { s, rome, egypt, tile } = fixture();
     s.units = {};
     rome.isCapital = false;
     rome.loyalty = 80;
     egypt.buildings = ['library', 'temple'];
     const ring = getNeighbors8(rome.pos, s.map.width, s.map.height);
-    for (const n of ring.slice(0, 3)) tile(n.x, n.y).ownerCivId = egypt.ownerCivId;
+    for (const n of ring.slice(0, 2)) tile(n.x, n.y).ownerCivId = egypt.ownerCivId;
     resolveLoyalty(s, rome.ownerCivId);
-    expect(rome.loyalty).toBe(90);
-    tile(ring[3]!.x, ring[3]!.y).ownerCivId = egypt.ownerCivId;
-    expect(loyaltyOutlook(s,rome)).toMatchObject({rival:egypt.ownerCivId, loss:3, projected:87});
-    expect(loyaltyOutlook(s,{...rome,isCapital:true})).toMatchObject({rival:null, rate:0, projected:90});
+    expect(rome.loyalty).toBe(84);
+    tile(ring[2]!.x, ring[2]!.y).ownerCivId = egypt.ownerCivId;
+    expect(loyaltyOutlook(s,rome)).toMatchObject({rival:egypt.ownerCivId, loss:3, projected:81});
+    expect(loyaltyOutlook(s,{...rome,isCapital:true})).toMatchObject({rival:null, rate:0, projected:84});
     resolveLoyalty(s, rome.ownerCivId);
     expect(rome.loyaltyLoss).toBe(3);
     const guard = established(2).units.unit_rome_warrior_1!;
     s.units[guard.id] = { ...guard, pos: rome.pos };
-    expect(loyaltyOutlook(s, rome)).toMatchObject({ garrisonProtection: 4, loss: 0, projected: 97 });
+    expect(loyaltyOutlook(s, rome)).toMatchObject({ garrisonProtection: 3, loss: 0, projected: 85 });
     resolveLoyalty(s, rome.ownerCivId);
-    expect(rome.loyalty).toBe(97);
+    expect(rome.loyalty).toBe(85);
     egypt.wonders = Array(40).fill('Ancient Wonder');
     rome.loyalty = 16;
     expect(loyaltyOutlook(s, { ...rome, buildings: ['courthouse'] })).toMatchObject({
@@ -356,6 +356,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     expect(applyCommand(hostile, war).events[0]?.type).toBe('COMMAND_REJECTED');
     expect(relation(hostile, targetCivId, civId).status).toBe('war');
     expect(availableResource(hostile, civId, 'wine')).toBe(1);
+    hostile.turn += 5;
     const peace = applyCommand(hostile, { ...war, type: 'OFFER_PEACE' }).nextState;
     expect(relation(peace, civId, targetCivId).status).toBe('peace');
     expect(relationshipFactors(peace, targetCivId, civId)['Past War']).toBe(-4);
