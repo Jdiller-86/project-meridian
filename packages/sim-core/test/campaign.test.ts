@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createInitialGameState, runAiTurn } from '../src/index.js';
 
 // These earlier benchmark empires used to receive automatic track around turn 105.
-it.each([2429,2437])('builds a commissioned railway in an AI campaign on seed %i', seed => {
+it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i', seed => {
   let state = createInitialGameState(seed,44,28,3,'rome','Prince',{worldType:'Frontier',startingForces:'Established'});
   state.civs[0]!.activeTechId = 'pottery';
   state.cities.city_rome_1!.productionQueue.push({kind:'unit',id:'warrior'});

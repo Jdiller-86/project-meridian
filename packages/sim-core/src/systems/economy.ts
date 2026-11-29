@@ -163,7 +163,11 @@ export function cityWorkforce(state: GameState, city: City) {
   plots.sort((a, b) => Number(b.locked) - Number(a.locked) ||
     Number(!!b.tile.improvement) - Number(!!a.tile.improvement) || b.score - a.score);
   const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
-  const happyCap = 3 + luxuries.length + buildingBonus(city.buildings, 'happiness');
+  const activeWars = state.civs.filter(
+    r => r.id !== civ.id && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civ.id, r.id),
+  ).length;
+  const warWeariness = Math.min(2, activeWars);
+  const happyCap = Math.max(1, 3 + luxuries.length + buildingBonus(city.buildings, 'happiness') - warWeariness);
   return { plots, happyCap, workers: Math.min(city.population, happyCap, plots.length) };
 }
 
@@ -296,7 +300,7 @@ export function getAvailableBuilds(
   const civ = state.civs.find((c) => c.id === city.ownerCivId);
   const unlocked = new Set(civ?.unlockedTechs ?? []);
 
-  const units = UNIT_LIST.filter(
+  const trainable = UNIT_LIST.filter(
     (u) =>
       (u.unlockTech === null || unlocked.has(u.unlockTech)) &&
       u.requiredResources.every(
@@ -305,6 +309,9 @@ export function getAvailableBuilds(
       (!u.canFoundCity || city.population >= 2) &&
       (u.domain !== 'naval' || !!(civ && findShipLaunch(state, city.pos, u, civ))),
   );
+  const trainableIds = new Set(trainable.map((u) => u.id));
+  // Phase out obsolete base units once their direct trainable upgrade is available.
+  const units = trainable.filter((u) => !u.upgradesTo || !trainableIds.has(u.upgradesTo));
   const cities = Object.values(state.cities);
   const owned = cities.filter((c) => c.ownerCivId === city.ownerCivId);
   const cityTerrains = new Set(cityOwnedTiles(state, city).map(({ tile }) => tile.terrain));

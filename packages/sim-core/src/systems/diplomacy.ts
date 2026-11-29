@@ -288,6 +288,15 @@ export function resolveDiplomacy(
         witness.warReactions = [...(witness.warReactions ?? []).filter(r => r.until > state.turn &&
           (r.aggressor !== civId || r.victim !== targetCivId)), {aggressor:civId, victim:targetCivId, change, until:state.turn + TRADE_DURATION}];
       }
+    } else {
+      // Formal wars still draw diplomatic concern from met third parties not fighting the victim.
+      for (const other of state.civs) {
+        if (other.id === civId || other.id === targetCivId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
+        if (!relation(state, other.id, civId).met || atWar(state, other.id, targetCivId)) continue;
+        const witness = relation(state, other.id, civId);
+        witness.warReactions = [...(witness.warReactions ?? []).filter(r => r.until > state.turn &&
+          (r.aggressor !== civId || r.victim !== targetCivId)), {aggressor:civId, victim:targetCivId, change:-2, until:state.turn + TRADE_DURATION}];
+      }
     }
     delete pair.friendshipUntil;
     pair.status = 'war';

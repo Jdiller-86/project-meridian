@@ -335,11 +335,16 @@ export function runAiTurn(
         other.arrivalTurn !== undefined ||
         other.culturalMilestones >= 17 ||
         Object.values(state.cities).some(c => c.ownerCivId === other.id && c.productionQueue[0]?.id === 'world_bank');
+      const combatReady = own().filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0).length;
+      const earlyPeaceWindow = state.turn < 18 && warScore > -4;
+      const aggressiveTrigger = style === 'Aggressive' && (warScore <= -1 || (state.turn >= 30 && warScore <= 0));
       if (
+        !earlyPeaceWindow &&
+        combatReady >= 3 &&
         pair.status === 'peace' &&
         (pair.friendshipUntil ?? 0) <= state.turn &&
         !hasActiveTruce(pair, state.turn) &&
-        (warScore <= -2 || (style === 'Aggressive' && warScore <= 0) || (victoryThreat && warScore <= 2))
+        (warScore <= -2 || aggressiveTrigger || (victoryThreat && warScore <= 2))
       ) {
         if (style === 'Aggressive') issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
         else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id });

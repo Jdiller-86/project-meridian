@@ -5,6 +5,7 @@ import {
   applyCommand,
   availableResource,
   chebyshevDistance,
+  computeCityYields,
   getAvailableBuilds,
   getNeighbors8,
   getTileIndex,
@@ -339,6 +340,43 @@ describe('Six-civ utility turns and diplomacy', () => {
     recomputeVisibility(s, rome.ownerCivId);
     const res = runAiTurn(s);
     expect(res.events.some((e) => e.type === 'UNIT_PURCHASED' && e.cityId === rome.id)).toBe(true);
+  });
+  it('phases out obsolete units when their trainable upgrade is available and applies war weariness', () => {
+    const { s, rome, egypt, tile } = fixture();
+    const civ = s.civs[0]!;
+    civ.unlockedTechs.push('iron_working');
+    tile(1, 10).resource = 'iron';
+    rebuildBorders(s);
+    const withIron = getAvailableBuilds(s, rome).units.map((u) => u.id);
+    expect(withIron).toContain('swordsman');
+    expect(withIron).not.toContain('warrior');
+    // Losing Iron restores Warrior so the city is never unable to train troops.
+    tile(1, 10).resource = null;
+    rebuildBorders(s);
+    expect(getAvailableBuilds(s, rome).units.map((u) => u.id)).toContain('warrior');
+    // Active war reduces happyCap via war weariness.
+    const peaceCap = computeCityYields(s, rome).happyCap;
+    s.diplomacy[pairKey(rome.ownerCivId, egypt.ownerCivId)] = { status: 'war', met: true, contested: 0, deals: [] };
+    expect(computeCityYields(s, rome).happyCap).toBe(peaceCap - 1);
+  });
+  it('applies third-party warmonger penalties on formal war and restrains early AI wars', () => {
+    const s = established(2026, 20, 20, 3);
+    const [rome, egypt, greece] = s.civs;
+    for (const [a, b] of [
+      [rome!.id, egypt!.id],
+      [rome!.id, greece!.id],
+      [egypt!.id, greece!.id],
+    ] as const) {
+      s.diplomacy[pairKey(a, b)] = { status: 'peace', met: true, contested: 0, deals: [] };
+    }
+    // Early turn (< 18): Aggressive Rome with only starting units should not immediately declare war.
+    s.turn = 6;
+    const afterAi = runAiTurn(s).nextState;
+    expect(afterAi.diplomacy[pairKey(rome!.id, egypt!.id)]?.status).toBe('peace');
+    // Formal war declaration imposes a warmonger penalty on third-party Greece.
+    const declared = applyCommand(s, { type: 'DECLARE_WAR', civId: rome!.id, targetCivId: egypt!.id }).nextState;
+    const greeceRel = declared.diplomacy[pairKey(rome!.id, greece!.id)]!;
+    expect((greeceRel.warReactions ?? []).some((r) => r.change < 0)).toBe(true);
   });
   it('records domination when both cities belong to one civilization', () => {
     const { s, rome, egypt } = fixture();

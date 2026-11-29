@@ -6,7 +6,7 @@ import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { getTileVisibility, recomputeVisibility } from './visibility.js';
-import { atWar } from './diplomacy.js';
+import { atWar, relation, TRADE_DURATION } from './diplomacy.js';
 import { isCoastEmbarked } from './units.js';
 
 export interface CombatModifier {
@@ -344,11 +344,30 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | unde
     reward *
       (1 + (civ.era >= 3 ? (CIVS_BY_ID[civ.templateId]?.effects.conquestGoldMultiplier ?? 0) : 0)),
   );
+  const previousOwner = city.ownerCivId;
   city.ownerCivId = attacker.ownerCivId;
   city.isCapital = city.id === 'city_' + civ.templateId + '_1';
   city.loyalty = 50;
   city.loyaltyLoss = 0;
   tile.ownerCivId = attacker.ownerCivId;
+  // Conquering cities draws warmonger concern from met third-party nations.
+  for (const other of state.civs) {
+    if (
+      other.id === attacker.ownerCivId ||
+      other.id === previousOwner ||
+      other.templateId === 'barbarians' ||
+      !relation(state, other.id, attacker.ownerCivId).met ||
+      atWar(state, other.id, previousOwner)
+    )
+      continue;
+    const witness = relation(state, other.id, attacker.ownerCivId);
+    witness.warReactions = [
+      ...(witness.warReactions ?? []).filter(
+        (r) => r.until > state.turn && (r.aggressor !== attacker.ownerCivId || r.victim !== previousOwner),
+      ),
+      { aggressor: attacker.ownerCivId, victim: previousOwner, change: -2, until: state.turn + TRADE_DURATION },
+    ];
+  }
   return city.id;
 }
 
