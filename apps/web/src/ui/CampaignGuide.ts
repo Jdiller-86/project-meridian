@@ -1,6 +1,7 @@
 import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
 import { awaitsOrders, foundingSettler, nextReadyUnit } from './unitSelection.js';
 import { paths } from './victoryPaths.js';
+import { codexLink } from './codexLinks.js';
 import './campaignGuide.css';
 
 const lessons = {
@@ -10,18 +11,31 @@ const lessons = {
   production: ['Give the workshop an order', 'Choose Queue beside a project. Your city builds from the top of its queue. A Temple earns culture and an insight into Code of Laws.'],
   workers: ['Work a plot', 'Select a plot to pin a citizen there. Its yields go to this city each turn.'],
   growth: ['Improve a tile', 'Preview the advisor’s pick or choose another numbered plot. Choose Build to spend one improvement.'],
-  holdings: ['Read your city survey', 'The survey lists resources this city connects to your empire.'],
+  holdings: ['Read your city survey', 'Check the city’s buildings and wonders here. The survey lists the resources it connects to your empire.'],
+  trade: ['Send a caravan', 'After Currency, outfit a caravan here, then choose a reachable city. A domestic route brings food home. Foreign trade pays gold. The wagon lays roads as it travels.'],
+  loyalty: ['Read the border survey', 'Match the letters on the survey to nearby cities. Choose Show claims on map to see which neighbor is pressing on your border.'],
+  earthworks: ['Survey an earthwork', 'Select an eligible hill or mountain to preview the new terrain and gold price. Funding the work permanently reshapes the plot and clears its existing improvement.'],
+  government: ['Weigh the trade-offs', 'Compare what each form adds and costs per city each turn. Adopt one now, or choose Decide later and return through Government in the research tree.'],
+  upgrades: ['Review your forces', 'Check each unit’s price and requirements. Bring troops home with movement left to upgrade them. You can revisit this list through Unit upgrades on the map.'],
+  rally: ['Gather your forces', 'Mark the units you want, then choose a destination on the map. Each takes its own route. Choosing a foreign city gathers troops nearby for separate attack orders.'],
+  espionage: ['Plan a spy mission', 'After Writing, choose a known city and compare the fee, odds and effect before committing. An attempt puts that city on alert. Friends and allies are protected.'],
   units: ['Give a field order', 'Choose Move for a destination, Attack for an enemy, or Shoot to fire an archer’s bow.'],
   destination: ['Choose a destination', 'The blue wash shows this turn’s reach. Choose a farther tile to queue a march. The route shows when the unit will arrive.'],
   turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
   combat: ['Check the odds', 'Point to an enemy to see how its terrain affects each side. The odds stay here while a target is in range.'],
   diplomacy: ['Meet a foreign court', 'Open Relationship to see what shapes this leader’s opinion of you.'],
-  council: ['Consult an advisor', 'Select a portrait to hear that advisor’s proposal. You decide whether to issue the order.'],
+  council: ['Consult an advisor', 'Select a portrait to read that advisor’s proposal. You decide whether to issue the order.'],
   victory: ['Choose a victory path', 'Select a path to see its win conditions and current goal. Choose Pin to map to follow that goal as you play.'],
   history: ['Revisit an event', 'Choose a civilization to filter its reports, or choose All events to read the full chronicle.'],
   map: ['Read a map tile', 'The tile readout shows terrain, yields and any forces on the square you inspect.'],
 } as const;
 type Lesson = keyof typeof lessons;
+const reading: Record<Lesson, string> = {
+  capital:'growth', orders:'turns', research:'research', production:'production', workers:'growth', growth:'growth',
+  holdings:'roads', trade:'roads', loyalty:'borders', earthworks:'growth', government:'research', upgrades:'combat',
+  rally:'groups', espionage:'diplomacy', units:'movement', destination:'movement', turn:'turns', combat:'combat',
+  diplomacy:'diplomacy', council:'turns', victory:'victory', history:'turns', map:'movement',
+};
 const oldOrder: Lesson[] = ['map','capital','research','production','workers','holdings','units','turn','combat','diplomacy','council','victory','history'];
 const byId = (id: string) => document.getElementById(id)!;
 const tip = (key: Lesson, targets: string, before?: string) => ({key, targets, before});
@@ -87,7 +101,7 @@ export class CampaignGuide {
     };
     const observer = new MutationObserver(() => this.schedule());
     for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
-    for (const id of ['production-page','citizens-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions'])
+    for (const id of ['production-page','citizens-page','trade-page','loyalty-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions'])
       observer.observe(byId(id), {attributes:true, attributeFilter:['hidden','open']});
     observer.observe(byId('combat-preview'), {attributes:true, attributeFilter:['data-inspecting','class']});
     observer.observe(byId('hud'), {attributes:true, attributeFilter:['inert','aria-busy']});
@@ -153,11 +167,17 @@ export class CampaignGuide {
         if (e.type === 'CITY_FOUNDED') this.seen.add('capital');
         if (e.type === 'PRODUCTION_SET' || (e.type === 'QUEUE_CHANGED' && state.cities[e.cityId]!.productionQueue.length)) this.seen.add('production');
         if (e.type === 'WORK_TILE_CHANGED') this.seen.add('workers');
+        if (e.type === 'TILE_TERRAFORMED') this.seen.add('earthworks');
+        if (e.type === 'CARAVAN_ROUTE' && e.status === 'departed') this.seen.add('trade');
         if (e.type === 'TILE_IMPROVED') this.seen.add('growth');
       }
+      if (e.type === 'SPY_RESOLVED' && e.civId === human.id) this.seen.add('espionage');
+      if (e.type === 'GOVERNMENT_ADOPTED' && e.civId === human.id) this.seen.add('government');
+      if (e.type === 'RALLY_ORDERED' && [...e.moving,...e.arrived].some(id => state.units[id]?.ownerCivId === human.id)) this.seen.add('rally');
       if (e.type === 'TECH_SELECTED' && e.civId === human.id) this.seen.add('research');
       if (e.type === 'TURN_ENDED' && e.civId === human.id) this.seen.add('turn');
       if ('unitId' in e && state.units[e.unitId]?.ownerCivId === human.id) {
+        if (e.type === 'UNIT_UPGRADED') this.seen.add('upgrades');
         if (e.type === 'UNIT_MOVED') this.seen.add('destination');
         if (e.type === 'UNIT_MOVED' || e.type === 'UNIT_FORTIFIED' || e.type === 'UNIT_REST_CHANGED') this.seen.add('units');
       }
@@ -170,14 +190,25 @@ export class CampaignGuide {
       case 'turn-decisions': return tip('orders','#decision-list button','#decision-list');
       case 'tech-modal': return tip('research','.tech-card.available .tech-choice','.tree-scroll');
       case 'city-modal':
+        if (!byId('trade-page').hidden) return tip('trade','#city-caravans','#city-caravans');
+        if (!byId('loyalty-page').hidden) return tip('loyalty','#loyalty-locate','#loyalty-chart');
         if (!byId('holdings-page').hidden) return tip('holdings','#city-survey','#city-survey');
         if (!byId('citizens-page').hidden) {
+          if (!byId('growth-plan').hidden && byId('city-earthworks').getAttribute('aria-pressed') === 'true') {
+            if (!byId('growth-preview').hidden) return tip('earthworks','[data-city-action="fund-earthworks"]','#growth-preview');
+            return tip('earthworks','#city-territory button:enabled','#growth-plan');
+          }
           if (!byId('growth-preview').hidden) return tip('growth','[data-city-action="build-improvement"]','#growth-preview');
           if (!byId('growth-plan').hidden) return tip('growth','#growth-advice button, #city-territory button:enabled','#growth-plan');
           return tip('workers','#city-territory button:enabled','#city-territory');
         }
         return tip('production','#city-build-list [data-city-action^="add-"]:enabled','#city-build-list');
-      case 'diplomacy': return tip('diplomacy','#dip-relations summary','#dip-relations');
+      case 'government-choice': return tip('government','.government-options button','.government-options');
+      case 'era-dispatch': return tip('upgrades','#era-instructions','#era-instructions');
+      case 'rally-roster': return tip('rally','#rally-military','#rally-list');
+      case 'diplomacy':
+        if (byId('dip-espionage').hasAttribute('open')) return tip('espionage','#spy-brief','#spy-brief');
+        return tip('diplomacy','#dip-relations summary','#dip-relations');
       case 'advisor-council': return tip('council','#council-offices button','#council-offices');
       case 'victory-screen': return tip('victory','#victory-paths','#victory-tracks');
       case 'event-history': return tip('history','.chronicle-pages','.chronicle-pages');
@@ -205,6 +236,8 @@ export class CampaignGuide {
   }
 
   render() {
+    // Keep the field note in its parent dialog so closing a linked article restores keyboard focus.
+    if (this.enabled && byId('codex-modal').hasAttribute('open') && this.panel.closest('dialog[open]')) return;
     this.marked.forEach(el => {
       el.removeAttribute('data-guide-target');
       const ids = (el.getAttribute('aria-describedby') ?? '').split(' ').filter(id => id && id !== 'guide-text');
@@ -215,7 +248,9 @@ export class CampaignGuide {
     const hud = byId('hud'), state = this.state();
     const human = state.civs.find(c => c.isHuman)!;
     const dialog = document.activeElement?.closest('dialog[open]') ?? [...document.querySelectorAll('dialog[open]')].at(-1);
-    const active = this.enabled && !state.winner && !isEliminated(state,human) && !hud.inert && !hud.hasAttribute('aria-busy') &&
+    // A new era and government choice accept player input before end-turn processing finishes.
+    const turnBriefing = dialog?.id === 'government-choice' || dialog?.id === 'era-dispatch';
+    const active = this.enabled && !state.winner && !isEliminated(state,human) && (turnBriefing || (!hud.inert && !hud.hasAttribute('aria-busy'))) &&
       !document.querySelector(':popover-open:not(#map-tooltip)');
     const hint = active ? this.context(dialog?.id) : undefined;
     if (hint && !this.seen.has(hint.key))
@@ -244,10 +279,18 @@ export class CampaignGuide {
     let copy: string = instruction;
     if (this.current === 'research' && human.activeTechId)
       copy = 'View details opens the Codex. Choose Switch research to change discoveries, or select an advisor portrait for advice.';
+    if (this.current === 'earthworks' && !byId('growth-preview').hidden)
+      copy = 'Compare the yields and defensive cover. Spend gold to make this change permanent. You can leave the preview to keep the plot as it is.';
     if (this.current === 'growth' && !byId('growth-preview').hidden)
       copy = 'Compare the yield change, then choose Build to use this growth opportunity on the selected plot.';
     if (this.current === 'destination' && !this.tileBounds())
       copy = 'Choose a blue-washed tile to move this turn, or a farther destination for a multi-turn march.';
+    const guideReading = byId('guide-reading');
+    guideReading.hidden = !dialog;
+    if (dialog) {
+      const key = 'mechanics/' + reading[this.current];
+      if (guideReading.firstElementChild?.getAttribute('data-codex') !== key) guideReading.replaceChildren(codexLink(key));
+    }
     if (byId('guide-heading').textContent !== title) byId('guide-heading').textContent = title;
     if (byId('guide-text').textContent !== copy) byId('guide-text').textContent = copy;
     for (const el of this.marked) {

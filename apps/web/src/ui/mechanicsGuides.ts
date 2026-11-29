@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, HEALING, SITE_DEFENSES } from '@meridian/content';
+import { BUILDINGS_BY_ID, SCENARIOS, HEALING, SITE_DEFENSES } from '@meridian/content';
 import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET } from '@meridian/sim-core';
 
 interface Guide {
@@ -15,9 +15,13 @@ export const mechanicsGuides: Guide[] = [
     id: 'turns', name: 'Playing a turn', illustration: ['actions', 'end_turn'],
     introduction: 'Give your cities work, choose a discovery, then decide where your units are needed.',
     sections: [
+      ['Start a campaign', 'Choose a civilization to read its starting trait and bonuses for later eras. Starting forces lets you found a capital yourself or begin with an established city. The world preview and difficulty description explain each selection before you start. Use the same seed and setup to revisit a map.'],
       ['At the capital', 'Open your city to see what it is building. Check Research in the header and choose an available technology. Cities contribute production to their own projects and science to the same discovery.'],
       ['In the field', 'Select a unit and use Move to see its reach. When it spends its last move, the next ready unit becomes active. Read the unit card before giving the next order.'],
+      ['Read the map', 'Select a city ribbon to manage its settlement or its garrison label to select a stationed unit. Inspect a tile to read its terrain and occupants. The controls above the minimap toggle the grid, yields, resource markers and map effects. Focus the map and use the arrow keys or WASD to pan. Enter inspects the center tile.'],
+      ['Ask the High Council', 'Open Advisors and choose an office. Read its recommended order and the reason for it. Follow the proposal to its controls or leave it for later. The advisor portraits beside research, production and improvement choices explain the alternatives.'],
       ['Major events', 'Discoveries, declarations of war and other milestones pause play. Select Acknowledge or press Escape to read the next report and return to your orders. Open Event history beside the map to revisit reports by turn.'],
+      ['Save and resume', 'Continue reopens your latest campaign. Use Save game to keep a named position. Load game lets you export a save or import a campaign file on another device. If the map is blank or distorted, open Settings and choose Compatibility renderer. You can also change sound levels and tutorial hints there.'],
       ['Before you end the turn', 'Choose research for your scholars and production for each idle city. Back to map lets you return to these choices later. End Turn shows any outstanding orders, including units that can still move. You can review them or end the turn anyway.'],
     ],
     related: ['mechanics/movement', 'mechanics/growth', 'mechanics/research', 'mechanics/victory'],
@@ -30,7 +34,7 @@ export const mechanicsGuides: Guide[] = [
       ['Cross a mountain range', 'Rifling unlocks Riflemen, the first troops that can climb. Modern Infantry keep this ability. Entering each peak ends movement, even along a railroad. Use a separate order for climbers if the rest of a group must go around. Archers can fire at troops on a peak, and aircraft can fly over the range.'],
       ['Auto-explore with a scout', 'Select a Scout and turn on Auto-explore to chart new ground each turn. It stops when an enemy threatens it or no safe land route leads to a new view. Select the scout again to switch it off or give it a destination.'],
       ['Scout from a hill', 'Most units see two tiles in each direction, or three from hills. Scouts see three tiles on ordinary ground and four from hills. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units.'],
-      ['Visit a site', 'Enter a village or ancient ruins to collect gold, science, or an insight that reduces the cost of a specific technology or civic. Occupy a barbarian camp to claim its gold. Your expedition report records the gift in Event history.'],
+      ['Visit a site', 'Look for a survey pennant beside a village or ancient ruins. Enter the tile to collect gold, science, or an insight that reduces the cost of a specific technology or civic. Occupy a barbarian camp to claim its gold. Your expedition report records the gift in Event history.'],
     ],
     related: ['units/scout', 'terrain/hills', 'terrain/forest', 'mechanics/roads', 'mechanics/groups'],
   },
@@ -48,6 +52,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'combat', name: 'Combat and defense', illustration: ['actions', 'attack'],
     introduction: 'Select a combat unit and hover over a visible foreign unit, its nameplate, or its tile to see your chance to win against the defending unit. You can compare troops at peace or beyond reach. The nameplate names the civilization and tells you whether you are at war, at peace, or allied.',
     sections: [
+      ['Experience in battle', 'Two combat wins earn the first veteran rank and four earn the second. A badly wounded mounted attacker can withdraw when fighting an unmounted defender. The unit card and combat forecast reflect the stronger unit. An army keeps the best rank among its three founding units, and upgrades preserve experience.'],
       ['Compare targets', 'When your selected unit can attack this turn, the odds panel marks a target In range and shows its tile coordinates. Hover over another reachable enemy to keep that matchup on screen. Hovering over a more distant unit gives you a temporary comparison.'],
       ['Fire a bow', 'Select an archer and choose Shoot to highlight visible enemies up to two tiles away, including diagonals. Select a red target or choose Fire shot in its forecast. A hit deals up to two HP. The archer stays in place, takes no return damage, and spends its attack even on a miss. A bow shot cannot occupy a city.'],
       ['Upgrade a unit', 'Every unit a city trains has an upgrade path. Open its Codex entry to see the research and gold needed for the next step. The last step is a field refit purchased for an existing unit. Each new era opens a review of your forces. Reopen Unit upgrades on the map whenever your troops have researched replacements. Bring them onto your territory with movement left. The review shows each price and any missing resources. An upgrade costs the difference in production costs in gold, tripled for an army. The unit keeps its health and veteran rank and spends its remaining movement.'],
@@ -71,7 +76,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'transport', name: 'Ships and transport', illustration: ['techs', 'navigation'],
     introduction: 'Build a ship in a city beside Coast or Ocean. Galleys and Caravels can carry land units to other continents.',
     sections: [
-      ['Cross deep ocean', 'Build a coastal Galley after Alphabet. Research Writing, then Celestial Navigation to carry two land units across open ocean in that same Galley. Navigation later unlocks the faster Caravel with room for three.'],
+      ['Cross deep ocean', 'Build a coastal Galley after Alphabet. Learn both Alphabet and Writing, then research the Ancient discovery Celestial Navigation to carry two land units across open ocean in that same Galley. Navigation later unlocks the faster Caravel with room for three.'],
       ['Load a transport', 'Bring a Galley or Caravel alongside a friendly land unit with movement left. Open Cargo on the ship and choose Load, or select the land unit and choose Board. Move the ship to carry everyone aboard.'],
       ['Cross shallow water independently', 'After Navigation, use Move to send any land unit onto Coast. Crossing the shoreline in either direction ends its movement for the turn. The unit travels in a small boat and can defend itself. Land before attacking or founding a city. Plan a route across several turns as usual.'],
       ['Land the passengers', 'Select a passenger and choose Land at the coordinates of an offered shore tile. Each passenger disembarks separately and spends its movement for the turn.'],
@@ -87,6 +92,7 @@ export const mechanicsGuides: Guide[] = [
       ['Feed the population', 'The city center provides yields automatically. Each citizen consumes two food per turn. A surplus fills the growth meter. Set Focus to Food when growth stalls, or Production when a build matters more.'],
       ['Compare plots', 'Select the sprout in the map controls or press Y to show tile yields. Read each group separately. Each grain is one food, each hammer one production, and each coin one trade. For four or more of a kind, the number beside the symbol gives the total.'],
       ['Improve a tile', 'Each population gain earns the city one tile improvement. Open Improvements in the city menu. Preview an advisor’s pick or another numbered plot beside the city center or an improved tile, then choose Build. Farms add food, mines add production, and trading posts add trade when a citizen works the land. A known resource can change which improvement fits. Unspent choices stay with the city.'],
+      ['Reshape a hill or mountain', 'After Industrialization, open Improvements and choose Survey earthworks. Select a numbered plot to compare the terrain, yields and gold price before funding it. Grading removes the existing improvement. Its road, river and resource remain. Growth improvements and paid earthworks use separate budgets.'],
       ['Check happiness', 'Pin a plot in the Citizens ledger to reserve a worker there. The governor fills improved plots first and uses your focus to rank assignments. The happiness cap limits how many can work alongside the city center. Connect a new type of luxury or add a building that raises happiness to put more citizens to work.'],
     ],
     related: ['units/settler', 'buildings/granary', 'mechanics/production', 'mechanics/roads', 'unlocks/earthworks'],
@@ -106,6 +112,7 @@ export const mechanicsGuides: Guide[] = [
     id: 'treasury', name: 'Gold', illustration: ['icons', 'gold'],
     introduction: 'Gold goes into your treasury. The campaign header shows your balance and net income per turn.',
     sections: [
+      ['Read your income', 'Compare the gold already in the treasury with the change per turn shown in parentheses. City trade adds gold while building maintenance reduces your income. A one-time payment for a trade, upgrade or earthwork comes directly from the treasury. A caravan pays when it returns home.'],
       ['Expedition gold', 'Gold from a barbarian camp, village or ancient ruins is added immediately. Your event history records the amount.'],
       ['Spend gold', 'Use the treasury to rush eligible city production or pay for a resource in Diplomacy. After Industrialization, open a city’s Improvements and select Survey earthworks to reshape a mountain or hill in its territory.'],
     ],
@@ -128,8 +135,10 @@ export const mechanicsGuides: Guide[] = [
     id: 'research', name: 'Research and eras', illustration: ['icons', 'science'],
     introduction: 'Open the technology tree from the header. View details opens a discovery’s Codex entry. Choose Start research to begin, or Switch research to redirect your science to another available discovery.',
     sections: [
-      ['Plan a discovery', 'Select the small advisor portraits in the corner of an available technology to hear why the council recommends it. Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
-      ['Earn a research insight', 'Look for an action on a research card. Building a Temple, for example, reduces the cost of Code of Laws. You can earn the discount before its prerequisites are complete. Each discovery accepts one insight, including insights from expeditions.'],
+      ['Plan a discovery', 'Select the small advisor portraits in the corner of an available technology to read why the council recommends it. Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
+      ['Read a locked card', 'The tree shows future discoveries from the start. A locked card lets you read ahead. Start research appears on discoveries you can pursue now. For example, an early Galley can sail along the coast. Alphabet and Writing open Celestial Navigation, which teaches its crew to cross deep ocean.'],
+      ['Era dispatch', 'When a discovery takes you into a new era, read your civilization’s new bonus and review the units eligible for an upgrade. Each row shows its gold cost and any missing requirements. You can return later through Unit upgrades on the map.'],
+      ['Earn a research insight', 'Look for an action on a research card. Building a Temple, for example, reduces the cost of Code of Laws. You can earn the discount before its prerequisites are complete. Each discovery accepts one insight, including insights from expeditions. Discoveries also cost less when civilizations you have met already know them. Each surviving rival that knows the discovery reduces the base cost by 10%, up to 30%.'],
       ['Finish and choose again', 'When the science total reaches the cost, you gain the technology. Surplus science carries forward. Choose another discovery to keep research going. A discovery in a later era advances your civilization to that era.'],
       ['Choose a government', 'Start under local rule. Research Code of Laws (Ancient), Monarchy (Medieval), Democracy (Industrial) and Radio (Modern) to unlock three governments at each tier. A council appears when a tier opens. Compare the gain and cost per city each turn, or choose Decide later and return through Government in the Technology Tree. Adopt one at a time. You can keep or return to an earlier form.'],
     ],
@@ -140,6 +149,7 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'Cities accumulate culture. As a city’s influence grows, its borders can reach more land and bring new tiles into use.',
     sections: [
       ['Influence a contested tile', 'Nearby cities compete through cultural pressure. Distance weakens a claim. Build a Temple in a border city to increase its culture output and strengthen its claim over time.'],
+      ['Attract Great People', 'Culture from your cities accumulates across the empire. When enough has built up, a Great Person arrives automatically and earns a cultural milestone. Temples and the Festival of Arts help a city contribute. Check the Cultural path in Victory to follow your milestones.'],
       ['Keep a city loyal', 'Select the loyalty score in a city header to see its border survey. The letters identify which settlement claims each adjoining tile. A non-capital city can lose loyalty when one rival controls at least four adjoining tiles and produces more culture across its empire. Station combat units in the city or build a Courthouse to reduce the loss. At zero loyalty the city and its local garrison change sides.'],
     ],
     related: ['buildings/temple', 'buildings/courthouse', 'mechanics/roads', 'mechanics/victory'],
@@ -150,7 +160,8 @@ export const mechanicsGuides: Guide[] = [
     sections: [
       ['Make an offer', 'At peace, put gold and connected resources on either side of the negotiating table. Gold is paid immediately. Each selected resource supplies one copy for up to 15 turns and ends early if its source is lost. A court values its last copy and resources it lacks. Distrust can raise its asking price. Use counteroffer to review revised terms, then propose the deal to sign.'],
       ['Give a gift', 'Leave the other side empty to give a gift. A resource, at least 5 gold, or charts of at least 24 new tiles improves the recipient’s opinion by 2 for 15 turns. Further gifts refresh the duration.'],
-      ['Espionage', 'After Writing, choose Espionage at a foreign court and select a known city. Intercept a share of its treasury, copy a technology they know that you are researching, or delay a unit or ordinary building. Check the fee, odds and effect before giving the order. A Courthouse helps catch spies. Each attempt puts the city on alert for four turns. Friends and allies are protected.'],
+      ['Espionage', 'After Writing, choose Espionage at a foreign court and select a known city. Intercept a share of its treasury, gain science toward your current research if they already know the discovery, or delay a unit or ordinary building. Check the fee, odds and effect before giving the order. A Courthouse helps catch spies. Each attempt puts the city on alert for four turns. Friends and allies are protected.'],
+      ['War and peace', 'Declare war from a rival’s court to attack its troops and cities. During war, return to that court and choose Propose peace to end hostilities. Check Relationship afterward to see which grievances still affect future deals.'],
       ['Charts and merchants', 'Survey charts permanently reveal terrain explored by the seller. Each court quotes a price based on how many tiles are new to the buyer. Troop movements remain private. When one side has spare goods the other lacks, Review offer drafts a sale or exchange. You can edit it before signing.'],
       ['Delegations and public opinion', 'A delegation costs 10 gold and earns +2 opinion at the receiving court until war. With favorable relations (+1), declare friendship for 15 turns. Both sides gain +3 opinion and cannot declare war during the pact. Denouncing a court gives −4 opinion for 15 turns and blocks new delegations, friendships and alliances. Open Relationship to see each active modifier.'],
       ['Treaties and city maps', 'A signed peace treaty, friendship, alliance or resource supply agreement lets each side see all of the other’s city centers, including new settlements. Open Treaty map and choose a city to locate it. City locations stay charted after the agreement ends. An alliance requires friendship or an active supply agreement. War recalls delegations and ends supplies and shared city sight immediately.'],
@@ -163,11 +174,28 @@ export const mechanicsGuides: Guide[] = [
     sections: [
       ['City programs', 'In Victory, select a peaceful path to review its program in a city. The Scholars’ Symposium at a Library advances research, a Trade Fair at a Market earns gold, and a Festival of Arts at a Temple grows culture and helps attract Great People. Each takes a production slot and can be repeated after completion.'],
       ['Following a path', 'Each path offers optional goals on the way to victory. At the end of your turn, the game records every goal you have reached in your chronicle. Select Pin to map on any paths you want to follow. Select a pinned goal to reopen its page.'],
-      ['Domination', 'Control every city on the map, including ordinary towns and captured capitals. Victory is checked at the end of your turn. Rivals still seeking their first city can keep the campaign alive. After a solo victory, choose Continue conquest to play for the remaining cities.'],
+      ['Read the final report', 'Result explains which conditions the winner met. Compare civilizations shows how each empire finished. Open Campaign record to follow their progress across the turns recorded in the campaign.'],
+      ['Domination', 'Control every city on the map, including ordinary towns and captured capitals. Victory is checked at the end of your turn. Rivals still seeking their first city can keep the campaign alive. If you survive a solo campaign and cities remain to conquer after another victory condition is met, choose Continue conquest in the final report.'],
       ['Spaceflight', `Build the Apollo Program and every spaceship module. With Space Flight researched, choose Launch spaceship in Victory. Your ship wins on arrival ${ARRIVAL_TURNS} turns after launch.`],
       ['Economic victory', `Save ${ECONOMIC_TARGET.toLocaleString('en-US')} gold, then build the World Bank in your capital. Keep that treasury through its ${BUILDINGS_BY_ID.world_bank!.cost} turns of construction. Spending below the target interrupts the project.`],
       ['Cultural victory', `Earn ${CULTURAL_TARGET} milestones and hold the United Nations wonder. Completing wonders, earning Great People through culture and gaining cities through loyalty flips all contribute milestones.`],
     ],
     related: ['buildings/apollo_program', 'techs/space_flight', 'buildings/world_bank', 'buildings/united_nations'],
+  },
+  {
+    id: 'scenarios', name: 'Playing a scenario', illustration: ['codex', 'cat_terrain'],
+    introduction: 'Choose Scenarios on the title screen for a short campaign with a prepared map, forces and a specific assignment. Read How to win and First orders in the atlas. During play, select the objective tracker to see what remains. The game checks your scenario objectives at the end of your turn.',
+    sections: SCENARIOS.map(s => [s.name, s.goals.map(g => g.label + '.').join(' ') + ' ' + s.hint]),
+    related: ['mechanics/growth', 'mechanics/transport', 'mechanics/combat', 'mechanics/victory'],
+  },
+  {
+    id: 'shared', name: 'Multiplayer and hot seat', illustration: ['icons', 'diplomacy'],
+    introduction: 'Choose Multiplayer on the title screen. Two to six people can lead civilizations. AI leads the remaining nations. Players give orders in turn.',
+    sections: [
+      ['Share one device', 'Choose Hot seat, assign each player a civilization, then start. End Turn hands the game to the next player. Pass the device at the handoff before revealing their map.'],
+      ['Play in a private room', 'In the hosted game, create a room and share its six-character code. Friends choose Join a room and claim a civilization. The host can start once at least two players are seated.'],
+      ['Resume your seat', 'Return to Multiplayer in the same browser to reopen your table. Unfinished orders stay in that browser. End Turn submits the turn to the room. A hosted room lasts 30 days after its last handoff.'],
+    ],
+    related: ['mechanics/turns', 'mechanics/diplomacy', 'mechanics/victory'],
   },
 ];

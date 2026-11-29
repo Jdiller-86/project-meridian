@@ -70,6 +70,9 @@ dialog #campaign-guide .guide-illustration { display: none; }
 [data-guide-target]:focus-visible { outline: 3px dashed #69411a !important; }
 #city-territory [data-guide-target] { filter: brightness(1.18); }
 
+#guide-reading .codex-ref { color: #ffe3a1; }
+#guide-reading .codex-ref:focus-visible { outline: 2px solid currentColor; }
+
 #interface-tour {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden;

@@ -194,7 +194,11 @@ test('completed research and the last build prompt again on return from AI turns
 test('a civic completion offers three governments before research orders', async ({ page }, info) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
-  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('civic-discovery'));
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('civic-discovery');
+    const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+    await saveGameState('autosave',await loadGameState('autosave'),[],'field:');
+  });
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-end-turn').click();
@@ -218,7 +222,9 @@ test('a civic completion offers three governments before research orders', async
   await era.getByRole('button',{name:'Continue',exact:true}).click();
   const council = page.getByRole('dialog', {name:'Choose a government'});
   await expect(council).toBeVisible();
-  await expect(council.getByRole('heading')).toBeFocused();
+  await expect(council.locator('h2')).toBeFocused();
+  await expect(council.locator('#campaign-guide[data-lesson=government]')).toBeVisible();
+  await expect(council.locator('#guide-locate')).toHaveCount(0);
   await expect(council.getByRole('button', {name:/^Adopt /})).toHaveCount(3);
   await expect(council).toContainText('+3 gold, −1 science');
   await expect(page.locator('#turn-decisions')).toBeHidden();

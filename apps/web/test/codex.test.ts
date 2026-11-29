@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { UNIT_LIST, UNITS_BY_ID, RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
+import { SCENARIOS, UNIT_LIST, UNITS_BY_ID, RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
 import { articleKey, entries, unlocks } from '../src/ui/codexEntries.js';
 
 describe('Codex references', () => {
+  it('teaches the live objectives and first orders of every scenario', () => {
+    const article = entries.get('mechanics/scenarios')!;
+    for (const scenario of SCENARIOS) {
+      const section = article.sections!.find(([name]) => name === scenario.name)?.[1];
+      expect(section).toContain(scenario.hint);
+      for (const goal of scenario.goals) expect(section).toContain(goal.label);
+    }
+  });
   it('explains every research choice and the effect and adoption of each government', () => {
     for (const tech of TECH_LIST) {
       expect(entries.get('techs/' + tech.id)?.description).toBe(tech.description);

@@ -2,11 +2,11 @@ const sections = [
   { id: 'overview', title: 'Your empire at a glance', targets: '.turn-counter, .topbar-stat, #current-research',
     text: 'The top bar shows the turn and year, your gold, and how much science you earn each turn. Select the research panel to choose a discovery.' },
   { id: 'map', title: 'The world map', targets: '#app canvas',
-    text: 'Each diamond is a tile. Inspect it for terrain and yields, select a unit for orders, or open a city to manage it. Drag to pan. Pinch or scroll to zoom.' },
+    text: 'Each diamond is a tile. Inspect it for terrain and yields, select a unit for orders, or select a city’s ribbon to manage it. Drag to pan. Pinch or scroll to zoom.' },
   { id: 'unit', title: 'The selected unit', targets: '#unit-bar',
     text: 'Check the name, health and moves of the unit you selected. Use the buttons below its name to give it an order.' },
   { id: 'minimap', title: 'Minimap and map layers', targets: '.minimap-dock',
-    text: 'The minimap helps you find your way back to a city or a distant army. Use the buttons above it to show the grid, tile yields, or resources.' },
+    text: 'The minimap helps you find your way back to a city or a distant army. Use the buttons above it to show the grid, tile yields, resources, or map effects.' },
   { id: 'reference', title: 'Advice and reference', targets: '#btn-advisors, #btn-victory, #btn-diplomacy, #btn-codex',
     text: 'Advisors suggest what to do next. Victory tracks your goals, Diplomacy opens talks with other leaders, and the Codex explains the rules.' },
   { id: 'history', title: 'Event history', targets: '#btn-history',
@@ -32,6 +32,8 @@ export async function showInterfaceTour(start: string, save: (progress: string) 
     const rects = [...document.querySelectorAll<HTMLElement>(step.targets)].filter(el => el.getClientRects().length)
       .map(el => el.getBoundingClientRect());
     let text = step.text;
+    if (step.id === 'reference' && !document.getElementById('scenario-tracker')!.hidden)
+      text = 'Open the scenario tracker on the map for your objectives and first orders. Advisors explain your options, Diplomacy opens talks, and the Codex explains the rules.';
     if (step.id === 'reference' && !rects.length) {
       rects.push(document.getElementById('btn-actions')!.getBoundingClientRect());
       text = 'Open Menu to find these tools. ' + text;
@@ -71,7 +73,7 @@ export async function showInterfaceTour(start: string, save: (progress: string) 
     while (index < steps.length) {
       const step = steps[index]!;
       dialog.dataset.section = step.id;
-      dialog.querySelector('#tour-position')!.textContent = 'Map tour Ã‚Â· ' + (index + 1) + ' of ' + steps.length;
+      dialog.querySelector('#tour-position')!.textContent = 'Map tour · ' + (index + 1) + ' of ' + steps.length;
       dialog.querySelector('#tour-title')!.textContent = step.title;
       next.textContent = index === steps.length - 1 ? 'Start playing' : 'Next';
       back.disabled = index === 0;

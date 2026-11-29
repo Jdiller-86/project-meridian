@@ -280,6 +280,7 @@ export class CityScreen {
     const civ = state.civs.find(c => c.id === city.ownerCivId)!;
     const remaining = city.pendingImprovements ?? 0;
     const switchMode = id('city-earthworks') as HTMLButtonElement;
+    switchMode.setAttribute('aria-pressed', String(engineering));
     switchMode.disabled = !civ.unlockedTechs.includes(EARTHWORKS_TECH.id);
     switchMode.textContent = switchMode.disabled ? 'Earthworks · requires ' + EARTHWORKS_TECH.name :
       engineering ? 'Back to improvements' : 'Survey earthworks';

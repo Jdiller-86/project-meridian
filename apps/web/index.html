@@ -101,7 +101,7 @@
       <div id="guide-map-slot"></div>
       <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
         <img class="guide-illustration" src="/assets/title/rose.webp" alt="" width="32" height="32" />
-        <div id="guide-copy" aria-live="polite" aria-atomic="true"><h3 id="guide-heading"></h3><p id="guide-text"></p></div>
+        <div id="guide-copy" aria-live="polite" aria-atomic="true"><h3 id="guide-heading"></h3><p id="guide-text"></p><span id="guide-reading" hidden></span></div>
         <button type="button" id="guide-skip" aria-label="Dismiss this hint" data-tip="Dismiss this hint"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
       </aside>
       <span id="ai-status" role="status"></span>
@@ -249,7 +249,7 @@
             <p>You lead a civilization, one turn at a time. Explore the map, grow your cities, and decide what your people will discover. A friendly village can help you discover Alphabet. A temple can grow your borders and advance your first government. You can win through science, wealth, culture, or conquest.</p>
             <details name="guide-question"><summary>What should I do on my first turn?</summary><p id="guide-first-turn"></p></details>
             <details name="guide-question"><summary>How do I win?</summary><dl id="guide-victories"></dl></details>
-            <details name="guide-question"><summary>Where can I get advice?</summary><p>The tutorial starts with a short tour of the map screen, then guides your first orders. Visit the High Council for advice on your next move, open the Meridian Codex to look up a rule, or choose Victory to see how close you and your rivals are to winning.</p></details>
+            <details name="guide-question"><summary>Where can I get advice?</summary><p>The tutorial starts with a short tour of the map screen, then guides your first orders. Visit the High Council for advice on your next move, open the Meridian Codex to look up a rule, or choose Victory to see how close you and your rivals are to winning. You can turn tutorial hints on or off in Settings during a campaign.</p></details>
           </section>
         </div>
         <footer><button class="hud-btn hud-btn-primary" value="guided">Play tutorial</button><button class="hud-btn" value="skip">Skip tutorial</button></footer>

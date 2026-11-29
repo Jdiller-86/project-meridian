@@ -23,7 +23,7 @@ async function openCampaign(page, era) {
       if (era === 2) civ.unlockedTechs.push('mathematics');
       state.units = {guard:{...state.units.guard,typeId:era === 2 ? 'scout' : 'rifleman',pos:capital.pos}};
     }
-    await saveGameState('autosave',state);
+    await saveGameState('autosave',state,[],era === 3 ? 'field:' : undefined);
   },era);
   await page.reload();
   await page.locator('#start-continue').click();
@@ -49,6 +49,7 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await page.locator('#decision-end').click();
   const dialog = page.getByRole('dialog',{name:'The Industrial Era'});
   await expect(dialog).toBeVisible({timeout:20000});
+  await expect(dialog.locator('#campaign-guide[data-lesson=upgrades]')).toBeVisible();
   await expect(dialog).toContainText('Gunpowder');
   await expect(dialog).toContainText('Loses bow shot');
   const rows = dialog.locator('li');
