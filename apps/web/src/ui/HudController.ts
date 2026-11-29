@@ -722,7 +722,7 @@ export class HudController {
       }
     }
     const unavailable = Boolean(unit.transportId || unit.resting);
-    this.autoExploreBtn.hidden = unit.typeId !== 'scout' || unavailable;
+    this.autoExploreBtn.hidden = !def?.canAutoExplore || unavailable;
     this.autoExploreBtn.setAttribute('aria-pressed', String(!!unit.autoExplore));
     const exploreHint = unit.autoExplore ? 'Stop exploring and take control of this scout.'
       : 'Chart new ground each turn. The scout stops if threatened or out of safe routes.';
@@ -752,7 +752,7 @@ export class HudController {
     this.formArmyBtn.classList.toggle('hidden', Boolean(unit.resting) || matchingCount < 3 || (def?.attack ?? 0) <= 0);
     this.foundCityBtn.classList.toggle(
       'hidden',
-      unit.typeId !== 'settler' || unavailable || afloat,
+      !def?.canFoundCity || unavailable || afloat,
     );
   }
 }

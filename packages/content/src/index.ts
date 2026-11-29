@@ -81,7 +81,15 @@ export const HEALING = z.object({
 }).parse(healingJson);
 
 export const TERRAIN_LIST: TerrainDef[] = z.array(TerrainDefSchema).parse(terrainJson);
-export const UNIT_LIST: UnitDef[] = z.array(UnitDefSchema).parse(unitsJson);
+// Cities train the base roster. Field refits inherit the same unit's orders, supplies and artwork.
+const fieldRefitSchema = UnitDefSchema.pick({
+  id: true, name: true, era: true, cost: true, role: true, attack: true, defense: true, move: true, sightBonus: true, special: true,
+}).partial({ attack: true, defense: true, move: true, special: true }).extend({ unlockTech: z.string().min(1) }).strict();
+const roster = z.array(UnitDefSchema.extend({ fieldRefit: fieldRefitSchema.optional() })).parse(unitsJson);
+export const UNIT_LIST: UnitDef[] = roster.map(({fieldRefit, ...unit}) =>
+  fieldRefit ? {...unit, upgradesTo: fieldRefit.id} : unit);
+const fieldUnits: UnitDef[] = roster.flatMap(({fieldRefit, ...unit}) =>
+  fieldRefit ? [{...unit, ...fieldRefit, refitOf: unit.id}] : []);
 export const TECH_LIST: TechDef[] = z.array(TechDefSchema).parse(techsJson);
 export const BUILDING_LIST: BuildingDef[] = z.array(BuildingDefSchema).parse(buildingsJson);
 export const RESOURCE_LIST: ResourceDef[] = z.array(ResourceDefSchema).parse(resourcesJson);
@@ -102,7 +110,7 @@ export const IMPROVEMENTS = z.array(z.object({
   yield: z.enum(['food', 'prod', 'trade']), bonus: z.number().int().positive(),
 })).parse(improvementsJson);
 export const IMPROVEMENTS_BY_ID = indexById(IMPROVEMENTS);
-export const UNITS_BY_ID: Record<string, UnitDef> = indexById(UNIT_LIST);
+export const UNITS_BY_ID: Record<string, UnitDef> = indexById([...UNIT_LIST, ...fieldUnits]);
 export const TECHS_BY_ID: Record<string, TechDef> = indexById(TECH_LIST);
 export const EARTHWORKS_TECH = TECH_LIST.find(tech => tech.earthworks)!;
 export const GOVERNMENTS = TECH_LIST.flatMap(t => (t.governments ?? []).map(g => ({ ...g, civic: t.id, era: t.era })));

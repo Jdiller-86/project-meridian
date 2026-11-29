@@ -51,6 +51,8 @@ export const UnitDefSchema = z.object({
   cityAttackBonus: z.number().positive().optional(),
   coastalSupport: z.number().positive().optional(),
   attacksPerTurn: z.number().int().positive().optional(),
+  refitOf: z.string().min(1).optional(),
+  canAutoExplore: z.boolean().optional(),
   canFoundCity: z.boolean().optional(),
   cargoCapacity: z.number().int().min(0).optional(),
   role: z.string().min(1),

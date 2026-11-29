@@ -1,6 +1,16 @@
 [
   {
     "id": "settler",
+    "fieldRefit": {
+      "id": "pioneer",
+      "name": "Pioneer",
+      "era": 2,
+      "unlockTech": "construction",
+      "cost": 55,
+      "move": 3,
+      "role": "Reach a promising city site faster with a surveying party.",
+      "special": "Escort the Pioneer to unclaimed or friendly land at least three tiles from any city and choose Found City. Founding consumes the Pioneer."
+    },
     "name": "Settler",
     "era": 1,
     "unlockTech": null,
@@ -31,6 +41,16 @@
   },
   {
     "id": "scout",
+    "fieldRefit": {
+      "id": "pathfinder",
+      "name": "Pathfinder",
+      "era": 1,
+      "unlockTech": "mathematics",
+      "cost": 26,
+      "move": 4,
+      "sightBonus": 2,
+      "role": "Survey farther each turn and spot new terrain from an extra tile away."
+    },
     "name": "Scout",
     "era": 1,
     "unlockTech": null,
@@ -38,6 +58,7 @@
     "defense": 1,
     "move": 3,
     "sightBonus": 1,
+    "canAutoExplore": true,
     "cost": 12,
     "requiredResources": [],
     "domain": "land",
@@ -235,6 +256,16 @@
   },
   {
     "id": "cruiser",
+    "fieldRefit": {
+      "id": "radar_cruiser",
+      "name": "Radar Cruiser",
+      "era": 4,
+      "unlockTech": "radio",
+      "cost": 110,
+      "defense": 9,
+      "sightBonus": 1,
+      "role": "Detect ships farther offshore and hold a contested coast under heavier fire."
+    },
     "name": "Cruiser",
     "era": 3,
     "unlockTech": "steam_power",
@@ -252,6 +283,16 @@
   },
   {
     "id": "infantry",
+    "fieldRefit": {
+      "id": "motorized_infantry",
+      "name": "Motorized Infantry",
+      "era": 4,
+      "unlockTech": "computers",
+      "cost": 115,
+      "move": 2,
+      "defense": 11,
+      "role": "Redeploy faster between threatened cities while retaining mountain access."
+    },
     "name": "Infantry",
     "era": 4,
     "unlockTech": "mass_production",
@@ -268,6 +309,16 @@
   },
   {
     "id": "tank",
+    "fieldRefit": {
+      "id": "stabilized_tank",
+      "name": "Stabilized Tank",
+      "era": 4,
+      "unlockTech": "computers",
+      "cost": 145,
+      "attack": 14,
+      "defense": 9,
+      "role": "Use improved fire control to hit harder on both attacks each turn."
+    },
     "mounted": true,
     "name": "Tank",
     "era": 4,
@@ -287,6 +338,15 @@
   },
   {
     "id": "artillery",
+    "fieldRefit": {
+      "id": "fire_control_artillery",
+      "name": "Fire-control Artillery",
+      "era": 4,
+      "unlockTech": "computers",
+      "cost": 125,
+      "attack": 12,
+      "role": "Concentrate more accurate fire on enemy strongholds while retaining the city attack bonus."
+    },
     "name": "Artillery",
     "era": 4,
     "unlockTech": "industrialization",
@@ -305,6 +365,15 @@
   },
   {
     "id": "aircraft",
+    "fieldRefit": {
+      "id": "long_range_aircraft",
+      "name": "Long-range Aircraft",
+      "era": 4,
+      "unlockTech": "rocketry",
+      "cost": 130,
+      "move": 8,
+      "role": "Cover two additional tiles per turn to reach distant fronts across land or water."
+    },
     "name": "Aircraft",
     "era": 4,
     "unlockTech": "flight",

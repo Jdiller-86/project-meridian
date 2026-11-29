@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNIT_LIST, RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
+import { UNIT_LIST, UNITS_BY_ID, RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
 import { articleKey, entries, unlocks } from '../src/ui/codexEntries.js';
 
 describe('Codex references', () => {
@@ -16,9 +16,17 @@ describe('Codex references', () => {
     }
   });
   it('explains the purpose and field orders of every unit', () => {
-    for (const unit of UNIT_LIST) {
+    for (const unit of Object.values(UNITS_BY_ID)) {
       const entry = entries.get('units/' + unit.id)!;
       expect(entry.description).toBe(unit.role);
+      if (unit.refitOf) {
+        expect(entry.image).toBe(entries.get('units/' + unit.refitOf)!.image);
+        expect(unlocks.get(unit.unlockTech!)).toContain(entry.key);
+        expect(entry.sections).toContainEqual(['Upgrade path', 'This is the final field refit.']);
+      } else {
+        const next = UNITS_BY_ID[unit.upgradesTo!]!;
+        expect(entry.sections?.find(([label]) => label === 'Upgrade path')?.[1]).toContain(unit.name + ' → ' + next.name);
+      }
       expect(entry.sections).toContainEqual(['In the field', unit.special]);
     }
     for (const tech of TECH_LIST)

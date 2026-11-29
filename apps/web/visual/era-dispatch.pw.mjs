@@ -20,6 +20,7 @@ async function openCampaign(page, era) {
       civ.era = era;
       civ.pendingEraTech = era === 2 ? 'feudalism' : 'mass_production';
       civ.unlockedTechs.push(civ.pendingEraTech);
+      if (era === 2) civ.unlockedTechs.push('mathematics');
       state.units = {guard:{...state.units.guard,typeId:era === 2 ? 'scout' : 'rifleman',pos:capital.pos}};
     }
     await saveGameState('autosave',state);
@@ -84,7 +85,14 @@ for (const [era,name] of [[2,'Medieval'],[4,'Modern']]) {
     await openCampaign(page,era);
     const dialog = page.getByRole('dialog',{name:'The '+name+' Era'});
     await expect(dialog).toBeVisible({timeout:20000});
-    if (era === 2) await expect(dialog).toContainText('Your current forces have no further unit upgrades.');
+    if (era === 2) {
+      await expect(dialog).toContainText('Scout → Pathfinder');
+      await expect(dialog).toContainText('Movement 3 → 4');
+      await expect(dialog).toContainText('Extra sight 1 → 2');
+      await dialog.getByRole('button', {name: /Scout → Pathfinder.*14 gold/}).click();
+      await expect(dialog.getByRole('status')).toHaveText('Pathfinder refitted for 14 gold.');
+      await expect(dialog).toContainText('Your current forces have no further unit upgrades.');
+    }
     else await expect(dialog.locator('li button')).toBeEnabled();
     await capture(dialog,info,name.toLowerCase());
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

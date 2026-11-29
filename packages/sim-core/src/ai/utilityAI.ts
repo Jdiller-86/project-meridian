@@ -96,7 +96,7 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
     .filter((u) => u.attack > 0 && u.domain === 'land')
     .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
   const needSettler =
-    cities.length + own.filter((u) => u.typeId === 'settler').length < 2 + civ.era &&
+    cities.length + own.filter((u) => UNITS_BY_ID[u.typeId]?.canFoundCity).length < 2 + civ.era &&
     city.population >= 2 &&
     settleSite(s, city.pos, civ.id);
   const wantsCulture = s.map.tiles.some(
@@ -111,8 +111,8 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
   const candidates: { cmd: PlayerCommand; score: number }[] = [];
   for (const unit of builds.units) {
     const settler = unit.canFoundCity;
-    if (unit.sightBonus) {
-      if (civ.era !== 1 || !city.isCapital || threat > 0 || own.some(u => u.typeId === unit.id)) continue;
+    if (unit.canAutoExplore) {
+      if (civ.era !== 1 || !city.isCapital || threat > 0 || own.some(u => UNITS_BY_ID[u.typeId]?.canAutoExplore)) continue;
       const hasEscort = own.some(u => UNITS_BY_ID[u.typeId]!.attack > 0);
       const seekingContact = s.civs.some(c => c.id !== civ.id && c.templateId !== 'barbarians' &&
         !isEliminated(s, c) && !relation(s, civ.id, c.id).met);
@@ -423,7 +423,7 @@ export function runAiTurn(
     }
     for (const u of own()) {
       if (!u.movesLeft || u.transportId || reserved.has(u.id)) continue;
-      if (u.typeId === 'settler') {
+      if (UNITS_BY_ID[u.typeId]?.canFoundCity) {
         const site = settleSite(state, u.pos, civId);
         if (site && !same(site, u.pos)) issue(moveToward(state, u, site));
         if (site && same(state.units[u.id]!.pos, site))
@@ -441,7 +441,7 @@ export function runAiTurn(
             preview?.siteOwnerId;
           const priority = !defender
             ? 5
-            : ['settler', 'catapult'].includes(defender.typeId)
+            : (UNITS_BY_ID[defender.typeId]?.canFoundCity || defender.typeId === 'catapult')
               ? 4
               : defender.isArmy && defender.hp < defender.maxHp
                 ? 3

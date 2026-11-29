@@ -1,3 +1,4 @@
+import { RESOURCE_LIST, TECH_LIST, UNIT_LIST, UNITS_BY_ID } from '@meridian/content';
 import { expect, it } from 'vitest';
 import { applyCommand, ECONOMIC_TARGET, getTileIndex, restoreGameState, runAiTurn, unitUpgrade } from '../src/index.js';
 import { established } from './established.js';
@@ -120,4 +121,57 @@ it('keeps passengers aboard a compatible refit and requires disembarkation for a
   expect(next.units.passenger!.transportId).toBe(unit.id);
   next.units[unit.id]!.movesLeft = 1;
   expect(applyCommand(next, { ...cmd, targetTypeId: 'cruiser' }).events[0]).toMatchObject({ type: 'COMMAND_REJECTED', reason: 'Land excess cargo first' });
+});
+
+it.each(UNIT_LIST.map(unit => unit.id))('takes a trained %s through legal refits to a defined endpoint', start => {
+  const setup = forge();
+  let state = setup.state;
+  const id = setup.unit.id;
+  setup.unit.typeId = start;
+  setup.tile.terrain = UNITS_BY_ID[start]!.domain === 'naval' ? 'coast' : 'grassland';
+  setup.civ.resources = Object.fromEntries(RESOURCE_LIST.map(r => [r.id, 1]));
+  setup.civ.unlockedTechs = TECH_LIST.map(t => t.id);
+  setup.civ.gold = 1000;
+  const visited = new Set([start]);
+  for (;;) {
+    const unit = state.units[id]!;
+    const upgrade = unitUpgrade(state, unit);
+    if (!upgrade) break;
+    expect(upgrade.reason).toBe('');
+    expect(visited.has(upgrade.target.id)).toBe(false);
+    visited.add(upgrade.target.id);
+    const cmd = {type:'UPGRADE_UNIT' as const, unitId:id, targetTypeId:upgrade.target.id};
+    const gold = state.civs[0]!.gold;
+    const result = applyCommand(state,cmd);
+    expect(result.events[0]).toMatchObject({type:'UNIT_UPGRADED',fromTypeId:unit.typeId,toTypeId:upgrade.target.id});
+    state = result.nextState;
+    expect(state.civs[0]!.gold).toBe(gold - upgrade.costGold);
+    expect(state.units[id]).toMatchObject({typeId:upgrade.target.id, movesLeft:0});
+    expect(applyCommand(state,cmd).nextState).toBe(state);
+    state.units[id]!.movesLeft = 1;
+  }
+  const final = state.units[id]!;
+  expect(visited.size).toBeGreaterThan(1);
+  const base = UNITS_BY_ID[final.typeId]!.refitOf!;
+  expect(UNITS_BY_ID[base]?.upgradesTo).toBe(final.typeId);
+  const order = {type:'QUEUE_PRODUCTION' as const, cityId:'city_rome_1', kind:'unit' as const, id:final.typeId};
+  expect(applyCommand(state,order).events[0]?.type).toBe('COMMAND_REJECTED');
+  expect(restoreGameState(JSON.parse(JSON.stringify(state))).units[id]?.typeId).toBe(final.typeId);
+});
+
+it('retains founding and automatic exploration after civilian refits', () => {
+  const {state, civ, unit, tile} = forge();
+  civ.unlockedTechs.push('mathematics','construction');
+  tile.terrain = 'plains';
+  for (const [from,to] of [['scout','pathfinder'],['settler','pioneer']] as const) {
+    unit.typeId = from;
+    const next = applyCommand(state,{type:'UPGRADE_UNIT',unitId:unit.id,targetTypeId:to}).nextState;
+    expect(next.units[unit.id]!.typeId).toBe(to);
+    if (from === 'scout') {
+      expect(applyCommand(next,{type:'SET_AUTO_EXPLORE',unitId:unit.id,enabled:true}).events[0]?.type).toBe('AUTO_EXPLORE_CHANGED');
+    } else {
+      next.cities = {};
+      expect(applyCommand(next,{type:'FOUND_CITY',settlerId:unit.id}).events.some(e => e.type === 'CITY_FOUNDED')).toBe(true);
+    }
+  }
 });

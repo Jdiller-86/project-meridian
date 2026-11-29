@@ -8,6 +8,7 @@ import {
   TECHS_BY_ID,
   TERRAIN_LIST,
   UNIT_LIST,
+  UNITS_BY_ID,
 } from '../src/index.js';
 
 describe('@meridian/content datasets', () => {
@@ -51,9 +52,9 @@ describe('@meridian/content datasets', () => {
     for (const civ of CIV_LIST) {
       for (const tech of civ.startingTechs) expect(TECHS_BY_ID[tech]).toBeDefined();
     }
-    for (const unit of UNIT_LIST) {
+    for (const unit of Object.values(UNITS_BY_ID)) {
       if (unit.upgradesTo) {
-        const target = UNIT_LIST.find(u => u.id === unit.upgradesTo);
+        const target = UNITS_BY_ID[unit.upgradesTo];
         expect(target?.domain).toBe(unit.domain);
         expect(target?.cost).toBeGreaterThan(unit.cost);
         expect(target!.era).toBeGreaterThanOrEqual(unit.era);

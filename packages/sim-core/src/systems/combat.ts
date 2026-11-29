@@ -260,7 +260,7 @@ function matchup(state: GameState, attacker: Unit, defender: Unit | null, tile: 
     defense = {strength: site.base.strength * (1 + modifiers.reduce((sum, m) => sum + m.value, 0)),
       modifiers, terrainBonus: ground.defenseBonus};
   }
-  const unopposed = defender ? defender.typeId === 'settler' && !UNITS_BY_ID[attacker.typeId]?.rangedShot : site!.hp === 0;
+  const unopposed = defender ? !!UNITS_BY_ID[defender.typeId]?.canFoundCity && !UNITS_BY_ID[attacker.typeId]?.rangedShot : site!.hp === 0;
   const terrain = unopposed ? null : {
     id: tile.terrain, attackBonus: attack.terrainBonus, defenseBonus: defense.terrainBonus,
   };
@@ -289,7 +289,7 @@ export function previewCombat(
   const {attack: atkCalc, defense: defCalc, terrain, pAtkHits, hp, site} = battle;
   if (atkDef.rangedShot && !hp) return null;
   const winProb = atkDef.rangedShot ? (hp <= atkDef.rangedShot.damage ? pAtkHits * 100 : 0)
-    : defender?.typeId === 'settler' ? 100
+    : defender && UNITS_BY_ID[defender.typeId]?.canFoundCity ? 100
     : computeExactWinProbability(attacker.hp, hp, pAtkHits, canWithdraw(attacker, defender)) * 100;
   return {
     attackerId: attacker.id,
@@ -366,7 +366,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
   let hp = battle.hp;
   const sides = {attackerId, defenderId: defender?.id ?? null, ...(!defender && {siteOwnerId:site!.owner}),
     target:{x:wx, y:target.y}, terrain};
-  const settler = defender?.typeId === 'settler';
+  const settler = defender && UNITS_BY_ID[defender.typeId]?.canFoundCity;
   const recordDamage = () => {
     if (defender) defender.hp = hp;
     else tile.siteDefenseHp = hp;

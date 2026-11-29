@@ -1,3 +1,4 @@
+import { unitArtId } from '../ui/unitArt.js';
 import { prefersCanvasMap } from './mapRendererPreference.js';
 import { visibleRoadLinks } from './tradeRoutes.js';
 import { LoyaltyOverlay } from './LoyaltyOverlay.js';
@@ -747,9 +748,10 @@ export class IsoMapView {
 
   private unitFrame(unit: Unit, pose: 'idle' | 'move' | 'attack', dir: FacingDir): Texture {
     if (isCoastEmbarked(this.state, unit)) return shipWaterline(this.siteTextures.trading_barge!);
-    const sheet = this.unitSheets[unit.typeId] ?? this.unitSheets['warrior']!;
+    const model = unitArtId(unit.typeId);
+    const sheet = this.unitSheets[model] ?? this.unitSheets['warrior']!;
     const frame = pose + '_' + dir + '.png';
-    const painting = (unit.isArmy && this.armySheet.textures[unit.typeId + '_' + frame])
+    const painting = (unit.isArmy && this.armySheet.textures[model + '_' + frame])
       || sheet.textures[frame] || sheet.textures['idle_' + dir + '.png'] || sheet.textures['idle_se.png']!;
     return UNITS_BY_ID[unit.typeId]?.domain === 'naval' ? shipWaterline(painting) : painting;
   }
@@ -2138,7 +2140,7 @@ export class IsoMapView {
             this.actors.addChild(unitSprite);
           }
           unitSprite.anchor.set(0.5, naval ? 0.76 : 0.9);
-          const singleHeight = embarked ? 38 : domain !== 'land' ? 78 : heavyUnits.has(topUnit.typeId) ? 74 : 62;
+          const singleHeight = embarked ? 38 : domain !== 'land' ? 78 : heavyUnits.has(unitArtId(topUnit.typeId)) ? 74 : 62;
           const height = (singleHeight + (topUnit.isArmy ? 14 : 0)) * (city ? 0.85 : 1);
           setUnitFrame(unitSprite, tex, height, embarked && dir.endsWith('w'));
           unitSprite.tint = topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : 0xffffff;

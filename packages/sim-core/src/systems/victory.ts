@@ -1,4 +1,4 @@
-import { BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
+import { UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import type { Civilization, GameState } from '../state/types.js';
 
@@ -12,7 +12,7 @@ export const ARRIVAL_TURNS = 5;
 export function isEliminated(state: GameState, civ: Civilization) {
   if (civ.templateId === 'barbarians' || Object.values(state.cities).some(city => city.ownerCivId === civ.id)) return false;
   return !!state.cities['city_' + civ.templateId + '_1'] ||
-    !Object.values(state.units).some(unit => unit.ownerCivId === civ.id && unit.typeId === 'settler');
+    !Object.values(state.units).some(unit => unit.ownerCivId === civ.id && UNITS_BY_ID[unit.typeId]?.canFoundCity);
 }
 
 export function removeDefeatedForces(state: GameState, civ: Civilization) {

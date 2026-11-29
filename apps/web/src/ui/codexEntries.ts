@@ -13,7 +13,7 @@ import {
   RESOURCE_LIST,
   TECH_LIST,
   TERRAIN_LIST,
-  UNIT_LIST,
+  UNITS_BY_ID,
 } from '@meridian/content';
 
 export const eras = ['Ancient', 'Medieval', 'Industrial', 'Modern'] as const;
@@ -91,15 +91,23 @@ for (const guide of mechanicsGuides) {
   });
 }
 
-for (const u of UNIT_LIST)
+const units = Object.values(UNITS_BY_ID);
+for (const u of units) {
+  const next = u.upgradesTo ? UNITS_BY_ID[u.upgradesTo] : undefined;
+  const route = [u.name];
+  let step = next;
+  while (step) {
+    route.push(step.name);
+    step = step.upgradesTo ? UNITS_BY_ID[step.upgradesTo] : undefined;
+  }
   add({
     key: 'units/' + u.id,
     category: 'units',
     name: u.name,
-    kind: eras[u.era - 1] + ' unit',
+    kind: eras[u.era - 1] + (u.refitOf ? ' field refit' : ' unit'),
     image: unitPortrait(u.id),
     description: u.role,
-    sections: [['In the field', u.special]],
+    sections: [['In the field', u.special], ['Upgrade path', u.refitOf ? 'This is the final field refit.' : route.join(' → ')]],
     facts: facts({
       Attack: u.attack,
       'Bow range': u.rangedShot && u.rangedShot.range + ' tiles',
@@ -107,7 +115,9 @@ for (const u of UNIT_LIST)
       Defense: u.defense,
       Movement: u.move,
       'Mountain travel': u.crossesMountains ? 'Climbing ends movement for the turn' : undefined,
-      Production: u.cost,
+      Production: u.refitOf ? undefined : u.cost,
+      'Next upgrade': next?.unlockTech ? TECHS_BY_ID[next.unlockTech]!.name + ' · ' + (next.cost - u.cost) + ' gold' : undefined,
+      'Extra sight': u.sightBonus ? '+' + u.sightBonus : undefined,
       Domain: title(u.domain),
       Withdrawal: u.mounted ? 'At 1 HP against a non-mounted defender with at least 2 HP' : undefined,
       'Attacks per turn': u.attacksPerTurn,
@@ -121,9 +131,10 @@ for (const u of UNIT_LIST)
       group('Required technology', u.unlockTech ? [techKey(u.unlockTech)] : []),
       group('Required resources', byId('resources', u.requiredResources)),
       group('Upgrades to', u.upgradesTo ? ['units/' + u.upgradesTo] : []),
-      group('Upgrades from', UNIT_LIST.filter(source => source.upgradesTo === u.id).map(source => 'units/' + source.id)),
+      group('Upgrades from', units.filter(source => source.upgradesTo === u.id).map(source => 'units/' + source.id)),
     ],
   });
+}
 for (const [index, era] of eras.entries()) {
   add({
     key: 'buildings/city_era_' + (index + 1),
@@ -169,7 +180,7 @@ for (const t of TERRAIN_LIST) {
       'Mounted or tank attack into this terrain': t.mountedAttackBonus ? Math.round(100 * t.mountedAttackBonus) + '%' : undefined,
     }),
     links: [
-      ...(t.id === 'mountain' ? [group('Can climb', UNIT_LIST.filter(u => u.crossesMountains).map(u => 'units/' + u.id))] : []),
+      ...(t.id === 'mountain' ? [group('Can climb', units.filter(u => u.crossesMountains).map(u => 'units/' + u.id))] : []),
       group(
         'Local resources',
         byId(
@@ -205,7 +216,7 @@ for (const r of RESOURCE_LIST) {
         'Required by',
         byId(
           'units',
-          UNIT_LIST.filter((u) => u.requiredResources.includes(r.id)).map((u) => u.id),
+          units.filter((u) => u.requiredResources.includes(r.id)).map((u) => u.id),
         ),
       ),
       group('Found on', byId('terrain', r.validTerrains)),
@@ -287,7 +298,7 @@ for (const t of TECH_LIST) {
     keys.add(key);
   }
   for (const b of BUILDING_LIST) if (b.unlockTech === t.id) keys.add('buildings/' + b.id);
-  for (const u of UNIT_LIST) if (u.unlockTech === t.id) keys.add('units/' + u.id);
+  for (const u of units) if (u.unlockTech === t.id) keys.add('units/' + u.id);
   for (const r of RESOURCE_LIST) if (r.revealTech === t.id) keys.add('resources/' + r.id);
   unlocks.set(t.id, [...keys]);
   add({

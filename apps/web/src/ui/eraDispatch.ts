@@ -46,6 +46,8 @@ export function showEraDispatch(getState: () => GameState, upgrade: (unitId: str
       name.textContent = current.name + (unit.isArmy ? ' army' : '') + ' → ' + target.name;
       strength.textContent = 'Attack ' + current.attack * multiplier + ' → ' + target.attack * multiplier +
         ' · Defense ' + current.defense * multiplier + ' → ' + target.defense * multiplier +
+        (current.move !== target.move ? ' · Movement ' + current.move + ' → ' + target.move : '') +
+        (current.sightBonus !== target.sightBonus ? ' · Extra sight ' + (current.sightBonus ?? 0) + ' → ' + (target.sightBonus ?? 0) : '') +
         (current.rangedShot && !target.rangedShot ? ' · Loses bow shot' : '');
       const city = cities.find(c => c.pos.x === unit.pos.x && c.pos.y === unit.pos.y);
       detail.textContent = (city?.name ?? 'Tile (' + unit.pos.x + ', ' + unit.pos.y + ')') + ' · ' +

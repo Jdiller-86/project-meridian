@@ -194,7 +194,7 @@ export class CampaignGuide {
     if (awaitsOrders(unit)) {
       if (byId('btn-attack').getAttribute('aria-pressed') === 'true') return;
       if (byId('btn-move').getAttribute('aria-pressed') === 'true') return tip('destination','#btn-move');
-      if (unit?.typeId === 'settler' && foundingSettler(state)) return tip('capital','#btn-found-city');
+      if (unit && foundingSettler(state)?.id === unit.id) return tip('capital','#btn-found-city');
       return tip('units','#btn-move');
     }
     if (!nextReadyUnit(state,null)) return tip('turn','#btn-end-turn');

@@ -9,7 +9,7 @@ export function maxMoves(civ: Civilization, id: string): number {
   return (
     def.move +
     (def.domain === 'naval' ? (effects?.navalMove ?? 0) : 0) +
-    (id === 'tank' && civ.era === 4 ? (effects?.tankMove ?? 0) : 0) +
+    ((def.refitOf ?? id) === 'tank' && civ.era === 4 ? (effects?.tankMove ?? 0) : 0) +
     (id === 'horseman' ? (effects?.horseMove ?? 0) : 0)
   );
 }

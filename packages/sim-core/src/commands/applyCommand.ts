@@ -221,7 +221,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     }
     case 'SET_AUTO_EXPLORE': {
       const scout = nextState.units[cmd.unitId];
-      if (scout?.typeId !== 'scout') return reject(state, cmd.type, 'Choose a scout');
+      if (!scout || !UNITS_BY_ID[scout.typeId]?.canAutoExplore) return reject(state, cmd.type, 'Choose a scout');
       if (cmd.enabled === !!scout.autoExplore) return { nextState: state, events: [] };
       if (!cmd.enabled) {
         delete scout.autoExplore;
@@ -384,7 +384,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     case 'FOUND_CITY': {
       const settler = nextState.units[cmd.settlerId];
       if (!settler) return reject(nextState, cmd.type, 'Settler not found');
-      if (settler.typeId !== 'settler') return reject(nextState, cmd.type, 'Unit is not a Settler');
+      if (!UNITS_BY_ID[settler.typeId]?.canFoundCity) return reject(nextState, cmd.type, 'Unit is not a Settler');
 
       const wx = wrapX(settler.pos.x, width);
       const tile = tiles[getTileIndex(wx, settler.pos.y, width)]!;
