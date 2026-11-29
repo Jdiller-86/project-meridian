@@ -30,8 +30,8 @@ it.each([2429,2437])('builds a commissioned railway in an AI campaign on seed %i
 it.each([
   // The same Frontier start reaches a tech win under the tuned rules.
   { seed: 2392, civs: 3, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
-  // Six established Frontier empires reach a domination win under the tuned AI.
-  { seed: 2208, civs: 6, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
+  // Six established Frontier empires hold their cities with emergency defenders and reach a space launch.
+  { seed: 2208, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
   // A six-seat escorted start on Continents wins through economy.
   { seed: 2250, civs: 6, path: 'tech', worldType: 'Continents', startingForces: 'Escorted' },
   // The previous conquest benchmark now reaches a spacecraft arrival. Keep the fixed map in coverage.

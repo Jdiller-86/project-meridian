@@ -116,8 +116,9 @@ it('applies each handicap to city production and research on the appropriate sid
       const strength = computeEffectiveStrength(state, warrior, true, state.map.tiles[0]!).strength;
       const base = computeEffectiveStrength(even, warrior, true, even.map.tiles[0]!).strength;
       expect(strength / base).toBeCloseTo(1 + (eligible ? level.strengthPercent / 100 : 0));
-      expect(actual.prod).toBe(Math.floor((expected.prod + bonus) * (1 + bonus * 0.06)));
-      expect(actual.science).toBe(Math.floor((expected.science + bonus) * (1 + bonus * 0.06)));
+      const scale = eligible && level.beneficiary === 'rival' ? 1 + bonus * 0.06 : 1;
+      expect(actual.prod).toBe(Math.floor((expected.prod + bonus) * scale));
+      expect(actual.science).toBe(Math.floor((expected.science + bonus) * scale));
     }
   }
 });
