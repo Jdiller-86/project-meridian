@@ -12,6 +12,9 @@ for (const [site, title, reward] of [
     await page.reload();
     await page.locator('#start-continue').click();
     await page.getByRole('button', { name: /Army ready to merge/ }).click();
+    await page.mouse.move(720 - 64, 450 + 32);
+    const hint = {camp:'Capture to claim gold', ruins:'Move a unit here to investigate', village:'Move a unit here to receive a gift'}[site];
+    await expect(page.locator('#tile-readout')).toContainText(hint);
     await page.mouse.click(720 - 64, 450 + 32, { button: 'right' });
     const report = page.getByRole('alertdialog');
     await expect(report.getByRole('heading')).toHaveText(title);

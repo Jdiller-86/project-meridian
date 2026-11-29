@@ -21,10 +21,12 @@ export async function inspectTileSites() {
 
   const host = document.body.appendChild(document.createElement('div'));
   host.style.cssText = 'width:224px;height:106px;position:fixed;top:0;left:0';
-  const view = await IsoMapView.create(host, state);
+  let readout;
+  const view = await IsoMapView.create(host, state, {onHover: info => { readout = info; }});
   view.app.ticker.stop();
   view.setEffects(false);
   const scenes = [];
+  const contrast = [];
   const failures = [];
   const drawn = new Set();
   const ruinNames = ['ancient_ruins', 'ruined_arch', 'fallen_columns'];
@@ -36,7 +38,7 @@ export async function inspectTileSites() {
   ctx.fillStyle = '#f5ead2';
   ctx.fillRect(0, 0, crops.width, crops.height);
   function draw(label, terrain, attributes, expected, options = {}) {
-    const { record = false, hover = false, road = false, zoom = 1.72, lap = 0 } = options;
+    const { record = false, hover = false, road = false, zoom = 1, lap = 0 } = options;
     let x = 13;
     const y = 13;
     if (attributes.hasRuins) {
@@ -59,7 +61,12 @@ export async function inspectTileSites() {
     view.world.position.set(view.app.screen.width / 2 - sx * zoom, view.app.screen.height / 2 - (sy + 32) * zoom);
     view.clearHover();
     view.renderVisibleWindow(true);
-    if (hover) view.updateHover(view.app.screen.width / 2, view.app.screen.height / 2);
+    if (hover) {
+      view.updateHover(view.app.screen.width / 2, view.app.screen.height / 2);
+      const details = readout?.featureText ?? '';
+      if (attributes.resource && !details.includes('resource')) failures.push(label + ' missing resource readout');
+      if (attributes.improvement && !details.includes('when worked')) failures.push(label + ' missing improvement yield');
+    }
     view.app.render();
     const sprites = Array.from(view.landmarkSprites.values());
     if (sprites.length !== expected.length) failures.push(label + ' lost or leaked a site');
@@ -82,12 +89,15 @@ export async function inspectTileSites() {
       sprite.visible = false;
       const off = read();
       sprite.visible = true;
-      let ink = 0;
+      let distinct = 0;
       for (let j = 0; j < on.length; j += 4) {
-        if (Math.abs(on[j]-off[j]) > 7 || Math.abs(on[j+1]-off[j+1]) > 7 || Math.abs(on[j+2]-off[j+2]) > 7) ink++;
+        const lumaDifference = .2126 * (on[j] - off[j]) + .7152 * (on[j+1] - off[j+1]) + .0722 * (on[j+2] - off[j+2]);
+        if (Math.abs(lumaDifference) >= 32) distinct++;
       }
-      if (ink >= 12) drawn.add(expected[i]);
-      if (ink < 12) failures.push(label + ' occluded ' + expected[i] + ' (' + ink + ' pixels)');
+      contrast.push({scene:label, subject:expected[i], distinct});
+      // A few faint colored pixels can pass an occlusion check while the site disappears in grayscale.
+      if (distinct >= 25 * zoom * zoom) drawn.add(expected[i]);
+      else failures.push(label + ' has only ' + distinct + ' contrasting pixels for ' + expected[i]);
     });
     return on;
   }
@@ -116,7 +126,7 @@ export async function inspectTileSites() {
   ]) {
     const label = RESOURCE_LIST.find(item => item.id === r).name + ' + ' + IMPROVEMENTS.find(item => item.id === imp).name;
     draw(label, terrain, {resource:r, improvement:imp}, [imp, r],
-      {record:true, road});
+      {record:true, road, hover:r === 'wheat'});
   }
   for (const resource of RESOURCE_LIST) {
     const improvement = IMPROVEMENTS.find(item => item.resources.includes(resource.id));
@@ -128,6 +138,10 @@ export async function inspectTileSites() {
         offshore ? ['trading_barge', 'offshore_oil'] : [improvement.id, resource.id], {record:offshore});
     }
   }
+  draw('Ruins at 75%', 'forest', {hasRuins:true}, ['ancient_ruins'], {record:true, zoom:.75});
+  draw('Village at 75%', 'plains', {hasVillage:true}, ['village'], {record:true, zoom:.75});
+  draw('Worked wheat at 75%', 'plains', {resource:'wheat', improvement:'farm'}, ['farm','wheat'], {record:true, zoom:.75});
+  draw('Coastal fish at 75%', 'coast', {resource:'fish', improvement:'fishery'}, ['fishery','fish'], {record:true, zoom:.75});
   // A unit can stand over a site. Cities own their whole center tile.
   warrior.pos = {x:13, y:13};
   state.units[warrior.id] = warrior;
@@ -150,5 +164,5 @@ export async function inspectTileSites() {
   if (!original.every((pixel, i) => Math.abs(pixel - copy[i]) <= 2)) failures.push('Site changed across world seam');
   human.exploredBitset.fill(0);
   draw('Unexplored coal', 'forest', forest, []);
-  return { failures, names, drawn: [...drawn], samples: scenes.length, image: crops.toDataURL('image/png') };
+  return { renderer:view.app.renderer.name, contrast, failures, names, drawn: [...drawn], samples: scenes.length, image: crops.toDataURL('image/png') };
 }

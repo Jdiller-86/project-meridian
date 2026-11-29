@@ -11,6 +11,7 @@ import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
 import { WaterSurface } from './WaterSurface.js';
 import { TileYieldOverlay } from './TileYieldOverlay.js';
+import { sitePigment } from './sitePigment.js';
 import { shipWaterline } from './shipWaterline.js';
 import { wildlifeByTerrain } from './TerrainWildlife.js';
 import { CameraMotion } from './CameraMotion.js';
@@ -82,8 +83,8 @@ interface CityAtlas extends SpritesheetData {
 const ruinFrames = ['ancient_ruins', 'ruined_arch', 'fallen_columns'];
 // Watercolor paper takes on the local light, especially under trees and water.
 const siteLight: Record<TerrainType, number> = {
-  grassland: 0xe4e2c1, plains: 0xf1dfb7, forest: 0xc4c5a4, hills: 0xe2d6bd,
-  mountain: 0xd7d3c5, desert: 0xf4dfbb, tundra: 0xe2e0d8, coast: 0xc4dce0, ocean: 0xb2cdd6,
+  grassland: 0xf8f7ed, plains: 0xfff8e8, forest: 0xeff1e1, hills: 0xf8f3e8,
+  mountain: 0xf1eee8, desert: 0xfff5e6, tundra: 0xf5f6f5, coast: 0xf0fafb, ocean: 0xebf7fa,
 };
 function setUnitFrame(sprite: Sprite, texture: Texture, height: number, faceWest = false) {
   sprite.texture = texture;
@@ -523,7 +524,7 @@ export class IsoMapView {
       chrome,
       new AmbientWorldLayer(clouds, wildlife, app.renderer.name !== 'canvas'),
       cities,
-      { ...sites.textures, village },
+      Object.fromEntries(Object.entries({ ...sites.textures, village }).map(([name, tex]) => [name, sitePigment(tex)])),
       wildlife.textures,
       armies,
       Object.fromEntries(units),
@@ -1451,13 +1452,17 @@ export class IsoMapView {
       else details.push(type?.crossesMountains ? 'Climbing ends movement for the turn' : 'Riflemen and Infantry can climb');
     }
     const defense = visible ? siteDefense(this.state, tile) : null;
-    if (tile.hasBarbarianCamp) details.push('Barbarian Camp');
+    if (tile.hasBarbarianCamp) details.push('Barbarian camp Â· Capture to claim gold');
     if (defense) details.push(defense.name + ' · Base defense ' + defense.base.strength + ' · ' + defense.hp + '/' + defense.base.hp + ' HP');
-    if (tile.hasRuins) details.push('Ancient Ruins');
-    if (tile.hasVillage) details.push('Village');
-    if (tile.improvement) details.push(IMPROVEMENTS_BY_ID[tile.improvement]!.name);
+    if (tile.hasRuins) details.push('Ancient ruins Â· Move a unit here to investigate');
+    if (tile.hasVillage) details.push('Village Â· Move a unit here to receive a gift');
+    if (tile.improvement) {
+      const improvement = IMPROVEMENTS_BY_ID[tile.improvement]!;
+      const yieldName = {food:'food', prod:'production', trade:'trade'}[improvement.yield];
+      details.push(improvement.name + ' Â· +' + improvement.bonus + ' ' + yieldName + ' when worked');
+    }
     const resource = this.revealedResource(tile);
-    if (resource) details.push(resource.name + (tile.connectedResource ? ' / Connected' : ''));
+    if (resource) details.push(resource.name + ' Â· ' + resource.category + ' resource' + (tile.connectedResource ? ' Â· Connected' : ''));
     if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/3 move' : 'Road / 1/2 move');
     if (tile.ownerCivId) {
       const owner = this.state.civs.find(c => c.id === tile.ownerCivId);
@@ -1836,7 +1841,7 @@ export class IsoMapView {
         // owns them and nearer tree crowns can still cover the row behind.
         const reach = this.reachable.get(coordKey);
         let marks: Graphics | undefined;
-        if (tile.ownerCivId || reach) {
+        if (tile.ownerCivId || reach || tile.hasRuins || tile.hasVillage) {
           const rowKey = String(row);
           markedRows.add(rowKey);
           marks = this.groundMarks.get(rowKey);
@@ -1989,12 +1994,23 @@ export class IsoMapView {
           const plot = name === 'farm' ? railField?.field : isResource ? railField?.resource : undefined;
           const offsetX = plot?.x ?? ((paired ? clearingX * .42 : clearingX) + column * spread);
           const offsetY = plot ? plot.y + 4 : paired ? 8 + column * 3 + Math.floor(index / 2) * 9 : clearingY;
-          const fullWidth = isResource ? (paired ? 30 : 45) : (paired ? 41 : 54);
+          // A shoal and an oil slick have open water between their painted marks.
+          const resourceWidth = (paired ? 35 : 51) * (water ? 1.2 : 1);
+          const fullWidth = isResource ? resourceWidth : paired ? 45 : 60;
           const width = plot ? Math.min(fullWidth, Math.max(29, Math.sqrt(plot.gap) * 1.65)) : fullWidth;
           sprite.scale.set(width * (unitsHere.length ? .84 : 1) / texture.orig.width);
           // Occupied sites still show beside the unit's feet.
           const flank = unitsHere.length && !paired && !plot ? (offsetX < 0 ? -13 : 13) : 0;
           sprite.position.set(sx + offsetX + flank, sy + TILE_H / 2 + offsetY);
+          if (marks && (ruinFrames.includes(name) || name === 'village')) {
+            // Plant the survey pennant behind the painting on the same isometric row.
+            const x = sprite.x - sprite.width * .32, y = sprite.y - sprite.height * .50;
+            marks.moveTo(x, y + 7).lineTo(x - 1, y - 13)
+              .stroke({width: 1.4, color: 0x53432d, cap: 'round'})
+              .poly([x - 1, y - 13, x + 4, y - 12, x + 11, y - 13, x + 6, y - 8, x - .6, y - 7.5])
+              .fill(vis === 'EXPLORED' ? 0x956858 : 0xb24b32).stroke({width: .9, color: 0x64412e})
+              .moveTo(x, y - 12).lineTo(x + 4, y - 11.3).stroke({width: .8, color: 0xf3d7a1});
+          }
           sprite.tint = vis === 'EXPLORED' ? Color.shared.setValue(siteLight[terrain]).multiply(tileSprite.tint).toNumber() : siteLight[terrain];
           sprite.zIndex = row * 10 + 1 + offsetY / TILE_H;
         });
