@@ -59,7 +59,7 @@
       "military": "Walls will strengthen our cities against attack."
     },
     "purpose": "Give an exposed city stronger defenses while your army fights elsewhere.",
-    "description": "Build City Walls to give the city militia and garrison up to 15% extra defensive strength. Masonry also supplies the building knowledge needed for Mathematics, Construction and Monarchy."
+    "description": "Build City Walls to give the city militia and garrison up to 15% extra defensive strength. Masonry also supplies the building knowledge needed for Mathematics and Construction."
   },
   {
     "id": "horseback_riding",
@@ -157,7 +157,7 @@
     "kind": "civic",
     "name": "Code of Laws",
     "era": 1,
-    "cost": 65,
+    "cost": 55,
     "prerequisites": [
       "writing"
     ],
@@ -216,85 +216,16 @@
       "caravan"
     ],
     "advice": {
-      "trade": "Markets will expand our citiesÃ¢â‚¬â„¢ trade."
+      "trade": "Markets will increase trade in our cities."
     },
     "purpose": "Link known cities with trading caravans that lay roads as they travel.",
-    "description": "Outfit Caravans to trade with known cities and build roads. Markets improve trade on worked Plains, Grassland and Coast and increase city trade by 50%. Currency leads to Monarchy, Construction and University."
-  },
-  {
-    "id": "monarchy",
-    "kind": "civic",
-    "name": "Monarchy",
-    "era": 2,
-    "cost": 120,
-    "prerequisites": [
-      "currency",
-      "masonry"
-    ],
-    "unlocks": [
-      "monarchy",
-      "merchant_league",
-      "scholastic_council"
-    ],
-    "advice": {
-      "foreign": "A monarchy puts extra production into every city. Researching it also opens the path to Feudalism."
-    },
-    "purpose": "Choose whether your medieval cities should favor production, gold or science.",
-    "description": "Medieval institutions open three forms of government. This civic also leads to Feudalism whichever government you adopt.",
-    "governments": [
-      {
-        "id": "monarchy",
-        "name": "Monarchy",
-        "yieldType": "production",
-        "amount": 3,
-        "penaltyType": "gold",
-        "penalty": 1,
-        "art": "governments/monarchy.webp"
-      },
-      {
-        "id": "merchant_league",
-        "name": "Merchant League",
-        "yieldType": "gold",
-        "amount": 3,
-        "penaltyType": "science",
-        "penalty": 1,
-        "art": "governments/merchant_league.webp"
-      },
-      {
-        "id": "scholastic_council",
-        "name": "Scholastic Council",
-        "yieldType": "science",
-        "amount": 3,
-        "penaltyType": "production",
-        "penalty": 1,
-        "art": "governments/scholastic_council.webp"
-      }
-    ]
-  },
-  {
-    "id": "feudalism",
-    "kind": "civic",
-    "name": "Feudalism",
-    "era": 2,
-    "cost": 135,
-    "prerequisites": [
-      "monarchy",
-      "iron_working"
-    ],
-    "unlocks": [
-      "pikeman"
-    ],
-    "advice": {
-      "military": "Pikemen will give our cities another defender."
-    },
-    "purpose": "Field dependable city defenders even if you lack Horses and Iron.",
-    "description": "Train Pikemen for city defense without a strategic resource. Feudalism also leads to Chivalry and Gunpowder."
+    "description": "Outfit Caravans to trade with known cities and build roads. Markets improve trade on worked Plains, Grassland and Coast and increase city trade by 50%. Currency leads to Construction and University."
   },
   {
     "id": "construction",
     "name": "Construction",
     "era": 2,
-    "cost": 145,
+    "cost": 130,
     "prerequisites": [
       "masonry",
       "currency"
@@ -307,6 +238,25 @@
     },
     "purpose": "Put idle citizens back to work when a town reaches its happiness limit.",
     "description": "Build Aqueducts to raise the city's happiness cap by two. In a town with idle citizens, that allows two more citizens to work tiles."
+  },
+  {
+    "id": "feudalism",
+    "kind": "civic",
+    "name": "Feudalism",
+    "era": 2,
+    "cost": 135,
+    "prerequisites": [
+      "construction",
+      "iron_working"
+    ],
+    "unlocks": [
+      "pikeman"
+    ],
+    "advice": {
+      "military": "Pikemen will give our cities another defender."
+    },
+    "purpose": "Field dependable city defenders even if you lack Horses and Iron.",
+    "description": "Train Pikemen for city defense without a strategic resource. Feudalism also leads to Chivalry and Gunpowder."
   },
   {
     "id": "chivalry",
@@ -330,7 +280,7 @@
     "id": "engineering",
     "name": "Engineering",
     "era": 2,
-    "cost": 180,
+    "cost": 155,
     "prerequisites": [
       "construction",
       "mathematics"
@@ -365,7 +315,7 @@
     "insight": {"action": "library", "hint": "Build a Library", "percent": 25},
     "name": "University",
     "era": 2,
-    "cost": 215,
+    "cost": 170,
     "prerequisites": [
       "writing",
       "currency"
@@ -377,11 +327,61 @@
     "description": "Build Universities to add 4 base science and a 100% city science modifier. A University is especially valuable in a populous research city."
   },
   {
+    "id": "monarchy",
+    "kind": "civic",
+    "name": "Monarchy",
+    "era": 2,
+    "cost": 175,
+    "prerequisites": [
+      "construction",
+      "university"
+    ],
+    "unlocks": [
+      "monarchy",
+      "merchant_league",
+      "scholastic_council"
+    ],
+    "advice": {
+      "foreign": "A monarchy puts extra production into every city. The same civic also offers a Merchant League for gold or a Scholastic Council for science."
+    },
+    "purpose": "Choose whether your medieval cities should favor production, gold or science.",
+    "description": "After Construction and University, Monarchy opens three Medieval governments. Your first government stays in effect until you choose a successor.",
+    "governments": [
+      {
+        "id": "monarchy",
+        "name": "Monarchy",
+        "yieldType": "production",
+        "amount": 3,
+        "penaltyType": "gold",
+        "penalty": 1,
+        "art": "governments/monarchy.webp"
+      },
+      {
+        "id": "merchant_league",
+        "name": "Merchant League",
+        "yieldType": "gold",
+        "amount": 3,
+        "penaltyType": "science",
+        "penalty": 1,
+        "art": "governments/merchant_league.webp"
+      },
+      {
+        "id": "scholastic_council",
+        "name": "Scholastic Council",
+        "yieldType": "science",
+        "amount": 3,
+        "penaltyType": "production",
+        "penalty": 1,
+        "art": "governments/scholastic_council.webp"
+      }
+    ]
+  },
+  {
     "id": "banking",
     "insight": {"action": "foreign_delivery", "hint": "Complete a round trip to a foreign city", "percent": 25},
     "name": "Banking",
     "era": 2,
-    "cost": 240,
+    "cost": 205,
     "prerequisites": [
       "university",
       "currency"
@@ -399,7 +399,7 @@
     "id": "gunpowder",
     "name": "Gunpowder",
     "era": 3,
-    "cost": 320,
+    "cost": 250,
     "prerequisites": [
       "engineering",
       "feudalism"
@@ -418,7 +418,7 @@
     "id": "metallurgy",
     "name": "Metallurgy",
     "era": 3,
-    "cost": 350,
+    "cost": 295,
     "prerequisites": [
       "gunpowder"
     ],
@@ -435,7 +435,7 @@
     "id": "economics",
     "name": "Economics",
     "era": 3,
-    "cost": 380,
+    "cost": 295,
     "prerequisites": [
       "banking"
     ],
@@ -450,13 +450,100 @@
     "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 20,000 gold and five turns of construction in your capital."
   },
   {
+    "id": "steam_power",
+    "name": "Steam Power",
+    "era": 3,
+    "cost": 345,
+    "prerequisites": [
+      "metallurgy",
+      "navigation"
+    ],
+    "unlocks": [
+      "cruiser",
+      "coal"
+    ],
+    "advice": {
+      "military": "Cruisers will strengthen our fleet."
+    },
+    "purpose": "Find Coal to support coastal assaults and prepare your road network for rail.",
+    "description": "Reveals Coal. Connect it to build Cruisers for coastal support and prepare the supply that Railroads will need."
+  },
+  {
+    "id": "rifling",
+    "name": "Rifling",
+    "era": 3,
+    "cost": 365,
+    "prerequisites": [
+      "gunpowder",
+      "metallurgy"
+    ],
+    "unlocks": [
+      "rifleman"
+    ],
+    "advice": {
+      "military": "Riflemen will modernize our infantry."
+    },
+    "purpose": "Send troops over a mountain barrier without relying on strategic resources.",
+    "description": "Train Riflemen to cross mountain ranges and defend more strongly than Musketmen. They ignore City Walls and require no strategic resource."
+  },
+  {
+    "id": "industrialization",
+    "earthworks": [
+      {
+        "from": "mountain",
+        "to": "hills",
+        "gold": 400
+      },
+      {
+        "from": "hills",
+        "to": "plains",
+        "gold": 200
+      }
+    ],
+    "name": "Industrialization",
+    "era": 3,
+    "cost": 415,
+    "prerequisites": [
+      "steam_power",
+      "economics"
+    ],
+    "unlocks": [
+      "factory",
+      "artillery",
+      "earthworks"
+    ],
+    "advice": {
+      "trade": "Factories can expand the output of our workshops."
+    },
+    "purpose": "Speed up city production or pay to reshape a mountain inside your borders.",
+    "description": "Fund earthworks to cut mountains into hills or grade hills into plains. Build Factories for a 50% production modifier. Artillery requires Oil from Combustion."
+  },
+  {
+    "id": "medicine",
+    "name": "Medicine",
+    "era": 3,
+    "cost": 370,
+    "prerequisites": [
+      "economics",
+      "construction"
+    ],
+    "unlocks": [
+      "hospital"
+    ],
+    "advice": {
+      "attitude": "Hospitals will support the growth of our cities."
+    },
+    "purpose": "Make large towns productive again when population outgrows available work.",
+    "description": "Build Hospitals for four more points of happiness capacity. This lets larger populations work more of their city's land."
+  },
+  {
     "id": "democracy",
     "kind": "civic",
     "name": "Democracy",
     "era": 3,
-    "cost": 410,
+    "cost": 395,
     "prerequisites": [
-      "economics",
+      "medicine",
       "monarchy"
     ],
     "unlocks": [
@@ -501,89 +588,10 @@
     ]
   },
   {
-    "id": "steam_power",
-    "name": "Steam Power",
-    "era": 3,
-    "cost": 450,
-    "prerequisites": [
-      "metallurgy",
-      "navigation"
-    ],
-    "unlocks": [
-      "cruiser",
-      "coal"
-    ],
-    "advice": {
-      "military": "Cruisers will strengthen our fleet."
-    },
-    "purpose": "Find Coal to support coastal assaults and prepare your road network for rail.",
-    "description": "Reveals Coal. Connect it to build Cruisers for coastal support and prepare the supply that Railroads will need."
-  },
-  {
-    "id": "rifling",
-    "name": "Rifling",
-    "era": 3,
-    "cost": 480,
-    "prerequisites": [
-      "gunpowder",
-      "metallurgy"
-    ],
-    "unlocks": [
-      "rifleman"
-    ],
-    "advice": {
-      "military": "Riflemen will modernize our infantry."
-    },
-      "purpose": "Send troops over a mountain barrier without relying on strategic resources.",
-    "description": "Train Riflemen to cross mountain ranges and defend more strongly than Musketmen. They ignore City Walls and require no strategic resource."
-  },
-  {
-    "id": "industrialization",
-    "earthworks": [
-      { "from": "mountain", "to": "hills", "gold": 400 },
-      { "from": "hills", "to": "plains", "gold": 200 }
-    ],
-    "name": "Industrialization",
-    "era": 3,
-    "cost": 520,
-    "prerequisites": [
-      "steam_power",
-      "economics"
-    ],
-    "unlocks": [
-      "factory",
-      "artillery",
-      "earthworks"
-    ],
-    "advice": {
-      "trade": "Factories can expand the output of our workshops."
-    },
-    "purpose": "Speed up city production or pay to reshape a mountain inside your borders.",
-    "description": "Fund earthworks to cut mountains into hills or grade hills into plains. Build Factories for a 50% production modifier. Artillery requires Oil from Combustion."
-  },
-  {
-    "id": "medicine",
-    "name": "Medicine",
-    "era": 3,
-    "cost": 560,
-    "prerequisites": [
-      "university",
-      "industrialization"
-    ],
-    "unlocks": [
-      "hospital"
-    ],
-    "advice": {
-      "attitude": "Hospitals will support the growth of our cities."
-    },
-    "purpose": "Make large towns productive again when population outgrows available work.",
-    "description": "Build Hospitals for four more points of happiness capacity. This lets larger populations work more of their city's land."
-  },
-  {
     "id": "railroads",
     "name": "Railroads",
     "era": 3,
-    "cost": 600,
+    "cost": 490,
     "prerequisites": [
       "steam_power",
       "industrialization"
@@ -598,9 +606,9 @@
     "id": "combustion",
     "name": "Combustion",
     "era": 4,
-    "cost": 750,
+    "cost": 460,
     "prerequisites": [
-      "railroads",
+      "steam_power",
       "rifling"
     ],
     "unlocks": [
@@ -611,16 +619,16 @@
       "military": "Oil and tanks will open a new line of armored units."
     },
     "purpose": "Find Oil to field fast Tanks and supply late-game siege and air units.",
-    "description": "Reveals Oil. Connect it to field Tanks, which can move three tiles on ordinary flat ground and attack twice per turn. Oil also supplies Artillery and Aircraft."
+    "description": "Steam Power and Rifling open a military route into the Modern era. Combustion reveals Oil. Connect it to field Tanks, which can move three tiles on ordinary flat ground and attack twice per turn. Oil also supplies Artillery and Aircraft."
   },
   {
     "id": "electricity",
     "name": "Electricity",
     "era": 4,
-    "cost": 820,
+    "cost": 395,
     "prerequisites": [
-      "industrialization",
-      "medicine"
+      "economics",
+      "engineering"
     ],
     "unlocks": [
       "power_plant"
@@ -629,7 +637,7 @@
       "trade": "Power plants will expand industrial capacity."
     },
     "purpose": "Increase output in cities preparing expensive wonders or spaceship projects.",
-    "description": "Build Power Plants for a 50% city production modifier. Electricity also leads to Flight, Radio and Nuclear Power."
+    "description": "Enter the Modern era through Economics and Engineering. Build Power Plants for a 50% city production modifier. Electricity also leads to Flight, Mass Production and Nuclear Power."
   },
   {
     "id": "flight",
@@ -655,7 +663,7 @@
     "era": 4,
     "cost": 980,
     "prerequisites": [
-      "combustion",
+      "electricity",
       "industrialization"
     ],
     "unlocks": [
@@ -665,15 +673,15 @@
       "military": "Modern infantry will strengthen our field armies."
     },
     "purpose": "Field strong defenders across a wide empire without competing for Oil.",
-    "description": "Train modern Infantry for strong resource-independent defense. This also opens paths to Computers and Nuclear Power."
+    "description": "Train modern Infantry for strong resource-independent defense. Mass Production leads to Radio, Computers and Nuclear Power."
   },
   {
     "id": "radio",
     "name": "Radio",
     "era": 4,
-    "cost": 1050,
+    "cost": 800,
     "prerequisites": [
-      "electricity",
+      "mass_production",
       "democracy"
     ],
     "unlocks": [
@@ -683,10 +691,10 @@
       "planned_economy"
     ],
     "advice": {
-      "attitude": "Broadcast towers will spread our citiesÃ¢â‚¬â„¢ culture."
+      "attitude": "Broadcast Towers will spread our culture."
     },
     "purpose": "Spread borders and earn cultural milestones through Broadcast Towers.",
-    "description": "Mass communication opens three modern governments. Broadcast Towers produce 8 culture per city each turn, expanding borders and advancing cultural milestones.",
+    "description": "After Democracy and Mass Production, mass communication opens three Modern governments. Broadcast Towers produce 8 culture per city each turn, expanding borders and advancing cultural milestones.",
     "governments": [
       {
         "id": "federal_republic",

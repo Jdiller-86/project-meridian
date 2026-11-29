@@ -13,8 +13,9 @@ import {
   setBit,
   updateContacts,
 } from '@meridian/sim-core';
-import { CIVS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
 import { saveGameState } from '../src/storage/saveStore.ts';
+export { TECHS_BY_ID } from '@meridian/content';
 export { applyCommand } from '@meridian/sim-core';
 
 // Compare the rendered map with a second frame in which only the ground is hidden.
@@ -332,10 +333,11 @@ export async function prepareScene(scene) {
     }
   }
   if (scene === 'civic-discovery') {
-    human.unlockedTechs.push('code_of_laws', 'currency', 'masonry');
+    human.era = 2;
+    human.unlockedTechs = [...new Set([...human.unlockedTechs, 'alphabet', 'writing', 'code_of_laws', 'currency', 'masonry', 'construction', 'university'])];
     human.lastGovernmentOffer = 'code_of_laws';
     human.activeTechId = 'monarchy';
-    human.techProgress = 119;
+    human.techProgress = TECHS_BY_ID.monarchy.cost - 1;
   }
   if (scene === 'discovery') {
     human.greatPersonCulture = 240;

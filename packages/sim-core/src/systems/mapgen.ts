@@ -466,7 +466,11 @@ export function createScenarioGame(id: Scenario['id']): GameState {
   if (setup) {
     grantTechs(rival,setup.rivalTechs ?? scenario.techs);
     if (rival.activeTechId && rival.unlockedTechs.includes(rival.activeTechId)) rival.activeTechId = null;
-    if (setup.government) player.governmentId = setup.government;
+    if (setup.government) {
+      const government = GOVERNMENTS_BY_ID[setup.government]!;
+      grantTechs(player, [government.civic]);
+      player.governmentId = government.id;
+    }
     if (setup.rivalGuard) {
       for (const u of Object.values(state.units)) {
         if (u.ownerCivId === rival.id && u.typeId === 'warrior')

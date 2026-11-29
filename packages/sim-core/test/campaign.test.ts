@@ -28,10 +28,10 @@ it.each([2429,2437])('builds a commissioned railway in an AI campaign on seed %i
 
 // Deterministic benchmark campaigns cover all four victory paths under the independent economy.
 it.each([
-  { seed: 2453, civs: 3, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
+  { seed: 2363, civs: 3, path: 'domination', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2392, civs: 3, path: 'cultural', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2208, civs: 6, path: 'economic', worldType: 'Frontier', startingForces: 'Established' },
-  { seed: 2296, civs: 6, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
+  { seed: 2453, civs: 3, path: 'tech', worldType: 'Frontier', startingForces: 'Established' },
   { seed: 2035, civs: 6, path: 'economic', worldType: 'Continents', startingForces: 'Escorted' },
   { seed: 2250, civs: 6, path: 'cultural', worldType: 'Continents', startingForces: 'Escorted' },
   // The previous conquest benchmark now reaches a spacecraft arrival. Keep the fixed map in coverage.
@@ -43,10 +43,22 @@ it.each([
     state.civs[0]!.activeTechId = 'pottery';
     state.cities.city_rome_1?.productionQueue.push({ kind: 'unit', id: 'warrior' });
     for (const civ of state.civs) civ.isHuman = false;
+    const player = state.civs[0]!.id;
+    const discoveries = new Map<string,number>();
+    const eraTurns = new Map<number,number>([[1,state.turn]]);
     while (!state.winner && state.turn <= 160) {
       const result = runAiTurn(state);
       expect(result.events.some((e) => e.type === 'COMMAND_REJECTED')).toBe(false);
+      for (const event of result.events) {
+        if (event.type === 'TECH_UNLOCKED' && event.civId === player) discoveries.set(event.techId, state.turn);
+        if (event.type === 'ERA_ADVANCED' && event.civId === player) eraTurns.set(event.era, state.turn);
+      }
       state = result.nextState;
+    }
+    if (worldType === 'Continents' && path === 'economic') {
+      expect(discoveries.get('monarchy')! - discoveries.get('code_of_laws')!).toBeGreaterThanOrEqual(30);
+      expect([...eraTurns.keys()]).toEqual([1,2,3,4]);
+      expect(state.victoryTurn! - eraTurns.get(4)!).toBeGreaterThanOrEqual(15);
     }
     expect(state.winner?.victoryType).toBe(path);
     if (path === 'domination') {

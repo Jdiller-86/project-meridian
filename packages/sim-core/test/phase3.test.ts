@@ -42,7 +42,7 @@ describe('later eras', () => {
     for (const rival of s.civs.slice(1, 6)) rival.unlockedTechs = [tech.id];
     for (const [i, rival] of s.civs.slice(1, 6).entries()) {
       s.diplomacy[pairKey(c.id, rival.id)] = { ...relation(s, c.id, rival.id), met: true };
-      expect(researchCost(c, tech, s)).toBe((320 * (10 - Math.min(3, i + 1))) / 10);
+      expect(researchCost(c, tech, s)).toBe(Math.ceil(tech.cost * (10 - Math.min(3, i + 1)) / 10));
     }
   });
   it('enters Industrial and Modern on research completion and activates the new bonus', () => {

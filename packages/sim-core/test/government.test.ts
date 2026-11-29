@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CIV_LIST, GOVERNMENTS } from '@meridian/content';
+import { CIV_LIST, GOVERNMENTS, TECHS_BY_ID } from '@meridian/content';
 import { applyCommand, computeCityYields, createInitialGameState, pendingGovernmentTier, getAvailableTechs, restoreGameState, tileYields } from '../src/index.js';
 import { established } from './established.js';
 
@@ -13,16 +13,50 @@ it.each(CIV_LIST.map(c => c.id))('starts %s under local rule and rejects every g
   }
 });
 
-it('gates Monarchy behind Currency and Masonry', () => {
+it('lets cities build and trade under their first government before Monarchy is available', () => {
+  const state = established(2026);
+  const civ = state.civs[0]!;
+  civ.unlockedTechs.push('code_of_laws', 'currency', 'masonry', 'iron_working');
+  const choose = () => applyCommand(state, {type:'SELECT_TECH', civId:civ.id, techId:'monarchy'}).events[0]?.type;
+  expect(choose()).toBe('COMMAND_REJECTED');
+  civ.unlockedTechs.push('construction');
+  expect(getAvailableTechs(state,civ.id).map(t => t.id)).toContain('feudalism');
+  expect(choose()).toBe('COMMAND_REJECTED');
+  civ.unlockedTechs.push('university');
+  expect(choose()).toBe('TECH_SELECTED');
+});
+
+it('offers civilian and military routes to Modern while the last government requires Modern industry', () => {
   const state = established(2026);
   const civ = state.civs[0]!;
   const available = () => getAvailableTechs(state, civ.id).map(t => t.id);
-  expect(available()).toContain('code_of_laws');
-  expect(available()).not.toContain('monarchy');
-  civ.unlockedTechs.push('currency');
-  expect(available()).not.toContain('monarchy');
-  civ.unlockedTechs.push('masonry');
-  expect(available()).toContain('monarchy');
+  civ.unlockedTechs.push('steam_power', 'rifling');
+  expect(available()).toContain('combustion');
+  expect(available()).not.toContain('electricity');
+  civ.unlockedTechs = ['economics', 'engineering', 'democracy'];
+  expect(available()).toContain('electricity');
+  expect(available()).not.toContain('combustion');
+  civ.unlockedTechs.push('electricity', 'industrialization');
+  expect(available()).toContain('mass_production');
+  expect(available()).not.toContain('radio');
+  civ.unlockedTechs.push('mass_production');
+  expect(available()).toContain('radio');
+});
+
+it('finishes Monarchy already in progress in a pre-retune save', () => {
+  const state = established(2026);
+  const civ = state.civs[0]!;
+  civ.unlockedTechs.push('code_of_laws', 'currency', 'masonry');
+  civ.governmentId = 'republic';
+  civ.era = 2;
+  civ.activeTechId = 'monarchy';
+  civ.techProgress = 119;
+  const resumed = restoreGameState(JSON.parse(JSON.stringify(state)));
+  expect(resumed.civs[0]).toMatchObject({governmentId:'republic', activeTechId:'monarchy', techProgress:119});
+  const end = () => applyCommand(resumed,{type:'END_TURN',civId:civ.id});
+  expect(end().nextState.civs[0]!.techProgress).toBeGreaterThan(119);
+  resumed.civs[0]!.techProgress = TECHS_BY_ID.monarchy!.cost - 1;
+  expect(end().events).toContainEqual({type:'TECH_UNLOCKED',civId:civ.id,techId:'monarchy'});
 });
 
 it('requires an unlocked government, replaces its benefit, and preserves adoption on reload', () => {

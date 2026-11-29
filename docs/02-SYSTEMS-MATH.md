@@ -137,14 +137,16 @@ To preserve [Civilization III's](https://civilization.2k.com/civ-iii/) memorable
 
 ## 5. Technology Cost Scaling
 
-All 37 technologies and civics follow a smooth 4-era cost curve tuned for a **120–160 turn** campaign:
+The 37 technologies span four eras. Researching the first technology in a new era advances the civilization immediately. Governments unlock separately through civic research.
 
-| Era | Techs | Base Science Cost Range | Typical Turns per Tech |
-| --- | --- | --- | --- |
-| **1. Ancient** | 9 | `25` &rarr; `75` | 4–6 turns |
-| **2. Medieval** | 9 | `110` &rarr; `240` | 5–7 turns |
-| **3. Industrial** | 9 | `320` &rarr; `600` | 5–8 turns |
-| **4. Modern** | 9 | `750` &rarr; `1,400` | 6–9 turns |
+| Era | Technologies | Base science cost |
+| --- | --- | --- |
+| Ancient | 10 | 25–60 |
+| Medieval | 9 | 100–205 |
+| Industrial | 9 | 250–490 |
+| Modern | 9 | 395–1,400 |
+
+Construction and University lead to Monarchy. A civilian economy can enter Modern through Economics, Engineering and Electricity. A military economy can enter through Steam Power, Rifling and Combustion. Democracy and Mass Production lead to Radio and the final government choice.
 
 - **Catch-Up Discount:** For each rival civilization you have met that already knows a tech, its cost drops by `10%` (max `-30%`), preventing unrecoverable tech snowballs.
 

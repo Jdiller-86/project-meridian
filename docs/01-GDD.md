@@ -128,11 +128,11 @@ Following [Civilization III's three-tier resource design](https://civfanatics.co
 
 ---
 
-## 7. High-Impact 36-Tech Tree (4 Eras, 9 Techs Each)
+## 7. Technology Tree (37 Technologies Across Four Eras)
 
 Every technology unlocks at least one visible map, unit, building, or rule change. Every new civilization begins under local rule. Code of Laws, Monarchy, Democracy and Radio each unlock three governments for their era. Each choice favors gold, production or science at a cost to another yield per city. Adoption is voluntary. A change replaces the previous effects and earlier unlocked governments remain available.
 
-| Era | Technologies (9 per Era) | Key Unlocks |
+| Era | Technologies | Key Unlocks |
 | --- | --- | --- |
 | **1. Ancient** | Pottery, Bronze Working, Alphabet, Masonry, Horseback Riding, Writing, Celestial Navigation, Iron Working, Mathematics, Code of Laws | Granary, Archers, Galleys, City Walls, Horsemen, Library, deep ocean travel, Swordsmen + Iron, Catapults, Courthouse + 3 Ancient governments |
 | **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, 3 Medieval governments, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels and independent coastal embarkation, University, Bank |

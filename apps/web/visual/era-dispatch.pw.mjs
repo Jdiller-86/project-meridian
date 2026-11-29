@@ -12,7 +12,7 @@ async function openCampaign(page, era) {
       civ.era = 2;
       civ.unlockedTechs.push('bronze_working','engineering','feudalism');
       civ.activeTechId = 'gunpowder';
-      civ.techProgress = 319;
+      civ.techProgress = (await import('/visual/scenes.js')).TECHS_BY_ID.gunpowder.cost - 1;
       state.map.tiles[capital.pos.y * state.map.width + capital.pos.x].resource = 'saltpeter';
       const away = {...state.units.rider,typeId:'archer'};
       state.units = {rider:away, home:{...away,id:'home',pos:capital.pos,veteranTier:1}};
