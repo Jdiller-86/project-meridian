@@ -10,8 +10,8 @@
     "eraBonuses": {
       "ancient": "Free Writing",
       "medieval": "+1 Attack for Legions/Armies",
-      "industrial": "+1 Prod in cities with Factories",
-      "modern": "Half-price Wonders"
+      "industrial": "+4 Prod in cities with Factories",
+      "modern": "Half-price Wonders (25% off Modules)"
     },
     "startingTechs": [
       "writing"
@@ -49,7 +49,7 @@
     "effects": {
       "capitalCulture": 1,
       "medievalArmyAttack": 1,
-      "factoryProduction": 1,
+      "factoryProduction": 4,
       "wonderDiscount": 0.5
     }
   },
@@ -64,8 +64,8 @@
     "eraBonuses": {
       "ancient": "+1 Food on Desert/River",
       "medieval": "+1 Trade on Plains",
-      "industrial": "+2 Culture per Temple/Cathedral",
-      "modern": "+50% Wonder culture output"
+      "industrial": "+2 Culture per Temple",
+      "modern": "+20% empire culture output"
     },
     "startingTechs": [],
     "cityNames": [
@@ -119,9 +119,9 @@
       "description": "Starts with Alphabet and attracts extra Great People"
     },
     "eraBonuses": {
-      "ancient": "+1 Science on Coast",
+      "ancient": "+1 Science on Coast, half-price Libraries",
       "medieval": "+1 Defense for Pikemen",
-      "industrial": "Half-price Libraries",
+      "industrial": "+2 Science in Universities",
       "modern": "+25% Science"
     },
     "startingTechs": [
@@ -228,9 +228,9 @@
     },
     "eraBonuses": {
       "ancient": "+1 Defense for Archers",
-      "medieval": "Half-cost Navigation",
+      "medieval": "Half-cost Navigation, +2 Trade on Coast",
       "industrial": "+1 naval support",
-      "modern": "+2 coastal gold"
+      "modern": "+2 coastal trade (stacks with Banks)"
     },
     "startingTechs": [],
     "cityNames": [
@@ -280,7 +280,7 @@
       "description": "Starts with a Great Person and trains Settlers faster"
     },
     "eraBonuses": {
-      "ancient": "+2% treasury interest per turn",
+      "ancient": "+2% treasury interest per turn (up to 240g)",
       "medieval": "+1 Food on Plains",
       "industrial": "+50% factory production",
       "modern": "25% cheaper unit rush buys"

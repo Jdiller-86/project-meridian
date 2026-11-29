@@ -26,17 +26,18 @@ export function spyPreview(state: GameState, order: Order) {
   if ((city.spyAlertUntil ?? 0) > state.turn) return blocked('This city is on alert until turn ' + city.spyAlertUntil + '.');
   if (actor.gold < rules.fee) return blocked('An operation costs ' + rules.fee + ' gold.');
   const odds = city.buildings.includes(rules.defenseBuilding) ? rules.defendedPercent : rules.successPercent;
+  const eraScale = Math.max(1, actor.era);
   let amount: number;
   switch (order.mission) {
     case 'payroll':
-      amount = Math.min(rules.payrollCap, Math.floor(rival.gold * rules.payrollPercent / 100));
+      amount = Math.min(rules.payrollCap * eraScale, Math.floor(rival.gold * rules.payrollPercent / 100));
       if (!amount) return blocked('There is no payroll to intercept.');
       break;
     case 'research': {
       const tech = actor.activeTechId && TECHS_BY_ID[actor.activeTechId];
       if (!tech) return blocked('Choose a discovery to research first.');
       if (!rival.unlockedTechs.includes(tech.id)) return blocked('Their archives lack your current discovery.');
-      amount = Math.min(rules.scienceCap, researchCost(actor, tech, state) - actor.techProgress);
+      amount = Math.min(rules.scienceCap * eraScale, researchCost(actor, tech, state) - actor.techProgress);
       if (amount <= 0) return blocked('Your discovery is already funded.');
       break;
     }
@@ -45,7 +46,7 @@ export function spyPreview(state: GameState, order: Order) {
       if (!work || (work.kind !== 'unit' && (work.kind !== 'building' || BUILDINGS_BY_ID[work.id]?.kind !== 'building')) ||
           city.bankTurns !== undefined || city.productionProgress <= 0)
         return blocked('No ordinary building or unit is under construction.');
-      amount = Math.min(rules.productionCap, city.productionProgress);
+      amount = Math.min(rules.productionCap * eraScale, city.productionProgress);
       break;
     }
     default: return blocked('Unknown operation.');

@@ -24,7 +24,7 @@ it.each(['symposium', 'trade_fair', 'arts_festival'])('%s needs its venue and pa
   expect(events).toContainEqual(expect.objectContaining({type:'PRODUCTION_COMPLETED',id,kind:'project'}));
   expect(nextState.cities[city.id]!.productionQueue).toHaveLength(0);
   expect(nextState.cities[city.id]!.caravans ?? 0).toBe(0);
-  expect(nextState.civs[0]!.gold - without.civs[0]!.gold).toBe(program.yield === 'gold' ? 100 : 0);
+  expect(nextState.civs[0]!.gold - without.civs[0]!.gold).toBe(program.yield === 'gold' ? 72 : 0);
   expect(nextState.civs[0]!.techProgress - without.civs[0]!.techProgress).toBe(program.yield === 'science' ? 36 : 0);
   expect(nextState.cities[city.id]!.cultureTotal - without.cities[city.id]!.cultureTotal).toBe(program.yield === 'culture' ? 60 : 0);
   expect(nextState.civs[0]!.greatPersonCulture! - without.civs[0]!.greatPersonCulture!).toBe(program.yield === 'culture' ? 60 : 0);

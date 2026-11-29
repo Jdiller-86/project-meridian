@@ -17,9 +17,9 @@ export function caravanFleet(state: GameState, civId: string) {
 }
 
 export function caravanReturns(distance: number, foreign: boolean) {
-  return {food: foreign ? 0 : distance * CARAVANS.domesticFoodPerTile,
-    gold: foreign ? distance * CARAVANS.foreignGoldPerTile : 0,
-    hostGold: foreign ? distance * CARAVANS.hostGoldPerTile : 0};
+  return {food: foreign ? 0 : 2 + distance * CARAVANS.domesticFoodPerTile,
+    gold: foreign ? 6 + distance * CARAVANS.foreignGoldPerTile : 0,
+    hostGold: foreign ? 2 + distance * CARAVANS.hostGoldPerTile : 0};
 }
 
 function findDestinations(state: GameState, home: City, railOnly: boolean) {

@@ -77,11 +77,13 @@ export function getProductionItemCost(
   const def = BUILDINGS_BY_ID[id];
   const effects = civ && CIVS_BY_ID[civ.templateId]?.effects;
   const discount =
-    civ && civ.era >= 3 && id === 'library'
+    civ && id === 'library'
       ? effects?.libraryDiscount
       : civ?.era === 4 && def?.kind === 'wonder' && id !== 'world_bank'
         ? effects?.wonderDiscount
-        : 0;
+        : civ?.era === 4 && def?.kind === 'module'
+          ? (effects?.wonderDiscount ?? 0) * 0.5
+          : 0;
   return Math.ceil((def?.cost ?? 9999) * (1 - (discount ?? 0)));
 }
 
@@ -217,14 +219,13 @@ export function computeCityYields(state: GameState, city: City, workforce = city
   let trade = Math.max(1, centerYield.trade);
   const culture = cultureOutput(state, city);
   const { plots, workers, happyCap } = workforce;
-  let coastScience = 0,
-    coastalGold = 0;
+  let coastScience = 0;
   const effects = CIVS_BY_ID[civ.templateId]?.effects;
   for (let i = 0; i < workers; i++) {
     const { tile, yields: y } = plots[i]!;
     if (tile.terrain === 'coast') {
       coastScience += effects?.coastScience ?? 0;
-      if (civ.era === 4) coastalGold += effects?.coastGold ?? 0;
+      if (civ.era >= 2) trade += effects?.coastGold ?? 0;
     }
     food += y.food;
     prod += y.prod;
@@ -239,33 +240,46 @@ export function computeCityYields(state: GameState, city: City, workforce = city
     trade * (1 + buildingBonus([...city.buildings, ...(city.wonders ?? [])], 'tradeMultiplier')),
   );
   const factory = city.buildings.includes('factory') && civ.era >= 3;
+  const prodMult =
+    buildingBonus(city.buildings, 'productionMultiplier') -
+    (city.buildings.includes('nuclear_plant') && city.buildings.includes('power_plant')
+      ? (BUILDINGS_BY_ID.power_plant?.effects.productionMultiplier ?? 0)
+      : 0);
+  const handicapScale = 1 + bonus * 0.06;
   prod =
     Math.floor(
       prod *
         (1 +
-          buildingBonus(city.buildings, 'productionMultiplier') +
+          prodMult +
           (factory
             ? (BUILDINGS_BY_ID.factory!.effects.productionMultiplier ?? 0) *
               (effects?.factoryOutput ?? 0)
             : 0)),
     ) + (factory ? (effects?.factoryProduction ?? 0) : 0);
+  const uniBonus = civ.era >= 3 && city.buildings.includes('university') && effects?.libraryDiscount ? 2 : 0;
+  const citizenScience = workers + Math.floor((city.population - workers) / 2);
 
   return {
     happyCap,
-    science: governmentYield('science') + bonus + Math.floor(
-      (city.population +
-        (city.isCapital ? 2 : 0) +
-        coastScience +
-        buildingBonus(city.buildings, 'science')) *
-        (1 + scienceBonusPct),
+    science: Math.floor(
+      (governmentYield('science') +
+        bonus +
+        Math.floor(
+          (citizenScience +
+            (city.isCapital ? 2 : 0) +
+            coastScience +
+            uniBonus +
+            buildingBonus(city.buildings, 'science')) *
+            (1 + scienceBonusPct),
+        )) *
+        handicapScale,
     ),
     gold:
-      trade + governmentYield('gold') +
-      coastalGold -
+      trade + governmentYield('gold') -
       city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
-    prod: prod + bonus + governmentYield('production'),
+    prod: Math.floor((prod + bonus + governmentYield('production')) * handicapScale),
     trade,
     culture,
   };
@@ -296,7 +310,10 @@ export function getAvailableBuilds(
   const buildings = BUILDING_LIST.filter((b) => {
     if (b.unlockTech && !unlocked.has(b.unlockTech)) return false;
     if (b.requiresOwnedTerrain && !cityTerrains.has(b.requiresOwnedTerrain)) return false;
-    if (b.kind === 'building') return !city.buildings.includes(b.id);
+    if (b.kind === 'building') {
+      if (b.id === 'power_plant' && city.buildings.includes('nuclear_plant')) return false;
+      return !city.buildings.includes(b.id);
+    }
     if (b.program) return city.buildings.includes(b.program.venue);
     if (b.kind === 'project') {
       const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
@@ -435,7 +452,11 @@ export function computeEmpireIncome(
     .filter((city) => city.ownerCivId === civ.id)
     .map((city) => computeCityYields(state, city)),
 ) {
-  let gold = Math.floor(civ.gold * (CIVS_BY_ID[civ.templateId]?.effects.interest ?? 0));
+  const baseInterest = CIVS_BY_ID[civ.templateId]?.effects.interest ?? 0;
+  const bankingInterest = civ.unlockedTechs.includes('banking') ? 0.01 : 0;
+  const interestRate = Math.max(baseInterest, bankingInterest);
+  const interestCap = baseInterest > 0 ? 240 : 150;
+  let gold = Math.min(interestCap, Math.floor(civ.gold * interestRate));
   let science = 0;
   for (const city of yields) {
     gold += city.gold;
@@ -524,10 +545,17 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     city.cultureTotal += yields.culture;
     civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + yields.culture;
   }
-  const inspiration = CIVS_BY_ID[civ.templateId]?.effects.greatPersonThreshold ?? 240;
-  const earned = Math.floor((civ.greatPersonCulture ?? 0) / inspiration);
+  const baseInspiration = CIVS_BY_ID[civ.templateId]?.effects.greatPersonThreshold ?? 240;
+  let earned = 0;
+  let pool = civ.greatPersonCulture ?? 0;
+  while (true) {
+    const threshold = baseInspiration + 10 * ((civ.greatPeople ?? 0) + earned);
+    if (pool < threshold) break;
+    pool -= threshold;
+    earned++;
+  }
   if (earned > 0) {
-    civ.greatPersonCulture! %= inspiration;
+    civ.greatPersonCulture = pool;
     civ.greatPeople = (civ.greatPeople ?? 0) + earned;
     civ.culturalMilestones += earned;
     events.push({ type: 'GREAT_PERSON', civId, count: earned });

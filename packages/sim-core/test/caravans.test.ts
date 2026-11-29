@@ -68,7 +68,7 @@ it.each([false,true])('lays each road on passage and pays once on a complete cir
     }
     const delivery = result.events.find(e => e.type === 'CARAVAN_ROUTE' && e.status === 'returned');
     if (step < 4) expect(delivery).toBeUndefined();
-    else expect(delivery).toMatchObject({food:foreign?0:4,gold:foreign?6:0,hostGold:foreign?2:0});
+    else expect(delivery).toMatchObject({food:foreign?0:6,gold:foreign?12:0,hostGold:foreign?4:0});
     next = result.nextState;
   }
   expect(next.cities[home.id]!.tradeRoutes![0]!.step).toBe(0);
@@ -126,15 +126,15 @@ it('uses completed rail until coal is lost, then continues by wagon without remo
   for (const tile of [a,b,c]) tile!.hasRailroad = true;
   expect(caravanService(state,civ.id,path,2)).toMatchObject({train:true,turns:1});
   const before = home.foodProgress;
-  expect(advanceCaravans(state,home)).toContainEqual(expect.objectContaining({status:'returned',food:4,freight:true}));
-  expect(home.foodProgress).toBe(before + 4);
+  expect(advanceCaravans(state,home)).toContainEqual(expect.objectContaining({status:'returned',food:6,freight:true}));
+  expect(home.foodProgress).toBe(before + 6);
   expect(home.tradeRoutes[0]!.step).toBe(0);
   c!.roadLinks = 0;
   expect(caravanService(state,civ.id,path).train).toBe(false);
   c!.roadLinks = 1;
   b!.hasBarbarianCamp = true;
   expect(advanceCaravans(state,home)).toContainEqual(expect.objectContaining({status:'interrupted'}));
-  expect(home.foodProgress).toBe(before + 4);
+  expect(home.foodProgress).toBe(before + 6);
   b!.hasBarbarianCamp = false;
   civ.resources = {};
   expect(caravanService(state,civ.id,path)).toMatchObject({train:false,turns:4});
@@ -220,7 +220,7 @@ it('commissions a paved international corridor and pays only for track actually 
   expect(caravanService(next,civ.id,path)).toMatchObject({train:true,speed:4});
   expect(next.map.tiles.filter(t => t.hasRailroad)).toHaveLength(7);
   // One foreign delivery paid for the six-step round trip during construction.
-  expect(sponsor.gold).toBe(100 - 5*price + 6*CARAVANS.foreignGoldPerTile);
+  expect(sponsor.gold).toBe(100 - 5*price + 6 + 6*CARAVANS.foreignGoldPerTile);
   const saved = restoreGameState(structuredClone(next));
   expect(path.every(i => saved.map.tiles[i]!.hasRailroad)).toBe(true);
 });

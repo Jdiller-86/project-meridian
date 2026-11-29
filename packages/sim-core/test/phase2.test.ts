@@ -166,7 +166,8 @@ describe('Culture, supply and frontier loyalty', () => {
   it('resumes stored inspiration and reports all earned Great People in one event', () => {
     const { s } = fixture();
     const civ = s.civs[s.activeCivIndex]!;
-    civ.greatPersonCulture = 720;
+    // Progressive thresholds: 240 + 250 + 260 = 750 for 3 Great People.
+    civ.greatPersonCulture = 750;
     const result = applyCommand(restoreGameState(s), { type: 'END_TURN', civId: civ.id });
     expect(result.events.filter(e => e.type === 'GREAT_PERSON')).toEqual([{ type: 'GREAT_PERSON', civId: civ.id, count: 3 }]);
     expect(result.nextState.civs[0]!.greatPeople).toBe((civ.greatPeople ?? 0) + 3);

@@ -35,13 +35,12 @@ export function cultureOutput(state: GameState, city: City): number {
     : 0;
   const effects = CIVS_BY_ID[civ.templateId]?.effects;
   const temples = city.buildings.filter((b) => b === 'temple').length;
-  return (
+  const base =
     capital +
     (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
-    (city.wonders?.length ?? 0) *
-      (1 + (civ.era === 4 ? (effects?.wonderCultureMultiplier ?? 0) : 0)) +
-    buildingBonus(city.buildings, 'culturePerTurn')
-  );
+    (city.wonders?.length ?? 0) +
+    buildingBonus(city.buildings, 'culturePerTurn');
+  return civ.era === 4 && effects?.wonderCultureMultiplier ? Math.ceil(base * 1.2) : base;
 }
 
 /** Copies supplied by this deposit while connected. Bonus resources only affect tile yields. */

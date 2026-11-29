@@ -11,7 +11,7 @@
   },
   {
     "id": "trade_fair", "name": "Trade Fair", "kind": "project", "era": 2, "unlockTech": "currency",
-    "cost": 28, "maintenance": 0, "effects": {}, "program": {"venue":"market","yield":"gold","amount":100},
+    "cost": 28, "maintenance": 0, "effects": {}, "program": {"venue":"market","yield":"gold","amount":72},
     "description": "Invite merchants to this city’s Market. The fair pays its proceeds into your treasury."
   },
   {
@@ -48,7 +48,7 @@
     "effects": {
       "cityDefenseBonus": 0.15
     },
-    "description": "Adds up to 15% defensive strength to the militia and garrison. Cover, fortification and walls together can add up to 20%."
+    "description": "Adds 15% defensive strength to the militia and garrison on top of terrain and fortification cover."
   },
   {
     "id": "library",
@@ -209,10 +209,10 @@
     "cost": 140,
     "maintenance": 3,
     "effects": {
-      "scienceMultiplier": 1,
+      "scienceMultiplier": 0.5,
       "science": 6
     },
-    "description": "Adds 6 base Science. Doubles base city science."
+    "description": "Adds 6 base Science and increases city science by 50%."
   },
   {
     "id": "broadcast_tower",
@@ -236,7 +236,7 @@
     "effects": {
       "productionMultiplier": 1
     },
-    "description": "Doubles base city production."
+    "description": "Doubles base city production (supersedes Power Plant)."
   },
   {
     "id": "trading_company",
@@ -289,7 +289,7 @@
     "name": "Fuel",
     "era": 4,
     "unlockTech": "space_flight",
-    "cost": 60,
+    "cost": 85,
     "kind": "module",
     "maintenance": 0,
     "effects": {},
@@ -300,7 +300,7 @@
     "name": "Propulsion",
     "era": 4,
     "unlockTech": "space_flight",
-    "cost": 60,
+    "cost": 85,
     "kind": "module",
     "maintenance": 0,
     "effects": {},
@@ -311,7 +311,7 @@
     "name": "Habitat",
     "era": 4,
     "unlockTech": "space_flight",
-    "cost": 60,
+    "cost": 85,
     "kind": "module",
     "maintenance": 0,
     "effects": {},
@@ -322,7 +322,7 @@
     "name": "Life Support",
     "era": 4,
     "unlockTech": "space_flight",
-    "cost": 60,
+    "cost": 85,
     "kind": "module",
     "maintenance": 0,
     "effects": {},
