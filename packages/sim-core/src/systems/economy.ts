@@ -85,6 +85,11 @@ export function getProductionItemCost(
   return Math.ceil((def?.cost ?? 9999) * (1 - (discount ?? 0)));
 }
 
+export function productionGoldPrice(civ: Civilization, order: City['productionQueue'][number], progress: number): number {
+  const discount = order.kind === 'unit' && civ.era === 4 ? CIVS_BY_ID[civ.templateId]?.effects.unitRushDiscount : 0;
+  return calculateRushBuyCost(getProductionItemCost(order.kind, order.id, civ), progress, discount);
+}
+
 export function tileYields(
   tile: Tile,
   civ: Civilization,
@@ -323,6 +328,16 @@ export function startWorldBank(city: City, firstTurn: number): SimEvent {
     turn: firstTurn + BUILDINGS_BY_ID.world_bank!.cost - 1 };
 }
 
+export function trainCityUnit(state: GameState, city: City, civ: Civilization, def: UnitDef): Unit | undefined {
+  const pos = def.domain === 'naval' ? findShipLaunch(state, city.pos, def, civ) : city.pos;
+  if (!pos) return;
+  const id = 'unit_' + civ.templateId + '_' + ++state.nextEntitySeq;
+  const unit = createUnit(id, civ, def.id, pos);
+  state.units[id] = unit;
+  if (def.canFoundCity && city.population > 1) city.population--;
+  return unit;
+}
+
 export function completeCityProduction(
   state: GameState,
   city: City,
@@ -331,8 +346,8 @@ export function completeCityProduction(
   const activeItem = city.productionQueue[0];
   if (!activeItem) return null;
   const unitDef = activeItem.kind === 'unit' ? UNITS_BY_ID[activeItem.id] : undefined;
-  const spawn = unitDef?.domain === 'naval' ? findShipLaunch(state, city.pos, unitDef, civ) : city.pos;
-  if (!spawn) return null;
+  const trained = unitDef && trainCityUnit(state, city, civ, unitDef);
+  if (activeItem.kind === 'unit' && !trained) return null;
 
   const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
   const overflow = Math.min(
@@ -343,17 +358,7 @@ export function completeCityProduction(
   city.lastCompletedProduction = { ...activeItem, turn: state.turn };
   city.productionProgress = overflow;
 
-  let spawnedUnitId: string | undefined;
-  if (activeItem.kind === 'unit') {
-    if (unitDef) {
-      state.nextEntitySeq += 1;
-      spawnedUnitId = `unit_${civ.templateId}_${state.nextEntitySeq}`;
-      state.units[spawnedUnitId] = createUnit(spawnedUnitId, civ, unitDef.id, spawn);
-      if (unitDef.id === 'settler' && city.population > 1) {
-        city.population -= 1;
-      }
-    }
-  } else if (activeItem.kind === 'project') {
+  if (activeItem.kind === 'project') {
     if (state.scenarioId === 'exchange' && civ.isHuman && city.id === 'city_greece_1' && activeItem.id === 'trade_fair')
       state.scenarioFair = true;
     const program = BUILDINGS_BY_ID[activeItem.id]?.program;
@@ -382,7 +387,7 @@ export function completeCityProduction(
     cityId: city.id,
     kind: activeItem.kind,
     id: activeItem.id,
-    spawnedUnitId,
+    spawnedUnitId: trained?.id,
   };
 }
 

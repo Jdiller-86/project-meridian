@@ -31,6 +31,19 @@ function port() {
   return { state, city, civ, berth, water };
 }
 
+it('purchases a ship into its berth and refuses a second purchase when the coast is blockaded', () => {
+  const {state, city, berth} = port();
+  const buy = {type:'BUY_UNIT',cityId:city.id,unitTypeId:'galley'} as const;
+  const {nextState,events} = applyCommand(state,buy);
+  const receipt = events.find(e => e.type === 'UNIT_PURCHASED')!;
+  expect(nextState.units[receipt.unitId]?.pos).toEqual(berth);
+  expect(nextState.cities[city.id]!.productionQueue).toEqual(city.productionQueue);
+  nextState.units[receipt.unitId]!.ownerCivId = nextState.civs[1]!.id;
+  const blocked = applyCommand(nextState,buy);
+  expect(blocked.events[0]?.type).toBe('COMMAND_REJECTED');
+  expect(blocked.nextState).toBe(nextState);
+});
+
 it.each(['RUSH_BUY', 'END_TURN'] as const)('launches a galley across the wrap on %s', type => {
   const { state, city, civ, berth } = port();
   const cmd: GameCommand = type === 'RUSH_BUY' ? { type, cityId: city.id } : { type, civId: civ.id };

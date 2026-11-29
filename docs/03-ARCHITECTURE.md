@@ -155,6 +155,7 @@ export type GameCommand =
   | { type: 'FORTIFY_UNIT'; unitId: UnitId }
   | { type: 'FOUND_CITY'; settlerId: UnitId; name?: string }
   | { type: 'SET_PRODUCTION'; cityId: CityId; kind: 'unit' | 'building' | 'wonder'; id: string }
+  | { type: 'BUY_UNIT'; cityId: CityId; unitTypeId: string }
   | { type: 'RUSH_BUY'; cityId: CityId }
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }

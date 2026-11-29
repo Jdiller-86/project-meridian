@@ -12,7 +12,7 @@
 #city-modal[open] { display: flex; flex-direction: column; }
 #city-modal [hidden] { display: none !important; }
 .city-folio {
-  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr);
+  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0; font: 1rem/1.35 var(--font-body);
 }
@@ -61,6 +61,17 @@
 .city-entry > div:first-of-type { flex: 1; min-width: 0; }
 .city-entry strong, .city-entry small { display: block; }
 .city-entry strong { font-weight: 700; }
+#city-build-list { container-type:inline-size; }
+.city-unit-actions { display:flex; gap:4px; justify-content:end; }
+#city-rush-note:empty { display:none; }
+#city-purchase-ledger { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; border-top:3px double #b7a077; font-size:.9rem; }
+#city-purchase-balance { white-space:nowrap; }
+@container (max-width: 29rem) {
+  .city-entry.city-unit-offer { display:grid; grid-template-columns:auto minmax(0,1fr); }
+  .city-unit-offer .city-price { grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+  .city-unit-offer .city-unit-actions { margin-inline-start:auto; }
+  .city-unit-offer .city-price .research-seals { margin:0; }
+}
 .city-price { flex: none; text-align: right; }
 .city-price .research-seals { position: static; margin-left: auto; justify-content: end; }
 .city-price .research-seals img { width: 22px; height: 22px; }

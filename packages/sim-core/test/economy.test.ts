@@ -1,3 +1,4 @@
+import { UNITS_BY_ID } from '@meridian/content';
 import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
@@ -17,6 +18,58 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     expect(foodToGrow(4)).toBe(48);
     expect(calculateRushBuyCost(40, 0)).toBe(175); // ceil(40*3.5)=140 * 1.25 = 175
     expect(calculateRushBuyCost(40, 10)).toBe(105); // ceil(30*3.5)=105
+  });
+
+  it('buys an extra Warrior at full price while preserving every order and accumulated production', () => {
+    const state = established(2026);
+    const city = state.cities.city_rome_1!;
+    city.productionQueue = [{kind:'building',id:'granary'},{kind:'unit',id:'warrior'}];
+    city.productionProgress = 9;
+    city.lastCompletedProduction = {kind:'building',id:'temple',turn:1};
+    const civ = state.civs[0]!;
+    const price = calculateRushBuyCost(UNITS_BY_ID.warrior!.cost,0);
+    civ.gold = price;
+    const order = {type:'BUY_UNIT',cityId:city.id,unitTypeId:'warrior'} as const;
+    const {nextState,events} = applyCommand(state,order);
+    const receipt = events.find(e => e.type === 'UNIT_PURCHASED')!;
+    expect(receipt.costGold).toBe(price);
+    expect(nextState.units[receipt.unitId]).toMatchObject({typeId:'warrior',pos:city.pos,ownerCivId:civ.id});
+    expect(nextState.cities[city.id]).toEqual(city);
+    expect(nextState.civs[0]!.gold).toBe(0);
+    expect(civ.gold).toBe(price);
+    expect(applyCommand(nextState,order).nextState).toBe(nextState);
+    expect(restoreGameState(JSON.parse(JSON.stringify(nextState))).units[receipt.unitId]).toEqual(nextState.units[receipt.unitId]);
+    for (const invalid of [{...order,unitTypeId:'tank'},{...order,unitTypeId:'granary'},{...order,cityId:'missing'},
+      {...order,cityId:Object.values(state.cities).find(c => c.ownerCivId !== civ.id)!.id}]) {
+      expect(applyCommand(state,invalid).events[0]?.type).toBe('COMMAND_REJECTED');
+    }
+  });
+
+  it('applies the Modern American discount to an extra unit and preserves a timed wonder', () => {
+    const state = established(2026,32,32,2,'america');
+    const city = state.cities.city_america_1!;
+    city.productionQueue = [{kind:'wonder',id:'world_bank'}];
+    city.productionProgress = 4;
+    city.bankTurns = 4;
+    const civ = state.civs[0]!;
+    civ.era = 4;
+    civ.gold = 100;
+    const result = applyCommand(state,{type:'BUY_UNIT',cityId:city.id,unitTypeId:'warrior'});
+    expect(result.events[0]).toMatchObject({type:'UNIT_PURCHASED',costGold:51});
+    expect(result.nextState.cities[city.id]).toEqual(city);
+    expect(result.nextState.civs[0]!.gold).toBe(49);
+  });
+
+  it('buys a Settler from an idle city, consumes one population and checks eligibility again', () => {
+    const state = established(2026);
+    const city = state.cities.city_rome_1!;
+    city.population = 2;
+    state.civs[0]!.gold = 1000;
+    const order = {type:'BUY_UNIT',cityId:city.id,unitTypeId:'settler'} as const;
+    const result = applyCommand(state,order);
+    expect(result.nextState.cities[city.id]).toMatchObject({population:1,productionQueue:[]});
+    expect(result.events[0]?.type).toBe('UNIT_PURCHASED');
+    expect(applyCommand(result.nextState,order).events[0]?.type).toBe('COMMAND_REJECTED');
   });
 
   it('pauses inherited production and rejects a rush until the new owner qualifies', () => {

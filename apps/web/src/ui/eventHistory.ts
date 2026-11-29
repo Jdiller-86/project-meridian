@@ -63,6 +63,9 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       const scenario = state.scenarioId && scenarioById(state.scenarioId);
       record(winner.isHuman ? 'Victory' : 'Defeat', scenario ? scenario.name + ' complete. ' + scenario.ending :
         name + (kind === 'economic' ? ' won an ' : ' won a ') + kind + ' victory.', [human.id, winner.id]);
+    } else if (event.type === 'UNIT_PURCHASED' && state.units[event.unitId]?.ownerCivId === human.id) {
+      const name = UNITS_BY_ID[state.units[event.unitId]!.typeId]!.name;
+      record(name + ' purchased', state.cities[event.cityId]!.name + ' recruited a ' + name + ' for ' + event.costGold + ' gold.');
     } else if (event.type === 'UNIT_UPGRADED' && state.units[event.unitId]?.ownerCivId === human.id) {
       record(UNITS_BY_ID[event.fromTypeId]!.name + ' upgraded', 'Refitted as ' + UNITS_BY_ID[event.toTypeId]!.name + ' for ' + event.costGold + ' gold.');
     } else if (event.type === 'RAILWAY_WORK' && event.status !== 'building') {

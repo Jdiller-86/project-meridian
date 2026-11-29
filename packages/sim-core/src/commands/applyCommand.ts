@@ -20,7 +20,8 @@ import { resolveSpyMission } from '../systems/espionage.js';
 import { visitSite } from '../systems/discoveries.js';
 import { canShootTarget, recoverSiteDefenses, siteDefense, resolveCombat, selectBestDefender } from '../systems/combat.js';
 import {
-  calculateRushBuyCost,
+  productionGoldPrice,
+  trainCityUnit,
   completeCityProduction,
   getAvailableBuilds,
   cityWorkforce,
@@ -552,6 +553,20 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       return { nextState, events };
     }
 
+    case 'BUY_UNIT': {
+      const city = nextState.cities[cmd.cityId]!;
+      const civ = nextState.civs[nextState.activeCivIndex]!;
+      const def = getAvailableBuilds(nextState, city).units.find(u => u.id === cmd.unitTypeId);
+      if (!def) return reject(state, cmd.type, 'This city cannot train that unit.');
+      const price = productionGoldPrice(civ, {kind:'unit', id:def.id}, 0);
+      if (civ.gold < price) return reject(state, cmd.type, `Need ${price} gold (have ${civ.gold})`);
+      const unit = trainCityUnit(nextState, city, civ, def);
+      if (!unit) return reject(state, cmd.type, 'No launch tile available.');
+      civ.gold -= price;
+      recomputeVisibility(nextState, civ.id);
+      updateContacts(nextState);
+      return {nextState, events:[{type:'UNIT_PURCHASED', cityId:city.id, unitId:unit.id, costGold:price}]};
+    }
     case 'RUSH_BUY': {
       const city = nextState.cities[cmd.cityId];
       if (!city) return reject(nextState, cmd.type, 'City not found');
@@ -568,13 +583,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
       if (!isProductionAvailable(getAvailableBuilds(nextState, city), activeItem))
         return reject(state, cmd.type, 'Production requirements are no longer met');
-      const rushGold = calculateRushBuyCost(
-        itemCost,
-        city.productionProgress,
-        activeItem.kind === 'unit' && civ.era === 4
-          ? CIVS_BY_ID[civ.templateId]?.effects.unitRushDiscount
-          : 0,
-      );
+      const rushGold = productionGoldPrice(civ, activeItem, city.productionProgress);
       if (civ.gold < rushGold) {
         return reject(nextState, cmd.type, `Need ${rushGold} Gold (have ${civ.gold})`);
       }

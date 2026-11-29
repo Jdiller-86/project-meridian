@@ -479,6 +479,9 @@ export class HudController {
         if (!attacking && (ev.defenderId ? before.units[ev.defenderId]?.ownerCivId : ev.siteOwnerId) !== this.human.id) continue;
         const result = ev.withdrew ? 'Cavalry withdrew!' : attacking === ev.attackerWon ? 'Victory in combat!' : 'Unit defeated!';
         this.showToast(result + ' ' + combatGround(ev.terrain).summary);
+      } else if (ev.type === 'UNIT_PURCHASED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {
+        const name = UNITS_BY_ID[this.state.units[ev.unitId]!.typeId]!.name;
+        this.cities.showPurchase(ev.cityId, name + ' purchased for ' + ev.costGold + ' gold.');
       } else if (ev.type === 'UNIT_UPGRADED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {
         this.showToast(UNITS_BY_ID[ev.fromTypeId]!.name + ' upgraded to ' + UNITS_BY_ID[ev.toTypeId]!.name);
       } else if (ev.type === 'UNIT_REST_CHANGED') {

@@ -2,7 +2,7 @@ import { programReward, projectArt } from './cityPrograms.js';
 import { insightNote } from './insightNote.js';
 import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  improvementRecommendations, productionRecommendations, calculateRushBuyCost, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
+  improvementRecommendations, productionRecommendations, productionGoldPrice, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
   caravanFleet, caravanDestinations, caravanReturns, caravanService, railwayQuote, freightPowered, terraformPlots, tileYields,
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
 } from '@meridian/sim-core';
@@ -97,6 +97,7 @@ export class CityScreen {
   open(cityId: string, section: 'production' | 'improvements' | 'trade' | 'loyalty' = 'production') {
     this.earthworks = false;
     this.cityId = cityId;
+    id('city-purchase-receipt').textContent = '';
     this.section = section;
     this.previewPlot = '';
     id('growth-result').textContent = '';
@@ -104,6 +105,10 @@ export class CityScreen {
     if (!this.dialog.open) this.dialog.showModal();
     this.render();
     id('city-pages').scrollTop = 0;
+  }
+
+  showPurchase(cityId: string, message: string) {
+    if (this.dialog.open && this.cityId === cityId) id('city-purchase-receipt').textContent = message;
   }
 
   reviewProduction(cityId: string, itemId: string) {
@@ -120,6 +125,8 @@ export class CityScreen {
     const city = state.cities[this.cityId];
     const civ = state.civs.find(c => c.isHuman);
     if (!city || !civ || city.ownerCivId !== civ.id) { this.dialog.close(); return; }
+    id('city-purchase-ledger').hidden = this.section !== 'production';
+    id('city-purchase-balance').textContent = 'Treasury · ' + civ.gold + ' gold';
     const last = (document.activeElement as HTMLElement | null)?.dataset.cityAction;
     const workforce = cityWorkforce(state, city);
     const y = computeCityYields(state, city, workforce);
@@ -161,7 +168,8 @@ export class CityScreen {
     else this.holdings(state, city);
     if (last && (document.activeElement === document.body || document.activeElement === this.dialog)) {
       const replacement = this.dialog.querySelector<HTMLButtonElement>('[data-city-action="' + CSS.escape(last) + '"]:not(:disabled)');
-      (replacement ?? this.dialog.querySelector<HTMLButtonElement>('[data-section][aria-pressed=true]'))?.focus({ preventScroll: true });
+      const queue = last.startsWith('buy-') ? this.dialog.querySelector<HTMLButtonElement>('[data-city-action="add-' + CSS.escape(last.slice(4)) + '"]') : null;
+      (replacement ?? queue ?? this.dialog.querySelector<HTMLButtonElement>('[data-section][aria-pressed=true]'))?.focus({ preventScroll: true });
     }
   }
 
@@ -197,8 +205,7 @@ export class CityScreen {
         progress('City production', city.productionProgress, cost),
         el('p', Math.floor(city.productionProgress) + ' / ' + cost + (fixed ? ' turns' : ' production') + ' · ' +
           (!ready ? 'Paused' : rate <= 0 ? 'No production' : left + (left === 1 ? ' turn remaining' : ' turns remaining'))));
-      const price = calculateRushBuyCost(cost, city.productionProgress,
-        head.kind === 'unit' && civ.era === 4 ? CIVS_BY_ID[civ.templateId]?.effects.unitRushDiscount : 0);
+      const price = productionGoldPrice(civ,head,city.productionProgress);
       rush.textContent = 'Rush buy · ' + price + ' gold';
       const mustBuild = head.kind === 'wonder' || !!BUILDINGS_BY_ID[head.id]?.program;
       rush.hidden = mustBuild;
@@ -208,7 +215,7 @@ export class CityScreen {
         'Finish ' + orderName(head) + ' immediately. Your treasury will have ' + (civ.gold - price) + ' gold left.';
       id('city-rush-note').textContent = !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
         fixed ? 'Moving the World Bank out of first place resets its construction time.' :
-        mustBuild ? 'This project must be built over time.' : 'Treasury · ' + civ.gold + ' gold';
+        mustBuild ? 'This project must be built over time.' : '';
     }
     id('city-queue').replaceChildren(...city.productionQueue.map((order, index, queue) => {
       const item = el('li');
@@ -246,7 +253,21 @@ export class CityScreen {
         (head ? 'Add ' + def.name + ' after ' + (city.productionQueue.length === 1 ? 'the current order' :
           'the ' + city.productionQueue.length + ' orders already in line') + '. ' : 'Start ' + def.name + ' now. ') + estimate;
       btn.disabled = queued;
-      choice.append(btn);
+      if (kind === 'unit') {
+        row.classList.add('city-unit-offer');
+        const price = productionGoldPrice(civ,{kind,id:def.id},0);
+        const buy = action('Buy · ' + price + ' gold', 'Buy ' + def.name + ' for ' + price + ' gold', 'buy-' + def.id, () =>
+          this.dispatch({type:'BUY_UNIT',cityId:city.id,unitTypeId:def.id}));
+        buy.classList.add('hud-btn-gold');
+        buy.disabled = civ.gold < price;
+        buy.dataset.tip = buy.disabled ? 'Need ' + (price - civ.gold) + ' more gold to buy ' + def.name + '.' :
+          'Recruit ' + def.name + ' immediately and keep the production queue in place.' +
+          (def.id === 'settler' ? ' Uses one population.' : '');
+        const buttons = el('div');
+        buttons.className = 'city-unit-actions';
+        buttons.append(btn,buy);
+        choice.append(buttons);
+      } else choice.append(btn);
       const picks = recommendations.filter(pick => pick.itemId === def.id);
       if (picks.length) {
         const seal = advisorSeal(def.name, picks, id('production-advice'), (kind === 'unit' ? 'units/' : 'buildings/') + def.id);

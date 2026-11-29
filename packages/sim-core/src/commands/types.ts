@@ -46,6 +46,7 @@ export type PlayerCommand =
   | { type: 'EDIT_QUEUE'; cityId: CityId; index: number; action: 'earlier' | 'later' | 'remove' }
   | { type: 'TOGGLE_WORK_TILE'; cityId: CityId; tile: GridCoord }
   | { type: 'IMPROVE_TILE'; cityId: CityId; tile: GridCoord }
+  | { type: 'BUY_UNIT'; cityId: CityId; unitTypeId: string }
   | { type: 'RUSH_BUY'; cityId: CityId }
   | { type: 'SET_CITY_FOCUS'; cityId: CityId; focus: City['focus'] }
   | { type: 'SELECT_TECH'; civId: CivId; techId: TechId }
@@ -118,6 +119,7 @@ export type SimEvent =
       id: string;
       spawnedUnitId?: UnitId;
     }
+  | { type: 'UNIT_PURCHASED'; cityId: CityId; unitId: UnitId; costGold: number }
   | { type: 'PRODUCTION_RUSHED'; cityId: CityId; costGold: number }
   | { type: 'CITY_FOCUS_SET'; cityId: CityId; focus: City['focus'] }
   | { type: 'TECH_SELECTED'; civId: CivId; techId: TechId }

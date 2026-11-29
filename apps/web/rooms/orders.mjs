@@ -19,7 +19,7 @@ const fields = {
   REST_UNIT:unit, WAKE_UNIT:unit, FORTIFY_UNIT:unit, FOUND_CITY:{settlerId:id,name:z.string().trim().min(1).max(64).optional()},
   SET_PRODUCTION:production, QUEUE_PRODUCTION:production,
   EDIT_QUEUE:{...city,index:z.number().int().nonnegative(),action:z.enum(['earlier','later','remove'])},
-  TOGGLE_WORK_TILE:{...city,tile:coord}, IMPROVE_TILE:{...city,tile:coord}, RUSH_BUY:city,
+  TOGGLE_WORK_TILE:{...city,tile:coord}, IMPROVE_TILE:{...city,tile:coord}, RUSH_BUY:city, BUY_UNIT:{...city,unitTypeId:id},
   SET_CITY_FOCUS:{...city,focus:z.enum(['food','balanced','production','trade'])},
   SELECT_TECH:{...civ,techId:id}, DEFER_GOVERNMENT:{...civ,techId:id}, ADOPT_GOVERNMENT:{...civ,governmentId:id},
   ACKNOWLEDGE_ERA:{...civ,techId:id},
