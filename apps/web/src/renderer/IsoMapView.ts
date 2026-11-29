@@ -1,3 +1,4 @@
+import { prefersCanvasMap } from './mapRendererPreference.js';
 import { visibleRoadLinks } from './tradeRoutes.js';
 import { LoyaltyOverlay } from './LoyaltyOverlay.js';
 import { cityOutlook } from '../ui/loyaltySurvey.js';
@@ -419,7 +420,7 @@ export class IsoMapView {
   ): Promise<IsoMapView> {
     const app = new Application();
     await app.init({
-      preference: new URLSearchParams(location.search).get('renderer') === 'canvas' ? 'canvas' : undefined,
+      preference: prefersCanvasMap() ? 'canvas' : undefined,
       antialias: true,
       backgroundColor: 0x45483c,
       resolution: window.devicePixelRatio || 1,
@@ -500,7 +501,7 @@ export class IsoMapView {
       yields,
       resources,
       chrome,
-      new AmbientWorldLayer(clouds, wildlife),
+      new AmbientWorldLayer(clouds, wildlife, app.renderer.name !== 'canvas'),
       cities,
       { ...sites.textures, village },
       wildlife.textures,

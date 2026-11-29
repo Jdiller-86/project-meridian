@@ -1,9 +1,28 @@
 import type { SoundManager } from '../audio/SoundManager.js';
+import { prefersCanvasMap, setCanvasMapPreference } from '../renderer/mapRendererPreference.js';
 import type { IsoMapView } from '../renderer/IsoMapView.js';
 import { hostedReports, reportsEnabled, setReportsEnabled, sendPendingReports } from '../storage/campaignReport.js';
 
 export function bindSettings(sound: SoundManager) {
   const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
+  const compatibility = dialog.querySelector<HTMLInputElement>('#settings-canvas')!;
+  const switchRenderer = dialog.querySelector<HTMLButtonElement>('#settings-switch-renderer')!;
+  const status = dialog.querySelector<HTMLElement>('#renderer-status')!;
+  compatibility.checked = prefersCanvasMap();
+  let activePreference = compatibility.checked;
+  let restart: (() => Promise<void>) | undefined;
+  compatibility.onchange = () => {
+    setCanvasMapPreference(compatibility.checked);
+    const pending = Boolean(map) && compatibility.checked !== activePreference;
+    switchRenderer.hidden = !pending || !restart;
+    status.textContent = pending && !restart ? 'Applies the next time you open a map.' : '';
+  };
+  switchRenderer.onclick = async () => {
+    switchRenderer.disabled = true;
+    try { await restart?.(); }
+    catch (error) { status.textContent = error instanceof Error ? error.message : 'Could not switch renderer.'; }
+    finally { switchRenderer.disabled = false; }
+  };
   const reports = dialog.querySelector<HTMLInputElement>('#settings-reports')!;
   reports.closest('fieldset')!.hidden = !hostedReports;
   reports.checked = reportsEnabled();
@@ -69,5 +88,10 @@ export function bindSettings(sound: SoundManager) {
   document.getElementById('start-settings')!.onclick = document.getElementById('btn-settings')!.onclick = () => dialog.showModal();
   applyAudio();
   applyMap();
-  return (view: IsoMapView) => { map = view; applyMap(); };
+  return (view: IsoMapView, restartMap?: () => Promise<void>) => {
+    map = view;
+    restart = restartMap;
+    activePreference = compatibility.checked;
+    applyMap();
+  };
 }

@@ -438,7 +438,7 @@ async function bootstrap(): Promise<void> {
       dispatch({ type: 'ATTACK_TILE', attackerId, target });
     },
   });
-  attachMapSettings(mapView);
+  attachMapSettings(mapView, shared ? undefined : () => saveAndResume(async () => location.reload(), true));
   busy = false;
   document.getElementById('start-menu')!.hidden = true;
   container.inert = false;
@@ -454,8 +454,9 @@ async function bootstrap(): Promise<void> {
   hud.setState(state, selectedUnitId);
   hud.setBusy(false);
   hudRoot.inert = false;
-  if (!shared) updates.enterCampaign(async activateUpdate => {
-    if (busy || !state.civs[state.activeCivIndex]?.isHuman || document.querySelector('dialog[open]'))
+  async function saveAndResume(activate: () => Promise<void>, fromSettings = false) {
+    const openDialog = document.querySelector(fromSettings ? 'dialog[open]:not(#settings)' : 'dialog[open]');
+    if (busy || !state.civs[state.activeCivIndex]?.isHuman || openDialog)
       throw new Error('Finish the current decision, then try again.');
     busy = true;
     hud.setBusy(true);
@@ -464,8 +465,8 @@ async function bootstrap(): Promise<void> {
       try {
         await saveGameState(campaignId, state, history, guide.progress);
         sessionStorage.setItem(resumeKey, JSON.stringify({id:campaignId, unit:selectedUnitId}));
-      } catch { throw new Error('Could not save for the update. Your campaign is still open.'); }
-      await activateUpdate();
+      } catch { throw new Error('Could not save your campaign. Please try again.'); }
+      await activate();
     } catch (error) {
       busy = false;
       hudRoot.inert = false;
@@ -473,7 +474,8 @@ async function bootstrap(): Promise<void> {
       try { sessionStorage.removeItem(resumeKey); } catch { /* Storage may be unavailable. */ }
       throw error;
     }
-  });
+  }
+  if (!shared) updates.enterCampaign(saveAndResume);
   container.querySelector('canvas')?.focus({ preventScroll: true });
   if (campaign.isNew) await welcome();
   else await resumeGuide(campaign.tutorial);

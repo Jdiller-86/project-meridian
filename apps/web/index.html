@@ -252,6 +252,10 @@
           <input id="effects-volume" type="range" min="0" max="100" value="100" />
         </fieldset>
         <fieldset><legend>Map</legend>
+          <label><input type="checkbox" id="settings-canvas" aria-describedby="renderer-help" /> Compatibility renderer</label>
+          <small id="renderer-help">Use simpler graphics with still water if the map appears blank or distorted.</small>
+          <button type="button" class="hud-btn" id="settings-switch-renderer" hidden>Save and switch renderer</button>
+          <small id="renderer-status" role="status"></small>
           <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
           <label><input type="checkbox" id="settings-grid" checked /> Tile grid</label>
           <label><input type="checkbox" id="settings-yields" /> Tile yields</label>

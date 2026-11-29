@@ -30,7 +30,7 @@ export class AmbientWorldLayer extends Container {
   readonly cloudLayer = new Container();
   readonly birdLayer = new Container({eventMode: 'none'});
   readonly terrainWildlife: TerrainWildlife;
-  private readonly clouds: MeshPlane[] = [];
+  private readonly clouds: (MeshPlane | Sprite)[] = [];
   private readonly flock: { bird: Sprite; shadow: Sprite }[] = [];
   private species = 'hawk';
   private flockOrigin = { x: 0, y: 0 };
@@ -49,6 +49,7 @@ export class AmbientWorldLayer extends Container {
   constructor(
     private readonly cloudSheet: Spritesheet,
     private readonly wildlife: Spritesheet,
+    private readonly meshClouds: boolean,
   ) {
     super();
     this.terrainWildlife = this.addChild(new TerrainWildlife(wildlife.textures));
@@ -78,7 +79,9 @@ export class AmbientWorldLayer extends Container {
         const texture = this.cloudSheet.textures['cloud_shadow_' + variant + '.png']!;
         let bank = this.clouds[used++];
         if (!bank) {
-          bank = new MeshPlane({ texture, verticesX: 8, verticesY: 5 });
+          bank = this.meshClouds
+            ? new MeshPlane({ texture, verticesX: 8, verticesY: 5 })
+            : new Sprite({ texture, anchor: .5 });
           bank.alpha = 0.32;
           bank.blendMode = 'multiply';
           this.clouds.push(this.cloudLayer.addChild(bank));
@@ -86,17 +89,19 @@ export class AmbientWorldLayer extends Container {
         if (bank.texture !== texture) bank.texture = texture;
         // Bend different parts of the painted bank on independent, several-minute cycles.
         // Phase belongs to the world cell so a bank keeps its shape when it re-enters view.
-        const phase = col * 2.39 + row * 1.73;
-        const phaseX = phase + this.age * 0.012;
-        const phaseY = -phase + this.age * 0.016;
-        const { positions, uvs } = bank.geometry;
-        for (let i = 0; i < positions.length; i += 2) {
-          const x = uvs[i]! - 0.5;
-          const y = uvs[i + 1]! - 0.5;
-          positions[i] = x * texture.width + 14 * Math.sin(y * 4.8 + x * 2.2 + phaseX);
-          positions[i + 1] = y * texture.height + 9 * Math.sin(x * 6.2 - y * 2.6 + phaseY);
+        if (bank instanceof MeshPlane) {
+          const phase = col * 2.39 + row * 1.73;
+          const phaseX = phase + this.age * 0.012;
+          const phaseY = -phase + this.age * 0.016;
+          const { positions, uvs } = bank.geometry;
+          for (let i = 0; i < positions.length; i += 2) {
+            const x = uvs[i]! - 0.5;
+            const y = uvs[i + 1]! - 0.5;
+            positions[i] = x * texture.width + 14 * Math.sin(y * 4.8 + x * 2.2 + phaseX);
+            positions[i + 1] = y * texture.height + 9 * Math.sin(x * 6.2 - y * 2.6 + phaseY);
+          }
+          bank.geometry.getBuffer('aPosition').update();
         }
-        bank.geometry.getBuffer('aPosition').update();
         const scale = [2.15, 2.55, 2.35][variant]!;
         bank.scale.set(mod(col + row, 2) ? -scale : scale, scale * 0.82);
         bank.position.set(
