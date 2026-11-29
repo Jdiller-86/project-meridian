@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILDING_LIST,
+  BUILDINGS_BY_ID,
   CIV_LIST,
+  ESPIONAGE,
+  GOVERNMENTS_BY_ID,
   RESOURCE_LIST,
   RESOURCES_BY_ID,
   TECH_LIST,
@@ -77,9 +80,31 @@ describe('@meridian/content datasets', () => {
       }
     }
 
+    const mechanicUnlocks = new Set(['ocean_voyages', 'engineering', 'coastal_embarkation', 'earthworks', 'rail_network']);
     for (const tech of TECH_LIST) {
       for (const prereq of tech.prerequisites) {
         expect(TECHS_BY_ID[prereq]).toBeDefined();
+      }
+      for (const unlock of tech.unlocks) {
+        expect(
+          UNITS_BY_ID[unlock] ??
+            BUILDINGS_BY_ID[unlock] ??
+            GOVERNMENTS_BY_ID[unlock] ??
+            RESOURCES_BY_ID[unlock] ??
+            (mechanicUnlocks.has(unlock) ? unlock : undefined),
+        ).toBeDefined();
+      }
+    }
+
+    expect(TECHS_BY_ID[ESPIONAGE.unlockTech]).toBeDefined();
+    expect(BUILDINGS_BY_ID[ESPIONAGE.defenseBuilding]).toBeDefined();
+    for (const terrain of TERRAIN_LIST) {
+      if (terrain.navalTech) expect(TECHS_BY_ID[terrain.navalTech]).toBeDefined();
+      if (terrain.embarkTech) expect(TECHS_BY_ID[terrain.embarkTech]).toBeDefined();
+    }
+    for (const civ of CIV_LIST) {
+      for (const wonder of civ.effects.startingWonders ?? []) {
+        expect(wonder.trim().length).toBeGreaterThan(0);
       }
     }
   });

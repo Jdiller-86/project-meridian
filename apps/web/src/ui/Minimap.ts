@@ -36,17 +36,27 @@ export class Minimap {
   private viewport?: MapViewport;
   private scale = 1;
   private offset = { x: 0, y: 0 };
+  private readonly frame: HTMLDetailsElement;
+  private dragRect: DOMRect | null = null;
+  private lastViewport: MapViewport | null = null;
+
   constructor(private readonly pan: (pos: GridCoord) => void) {
     this.base.width = this.canvas.width;
     this.base.height = this.canvas.height;
-    const frame = this.canvas.closest('details')!;
+    const frame = (this.frame = this.canvas.closest('details')!);
     const compact = matchMedia('(max-width:650px),(max-height:480px)');
     frame.open = !compact.matches;
     compact.addEventListener('change', () => {
       frame.open = !compact.matches;
     });
+    frame.addEventListener('toggle', () => {
+      if (frame.open && this.state && this.viewport) {
+        this.lastViewport = null;
+        this.draw(this.state, this.viewport);
+      }
+    });
     const point = (e: PointerEvent) => {
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = this.dragRect ?? this.canvas.getBoundingClientRect();
       const sx =
         (((e.clientX - rect.left) * this.canvas.width) / rect.width - this.offset.x) / this.scale;
       const sy =
@@ -55,12 +65,16 @@ export class Minimap {
     };
     this.canvas.onpointerdown = (e) => {
       if (e.isPrimary && e.button === 0) {
+        this.dragRect = this.canvas.getBoundingClientRect();
         this.canvas.setPointerCapture(e.pointerId);
         point(e);
       }
     };
     this.canvas.onpointermove = (e) => {
       if (this.canvas.hasPointerCapture(e.pointerId)) point(e);
+    };
+    this.canvas.onpointerup = this.canvas.onpointercancel = this.canvas.onlostpointercapture = () => {
+      this.dragRect = null;
     };
     this.canvas.onkeydown = (e) => {
       const steps: Record<string, number[]> = {
@@ -84,7 +98,9 @@ export class Minimap {
     this.pan({ x: keyboard ? wrapX(x, width) : Math.max(0, Math.min(width - 1, x)), y: Math.max(0, Math.min(height - 1, y)) });
   }
   draw(state: GameState, v: MapViewport) {
-    if (state !== this.state) {
+    const stateChanged = state !== this.state;
+    if (stateChanged) {
+      this.lastViewport = null;
       this.state = state;
       const { width, height, tiles } = state.map;
       const { width: w, height: h } = this.base;
@@ -145,6 +161,18 @@ export class Minimap {
       }
     }
     this.viewport = v;
+    if (!this.frame.open) return;
+    if (
+      !stateChanged &&
+      this.lastViewport &&
+      Math.abs(this.lastViewport.left - v.left) * this.scale < 0.5 &&
+      Math.abs(this.lastViewport.top - v.top) * this.scale < 0.5 &&
+      Math.abs(this.lastViewport.width - v.width) * this.scale < 0.5 &&
+      Math.abs(this.lastViewport.height - v.height) * this.scale < 0.5
+    ) {
+      return;
+    }
+    this.lastViewport = { ...v };
     const ctx = this.canvas.getContext('2d')!,
       s = this.scale;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);

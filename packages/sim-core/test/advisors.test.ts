@@ -91,3 +91,27 @@ it('recommends eligible city projects by office and leaves orders to the player'
   expect(later.some(p => p.itemId === 'library' || p.itemId === 'granary')).toBe(false);
   expect(new Set(later.map(p => p.office)).size).toBe(later.length);
 });
+
+it('never recommends rushing a City Program or scouting onto an unguarded barbarian camp', () => {
+  const s = established(2026, 36, 36, 4);
+  const human = s.civs.find((c) => c.isHuman)!;
+  const city = Object.values(s.cities).find((c) => c.ownerCivId === human.id)!;
+  human.gold = 500;
+  human.unlockedTechs.push('currency');
+  city.buildings.push('market');
+  city.productionQueue = [{ kind: 'project', id: 'trade_fair' }];
+  expect(councilBriefing(s).trade.order?.command.type).not.toBe('RUSH_BUY');
+
+  // Foreign advisor must skip adjacent unguarded barbarian camps when suggesting a scout move.
+  const soldier = Object.values(s.units).find((u) => u.ownerCivId === human.id && u.typeId === 'warrior')!;
+  s.units = { [soldier.id]: soldier };
+  human.visibleBitset.fill(0);
+  const { width, height, tiles } = s.map;
+  for (const step of getNeighbors8(soldier.pos, width, height)) {
+    const tile = tiles[getTileIndex(step.x, step.y, width)]!;
+    tile.hasBarbarianCamp = true;
+    const idx = getTileIndex(step.x, step.y, width);
+    human.visibleBitset[idx >> 5] = (human.visibleBitset[idx >> 5] ?? 0) | (1 << (idx & 31));
+  }
+  expect(councilBriefing(s).foreign.order).toBeUndefined();
+});

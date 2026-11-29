@@ -39,8 +39,36 @@ import { canEmbark, canDisembark, getMoveGroup, getTileMoveCost, surpriseWarTarg
 import { recomputeVisibility } from '../systems/visibility.js';
 import type { CommandResult, GameCommand, SimEvent } from './types.js';
 
-// Keep snapshots replayable without copying every tile for a unit order.
+const PURE_CITY_COMMANDS = new Set<GameCommand['type']>([
+  'SET_PRODUCTION', 'QUEUE_PRODUCTION', 'EDIT_QUEUE', 'TOGGLE_WORK_TILE', 'SET_CITY_FOCUS',
+]);
+const PURE_CIV_COMMANDS = new Set<GameCommand['type']>([
+  'SELECT_TECH', 'DEFER_GOVERNMENT', 'ACKNOWLEDGE_ERA', 'ADOPT_GOVERNMENT',
+]);
+
+// Keep snapshots replayable without copying collections a command never mutates.
 function cloneState(state: GameState, cmd: GameCommand): GameState {
+  if (PURE_CITY_COMMANDS.has(cmd.type)) {
+    const cities: GameState['cities'] = {};
+    for (const city of Object.values(state.cities))
+      cities[city.id] = {
+        ...city,
+        wonders: [...(city.wonders ?? [])],
+        buildings: [...city.buildings],
+        productionQueue: [...city.productionQueue],
+      };
+    return { ...state, cities };
+  }
+  if (PURE_CIV_COMMANDS.has(cmd.type)) {
+    const civs = state.civs.map((c) => ({
+      ...c,
+      spaceshipModules: [...c.spaceshipModules],
+      exploredBitset: [...c.exploredBitset],
+      visibleBitset: [...c.visibleBitset],
+      unlockedTechs: [...c.unlockedTechs],
+    }));
+    return { ...state, civs };
+  }
   const changesTerritory = ['END_TURN', 'FOUND_CITY', 'ATTACK_TILE', 'TERRAFORM_TILE'].includes(cmd.type);
   const tiles = changesTerritory ? state.map.tiles.map((t) => ({ ...t })) : state.map.tiles.slice();
   const units: GameState['units'] = {};

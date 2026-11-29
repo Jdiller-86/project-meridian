@@ -57,12 +57,17 @@ export class AmbientWorldLayer extends Container {
     this.eventMode = 'none';
   }
 
+  private lastCloudDeform = -1;
+  private readonly cloudCells = new WeakMap<MeshPlane, string>();
+
   // Draw the visible part of a world-space wind field. Panning neither restarts the
   // wind nor transfers a bank from one edge of the viewport to the other.
-  private drawClouds(v: MapViewport) {
+  private drawClouds(v: MapViewport, slow: boolean) {
     const rowHeight = 470,
       spacing = 970,
       driftY = this.age * 0.8;
+    const deformTick = !slow && (this.lastCloudDeform < 0 || this.age - this.lastCloudDeform >= 0.12);
+    if (deformTick) this.lastCloudDeform = this.age;
     let used = 0;
     for (
       let row = Math.floor((v.top - driftY - 320) / rowHeight);
@@ -90,17 +95,21 @@ export class AmbientWorldLayer extends Container {
         // Bend different parts of the painted bank on independent, several-minute cycles.
         // Phase belongs to the world cell so a bank keeps its shape when it re-enters view.
         if (bank instanceof MeshPlane) {
-          const phase = col * 2.39 + row * 1.73;
-          const phaseX = phase + this.age * 0.012;
-          const phaseY = -phase + this.age * 0.016;
-          const { positions, uvs } = bank.geometry;
-          for (let i = 0; i < positions.length; i += 2) {
-            const x = uvs[i]! - 0.5;
-            const y = uvs[i + 1]! - 0.5;
-            positions[i] = x * texture.width + 14 * Math.sin(y * 4.8 + x * 2.2 + phaseX);
-            positions[i + 1] = y * texture.height + 9 * Math.sin(x * 6.2 - y * 2.6 + phaseY);
+          const cellKey = col + ',' + row;
+          if (deformTick || this.cloudCells.get(bank) !== cellKey) {
+            this.cloudCells.set(bank, cellKey);
+            const phase = col * 2.39 + row * 1.73;
+            const phaseX = phase + this.age * 0.012;
+            const phaseY = -phase + this.age * 0.016;
+            const { positions, uvs } = bank.geometry;
+            for (let i = 0; i < positions.length; i += 2) {
+              const x = uvs[i]! - 0.5;
+              const y = uvs[i + 1]! - 0.5;
+              positions[i] = x * texture.width + 14 * Math.sin(y * 4.8 + x * 2.2 + phaseX);
+              positions[i + 1] = y * texture.height + 9 * Math.sin(x * 6.2 - y * 2.6 + phaseY);
+            }
+            bank.geometry.getBuffer('aPosition').update();
           }
-          bank.geometry.getBuffer('aPosition').update();
         }
         const scale = [2.15, 2.55, 2.35][variant]!;
         bank.scale.set(mod(col + row, 2) ? -scale : scale, scale * 0.82);
@@ -123,7 +132,7 @@ export class AmbientWorldLayer extends Container {
     this.age += dt;
     if (overBudget) this.throttleUntil = this.age + 1;
     const slow = this.age < this.throttleUntil;
-    this.drawClouds(v);
+    this.drawClouds(v, slow);
     this.terrainWildlife.tick(dt, slow, v);
 
     const human = state.civs.find((c) => c.isHuman)!;

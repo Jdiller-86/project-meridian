@@ -584,24 +584,30 @@ export class HudController {
     this.goldEl.textContent = `${human.gold} (${income.gold >= 0 ? '+' : '−'}${Math.abs(income.gold)}/turn)`;
     this.scienceEl.textContent = `+${income.science}/turn`;
 
-    this.techBtn.nextElementSibling?.remove();
-    this.techBtn.dataset.tip = 'Choose what to research next. Your cities earn science toward it each turn.';
-    if (human.activeTechId) {
-      const tech = TECHS_BY_ID[human.activeTechId];
-      this.techBtn.replaceChildren(
-        medal('techs', human.activeTechId),
-        `${tech?.name ?? human.activeTechId} · ${human.techProgress}/${tech ? researchCost(human, tech, this.state) : '?'}`,
-      );
-      if (tech) {
-        const remaining = Math.max(0, researchCost(human, tech, this.state) - human.techProgress);
-        const turns = Math.max(1, Math.ceil(remaining / income.science));
-        this.techBtn.dataset.tip = tech.name + ' needs ' + remaining + ' more science. ' + (income.science > 0
-          ? 'About ' + turns + (turns === 1 ? ' turn' : ' turns') + ' at your current rate.'
-          : 'Your cities currently produce no science per turn.');
-        this.techBtn.after(codexBook('techs/' + tech.id));
+    const techCost = human.activeTechId && TECHS_BY_ID[human.activeTechId]
+      ? researchCost(human, TECHS_BY_ID[human.activeTechId]!, this.state) : 0;
+    const techSig = `${human.activeTechId ?? ''}:${human.techProgress}:${techCost}:${income.science}`;
+    if (this.techBtn.dataset.sig !== techSig) {
+      this.techBtn.dataset.sig = techSig;
+      this.techBtn.nextElementSibling?.remove();
+      this.techBtn.dataset.tip = 'Choose what to research next. Your cities earn science toward it each turn.';
+      if (human.activeTechId) {
+        const tech = TECHS_BY_ID[human.activeTechId];
+        this.techBtn.replaceChildren(
+          medal('techs', human.activeTechId),
+          `${tech?.name ?? human.activeTechId} · ${human.techProgress}/${tech ? techCost : '?'}`,
+        );
+        if (tech) {
+          const remaining = Math.max(0, techCost - human.techProgress);
+          const turns = Math.max(1, Math.ceil(remaining / income.science));
+          this.techBtn.dataset.tip = tech.name + ' needs ' + remaining + ' more science. ' + (income.science > 0
+            ? 'About ' + turns + (turns === 1 ? ' turn' : ' turns') + ' at your current rate.'
+            : 'Your cities currently produce no science per turn.');
+          this.techBtn.after(codexBook('techs/' + tech.id));
+        }
+      } else {
+        this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
       }
-    } else {
-      this.techBtn.replaceChildren(medal('codex', 'cat_techs'), 'Research');
     }
 
     this.techTree.render(this.state);
@@ -640,10 +646,14 @@ export class HudController {
       this.unitStatusEl.textContent = (afloat ? 'Sailing' : 'Marching') + ` to (${target.x}, ${target.y})`;
     }
     this.unitPositionEl.textContent = `Tile (${unit.pos.x}, ${unit.pos.y})`;
-    this.unitThumb.src = unitPortrait(unit.typeId, unit.isArmy);
-    this.unitThumb.alt = '';
-    this.unitNameEl.replaceChildren(codexLink('units/' + unit.typeId, (def?.name ?? unit.typeId) + (unit.isArmy ? ' Army' : '')));
-    this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Atk ${def?.attack ?? 0}/Def ${def?.defense ?? 0}`;
+    const unitLabelSig = `${unit.typeId}:${unit.isArmy ? 1 : 0}`;
+    if (this.unitNameEl.dataset.sig !== unitLabelSig) {
+      this.unitNameEl.dataset.sig = unitLabelSig;
+      this.unitThumb.src = unitPortrait(unit.typeId, unit.isArmy);
+      this.unitThumb.alt = '';
+      this.unitNameEl.replaceChildren(codexLink('units/' + unit.typeId, (def?.name ?? unit.typeId) + (unit.isArmy ? ' Army' : '')));
+    }
+    this.unitStatsEl.textContent = `HP ${unit.hp}/${unit.maxHp} • Moves ${Number(unit.movesLeft.toFixed(2))} • Attack ${def?.attack ?? 0} / Defense ${def?.defense ?? 0}`;
 
     const stack = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === unit.ownerCivId && u.pos.x === unit.pos.x && u.pos.y === unit.pos.y,

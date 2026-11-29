@@ -47,7 +47,7 @@
 #campaign-guide .guide-illustration { width: 30px; height: 30px; object-fit: contain; }
 dialog #campaign-guide { grid-template-columns: minmax(0,1fr) 30px; padding: 6px 8px; }
 dialog #campaign-guide .guide-illustration { display: none; }
-#campaign-guide h3 { margin: 0; color: #ffe3a1; font: 650 1.05rem/1.25 var(--font-display); }
+#campaign-guide h2 { margin: 0; color: #ffe3a1; font: 650 1.05rem/1.25 var(--font-display); }
 #campaign-guide p { margin: 3px 0 0; }
 #campaign-guide.briefing {
   max-height: 86dvh; overflow-y: auto;
@@ -56,10 +56,13 @@ dialog #campaign-guide .guide-illustration { display: none; }
   position: fixed; z-index: 12; left: 50%; top: 42%; transform: translate(-50%, -50%);
   width: min(380px, calc(100vw - 24px)); margin: 0; box-shadow: 0 6px 20px #241c1466;
 }
-#campaign-guide.briefing h3 { font-size: 1.3rem; }
+#campaign-guide.briefing h2 { font-size: 1.3rem; }
 #campaign-guide.briefing .guide-illustration { width: 38px; height: 38px; }
 #guide-locate { grid-column: 2; justify-self: start; }
 #guide-skip { width: 30px; height: 30px; padding: 4px; background: transparent; border: 0; cursor: var(--cursor-action); }
+@media (any-pointer: coarse) {
+  #guide-skip { min-width: 44px; min-height: 44px; padding: 10px; }
+}
 #guide-skip img { width: 100%; height: 100%; object-fit: contain; }
 #campaign-guide.on-map { position: fixed; z-index: 5; width: min(318px, calc(100vw - 16px)); margin: 0; box-shadow: 0 3px 8px #31291b42; }
 #campaign-guide.on-map::after { content: ''; position: absolute; left: var(--guide-pointer); width: 10px; height: 10px;

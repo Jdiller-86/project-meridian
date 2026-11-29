@@ -238,6 +238,11 @@ export class IsoMapView {
   private readonly attacks = new Map<string, { dir: FacingDir; until: number }>();
   private readonly reliefSprites = new Map<string, Sprite>();
   private readonly unitSheets: Record<string, Spritesheet>;
+  private renderedBounds: { minGx: number; maxGx: number; minGy: number; maxGy: number } | null = null;
+  private lossCacheState: GameState | null = null;
+  private readonly lossCache = new Map<string, number>();
+  private tipWidth = 0;
+  private tipHeight = 0;
 
   // Keep tile vertices in their own batch. Full-map masks and changing overlays
   // must never reuse the buffer that holds the ground diamonds.
@@ -306,7 +311,7 @@ export class IsoMapView {
     callbacks: IsoMapCallbacks = {},
   ) {
     this.app = app;
-    this.textResolution = Math.max(3, 2 * app.renderer.resolution);
+    this.textResolution = Math.min(3, Math.max(2, Math.ceil(app.renderer.resolution * 1.5)));
     this.state = state;
     this.variants = terrainVariants(state);
     this.unitSheets = unitSheets;
@@ -448,7 +453,7 @@ export class IsoMapView {
       preference: prefersCanvasMap() ? 'canvas' : undefined,
       antialias: true,
       backgroundColor: 0x45483c,
-      resolution: window.devicePixelRatio || 1,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
       resizeTo: container,
     });
@@ -507,14 +512,18 @@ export class IsoMapView {
       atlas('terrain_connected/sites'),
       Assets.load<Texture>({ src: '/assets/events/village.webp', data: { autoGenerateMipmaps: true } }),
       atlas('armies'),
-      Promise.all(UNIT_LIST.map(async ({ id }) => [id, await atlas('units/' + id)] as const)),
+      (() => {
+        const activeTypes = new Set(Object.values(state.units).map((u) => UNITS_BY_ID[u.typeId]?.refitOf ?? u.typeId));
+        const initialUnits = UNIT_LIST.filter((u) => u.era === 1 || activeTypes.has(u.id));
+        return Promise.all(initialUnits.map(async ({ id }) => [id, await atlas('units/' + id)] as const));
+      })(),
     ]);
     await Promise.all([
       document.fonts.load('bold 12px "Cinzel Variable"'),
       document.fonts.load('bold 10px "Source Sans 3 Variable"'),
     ]);
     await document.fonts.ready;
-    return new IsoMapView(
+    const view = new IsoMapView(
       app,
       state,
       terrain,
@@ -534,6 +543,24 @@ export class IsoMapView {
       Object.fromEntries(units),
       callbacks,
     );
+    // Warm later-era unit atlases in the background so startup is not blocked by Era 2-4 sheets.
+    const deferred = UNIT_LIST.filter(({ id }) => !view.unitSheets[id]);
+    if (deferred.length) {
+      void Promise.all(
+        deferred.map(async ({ id }) => {
+          try {
+            view.unitSheets[id] = await atlas('units/' + id);
+          } catch {
+            // Keep warrior fallback if a deferred atlas fails to load.
+          }
+        }),
+      ).then(() => {
+        if (Object.values(view.state.units).some((u) => deferred.some((d) => d.id === (UNITS_BY_ID[u.typeId]?.refitOf ?? u.typeId)))) {
+          view.renderVisibleWindow(true);
+        }
+      });
+    }
+    return view;
   }
 
   setState(
@@ -1249,6 +1276,30 @@ export class IsoMapView {
         this.toggleMoveMode();
         return;
       }
+      if (!e.repeat && e.shiftKey && e.key === 'Enter') {
+        const endTurn = document.getElementById('btn-end-turn') as HTMLButtonElement | null;
+        if (endTurn && !endTurn.disabled) {
+          e.preventDefault();
+          endTurn.click();
+        }
+        return;
+      }
+      if (!e.repeat && !e.shiftKey) {
+        const shortcutId = {
+          n: 'btn-next-unit',
+          f: 'btn-fortify',
+          r: 'btn-rest',
+          b: 'btn-found',
+        }[e.key.toLowerCase()];
+        if (shortcutId) {
+          const btn = document.getElementById(shortcutId) as HTMLButtonElement | null;
+          if (btn && !btn.hidden && !btn.disabled && !btn.classList.contains('hidden')) {
+            e.preventDefault();
+            btn.click();
+          }
+          return;
+        }
+      }
     });
 
     let { width, height } = this.app.screen;
@@ -1336,7 +1387,7 @@ export class IsoMapView {
       const badge = this.visibleUnits.find(entry => entry.garrison && hits(entry.badge));
       if (badge?.garrison) return { city: badge.garrison, troop: true };
       const city = this.cityBannerAt(x, y);
-      if (city?.ownerCivId === owner) return { city, troop: false };
+      if (city?.ownerCivId === owner) return { city, troop: false, banner: true };
       // The garrison stands to the right of the buildings. Keep the city center easy to hit.
       const figure = this.visibleUnits.find(entry => entry.garrison &&
         Math.abs(x - entry.sprite.x) <= 14 && hits(entry.sprite));
@@ -1351,7 +1402,7 @@ export class IsoMapView {
   private handleTileClick(screenX: number, screenY: number, tileOnly = false): void {
     const target = this.cityTarget(screenX, screenY, tileOnly);
     if (target && !target.troop) {
-      if (this.reachable.has(target.city.pos.x + ',' + target.city.pos.y)) this.issueOrderTo(target.city.pos);
+      if (!target.banner && this.reachable.has(target.city.pos.x + ',' + target.city.pos.y)) this.issueOrderTo(target.city.pos);
       else this.callbacks.onOpenCity?.(target.city.id);
       return;
     }
@@ -1625,14 +1676,19 @@ export class IsoMapView {
       tip.hidden = true;
       return;
     }
+    const changed = tip.textContent !== stamp.name || tip.hidden;
     if (tip.textContent !== stamp.name) tip.textContent = stamp.name;
-    tip.hidden = false;
+    if (tip.hidden) tip.hidden = false;
     const rect = this.app.canvas.getBoundingClientRect();
+    if (changed || !this.tipWidth) {
+      this.tipWidth = tip.offsetWidth;
+      this.tipHeight = tip.offsetHeight;
+    }
     const cx = rect.left + this.world.x + stamp.x * this.zoom;
     const cy = rect.top + this.world.y + stamp.y * this.zoom;
     const gap = resourceStampRadius * this.zoom + 4;
-    tip.style.left = Math.max(4, Math.min(innerWidth - tip.offsetWidth - 4, cx - tip.offsetWidth / 2)) + 'px';
-    tip.style.top = (cy - gap - tip.offsetHeight >= 4 ? cy - gap - tip.offsetHeight : cy + gap) + 'px';
+    tip.style.left = Math.max(4, Math.min(innerWidth - this.tipWidth - 4, cx - this.tipWidth / 2)) + 'px';
+    tip.style.top = (cy - gap - this.tipHeight >= 4 ? cy - gap - this.tipHeight : cy + gap) + 'px';
   }
 
   private renderVisibleWindow(force: boolean): void {
@@ -1653,12 +1709,27 @@ export class IsoMapView {
 
     const firstColumn = Math.min(...corners.map(c => c.x));
     const lastColumn = Math.max(...corners.map(c => c.x));
+    const firstRow = Math.max(0, Math.min(...corners.map((c) => c.y)));
+    const lastRow = Math.min(this.state.map.height - 1, Math.max(...corners.map((c) => c.y)));
+    // Keep a 4-tile pan buffer so gentle camera motion does not rebuild map geometry every tile step.
+    const rb = this.renderedBounds;
+    if (
+      !force &&
+      rb &&
+      firstColumn - 1 >= rb.minGx &&
+      lastColumn + 1 <= rb.maxGx &&
+      (firstRow === 0 || firstRow - 1 >= rb.minGy) &&
+      (lastRow === this.state.map.height - 1 || lastRow + 1 <= rb.maxGy)
+    ) {
+      if (this.labelZoom !== this.zoom) this.placeUnitLabels();
+      return;
+    }
     // Even offscreen padding must not create duplicate units, labels or animation targets.
     const bandStart = Math.floor((firstColumn + lastColumn + 1 - this.state.map.width) / 2);
-    const minGx = Math.max(firstColumn - 2, bandStart);
-    const maxGx = Math.min(lastColumn + 2, bandStart + this.state.map.width - 1);
-    const minGy = Math.max(0, Math.min(...corners.map((c) => c.y)) - 2);
-    const maxGy = Math.min(this.state.map.height - 1, Math.max(...corners.map((c) => c.y)) + 2);
+    const minGx = Math.max(firstColumn - 4, bandStart);
+    const maxGx = Math.min(lastColumn + 4, bandStart + this.state.map.width - 1);
+    const minGy = Math.max(0, firstRow - 4);
+    const maxGy = Math.min(this.state.map.height - 1, lastRow + 4);
 
     const bounds = [minGx, maxGx, minGy, maxGy].join(',');
     if (!force && bounds === this.windowKey) {
@@ -1666,6 +1737,7 @@ export class IsoMapView {
       return;
     }
     this.windowKey = bounds;
+    this.renderedBounds = { minGx, maxGx, minGy, maxGy };
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
     const selected = this.selectedUnitId ? this.state.units[this.selectedUnitId] : undefined;
     const markedId = selected?.transportId ?? selected?.id;
@@ -1761,10 +1833,10 @@ export class IsoMapView {
         0;
     this.atmosphere.water.length = 0;
     this.atmosphere.deepWater.length = 0;
-    const maskOrigin = gridToIso(minGx, 0);
+    const maskOrigin = gridToIso(minGx, minGy);
     this.sea.clip.position.set(maskOrigin.sx, maskOrigin.sy - .2);
     this.roadWaterMask.position.copyFrom(this.sea.clip.position);
-    const waterMask = this.sea.beginMask(width, height);
+    const waterMask = this.sea.beginMask(maxGx - minGx + 1, maxGy - minGy + 1);
     this.atmosphere.terrainWildlife.sites.clear();
     this.borderCasing.clear();
     this.borderInk.clear();
@@ -1807,7 +1879,7 @@ export class IsoMapView {
             }
           }
         const texture = this.ground.tile(gx, gy, width, neighbors, unexplored);
-        if (this.ground.paintWaterMask(waterMask, gx, gy, width, displayX - minGx)) this.sea.hasWater = true;
+        if (this.ground.paintWaterMask(waterMask, gx, gy, width, displayX - minGx, gy - minGy)) this.sea.hasWater = true;
         let tileSprite = this.tileSprites.get(key);
         if (!tileSprite) {
           tileSprite = this.groundLayer.addChild(new Sprite(texture));
@@ -2105,8 +2177,18 @@ export class IsoMapView {
           }
 
           const activeItem = city.productionQueue[0];
-          const loss = city.ownerCivId === humanCiv.id ? cityOutlook(this.state, city).loss :
-            vis === 'VISIBLE' && city.loyalty < 100 ? city.loyaltyLoss ?? 0 : 0;
+          if (this.lossCacheState !== this.state) {
+            this.lossCacheState = this.state;
+            this.lossCache.clear();
+          }
+          let loss = 0;
+          if (city.ownerCivId === humanCiv.id) {
+            const cached = this.lossCache.get(city.id);
+            loss = cached ?? cityOutlook(this.state, city).loss;
+            if (cached === undefined) this.lossCache.set(city.id, loss);
+          } else if (vis === 'VISIBLE' && city.loyalty < 100) {
+            loss = city.loyaltyLoss ?? 0;
+          }
           const sig = `${city.ownerCivId}:${city.loyalty}:${loss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
           let banner = this.cityBanners.get(key);
           if (banner && this.cityBannerSig.get(key) !== sig) {
@@ -2358,6 +2440,7 @@ export class IsoMapView {
       }
     }
 
+    this.ground.flush();
     this.sea.clip.texture.source.update();
     this.roadWaterMask.texture = this.sea.clip.texture;
     this.placeUnitLabels();

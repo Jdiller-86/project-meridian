@@ -15,7 +15,7 @@
 .outcome-title { display:flex; align-items:center; gap:clamp(8px,1vw,16px); }
 #endgame .victory-seal { width:clamp(38px,4.4vw,64px); height:auto; flex:none; }
 #endgame h2 { margin:0; color:#2c463b; font:600 clamp(2rem,4.4vw,4.15rem)/1.08 var(--font-display); }
-#endgame h2:focus { outline:none; }
+#endgame h2:focus:not(:focus-visible) { outline:none; }
 #endgame-summary { margin:7px 0 0; font:550 clamp(1rem,1.7vw,1.35rem)/1.35 var(--font-body); }
 #outcome-painting { position:absolute; right:9%; top:0; height:100%; width:auto; max-width:29%; object-fit:contain;
   mix-blend-mode:multiply; mask-image:radial-gradient(ellipse closest-side at center,#000 71%,transparent 102%); }

@@ -59,6 +59,10 @@ export function bindInterfaceFeedback() {
     visibility.observe(next);
     content.observe(next,{attributes:true,attributeFilter:['data-tip']});
   }
+  let touchTimer = 0;
+  let suppressClick = false;
+  const clearTouch = () => { clearTimeout(touchTimer); touchTimer = 0; };
+
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
     const next = targetOf(e.target);
@@ -77,9 +81,64 @@ export function bindInterfaceFeedback() {
     if (e.target instanceof Element && e.target.matches(':focus-visible')) show(targetOf(e.target));
   });
   document.addEventListener('focusout', hide);
-  document.addEventListener('pointerdown', hide);
+  document.addEventListener('pointerdown', (e) => {
+    clearTouch();
+    if (e.pointerType === 'touch') {
+      const next = targetOf(e.target);
+      if (next && next !== anchor) {
+        touchTimer = window.setTimeout(() => {
+          suppressClick = true;
+          show(next);
+        }, 450);
+      } else {
+        hide();
+      }
+      return;
+    }
+    hide();
+  });
+  document.addEventListener('pointerup', clearTouch);
+  document.addEventListener('pointercancel', clearTouch);
+  document.addEventListener('click', (e) => {
+    if (suppressClick) {
+      suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    // Unify backdrop click dismissal across all non-blocking folio dialogs.
+    if (
+      e.target instanceof HTMLDialogElement &&
+      e.target.open &&
+      e.target.classList.contains('folio') &&
+      !e.target.matches('#endgame, #guide-invitation, #interface-tour') &&
+      !e.target.querySelector('[inert]')
+    ) {
+      e.target.close();
+    }
+  }, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') hide();
+    // Unify ArrowLeft/ArrowRight/Home/End navigation across aria-pressed modal tab bars.
+    if (
+      (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') &&
+      e.target instanceof HTMLButtonElement &&
+      e.target.hasAttribute('aria-pressed')
+    ) {
+      const nav = e.target.closest('nav[aria-label]');
+      if (!nav) return;
+      const tabs = Array.from(nav.querySelectorAll<HTMLButtonElement>('button[aria-pressed]:not([hidden]):not(:disabled)'));
+      const index = tabs.indexOf(e.target);
+      if (index < 0 || tabs.length < 2) return;
+      e.preventDefault();
+      const nextIndex =
+        e.key === 'Home' ? 0 :
+        e.key === 'End' ? tabs.length - 1 :
+        (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      const nextTab = tabs[nextIndex]!;
+      nextTab.focus();
+      nextTab.click();
+    }
   });
   document.addEventListener('scroll', hide, true);
   document.addEventListener(

@@ -1,6 +1,7 @@
 import { CIV_LIST, CIVS_BY_ID } from '@meridian/content';
 import { applyCommand, isEliminated, seatPerspective, type GameState, type PlayerCommand } from '@meridian/sim-core';
 import { startMatch, submitTurn, type Match } from '../sharedMatch.js';
+import { deleteCompressedJson, loadCompressedJson, saveCompressedJson } from '../storage/saveStore.js';
 import { campaignEvents, type HistoryEntry } from './eventHistory.js';
 import type { CartographyDropdown } from './CartographyDropdown.js';
 import './sharedTable.css';
@@ -18,10 +19,34 @@ export interface SharedSession {
 type Launch = {state:GameState; history:HistoryEntry[]; shared:SharedSession};
 const prefix = 'meridian.table.';
 const online = location.hostname === 'meridian.diller.tv' || (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1');
-const tables = (): Table[] => JSON.parse(localStorage.getItem(prefix+'seats') || '[]');
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(prefix + key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+const tables = (): Table[] => {
+  const parsed = readJson<unknown>('seats', []);
+  return Array.isArray(parsed) ? parsed.filter((t): t is Table => !!t && typeof (t as Table).id === 'string' && Array.isArray((t as Table).nations)) : [];
+};
 const save = (key:string,value:unknown) => localStorage.setItem(prefix+key,JSON.stringify(value));
 const remember = (table:Table) => save('seats',[table,...tables().filter(t => t.id !== table.id)]);
-const local = (id:string):LocalMatch => JSON.parse(localStorage.getItem(prefix+id)!);
+async function loadLocal(id: string): Promise<LocalMatch | null> {
+  const stored = await loadCompressedJson<LocalMatch>(id);
+  if (stored) return stored;
+  const legacy = readJson<LocalMatch | null>(id, null);
+  if (legacy) {
+    await saveCompressedJson(id, legacy);
+    localStorage.removeItem(prefix + id);
+  }
+  return legacy;
+}
+async function saveLocal(id: string, match: LocalMatch): Promise<void> {
+  await saveCompressedJson(id, match);
+  localStorage.removeItem(prefix + id);
+}
 const name = (nation:string) => CIVS_BY_ID[nation]?.name ?? nation;
 const portrait = (nation:string) => '/assets/diplomacy/'+nation+'.webp';
 const random = () => Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -33,8 +58,8 @@ async function request(path:string,token:string,body?:unknown): Promise<Status> 
   if (!response.ok || !data?.code) throw new Error(data?.error || 'Room service is unavailable. Try again shortly.');
   return data;
 }
-function localStatus(table:Table, includeState:boolean): Status {
-  const game = local(table.id);
+async function localStatus(table:Table, includeState:boolean): Promise<Status> {
+  const game = await loadLocal(table.id);
   if (!game) throw new Error('This campaign is no longer saved on this device.');
   const ended = !!game.state.winner || game.state.civs.slice(0,table.nations.length).every(c=>isEliminated(game.state,c));
   const winnerSeat = game.state.civs.findIndex(c => c.id === game.state.winner?.civId);
@@ -89,13 +114,20 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
   }
   function launch(table:Table,s:Status) {
     let state=s.state!;
-    const history=[...(s.history ?? [])];
+    let history=[...(s.history ?? [])];
     const draftKey=table.id+'.draft.'+s.seat;
-    const draft=JSON.parse(localStorage.getItem(prefix+draftKey) || 'null');
-    const orders:PlayerCommand[] = draft?.revision === s.revision ? draft.orders : [];
+    const draft=readJson<{revision?:number; orders?:PlayerCommand[]} | null>(draftKey, null);
+    let orders:PlayerCommand[] = draft?.revision === s.revision && Array.isArray(draft.orders) ? draft.orders : [];
     for (const order of orders) {
       const result=applyCommand(state,order);
-      if (result.events.some(e=>e.type==='COMMAND_REJECTED')) throw new Error('Saved orders could not be replayed.');
+      if (result.events.some(e=>e.type==='COMMAND_REJECTED')) {
+        // Clear stale or incompatible drafts instead of permanently locking the player out of their seat.
+        localStorage.removeItem(prefix + draftKey);
+        state = s.state!;
+        history = [...(s.history ?? [])];
+        orders = [];
+        break;
+      }
       history.push(...campaignEvents(state,result.nextState,result.events).records);
       state=result.nextState;
     }
@@ -122,10 +154,10 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
         if (table.token) {
           await request(table.id+'/turn',table.token,{revision:s.revision,orders});
         } else {
-          await navigator.locks.request(prefix+table.id,() => {
-            const game=local(table.id);
-            if (game.revision !== s.revision) return;
-            save(table.id,{...submitTurn(game,s.seat,orders),revision:s.revision+1});
+          await navigator.locks.request(prefix+table.id, async () => {
+            const game = await loadLocal(table.id);
+            if (!game || game.revision !== s.revision) return;
+            await saveLocal(table.id,{...submitTurn(game,s.seat,orders),revision:s.revision+1});
           });
         }
         sessionStorage.setItem(prefix+'handoff',table.id);
@@ -141,7 +173,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
     const generation=screen;
     async function refresh() {
       let s:Status;
-      try {s=table.token ? await request(table.id,table.token) : localStatus(table,false);}
+      try {s=table.token ? await request(table.id,table.token) : await localStatus(table,false);}
       catch(e) {
         if (screen !== generation) return;
         message.textContent=e instanceof Error ? e.message:'Connection interrupted.';
@@ -170,7 +202,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
             'Your orders are due for turn '+s.turn+'.' : 'Give the device to the player leading '+name(nation)+'. Open the map when ready.') :
             name(s.nations[s.active]!)+' is taking turn '+s.turn+'. You can return later using this browser.');
           if (ready) button(s.phase==='finished' ? 'View outcome' : 'Open my map',async() => {
-            const play=table.token ? await request(table.id+'/play',table.token) : localStatus(table,true);
+            const play=table.token ? await request(table.id+'/play',table.token) : await localStatus(table,true);
             if (!play.state) return visit(table);
             launch(table,play);
           },true);
@@ -236,7 +268,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
         const nations=fields.map(f=>f.value);
         if (new Set(nations).size!==nations.length) throw new Error('Each player needs a different civilization.');
         table={id:'local-'+random().slice(0,12),nations};
-        save(table.id,{...startMatch(crypto.getRandomValues(new Uint32Array(1))[0]!,nations),revision:0});
+        await saveLocal(table.id,{...startMatch(crypto.getRandomValues(new Uint32Array(1))[0]!,nations),revision:0});
       } else {
         const token=random();
         const s=await request('create',token,{nation:first.value});
@@ -260,8 +292,9 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
         heading('Forget this campaign?');
         text('p',t.token ? 'Removing this seat from this browser ends your access to room '+t.id+'.' : 'This removes the saved hot seat campaign for '+title+'.');
         button('Keep campaign',home,true);
-        button('Forget campaign',()=>{
+        button('Forget campaign',async ()=>{
           save('seats',tables().filter(row=>row.id!==t.id));
+          await deleteCompressedJson(t.id).catch(() => undefined);
           for (const key of [t.id,...Array.from({length:6},(_,i)=>t.id+'.draft.'+i)]) localStorage.removeItem(prefix+key);
           home();
         });

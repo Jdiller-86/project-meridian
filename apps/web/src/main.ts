@@ -68,10 +68,13 @@ async function bootstrap(): Promise<void> {
   const updateSound = () => {
     const icon = '/assets/ui/controls/frames/ctrl_audio_' + (sound.muted ? 'mute' : 'on') + '.png';
     mute.querySelector('img')!.src = titleSound.querySelector('img')!.src = icon;
+    const label = sound.muted ? 'Enable game sounds' : 'Mute game sounds';
     mute.setAttribute('aria-pressed', String(sound.muted));
-    mute.dataset.tip = sound.muted ? 'Enable game sounds' : 'Mute game sounds';
+    mute.setAttribute('aria-label', label);
+    mute.dataset.tip = label;
     titleSound.setAttribute('aria-pressed', String(sound.muted));
-    titleSound.dataset.tip = mute.dataset.tip;
+    titleSound.setAttribute('aria-label', label);
+    titleSound.dataset.tip = label;
   };
   titleSound.onclick = mute.onclick = () => { sound.toggle(); updateSound(); };
   updateSound();

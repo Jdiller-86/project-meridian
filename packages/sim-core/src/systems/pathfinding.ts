@@ -166,62 +166,113 @@ export function findPath(
   const targetTile = tiles[getTileIndex(target.x, target.y, width)]!;
   if (costOf(targetTile) === null) return null;
 
-  const key = (c: GridCoord) => `${c.x},${c.y}`;
-  const startKey = key(start);
-  const goalKey = key(target);
+  const startIdx = getTileIndex(start.x, start.y, width);
+  const goalIdx = getTileIndex(target.x, target.y, width);
+  const totalTiles = width * height;
 
   // Preserve established route choices on road-only maps. Track lowers the possible cost of a step.
-  const minimumStep = tiles.some(tile => tile.hasRailroad) ? 1 / CARAVANS.railTilesPerMove : 1 / 3;
-  const open: GridCoord[] = [start];
-  const cameFrom = new Map<string, GridCoord>();
-  const gScore = new Map<string, number>([[startKey, 0]]);
-  const fScore = new Map<string, number>([[startKey, chebyshevDistance(start, target, width)]]);
+  const minimumStep =
+    unitDef.domain === 'land' && tiles.some(tile => tile.hasRailroad) ? 1 / CARAVANS.railTilesPerMove : 1 / 3;
+  const cameFrom = new Int32Array(totalTiles).fill(-1);
+  const gScore = new Float64Array(totalTiles).fill(Infinity);
+  gScore[startIdx] = 0;
+  const heapIdx: number[] = [startIdx];
+  const heapScore: number[] = [chebyshevDistance(start, target, width)];
+  const heapSeq: number[] = [0];
+  let nextSeq = 1;
 
-  while (open.length > 0) {
-    let bestIdx = 0;
-    let bestF = fScore.get(key(open[0]!)) ?? Infinity;
-    for (let i = 1; i < open.length; i++) {
-      const f = fScore.get(key(open[i]!)) ?? Infinity;
-      if (f < bestF) {
-        bestF = f;
-        bestIdx = i;
-      }
+  const heapLess = (scoreA: number, seqA: number, scoreB: number, seqB: number) =>
+    scoreA < scoreB || (scoreA === scoreB && seqA < seqB);
+  const heapPush = (idx: number, score: number) => {
+    const seq = nextSeq++;
+    let i = heapIdx.length;
+    heapIdx.push(idx);
+    heapScore.push(score);
+    heapSeq.push(seq);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (!heapLess(score, seq, heapScore[p]!, heapSeq[p]!)) break;
+      heapIdx[i] = heapIdx[p]!;
+      heapScore[i] = heapScore[p]!;
+      heapSeq[i] = heapSeq[p]!;
+      i = p;
     }
+    heapIdx[i] = idx;
+    heapScore[i] = score;
+    heapSeq[i] = seq;
+  };
+  const heapPop = () => {
+    const top = heapIdx[0]!;
+    const lastIdx = heapIdx.pop()!;
+    const lastScore = heapScore.pop()!;
+    const lastSeq = heapSeq.pop()!;
+    if (heapIdx.length > 0) {
+      let i = 0;
+      const n = heapIdx.length;
+      while (true) {
+        let smallest = i;
+        let sScore = lastScore;
+        let sSeq = lastSeq;
+        const l = i * 2 + 1;
+        const r = l + 1;
+        if (l < n && heapLess(heapScore[l]!, heapSeq[l]!, sScore, sSeq)) {
+          smallest = l;
+          sScore = heapScore[l]!;
+          sSeq = heapSeq[l]!;
+        }
+        if (r < n && heapLess(heapScore[r]!, heapSeq[r]!, sScore, sSeq)) {
+          smallest = r;
+        }
+        if (smallest === i) break;
+        heapIdx[i] = heapIdx[smallest]!;
+        heapScore[i] = heapScore[smallest]!;
+        heapSeq[i] = heapSeq[smallest]!;
+        i = smallest;
+      }
+      heapIdx[i] = lastIdx;
+      heapScore[i] = lastScore;
+      heapSeq[i] = lastSeq;
+    }
+    return top;
+  };
 
-    const current = open.splice(bestIdx, 1)[0]!;
-    const currentKey = key(current);
-    if (currentKey === goalKey) {
+  const closed = new Uint8Array(totalTiles);
+  while (heapIdx.length > 0) {
+    const currentIdx = heapPop();
+    if (closed[currentIdx]) continue;
+    closed[currentIdx] = 1;
+    const current = { x: currentIdx % width, y: (currentIdx / width) | 0 };
+    if (currentIdx === goalIdx) {
       const path: GridCoord[] = [];
-      let curr: GridCoord | undefined = current;
-      while (curr && key(curr) !== startKey) {
-        path.unshift(curr);
-        curr = cameFrom.get(key(curr));
+      let curr = currentIdx;
+      while (curr !== -1 && curr !== startIdx) {
+        path.push({ x: curr % width, y: (curr / width) | 0 });
+        curr = cameFrom[curr]!;
       }
-      return { path, totalCost: gScore.get(goalKey) ?? 0 };
+      path.reverse();
+      return { path, totalCost: gScore[goalIdx]! };
     }
 
-    const currentG = gScore.get(currentKey) ?? Infinity;
-    const from = tiles[getTileIndex(current.x, current.y, width)]!;
+    const currentG = gScore[currentIdx]!;
+    const from = tiles[currentIdx]!;
     for (const neighbor of getNeighbors8(current, width, height)) {
-      const nKey = key(neighbor);
-      const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
-      const stepCost = costOf(nTile,from);
+      const nIdx = getTileIndex(neighbor.x, neighbor.y, width);
+      if (closed[nIdx]) continue;
+      const nTile = tiles[nIdx]!;
+      const stepCost = costOf(nTile, from);
       if (stepCost === null) continue;
       const knownCamp = nTile.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians' &&
         (!observer || getTileVisibility(observer, neighbor.x, neighbor.y, width) !== 'UNEXPLORED');
-      if (nKey !== goalKey && (knownCamp || foreign.has(getTileIndex(neighbor.x, neighbor.y, width)))) continue;
+      if (nIdx !== goalIdx && (knownCamp || foreign.has(nIdx))) continue;
 
       const crossing = crossesShore(unitDef, from, nTile) &&
         (!observer || [from, nTile].every(t => getTileVisibility(observer, t.x, t.y, width) !== 'UNEXPLORED'));
       const weight = crossing ? unitDef.move : stepCost;
       const tentativeG = roundMoves(currentG + weight);
-      if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
-        cameFrom.set(nKey, current);
-        gScore.set(nKey, tentativeG);
-        fScore.set(nKey, tentativeG + minimumStep * chebyshevDistance(neighbor, target, width));
-        if (!open.some((o) => o.x === neighbor.x && o.y === neighbor.y)) {
-          open.push(neighbor);
-        }
+      if (tentativeG < gScore[nIdx]!) {
+        cameFrom[nIdx] = currentIdx;
+        gScore[nIdx] = tentativeG;
+        heapPush(nIdx, tentativeG + minimumStep * chebyshevDistance(neighbor, target, width));
       }
     }
   }
@@ -234,6 +285,21 @@ export interface ReachableTile {
   cost: number;
   isAttackTarget: boolean;
   shot?: boolean;
+  parent?: GridCoord;
+}
+
+export function reachablePath(reachable: Map<string, ReachableTile>, target: GridCoord): GridCoord[] {
+  const path: GridCoord[] = [];
+  let curr: GridCoord | undefined = target;
+  let guard = reachable.size + 1;
+  while (curr && guard-- > 0) {
+    const entry = reachable.get(`${curr.x},${curr.y}`);
+    if (!entry) break;
+    path.push(entry.coord);
+    curr = entry.parent;
+  }
+  path.reverse();
+  return path;
 }
 
 // A fresh order can enter one adjacent costly tile with any movement left.
@@ -307,24 +373,85 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
   const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
   const key = (c: GridCoord) => `${c.x},${c.y}`;
 
-  const bestCost = new Map<string, number>([[key(start), 0]]);
-  const queue: Array<{ coord: GridCoord; cost: number }> = [{ coord: start, cost: 0 }];
+  const startIdx = getTileIndex(start.x, start.y, width);
+  const bestCost = new Float64Array(width * height).fill(Infinity);
+  bestCost[startIdx] = 0;
+  const heapIdx: number[] = [startIdx];
+  const heapCost: number[] = [0];
+  const heapSeq: number[] = [0];
+  let nextSeq = 1;
 
-  while (queue.length > 0) {
-    queue.sort((a, b) => a.cost - b.cost);
-    const current = queue.shift()!;
-    const currentKey = key(current.coord);
-    if (current.cost > (bestCost.get(currentKey) ?? Infinity)) continue;
-    const from = tiles[getTileIndex(current.coord.x, current.coord.y, width)]!;
+  const nodeLess = (costA: number, seqA: number, costB: number, seqB: number) =>
+    costA < costB || (costA === costB && seqA < seqB);
+  const pushNode = (idx: number, cost: number) => {
+    const seq = nextSeq++;
+    let i = heapIdx.length;
+    heapIdx.push(idx);
+    heapCost.push(cost);
+    heapSeq.push(seq);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (!nodeLess(cost, seq, heapCost[p]!, heapSeq[p]!)) break;
+      heapIdx[i] = heapIdx[p]!;
+      heapCost[i] = heapCost[p]!;
+      heapSeq[i] = heapSeq[p]!;
+      i = p;
+    }
+    heapIdx[i] = idx;
+    heapCost[i] = cost;
+    heapSeq[i] = seq;
+  };
+  const popNode = (): { idx: number; cost: number } => {
+    const idx = heapIdx[0]!;
+    const cost = heapCost[0]!;
+    const lastIdx = heapIdx.pop()!;
+    const lastCost = heapCost.pop()!;
+    const lastSeq = heapSeq.pop()!;
+    if (heapIdx.length > 0) {
+      let i = 0;
+      const n = heapIdx.length;
+      while (true) {
+        let smallest = i;
+        let sCost = lastCost;
+        let sSeq = lastSeq;
+        const l = i * 2 + 1;
+        const r = l + 1;
+        if (l < n && nodeLess(heapCost[l]!, heapSeq[l]!, sCost, sSeq)) {
+          smallest = l;
+          sCost = heapCost[l]!;
+          sSeq = heapSeq[l]!;
+        }
+        if (r < n && nodeLess(heapCost[r]!, heapSeq[r]!, sCost, sSeq)) {
+          smallest = r;
+        }
+        if (smallest === i) break;
+        heapIdx[i] = heapIdx[smallest]!;
+        heapCost[i] = heapCost[smallest]!;
+        heapSeq[i] = heapSeq[smallest]!;
+        i = smallest;
+      }
+      heapIdx[i] = lastIdx;
+      heapCost[i] = lastCost;
+      heapSeq[i] = lastSeq;
+    }
+    return { idx, cost };
+  };
 
-    for (const neighbor of getNeighbors8(current.coord, width, height)) {
+  while (heapIdx.length > 0) {
+    const current = popNode();
+    if (current.cost > bestCost[current.idx]!) continue;
+    const fromCoord = { x: current.idx % width, y: (current.idx / width) | 0 };
+    const from = tiles[current.idx]!;
+
+    for (const neighbor of getNeighbors8(fromCoord, width, height)) {
+      const nIdx = getTileIndex(neighbor.x, neighbor.y, width);
       const nKey = key(neighbor);
-      const nTile = tiles[getTileIndex(neighbor.x, neighbor.y, width)]!;
+      const nTile = tiles[nIdx]!;
       const crossing = crossesShore(unitDef, from, nTile);
-      const stepCost = terrainCost(nTile,from);
+      const stepCost = terrainCost(nTile, from);
       if (stepCost === null) continue;
 
-      const owner = foreign.get(getTileIndex(neighbor.x, neighbor.y, width)) ??
+      const owner = foreign.get(nIdx) ??
         (nTile.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians' ? 'civ_barbarians' : undefined);
       if (owner) {
         if (
@@ -335,7 +462,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
           atWar(state, unit.ownerCivId, owner) &&
           !result.has(nKey)
         ) {
-          result.set(nKey, { coord: neighbor, cost: current.cost + 1, isAttackTarget: true });
+          result.set(nKey, { coord: neighbor, cost: current.cost + 1, isAttackTarget: true, parent: current.idx === startIdx ? undefined : fromCoord });
         }
         continue;
       }
@@ -344,11 +471,11 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
       const canStep = nextCost <= movement || (current.cost === 0 && movement > 0);
       if (!canStep) continue;
 
-      if (nextCost < (bestCost.get(nKey) ?? Infinity)) {
-        bestCost.set(nKey, nextCost);
-        result.set(nKey, { coord: neighbor, cost: nextCost, isAttackTarget: false });
+      if (nextCost < bestCost[nIdx]!) {
+        bestCost[nIdx] = nextCost;
+        result.set(nKey, { coord: neighbor, cost: nextCost, isAttackTarget: false, parent: current.idx === startIdx ? undefined : fromCoord });
         if (nextCost < movement) {
-          queue.push({ coord: neighbor, cost: nextCost });
+          pushNode(nIdx, nextCost);
         }
       }
     }

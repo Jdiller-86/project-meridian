@@ -293,9 +293,10 @@ export class CampaignGuide {
     if (this.current === 'destination' && !this.tileBounds())
       copy = 'Choose a blue-washed tile to move this turn, or a farther destination for a multi-turn march.';
     const guideReading = byId('guide-reading');
-    guideReading.hidden = !dialog;
-    if (dialog) {
-      const key = 'mechanics/' + reading[this.current];
+    const article = reading[this.current];
+    guideReading.hidden = !article;
+    if (article) {
+      const key = 'mechanics/' + article;
       if (guideReading.firstElementChild?.getAttribute('data-codex') !== key) guideReading.replaceChildren(codexLink(key));
     }
     if (byId('guide-heading').textContent !== title) byId('guide-heading').textContent = title;

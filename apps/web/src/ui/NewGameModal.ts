@@ -84,6 +84,9 @@ export class NewGameModal {
     };
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
       this.dialog.close();
+    for (const label of this.dialog.querySelectorAll<HTMLElement>('.setup-label[data-dropdown]')) {
+      label.onclick = () => this.dialog.querySelector<CartographyDropdown>('#' + label.dataset.dropdown)?.trigger.click();
+    }
     form.onsubmit = (e) => {
       e.preventDefault();
       if (!form.reportValidity()) return;
@@ -98,10 +101,10 @@ export class NewGameModal {
       });
     };
   }
-  open(start: (settings: CampaignSettings) => void) {
+  open(start: (settings: CampaignSettings) => void, defaultGuided = false) {
     this.start = start;
     this.player.value = '';
-    this.dialog.querySelector<HTMLInputElement>('#setup-tutorial')!.checked = false;
+    this.dialog.querySelector<HTMLInputElement>('#setup-tutorial')!.checked = defaultGuided;
     this.preview();
     this.dialog.showModal();
     this.player.trigger.focus();
@@ -109,6 +112,8 @@ export class NewGameModal {
   private preview() {
     const civ = CIVS_BY_ID[this.player.value];
     this.dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled = !civ;
+    const hint = this.dialog.querySelector<HTMLElement>('#setup-hint');
+    if (hint) hint.textContent = civ ? '' : 'Choose a civilization to start.';
     this.dialog.querySelector<HTMLElement>('.setup-preview')!.hidden = !civ;
     if (!civ) return;
     this.dialog.querySelector<HTMLImageElement>('.civ-portrait')!.src = leaderPortrait(civ.id);

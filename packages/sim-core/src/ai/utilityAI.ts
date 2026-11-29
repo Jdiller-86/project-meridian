@@ -29,7 +29,7 @@ import {
   isProductionAvailable,
   getAvailableTechs,
 } from '../systems/economy.js';
-import { findPath, getReachableTiles } from '../systems/pathfinding.js';
+import { findPath, getReachableTiles, reachablePath } from '../systems/pathfinding.js';
 import { hasBit } from '../systems/visibility.js';
 
 const same = (a: GridCoord, b: GridCoord) => a.x === b.x && a.y === b.y;
@@ -292,7 +292,7 @@ export function runAiTurn(
         !courtActionBlock(state, civId, other.id, 'DECLARE_FRIENDSHIP'))
         issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: other.id });
       else if (!other.isHuman && pair.status !== 'war' && !pair.deals.length && state.turn % TRADE_DURATION === 1) {
-        const terms = merchantOffer(state, civ, other);
+        const terms = merchantOffer(state, state.civs[state.activeCivIndex]!, other);
         if (terms && canFund(terms.offer.gold)) issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
       }
     }
@@ -347,12 +347,13 @@ export function runAiTurn(
       const project = city.productionQueue[0];
       const available = getAvailableBuilds(state, city);
       const eligible = project && isProductionAvailable(available, project);
+      const currentCiv = state.civs[state.activeCivIndex]!;
       const focus =
         project?.kind === 'wonder'
           ? 'production'
-          : civ.era >= 2 &&
+          : currentCiv.era >= 2 &&
               city.population >= 3 &&
-              (leader.personality.style === 'Expansionist' || civ.gold < 50)
+              (leader.personality.style === 'Expansionist' || currentCiv.gold < 50)
             ? 'trade'
             : 'balanced';
       if (focus !== city.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus });
@@ -440,7 +441,8 @@ export function runAiTurn(
           issue({ type: 'FOUND_CITY', settlerId: u.id });
         continue;
       }
-      const reachable = [...getReachableTiles(state, u.id).values()];
+      const reachableMap = getReachableTiles(state, u.id);
+      const reachable = [...reachableMap.values()];
       const attacks = reachable
         .filter((t) => t.isAttackTarget && isVisible(state, t.coord))
         .map((t) => {
@@ -469,7 +471,7 @@ export function runAiTurn(
       for (const { t } of attacks) {
         if (!state.units[u.id]?.movesLeft) break;
         if (!t.shot && distance(state, u.pos, t.coord) > 1) {
-          const approach = findPath(state, u.id, t.coord)?.path.slice(0, -1);
+          const approach = reachablePath(reachableMap, t.coord).slice(0, -1);
           if (approach?.length) issue({ type: 'MOVE_UNIT', unitId: u.id, path: approach });
         }
         const now = state.units[u.id]!;
@@ -539,13 +541,10 @@ export function runAiTurn(
         continue;
       const orders = candidates
         .filter((c) => c.score === best)
-        .map(({ t, score }) => {
-          const path =
-            distance(state, u.pos, t.coord) === 1
-              ? [t.coord]
-              : (findPath(state, u.id, t.coord)?.path ?? []);
-          return { score, cmd: { type: 'MOVE_UNIT' as const, unitId: u.id, path } };
-        })
+        .map(({ t, score }) => ({
+          score,
+          cmd: { type: 'MOVE_UNIT' as const, unitId: u.id, path: reachablePath(reachableMap, t.coord) },
+        }))
         .filter((c) => c.cmd.path.length);
       issue(choose(orders));
     }

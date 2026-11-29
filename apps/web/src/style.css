@@ -1,13 +1,20 @@
 @import '@fontsource-variable/cinzel/wght.css';
 @import '@fontsource-variable/source-sans-3/wght.css';
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --font-display: 'Cinzel Variable', Georgia, serif;
   --font-body: 'Source Sans 3 Variable', system-ui, -apple-system, sans-serif;
   --bg-walnut: rgba(29, 22, 16, 0.93);
   --bg-walnut-solid: #1d1610;
   --bg-parchment-dark: rgba(45, 34, 24, 0.92);
+  --surface-paper: #f4e8cf;
+  --surface-vellum: #e9d5ac;
+  --surface-pine: #374335;
+  --ink-primary: #342516;
+  --ink-muted: #604831;
+  --ink-ivory: #fff3d6;
   --border-brass: #8c6d3b;
+  --border-rule: #b6a078;
   --border-ink: #120d09;
   --text-parchment: #f3e7cf;
   --text-muted: #bfa988;
@@ -563,19 +570,31 @@ body,
   filter: saturate(0.55);
 }
 .end-turn.hud-btn-ready:not(:disabled) {
-  animation: turn-glow 2s ease-in-out infinite alternate;
+  position: relative;
   box-shadow: 0 0 16px #fbc35f;
+}
+.end-turn.hud-btn-ready:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 4px 3px #ffda7a, 0 0 24px 9px #e8a83a99;
+  opacity: 0;
+  animation: turn-glow 2s ease-in-out infinite alternate;
 }
 @keyframes turn-glow {
   to {
-    box-shadow:
-      0 0 4px 3px #ffda7a,
-      0 0 24px 9px #e8a83a99;
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .end-turn.hud-btn-ready:not(:disabled) {
+  .end-turn.hud-btn-ready:not(:disabled)::after {
     animation: none;
+    opacity: 0.7;
+  }
+  .hud-btn, .start-order, .city-sections button, #council-offices button, #turn-alerts button {
+    transition-duration: 0s !important;
   }
 }
 
@@ -1177,8 +1196,13 @@ body,
 .minimap-frame canvas {width:100%;height:auto;display:block;touch-action:none;cursor:var(--cursor-sight);}
 #turn-alerts {display:flex;flex-direction:column;align-items:flex-end;gap:4px;overflow-y:auto;max-height:27dvh;pointer-events:auto;}
 #turn-alerts:empty {display:none;}
-#turn-alerts button {font:650 .85rem var(--font-body);color:#382515;background:#eddbb7;border:4px solid transparent;border-image:var(--button-art) 30 42 fill / 6px 8px;padding:2px 8px;cursor: var(--cursor-action);}
-#turn-alerts button:hover {background:#6a502b;}
+#turn-alerts button {font:650 .85rem var(--font-body);color:var(--ink-primary);background:#eddbb7;border:4px solid transparent;border-image:var(--button-art) 30 42 fill / 6px 8px;padding:2px 8px;cursor: var(--cursor-action);}
+#turn-alerts button:hover {background:#6a502b;color:var(--ink-ivory);}
+.setup-label { cursor: var(--cursor-action); }
+.setup-advanced { border-top: 1px solid var(--border-rule); padding-top: 8px; display: grid; gap: 10px; }
+.setup-advanced summary { font-weight: 650; color: var(--ink-primary); cursor: var(--cursor-action); padding-block: 4px; }
+#setup-hint { color: var(--ink-muted); font-size: .9rem; margin-inline: auto 8px; }
+#setup-hint:empty { display: none; }
 @media(max-width:700px){.hud-bottom{flex-wrap:wrap;gap:4px;}.minimap-dock{order:2;}.unit-bar{flex-basis:100%;max-width:100%;}#turn-alerts button{min-height:36px;}}
 @media(max-height:480px){#turn-alerts{max-height:22dvh;}.hud-side{pointer-events:auto;}}
 
@@ -1364,12 +1388,6 @@ input::-webkit-search-cancel-button { appearance: none; margin: 0; }
 }
 .minimap-frame[open] summary::before { transform: rotate(135deg); }
 
-@media (max-height: 560px) {
-  #city-modal .modal-card { max-height: 90dvh; overflow-y: auto; display: block; }
-  #city-modal .modal-card > * + * { margin-top: 10px; }
-  #city-modal .modal-list { overflow: visible; }
-  #city-modal .modal-header { position: sticky; top: 0; background: #f3e6cb; z-index: 1; }
-}
 @media (min-width: 701px) and (max-width: 1080px) {
   .hud-bottom { padding-right: 116px; }
   .unit-bar { max-width: 100%; min-width: 0; }
@@ -1401,7 +1419,7 @@ input::-webkit-search-cancel-button { appearance: none; margin: 0; }
   #hud #header-actions button { display: flex; align-items: center; justify-content: start; gap: 5px; }
   #hud #header-actions .icon-control { width: auto; height: auto; padding-inline: 5px; border-radius: 2px; color: #fff1d6; }
   #hud #header-actions .icon-control img { width: 32px; height: 32px; }
-  #hud #header-actions .icon-control::after { content: attr(data-tip); font-family: var(--font-body); display: inline; position: static; width: auto; background: none; border: 0; padding: 0; font-size: .8rem; white-space: normal; text-align: left; }
+  #hud #header-actions .icon-control::after { content: attr(data-label); font-family: var(--font-body); display: inline; position: static; width: auto; background: none; border: 0; padding: 0; font-size: .8rem; white-space: normal; text-align: left; }
   #hud #header-actions button.hidden { display: none; }
 }
 .hud-topbar .topbar-group:first-child { min-width: 0; flex: 1; flex-wrap: nowrap; }
@@ -1455,9 +1473,16 @@ input::-webkit-search-cancel-button { appearance: none; margin: 0; }
   #advisor-council .modal-header { gap: 5px; }
   #advisor-council .modal-header h2 { font-size: 1.4rem; }
   #council-turn { font-size: .79rem; }
-  #council-offices button { padding: 1px; font-size: clamp(.64rem, 2.7vw,.84rem); }
+  #council-offices { overflow-x: auto; }
+  #council-offices button { padding: 4px 2px; min-width: 64px; font-size: clamp(.78rem, 2.8vw, .88rem); }
   .council-brief { padding-block: 10px; }
   .council-brief p { font-size: 1rem; }
+}
+@media (any-pointer: coarse) {
+  .hud-btn, #turn-alerts button, .minimap-frame summary, #codex-clear, .codex-book, #council-offices button {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 /* Ink, paper and brass for the small controls shared across the atlas. */

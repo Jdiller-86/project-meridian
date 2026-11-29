@@ -103,15 +103,19 @@ export class CartographyDropdown extends HTMLElement {
 
   private place = () => {
     const rect = this.trigger.getBoundingClientRect();
+    const listScrollH = this.list.scrollHeight;
     const below = window.innerHeight - rect.bottom - 6;
     const above = rect.top - 6;
-    const up = below < Math.min(260, this.list.scrollHeight) && above > below;
+    const up = below < Math.min(260, listScrollH) && above > below;
+    const minW = Math.min(rect.width, window.innerWidth - 12);
+    const maxH = Math.max(0, Math.min(280, up ? above : below));
+    const listW = Math.max(minW, this.list.offsetWidth);
+    const listH = Math.min(maxH, this.list.offsetHeight || listScrollH);
     const style = this.list.style;
-    style.minWidth = Math.min(rect.width, window.innerWidth - 12) + 'px';
-    style.maxHeight = Math.max(0, Math.min(280, up ? above : below)) + 'px';
-    style.left =
-      Math.max(6, Math.min(rect.left, window.innerWidth - this.list.offsetWidth - 6)) + 'px';
-    style.top = (up ? rect.top - this.list.offsetHeight : rect.bottom) + 'px';
+    style.minWidth = minW + 'px';
+    style.maxHeight = maxH + 'px';
+    style.left = Math.max(6, Math.min(rect.left, window.innerWidth - listW - 6)) + 'px';
+    style.top = (up ? rect.top - listH : rect.bottom) + 'px';
   };
 
   private highlight(index: number) {

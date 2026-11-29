@@ -28,7 +28,7 @@ import {
   type ResourceId,
 } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
-import { getNeighbors8, getTileIndex } from '../grid/iso.js';
+import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, Civilization, GameState, Tile, Unit } from '../state/types.js';
 import { recomputeVisibility } from './visibility.js';
 
@@ -129,17 +129,35 @@ export function tileYields(
   return yields;
 }
 
+function cityOwnedTiles(state: GameState, city: City): Array<{ tile: Tile; index: number }> {
+  const { width, height, tiles } = state.map;
+  const r = Math.max(5, city.borderLevel);
+  const owned: Array<{ tile: Tile; index: number }> = [];
+  const y0 = Math.max(0, city.pos.y - r);
+  const y1 = Math.min(height - 1, city.pos.y + r);
+  const maxDx = Math.min(r, Math.floor((width - 1) / 2));
+  for (let y = y0; y <= y1; y++) {
+    for (let dx = -maxDx; dx <= maxDx; dx++) {
+      const index = y * width + wrapX(city.pos.x + dx, width);
+      const tile = tiles[index]!;
+      if (tile.ownerCityId === city.id) owned.push({ tile, index });
+    }
+  }
+  return owned;
+}
+
 export function cityWorkforce(state: GameState, city: City) {
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
-  const plots = state.map.tiles.filter(t => t.ownerCityId === city.id &&
-    (t.x !== city.pos.x || t.y !== city.pos.y)).map(tile => {
-    const yields = tileYields(tile, civ, city);
-    const { food, prod, trade } = yields;
-    const score = city.focus === 'balanced' ? food * 1.4 + prod * 1.3 + trade :
-      food + prod + trade + 2 * (city.focus === 'food' ? food : city.focus === 'production' ? prod : trade);
-    const locked = city.lockedTiles.some(p => p.x === tile.x && p.y === tile.y);
-    return { tile, yields, score, locked };
-  });
+  const plots = cityOwnedTiles(state, city)
+    .filter(({ tile }) => tile.x !== city.pos.x || tile.y !== city.pos.y)
+    .map(({ tile }) => {
+      const yields = tileYields(tile, civ, city);
+      const { food, prod, trade } = yields;
+      const score = city.focus === 'balanced' ? food * 1.4 + prod * 1.3 + trade :
+        food + prod + trade + 2 * (city.focus === 'food' ? food : city.focus === 'production' ? prod : trade);
+      const locked = city.lockedTiles.some(p => p.x === tile.x && p.y === tile.y);
+      return { tile, yields, score, locked };
+    });
   plots.sort((a, b) => Number(b.locked) - Number(a.locked) ||
     Number(!!b.tile.improvement) - Number(!!a.tile.improvement) || b.score - a.score);
   const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
@@ -152,8 +170,8 @@ export function terraformPlots(state: GameState, city: City) {
   if (!civ.unlockedTechs.includes(EARTHWORKS_TECH.id)) return [];
   const occupied = new Set([...Object.values(state.cities), ...Object.values(state.units)
     .filter(unit => atWar(state, civ.id, unit.ownerCivId))].map(actor => getTileIndex(actor.pos.x, actor.pos.y, state.map.width)));
-  return state.map.tiles.flatMap((tile, index) => {
-    if (tile.ownerCityId !== city.id || tile.ownerCivId !== civ.id || occupied.has(index) ||
+  return cityOwnedTiles(state, city).flatMap(({ tile, index }) => {
+    if (tile.ownerCivId !== civ.id || occupied.has(index) ||
         tile.hasRuins || tile.hasVillage || tile.hasBarbarianCamp) return [];
     const work = EARTHWORKS_TECH.earthworks!.find(rule => rule.from === tile.terrain);
     return work ? [{tile, work}] : [];
@@ -274,9 +292,10 @@ export function getAvailableBuilds(
   );
   const cities = Object.values(state.cities);
   const owned = cities.filter((c) => c.ownerCivId === city.ownerCivId);
+  const cityTerrains = new Set(cityOwnedTiles(state, city).map(({ tile }) => tile.terrain));
   const buildings = BUILDING_LIST.filter((b) => {
     if (b.unlockTech && !unlocked.has(b.unlockTech)) return false;
-    if (b.requiresOwnedTerrain && !state.map.tiles.some(t => t.ownerCityId === city.id && t.terrain === b.requiresOwnedTerrain)) return false;
+    if (b.requiresOwnedTerrain && !cityTerrains.has(b.requiresOwnedTerrain)) return false;
     if (b.kind === 'building') return !city.buildings.includes(b.id);
     if (b.program) return city.buildings.includes(b.program.venue);
     if (b.kind === 'project') {

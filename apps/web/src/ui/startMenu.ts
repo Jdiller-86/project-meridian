@@ -12,11 +12,13 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
   const choices = document.getElementById('campaign-choices')!;
   const status = document.getElementById('start-status')!;
   const resume = document.querySelector<HTMLButtonElement>('#start-continue')!;
+  const guidedStart = document.querySelector<HTMLButtonElement>('#start-guided')!;
   let latest: SaveInfo | undefined;
   async function refresh() {
     try {
       latest = (await listSaves()).find(s => s.id === s.campaignId && s.turn > 0);
       resume.hidden = !latest;
+      guidedStart.hidden = !!latest;
       if (latest) resume.querySelector('small')!.textContent = (latest.scenarioName ?? latest.civilization) + ' · Turn ' + latest.turn;
       status.textContent = '';
     } catch { status.textContent = 'Saved games are unavailable. You can still start a new campaign.'; }
@@ -81,9 +83,13 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
       const ready = await saveGameState(id, state, history).then(() => true, () => false);
       enter({state, history, tutorial:guided ? 'welcome' : undefined}, id, ready, true);
     };
+    guidedStart.onclick = () => {
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+      return start(createInitialGameState(seed, 28, 28, 4, 'rome', 'Settler', { worldType: 'Continents', startingForces: 'Escorted' }), true);
+    };
     document.getElementById('start-scenarios')!.onclick = () => openScenarioAtlas({start:id => start(createScenarioGame(id))});
     document.getElementById('start-new')!.onclick = () => setup.open(s => start(createInitialGameState(
       s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
-      {worldType:s.worldType, startingForces:s.startingForces}), s.guided));
+      {worldType:s.worldType, startingForces:s.startingForces}), s.guided), !latest);
   });
 }

@@ -13,12 +13,13 @@ import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
 import { assessDeal, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, relation } from './diplomacy.js';
 import {
-  calculateRushBuyCost,
   cityWorkforce,
   growthPlots,
   tileYields,
   getProductionItemCost,
   getAvailableBuilds,
+  isProductionAvailable,
+  productionGoldPrice,
   computeCityYields,
   computeEmpireIncome,
   getAvailableTechs,
@@ -420,7 +421,9 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     if (scout) {
       let best = 0;
       for (const step of getNeighbors8(scout.pos, width, height)) {
+        const stepTile = tiles[getTileIndex(step.x, step.y, width)]!;
         if (
+          stepTile.hasBarbarianCamp ||
           getTileVisibility(human, step.x, step.y, width) !== 'VISIBLE' ||
           visibleHostiles.some((u) => distance(step, u.pos) <= 1) ||
           units.some((u) => u.ownerCivId !== human.id && distance(step, u.pos) === 0) ||
@@ -428,7 +431,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
             (c) => c.ownerCivId !== human.id && distance(step, c.pos) === 0,
           ) ||
           getTileMoveCost(
-            tiles[getTileIndex(step.x, step.y, width)]!,
+            stepTile,
             UNITS_BY_ID[scout.typeId]!,
             human.unlockedTechs,
           ) === null
@@ -503,20 +506,16 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
           'Build ' + build.name + ' in ' + city.name,
           { type: 'SET_PRODUCTION', cityId: city.id, kind: build.kind === 'module' ? 'wonder' : build.kind, id: build.id },
         );
-    } else if (active.kind !== 'wonder' && income.gold >= 0) {
+    } else if (
+      active.kind !== 'wonder' &&
+      !(active.kind === 'project' && BUILDINGS_BY_ID[active.id]?.program) &&
+      income.gold >= 0
+    ) {
       const cost = getProductionItemCost(active.kind, active.id, human);
-      const price = calculateRushBuyCost(
-        cost,
-        city.productionProgress,
-        active.kind === 'unit' && human.era === 4
-          ? CIVS_BY_ID[human.templateId]!.effects.unitRushDiscount
-          : 0,
-      );
+      const price = productionGoldPrice(human, active, city.productionProgress);
       if (price > human.gold)
         trade.message += ` Let ${city.name} finish its current commission through production. Rushing it would cost ${price} gold, ${price - human.gold} more than the treasury holds.`;
-      const valid =
-        active.kind !== 'unit' ||
-        getAvailableBuilds(state, city).units.some((u) => u.id === active.id);
+      const valid = isProductionAvailable(getAvailableBuilds(state, city), active);
       if (
         valid &&
         price > 0 &&

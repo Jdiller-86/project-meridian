@@ -16,6 +16,7 @@
         <div class="start-device" aria-hidden="true"><img src="/assets/title/rose.webp" width="96" height="96" alt="" /></div>
         <h1 id="start-title"><span>Project</span>Meridian</h1>
         <nav id="campaign-choices" aria-label="Campaign menu" inert>
+          <button id="start-guided" class="start-order" hidden>First campaign <small>Guided · Settler · Rome</small></button>
           <button id="start-continue" class="start-order" hidden>Continue campaign <small></small></button>
           <button id="start-manual" class="start-order" aria-haspopup="dialog">Load game</button>
           <button id="start-shared" class="start-order" aria-haspopup="dialog">Multiplayer</button>
@@ -59,7 +60,7 @@
     </dialog>
     <dialog id="shared-table" class="folio" aria-labelledby="table-title">
       <header><img id="table-portrait" src="/assets/title/rose.webp" alt=""><div><small id="table-kicker">Campaign table</small><h2 id="table-title">Multiplayer</h2></div>
-        <button class="hud-btn" id="table-close" aria-label="Return to main menu">Close</button></header>
+        <button class="hud-btn icon-control" id="table-close" aria-label="Return to main menu"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
       <section id="table-body"></section><p id="table-message" role="status" aria-live="polite"></p>
     </dialog>
     <main id="app" aria-label="Game map" inert>
@@ -86,13 +87,13 @@
             <button id="btn-codex" class="hud-btn" data-tip="Look up units, technologies, and game rules in the Codex (F1 or ?)." aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
           </div>
           <span class="header-settings" role="group" aria-label="Settings and sound">
-            <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
-            <button id="btn-mute" class="hud-btn icon-control" aria-pressed="false" aria-label="Mute game sounds" data-tip="Mute game sounds"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
+            <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
+            <button id="btn-mute" class="hud-btn icon-control" aria-pressed="false" aria-label="Mute game sounds" data-label="Sound" data-tip="Mute game sounds"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
           </span>
           <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
-          <button id="btn-save" class="hud-btn icon-control" aria-label="Save game" data-tip="Save game"><img src="/assets/ui/controls/frames/ctrl_save.png" alt="" /></button>
-          <button id="btn-load" class="hud-btn icon-control" aria-label="Load saved game" data-tip="Load saved game"><img src="/assets/ui/controls/frames/ctrl_load.png" alt="" /></button>
-          <button id="btn-main-menu" class="hud-btn icon-control" aria-label="Main menu" data-tip="Save and return to main menu"><img src="/assets/title/rose.webp" alt="" /></button>
+          <button id="btn-save" class="hud-btn icon-control" aria-label="Save game" data-label="Save" data-tip="Save game"><img src="/assets/ui/controls/frames/ctrl_save.png" alt="" /></button>
+          <button id="btn-load" class="hud-btn icon-control" aria-label="Load saved game" data-label="Load" data-tip="Load saved game"><img src="/assets/ui/controls/frames/ctrl_load.png" alt="" /></button>
+          <button id="btn-main-menu" class="hud-btn icon-control" aria-label="Main menu" data-label="Main menu" data-tip="Save and return to main menu"><img src="/assets/title/rose.webp" alt="" /></button>
 
         </div>
       </header>
@@ -102,7 +103,7 @@
       <div id="guide-map-slot"></div>
       <aside id="campaign-guide" aria-label="Guided tutorial" hidden>
         <img class="guide-illustration" src="/assets/title/rose.webp" alt="" width="32" height="32" />
-        <div id="guide-copy" aria-live="polite" aria-atomic="true"><h3 id="guide-heading"></h3><p id="guide-text"></p><span id="guide-reading" hidden></span></div>
+        <div id="guide-copy" aria-live="polite" aria-atomic="true"><h2 id="guide-heading"></h2><p id="guide-text"></p><span id="guide-reading" hidden></span></div>
         <button type="button" id="guide-skip" aria-label="Dismiss this hint" data-tip="Dismiss this hint"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button>
       </aside>
       <span id="ai-status" role="status"></span>
@@ -244,10 +245,10 @@
     <dialog id="guide-invitation" class="folio" aria-labelledby="guide-invite-title">
       <form method="dialog" class="folio-body">
         <div class="guide-pages">
-          <img src="/assets/title/field-guide.webp" width="840" height="280" alt="" />
+          <img src="/assets/title/field-guide.webp" width="840" height="280" loading="lazy" decoding="async" alt="" />
           <section class="guide-introduction">
             <h2 id="guide-invite-title" tabindex="-1" autofocus>Welcome to Meridian</h2>
-            <p>You lead a civilization, one turn at a time. Explore the map, grow your cities, and decide what your people will discover. A friendly village can help you discover Alphabet. A temple can grow your borders and advance your first government. You can win through science, wealth, culture, or conquest.</p>
+            <p>You lead a civilization, one turn at a time. Start by founding your capital, exploring the surrounding land, and choosing what your people build and study. You can win through science, wealth, culture, or conquest.</p>
             <details name="guide-question"><summary>What should I do on my first turn?</summary><p id="guide-first-turn"></p></details>
             <details name="guide-question"><summary>How do I win?</summary><dl id="guide-victories"></dl></details>
             <details name="guide-question"><summary>Where can I get advice?</summary><p>The tutorial starts with a short tour of the map screen, then guides your first orders. Visit the High Council for advice on your next move, open the Meridian Codex to look up a rule, or choose Victory to see how close you and your rivals are to winning. You can turn tutorial hints on or off in Settings during a campaign.</p></details>
@@ -296,22 +297,25 @@
         <header class="modal-header"><h2 id="setup-title">New campaign</h2><button type="button" class="hud-btn icon-control" data-close aria-label="Close campaign setup" data-tip="Close campaign setup"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <div class="setup-columns">
           <section class="setup-fields" aria-label="Campaign settings">
-            <div class="setup-field">Civilization<cartography-dropdown id="setup-player"></cartography-dropdown></div>
-            <div class="setup-field">Starting forces<cartography-dropdown id="setup-forces"></cartography-dropdown><p id="forces-help"></p></div>
-            <div class="setup-pair"><div class="setup-field">World type<cartography-dropdown id="setup-world"></cartography-dropdown></div>
-            <div class="setup-field">Map size<cartography-dropdown id="setup-size"></cartography-dropdown></div></div>
-            <div><div class="setup-pair"><div class="setup-field">AI opponents<cartography-dropdown id="setup-opponents"></cartography-dropdown></div>
-            <div class="setup-field">Difficulty<cartography-dropdown id="setup-difficulty"></cartography-dropdown></div></div><p id="difficulty-help"></p></div>
-            <label>Map seed <span class="seed-row"><input id="campaign-seed" name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
+            <div class="setup-field"><label class="setup-label" data-dropdown="setup-player">Civilization</label><cartography-dropdown id="setup-player"></cartography-dropdown></div>
+            <div><div class="setup-field"><label class="setup-label" data-dropdown="setup-difficulty">Difficulty</label><cartography-dropdown id="setup-difficulty"></cartography-dropdown></div><p id="difficulty-help"></p></div>
+            <details class="setup-advanced">
+              <summary>Map &amp; starting options</summary>
+              <div class="setup-field"><label class="setup-label" data-dropdown="setup-forces">Starting forces</label><cartography-dropdown id="setup-forces"></cartography-dropdown><p id="forces-help"></p></div>
+              <div class="setup-pair"><div class="setup-field"><label class="setup-label" data-dropdown="setup-world">World type</label><cartography-dropdown id="setup-world"></cartography-dropdown></div>
+              <div class="setup-field"><label class="setup-label" data-dropdown="setup-size">Map size</label><cartography-dropdown id="setup-size"></cartography-dropdown></div></div>
+              <div class="setup-field"><label class="setup-label" data-dropdown="setup-opponents">AI opponents</label><cartography-dropdown id="setup-opponents"></cartography-dropdown></div>
+              <label>Map seed <span class="seed-row"><input id="campaign-seed" name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
+            </details>
           </section>
           <div class="setup-reference">
-          <figure class="setup-chart"><img class="world-plate" src="/assets/worlds/continents.webp" alt="" width="528" height="180"/><figcaption id="world-help"></figcaption></figure>
+          <figure class="setup-chart"><img class="world-plate" src="/assets/worlds/continents.webp" loading="lazy" decoding="async" alt="" width="528" height="180"/><figcaption id="world-help"></figcaption></figure>
           <section class="setup-preview" aria-label="Civilization traits" aria-live="polite">
             <header><img class="civ-portrait" alt="" width="88" height="88"/><div><h3 class="civ-name"></h3><p class="civ-leader"></p></div></header>
             <h4 class="civ-trait"></h4><p class="civ-description"></p><dl></dl>
           </section></div>
         </div>
-        <footer><label class="setup-tutorial"><input type="checkbox" id="setup-tutorial"/> Include guided tutorial</label><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
+        <footer><label class="setup-tutorial"><input type="checkbox" id="setup-tutorial"/> Include guided tutorial</label><span id="setup-hint" role="status"></span><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
       </form>
     </dialog>
     <dialog id="victory-screen" class="folio" aria-labelledby="victory-heading">
@@ -325,7 +329,7 @@
           <nav id="victory-paths" aria-label="Victory paths"></nav>
           <div id="victory-tracks">
             <section class="victory-path" aria-labelledby="victory-path-name">
-              <header class="victory-plate"><div><h3 id="victory-path-name"></h3><p id="victory-rule"></p></div><img id="victory-illustration" alt="" /></header>
+              <header class="victory-plate"><div><h3 id="victory-path-name"></h3><p id="victory-rule"></p></div><img id="victory-illustration" width="240" height="150" decoding="async" alt="" /></header>
               <section class="victory-roadmap" aria-labelledby="victory-goal-label">
                 <header><h4 id="victory-goal-label">Current goal</h4><button type="button" class="hud-btn" id="victory-pin" aria-pressed="false"><img src="/assets/ui/folio/map-pin.webp" alt=""><span>Pin to map</span></button></header>
                 <strong id="victory-goal"></strong><p id="victory-goal-hint"></p>
@@ -350,7 +354,7 @@
           <div class="outcome-title"><img class="victory-seal" src="/assets/ui/icons/frames/victory.png" alt=""/><h2 id="endgame-title" tabindex="-1">Victory</h2></div>
           <p id="endgame-summary"></p>
         </div>
-        <img id="outcome-painting" alt=""/>
+        <img id="outcome-painting" width="320" height="200" decoding="async" alt=""/>
       </header>
       <nav id="report-nav" aria-label="Campaign report">
         <button class="hud-btn" data-page="result" aria-pressed="true">Result</button>
@@ -484,9 +488,9 @@
       <footer><strong id="rally-count" aria-live="polite"></strong><button class="hud-btn hud-btn-gold" id="rally-pick">Choose destination</button></footer>
     </dialog>
     <dialog id="era-dispatch" class="folio" aria-labelledby="era-title">
-      <header><img id="era-seal" alt=""><div><p id="era-date"></p><h2 id="era-title" tabindex="-1"></h2></div></header>
+      <header><img id="era-seal" width="56" height="56" decoding="async" alt=""><div><p id="era-date"></p><h2 id="era-title" tabindex="-1"></h2></div></header>
       <div class="era-pages">
-        <section id="era-arrival"><img id="era-painting" alt=""><p id="era-bonus"></p></section>
+        <section id="era-arrival"><img id="era-painting" width="480" height="270" decoding="async" alt=""><p id="era-bonus"></p></section>
         <section class="era-roll" aria-labelledby="era-roll-title"><header><h3 id="era-roll-title">Unit upgrades</h3><strong id="era-gold"></strong></header>
           <p id="era-instructions"></p><ul id="era-units"></ul></section>
       </div>
@@ -525,7 +529,7 @@
     <dialog id="city-modal" aria-labelledby="city-modal-title">
       <div class="city-folio">
         <header class="city-mast">
-          <img id="city-panorama" class="city-panorama" alt="" />
+          <img id="city-panorama" class="city-panorama" width="640" height="160" decoding="async" alt="" />
           <div class="city-heading">
             <p id="city-context"></p>
             <h2 id="city-modal-title"><span class="sr-only">Population <span id="city-population"></span> </span><span id="city-name"></span></h2>

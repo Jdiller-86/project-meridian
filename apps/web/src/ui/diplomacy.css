@@ -24,7 +24,7 @@
 #event-title { margin: 0; text-wrap: balance; color: #44371e; font: 650 clamp(1.5rem, 3.6vw, 2rem)/1.14 var(--font-display); }
 #event-notice[data-urgent] h2 { color: #782e24; }
 .event-art figure:not(:has(figcaption)) img { object-fit: contain; border: 0; border-radius: 0; }
-#event-title:focus { outline: none; }
+#event-title:focus:not(:focus-visible) { outline: none; }
 .event-art { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; }
 .event-art figure { margin: 0; }
 .event-art img { display: block; margin: auto; width: 88px; height: 88px; object-fit: cover; border: 1px solid #a28a62; border-radius: 50%; }

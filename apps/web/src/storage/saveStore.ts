@@ -174,6 +174,36 @@ export async function deleteSave(info: SaveInfo) {
   });
 }
 
+export async function saveCompressedJson(key: string, value: unknown): Promise<void> {
+  const payload = await compressString(JSON.stringify(value));
+  await transaction('readwrite', store => {
+    store.put(payload, 'table/' + key);
+    return () => undefined;
+  });
+}
+
+export async function loadCompressedJson<T>(key: string): Promise<T | null> {
+  const raw = await transaction('readonly', store => {
+    const req = store.get('table/' + key);
+    return () => req.result;
+  });
+  if (raw === undefined) return null;
+  const json = await decompressValue(raw);
+  if (!json) return null;
+  try {
+    return JSON.parse(json) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteCompressedJson(key: string): Promise<void> {
+  await transaction('readwrite', store => {
+    store.delete('table/' + key);
+    return () => undefined;
+  });
+}
+
 export async function loadGameState(id: string): Promise<GameState | null> {
   return (await loadCampaign(id))?.state ?? null;
 }

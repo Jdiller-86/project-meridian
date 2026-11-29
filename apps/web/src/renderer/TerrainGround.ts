@@ -48,26 +48,37 @@ export class TerrainGround {
     return new TerrainGround(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
   }
 
+  private readonly dirtyPages = new Set<{ ctx: CanvasRenderingContext2D; texture: Texture }>();
+
   reset() {
     for (const cell of this.cells.values()) cell.texture.destroy();
     for (const page of this.pages.values()) page.texture.destroy(true);
     this.cells.clear();
     this.pages.clear();
+    this.dirtyPages.clear();
   }
 
-  paintWaterMask(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, maskX: number) {
+  flush() {
+    if (!this.dirtyPages.size) return;
+    for (const page of this.dirtyPages) page.texture.source.update();
+    this.dirtyPages.clear();
+  }
+
+  paintWaterMask(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, maskX: number, maskY = y) {
     const wet = this.cells.get(y * width + x)?.wet;
-    if (wet === true) ctx.fillRect(maskX * WATER_SAMPLES, y * WATER_SAMPLES, WATER_SAMPLES, WATER_SAMPLES);
-    else if (wet) ctx.putImageData(wet, maskX * WATER_SAMPLES, y * WATER_SAMPLES);
+    if (wet === true) ctx.fillRect(maskX * WATER_SAMPLES, maskY * WATER_SAMPLES, WATER_SAMPLES, WATER_SAMPLES);
+    else if (wet) ctx.putImageData(wet, maskX * WATER_SAMPLES, maskY * WATER_SAMPLES);
     return Boolean(wet);
   }
 
   tile(x: number, y: number, width: number, neighbors: TerrainType[], unexplored = 0) {
-    const types = neighbors.map((t) => biome[t]);
-    const signature = types.reduce((value, t) => value * 9 + t, unexplored);
+    let signature = unexplored;
+    for (let i = 0; i < neighbors.length; i++) signature = signature * 9 + biome[neighbors[i]!];
     const key = y * width + x;
     const cell = this.cells.get(key);
     if (cell?.signature === signature) return cell.texture;
+
+    const types = neighbors.map((t) => biome[t]);
 
     const woods = types.map(t => Number(t === biome.forest));
     const wooded = woods.some(Boolean);
@@ -214,7 +225,7 @@ export class TerrainGround {
         }
       }
     page.ctx.putImageData(image, ox, oy);
-    page.texture.source.update();
+    this.dirtyPages.add(page);
     const texture =
       cell?.texture ??
       new Texture({

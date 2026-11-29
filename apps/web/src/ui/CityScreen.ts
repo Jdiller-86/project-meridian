@@ -66,9 +66,24 @@ export class CityScreen {
   private section = 'production';
   private previewPlot = '';
   private earthworks = false;
+  private confirmKey = '';
   private readonly dialog = document.querySelector<HTMLDialogElement>('#city-modal')!;
   private readonly focus = document.querySelector<CartographyDropdown>('#city-focus')!;
   private readonly filter = document.querySelector<CartographyDropdown>('#city-filter')!;
+
+  private requireConfirm(key: string, run: () => void) {
+    if (this.confirmKey === key) {
+      this.confirmKey = '';
+      run();
+      return;
+    }
+    this.confirmKey = key;
+    this.render();
+  }
+
+  private clearConfirm() {
+    this.confirmKey = '';
+  }
 
   constructor(private readonly dispatch: (cmd: GameCommand) => unknown, private readonly state: () => GameState,
     private readonly surveyMap:(home:City,target:City)=>void) {
@@ -82,6 +97,7 @@ export class CityScreen {
     this.dialog.onclick = e => { if (e.target === this.dialog) this.dialog.close(); };
     for (const btn of this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')) {
       btn.onclick = () => {
+        this.clearConfirm();
         this.section = btn.dataset.section!;
         this.render();
         id('city-pages').scrollTop = 0;
@@ -91,10 +107,11 @@ export class CityScreen {
     this.focus.onchange = () => this.dispatch({ type: 'SET_CITY_FOCUS', cityId: this.cityId, focus: this.focus.value as City['focus'] });
     this.filter.configure('Filter build catalogue', [['all', 'All projects'], ['unit', 'Units'], ['building', 'Buildings'], ['wonder', 'Wonders & projects']]);
     this.filter.onchange = () => this.render();
-    id('btn-rush-buy').onclick = () => this.dispatch({ type: 'RUSH_BUY', cityId: this.cityId });
+    id('btn-rush-buy').onclick = () => this.requireConfirm('rush', () => this.dispatch({ type: 'RUSH_BUY', cityId: this.cityId }));
   }
 
   open(cityId: string, section: 'production' | 'improvements' | 'trade' | 'loyalty' = 'production') {
+    this.clearConfirm();
     this.earthworks = false;
     this.cityId = cityId;
     id('city-purchase-receipt').textContent = '';
@@ -206,7 +223,7 @@ export class CityScreen {
         el('p', Math.floor(city.productionProgress) + ' / ' + cost + (fixed ? ' turns' : ' production') + ' · ' +
           (!ready ? 'Paused' : rate <= 0 ? 'No production' : left + (left === 1 ? ' turn remaining' : ' turns remaining'))));
       const price = productionGoldPrice(civ,head,city.productionProgress);
-      rush.textContent = 'Rush buy · ' + price + ' gold';
+      rush.textContent = (this.confirmKey === 'rush' ? 'Confirm rush · ' : 'Rush buy · ') + price + ' gold';
       const mustBuild = head.kind === 'wonder' || !!BUILDINGS_BY_ID[head.id]?.program;
       rush.hidden = mustBuild;
       rush.disabled = !ready || civ.gold < price;
@@ -256,8 +273,14 @@ export class CityScreen {
       if (kind === 'unit') {
         row.classList.add('city-unit-offer');
         const price = productionGoldPrice(civ,{kind,id:def.id},0);
-        const buy = action('Buy · ' + price + ' gold', 'Buy ' + def.name + ' for ' + price + ' gold', 'buy-' + def.id, () =>
-          this.dispatch({type:'BUY_UNIT',cityId:city.id,unitTypeId:def.id}));
+        const buyKey = 'buy-' + def.id;
+        const confirmingBuy = this.confirmKey === buyKey;
+        const buy = action(
+          (confirmingBuy ? 'Confirm · ' : 'Buy · ') + price + ' gold',
+          (confirmingBuy ? 'Confirm buying ' : 'Buy ') + def.name + ' for ' + price + ' gold',
+          buyKey,
+          () => this.requireConfirm(buyKey, () => this.dispatch({type:'BUY_UNIT',cityId:city.id,unitTypeId:def.id})),
+        );
         buy.classList.add('hud-btn-gold');
         buy.disabled = civ.gold < price;
         buy.dataset.tip = buy.disabled ? 'Need ' + (price - civ.gold) + ' more gold to buy ' + def.name + '.' :
@@ -594,8 +617,14 @@ export class CityScreen {
         } else if (!quote.paved) copy.append(el('small','The caravan is joining the road between existing rail tiles.'));
         else copy.append(el('small',service.train ? 'Track complete.' : 'Track complete. Connect Coal to run freight.'));
       }
-      row.append(action('Recall', 'Recall ' + (service.train ? 'rail freight' : 'caravan') + ' from ' + name + ' and forfeit this trip’s payment', 'recall-' + route.destinationId,
-        () => this.dispatch({type:'RECALL_CARAVAN',cityId:city.id,destinationId:route.destinationId})));
+      const recallKey = 'recall-' + route.destinationId;
+      const confirmingRecall = this.confirmKey === recallKey;
+      row.append(action(
+        confirmingRecall ? 'Confirm recall' : 'Recall',
+        (confirmingRecall ? 'Confirm recalling ' : 'Recall ') + (service.train ? 'rail freight' : 'caravan') + ' from ' + name + ' and forfeit this trip’s payment',
+        recallKey,
+        () => this.requireConfirm(recallKey, () => this.dispatch({type:'RECALL_CARAVAN',cityId:city.id,destinationId:route.destinationId})),
+      ));
       ledger.append(row);
     }
     const options = caravanDestinations(state,city);
