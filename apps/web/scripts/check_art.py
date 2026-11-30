@@ -51,6 +51,7 @@ DARK_CHROME_EXEMPT_PATHS = {
 # Transparent assets that intentionally tile or bleed to canvas edges.
 EDGE_BLEED_ALLOW_PREFIXES = (
     "assets/ui/chrome/",
+    "assets/ui/cursors/",
     "assets/ui/folio/",
     "assets/ui/frames/",
     "assets/ui/tactical/",
