@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="docs/verification/terrain-suite/start-menu.jpg" alt="Project Meridian — Title screen with watercolor coastal painting and logo" width="840" />
-
-# Project Meridian
+<img src="docs/readme-header.png" alt="Project Meridian" width="768" />
 
 **A four-era isometric 4X strategy game rendered in pen-and-watercolor sketchbook art.**
 
