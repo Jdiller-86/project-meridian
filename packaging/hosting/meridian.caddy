@@ -1,4 +1,4 @@
-meridian.diller.tv {
+{$MERIDIAN_HOST:example.com} {
     root * /srv/project-meridian/current
     encode zstd gzip
     header Cache-Control "no-cache"

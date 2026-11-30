@@ -18,7 +18,7 @@ export interface SharedSession {
 }
 type Launch = {state:GameState; history:HistoryEntry[]; shared:SharedSession};
 const prefix = 'meridian.table.';
-const online = location.hostname === 'meridian.diller.tv' || (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1');
+const online = location.hostname === 'project-meridian-11s.pages.dev' || (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1');
 function readJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(prefix + key);
@@ -201,7 +201,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
           text('p',s.phase==='finished' ? 'The campaign has ended.' : ready ? (table.token ?
             'Your orders are due for turn '+s.turn+'.' : 'Give the device to the player leading '+name(nation)+'. Open the map when ready.') :
             name(s.nations[s.active]!)+' is taking turn '+s.turn+'. You can return later using this browser.');
-          if (ready) button(s.phase==='finished' ? 'View outcome' : 'Open my map',async() => {
+          if (ready) button(s.phase==='finished' ? 'View outcome' : 'Open my map',async () => {
             const play=table.token ? await request(table.id+'/play',table.token) : await localStatus(table,true);
             if (!play.state) return visit(table);
             launch(table,play);
@@ -292,7 +292,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
         heading('Forget this campaign?');
         text('p',t.token ? 'Removing this seat from this browser ends your access to room '+t.id+'.' : 'This removes the saved hot seat campaign for '+title+'.');
         button('Keep campaign',home,true);
-        button('Forget campaign',async ()=>{
+        button('Forget campaign',async()=>{
           save('seats',tables().filter(row=>row.id!==t.id));
           await deleteCompressedJson(t.id).catch(() => undefined);
           for (const key of [t.id,...Array.from({length:6},(_,i)=>t.id+'.draft.'+i)]) localStorage.removeItem(prefix+key);

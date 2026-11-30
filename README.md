@@ -7,7 +7,7 @@
 Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory — in your browser or offline on desktop.
 
 <p>
-  <a href="https://meridian.diller.tv"><img src="https://img.shields.io/badge/Play_in_Browser-meridian.diller.tv-2f543b?style=for-the-badge" alt="Play in Browser" /></a>
+  <a href="https://project-meridian-11s.pages.dev"><img src="https://img.shields.io/badge/Play_in_Browser-Cloudflare_Pages-2f543b?style=for-the-badge" alt="Play in Browser" /></a>
   &nbsp;
   <a href="https://github.com/Jdiller-86/project-meridian/releases/latest"><img src="https://img.shields.io/badge/Desktop_Release-Download_Latest-9e7430?style=for-the-badge" alt="Desktop Release" /></a>
 </p>
@@ -54,11 +54,11 @@ Play solo across eight difficulty levels and 10 handcrafted scenarios, or play w
 
 ## Play or Download
 
-Play right away at **[meridian.diller.tv](https://meridian.diller.tv)**, or grab an offline desktop build (soundtrack included) from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)**:
+Play right away at **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)**, or grab an offline desktop build (soundtrack included) from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)**:
 
 | Platform | How to play |
 | :--- | :--- |
-| **Browser** | Open **[meridian.diller.tv](https://meridian.diller.tv)** — no install needed. |
+| **Browser** | Open **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)** — no install needed. |
 | **Windows** | Download the `.exe` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and run it. |
 | **Fedora** | Install the `.rpm` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and launch **Project Meridian** from Applications. |
 | **Other Linux** | Extract the `.tar.gz` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and run `project-meridian`. |
