@@ -47,6 +47,13 @@ const reportSchema = z
   })
   .strict();
 
+const corsHeaders = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-headers': 'Authorization, Content-Type',
+  'access-control-max-age': '86400',
+};
+
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
@@ -55,6 +62,7 @@ function reply(status, data) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
+      ...corsHeaders,
       'content-type': 'application/json',
       'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
@@ -160,6 +168,9 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/rooms/v1/')) {
       return env.ASSETS.fetch(request);
+    }
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
     }
     try {
       const db = env.MERIDIAN_DB;

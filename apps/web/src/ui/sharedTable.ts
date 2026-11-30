@@ -20,6 +20,9 @@ type Launch = {state:GameState; history:HistoryEntry[]; shared:SharedSession};
 const prefix = 'meridian.table.';
 const desktopLauncher = location.hostname === '127.0.0.1' && location.port === '47931' && new URLSearchParams(location.search).has('desktop');
 const online = location.protocol === 'https:' || desktopLauncher || (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1');
+const roomsBase = desktopLauncher || (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1')
+  ? '/rooms/v1/'
+  : 'https://project-meridian-11s.pages.dev/rooms/v1/';
 function readJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(prefix + key);
@@ -52,7 +55,7 @@ const name = (nation:string) => CIVS_BY_ID[nation]?.name ?? nation;
 const portrait = (nation:string) => '/assets/diplomacy/'+nation+'.webp';
 const random = () => Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
 async function request(path:string,token:string,body?:unknown): Promise<Status> {
-  const response = await fetch('/rooms/v1/'+path,{method:body ? 'POST':'GET', cache:'no-store',
+  const response = await fetch(roomsBase+path,{method:body ? 'POST':'GET', cache:'no-store', credentials:'omit',
     headers:{Authorization:'Bearer '+token,...(body ? {'Content-Type':'application/json'}:{})},
     body:body ? JSON.stringify(body):undefined, signal:AbortSignal.timeout(12000)});
   const data = await response.json().catch(()=>null);
