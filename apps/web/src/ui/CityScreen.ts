@@ -162,6 +162,7 @@ export class CityScreen {
     ] as const;
     id('city-yields').replaceChildren(...stats.map(([icon, label, value]) => {
       const block = el('div'), term = el('dt', label), amount = el('dd', (value > 0 ? '+' : '') + value);
+      if (icon === 'culture') block.dataset.tip = 'Expands city borders, pressures nearby rivals, and fills your empire’s Great Person pool for automatic Cultural Victory milestones.';
       term.prepend(image(art('icons', icon)));
       block.append(term, amount);
       return block;
@@ -666,8 +667,11 @@ export class CityScreen {
       resources.set(name, (resources.get(name) ?? 0) + depositCopies(tile));
     }
     const garrison = Object.values(state.units).filter(u => u.ownerCivId === city.ownerCivId && !u.transportId && u.pos.x === city.pos.x && u.pos.y === city.pos.y);
+    const owner = state.civs.find(c => c.id === city.ownerCivId)!;
+    const gpThreshold = (CIVS_BY_ID[owner.templateId]?.effects.greatPersonThreshold ?? 240) + 10 * (owner.greatPeople ?? 0);
     id('city-survey').replaceChildren(
       entry('Territory', tiles.length + ' plots · ' + Math.floor(city.cultureTotal) + ' accumulated culture', asset('survey')),
+      entry('Great People', Math.floor(owner.greatPersonCulture ?? 0) + ' / ' + gpThreshold + ' empire culture toward next automatic cultural milestone (not a map unit)'),
       entry('Connected resources', [...resources].map(([name, count]) => name + ' ×' + count).join(', ') || 'No connected resources'),
       entry('Garrison', garrison.map(u => UNITS_BY_ID[u.typeId]!.name + (u.isArmy ? ' army' : '')).join(', ') || 'No stationed units'),
       entry('Building upkeep', city.buildings.reduce((sum, key) => sum + (BUILDINGS_BY_ID[key]?.maintenance ?? 0), 0) + ' gold per turn'),

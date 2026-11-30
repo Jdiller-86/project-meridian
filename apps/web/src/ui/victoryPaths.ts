@@ -16,7 +16,7 @@ export const paths = {
     rule: 'Economics unlocks the World Bank. Keep your gold at or above the target throughout its ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns of construction.' },
   cultural: { name: 'Cultural', image: '/assets/city-ledger/projects/united_nations.webp',
     objective: 'Earn ' + CULTURAL_TARGET + ' milestones and hold the United Nations.',
-    rule: 'Wonders, Great People and cities gained through loyalty each earn milestones. Build or capture the United Nations to secure the wonder.' },
+    rule: 'Your cities’ culture fills an empire-wide pool that automatically attracts Great People (+1 milestone each — not a unit on the map). Wonders and cities gained through loyalty also earn milestones. Build or capture the United Nations to secure the wonder.' },
 };
 export type Path = keyof typeof paths;
 const requirement = (label: string, done: boolean, status: string) => ({label, done, status});

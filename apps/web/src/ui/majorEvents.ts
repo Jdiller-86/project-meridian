@@ -85,11 +85,13 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         break;
       }
       case 'GREAT_PERSON':
-        if (event === people[0])
+        if (event === people[0]) {
+          const nextThreshold = (CIVS_BY_ID[human.templateId]?.effects.greatPersonThreshold ?? 240) + 10 * (human.greatPeople ?? 0);
           report(earned === 1 ? 'A Great Person emerges' : earned + ' Great People emerge',
-            'Your civilization gained ' + (earned === 1 ? 'a cultural milestone.' : earned + ' cultural milestones.') +
+            'Culture from your cities inspired ' + (earned === 1 ? 'a Great Person, awarding a cultural milestone automatically (not a map unit).' : earned + ' Great People, awarding ' + earned + ' cultural milestones automatically (not map units).') +
             (state.conquestOnly ? '' : ' You have ' + human.culturalMilestones + ' milestones. Cultural victory requires ' +
-              CULTURAL_TARGET + ' and control of the United Nations.'), '/assets/events/great-person.webp');
+              CULTURAL_TARGET + ' and control of the United Nations. Next Great Person at ' + nextThreshold + ' empire culture.'), '/assets/events/great-person.webp');
+        }
         break;
       case 'DIPLOMACY_CHANGED': {
         if ((event.civId !== player && event.targetCivId !== player) || event.action === 'TRADE_DEAL') break;

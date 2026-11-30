@@ -154,7 +154,10 @@ export class VictoryPanel {
       button.onclick = city && known ? () => { this.close(); this.reviewProduction(city.id, item.id); } : null;
     }
     document.getElementById('victory-path-name')!.textContent = path.name;
-    document.getElementById('victory-rule')!.textContent = path.rule;
+    const gpThreshold = (CIVS_BY_ID[human.templateId]?.effects.greatPersonThreshold ?? 240) + 10 * (human.greatPeople ?? 0);
+    document.getElementById('victory-rule')!.textContent = this.path === 'cultural'
+      ? path.rule + ' Next Great Person: ' + Math.floor(human.greatPersonCulture ?? 0) + ' / ' + gpThreshold + ' empire culture.'
+      : path.rule;
     this.screen.querySelector<HTMLImageElement>('#victory-illustration')!.src = path.image;
     document.getElementById('victory-next')!.textContent = report.action;
     document.getElementById('victory-requirements')!.replaceChildren(...report.steps.map(step => {
