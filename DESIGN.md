@@ -44,6 +44,17 @@ All visual assets belong to one of three explicit tiers so map figures stay read
 | **Tier 2 · Map Figures & World** | Units, army portraits, cities, landmarks, improvements, terrain, wildlife | `apps/web/public/assets/units/warrior/` & `settler/` | `0.55 – 0.70` (units) / `0.44 – 0.52` (structures) | `0.30 – 0.45` | Deliberate map-readability boost: firmer sepia contours and warmer colored-pencil washes so silhouettes pop over terrain at 1× zoom. |
 | **Tier 3 · Hand-Inked Parchment UI** | Techs, era badges, actions, controls, codex, HUD icons, chrome, folio, app icons | Approved parchment UI medallion anchor + `title/chart.webp` | `0.34 – 0.48` | `0.18 – 0.30` | Warm vellum/parchment fills (`#F4EDDE` / `#E7DAC0`), thin double-penned sepia or matte antique-brass rings (`#6B5335`), flat hand-painted washes. Never use glossy 3D riveted brass, dark carved wood, or glowing FX. |
 
+## Scale-to-detail budget
+
+Always match visual complexity to the asset's **actual on-screen display size**—never pack poster-level micro-detail into icons or small sprites that turn into noisy mud when downscaled.
+
+| Display size on screen | Typical assets | Detail budget |
+| :--- | :--- | :--- |
+| **Micro (`≤ 64 px`)** | HUD controls, action icons, yield/resource toggles, `advisors/seal`, small tech/era medallions | **1 bold primary silhouette + at most 2–3 secondary shapes.** No micro-ticks, no tiny ornamental flourishes, no dense crosshatching. Every mark must survive downscaling to `32 px`. |
+| **Small (`64 – 160 px`)** | Map units, landmarks, improvements, ledger icons, event badges | **Clear iconic silhouette + selective structural pen marks** (hat brim, weapon, roof ridge). Leave at least 40% of interior shapes as quiet open watercolor wash so edges do not buzz at `0.77×–1×` map zoom. |
+| **Medium (`160 – 260 px`)** | Advisor/leader portraits, city-ledger project cards, city eras | **Expressive focal subject + 1 identifying prop.** Keep clothing folds and secondary textures loose and uncluttered. |
+| **Wide / Hero (`≥ 300 px`)** | Title chart, field guide, era panoramas, world maps | **Full compositional breathing room** with layered washes, horizons, and finer penwork where screen space supports it. |
+
 ## Canonical palette and negative prompt
 
 Use these hex anchors as the baseline pigment set across all three tiers:
@@ -54,7 +65,7 @@ Use these hex anchors as the baseline pigment set across all three tiers:
 
 Include this negative guidance in every generation prompt:
 
-> Avoid 3D metallic bevels, riveted brass rings, specular highlights, glossy wax or leather, dark carved wood grain, glowing plasma/lightning/fire effects, thick uniform black comic outlines, cel-shaded orange shadows, airbrushed gradients, and white-matte cutout halos.
+> Avoid 3D metallic bevels, riveted brass rings, specular highlights, glossy wax or leather, dark carved wood grain, glowing plasma/lightning/fire effects, thick uniform black comic outlines, cel-shaded orange shadows, airbrushed gradients, over-detailed micro-ornaments on small assets, and white-matte cutout halos.
 
 ## Framing, formats and shader masks
 
