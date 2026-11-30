@@ -18,22 +18,22 @@ Lead a civilization from the Ancient Era to the Modern Era across hand-painted c
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/verification/cartography/map-and-hud.jpg" alt="Isometric campaign map and HUD" />
-      <br /><sub><strong>Living Isometric World</strong> — 2:1 diamond square grid, animated coasts, resources, borders, and pinned victory goals.</sub>
+      <img src="docs/readme-map.jpg" alt="Isometric campaign map and HUD with pinned victory checklist" />
+      <br /><sub><strong>Living Isometric World</strong> — 2:1 diamond square grid, animated coasts, tile yields, borders, and pinned victory checklists.</sub>
     </td>
     <td width="50%">
-      <img src="docs/verification/folio-controls/city-1280.webp" alt="City management folio" />
+      <img src="docs/readme-city.jpg" alt="City management folio" />
       <br /><sub><strong>City Ledger</strong> — Production queues, rush-buying, citizen plot pinning, tile improvements, earthworks, and garrison management.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/verification/cartography-ui/technology-folio.jpg" alt="Technology tree modal" />
-      <br /><sub><strong>Four-Era Tech Tree</strong> — Research insights, prerequisite path highlighting, advisor recommendations, and four government tiers.</sub>
+      <img src="docs/readme-tech.jpg" alt="Four-era Technology Tree modal" />
+      <br /><sub><strong>Four-Era Tech Tree</strong> — Era progress counts, Available filter, prerequisite path highlighting, advisor recommendations, and four government tiers.</sub>
     </td>
     <td width="50%">
-      <img src="docs/verification/folio-controls/diplomacy-1280.webp" alt="Diplomacy court screen" />
-      <br /><sub><strong>Diplomacy & Espionage</strong> — Resource trade deals, delegations, friendships, alliances, treaty maps, and spy missions.</sub>
+      <img src="docs/readme-victory.jpg" alt="Victory paths and requirements screen" />
+      <br /><sub><strong>Four Ways to Win</strong> — Track Domination, Spaceflight, Economic, and Cultural requirements and pin any path directly to the map.</sub>
     </td>
   </tr>
 </table>
