@@ -1,6 +1,5 @@
-// Run after Vite so every generated JS chunk, font and game atlas is available on first offline launch.
-import { readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,9 +41,9 @@ await writeFile(
   join(dist, 'sw.js'),
   `
 const CACHE = ${JSON.stringify(cache)};
-const FILES = ${JSON.stringify(files.map((f) => '/' + f))};
+const FILES = ${JSON.stringify(files.map((f) => (f === 'index.html' ? '/' : '/' + f)))};
 const MUSIC_CACHE = ${JSON.stringify(musicCache)};
-const MUSIC = new Set(${JSON.stringify(music.map(f => '/' + f))});
+const MUSIC = new Set(${JSON.stringify(music.map((f) => '/' + f))});
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(url => new Request(url, {cache:'reload'})))));
 });
@@ -97,7 +96,13 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     if (!MUSIC.has(url.pathname)) {
       const cache = await caches.open(CACHE);
-      return await cache.match(request.mode === 'navigate' ? '/index.html' : request, {ignoreVary:true}) || fetch(request);
+      const cached = await cache.match(request.mode === 'navigate' ? '/' : request, {ignoreVary:true});
+      if (cached) {
+        return cached.redirected
+          ? new Response(cached.body, { status: cached.status, statusText: cached.statusText, headers: cached.headers })
+          : cached;
+      }
+      return fetch(request);
     }
     const cached = await recording(url.pathname, event);
     const range = request.headers.get('Range');
