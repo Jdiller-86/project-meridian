@@ -33,3 +33,35 @@ Complete the [artwork acceptance checklist](docs/audit/asset-styling-checklist.m
 ## Menu controls
 
 Use the vellum label for an available tab and the pine-cloth label with ivory lettering for its selected state. Slice the edges so the engraved corners keep their proportions. Use the brass socket and ivory tick for binary choices, the index pointer for disclosure and ordering, and the brass knob for slider handles. Keep labels live, preserve keyboard focus, and check the selected state in the running dialog. [Folio controls and examples](docs/audit/folio-controls.md)
+
+## Three-tier style contract
+
+All visual assets belong to one of three explicit tiers so map figures stay readable at 1× zoom without pulling portraits or interface controls away from the sailing chart.
+
+| Tier | Asset families | Style anchor | Target HSV saturation | Target warmth (`R − B`) | Rules |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **Tier 1 · Sketchbook Folio** | Title, advisors, diplomacy, events, governments, city ledger, worlds, era panoramas | `apps/web/public/assets/title/chart.webp` | `0.35 – 0.50` | `0.16 – 0.35` | Fine breaking sepia pen, bare ivory paper highlights, diluted uneven watercolor washes, zero 3D bevels. |
+| **Tier 2 · Map Figures & World** | Units, army portraits, cities, landmarks, improvements, terrain, wildlife | `apps/web/public/assets/units/warrior/` & `settler/` | `0.55 – 0.70` (units) / `0.44 – 0.52` (structures) | `0.30 – 0.45` | Deliberate map-readability boost: firmer sepia contours and warmer colored-pencil washes so silhouettes pop over terrain at 1× zoom. |
+| **Tier 3 · Hand-Inked Parchment UI** | Techs, era badges, actions, controls, codex, HUD icons, chrome, folio, app icons | Approved parchment UI medallion anchor + `title/chart.webp` | `0.34 – 0.48` | `0.18 – 0.30` | Warm vellum/parchment fills (`#F4EDDE` / `#E7DAC0`), thin double-penned sepia or matte antique-brass rings (`#6B5335`), flat hand-painted washes. Never use glossy 3D riveted brass, dark carved wood, or glowing FX. |
+
+## Canonical palette and negative prompt
+
+Use these hex anchors as the baseline pigment set across all three tiers:
+
+- **Paper & Vellum:** `#F4EDDE` (bare ivory highlight), `#E7DAC0` (aged folio card), `#D4C3A3` (soft edge shadow wash)
+- **Ink & Linework:** `#3B2D22` (primary warm sepia pen), `#5A493A` (secondary graphite/hatch), `#262D2A` (deep charcoal accent for typography and iron)
+- **Core Washes:** `#6B8456` (moss), `#5B707B` (slate blue), `#C9A45C` (straw/ochre), `#A94B3A` (faded brick/sail red), `#7C5C42` (raw umber), `#6E5568` (tea-stained plum)
+
+Include this negative guidance in every generation prompt:
+
+> Avoid 3D metallic bevels, riveted brass rings, specular highlights, glossy wax or leather, dark carved wood grain, glowing plasma/lightning/fire effects, thick uniform black comic outlines, cel-shaded orange shadows, airbrushed gradients, and white-matte cutout halos.
+
+## Framing, formats and shader masks
+
+- **Format:** Prefer `.webp` (lossless or quality 92 with alpha) for standalone portraits, folio illustrations, and UI assets; keep `.png` only where PixiJS atlas tooling expects it.
+- **Background framing:** Advisor portraits, leader portraits, and `city-ledger/projects/` cards sit on a uniform `#F4EDDE` warm parchment square with a quiet 10–15% margin. Map sprites, diplomacy props, governments, and UI medallions use clean transparent alpha (`≤ 2.0%` white edge-halo risk, verified on both `#F4EDDE` parchment and `#FF00FF` magenta).
+- **Shader masks:** `apps/web/public/assets/ambient/clouds/atlas.png` and `apps/web/public/assets/ui/chrome/population-inlay.png` are intentional solid silhouette masks tinted or faded at runtime and are exempt from pigment checks.
+
+## Automated art gate
+
+Run `python3 apps/web/scripts/check_art.py --path <changed-file-or-dir> --strict` before committing new or revised artwork. The script enforces alpha halo risk (`≤ 2.0%`), isolated floating specks (`0`), dark-ink density (`≤ 12.0%` on non-mask art), and exact duplicate detection. See [the Art Unification Action Plan](docs/art-unification-plan.md) for the phased migration roadmap.
