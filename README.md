@@ -2,9 +2,9 @@
 
 <img src="docs/readme-header.png" alt="Project Meridian" width="768" />
 
-**A four-era isometric 4X strategy game rendered in pen-and-watercolor sketchbook art.**
+**A turn-based strategy game painted in pen and watercolor.**
 
-Lead a civilization from the Ancient Era to the Modern Era across hand-painted continents, oceans, and frontiers — in your browser or offline on desktop.
+Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory — in your browser or offline on desktop.
 
 [![Play in Browser](https://img.shields.io/badge/Play_in_Browser-Cloudflare_Pages-2f543b?style=for-the-badge)](https://project-meridian-11s.pages.dev)
 [![Latest Release](https://img.shields.io/github/v/release/Jdiller-86/project-meridian?style=for-the-badge&color=9e7430&label=Desktop_Release)](https://github.com/Jdiller-86/project-meridian/releases/latest)
@@ -13,66 +13,36 @@ Lead a civilization from the Ancient Era to the Modern Era across hand-painted c
 
 ---
 
-## Gameplay
+## What is Project Meridian?
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/readme-map.jpg" alt="Isometric campaign map and HUD with pinned victory checklist" />
-      <br /><sub><strong>Living Isometric World</strong> — 2:1 diamond square grid, animated coasts, tile yields, borders, and pinned victory checklists.</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/readme-city.jpg" alt="City management folio" />
-      <br /><sub><strong>City Ledger</strong> — Production queues, rush-buying, citizen plot pinning, tile improvements, earthworks, and garrison management.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/readme-tech.jpg" alt="Four-era Technology Tree modal" />
-      <br /><sub><strong>Four-Era Tech Tree</strong> — Era progress counts, Available filter, prerequisite path highlighting, advisor recommendations, and four government tiers.</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/readme-victory.jpg" alt="Victory paths and requirements screen" />
-      <br /><sub><strong>Four Ways to Win</strong> — Track Domination, Spaceflight, Economic, and Cultural requirements and pin any path directly to the map.</sub>
-    </td>
-  </tr>
-</table>
+Project Meridian is a streamlined, classic-feeling 4X strategy game designed to be finished in a sitting or two. Start with a single settlement in the Ancient Era and guide your nation through the Medieval, Industrial, and Modern eras — trading with neighbors, expanding your borders, and racing rival civilizations to one of four victories:
+
+- **Domination** — Conquer or flip every city on the map.
+- **Spaceflight** — Research Space Flight, build the Apollo Program and your spaceship, and reach the stars.
+- **Economic** — Amass 15,000 gold and construct the World Bank in your capital.
+- **Cultural** — Build wonders, attract Great People, and hold the United Nations.
+
+Play solo across eight difficulty levels and 10 handcrafted scenarios, or play with 2–6 friends via local **Hot Seat** or **Private Online Rooms**.
 
 ---
 
-## Features
-
-- **Four Eras, Four Ways to Win** — Win by completing **any one** victory path before a rival does:
-  - **Domination:** Control every city on the map.
-  - **Spaceflight:** Build the Apollo Program, research Space Flight, assemble all four ship modules, and survive its flight.
-  - **Economic:** Amass 15,000 gold and complete the World Bank in your capital.
-  - **Cultural:** Earn 20 cultural milestones (through Great People, wonders, and loyalty flips) and hold the United Nations.
-  - Pin any victory path to keep a compact live checklist right on the map.
-- **Tactical Field 1UPT + City Garrisons** — Open-field tiles hold one military unit at a time for readable battlefronts and clean laptop play, with **friendly pass-through**, **1-click position swapping** between adjacent ready units, civilian escorts (Settlers and Caravans), multi-unit city garrisons, and **adjacent 3-unit Army formation** (`2.25×` strength).
-- **Rich Strategic Systems** — Research insights, four government tiers, caravans that pave permanent roads, player-commissioned coal railways, cultural border pressure & loyalty flipping, war weariness & warmonger diplomacy, obsolete unit phase-out, and an auto-hyperlinked **Meridian Codex** (`F1` or `?`).
-- **Scenarios & Solo Play** — Eight difficulty levels (**Settler** to **Deity**), a guided **First Campaign** for newcomers, and **10 handcrafted scenarios** with distinction turn targets.
-- **Multiplayer** — Play with 2–6 players via local **Hot Seat** (with covered turn handoffs) or **Private Online Rooms** using a six-character room code.
-- **Original Soundtrack** — *Empires Beyond the Horizon* opens the title screen, followed by each civilization's motif and four era recordings bundled for offline play.
-
-### World Types
+## Screenshots
 
 <table>
   <tr>
-    <td align="center" width="25%">
-      <img src="apps/web/public/assets/worlds/continents.webp" alt="Continents world map" />
-      <br /><strong>Continents</strong>
+    <td width="50%">
+      <img src="docs/readme-map.jpg" alt="World map and HUD" />
     </td>
-    <td align="center" width="25%">
-      <img src="apps/web/public/assets/worlds/pangaea.webp" alt="Pangaea world map" />
-      <br /><strong>Pangaea</strong>
+    <td width="50%">
+      <img src="docs/readme-city.jpg" alt="City management screen" />
     </td>
-    <td align="center" width="25%">
-      <img src="apps/web/public/assets/worlds/archipelago.webp" alt="Archipelago world map" />
-      <br /><strong>Archipelago</strong>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/readme-tech.jpg" alt="Technology tree" />
     </td>
-    <td align="center" width="25%">
-      <img src="apps/web/public/assets/worlds/frontier.webp" alt="Frontier world map" />
-      <br /><strong>Frontier</strong>
+    <td width="50%">
+      <img src="docs/readme-victory.jpg" alt="Victory screen" />
     </td>
   </tr>
 </table>
@@ -81,61 +51,26 @@ Lead a civilization from the Ancient Era to the Modern Era across hand-painted c
 
 ## Play or Download
 
-Play immediately in any modern browser at **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)**, or download an offline desktop package from the **[latest GitHub release](https://github.com/Jdiller-86/project-meridian/releases/latest)** (`x64` for Intel/AMD, `arm64` for ARM):
+Play right away at **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)**, or grab an offline desktop build (soundtrack included) from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)**:
 
 | Platform | How to play |
 | :--- | :--- |
-| **Browser** | Open **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)** — no install required. |
-| **Windows** | Run the downloaded `.exe` (uses installed Edge or Chrome). |
-| **Fedora** | Open the `.rpm` in Software, install, and launch **Project Meridian** from Applications. |
-| **Other Linux** | Extract the `.tar.gz` and run `project-meridian` (uses installed Chromium, Chrome, or Edge). |
+| **Browser** | Open **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)** — no install needed. |
+| **Windows** | Run the downloaded `.exe`. |
+| **Fedora** | Install the `.rpm` and launch **Project Meridian** from Applications. |
+| **Other Linux** | Extract the `.tar.gz` and run `project-meridian`. |
 
-> The desktop build opens fullscreen with the game and soundtrack bundled for offline play. Saves and settings persist locally in the app's profile. Press **Alt+F4** to close the window.
-
----
-
-## Controls
-
-| Action | Input |
-| :--- | :--- |
-| **Pan map** | Drag with mouse/touch, or `WASD` / Arrow keys |
-| **Zoom** | Mouse wheel, two-finger trackpad scroll, or pinch |
-| **Move / Swap / Attack** | Select a unit and click a blue (move), gold (swap), or red (attack) tile — or press `M` |
-| **Preview & issue order** | Hold right-click to preview path/odds, release to execute |
-| **Toggle tile yields / resources** | `Y` (yields) · `Q` (resource markers) |
-| **Open Meridian Codex** | `F1` or `?` (or click any underlined term in-game) |
+*New to strategy games? Click **First campaign** on the title screen for a guided start, or press `F1` / `?` anytime to open the built-in Meridian Codex.*
 
 ---
 
-## Development
-
-Project Meridian is a TypeScript `pnpm` monorepo with a deterministic, browser-free simulation engine (`packages/sim-core`), Zod-validated JSON content (`packages/content`), and a PixiJS 8 web/desktop client (`apps/web`).
-
-### Run & verify from source
+## Run from Source
 
 ```sh
 pnpm install
-pnpm dev                        # Start local dev server
-pnpm -r typecheck               # Typecheck all packages
-pnpm -r test                    # Run unit & campaign test suites
-pnpm -r build                   # Build production web bundle
+pnpm dev              # Local dev server
+pnpm -r test          # Run tests
+pnpm -r build         # Production web build
 ```
 
-### Simulation benchmarks
-
-```sh
-pnpm sim-bench --games 25 --turns 100     # Headless AI-vs-AI invariant & perf benchmark
-pnpm sim-bench-human                      # Automated human-player archetype balance suite
-```
-
-### Desktop packaging
-
-Build the web bundle with `pnpm -r build`, then run `packaging/desktop/build.sh <version> /tmp/meridian-release` on Linux with Go 1.23+ and `rpmbuild` installed.
-
-### Architecture & design docs
-
-- [DESIGN.md](DESIGN.md) — Visual design guide and pen-and-watercolor art direction
-- [docs/01-GDD.md](docs/01-GDD.md) — Game Design Document
-- [docs/02-SYSTEMS-MATH.md](docs/02-SYSTEMS-MATH.md) — Combat math, economy, borders/loyalty, and AI utility weights
-- [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) — Monorepo layout, PixiJS 8 pipeline, and packaging
-- [docs/04-IMPLEMENTATION-ROADMAP.md](docs/04-IMPLEMENTATION-ROADMAP.md) — Engineering rules and milestones
+For architecture and design notes, see [DESIGN.md](DESIGN.md) and the docs in [`docs/`](docs/).
