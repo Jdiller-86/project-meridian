@@ -27,11 +27,18 @@ for (const civ of CIV_LIST) {
   term(civ.alwaysOnTrait.name, 'civs/' + civ.id);
 }
 for (const [guide, names] of Object.entries({
-  groups: ['army', 'armies'], combat: ['combat'], healing: ['fortification', 'healing'],
-  borders: ['loyalty', 'cultural borders'], roads: ['road', 'roads', 'railroad'],
-  diplomacy: ['diplomacy', 'trade agreement', 'trade agreements'],
-  production: ['rush buy', 'rush-buying'], victory: ['victory'],
-  research: ['research'], growth: ['population growth'],
+  groups: ['army', 'armies', 'form army', 'rally units', 'swap places'],
+  combat: ['combat', 'city militia', 'veteran rank', 'siege', 'unit upgrades'],
+  healing: ['fortification', 'fortify', 'healing', 'rest'],
+  borders: ['loyalty', 'loyalty flip', 'loyalty flips', 'cultural borders', 'great person', 'great people', 'cultural milestone', 'cultural milestones', 'culture'],
+  roads: ['road', 'roads', 'railroad', 'railroads', 'railway', 'strategic resource', 'strategic resources', 'luxury'],
+  diplomacy: ['diplomacy', 'trade agreement', 'trade agreements', 'espionage', 'war weariness', 'warmonger', 'peace treaty', 'denunciation', 'delegation', 'friendship', 'alliance'],
+  production: ['rush buy', 'rush-buy', 'rush-buying', 'production queue', 'obsolete units'],
+  victory: ['victory', 'domination', 'spaceflight', 'economic victory', 'cultural victory', 'city programs'],
+  research: ['research', 'research insight', 'insight', 'insights', 'government', 'governments'],
+  growth: ['population growth', 'happiness', 'happiness cap', 'tile improvement', 'tile improvements'],
+  transport: ['embark', 'disembark', 'transport'],
+  treasury: ['treasury', 'maintenance', 'upkeep'],
 })) for (const name of names) term(name, 'mechanics/' + guide);
 
 const pattern = new RegExp('(?<![\\p{L}\\p{N}_])(?:' + [...terms.keys()]

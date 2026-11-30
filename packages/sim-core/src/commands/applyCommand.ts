@@ -35,7 +35,7 @@ import {
   pendingGovernmentTier,
   latestGovernmentTier,
 } from '../systems/economy.js';
-import { canEmbark, canDisembark, getMoveGroup, getTileMoveCost, surpriseWarTarget } from '../systems/pathfinding.js';
+import { armyCandidates, canEmbark, canDisembark, getMoveGroup, getTileMoveCost, surpriseWarTarget } from '../systems/pathfinding.js';
 import { recomputeVisibility } from '../systems/visibility.js';
 import type { CommandResult, GameCommand, SimEvent } from './types.js';
 
@@ -345,19 +345,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
 
     case 'FORM_ARMY': {
       const wx = wrapX(cmd.tile.x, width);
-      const matching = Object.values(nextState.units).filter(
-        (u) =>
-          u.pos.x === wx &&
-          u.pos.y === cmd.tile.y &&
-          u.ownerCivId === active.id &&
-          u.typeId === cmd.unitTypeId &&
-          !u.resting &&
-          !u.isArmy &&
-          !u.transportId &&
-          !u.cargoUnitIds.length,
-      );
+      const matching = armyCandidates(nextState, active.id, { x: wx, y: cmd.tile.y }, cmd.unitTypeId);
       if (matching.length < 3) {
-        return reject(nextState, cmd.type, 'Requires 3 identical non-army units on the same tile');
+        return reject(nextState, cmd.type, 'Requires 3 identical non-army units on the same tile or adjacent');
       }
       const def = UNITS_BY_ID[cmd.unitTypeId];
       if (!def || def.attack <= 0) {

@@ -105,8 +105,8 @@ it('can queue without movement, replace or cancel the order, and stops before a 
 
 it('keeps the original group together at the slowest pace without collecting bystanders', () => {
   const {s,unit,path} = road();
-  s.units.rider = {...unit,id:'rider',typeId:'horseman',movesLeft:2};
-  s.units.bystander = {...unit,id:'bystander',pos:path[1]!};
+  s.units.rider = {...unit,id:'rider',typeId:'settler',movesLeft:2};
+  s.units.bystander = {...unit,id:'bystander',typeId:'settler',pos:path[1]!};
   const result = applyCommand(s,{type:'MOVE_UNIT',unitId:'rider',moveStack:true,path,queue:true}).nextState;
   expect(result.units.rider!.pos).toEqual(path[1]);
   const moved = nextTurn(result);
@@ -147,7 +147,9 @@ it('rallies dispersed units independently, persists spent-unit orders, and leave
   expect(unit.march).toBeUndefined();
   let next = restoreGameState(JSON.parse(JSON.stringify(res.nextState)));
   for (let i=0;i<5;i++) next = nextTurn(next);
-  for (const id of [unit.id,'rider']) expect(next.units[id]!.pos).toEqual(target);
+  expect(next.units[unit.id]!.pos).toEqual(target);
+  // Field 1UPT stages the second combat unit on an adjacent open tile rather than stacking.
+  expect(Math.max(Math.abs(next.units.rider!.pos.x - target.x), Math.abs(next.units.rider!.pos.y - target.y))).toBe(1);
   expect(next.units.ship!.pos).toEqual(s.units.ship!.pos);
   expect(applyCommand(s,{...cmd,unitIds:[unit.id,'civ_egypt_settler']}).nextState).toBe(s);
 });

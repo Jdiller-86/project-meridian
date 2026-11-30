@@ -157,7 +157,7 @@ it('keeps a group together at the shortest movement allowance and leaves other u
   s.units = {};
   for (const [id, typeId, movesLeft] of [
     ['lead', 'horseman', 2],
-    ['foot', 'warrior', 1],
+    ['foot', 'settler', 1],
     ['ship', 'galley', 3],
     ['guard', 'warrior', 1],
     ['spent', 'warrior', 0],
@@ -183,6 +183,48 @@ it('keeps a group together at the shortest movement allowance and leaves other u
   expect(result.nextState.units.lead!.movesLeft).toBe(1);
   expect(result.nextState.units.foot!.movesLeft).toBe(0);
   expect(s.units.lead!.pos).toEqual(start);
+});
+
+it('enforces Field 1UPT with pass-through, 1-click swap, city garrison stacking, and adjacent Army formation', () => {
+  const s = established(2026);
+  for (const t of s.map.tiles) {
+    t.terrain = 'plains';
+    t.hasRoad = false;
+    t.hasBarbarianCamp = false;
+  }
+  const base = s.units.unit_rome_warrior_1!;
+  const city = s.cities.city_rome_1!;
+  city.pos = { x: 2, y: 5 };
+  s.units = {
+    a: { ...base, id: 'a', typeId: 'horseman', movesLeft: 2, pos: { x: 4, y: 5 } },
+    b: { ...base, id: 'b', typeId: 'warrior', movesLeft: 1, pos: { x: 5, y: 5 } },
+    c: { ...base, id: 'c', typeId: 'warrior', movesLeft: 0, pos: { x: 5, y: 6 } },
+    escort: { ...base, id: 'escort', typeId: 'settler', movesLeft: 1, pos: { x: 4, y: 5 } },
+  };
+  // Horseman can pass through friendly Warrior at (5,5) to land on open (6,5).
+  const reach = getReachableTiles(s, 'a');
+  expect(reach.get('5,5')?.isSwap).toBe(true);
+  expect(reach.has('6,5')).toBe(true);
+  expect(reach.has('5,6')).toBe(false); // Warrior c has 0 movesLeft so cannot swap or stack.
+  const pass = applyCommand(s, { type: 'MOVE_UNIT', unitId: 'a', path: [{ x: 5, y: 5 }, { x: 6, y: 5 }] });
+  expect(pass.nextState.units.a!.pos).toEqual({ x: 6, y: 5 });
+  expect(pass.nextState.units.b!.pos).toEqual({ x: 5, y: 5 });
+  // 1-click swap between adjacent ready combat units a (4,5) and b (5,5).
+  const swapped = applyCommand(s, { type: 'MOVE_UNIT', unitId: 'a', path: [{ x: 5, y: 5 }] });
+  expect(swapped.nextState.units.a!.pos).toEqual({ x: 5, y: 5 });
+  expect(swapped.nextState.units.b!.pos).toEqual({ x: 4, y: 5 });
+  // Cannot stack onto spent friendly combat unit c (5,6).
+  expect(applyCommand(s, { type: 'MOVE_UNIT', unitId: 'a', path: [{ x: 5, y: 6 }] }).events[0]?.type).toBe('COMMAND_REJECTED');
+  // City garrison stacking still allows multiple combat units in a city.
+  s.units.g1 = { ...base, id: 'g1', typeId: 'warrior', movesLeft: 1, pos: { x: 2, y: 5 } };
+  s.units.g2 = { ...base, id: 'g2', typeId: 'warrior', movesLeft: 1, pos: { x: 3, y: 5 } };
+  const garrisoned = applyCommand(s, { type: 'MOVE_UNIT', unitId: 'g2', path: [{ x: 2, y: 5 }] });
+  expect(garrisoned.nextState.units.g2!.pos).toEqual({ x: 2, y: 5 });
+  // Adjacent FORM_ARMY merges 3 matching units within 1 tile of (5,5).
+  s.units.d = { ...base, id: 'd', typeId: 'warrior', movesLeft: 1, pos: { x: 6, y: 5 } };
+  const armyRes = applyCommand(s, { type: 'FORM_ARMY', tile: { x: 5, y: 5 }, unitTypeId: 'warrior' });
+  expect(armyRes.events[0]?.type).toBe('ARMY_FORMED');
+  expect(Object.values(armyRes.nextState.units).some((u) => u.isArmy && u.pos.x === 5 && u.pos.y === 5)).toBe(true);
 });
 
 it('keeps neutral occupants out of attack highlights and charges the same terrain cost as the preview', () => {

@@ -235,8 +235,26 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
 }
 function moveToward(s: GameState, u: Unit, target: GridCoord): PlayerCommand | undefined {
   if (!s.units[u.id]?.movesLeft || u.transportId) return;
-  const path = findPath(s, u.id, target)?.path;
-  if (path?.length) return { type: 'MOVE_UNIT', unitId: u.id, path };
+  const reachable = getReachableTiles(s, u.id);
+  const full = findPath(s, u.id, target)?.path;
+  if (full?.length) {
+    // Follow the farthest reachable non-swap tile along the A* path so AI respects Field 1UPT.
+    for (let i = full.length - 1; i >= 0; i--) {
+      const tile = reachable.get(`${full[i]!.x},${full[i]!.y}`);
+      if (tile && !tile.isAttackTarget && !tile.isSwap) {
+        const path = reachablePath(reachable, tile.coord);
+        if (path.length) return { type: 'MOVE_UNIT', unitId: u.id, path };
+      }
+    }
+  }
+  const curDist = distance(s, u.pos, target);
+  const fallback = [...reachable.values()]
+    .filter((t) => !t.isAttackTarget && !t.isSwap && distance(s, t.coord, target) < curDist)
+    .sort((a, b) => distance(s, a.coord, target) - distance(s, b.coord, target))[0];
+  if (fallback) {
+    const path = reachablePath(reachable, fallback.coord);
+    if (path.length) return { type: 'MOVE_UNIT', unitId: u.id, path };
+  }
 }
 export function runAiTurn(
   initial: GameState,
@@ -527,9 +545,9 @@ export function runAiTurn(
       if (group.length < 3) continue;
       for (const u of group) {
         reserved.add(u.id);
-        if (u.movesLeft && !same(u.pos, anchor.pos)) issue(moveToward(state, u, anchor.pos));
+        if (u.movesLeft && distance(state, u.pos, anchor.pos) > 1) issue(moveToward(state, u, anchor.pos));
       }
-      if (group.every((u) => same(state.units[u.id]!.pos, anchor.pos)))
+      if (group.every((u) => distance(state, state.units[u.id]!.pos, anchor.pos) <= 1))
         issue({ type: 'FORM_ARMY', tile: anchor.pos, unitTypeId: anchor.typeId });
     }
     for (const u of own()) {
@@ -598,7 +616,7 @@ export function runAiTurn(
       if (attacked || !state.units[u.id]?.movesLeft) continue;
       const refit = unitUpgrade(state, u);
       if (refit && tileAt(state, u.pos).ownerCivId !== civId && canFund(refit.costGold)) {
-        const home = reachable.filter(t => !t.isAttackTarget && tileAt(state,t.coord).ownerCivId === civId)
+        const home = reachable.filter(t => !t.isAttackTarget && !t.isSwap && tileAt(state,t.coord).ownerCivId === civId)
           .sort((a,b) => a.cost - b.cost).find(t => !unitUpgrade(state,{...u, pos:t.coord})?.reason);
         if (home) {
           issue(moveToward(state,u,home.coord));
@@ -616,7 +634,7 @@ export function runAiTurn(
           ),
       );
       const candidates = reachable
-        .filter((t) => !t.isAttackTarget)
+        .filter((t) => !t.isAttackTarget && !t.isSwap)
         .map((t) => {
           const tile = tileAt(state, t.coord);
           const unseen = getNeighbors8(t.coord, state.map.width, state.map.height).filter(

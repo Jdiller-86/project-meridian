@@ -1,7 +1,7 @@
 import type { GameState, GridCoord } from '../state/types.js';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex } from '../grid/iso.js';
-import { findPath } from './pathfinding.js';
+import { findPath, friendlyCombatAt, hasCityAt, isCombatUnit } from './pathfinding.js';
 import { getTileVisibility, knowsCity } from './visibility.js';
 import { moveAlongPath } from './march.js';
 
@@ -22,10 +22,26 @@ export function rallyUnits(state: GameState, ids: string[], target: GridCoord): 
   const staging = occupied.has(index(target));
   const result: Extract<SimEvent, {type:'RALLY_ORDERED'}> = {type:'RALLY_ORDERED',target, moving:[],arrived:[],blocked:[]};
   const events: SimEvent[] = [];
+  const claimed = new Set<number>();
   for (const id of ids) {
     const unit = state.units[id]!;
     if (unit.transportId || unit.resting) { result.blocked.push(id); continue; }
+    const fieldCombat = isCombatUnit(unit.typeId) && !hasCityAt(state, target.x, target.y);
+    const exclude = new Set([unit.id]);
+    const targetTaken = fieldCombat && (claimed.has(index(target)) || !!friendlyCombatAt(state, civ.id, target.x, target.y, exclude));
     let path = findPath(state, id, target, civ)?.path;
+    let dest = target;
+    if (targetTaken && path) {
+      const openNeighbor = getNeighbors8(target, width, height)
+        .filter(p => !occupied.has(index(p)) && !claimed.has(index(p)) && !friendlyCombatAt(state, civ.id, p.x, p.y, exclude))
+        .map(p => ({ p, route: findPath(state, id, p, civ) }))
+        .filter((x): x is { p: GridCoord; route: NonNullable<ReturnType<typeof findPath>> } => x.route !== null)
+        .sort((a, b) => a.route.totalCost - b.route.totalCost)[0];
+      if (openNeighbor) {
+        dest = openNeighbor.p;
+        path = openNeighbor.route.path;
+      }
+    }
     if (staging || (!path && cityTarget)) {
       if (path) path = path.slice(0, -1);
       else {
@@ -46,6 +62,7 @@ export function rallyUnits(state: GameState, ids: string[], target: GridCoord): 
         continue;
       }
     } else delete unit.march;
+    if (fieldCombat) claimed.add(index(dest));
     delete unit.autoExplore;
     (unit.march ? result.moving : result.arrived).push(id);
   }

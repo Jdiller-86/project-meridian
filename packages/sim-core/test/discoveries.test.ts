@@ -100,7 +100,7 @@ describe('one-time expedition rewards', () => {
 
   it('collects a village once and stops the stack before a hostile camp', () => {
     const { state, unit, tile, move } = expedition();
-    state.units.second = { ...unit, id: 'second' };
+    state.units.second = { ...unit, id: 'second', typeId: 'settler' };
     tile.hasVillage = true;
     const camp = state.map.tiles[getTileIndex(2, 1, state.map.width)]!;
     Object.assign(camp, { terrain: 'plains', hasRuins: false, hasVillage: false, hasBarbarianCamp: true });

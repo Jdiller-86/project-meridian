@@ -17,11 +17,13 @@ import {
   UNITS_BY_ID,
 } from '@meridian/content';
 import {
+  armyCandidates,
   getAvailableTechs,
   caravanDestinations,
   growthPlots,
   canEmbark,
   isCoastEmbarked,
+  isCombatUnit,
   getMoveGroup,
   healingPerTurn,
   unitUpgrade,
@@ -698,8 +700,10 @@ export class HudController {
         actions.append(row, codexBook('units/' + u.typeId));
         this.stackTabsEl.append(actions);
       }
-      const count = getMoveGroup(this.state, unit).length;
-      this.moveGroupBtn.hidden = count < 2;
+      const group = getMoveGroup(this.state, unit);
+      const count = group.length;
+      const combatCount = group.filter((u) => isCombatUnit(u.typeId)).length;
+      this.moveGroupBtn.hidden = count < 2 || combatCount > 1;
       this.moveGroupBtn.querySelector('span')!.textContent = `Move ${count} units together`;
     }
     if (capacity) {
@@ -784,10 +788,9 @@ export class HudController {
       this.restBtn.setAttribute('aria-description', hint);
       if (unit.resting) this.unitStatusEl.textContent = `Resting · +${rate} HP/turn`;
     }
-    const matchingCount = stack.filter(
-      (u) => !u.resting && !u.transportId && !u.cargoUnitIds.length && u.typeId === unit.typeId && !u.isArmy,
-    ).length;
+    const matchingCount = armyCandidates(this.state, unit.ownerCivId, unit.pos, unit.typeId).length;
     this.formArmyBtn.classList.toggle('hidden', Boolean(unit.resting) || matchingCount < 3 || (def?.attack ?? 0) <= 0);
+    this.formArmyBtn.dataset.tip = 'Merge 3 matching units on this tile or adjacent into an Army (2.25× strength).';
     this.foundCityBtn.classList.toggle(
       'hidden',
       !def?.canFoundCity || unavailable || afloat,

@@ -58,6 +58,81 @@ export function terrainCostFor(state: GameState, movers: readonly Unit[], techs:
   };
 }
 
+export function isCombatUnit(typeId: string): boolean {
+  const def = UNITS_BY_ID[typeId];
+  return !!def && (def.attack > 0 || def.defense > 0) && !def.canFoundCity;
+}
+
+export function hasCityAt(state: GameState, x: number, y: number): boolean {
+  return Object.values(state.cities).some((c) => c.pos.x === x && c.pos.y === y);
+}
+
+export function friendlyCombatAt(
+  state: GameState,
+  civId: string,
+  x: number,
+  y: number,
+  exclude?: ReadonlySet<string>,
+): Unit | undefined {
+  return Object.values(state.units).find(
+    (u) =>
+      u.ownerCivId === civId &&
+      !u.transportId &&
+      u.pos.x === x &&
+      u.pos.y === y &&
+      isCombatUnit(u.typeId) &&
+      !exclude?.has(u.id),
+  );
+}
+
+// Adjacent friendly combat units can swap places in one click when both have moves left and valid terrain.
+export function canSwapUnits(state: GameState, mover: Unit, target: GridCoord): Unit | undefined {
+  if (mover.transportId || mover.resting || mover.movesLeft <= 0 || !isCombatUnit(mover.typeId)) return undefined;
+  const { width, height, tiles } = state.map;
+  if (!Number.isInteger(target.x) || !Number.isInteger(target.y) || target.y < 0 || target.y >= height) return undefined;
+  const tx = wrapX(target.x, width);
+  if (chebyshevDistance(mover.pos, { x: tx, y: target.y }, width) !== 1) return undefined;
+  if (hasCityAt(state, tx, target.y)) return undefined;
+  const exclude = new Set([mover.id]);
+  const partner = friendlyCombatAt(state, mover.ownerCivId, tx, target.y, exclude);
+  if (!partner || partner.resting || partner.movesLeft <= 0) return undefined;
+  // Don't swap out of an already-stacked field tile (e.g. legacy save).
+  if (!hasCityAt(state, mover.pos.x, mover.pos.y) && friendlyCombatAt(state, mover.ownerCivId, mover.pos.x, mover.pos.y, exclude)) {
+    return undefined;
+  }
+  const civ = state.civs.find((c) => c.id === mover.ownerCivId);
+  const techs = civ?.unlockedTechs ?? [];
+  const fromTile = tiles[getTileIndex(mover.pos.x, mover.pos.y, width)]!;
+  const toTile = tiles[getTileIndex(tx, target.y, width)]!;
+  const moverCost = getTileMoveCost(toTile, UNITS_BY_ID[mover.typeId]!, techs);
+  const partnerCost = getTileMoveCost(fromTile, UNITS_BY_ID[partner.typeId]!, techs);
+  if (moverCost === null || partnerCost === null) return undefined;
+  return partner;
+}
+
+// Eligible matching combat units on the tile or within 1 adjacent tile for FORM_ARMY.
+export function armyCandidates(state: GameState, civId: string, tile: GridCoord, unitTypeId: string): Unit[] {
+  const { width } = state.map;
+  const wx = wrapX(tile.x, width);
+  const target = { x: wx, y: tile.y };
+  return Object.values(state.units)
+    .filter(
+      (u) =>
+        u.ownerCivId === civId &&
+        u.typeId === unitTypeId &&
+        !u.resting &&
+        !u.isArmy &&
+        !u.transportId &&
+        !u.cargoUnitIds.length &&
+        chebyshevDistance(u.pos, target, width) <= 1,
+    )
+    .sort((a, b) => {
+      const da = chebyshevDistance(a.pos, target, width);
+      const db = chebyshevDistance(b.pos, target, width);
+      return da - db || a.id.localeCompare(b.id);
+    });
+}
+
 // A group order is for ready units of one movement domain on the leader's tile.
 export function getMoveGroup(state: GameState, leader: Unit): Unit[] {
   if (leader.transportId || leader.resting || leader.fortified || leader.march || leader.autoExplore || leader.movesLeft <= 0) return [];
@@ -99,7 +174,11 @@ export function canDisembark(state: GameState, unit: Unit, target: GridCoord): b
   const hostile = (a: { ownerCivId: string; pos: GridCoord }) =>
     a.ownerCivId !== unit.ownerCivId && a.pos.x === x && a.pos.y === target.y;
   if (tiles[getTileIndex(x, target.y, width)]!.hasBarbarianCamp && unit.ownerCivId !== 'civ_barbarians') return false;
-  return !Object.values(state.units).some(hostile) && !Object.values(state.cities).some(hostile);
+  if (Object.values(state.units).some(hostile) || Object.values(state.cities).some(hostile)) return false;
+  if (isCombatUnit(unit.typeId) && !hasCityAt(state, x, target.y) && friendlyCombatAt(state, unit.ownerCivId, x, target.y)) {
+    return false;
+  }
+  return true;
 }
 
 function foreignOccupants(state: GameState, civId: string, observer?: Civilization): Map<number, string> {
@@ -284,11 +363,15 @@ export interface ReachableTile {
   coord: GridCoord;
   cost: number;
   isAttackTarget: boolean;
+  isSwap?: boolean;
   shot?: boolean;
   parent?: GridCoord;
+  path?: GridCoord[];
 }
 
 export function reachablePath(reachable: Map<string, ReachableTile>, target: GridCoord): GridCoord[] {
+  const hit = reachable.get(`${target.x},${target.y}`);
+  if (hit?.path) return hit.path.map((p) => ({ ...p }));
   const path: GridCoord[] = [];
   let curr: GridCoord | undefined = target;
   let guard = reachable.size + 1;
@@ -375,7 +458,20 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
 
   const startIdx = getTileIndex(start.x, start.y, width);
   const bestCost = new Float64Array(width * height).fill(Infinity);
+  const cameFrom = new Int32Array(width * height).fill(-1);
   bestCost[startIdx] = 0;
+  const exclude = new Set((group ?? [unit]).map((u) => u.id));
+  const checkFieldStack = (group ?? [unit]).some((u) => isCombatUnit(u.typeId));
+  const tracePath = (endIdx: number): GridCoord[] => {
+    const steps: GridCoord[] = [];
+    let cur = endIdx;
+    while (cur !== -1 && cur !== startIdx) {
+      steps.push({ x: cur % width, y: (cur / width) | 0 });
+      cur = cameFrom[cur]!;
+    }
+    steps.reverse();
+    return steps;
+  };
   const heapIdx: number[] = [startIdx];
   const heapCost: number[] = [0];
   const heapSeq: number[] = [0];
@@ -462,7 +558,22 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
           atWar(state, unit.ownerCivId, owner) &&
           !result.has(nKey)
         ) {
-          result.set(nKey, { coord: neighbor, cost: current.cost + 1, isAttackTarget: true, parent: current.idx === startIdx ? undefined : fromCoord });
+          // Cannot melee-attack from an occupied non-city friendly combat tile.
+          const fromOccupied =
+            current.idx !== startIdx &&
+            checkFieldStack &&
+            !hasCityAt(state, fromCoord.x, fromCoord.y) &&
+            !!friendlyCombatAt(state, unit.ownerCivId, fromCoord.x, fromCoord.y, exclude);
+          if (!fromOccupied) {
+            const approach = current.idx === startIdx ? [] : tracePath(current.idx);
+            result.set(nKey, {
+              coord: neighbor,
+              cost: current.cost + 1,
+              isAttackTarget: true,
+              parent: current.idx === startIdx ? undefined : fromCoord,
+              path: [...approach, neighbor],
+            });
+          }
         }
         continue;
       }
@@ -473,7 +584,22 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
 
       if (nextCost < bestCost[nIdx]!) {
         bestCost[nIdx] = nextCost;
-        result.set(nKey, { coord: neighbor, cost: nextCost, isAttackTarget: false, parent: current.idx === startIdx ? undefined : fromCoord });
+        cameFrom[nIdx] = current.idx;
+        const fieldOccupied =
+          checkFieldStack &&
+          !hasCityAt(state, neighbor.x, neighbor.y) &&
+          !!friendlyCombatAt(state, unit.ownerCivId, neighbor.x, neighbor.y, exclude);
+        const swap = !group && fieldOccupied && current.idx === startIdx && !!canSwapUnits(state, unit, neighbor);
+        if (!fieldOccupied || swap) {
+          result.set(nKey, {
+            coord: neighbor,
+            cost: nextCost,
+            isAttackTarget: false,
+            isSwap: swap || undefined,
+            parent: current.idx === startIdx ? undefined : fromCoord,
+            path: tracePath(nIdx),
+          });
+        }
         if (nextCost < movement) {
           pushNode(nIdx, nextCost);
         }

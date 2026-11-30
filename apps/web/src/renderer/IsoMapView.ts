@@ -1025,6 +1025,7 @@ export class IsoMapView {
     const seen = this.isVisible(target.x, target.y);
     const attack = seen && reachable?.isAttackTarget === true;
     if ((this.moveMode === 'attack' && !attack) || (this.moveMode === 'unit' && attack)) return null;
+    if (!attack && reachable?.isSwap) return { path: [target], turns: [1], attack: false, estimate: false, swap: true };
     if (attack && reachable?.shot) return {path:[target], turns:[1], attack:true, estimate:false, shot:true};
     if (seen && !attack && this.state.map.tiles[getTileIndex(target.x, target.y, this.state.map.width)]?.hasBarbarianCamp) return null;
     if (seen && !attack && [...Object.values(this.state.units), ...Object.values(this.state.cities)].some(
@@ -1592,7 +1593,7 @@ export class IsoMapView {
     for (const marker of this.pathMarkers.removeChildren()) marker.destroy();
   }
 
-  private drawRoute(unit: Unit, destinationX: number, {path, turns, attack, estimate, shot, boardShip}: {path: GridCoord[]; turns: number[]; attack: boolean; estimate: boolean; shot?: boolean; boardShip?: Unit}) {
+  private drawRoute(unit: Unit, destinationX: number, {path, turns, attack, estimate, shot, boardShip, swap}: {path: GridCoord[]; turns: number[]; attack: boolean; estimate: boolean; shot?: boolean; boardShip?: Unit; swap?: boolean}) {
     let column = destinationX;
     const points = [unit.pos, ...path].reverse().map(step => {
       column = nearestColumn(step.x, column, this.state.map.width);
@@ -1635,8 +1636,9 @@ export class IsoMapView {
     const later = turns[turns.length - 1]! - 1;
     const eta = later === 0 ? 'This turn' : later === 1 ? 'Next turn' : 'In ' + later + ' turns';
     this.pathLabel.text = boardShip ? 'Board ' + UNITS_BY_ID[boardShip.typeId]!.name :
+      swap ? 'Swap places' :
       shot ? 'Shoot from here' : attack ? 'Attack this turn' : estimate ? eta + ' (est.)' : eta;
-    if (!boardShip && !attack && !estimate && UNITS_BY_ID[unit.typeId]!.domain === 'land') {
+    if (!boardShip && !swap && !attack && !estimate && UNITS_BY_ID[unit.typeId]!.domain === 'land') {
       const from = path.at(-2) ?? unit.pos, to = path.at(-1)!;
       const terrainAt = (p: GridCoord) => this.state.map.tiles[getTileIndex(p.x,p.y,this.state.map.width)]!.terrain;
       if (terrainAt(to) === 'coast' && terrainAt(from) !== 'coast') this.pathLabel.text = 'Embark · ' + eta;
@@ -2067,11 +2069,12 @@ export class IsoMapView {
 
         if (marks && reach && (!reach.isAttackTarget || (vis === 'VISIBLE' && this.moveMode !== 'unit'))) {
           const attack = reach.isAttackTarget;
+          const swap = !!reach.isSwap;
           const wash = this.tactical.textures[attack ? 'range-attack.png' : 'range-move.png']!;
           // The two columns of this transform are the tile's SE and SW edges.
           marks.setTransform(TILE_W / 2, TILE_H / 2, -TILE_W / 2, TILE_H / 2, sx, sy)
             .setFillStyle({alpha: attack ? .72 : 1})
-            .texture(wash, attack ? 0xefaf96 : 0xc2edff, 0, 0, 1, 1)
+            .texture(wash, attack ? 0xefaf96 : swap ? 0xf7dca0 : 0xc2edff, 0, 0, 1, 1)
             .resetTransform();
           if (!attack) {
             marks.setTransform(1, 0, 0, 1, sx, sy + TILE_H / 2)
