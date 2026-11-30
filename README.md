@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/web/public/assets/title/plate.webp" alt="Project Meridian — Watercolor and ink title painting" width="840" />
+<img src="docs/verification/terrain-suite/start-menu.jpg" alt="Project Meridian — Title screen with watercolor coastal painting and logo" width="840" />
 
 # Project Meridian
 
