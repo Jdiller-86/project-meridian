@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Automated art-direction & cutout consistency gate for Project Meridian.
+"""Automated art-direction, cutout & proof-sheet gate for Project Meridian.
 
 Checks raster assets under apps/web/public/ (or a targeted --path) against
-the numeric rails in DESIGN.md:
+the numeric rails in DESIGN.md and docs/audit/art-acceptance-protocol.md:
   - Alpha edge-halo risk (<= 2.0% bright desaturated semi-transparent fringe)
   - Isolated floating specks (tiny opaque islands disconnected from the main figure)
+  - Edge clipping on transparent sprites (opaque foreground touching canvas border)
   - Dark-ink density ceiling (<= 12.0% near-black pixels on non-mask art)
   - Exact duplicate files across asset directories
+  - Optional --proof <png> 4-panel visual inspection sheet (parchment, #FF00FF
+    magenta, 1:1 anchor side-by-side, and play-size + grayscale silhouette)
 
 Usage:
   python3 apps/web/scripts/check_art.py
   python3 apps/web/scripts/check_art.py --strict
-  python3 apps/web/scripts/check_art.py --path apps/web/public/assets/advisors/seal.webp --strict
+  python3 apps/web/scripts/check_art.py --path apps/web/public/assets/advisors/seal.webp --proof /tmp/proof.png --strict
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ import sys
 from collections import defaultdict, deque
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageOps
 
 IMAGE_EXTS = {".png", ".webp", ".jpg", ".jpeg"}
 
@@ -32,6 +35,15 @@ SHADER_MASK_PATHS = {
     "assets/ambient/clouds/atlas.png",
     "assets/ui/chrome/population-inlay.png",
 }
+
+# Transparent assets that intentionally tile or bleed to canvas edges.
+EDGE_BLEED_ALLOW_PREFIXES = (
+    "assets/ui/chrome/",
+    "assets/ui/folio/",
+    "assets/ui/frames/",
+    "assets/ui/tactical/",
+    "assets/terrain_connected/",
+)
 
 TIER_RULES = {
     "tier1_folio": {"max_dark_ink_pct": 12.0, "max_halo_pct": 2.0},
@@ -115,6 +127,16 @@ def count_floating_specks(alpha_bytes: bytes, w: int, h: int, max_speck_px: int 
     return floating
 
 
+def has_edge_clip(alpha_bytes: bytes, w: int, h: int) -> bool:
+    """Detect whether opaque pixels touch the outer 1px border of a transparent cutout."""
+    if w < 16 or h < 16:
+        return False
+    top_bot = any(alpha_bytes[x] > 128 or alpha_bytes[(h - 1) * w + x] > 128 for x in range(w))
+    if top_bot:
+        return True
+    return any(alpha_bytes[y * w] > 128 or alpha_bytes[y * w + (w - 1)] > 128 for y in range(h))
+
+
 def inspect_image(path: Path, rel_posix: str) -> dict:
     with Image.open(path) as im:
         w, h = im.size
@@ -155,9 +177,12 @@ def inspect_image(path: Path, rel_posix: str) -> dict:
     warmth = (warm_sum / fg_count) if fg_count else 0.0
 
     floating_specks = 0
+    clipped = False
     if has_alpha and fg_ratio < 0.95 and "atlas" not in path.name.lower():
         alpha_bytes = rgba.getchannel("A").tobytes()
         floating_specks = count_floating_specks(alpha_bytes, w, h)
+        if not rel_posix.startswith(EDGE_BLEED_ALLOW_PREFIXES):
+            clipped = has_edge_clip(alpha_bytes, w, h)
 
     tier = classify_tier(rel_posix)
     rules = TIER_RULES[tier]
@@ -167,6 +192,8 @@ def inspect_image(path: Path, rel_posix: str) -> dict:
             issues.append(f"halo={halo_pct:.1f}% (> {rules['max_halo_pct']}%)")
         if floating_specks > 0:
             issues.append(f"floating_specks={floating_specks}")
+        if clipped:
+            issues.append("edge_clipped")
         if dark_ink_pct > rules["max_dark_ink_pct"]:
             issues.append(f"dark_ink={dark_ink_pct:.1f}% (> {rules['max_dark_ink_pct']}%)")
 
@@ -179,14 +206,74 @@ def inspect_image(path: Path, rel_posix: str) -> dict:
         "dark_ink_pct": round(dark_ink_pct, 1),
         "halo_pct": round(halo_pct, 1),
         "floating_specks": floating_specks,
+        "clipped": clipped,
         "issues": issues,
     }
+
+
+def generate_proof_sheet(candidate_path: Path, anchor_path: Path | None, res: dict, out_path: Path) -> None:
+    """Build a 4-panel visual acceptance proof sheet for manual Anti-AI-ism review."""
+    cand = Image.open(candidate_path).convert("RGBA")
+    pw, ph = 320, 320
+    pad = 16
+    hdr = 52
+    W = pw * 2 + pad * 3
+    H = hdr + ph * 2 + pad * 3 + 44
+    sheet = Image.new("RGB", (W, H), (242, 238, 230))
+    draw = ImageDraw.Draw(sheet)
+    draw.rectangle([0, 0, W, hdr], fill=(38, 34, 30))
+    status = "PASS" if not res["issues"] else "FLAGGED: " + ", ".join(res["issues"])
+    draw.text((14, 10), f"PROOF: {res['rel']} ({res['tier']}, {res['dims']})", fill=(244, 237, 222))
+    draw.text((14, 30), f"Sat={res['mean_sat']} Warm={res['warmth']} Ink={res['dark_ink_pct']}% Halo={res['halo_pct']}% | {status}", fill=(220, 208, 186))
+
+    def paste_centered(im: Image.Image, x0: int, y0: int, box_w: int, box_h: int, bg: tuple[int, int, int], label: str) -> None:
+        draw.rectangle([x0, y0, x0 + box_w, y0 + box_h], fill=bg, outline=(160, 150, 136))
+        copy = im.copy()
+        copy.thumbnail((box_w - 24, box_h - 38), Image.Resampling.LANCZOS)
+        sheet.paste(copy, (x0 + (box_w - copy.width) // 2, y0 + 26 + (box_h - 34 - copy.height) // 2), copy)
+        draw.text((x0 + 8, y0 + 6), label, fill=(255, 255, 255) if bg == (255, 0, 255) else (38, 34, 30))
+
+    paste_centered(cand, pad, hdr + pad, pw, ph, (244, 237, 222), "1. Warm Parchment (#F4EDDE)")
+    paste_centered(cand, pad * 2 + pw, hdr + pad, pw, ph, (255, 0, 255), "2. Cutout Stress Test (#FF00FF)")
+
+    x3, y3 = pad, hdr + pad * 2 + ph
+    draw.rectangle([x3, y3, x3 + pw, y3 + ph], fill=(244, 237, 222), outline=(160, 150, 136))
+    draw.text((x3 + 8, y3 + 6), "3. Tier Anchor Comparison", fill=(38, 34, 30))
+    if anchor_path and anchor_path.exists():
+        anc = Image.open(anchor_path).convert("RGBA")
+        anc.thumbnail((pw // 2 - 14, ph - 44), Image.Resampling.LANCZOS)
+        c2 = cand.copy()
+        c2.thumbnail((pw // 2 - 14, ph - 44), Image.Resampling.LANCZOS)
+        sheet.paste(anc, (x3 + 8, y3 + 32 + (ph - 40 - anc.height) // 2), anc)
+        sheet.paste(c2, (x3 + pw // 2 + 6, y3 + 32 + (ph - 40 - c2.height) // 2), c2)
+    else:
+        draw.text((x3 + 12, y3 + ph // 2), "Pass --anchor <path> to compare", fill=(90, 80, 70))
+
+    x4, y4 = pad * 2 + pw, hdr + pad * 2 + ph
+    draw.rectangle([x4, y4, x4 + pw, y4 + ph], fill=(244, 237, 222), outline=(160, 150, 136))
+    draw.text((x4 + 8, y4 + 6), "4. Play Scale (48px / 32px) & Grayscale", fill=(38, 34, 30))
+    gray_bg = Image.new("RGBA", cand.size, (244, 237, 222, 255))
+    gray_bg.alpha_composite(cand)
+    gray = ImageOps.grayscale(gray_bg.convert("RGB")).convert("RGBA")
+    gray.thumbnail((160, 160), Image.Resampling.LANCZOS)
+    sheet.paste(gray, (x4 + 14, y4 + 42), gray)
+    for idx, sz in enumerate((64, 48, 32)):
+        sm = cand.copy()
+        sm.thumbnail((sz, sz), Image.Resampling.LANCZOS)
+        sheet.paste(sm, (x4 + 210, y4 + 44 + idx * 82), sm)
+        draw.text((x4 + 210, y4 + 44 + idx * 82 + sm.height + 2), f"{sz}px", fill=(60, 52, 44))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path, optimize=True)
+    print(f"Wrote 4-panel proof sheet: {out_path}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check Project Meridian art assets against DESIGN.md rails.")
     parser.add_argument("--root", default="apps/web/public", help="Public asset root directory")
     parser.add_argument("--path", default="", help="Optional single file or subdirectory to inspect")
+    parser.add_argument("--anchor", default="", help="Optional anchor image path for --proof comparison")
+    parser.add_argument("--proof", default="", help="Optional output PNG path for 4-panel visual proof sheet (single file)")
     parser.add_argument("--strict", action="store_true", help="Exit with code 1 if any violations are found")
     args = parser.parse_args()
 
@@ -208,6 +295,7 @@ def main() -> int:
 
     hashes: dict[str, list[str]] = defaultdict(list)
     flagged = []
+    last_res = None
     for p in files:
         try:
             rel = p.relative_to(root).as_posix()
@@ -216,8 +304,14 @@ def main() -> int:
         digest = hashlib.sha256(p.read_bytes()).hexdigest()
         hashes[digest].append(rel)
         res = inspect_image(p, rel)
+        last_res = res
         if res["issues"]:
             flagged.append(res)
+
+    if args.proof and len(files) == 1 and last_res is not None:
+        default_anchor = root / ("assets/units/warrior/frames/idle_se.png" if last_res["tier"] == "tier2_map" else "assets/title/chart.webp")
+        anchor = Path(args.anchor).resolve() if args.anchor else default_anchor
+        generate_proof_sheet(files[0], anchor, last_res, Path(args.proof).resolve())
 
     dupes = [paths for paths in hashes.values() if len(paths) > 1]
 

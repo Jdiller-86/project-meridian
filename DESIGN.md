@@ -62,6 +62,12 @@ Include this negative guidance in every generation prompt:
 - **Background framing:** Advisor portraits, leader portraits, and `city-ledger/projects/` cards sit on a uniform `#F4EDDE` warm parchment square with a quiet 10–15% margin. Map sprites, diplomacy props, governments, and UI medallions use clean transparent alpha (`≤ 2.0%` white edge-halo risk, verified on both `#F4EDDE` parchment and `#FF00FF` magenta).
 - **Shader masks:** `apps/web/public/assets/ambient/clouds/atlas.png` and `apps/web/public/assets/ui/chrome/population-inlay.png` are intentional solid silhouette masks tinted or faded at runtime and are exempt from pigment checks.
 
-## Automated art gate
+## Automated art gate and acceptance protocol
 
-Run `python3 apps/web/scripts/check_art.py --path <changed-file-or-dir> --strict` before committing new or revised artwork. The script enforces alpha halo risk (`≤ 2.0%`), isolated floating specks (`0`), dark-ink density (`≤ 12.0%` on non-mask art), and exact duplicate detection. See [the Art Unification Action Plan](docs/art-unification-plan.md) for the phased migration roadmap.
+Every candidate asset must pass [the Art Acceptance & Anti-AI-ism Protocol](docs/audit/art-acceptance-protocol.md) and:
+
+```bash
+python3 apps/web/scripts/check_art.py --path <changed-file-or-dir> --proof /tmp/proof.png --strict
+```
+
+The gate enforces alpha halo risk (`≤ 2.0%`), isolated floating specks (`0`), edge-clipping checks, dark-ink density (`≤ 12.0%` on non-mask art), exact duplicate detection, and a 4-panel visual proof sheet (parchment, `#FF00FF` magenta, 1:1 Tier Anchor comparison, and play-scale + grayscale silhouette). See [the Art Unification Action Plan](docs/art-unification-plan.md) for the phased migration roadmap.
