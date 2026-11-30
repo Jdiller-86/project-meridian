@@ -30,7 +30,7 @@ import {
   isProductionAvailable,
   getAvailableTechs,
 } from '../systems/economy.js';
-import { findPath, getReachableTiles, reachablePath } from '../systems/pathfinding.js';
+import { canDisembark, canEmbark, findPath, getReachableTiles, reachablePath } from '../systems/pathfinding.js';
 import { hasBit } from '../systems/visibility.js';
 
 const same = (a: GridCoord, b: GridCoord) => a.x === b.x && a.y === b.y;
@@ -141,6 +141,16 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
       distance(s, city.pos, t) <= city.borderLevel + 1,
   );
   const ownCombat = own.filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0);
+  const ownNaval = own.filter((u) => UNITS_BY_ID[u.typeId]!.domain === 'naval');
+  const coastalCities = cities.filter((c) =>
+    getNeighbors8(c.pos, s.map.width, s.map.height).some(
+      (n) => TERRAIN_BY_ID[tileAt(s, n).terrain]?.domain === 'naval',
+    ),
+  ).length;
+  const desiredFleet =
+    coastalCities === 0
+      ? 0
+      : Math.min(4, Math.max(1, Math.ceil(coastalCities / 2)) + (personality.style === 'Maritime' ? 1 : 0));
   const atWarNow = s.civs.some(
     (c) => c.id !== civ.id && c.templateId !== 'barbarians' && !isEliminated(s, c) && atWar(s, civ.id, c.id),
   );
@@ -159,18 +169,23 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
       continue;
     }
     if (settler && !needSettler) continue;
-    if (!settler && own.length >= cities.length * 3 + 4 && threat <= garrison) continue;
-    const base = settler ? 2.2 : 1 + unit.defense * 0.33 + unit.attack * 0.25;
-    const eraNeed = settler ? 1 : (1 + unit.era * 0.15) * (unit.domain === 'naval' ? 0.4 : 1);
+    const needShip = unit.domain === 'naval' && ownNaval.length < desiredFleet && threat === 0;
+    if (!settler && !needShip && own.length >= cities.length * 3 + 4 && threat <= garrison) continue;
+    const base = settler ? 2.2 : 1 + unit.defense * 0.33 + unit.attack * 0.25 + (needShip && (unit.cargoCapacity ?? 0) > 0 ? 0.6 : 0);
+    const eraNeed = settler ? 1 : (1 + unit.era * 0.15) * (unit.domain === 'naval' ? (needShip ? 1.15 : 0.4) : 1);
     const urgency = settler
       ? 3
       : unit === defender && threat > garrison
         ? 5
-        : unit.domain === 'land' && ownCombat.length < cities.length * 2 && !needSettler
-          ? 2.2
-          : unit.domain === 'land' && atWarNow
-            ? 1.8
-            : 1;
+        : needShip && ownNaval.length === 0 && !needSettler && ownCombat.length >= cities.length
+          ? 6.5
+          : needShip
+            ? 3.8
+            : unit.domain === 'land' && ownCombat.length < cities.length * 2 && !needSettler
+              ? 2.2
+              : unit.domain === 'land' && atWarNow
+                ? 1.8
+                : 1;
     const score =
       base * eraNeed * (settler ? personality.expansion : personality.military) * urgency;
     candidates.push({
@@ -518,6 +533,22 @@ export function runAiTurn(
     );
     const siege = (u: Unit) => threatenedCities.some((c) => same(c.pos, u.pos));
     const reserved = new Set<string>();
+    // Reserve the strongest combat defender in every owned city so offensives never leave cities empty.
+    const cityGuards = new Set<string>();
+    const ownCities = Object.values(state.cities).filter((c) => c.ownerCivId === civId);
+    const atWarNow = state.civs.some(
+      (c) => c.id !== civId && c.templateId !== 'barbarians' && !isEliminated(state, c) && atWar(state, civId, c.id),
+    );
+    for (const city of ownCities) {
+      const defenders = own()
+        .filter((u) => !u.transportId && same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)
+        .sort(
+          (a, b) =>
+            UNITS_BY_ID[b.typeId]!.defense * (b.isArmy ? 3 : 1) -
+              UNITS_BY_ID[a.typeId]!.defense * (a.isArmy ? 3 : 1) || a.id.localeCompare(b.id),
+        );
+      if (defenders[0]) cityGuards.add(defenders[0].id);
+    }
     for (const anchor of own()) {
       if (
         anchor.isArmy ||
@@ -536,6 +567,7 @@ export function runAiTurn(
             !u.cargoUnitIds.length &&
             !u.isArmy &&
             !reserved.has(u.id) &&
+            (!cityGuards.has(u.id) || same(u.pos, anchor.pos)) &&
             u.typeId === anchor.typeId &&
             distance(state, u.pos, anchor.pos) <= 2 &&
             !siege(u),
@@ -550,6 +582,80 @@ export function runAiTurn(
       if (group.every((u) => distance(state, state.units[u.id]!.pos, anchor.pos) <= 1))
         issue({ type: 'FORM_ARMY', tile: anchor.pos, unitTypeId: anchor.typeId });
     }
+    if (atWarNow) {
+      for (const city of ownCities) {
+        if (own().some((u) => !u.transportId && same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)) continue;
+        // At war: recall the nearest healthy available land defender within 4 tiles to garrison an undefended city.
+        const recall = own()
+          .filter(
+            (u) =>
+              u.movesLeft > 0 &&
+              !u.transportId &&
+              u.hp > Math.floor(u.maxHp / 2) &&
+              !cityGuards.has(u.id) &&
+              !reserved.has(u.id) &&
+              UNITS_BY_ID[u.typeId]!.domain === 'land' &&
+              UNITS_BY_ID[u.typeId]!.attack > 0 &&
+              distance(state, u.pos, city.pos) <= 4 &&
+              !Object.values(state.cities).some(
+                (ec) => atWar(state, civId, ec.ownerCivId) && distance(state, u.pos, ec.pos) <= 1,
+              ),
+          )
+          .sort((a, b) => distance(state, a.pos, city.pos) - distance(state, b.pos, city.pos))[0];
+        if (recall) {
+          reserved.add(recall.id);
+          issue(moveToward(state, recall, city.pos));
+          if (same(state.units[recall.id]!.pos, city.pos)) cityGuards.add(recall.id);
+        }
+      }
+    }
+    // Naval transport embark/disembark: load spare land attackers onto adjacent transports and land near enemy cities.
+    const enemyCityList = Object.values(state.cities).filter(
+      (c) =>
+        atWar(state, civId, c.ownerCivId) &&
+        hasBit(state.civs[state.activeCivIndex]!.exploredBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width)),
+    );
+    for (const ship of own()) {
+      if (ship.transportId || (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0) <= 0) continue;
+      // Disembark passengers onto open land adjacent to the ship when near an enemy city or far from home.
+      for (const pid of [...ship.cargoUnitIds]) {
+        const passenger = state.units[pid];
+        if (!passenger) continue;
+        const shores = getNeighbors8(ship.pos, state.map.width, state.map.height).filter((p) =>
+          canDisembark(state, passenger, p),
+        );
+        const nearEnemy = enemyCityList.some((c) => distance(state, ship.pos, c.pos) <= 6);
+        const awayFromHome = !ownCities.some((c) => distance(state, ship.pos, c.pos) <= 4);
+        if (shores.length && (nearEnemy || awayFromHome)) {
+          const landing = enemyCityList.length
+            ? shores.sort(
+                (a, b) =>
+                  Math.min(...enemyCityList.map((c) => distance(state, a, c.pos))) -
+                  Math.min(...enemyCityList.map((c) => distance(state, b, c.pos))),
+              )[0]!
+            : shores[0]!;
+          issue({ type: 'DISEMBARK', unitId: passenger.id, target: landing });
+        }
+      }
+      // Embark adjacent spare land combat units when at war with an overseas target.
+      if (enemyCityList.length && ship.cargoUnitIds.length < (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0)) {
+        for (const soldier of own()) {
+          if (
+            soldier.movesLeft <= 0 ||
+            soldier.transportId ||
+            cityGuards.has(soldier.id) ||
+            reserved.has(soldier.id) ||
+            UNITS_BY_ID[soldier.typeId]!.attack <= 0
+          )
+            continue;
+          if (canEmbark(state, soldier, ship)) {
+            issue({ type: 'EMBARK', unitId: soldier.id, shipId: ship.id });
+            reserved.add(soldier.id);
+            if (ship.cargoUnitIds.length >= (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0)) break;
+          }
+        }
+      }
+    }
     for (const u of own()) {
       if (!u.movesLeft || u.transportId || reserved.has(u.id)) continue;
       if (UNITS_BY_ID[u.typeId]?.canFoundCity) {
@@ -562,6 +668,7 @@ export function runAiTurn(
       if (
         UNITS_BY_ID[u.typeId]!.attack > 0 &&
         u.hp <= Math.floor(u.maxHp / 2) &&
+        !cityGuards.has(u.id) &&
         !Object.values(state.units).some(
           (e) =>
             !e.transportId &&
@@ -575,8 +682,12 @@ export function runAiTurn(
       }
       const reachableMap = getReachableTiles(state, u.id);
       const reachable = [...reachableMap.values()];
+      const isSoleGuard =
+        cityGuards.has(u.id) &&
+        own().filter((other) => !other.transportId && same(other.pos, u.pos) && UNITS_BY_ID[other.typeId]!.attack > 0)
+          .length <= 1;
       const attacks = reachable
-        .filter((t) => t.isAttackTarget && isVisible(state, t.coord))
+        .filter((t) => t.isAttackTarget && isVisible(state, t.coord) && (!isSoleGuard || t.shot))
         .map((t) => {
           const preview = previewCombat(state, u.id, t.coord);
           const defender = preview?.defenderId ? state.units[preview.defenderId] : undefined;
@@ -658,17 +769,8 @@ export function runAiTurn(
           return { score, t };
         });
       const best = Math.max(...candidates.map((c) => c.score));
-      // Keep the best defender in each city and fortify it rather than abandoning the city.
-      if (
-        Object.values(state.cities).some((c) => c.ownerCivId === civId && same(c.pos, u.pos)) &&
-        own()
-          .filter((other) => same(other.pos, u.pos) && UNITS_BY_ID[other.typeId]!.attack > 0)
-          .sort(
-            (a, b) =>
-              UNITS_BY_ID[b.typeId]!.defense * (b.isArmy ? 3 : 1) -
-                UNITS_BY_ID[a.typeId]!.defense * (a.isArmy ? 3 : 1) || a.id.localeCompare(b.id),
-          )[0]?.id === u.id
-      ) {
+      // Keep the reserved city guard fortified in its city rather than abandoning it.
+      if (cityGuards.has(u.id)) {
         if (!u.fortified && u.movesLeft > 0) issue({ type: 'FORTIFY_UNIT', unitId: u.id });
         continue;
       }

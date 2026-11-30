@@ -261,6 +261,9 @@ function runBatch(cfg: {
     armies = 0,
     wars = 0,
     flips = 0,
+    boatsBuilt = 0,
+    warCitySamples = 0,
+    warCitiesGuarded = 0,
     humanWins = 0,
     eraSum = 0;
   const eraMatches = [0, 0, 0, 0];
@@ -298,6 +301,12 @@ function runBatch(cfg: {
         if (e.type === 'ARMY_FORMED') armies++;
         if (e.type === 'CITY_FLIPPED') flips++;
         if (
+          (e.type === 'PRODUCTION_COMPLETED' && e.kind === 'unit' && UNITS_BY_ID[e.id]?.domain === 'naval') ||
+          (e.type === 'UNIT_PURCHASED' && UNITS_BY_ID[e.unitTypeId]?.domain === 'naval')
+        ) {
+          boatsBuilt++;
+        }
+        if (
           e.type === 'DIPLOMACY_CHANGED' &&
           relation(result.nextState, e.civId, e.targetCivId).status === 'war'
         )
@@ -308,6 +317,16 @@ function runBatch(cfg: {
       assert.equal(result.nextState.activeCivIndex, next);
       assert.equal(result.nextState.turn, state.turn + Number(next <= state.activeCivIndex));
       state = result.nextState;
+      if (state.activeCivIndex === 0 && state.turn % 10 === 0) {
+        for (const city of Object.values(state.cities)) {
+          const fighting = Object.entries(state.diplomacy).some(([k, v]) => v.status === 'war' && k.includes(city.ownerCivId));
+          if (!fighting) continue;
+          warCitySamples++;
+          if (Object.values(state.units).some((u) => u.ownerCivId === city.ownerCivId && !u.transportId && u.pos.x === city.pos.x && u.pos.y === city.pos.y && UNITS_BY_ID[u.typeId]!.attack > 0)) {
+            warCitiesGuarded++;
+          }
+        }
+      }
       verify(state);
     }
     if (!cfg.quiet && (game + 1) % 5 === 0) console.log(`Completed ${game + 1}/${cfg.games} matches`);
@@ -339,6 +358,8 @@ function runBatch(cfg: {
     armiesFormed: armies,
     wars,
     culturalFlips: flips,
+    boatsBuilt,
+    warGarrisonPct: warCitySamples ? Math.round((100 * warCitiesGuarded) / warCitySamples) : null,
     humanWinRate: +(humanWins / cfg.games).toFixed(2),
     earliestHumanWin: humanTurns[0] ?? null,
     medianHumanWin: median(humanTurns),

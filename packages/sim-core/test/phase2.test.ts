@@ -378,6 +378,39 @@ describe('Six-civ utility turns and diplomacy', () => {
     const greeceRel = declared.diplomacy[pairKey(rome!.id, greece!.id)]!;
     expect((greeceRel.warReactions ?? []).some((r) => r.change < 0)).toBe(true);
   });
+  it('keeps at least one garrison in every city at war, recalls guards to empty cities, and builds boats on coastal cities', () => {
+    const { s, rome, egypt, tile } = fixture();
+    const civ = s.civs[0]!;
+    civ.isHuman = false;
+    civ.unlockedTechs.push('alphabet');
+    // Place Rome on coast with 2 warriors and basic library so it builds a coastal Galley.
+    tile(1, 10).terrain = 'coast';
+    rome.population = 1;
+    rome.buildings.push('library');
+    const w = s.units.unit_rome_warrior_1!;
+    s.units = {
+      guard: { ...w, id: 'guard', pos: { ...rome.pos }, movesLeft: 1, fortified: false },
+      spare: { ...w, id: 'spare', pos: { x: 0, y: 11 }, movesLeft: 1, fortified: false },
+    };
+    // Coastal city with 0 ships and alphabet unlocked should choose to build a Galley.
+    const order = productionOrder(s, rome);
+    expect(order).toEqual({ type: 'SET_PRODUCTION', cityId: rome.id, kind: 'unit', id: 'galley' });
+    // At war with an adjacent weak enemy: sole city guard must NOT abandon Rome to melee-attack.
+    s.diplomacy[pairKey(rome.ownerCivId, egypt.ownerCivId)] = { status: 'war', met: true, contested: 0, deals: [] };
+    s.units = {
+      guard: { ...w, id: 'guard', pos: { ...rome.pos }, movesLeft: 1, fortified: false },
+      raider: { ...w, id: 'raider', ownerCivId: egypt.ownerCivId, pos: { x: 0, y: 11 }, hp: 1, movesLeft: 1 },
+    };
+    recomputeVisibility(s, rome.ownerCivId);
+    const afterWarTurn = runAiTurn(s).nextState;
+    expect(afterWarTurn.units.guard?.pos).toEqual(rome.pos);
+    // If a city is empty and a friendly land defender is nearby, AI recalls it into the city.
+    s.units = {
+      nearby: { ...w, id: 'nearby', pos: { x: 0, y: 11 }, movesLeft: 1, fortified: false },
+    };
+    const afterRecall = runAiTurn(s).nextState;
+    expect(afterRecall.units.nearby?.pos).toEqual(rome.pos);
+  });
   it('records domination when both cities belong to one civilization', () => {
     const { s, rome, egypt } = fixture();
     egypt.ownerCivId = rome.ownerCivId;
