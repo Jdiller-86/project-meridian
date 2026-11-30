@@ -2,8 +2,6 @@
 
 <img src="docs/readme-header.png" alt="Project Meridian" width="768" />
 
-**A turn-based strategy game painted in pen and watercolor.**
-
 Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory — in your browser or offline on desktop.
 
 <p>
