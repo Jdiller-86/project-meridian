@@ -67,7 +67,8 @@ for unit in units:
             positioned = [(i, canvas_size[0] // 2 + dx * across, 139 + dy * back) for i, across, back in places]
             for i, x, y in sorted(positioned, key=lambda v: v[2]):
                 if i == 0 and (foot or air):
-                    command = leaders[0 if south else 1] if air else officers[era + (0 if south else 4)]
+                    officer_era = 3 if kind == "rifleman" else era
+                    command = leaders[0 if south else 1] if air else officers[officer_era + (0 if south else 4)]
                     if not east:
                         command = ImageOps.mirror(command)
                     stamp = scale(command, 100 / command.width if air else 90 / command.height)

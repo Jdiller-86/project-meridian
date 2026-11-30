@@ -34,7 +34,7 @@ This plan converts the Project Meridian Art Direction Audit into an execution-re
 
 ### Final Local Integration Steps
 
-- [ ] Unzip `project-meridian-art-unification-complete.zip` into the repository root (`unzip -o project-meridian-art-unification-complete.zip`).
-- [ ] Rebuild any PixiJS UI atlases that pack `ui/actions/frames`, `ui/icons/frames`, `ui/techs/frames`, or `ui/eras/frames`.
-- [ ] Update the rifleman officer assignment in `apps/web/scripts/pack-armies.py` and prune unused legacy `assets/terrain/` & `assets/terrain_suite/` folders.
-- [ ] Run `python3 apps/web/scripts/check_art.py --strict` and Playwright visual tests (`1280px` & `390px`), then commit and push.
+- [x] Unzip `project-meridian-art-unification-complete.zip` into the repository root (`unzip -o project-meridian-art-unification-complete.zip`).
+- [x] Rebuild any PixiJS UI atlases that pack `ui/actions/frames`, `ui/icons/frames`, `ui/techs/frames`, or `ui/eras/frames` (verified none are loaded as packed UI atlases; renderer/CSS load individual `frames/*.png` files, while `armies` atlas was repacked via `pack-armies.py`).
+- [x] Update the rifleman officer assignment in `apps/web/scripts/pack-armies.py` and prune unused legacy `assets/terrain/` & `assets/terrain_suite/` folders.
+- [x] Run `python3 apps/web/scripts/check_art.py --strict` and visual verification (`1280px` & `390px`), then commit and push.

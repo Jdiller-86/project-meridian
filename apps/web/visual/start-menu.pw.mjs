@@ -84,11 +84,11 @@ test('old government links and Codex search lead to one complete civic article',
   }
 });
 
-test('Settings sits directly below New campaign and keeps sound and map preferences', async ({ page }) => {
+test('Settings sits directly below Scenarios and keeps sound and map preferences', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const settings = page.locator('#start-new + #start-settings');
-  const a = await page.locator('#start-new').boundingBox();
+  const settings = page.locator('#start-scenarios + #start-settings');
+  const a = await page.locator('#start-scenarios').boundingBox();
   const b = await settings.boundingBox();
   expect([b.x, b.width]).toEqual([a.x, a.width]);
   expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
