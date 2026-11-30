@@ -44,15 +44,20 @@ jobs:
           (cd apps/web/dist && zip -qr "$RUNNER_TEMP/meridian-web.zip" .)
       - name: Publish verified web build
         env:
+          DEPLOY_HOST: ${{ secrets.MERIDIAN_DEPLOY_HOST }}
           DEPLOY_KEY: ${{ secrets.MERIDIAN_DEPLOY_KEY }}
           KNOWN_HOSTS: ${{ vars.MERIDIAN_KNOWN_HOSTS }}
         run: |
+          if [[ -z "$DEPLOY_HOST" || -z "$DEPLOY_KEY" ]]; then
+            echo "Deploy secrets not set; skipping Hetzner upload."
+            exit 0
+          fi
           # Tagging an older release must never replace the current game.
           if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then exit 0; fi
           install -m 700 -d ~/.ssh
           install -m 600 /dev/null ~/.ssh/meridian
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/meridian
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i ~/.ssh/meridian meridian-deploy@meridian.diller.tv \
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i ~/.ssh/meridian "meridian-deploy@$DEPLOY_HOST" \
             "publish $GITHUB_SHA $GITHUB_RUN_NUMBER" < "$RUNNER_TEMP/meridian-web.zip"
-          curl -fsS --retry 5 --retry-all-errors https://meridian.diller.tv/build.txt | grep -Fx "$GITHUB_SHA"
+          curl -fsS --retry 5 --retry-all-errors "https://$DEPLOY_HOST/build.txt" | grep -Fx "$GITHUB_SHA"
