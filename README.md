@@ -8,7 +8,7 @@
 
 Lead a civilization from the Ancient Era to the Modern Era across hand-painted continents, oceans, and frontiers — in your browser or offline on desktop.
 
-[![Play in Browser](https://img.shields.io/badge/Play_in_Browser-meridian.diller.tv-2f543b?style=for-the-badge)](https://meridian.diller.tv)
+[![Play in Browser](https://img.shields.io/badge/Play_in_Browser-Cloudflare_Pages-2f543b?style=for-the-badge)](https://project-meridian-11s.pages.dev)
 [![Latest Release](https://img.shields.io/github/v/release/Jdiller-86/project-meridian?style=for-the-badge&color=9e7430&label=Desktop_Release)](https://github.com/Jdiller-86/project-meridian/releases/latest)
 
 </div>
@@ -83,11 +83,11 @@ Lead a civilization from the Ancient Era to the Modern Era across hand-painted c
 
 ## Play or Download
 
-Play immediately in any modern browser at **[meridian.diller.tv](https://meridian.diller.tv)**, or download an offline desktop package from the **[latest GitHub release](https://github.com/Jdiller-86/project-meridian/releases/latest)** (`x64` for Intel/AMD, `arm64` for ARM):
+Play immediately in any modern browser at **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)**, or download an offline desktop package from the **[latest GitHub release](https://github.com/Jdiller-86/project-meridian/releases/latest)** (`x64` for Intel/AMD, `arm64` for ARM):
 
 | Platform | How to play |
 | :--- | :--- |
-| **Browser** | Open **[meridian.diller.tv](https://meridian.diller.tv)** — no install required. |
+| **Browser** | Open **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)** — no install required. |
 | **Windows** | Run the downloaded `.exe` (uses installed Edge or Chrome). |
 | **Fedora** | Open the `.rpm` in Software, install, and launch **Project Meridian** from Applications. |
 | **Other Linux** | Extract the `.tar.gz` and run `project-meridian` (uses installed Chromium, Chrome, or Edge). |

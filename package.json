@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @meridian/web dev",
     "build": "pnpm -r build",
+    "build:pages": "pnpm -r build && pnpm --filter @meridian/web exec vite build --config pages.vite.config.mjs",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "sim-bench": "vite-node packages/sim-core/bench.ts",
