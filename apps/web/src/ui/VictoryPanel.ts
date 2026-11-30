@@ -121,6 +121,10 @@ export class VictoryPanel {
     if (!this.screen.open) return;
     const civName = CIVS_BY_ID[human.templateId]!.name;
     document.getElementById('victory-date')!.textContent = civName + ' · Turn ' + state.turn + ' · ' + campaignDate(state);
+    const overview = document.getElementById('victory-overview')!;
+    overview.innerHTML = state.conquestOnly
+      ? '<strong>Domination only:</strong> Control every city on the map to win the campaign.'
+      : 'Complete <strong>any one</strong> of the four victory paths below before a rival does. Select a path to review its requirements or pin it to the map.';
     for (const button of this.screen.querySelectorAll<HTMLButtonElement>('[data-path]')) {
       const key = button.dataset.path as Path;
       button.hidden = !!state.conquestOnly && key !== 'domination';
@@ -128,6 +132,7 @@ export class VictoryPanel {
       button.querySelector('small')!.textContent = pathStatus(state, human, key).metric;
     }
     const path = paths[this.path], report = pathStatus(state, human, this.path);
+    document.getElementById('victory-objective')!.textContent = path.objective;
     const box = document.getElementById('victory-program')!;
     box.hidden = this.path === 'domination' || (this.path === 'tech' && human.unlockedTechs.includes('space_flight')) ||
       (this.path === 'economic' && human.gold >= ECONOMIC_TARGET) || (this.path === 'cultural' && human.culturalMilestones >= CULTURAL_TARGET);

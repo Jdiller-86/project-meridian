@@ -18,6 +18,23 @@
 .victory-scroll::-webkit-scrollbar-thumb { background: var(--folio-vellum) center / cover; border: 1px solid #80633b; }
 @supports selector(::-webkit-scrollbar) { .victory-scroll { scrollbar-color: auto; } }
 .victory-pages { box-sizing: border-box; max-width: 1280px; margin: 0 auto; padding: clamp(15px, 2.5vw, 40px); }
+#victory-overview {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 3px solid #9e7430;
+  background: #f4e4c1;
+  color: #3a2b18;
+  font: 500 .95rem/1.35 var(--font-body);
+}
+#victory-objective {
+  margin: 2px 0 6px;
+  color: #294a3d;
+  font: 650 1rem/1.3 var(--font-body);
+}
+.guide-win-note {
+  margin: 4px 0 6px;
+  color: #3a2b18;
+}
 #victory-paths { display: grid; grid-template-columns: repeat(auto-fit,minmax(0,1fr)); gap: 8px; margin: 0 0 clamp(18px, 3vh, 32px); }
 #victory-paths button {
   display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 3px 8px; text-align: left; padding: 9px clamp(7px, 1.1vw, 16px);
