@@ -6,8 +6,11 @@
 
 Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory — in your browser or offline on desktop.
 
-[![Play in Browser](https://img.shields.io/badge/Play_in_Browser-Cloudflare_Pages-2f543b?style=for-the-badge)](https://project-meridian-11s.pages.dev)
-[![Latest Release](https://img.shields.io/github/v/release/Jdiller-86/project-meridian?style=for-the-badge&color=9e7430&label=Desktop_Release)](https://github.com/Jdiller-86/project-meridian/releases/latest)
+<p>
+  <a href="https://project-meridian-11s.pages.dev"><img src="https://img.shields.io/badge/Play_in_Browser-Cloudflare_Pages-2f543b?style=for-the-badge" alt="Play in Browser" /></a>
+  &nbsp;
+  <a href="https://github.com/Jdiller-86/project-meridian/releases/latest"><img src="https://img.shields.io/badge/Desktop_Release-v1.74.0-9e7430?style=for-the-badge" alt="Desktop Release v1.74.0" /></a>
+</p>
 
 </div>
 
@@ -56,9 +59,9 @@ Play right away at **[project-meridian-11s.pages.dev](https://project-meridian-1
 | Platform | How to play |
 | :--- | :--- |
 | **Browser** | Open **[project-meridian-11s.pages.dev](https://project-meridian-11s.pages.dev)** — no install needed. |
-| **Windows** | Run the downloaded `.exe`. |
-| **Fedora** | Install the `.rpm` and launch **Project Meridian** from Applications. |
-| **Other Linux** | Extract the `.tar.gz` and run `project-meridian`. |
+| **Windows** | Download the `.exe` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and run it. |
+| **Fedora** | Install the `.rpm` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and launch **Project Meridian** from Applications. |
+| **Other Linux** | Extract the `.tar.gz` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and run `project-meridian`. |
 
 *New to strategy games? Click **First campaign** on the title screen for a guided start, or press `F1` / `?` anytime to open the built-in Meridian Codex.*
 
