@@ -2,7 +2,7 @@ import { isEliminated, type GameState } from '@meridian/sim-core';
 import { TECH_LIST } from '@meridian/content';
 import type { HistoryEntry } from '../ui/eventHistory.js';
 
-export const hostedReports = location.hostname === 'project-meridian-11s.pages.dev' ||
+export const hostedReports = location.protocol === 'https:' ||
   (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1');
 const pending = 'meridian.balance.pending.';
 const preference = 'meridian.balance.enabled';

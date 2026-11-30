@@ -1,4 +1,5 @@
-// Project Meridian's portable launcher serves only its embedded production build.
+// Project Meridian's portable launcher serves its embedded production build
+// and proxies online multiplayer rooms through the public Cloudflare Pages service.
 package main
 
 import (
@@ -11,6 +12,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +27,7 @@ var game embed.FS
 
 const host = "127.0.0.1:47931" // A stable origin keeps browser saves across launches.
 const playURL = "http://" + host + "/?desktop"
+const roomsOrigin = "https://project-meridian-11s.pages.dev"
 
 var version = "dev"
 
@@ -60,6 +64,25 @@ func openGame() error {
 	return errors.New("install Chromium, Microsoft Edge, or Google Chrome to open the fullscreen game window")
 }
 
+func newRoomsProxy() (http.Handler, error) {
+	target, err := url.Parse(roomsOrigin)
+	if err != nil {
+		return nil, err
+	}
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	baseDirector := proxy.Director
+	proxy.Director = func(req *http.Request) {
+		baseDirector(req)
+		req.Host = target.Host
+	}
+	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, _ error) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = io.WriteString(w, `{"error":"Could not reach the online room service. Check your internet connection and try again."}`)
+	}
+	return proxy, nil
+}
+
 func run(openBrowser bool) error {
 	signature := "Project Meridian " + version
 	listener, err := net.Listen("tcp4", host)
@@ -84,8 +107,13 @@ func run(openBrowser bool) error {
 	if err != nil {
 		return err
 	}
+	roomsProxy, err := newRoomsProxy()
+	if err != nil {
+		return err
+	}
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServer(http.FS(files)))
+	mux.Handle("/rooms/v1/", roomsProxy)
 	mux.HandleFunc("GET /_meridian/version", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, signature)
 	})

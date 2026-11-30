@@ -18,7 +18,8 @@ export interface SharedSession {
 }
 type Launch = {state:GameState; history:HistoryEntry[]; shared:SharedSession};
 const prefix = 'meridian.table.';
-const online = location.hostname === 'project-meridian-11s.pages.dev' || (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1');
+const desktopLauncher = location.hostname === '127.0.0.1' && location.port === '47931' && new URLSearchParams(location.search).has('desktop');
+const online = location.protocol === 'https:' || desktopLauncher || (import.meta.env.DEV && import.meta.env.VITE_ROOM_TEST === '1');
 function readJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(prefix + key);
