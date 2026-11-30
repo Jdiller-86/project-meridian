@@ -1338,7 +1338,7 @@ cartography-dropdown { display: inline-block; min-width: 0; }
   background:
     url('/assets/ui/chrome/topbar_left.png') left center / auto 100% no-repeat,
     url('/assets/ui/chrome/topbar_right.png') right center / auto 100% no-repeat,
-    url('/assets/ui/chrome/topbar_wood.png') center / auto 100% repeat-x #40291c;
+    url('/assets/ui/chrome/topbar_wood.png') center / auto 100% repeat-x transparent;
 }
 .hud-topbar :is(.turn-counter, .hud-btn, #btn-tech) { white-space: nowrap; }
 @media (min-width: 1001px) {
@@ -1353,12 +1353,20 @@ cartography-dropdown { display: inline-block; min-width: 0; }
 }
 .unit-bar, .minimap-frame {
   color: #fff1d8; border-image: url('/assets/ui/frames/dark_panel.png') 72 fill;
-  background: #333436;
+  background: transparent;
 }
 .unit-bar #unit-stats, .minimap-frame summary { color: #fff1d8; }
 #unit-bar {
   padding: 8px 12px;
-  box-shadow: 0 3px 11px #21180d73, inset 0 0 0 1px #c39a5f;
+  box-shadow: none;
+}
+#dip-empty img {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent),
+    linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent),
+    linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  mask-composite: intersect;
 }
 #unit-bar .unit-thumb {
   width: 62px;

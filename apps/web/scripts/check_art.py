@@ -34,6 +34,18 @@ IMAGE_EXTS = {".png", ".webp", ".jpg", ".jpeg"}
 SHADER_MASK_PATHS = {
     "assets/ambient/clouds/atlas.png",
     "assets/ui/chrome/population-inlay.png",
+    "assets/ui/chrome/city-seal-ribbon.png",
+}
+
+# Intentionally dark slate-pine HUD chrome surfaces (exempt from dark_ink ceiling, still checked for halo/specks/clipping).
+DARK_CHROME_EXEMPT_PATHS = {
+    "assets/ui/chrome/topbar_wood.png",
+    "assets/ui/chrome/topbar_strip.png",
+    "assets/ui/chrome/topbar_left.png",
+    "assets/ui/chrome/topbar_right.png",
+    "assets/ui/frames/dark_panel.png",
+    "assets/ui/chrome/city-seal.png",
+    "assets/ui/chrome/unit-marker.png",
 }
 
 # Transparent assets that intentionally tile or bleed to canvas edges.
@@ -194,7 +206,7 @@ def inspect_image(path: Path, rel_posix: str) -> dict:
             issues.append(f"floating_specks={floating_specks}")
         if clipped:
             issues.append("edge_clipped")
-        if dark_ink_pct > rules["max_dark_ink_pct"]:
+        if dark_ink_pct > rules["max_dark_ink_pct"] and rel_posix not in DARK_CHROME_EXEMPT_PATHS:
             issues.append(f"dark_ink={dark_ink_pct:.1f}% (> {rules['max_dark_ink_pct']}%)")
 
     return {
