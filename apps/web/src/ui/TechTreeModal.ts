@@ -12,9 +12,9 @@ import { codexLink } from './codexLinks.js';
 
 import { advisorSeal } from './advisorSeal.js';
 
-const gapX = 44,
-  gapY = 12,
-  top = 68,
+const gapX = 40,
+  gapY = 10,
+  top = 58,
   margin = 12;
 const depth = new Map<string, number>();
 function column(id: string): number {
@@ -175,8 +175,8 @@ export class TechTreeModal {
     if (!this.dialog.open || state === this.renderedState) return;
     this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
-    const width = touch ? 252 : 220,
-      height = touch ? 274 : 222;
+    const width = touch ? 284 : 268,
+      height = touch ? 206 : 164;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
@@ -376,11 +376,13 @@ export class TechTreeModal {
       const purpose = document.createElement('p');
       purpose.className = 'tech-purpose';
       purpose.textContent = tech.purpose;
-      card.append(heading, details, purpose, cost);
+      purpose.title = tech.purpose;
+      card.append(heading, details, cost, purpose);
       if (tech.insight && !known && !civ.researchBoosts?.[tech.id]) {
         const hint = document.createElement('small');
-        hint.className = 'tech-cost';
+        hint.className = 'tech-hint';
         hint.textContent = tech.insight.hint + ' for ' + tech.insight.percent + '% off.';
+        hint.title = hint.textContent;
         card.append(hint);
       }
       if (active) {
@@ -390,22 +392,25 @@ export class TechTreeModal {
         progress.setAttribute('aria-label', 'Research progress');
         card.append(progress);
       }
+      const footer = document.createElement('div');
+      footer.className = 'tech-footer';
       const links = document.createElement('div');
       links.className = 'tech-unlocks';
       for (const key of unlocks.get(tech.id)!) {
         links.append(codexLink(key));
       }
-      card.append(links);
+      footer.append(links);
       if (status === 'Available') {
         const choose = document.createElement('button');
         choose.className = 'tech-choice hud-btn hud-btn-primary';
-        choose.textContent = civ.activeTechId ? 'Switch research' : 'Start research';
-        choose.setAttribute('aria-label', choose.textContent + ': ' + tech.name);
+        choose.textContent = civ.activeTechId ? 'Switch' : 'Research';
+        choose.setAttribute('aria-label', (civ.activeTechId ? 'Switch research' : 'Start research') + ': ' + tech.name);
         choose.onclick = () => {
           if (this.select(civ.id, tech.id) && this.prompted) this.dialog.close();
         };
-        card.append(choose);
+        footer.append(choose);
       }
+      card.append(footer);
       this.board.append(card);
     }
     this.scroll.scrollLeft = left;
