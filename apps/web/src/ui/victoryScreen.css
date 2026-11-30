@@ -86,15 +86,34 @@
 #victory-stages li::before { content: ''; width: 17px; height: 17px; background: url('/assets/ui/folio/socket.webp') center/contain no-repeat; }
 #victory-stages li[data-earned]::before { background-image: url('/assets/ui/folio/checked.webp'); }
 #victory-stages li[aria-current] { color: #294a3d; font-weight: 650; }
-#pinned-victories { grid-area: 2/1 / 4/2; place-self: start start; display: grid; gap: 3px; width: min(226px, 42vw); max-height: 27dvh; overflow-y: auto; pointer-events: auto; }
-#pinned-victories button { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 0 5px; min-height: 42px; padding: 3px 8px; text-align: left; }
-#pinned-victories button::before { width: 28px; }
-#pinned-victories strong { font: 650 .92rem/1.2 var(--font-display); }
-#pinned-victories span { font: 500 .86rem/1.16 var(--font-body); white-space: normal; }
+#pinned-victories { grid-area: 2/1 / 4/2; place-self: start start; display: grid; gap: 4px; width: min(268px, 44vw); max-height: 36dvh; overflow-y: auto; pointer-events: auto; }
+#pinned-victories button { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 1px 6px; min-height: 42px; padding: 5px 8px; text-align: left; align-items: start; }
+#pinned-victories button::before { width: 28px; grid-row: span 2; align-self: center; }
+#pinned-victories strong { font: 650 .92rem/1.18 var(--font-display); }
+#pinned-victories span { font: 500 .82rem/1.15 var(--font-body); white-space: normal; color: #3f2f1c; }
+#pinned-victories .pinned-steps {
+  grid-column: 1 / -1; list-style: none; margin: 3px 0 0; padding: 4px 0 0;
+  border-top: 1px solid #bba277; display: grid; gap: 2px;
+}
+#pinned-victories .pinned-steps li {
+  display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 5px;
+  font: 500 .74rem/1.18 var(--font-body); color: #43321e;
+}
+#pinned-victories .pinned-steps li::before {
+  content: ''; width: 12px; height: 12px;
+  background: url('/assets/ui/folio/socket.webp') center/contain no-repeat;
+}
+#pinned-victories .pinned-steps li[data-done]::before {
+  background-image: url('/assets/ui/folio/checked.webp');
+}
+#pinned-victories .pinned-steps li[data-done] { color: #2b593c; opacity: 0.85; }
+#pinned-victories .pinned-steps em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pinned-victories .pinned-steps b { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; color: #5b4429; }
+#pinned-victories .pinned-steps li[data-done] b { color: #2b593c; }
 @media (max-width:1099px) {
   #hud:has(#pinned-victories:not([hidden])) { grid-template-rows: auto auto var(--tile-height) minmax(0,1fr) auto; --tile-height: min(5.5rem,19dvh); }
   #pinned-victories { grid-area: 2/1; display:flex; width:auto; max-width:100%; overflow-x:auto; max-height:none; }
-  #pinned-victories button { flex:0 0 auto; width:min(185px,44vw); }
+  #pinned-victories button { flex:0 0 auto; width:min(232px,62vw); }
   #hud:has(#pinned-victories:not([hidden])) #tile-readout { grid-row:3; }
   #hud:has(#pinned-victories:not([hidden])) :is(.hud-side,#hud-toast,#ai-status:not(:empty)) { grid-row:4; }
   #hud:has(#pinned-victories:not([hidden])) .hud-bottom { grid-row:5; }

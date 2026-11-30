@@ -58,7 +58,9 @@ export class VictoryTracking {
       button.className = 'hud-btn';
       button.setAttribute('aria-haspopup', 'dialog');
       button.setAttribute('aria-controls', 'victory-screen');
-      button.append(document.createElement('strong'), document.createElement('span'));
+      const stepsList = document.createElement('ul');
+      stepsList.className = 'pinned-steps';
+      button.append(document.createElement('strong'), document.createElement('span'), stepsList);
       button.querySelector('strong')!.textContent = paths[path].name;
       button.onclick = () => open(path, button);
       this.map.append(button);
@@ -92,9 +94,20 @@ export class VictoryTracking {
       const key = button.dataset.trackedPath as Path;
       button.hidden = !this.pinned.has(key) || (!!state.conquestOnly && key !== 'domination');
       if (button.hidden) continue;
-      const caption = currentGoal(report[key], key, human, state)?.title ?? pathStatus(state, human, key).action;
+      const status = pathStatus(state, human, key);
+      const caption = currentGoal(report[key], key, human, state)?.title ?? status.action;
       const label = button.querySelector('span')!;
       if (label.textContent !== caption) label.textContent = caption;
+      const list = button.querySelector<HTMLUListElement>('.pinned-steps')!;
+      list.replaceChildren(...status.steps.map(step => {
+        const li = document.createElement('li');
+        if (step.done) li.dataset.done = '';
+        const item = document.createElement('em'), stat = document.createElement('b');
+        item.textContent = step.label;
+        stat.textContent = step.status;
+        li.append(item, stat);
+        return li;
+      }));
     }
     if (!selected) return;
     this.selected = selected;
