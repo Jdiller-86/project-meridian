@@ -227,4 +227,57 @@ describe('alliance acceptance', () => {
     expect(result.events.filter((e) => e.type === 'COMMAND_REJECTED')).toEqual([]);
     expect(relation(result.nextState, first.id, second.id).status).not.toBe('alliance');
   });
+
+  it('queues bilateral peace proposals for human players and respects accept, decline, and cooldown', () => {
+    const state = createInitialGameState(2026, 44, 28, 2, 'rome', 'Prince',
+      { worldType: 'Frontier', startingForces: 'Established' }, ['egypt']);
+    const human = state.civs[0]!;
+    const ai = state.civs[1]!;
+    human.isHuman = true;
+    ai.isHuman = false;
+    state.turn = 12;
+    state.activeCivIndex = 1;
+    // Leave AI with 1 city so it wants peace with the human.
+    for (const c of Object.values(state.cities)) {
+      if (c.ownerCivId === ai.id && c.id !== 'city_egypt_1') delete state.cities[c.id];
+    }
+    state.diplomacy[pairKey(human.id, ai.id)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+    const aiTurn = runAiTurn(state);
+    // AI must NOT force unilateral peace; it enqueues a pending proposal for the human.
+    expect(relation(aiTurn.nextState, human.id, ai.id).status).toBe('war');
+    const offer = aiTurn.nextState.pendingOffers?.find((o) => o.fromCivId === ai.id && o.toCivId === human.id && o.kind === 'peace');
+    expect(offer).toBeDefined();
+    expect(restoreGameState(JSON.parse(JSON.stringify(aiTurn.nextState))).pendingOffers).toEqual(aiTurn.nextState.pendingOffers);
+
+    // Advance past barbarians' turn so the human seat is active to respond.
+    let humanReady = aiTurn.nextState;
+    while (humanReady.civs[humanReady.activeCivIndex]!.id !== human.id) {
+      humanReady = runAiTurn(humanReady).nextState;
+    }
+    // Accepting signs peace and clears the inbox.
+    const accepted = applyCommand(humanReady, {
+      type: 'RESPOND_DIPLOMACY_OFFER',
+      civId: human.id,
+      offerId: offer!.id,
+      accept: true,
+    });
+    expect(relation(accepted.nextState, human.id, ai.id).status).toBe('peace');
+    expect(accepted.nextState.pendingOffers ?? []).toHaveLength(0);
+
+    // Declining keeps the war going and sets a cooldown against immediate re-spam.
+    const declined = applyCommand(humanReady, {
+      type: 'RESPOND_DIPLOMACY_OFFER',
+      civId: human.id,
+      offerId: offer!.id,
+      accept: false,
+    });
+    expect(relation(declined.nextState, human.id, ai.id).status).toBe('war');
+    expect((relation(declined.nextState, human.id, ai.id).offerCooldownUntil?.[ai.id] ?? 0)).toBeGreaterThan(declined.nextState.turn);
+  });
 });

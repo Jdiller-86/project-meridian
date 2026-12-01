@@ -22,7 +22,7 @@ import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { atWar, canFormAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
+import { atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
@@ -509,7 +509,7 @@ export function runAiTurn(
         else if (state.turn >= pair.denouncedUntil! - TRADE_DURATION + 3)
           issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
       }
-      else if (!isPlayerSeat(state, other) && pair.status === 'war' && state.turn - (pair.pastWarTurn ?? state.turn) >= 8) {
+      else if (pair.status === 'war' && state.turn - (pair.pastWarTurn ?? state.turn) >= 8) {
         const warDuration = state.turn - (pair.pastWarTurn ?? state.turn);
         const ownCityCount = Object.values(state.cities).filter((c) => c.ownerCivId === civId).length;
         const unitPower = (u: Unit) =>
@@ -527,20 +527,53 @@ export function runAiTurn(
               ownCityCount <= 1 ||
               rivalMil > ownMil * 1.6 ||
               (warDuration >= 24 && !victoryThreat);
-        if (shouldSeekPeace) issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
+        if (shouldSeekPeace) {
+          if (!isPlayerSeat(state, other)) {
+            issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
+          } else if (
+            (pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
+            !state.pendingOffers?.some((o) => o.fromCivId === civId && o.toCivId === other.id && o.kind === 'peace')
+          ) {
+            issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'peace' });
+          }
+        }
       }
       else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && canFund(DELEGATION_COST, 35) && score > 0 &&
         !courtActionBlock(state, civId, other.id, 'SEND_DELEGATION'))
         issue({ type: 'SEND_DELEGATION', civId, targetCivId: other.id });
-      else if (!isPlayerSeat(state, other) && pair.status === 'peace' && score >= 3 && canFormAlliance(state, civId, other.id))
-        issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: other.id });
-      else if (!isPlayerSeat(state, other) && pair.status === 'peace' && score >= 4 && pair.delegations?.length === 2 &&
-        !courtActionBlock(state, civId, other.id, 'DECLARE_FRIENDSHIP'))
-        issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: other.id });
-      else if (!isPlayerSeat(state, other) && pair.status !== 'war' && !pair.deals.length && state.turn % TRADE_DURATION === 1) {
+      else if (pair.status === 'peace' && score >= 3 && canOfferAlliance(pair, state.turn)) {
+        if (!isPlayerSeat(state, other)) {
+          if (canFormAlliance(state, civId, other.id)) issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: other.id });
+        } else if (
+          (pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
+          !state.pendingOffers?.some((o) => o.fromCivId === civId && o.toCivId === other.id && o.kind === 'alliance')
+        ) {
+          issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'alliance' });
+        }
+      }
+      else if (pair.status === 'peace' && score >= 4 && pair.delegations?.length === 2 &&
+        !courtActionBlock(state, civId, other.id, 'DECLARE_FRIENDSHIP')) {
+        if (!isPlayerSeat(state, other)) {
+          issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: other.id });
+        } else if (
+          (pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
+          !state.pendingOffers?.some((o) => o.fromCivId === civId && o.toCivId === other.id && o.kind === 'friendship')
+        ) {
+          issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'friendship' });
+        }
+      }
+      else if (pair.status !== 'war' && !pair.deals.length && state.turn % TRADE_DURATION === 1) {
         const terms = merchantOffer(state, state.civs[state.activeCivIndex]!, other);
-        if (terms && (terms.offer.gold === 0 || !savingForBank) && canFund(terms.offer.gold))
-          issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
+        if (terms && (terms.offer.gold === 0 || !savingForBank) && canFund(terms.offer.gold)) {
+          if (!isPlayerSeat(state, other)) {
+            issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
+          } else if (
+            (pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
+            !state.pendingOffers?.some((o) => o.fromCivId === civId && o.toCivId === other.id && o.kind === 'trade')
+          ) {
+            issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'trade', terms });
+          }
+        }
       }
     }
     const isLastTransportDowngrade = (unit: Unit, targetId: string) => {

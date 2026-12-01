@@ -4,6 +4,8 @@ import type {
   City,
   CityId,
   CivId,
+  DiplomaticOffer,
+  DiplomaticOfferKind,
   GameState,
   GridCoord,
   ResourceId,
@@ -65,6 +67,8 @@ export type PlayerCommand =
       gold: number;
       buy: boolean;
     }
+  | { type: 'PROPOSE_DIPLOMACY'; civId: CivId; recipientCivId: CivId; kind: DiplomaticOfferKind; terms?: DealTerms }
+  | { type: 'RESPOND_DIPLOMACY_OFFER'; civId: CivId; offerId: string; accept: boolean }
   | { type: 'END_TURN'; civId: CivId };
 
 // AI bookkeeping is not a player order: keep it out of the shared-table order sheet.
@@ -142,6 +146,8 @@ export type SimEvent =
   | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }
   | { type: 'CITY_FLIPPED'; cityId: CityId; from: CivId; to: CivId }
   | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId; terms?: DealTerms }
+  | { type: 'DIPLOMACY_OFFER_RECEIVED'; offer: DiplomaticOffer }
+  | { type: 'DIPLOMACY_OFFER_RESOLVED'; offerId: string; fromCivId: CivId; toCivId: CivId; kind: DiplomaticOfferKind; accepted: boolean }
   | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }
   | { type: 'RESEARCH_INSIGHT'; civId: CivId; techId: string; amount: number }
   | { type: 'VICTORY_STAGES_EARNED'; civId: CivId; stageIds: string[] }

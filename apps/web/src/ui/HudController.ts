@@ -579,6 +579,15 @@ export class HudController {
   private render(): void {
     this.diplomacy.render();
     const human = this.human;
+    const pendingOffers = (this.state.pendingOffers ?? []).filter((o) => o.toCivId === human.id).length;
+    const dipBtn = document.getElementById('btn-diplomacy');
+    if (dipBtn) {
+      dipBtn.dataset.pending = pendingOffers > 0 ? String(pendingOffers) : '';
+      dipBtn.setAttribute(
+        'aria-label',
+        pendingOffers > 0 ? `Diplomacy (${pendingOffers} incoming ${pendingOffers === 1 ? 'proposal' : 'proposals'})` : 'Diplomacy',
+      );
+    }
     this.turnEl.textContent = String(this.state.turn);
     this.yearEl.textContent = campaignDate(this.state);
     this.victory.render();

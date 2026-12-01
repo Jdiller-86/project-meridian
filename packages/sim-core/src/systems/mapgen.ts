@@ -773,6 +773,21 @@ export function restoreGameState(saved: GameState): GameState {
   if (saved.sharedSeats !== undefined && (!Number.isInteger(saved.sharedSeats) || saved.sharedSeats < 2 || saved.sharedSeats > saved.civs.length)) {
     throw new Error('Cannot restore game: invalid sharedSeats');
   }
+  if (
+    saved.pendingOffers !== undefined &&
+    (!Array.isArray(saved.pendingOffers) ||
+      saved.pendingOffers.some(
+        (o) =>
+          !o ||
+          typeof o.id !== 'string' ||
+          typeof o.fromCivId !== 'string' ||
+          typeof o.toCivId !== 'string' ||
+          !['peace', 'friendship', 'alliance', 'trade'].includes(o.kind) ||
+          !Number.isSafeInteger(o.expiresTurn),
+      ))
+  ) {
+    throw new Error('Cannot restore game: invalid pendingOffers');
+  }
   if (saved.version === 2 && !supplyUpdates.length && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return structuredClone(saved);
   const state = structuredClone(saved);
   for (const {index, resource, total} of supplyUpdates) (state.civs[index]!.resources ??= {})[resource] = total;

@@ -4,6 +4,9 @@ import { depositCopies, rebuildBorders } from '../systems/borders.js';
 import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
 import {
   atWar,
+  canOfferAlliance,
+  courtActionBlock,
+  relation,
   resolveDiplomacy,
   updateContacts,
 } from '../systems/diplomacy.js';
@@ -92,7 +95,24 @@ function cloneState(state: GameState, cmd: GameCommand): GameState {
     visibleBitset: [...c.visibleBitset],
     unlockedTechs: [...c.unlockedTechs],
   }));
-  return { ...state, units, cities, civs, diplomacy, map: { ...state.map, tiles } };
+  const pendingOffers = state.pendingOffers?.map((o) => ({
+    ...o,
+    ...(o.terms && {
+      terms: {
+        offer: { ...o.terms.offer, resources: [...o.terms.offer.resources] },
+        request: { ...o.terms.request, resources: [...o.terms.request.resources] },
+      },
+    }),
+  }));
+  return {
+    ...state,
+    units,
+    cities,
+    civs,
+    diplomacy,
+    ...(pendingOffers && { pendingOffers }),
+    map: { ...state.map, tiles },
+  };
 }
 
 function reject(
@@ -170,8 +190,107 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     case 'OFFER_ALLIANCE':
     case 'TRADE_DEAL': {
       const event = resolveDiplomacy(nextState, cmd);
+      if (event.type === 'DIPLOMACY_CHANGED' && cmd.type === 'DECLARE_WAR' && nextState.pendingOffers?.length) {
+        nextState.pendingOffers = nextState.pendingOffers.filter(
+          (o) =>
+            !((o.fromCivId === cmd.civId && o.toCivId === cmd.targetCivId) ||
+              (o.fromCivId === cmd.targetCivId && o.toCivId === cmd.civId)),
+        );
+      }
       const closures = event.type === 'DIPLOMACY_CHANGED' && cmd.type === 'DECLARE_WAR' ? closeHostileRoutes(nextState) : [];
       return { nextState, events: [event, ...closures] };
+    }
+    case 'PROPOSE_DIPLOMACY': {
+      const rival = nextState.civs.find((c) => c.id === cmd.recipientCivId);
+      if (!rival || rival.templateId === 'barbarians' || isEliminated(nextState, rival))
+        return reject(state, cmd.type, 'Civilization unavailable');
+      if (cmd.civId === cmd.recipientCivId) return reject(state, cmd.type, 'Cannot propose to yourself');
+      const pair = relation(nextState, cmd.civId, cmd.recipientCivId);
+      if (!pair.met) return reject(state, cmd.type, 'Contact required');
+      if ((pair.offerCooldownUntil?.[cmd.civId] ?? 0) > state.turn)
+        return reject(state, cmd.type, 'Proposal cooldown active');
+      if (
+        nextState.pendingOffers?.some(
+          (o) => o.fromCivId === cmd.civId && o.toCivId === cmd.recipientCivId && o.kind === cmd.kind,
+        )
+      )
+        return reject(state, cmd.type, 'A matching proposal is already pending');
+      if (cmd.kind === 'peace' && pair.status !== 'war')
+        return reject(state, cmd.type, 'Already at peace');
+      if (cmd.kind === 'friendship') {
+        const blocked = courtActionBlock(nextState, cmd.civId, cmd.recipientCivId, 'DECLARE_FRIENDSHIP');
+        if (blocked) return reject(state, cmd.type, blocked);
+      }
+      if (cmd.kind === 'alliance' && !canOfferAlliance(pair, state.turn))
+        return reject(state, cmd.type, 'Requires friendship or an active supply agreement');
+      if (cmd.kind === 'trade' && (pair.status === 'war' || !cmd.terms))
+        return reject(state, cmd.type, 'Trade proposal requires peace and deal terms');
+      nextState.nextEntitySeq += 1;
+      const offer = {
+        id: `offer_${nextState.nextEntitySeq}`,
+        fromCivId: cmd.civId,
+        toCivId: cmd.recipientCivId,
+        kind: cmd.kind,
+        ...(cmd.terms && { terms: cmd.terms }),
+        expiresTurn: state.turn + 2,
+      };
+      nextState.pendingOffers = [...(nextState.pendingOffers ?? []), offer];
+      return { nextState, events: [{ type: 'DIPLOMACY_OFFER_RECEIVED', offer }] };
+    }
+    case 'RESPOND_DIPLOMACY_OFFER': {
+      const offers = nextState.pendingOffers ?? [];
+      const offer = offers.find((o) => o.id === cmd.offerId && o.toCivId === cmd.civId);
+      if (!offer) return reject(state, cmd.type, 'Proposal no longer available');
+      nextState.pendingOffers = offers.filter((o) => o.id !== offer.id);
+      if (!cmd.accept) {
+        const pair = relation(nextState, offer.fromCivId, offer.toCivId);
+        pair.offerCooldownUntil = { ...(pair.offerCooldownUntil ?? {}), [offer.fromCivId]: state.turn + 6 };
+        return {
+          nextState,
+          events: [
+            {
+              type: 'DIPLOMACY_OFFER_RESOLVED',
+              offerId: offer.id,
+              fromCivId: offer.fromCivId,
+              toCivId: offer.toCivId,
+              kind: offer.kind,
+              accepted: false,
+            },
+          ],
+        };
+      }
+      const action =
+        offer.kind === 'peace'
+          ? ({ type: 'OFFER_PEACE', civId: offer.fromCivId, targetCivId: offer.toCivId } as const)
+          : offer.kind === 'friendship'
+            ? ({ type: 'DECLARE_FRIENDSHIP', civId: offer.fromCivId, targetCivId: offer.toCivId } as const)
+            : offer.kind === 'alliance'
+              ? ({ type: 'OFFER_ALLIANCE', civId: offer.fromCivId, targetCivId: offer.toCivId } as const)
+              : ({
+                  type: 'TRADE_DEAL',
+                  civId: offer.fromCivId,
+                  targetCivId: offer.toCivId,
+                  offer: offer.terms!.offer,
+                  request: offer.terms!.request,
+                } as const);
+      const dipEvent = resolveDiplomacy(nextState, action);
+      if (dipEvent.type === 'COMMAND_REJECTED') {
+        return { nextState, events: [dipEvent] };
+      }
+      return {
+        nextState,
+        events: [
+          dipEvent,
+          {
+            type: 'DIPLOMACY_OFFER_RESOLVED',
+            offerId: offer.id,
+            fromCivId: offer.fromCivId,
+            toCivId: offer.toCivId,
+            kind: offer.kind,
+            accepted: true,
+          },
+        ],
+      };
     }
     case 'COMMISSION_RAILWAY': {
       const city = nextState.cities[cmd.cityId]!;
@@ -766,6 +885,14 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         for (const [index, player] of nextState.civs.entries()) player.isHuman = index === nextState.activeCivIndex;
       }
       if (!nextState.winner) {
+        if (nextState.pendingOffers?.length) {
+          nextState.pendingOffers = nextState.pendingOffers.filter((o) => {
+            if (o.expiresTurn < nextState.turn) return false;
+            const from = nextState.civs.find((c) => c.id === o.fromCivId);
+            const to = nextState.civs.find((c) => c.id === o.toCivId);
+            return !!from && !!to && !isEliminated(nextState, from) && !isEliminated(nextState, to);
+          });
+        }
         events.push(...resumeMarches(nextState));
         for (const unit of Object.values(nextState.units)) {
           if (unit.autoExplore && unit.ownerCivId === nextState.civs[nextState.activeCivIndex]!.id)

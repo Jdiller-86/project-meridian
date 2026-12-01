@@ -76,7 +76,7 @@ export class DiplomacyScreen {
   private issue(cmd: GameCommand, message: string, focusId: string) {
     const events = this.dispatch(cmd);
     const rejection = events?.find(e => e.type === 'COMMAND_REJECTED');
-    const completed = events?.some(e => e.type === 'DIPLOMACY_CHANGED');
+    const completed = events?.some(e => e.type === 'DIPLOMACY_CHANGED' || e.type === 'DIPLOMACY_OFFER_RESOLVED');
     const response = byId('dip-response');
     response.hidden = false;
     response.dataset.result = completed ? 'signed' : 'unissued';
@@ -107,6 +107,55 @@ export class DiplomacyScreen {
       return;
     }
     this.selected = rival.id;
+    const incoming = (state.pendingOffers ?? []).filter((o) => o.toCivId === human.id);
+    const inbox = byId('dip-inbox');
+    inbox.hidden = incoming.length === 0;
+    if (incoming.length) {
+      const list = byId('dip-inbox-list');
+      list.replaceChildren(
+        ...incoming.map((offer) => {
+          const sender = state.civs.find((c) => c.id === offer.fromCivId);
+          const senderName = sender ? CIVS_BY_ID[sender.templateId]?.name ?? sender.templateId : offer.fromCivId;
+          const row = document.createElement('div');
+          row.className = 'dip-offer-card';
+          const text = document.createElement('p');
+          const summary =
+            offer.kind === 'peace'
+              ? `${senderName} proposes a Peace Treaty (10-turn truce).`
+              : offer.kind === 'alliance'
+                ? `${senderName} proposes a formal Alliance.`
+                : offer.kind === 'friendship'
+                  ? `${senderName} proposes a Declaration of Friendship.`
+                  : `${senderName} proposes a trade: they offer ${describeSide(offer.terms!.offer)} for ${describeSide(offer.terms!.request)}.`;
+          text.textContent = summary;
+          const btns = document.createElement('div');
+          btns.className = 'dip-buttons';
+          const acceptBtn = document.createElement('button');
+          acceptBtn.type = 'button';
+          acceptBtn.className = 'hud-btn hud-btn-primary';
+          acceptBtn.textContent = 'Accept';
+          acceptBtn.onclick = () =>
+            this.issue(
+              { type: 'RESPOND_DIPLOMACY_OFFER', civId: human.id, offerId: offer.id, accept: true },
+              `Accepted ${senderName}’s ${offer.kind} proposal.`,
+              'dip-close',
+            );
+          const declineBtn = document.createElement('button');
+          declineBtn.type = 'button';
+          declineBtn.className = 'hud-btn';
+          declineBtn.textContent = 'Decline';
+          declineBtn.onclick = () =>
+            this.issue(
+              { type: 'RESPOND_DIPLOMACY_OFFER', civId: human.id, offerId: offer.id, accept: false },
+              `Declined ${senderName}’s ${offer.kind} proposal.`,
+              'dip-close',
+            );
+          btns.append(acceptBtn, declineBtn);
+          row.append(text, btns);
+          return row;
+        }),
+      );
+    }
     const nav = byId('dip-contacts');
     nav.replaceChildren(...met.map(c => {
       const btn = document.createElement('button');

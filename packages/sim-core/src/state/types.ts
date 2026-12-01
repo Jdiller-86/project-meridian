@@ -178,6 +178,19 @@ export interface Relation {
   truceUntil?: number;
   treaty?: boolean;
   deals: TradeDeal[];
+  offerCooldownUntil?: Record<CivId, number>;
+}
+export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade';
+export interface DiplomaticOffer {
+  id: string;
+  fromCivId: CivId;
+  toCivId: CivId;
+  kind: DiplomaticOfferKind;
+  terms?: {
+    offer: { gold: number; resources: ResourceId[]; charts?: boolean };
+    request: { gold: number; resources: ResourceId[]; charts?: boolean };
+  };
+  expiresTurn: number;
 }
 export type { Difficulty, VictoryPath } from '@meridian/content';
 export const WORLD_TYPES = ['Continents', 'Pangaea', 'Archipelago', 'Frontier'] as const;
@@ -213,6 +226,7 @@ export interface GameState {
   cities: Record<CityId, City>;
   units: Record<UnitId, Unit>;
   diplomacy: Record<string, Relation>;
+  pendingOffers?: DiplomaticOffer[];
   conquestOnly?: true;
   victoryTurn?: number;
   winner: { civId: CivId; victoryType: 'domination' | 'tech' | 'economic' | 'cultural' | 'scenario' } | null;
