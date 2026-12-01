@@ -29,6 +29,18 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
   const knows = (id: string) => civ.unlockedTechs.includes(id);
   const end = 'Keep these conditions through the end of your turn.';
   if (path === 'domination') {
+    if (state.conquestOnly) {
+      const total = cities.length, remaining = total - owned.length;
+      const complete = victoryProgress(state, civ).domination === 1;
+      const metric = owned.length + ' / ' + total + ' cities';
+      const action = !owned.length ? 'Found or capture your first city.' :
+        remaining ? 'Bring the remaining ' + remaining + (remaining === 1 ? ' city' : ' cities') + ' under your control through conquest or loyalty.' :
+        complete ? end : 'A rival can still found a city. Seek out its founding settler.';
+      return { metric, action, standing: owned.length + (owned.length === 1 ? ' city held' : ' cities held'),
+        measure: measure('Cities controlled', owned.length, total),
+        steps: [requirement('Control all cities, including ordinary towns', total > 0 && !remaining, metric),
+          requirement('Leave no rival with a city or founding settler', complete, complete ? 'Secured' : 'Rivals remain')] };
+    }
     const capitals = originalCapitalIds(state);
     const ownedCapitals = capitals.filter(id => state.cities[id]?.ownerCivId === civ.id);
     const total = capitals.length, remaining = total - ownedCapitals.length;

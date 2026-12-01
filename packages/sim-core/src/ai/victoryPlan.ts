@@ -28,17 +28,14 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   const cultureBuildings = countBuildings(['temple', 'library', 'broadcast_tower']);
   const economyBuildings = countBuildings(['market', 'bank', 'harbor']);
 
-  const militaryPower = (id: string) =>
-    Object.values(state.units).reduce(
-      (sum, unit) =>
-        sum +
-        (unit.ownerCivId === id && !unit.transportId
-          ? (UNITS_BY_ID[unit.typeId]?.attack ?? 0) * (unit.isArmy ? 3 : 1)
-          : 0),
-      0,
-    );
-  const ownMilitary = militaryPower(civ.id);
-  const rivalMilitary = Math.max(1, ...rivals.map((rival) => militaryPower(rival.id)));
+  const powerByCiv = new Map<string, number>();
+  for (const unit of Object.values(state.units)) {
+    if (unit.transportId) continue;
+    const attack = (UNITS_BY_ID[unit.typeId]?.attack ?? 0) * (unit.isArmy ? 3 : 1);
+    if (attack > 0) powerByCiv.set(unit.ownerCivId, (powerByCiv.get(unit.ownerCivId) ?? 0) + attack);
+  }
+  const ownMilitary = powerByCiv.get(civ.id) ?? 0;
+  const rivalMilitary = Math.max(1, ...rivals.map((rival) => powerByCiv.get(rival.id) ?? 0));
   const militaryRatio = ownMilitary / rivalMilitary;
   const wars = rivals.filter((rival) => atWar(state, civ.id, rival.id)).length;
   const rivalBest = Math.max(
@@ -142,6 +139,7 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
  * be clearly better before the AI abandons work it has already done.
  */
 export function chooseVictoryPath(state: GameState, civ: Civilization): VictoryPath {
+  if (state.conquestOnly) return 'domination';
   const scores = victoryPathScores(state, civ);
   const leader = PATH_ORDER.reduce(
     (best, path) => (scores[path] > scores[best] ? path : best),

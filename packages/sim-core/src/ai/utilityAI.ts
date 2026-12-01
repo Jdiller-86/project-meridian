@@ -483,7 +483,7 @@ export function runAiTurn(
       const victoryThreat =
         other.arrivalTurn !== undefined ||
         other.spaceshipModules.length >= 2 ||
-        other.culturalMilestones >= 16 ||
+        other.culturalMilestones >= CULTURAL_TARGET - 3 ||
         other.gold >= ECONOMIC_TARGET * 0.75 ||
         Object.values(state.cities).some(
           (c) =>
@@ -667,7 +667,7 @@ export function runAiTurn(
       const currentCulture = state.civs[state.activeCivIndex]!.culturalMilestones;
       const queuedElsewhere = (id: string) =>
         Object.values(state.cities).some(
-          (c) => c.id !== city.id && c.productionQueue.some((p) => p.id === id),
+          (c) => c.ownerCivId === civId && c.id !== city.id && c.productionQueue.some((p) => p.id === id),
         );
       const priority =
         plan === 'economic'
@@ -678,7 +678,10 @@ export function runAiTurn(
             : plan === 'cultural' && cityThreat <= cityGarrison && currentCulture >= 10
               ? freshAvailable.buildings.find((b) => b.id === 'united_nations' && !queuedElsewhere(b.id))
               : undefined;
-      if (priority && freshProject?.id !== priority.id)
+      if (
+        priority &&
+        (freshProject?.kind !== 'wonder' || (priority.id === 'world_bank' && freshProject.id !== 'world_bank'))
+      )
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
       else if (!freshEligible) issue(productionOrder(state, freshCity, plan));
     }

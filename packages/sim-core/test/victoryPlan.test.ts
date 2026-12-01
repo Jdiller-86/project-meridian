@@ -105,3 +105,34 @@ it('assigns a path on an AI turn and uses path-specific research goals', () => {
   expect(victoryTechGoal('economic', fresh)).toBe('currency');
   expect(victoryTechGoal('domination', fresh)).toBe('bronze_working');
 });
+
+it('locks AI victory path to domination in conquestOnly and isolates queuedElsewhere to own cities', () => {
+  const state = game();
+  const greece = civ(state, 'greece');
+  greece.unlockedTechs.push('rocketry', 'space_flight');
+  greece.spaceshipModules = ['fuel', 'propulsion', 'habitat'];
+  state.conquestOnly = true;
+  expect(chooseVictoryPath(state, greece)).toBe('domination');
+
+  // Rival queuing a spaceship module must not block an AI from prioritizing that same module.
+  const s2 = game();
+  for (const id of Object.keys(s2.units)) {
+    if (s2.units[id]!.ownerCivId === 'civ_barbarians') delete s2.units[id];
+  }
+  const active = s2.civs[s2.activeCivIndex]!;
+  active.aiVictoryPath = 'tech';
+  active.unlockedTechs.push('rocketry', 'space_flight');
+  active.spaceshipModules = ['fuel', 'propulsion', 'life_support'];
+  const ownCap = ownedCity(s2, active.id);
+  ownCap.wonders = [...(ownCap.wonders ?? []), 'apollo_program'];
+  ownCap.productionQueue = [{ kind: 'unit', id: 'warrior' }];
+  const rival = s2.civs.find((c) => c.id !== active.id && c.templateId !== 'barbarians')!;
+  const rivalCap = ownedCity(s2, rival.id);
+  rivalCap.productionQueue = [{ kind: 'wonder', id: 'habitat' }];
+  const res = runAiTurn(s2);
+  expect(
+    Object.values(res.nextState.cities).some(
+      (c) => c.ownerCivId === active.id && c.productionQueue[0]?.id === 'habitat',
+    ),
+  ).toBe(true);
+});
