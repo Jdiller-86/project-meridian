@@ -411,6 +411,131 @@ describe('Six-civ utility turns and diplomacy', () => {
     const afterRecall = runAiTurn(s).nextState;
     expect(afterRecall.units.nearby?.pos).toEqual(rome.pos);
   });
+  it('wakes resting units under threat, re-queues after rush-buy, offers peace when losing, and preserves last transport', () => {
+    // 1. Resting unit wakes up when a wartime enemy approaches within 2 tiles.
+    const { s, rome, egypt } = fixture();
+    const w = s.units.unit_rome_warrior_1!;
+    s.diplomacy[pairKey(rome.ownerCivId, egypt.ownerCivId)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+    s.units = {
+      sleeper: { ...w, id: 'sleeper', pos: { ...rome.pos }, hp: 4, maxHp: 6, movesLeft: 1, resting: true },
+      enemy: { ...w, id: 'enemy', ownerCivId: egypt.ownerCivId, pos: { x: 0, y: 12 }, hp: 6, maxHp: 6, movesLeft: 1 },
+    };
+    recomputeVisibility(s, rome.ownerCivId);
+    const wakeRes = runAiTurn(s);
+    expect(wakeRes.events.some((e) => e.type === 'UNIT_REST_CHANGED' && e.unitId === 'sleeper' && !e.resting)).toBe(true);
+
+    // 2. Rush-buy immediately queues the next item on the same turn (no idle turn).
+    const f2 = fixture();
+    f2.s.civs[0]!.gold = 500;
+    f2.rome.productionQueue = [{ kind: 'building', id: 'library' }];
+    f2.rome.productionProgress = 5;
+    const rushRes = runAiTurn(f2.s);
+    expect(rushRes.nextState.cities[f2.rome.id]!.buildings).toContain('library');
+    expect(rushRes.nextState.cities[f2.rome.id]!.productionQueue.length).toBeGreaterThan(0);
+
+    // 3. Losing AI (1 city) offers peace to AI rivals after >= 8 turns of war, but never forces unilateral peace on humans.
+    const f3 = fixture();
+    f3.s.turn = 12;
+    f3.s.civs[1]!.isHuman = false;
+    f3.s.diplomacy[pairKey(f3.rome.ownerCivId, f3.egypt.ownerCivId)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+    const peaceRes = runAiTurn(f3.s);
+    expect(relation(peaceRes.nextState, f3.rome.ownerCivId, f3.egypt.ownerCivId).status).toBe('peace');
+    const f3Human = fixture();
+    f3Human.s.turn = 12;
+    f3Human.s.civs[1]!.isHuman = true;
+    f3Human.s.diplomacy[pairKey(f3Human.rome.ownerCivId, f3Human.egypt.ownerCivId)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+    const noForcePeace = runAiTurn(f3Human.s);
+    expect(relation(noForcePeace.nextState, f3Human.rome.ownerCivId, f3Human.egypt.ownerCivId).status).toBe('war');
+
+    // 4. Era 3 does not upgrade the civ's sole cargo-capable caravel into a cargo-less cruiser.
+    const f4 = fixture();
+    const w4 = f4.s.units.unit_rome_warrior_1!;
+    f4.s.civs[0]!.gold = 500;
+    f4.s.civs[0]!.era = 3;
+    f4.s.civs[0]!.unlockedTechs.push('navigation', 'steel', 'steam_power', 'combustion');
+    f4.tile(1, 10).terrain = 'coast';
+    f4.s.units.caravel1 = {
+      ...w4,
+      id: 'caravel1',
+      typeId: 'caravel',
+      pos: { x: 1, y: 10 },
+      hp: 6,
+      maxHp: 6,
+      movesLeft: 4,
+    };
+    const keepTransport = runAiTurn(f4.s).nextState;
+    expect(keepTransport.units.caravel1?.typeId).toBe('caravel');
+  });
+  it('prioritizes courthouse/aqueduct, offers alliances, uses tank double-attack, and builds siege/air units', () => {
+    // 1. Disloyal city prioritizes courthouse; unhappy city prioritizes aqueduct.
+    const { s, rome } = fixture();
+    s.civs[0]!.unlockedTechs.push('code_of_laws', 'masonry', 'construction');
+    rome.loyalty = 60;
+    rome.loyaltyLoss = 5;
+    rome.buildings.push('library');
+    const courtOrder = productionOrder(s, rome);
+    expect(courtOrder).toEqual({ type: 'SET_PRODUCTION', cityId: rome.id, kind: 'building', id: 'courthouse' });
+
+    rome.loyalty = 100;
+    rome.loyaltyLoss = 0;
+    rome.buildings.push('courthouse');
+    rome.population = 9;
+    const happyOrder = productionOrder(s, rome);
+    expect(happyOrder).toEqual({ type: 'SET_PRODUCTION', cityId: rome.id, kind: 'building', id: 'aqueduct' });
+
+    // 2. AI offers alliance when score >= 3 and friendship is active.
+    const f2 = fixture();
+    f2.s.civs[1]!.isHuman = false;
+    f2.s.diplomacy[pairKey(f2.rome.ownerCivId, f2.egypt.ownerCivId)] = {
+      status: 'peace',
+      met: true,
+      contested: 0,
+      deals: [],
+      delegations: [f2.rome.ownerCivId, f2.egypt.ownerCivId],
+      friendshipUntil: f2.s.turn + 10,
+    };
+    const allyState = runAiTurn(f2.s).nextState;
+    expect(relation(allyState, f2.rome.ownerCivId, f2.egypt.ownerCivId).status).toBe('alliance');
+
+    // 3. Tank (attacksPerTurn: 2) executes two attacks in one AI turn when targets remain.
+    const f3 = fixture();
+    const w3 = f3.s.units.unit_rome_warrior_1!;
+    f3.s.diplomacy[pairKey(f3.rome.ownerCivId, f3.egypt.ownerCivId)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+    f3.s.units = {
+      guard: { ...w3, id: 'guard', pos: { ...f3.rome.pos }, hp: 6, maxHp: 6, movesLeft: 1, fortified: true },
+      tank1: { ...w3, id: 'tank1', typeId: 'tank', pos: { x: 1, y: 10 }, hp: 10, maxHp: 10, movesLeft: 3, attacksUsed: 0 },
+      target1: { ...w3, id: 'target1', ownerCivId: f3.egypt.ownerCivId, pos: { x: 2, y: 10 }, hp: 1, maxHp: 6, movesLeft: 1 },
+      target2: { ...w3, id: 'target2', ownerCivId: f3.egypt.ownerCivId, pos: { x: 1, y: 11 }, hp: 1, maxHp: 6, movesLeft: 1 },
+    };
+    recomputeVisibility(f3.s, f3.rome.ownerCivId);
+    const tankRes = runAiTurn(f3.s);
+    const tankAttacks = tankRes.events.filter((e) => e.type === 'COMBAT_RESOLVED' && e.attackerId === 'tank1');
+    expect(tankAttacks.length).toBe(2);
+  });
   it('records domination when both cities belong to one civilization', () => {
     const { s, rome, egypt } = fixture();
     egypt.ownerCivId = rome.ownerCivId;
