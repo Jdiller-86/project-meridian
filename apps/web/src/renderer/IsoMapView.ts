@@ -19,7 +19,6 @@ import {
   Application,
   Assets,
   Color,
-  ColorMatrixFilter,
   Container,
   Graphics,
   GraphicsPath,
@@ -258,12 +257,6 @@ export class IsoMapView {
   private readonly unitShadows = new Map<string, Sprite>();
   private readonly unitSprites = new Map<string, Sprite>();
   private readonly unitBadges = new Map<string, Container>();
-  private readonly unitContrast = (() => {
-    const f = new ColorMatrixFilter();
-    f.contrast(0.16, true);
-    f.saturate(0.2, true);
-    return f;
-  })();
 
   private readonly visibleUnits: {
     unit: Unit;
@@ -2377,14 +2370,13 @@ export class IsoMapView {
           if (!unitShadow) {
             unitShadow = new Sprite(tex);
             unitShadow.tint = 0x1e130a;
-            unitShadow.alpha = 0.45;
+            unitShadow.alpha = 0.55;
             this.unitShadows.set(unitKey, unitShadow);
             this.actors.addChild(unitShadow);
           }
           let unitSprite = this.unitSprites.get(unitKey);
           if (!unitSprite) {
             unitSprite = new Sprite(tex);
-            if (this.app.renderer.name !== 'canvas') unitSprite.filters = [this.unitContrast];
             this.unitSprites.set(unitKey, unitSprite);
             this.actors.addChild(unitSprite);
           }
