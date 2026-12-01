@@ -220,8 +220,15 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       if (cmd.kind === 'peace' && pair.status !== 'war')
         return reject(state, cmd.type, 'Already at peace');
       if (cmd.kind === 'friendship') {
-        const blocked = courtActionBlock(nextState, cmd.civId, cmd.recipientCivId, 'DECLARE_FRIENDSHIP');
-        if (blocked) return reject(state, cmd.type, blocked);
+        const proposer = nextState.civs.find((c) => c.id === cmd.civId);
+        if (proposer && isPlayerSeat(nextState, proposer)) {
+          if (pair.status !== 'peace') return reject(state, cmd.type, pair.status === 'alliance' ? 'You are already allies.' : 'Make peace before declaring friendship.');
+          if ((pair.denouncedUntil ?? 0) > state.turn) return reject(state, cmd.type, 'Denunciation ends on turn ' + pair.denouncedUntil + '.');
+          if ((pair.friendshipUntil ?? 0) > state.turn) return reject(state, cmd.type, 'Friendship ends on turn ' + pair.friendshipUntil + '.');
+        } else {
+          const blocked = courtActionBlock(nextState, cmd.civId, cmd.recipientCivId, 'DECLARE_FRIENDSHIP');
+          if (blocked) return reject(state, cmd.type, blocked);
+        }
       }
       if (cmd.kind === 'alliance' && !canOfferAlliance(pair, state.turn))
         return reject(state, cmd.type, 'Requires friendship or an active supply agreement');
@@ -243,13 +250,15 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         };
       }
       nextState.nextEntitySeq += 1;
+      const proposerIdx = nextState.civs.findIndex((c) => c.id === cmd.civId);
+      const recipientIdx = nextState.civs.findIndex((c) => c.id === cmd.recipientCivId);
       const offer = {
         id: `offer_${nextState.nextEntitySeq}`,
         fromCivId: cmd.civId,
         toCivId: cmd.recipientCivId,
         kind: cmd.kind,
         ...(clonedTerms && { terms: clonedTerms }),
-        expiresTurn: state.turn + 2,
+        expiresTurn: state.turn + (recipientIdx > proposerIdx ? 1 : 2),
       };
       nextState.pendingOffers = [...(nextState.pendingOffers ?? []), offer];
       return { nextState, events: [{ type: 'DIPLOMACY_OFFER_RECEIVED', offer }] };
@@ -650,7 +659,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         pos: { x: wx, y: settler.pos.y },
         population: 1,
         foodProgress: 0,
-        productionQueue: civ.isHuman ? [] : [{ kind: 'unit', id: 'warrior' }],
+        productionQueue: isPlayerSeat(nextState, civ) ? [] : [{ kind: 'unit', id: 'warrior' }],
         productionProgress: 0,
         buildings: [],
         wonders: wonders ? [wonders[Math.floor(nextRandom(nextState) * wonders.length)]!] : [],
@@ -904,8 +913,11 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
       const events = recoverSiteDefenses(nextState, cmd.civId);
       events.push(...resolveEndTurn(nextState, cmd.civId));
-      if (nextState.activeCivIndex < (nextState.sharedSeats ?? 0)) {
-        for (const [index, player] of nextState.civs.entries()) player.isHuman = index === nextState.activeCivIndex;
+      if ((nextState.sharedSeats ?? 0) > 0) {
+        const activeIsHuman = nextState.activeCivIndex < nextState.sharedSeats!;
+        for (const [index, player] of nextState.civs.entries()) {
+          player.isHuman = activeIsHuman && index === nextState.activeCivIndex;
+        }
       }
       if (!nextState.winner) {
         if (nextState.pendingOffers?.length) {

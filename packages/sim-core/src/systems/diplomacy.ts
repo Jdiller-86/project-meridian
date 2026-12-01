@@ -290,6 +290,13 @@ export function resolveDiplomacy(
   if (!rival || isEliminated(state, rival)) return reject('Civilization unavailable');
   if (!pair.met || civId === targetCivId) return reject('Contact required');
   const source = state.civs.find(c => c.id === civId)!;
+  if (
+    !acceptedBilateral &&
+    isPlayerSeat(state, rival) &&
+    (cmd.type === 'DECLARE_FRIENDSHIP' || cmd.type === 'OFFER_PEACE' || cmd.type === 'OFFER_ALLIANCE' || cmd.type === 'TRADE_DEAL')
+  ) {
+    return reject('Requires acceptance from the other player.');
+  }
   const wasSharing = sharesCityLocations(pair, state.turn);
   let signedTerms: DealTerms | undefined;
   if (cmd.type === 'SEND_DELEGATION' || cmd.type === 'DECLARE_FRIENDSHIP' || cmd.type === 'DENOUNCE') {

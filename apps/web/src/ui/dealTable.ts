@@ -1,5 +1,5 @@
 import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID } from '@meridian/content';
-import { assessDeal, availableResource, merchantOffer, newChartTiles, TRADE_DURATION, type Civilization, type DealSide, type DealTerms, type GameState, type ResourceId } from '@meridian/sim-core';
+import { assessDeal, availableResource, isPlayerSeat, merchantOffer, newChartTiles, TRADE_DURATION, validateDealTerms, type Civilization, type DealSide, type DealTerms, type GameState, type ResourceId } from '@meridian/sim-core';
 import { entries } from './codexEntries.js';
 import { codexBook } from './codexLinks.js';
 
@@ -90,8 +90,17 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
   const submit = form.querySelector<HTMLButtonElement>('#dip-trade')!;
   const counter = form.querySelector<HTMLButtonElement>('#dip-counter')!;
   const terms = () => ({ offer: give.read(), request: ask.read() });
+  const rivalIsHuman = isPlayerSeat(state, rival);
   function review() {
     const draft = terms();
+    if (rivalIsHuman) {
+      const invalid = validateDealTerms(state, human.id, rival.id, draft);
+      submit.disabled = !!invalid;
+      submit.textContent = 'Send proposal';
+      counter.hidden = true;
+      verdict.textContent = invalid ?? ('Proposal will await ' + CIVS_BY_ID[rival.templateId]!.name + '’s response.');
+      return;
+    }
     const result = assessDeal(state, human.id, rival.id, draft);
     submit.disabled = !result.accepted;
     const gift = !draft.request.gold && !draft.request.resources.length && !draft.request.charts;
@@ -116,7 +125,7 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
   }
   form.oninput = review;
   const suggestion = form.querySelector<HTMLButtonElement>('#dip-suggestion')!;
-  const recommended = merchantOffer(state, human, rival);
+  const recommended = rivalIsHuman ? undefined : merchantOffer(state, human, rival);
   suggestion.hidden = !recommended;
   if (recommended) {
     suggestion.textContent = 'Review offer · ' + describeSide(recommended.offer) + ' for ' + describeSide(recommended.request);

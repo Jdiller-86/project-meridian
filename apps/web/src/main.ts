@@ -396,6 +396,10 @@ async function bootstrap(): Promise<void> {
                   return e.from === human.id || e.to === human.id;
                 case 'DIPLOMACY_CHANGED':
                   return e.targetCivId === human.id;
+                case 'DIPLOMACY_OFFER_RECEIVED':
+                  return e.offer.toCivId === human.id;
+                case 'DIPLOMACY_OFFER_RESOLVED':
+                  return e.fromCivId === human.id || e.toCivId === human.id;
                 default:
                   return false;
               }

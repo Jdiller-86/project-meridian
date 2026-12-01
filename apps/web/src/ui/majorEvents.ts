@@ -190,6 +190,26 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         report(project.name + ' completed', builder + ' completed ' + project.name + '.', '/assets/city-ledger/projects/' + project.id + '.webp', false, [city.ownerCivId]);
         break;
       }
+      case 'DIPLOMACY_OFFER_RECEIVED': {
+        if (event.offer.toCivId !== player) break;
+        const rival = nation(state, event.offer.fromCivId);
+        const kindLabel =
+          event.offer.kind === 'peace'
+            ? 'peace'
+            : event.offer.kind === 'alliance'
+              ? 'alliance'
+              : event.offer.kind === 'friendship'
+                ? 'friendship'
+                : 'trade';
+        notices.push({
+          title: rival.name + ' sent a ' + kindLabel + ' proposal',
+          body: rival.leader + ' awaits your response in Diplomacy (expires turn ' + event.offer.expiresTurn + ').',
+          pictures: [portrait(rival)],
+          civIds: [player, event.offer.fromCivId],
+          diplomatic: true,
+        });
+        break;
+      }
       case 'GLOBAL_ALERT': {
         const who = event.civId === player ? 'You' : relation(state, player, event.civId).met ? nation(state, event.civId).name : 'A distant civilization';
         const space = event.project === 'spaceship';

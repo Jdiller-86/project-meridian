@@ -255,7 +255,7 @@ export function createInitialGameState(
       templateId: id,
       isHuman: id === player,
       era: 1,
-      gold: 25 + campaignHandicap({difficulty, campaignOptions: options}, {isHuman: id === player, templateId: id}).startingGold,
+      gold: 25 + campaignHandicap({difficulty, campaignOptions: options}, {isHuman: id === player || otherPlayers.includes(id), templateId: id}).startingGold,
       activeTechId: id === player || otherPlayers.includes(id) ? null : 'pottery',
       techProgress: 0,
       unlockedTechs: [],

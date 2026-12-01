@@ -16,6 +16,7 @@ export * from './systems/advisors.js';
 export * from './systems/borders.js';
 export * from './systems/caravans.js';
 export * from './systems/diplomacy.js';
+export { isPlayerSeat } from './systems/treasury.js';
 export { spyPreview } from './systems/espionage.js';
 export * from './ai/utilityAI.js';
 export * from './ai/victoryPlan.js';

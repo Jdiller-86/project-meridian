@@ -28,7 +28,27 @@ describe('negotiating with a court', () => {
     expect(trade(sale).nextState.civs[1]!.gold).toBe(ECONOMIC_TARGET);
     target.gold = ECONOMIC_TARGET;
     state.sharedSeats = 2;
-    expect(trade(sale).nextState.civs[1]!.gold).toBe(ECONOMIC_TARGET - 5);
+    // Direct unilateral trade against another human seat must be rejected.
+    expect(trade(sale).events[0]?.type).toBe('COMMAND_REJECTED');
+    // Bilateral proposal + acceptance lets the shared player spend their World Bank reserve.
+    const proposed = applyCommand(state, {
+      type: 'PROPOSE_DIPLOMACY',
+      civId,
+      recipientCivId: targetCivId,
+      kind: 'trade',
+      terms: sale,
+    });
+    const offer = proposed.nextState.pendingOffers?.[0];
+    expect(offer?.expiresTurn).toBe(state.turn + 1);
+    proposed.nextState.activeCivIndex = 1;
+    const accepted = applyCommand(proposed.nextState, {
+      type: 'RESPOND_DIPLOMACY_OFFER',
+      civId: targetCivId,
+      offerId: offer!.id,
+      accept: true,
+    });
+    expect(accepted.events[0]?.type).toBe('DIPLOMACY_CHANGED');
+    expect(accepted.nextState.civs[1]!.gold).toBe(ECONOMIC_TARGET - 5);
   });
 
   it('exchanges a delegation, friendship and city locations, and prevents war until the pact expires', () => {

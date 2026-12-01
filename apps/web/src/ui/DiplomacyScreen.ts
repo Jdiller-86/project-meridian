@@ -4,7 +4,7 @@ import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
 import { CIVS_BY_ID } from '@meridian/content';
 import {
-  canOfferAlliance, courtActionBlock, DELEGATION_COST, isEliminated, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
+  canOfferAlliance, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
   type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
@@ -238,14 +238,26 @@ export class DiplomacyScreen {
       return button;
     }));
     renderEspionage(state, human, rival, this.dispatch);
+    const rivalIsHuman = isPlayerSeat(state, rival);
     const actions: [CourtAction,string,string,string][] = [
       ['SEND_DELEGATION','Send delegation',DELEGATION_COST + ' gold · +2 opinion until war' + insightNote(state, human, 'delegation'),def.name + ' received your delegation. ' + DELEGATION_COST + ' gold paid.'],
-      ['DECLARE_FRIENDSHIP','Declare friendship','+3 opinion · Share city maps and pledge peace for ' + TRADE_DURATION + ' turns',def.name + ' accepted your friendship. Ends turn ' + (state.turn + TRADE_DURATION) + '.'],
+      ['DECLARE_FRIENDSHIP', rivalIsHuman ? 'Propose friendship' : 'Declare friendship',
+        rivalIsHuman ? 'Send a bilateral friendship proposal (' + TRADE_DURATION + ' turns, shares city maps)' : '+3 opinion · Share city maps and pledge peace for ' + TRADE_DURATION + ' turns',
+        rivalIsHuman ? 'Friendship proposal sent to ' + def.name + '.' : def.name + ' accepted your friendship. Ends turn ' + (state.turn + TRADE_DURATION) + '.'],
       ['DENOUNCE','Denounce','−4 opinion · Blocks new pacts for ' + TRADE_DURATION + ' turns','Denunciation of ' + def.name + ' issued.'],
     ];
     byId('dip-envoys').replaceChildren(...(war ? [] : actions.map(([type,label,effect,receipt]) => {
       const row = document.createElement('div'), button = document.createElement('button'), note = document.createElement('small');
-      const blocked = courtActionBlock(state, human.id, rival.id, type);
+      const blocked =
+        rivalIsHuman && type === 'DECLARE_FRIENDSHIP'
+          ? pair.status === 'alliance'
+            ? 'You are already allies.'
+            : friends
+              ? 'Friendship ends on turn ' + pair.friendshipUntil + '.'
+              : denounced
+                ? 'Denunciation ends on turn ' + pair.denouncedUntil + '.'
+                : undefined
+          : courtActionBlock(state, human.id, rival.id, type);
       button.id = 'dip-' + type.toLowerCase(); button.className = 'hud-btn'; button.type = 'button';
       button.disabled = !!blocked;
       const icon = document.createElement('img');
@@ -266,6 +278,8 @@ export class DiplomacyScreen {
           row.append(cancel);
           button.onclick = () => this.issue({ ...parties, type }, receipt, 'dip-receipt');
           cancel.focus();
+        } else if (rivalIsHuman && type === 'DECLARE_FRIENDSHIP') {
+          this.issue({ type: 'PROPOSE_DIPLOMACY', civId: human.id, recipientCivId: rival.id, kind: 'friendship' }, receipt, 'dip-receipt');
         } else this.issue({ ...parties, type }, receipt, 'dip-receipt');
       };
       button.onclick = begin;
@@ -275,8 +289,14 @@ export class DiplomacyScreen {
     treaty.hidden = pair.status === 'alliance';
     treaty.disabled = !war && !canOfferAlliance(pair, state.turn);
     treaty.textContent = war ? 'Propose peace' : 'Offer alliance';
-    treaty.onclick = () => this.issue({ ...parties, type: war ? 'OFFER_PEACE' : 'OFFER_ALLIANCE' },
-      war ? 'Peace agreed with ' + def.name + '.' : 'Alliance formed with ' + def.name + '.', 'dip-war');
+    treaty.onclick = () => rivalIsHuman
+      ? this.issue(
+          { type: 'PROPOSE_DIPLOMACY', civId: human.id, recipientCivId: rival.id, kind: war ? 'peace' : 'alliance' },
+          (war ? 'Peace' : 'Alliance') + ' proposal sent to ' + def.name + '.',
+          'dip-war',
+        )
+      : this.issue({ ...parties, type: war ? 'OFFER_PEACE' : 'OFFER_ALLIANCE' },
+          war ? 'Peace agreed with ' + def.name + '.' : 'Alliance formed with ' + def.name + '.', 'dip-war');
     byId('dip-treaty-note').textContent = war ? 'Peace ends hostilities, reopens trade and reveals both sides’ cities.' :
       pair.status === 'alliance' ? 'Allied courts share the locations of every city.' :
       denounced ? 'An alliance must wait until turn ' + pair.denouncedUntil + '.' :
@@ -293,6 +313,14 @@ export class DiplomacyScreen {
     };
     renderCourtRecord(pair,state.turn,human,rival,this.history());
     renderDealTable(state, human, rival, war, terms => {
+      if (rivalIsHuman) {
+        this.issue(
+          { type: 'PROPOSE_DIPLOMACY', civId: human.id, recipientCivId: rival.id, kind: 'trade', terms },
+          'Trade proposal sent to ' + def.name + '.',
+          'dip-receipt',
+        );
+        return;
+      }
       const offered = describeSide(terms.offer), requested = describeSide(terms.request);
       const message = requested ? def.name + ' accepted the deal. ' +
         [offered && 'You gave ' + offered + '.', 'You received ' + requested + '.'].filter(Boolean).join(' ') :
