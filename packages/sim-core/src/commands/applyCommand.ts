@@ -298,6 +298,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       nextState.pendingOffers = offers.filter((o) => o.id !== offer.id);
       if (offer.kind === 'tribute') {
         const gold = offer.terms?.request.gold ?? 0;
+        if (!Number.isSafeInteger(gold) || gold < 1) return reject(state, cmd.type, 'Invalid tribute amount.');
         const payer = nextState.civs.find(c => c.id === offer.toCivId)!;
         const pays = cmd.accept && gold <= payer.gold && relation(nextState, offer.fromCivId, offer.toCivId).status === 'peace';
         if (cmd.accept && !pays) return reject(state, cmd.type, 'You cannot pay this tribute now.');
@@ -959,11 +960,18 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
       if (!nextState.winner) {
         if (nextState.pendingOffers?.length) {
-          nextState.pendingOffers = nextState.pendingOffers.filter((o) => {
-            // Proposals whose basis has lapsed are withdrawn instead of
-            // lingering as an Accept button that can only fail.
-            return o.expiresTurn >= nextState.turn && !offerBlock(nextState, o);
-          });
+          const kept = [];
+          for (const o of nextState.pendingOffers) {
+            if (o.expiresTurn >= nextState.turn && !offerBlock(nextState, o)) {
+              kept.push(o);
+            } else if (o.kind === 'tribute' && o.expiresTurn < nextState.turn && !offerBlock(nextState, o)) {
+              const gold = o.terms?.request.gold ?? 0;
+              if (Number.isSafeInteger(gold) && gold >= 1) {
+                events.push(settleTribute(nextState, o.fromCivId, o.toCivId, gold, false));
+              }
+            }
+          }
+          nextState.pendingOffers = kept;
         }
         events.push(...resumeMarches(nextState));
         for (const unit of Object.values(nextState.units)) {

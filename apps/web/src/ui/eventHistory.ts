@@ -108,7 +108,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         record(name + (unit ? ' trained' : ' completed'), reward ? city.name + ' earned ' + reward + '.' :
           (unit ? 'Trained in ' : 'Built in ') + city.name + '.');
       }
-    } else if (event.type === 'DIPLOMACY_OFFER_RESOLVED' && !event.accepted &&
+    } else if (event.type === 'DIPLOMACY_OFFER_RESOLVED' && !event.accepted && event.kind !== 'tribute' &&
         (event.fromCivId === human.id || event.toCivId === human.id)) {
       const rival = state.civs.find(c => c.id === (event.fromCivId === human.id ? event.toCivId : event.fromCivId))!;
       const name = CIVS_BY_ID[rival.templateId]!.name;

@@ -11,6 +11,7 @@ import {
   relation,
   relationshipFactors,
   resolveCombat,
+  restoreGameState,
   siteDefense,
   temperament,
   warDesire,
@@ -315,5 +316,48 @@ describe('barbarians keep coming', () => {
     expect(Object.values(state.units).some(u => u.ownerCivId === barbarians.id && u.pos.x === camp!.pos.x && u.pos.y === camp!.pos.y)).toBe(true);
     for (const civ of state.civs) civ.era = 4;
     expect(stirBarbarians(state, barbarians)).toEqual([]);
+  });
+});
+
+describe('tribute & defensive pact edge cases', () => {
+  it('rejects malformed or negative-gold tribute offers on restore and resolves expired tribute as refused', () => {
+    const state = established(55);
+    const [human, rival] = state.civs;
+    state.diplomacy[pairKey(human!.id, rival!.id)] = { met: true, contested: 0, deals: [], status: 'peace' };
+    const missingTerms = structuredClone(state);
+    missingTerms.pendingOffers = [
+      { id: 'offer_bad_1', fromCivId: rival!.id, toCivId: human!.id, kind: 'tribute', expiresTurn: 5 },
+    ];
+    expect(() => restoreGameState(missingTerms)).toThrow(/pendingOffers/);
+
+    const negativeGold = structuredClone(state);
+    negativeGold.pendingOffers = [
+      {
+        id: 'offer_bad_2',
+        fromCivId: rival!.id,
+        toCivId: human!.id,
+        kind: 'tribute',
+        terms: { offer: { gold: 0, resources: [] }, request: { gold: -50, resources: [] } },
+        expiresTurn: 5,
+      },
+    ];
+    expect(() => restoreGameState(negativeGold)).toThrow(/pendingOffers/);
+
+    // Expiring a valid tribute demand without answering settles it as refused rather than silently dropping it.
+    state.pendingOffers = [
+      {
+        id: 'offer_exp',
+        fromCivId: rival!.id,
+        toCivId: human!.id,
+        kind: 'tribute',
+        terms: { offer: { gold: 0, resources: [] }, request: { gold: 25, resources: [] } },
+        expiresTurn: state.turn - 1,
+      },
+    ];
+    const ended = applyCommand(state, { type: 'END_TURN', civId: human!.id });
+    expect(ended.nextState.pendingOffers).toEqual([]);
+    expect(ended.events).toContainEqual(
+      expect.objectContaining({ type: 'TRIBUTE_RESOLVED', civId: rival!.id, targetCivId: human!.id, paid: false }),
+    );
   });
 });

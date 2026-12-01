@@ -1,4 +1,5 @@
 import { availableInsight } from './researchInsights.js';
+import { isPlayerSeat } from './treasury.js';
 import { isEliminated } from './victory.js';
 import {
   BUILDINGS_BY_ID,
@@ -539,13 +540,19 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     const pair = relation(state, human.id, rival.id);
     const parties = { civId: human.id, targetCivId: rival.id };
     const name = CIVS_BY_ID[rival.templateId]!.name;
-    const terms = pair.status === 'war' ? assessPeace(state, rival.id, human.id) : undefined;
+    const rivalIsHuman = isPlayerSeat(state, rival);
+    const terms = pair.status === 'war' && !rivalIsHuman ? assessPeace(state, rival.id, human.id) : undefined;
     const price = terms && !terms.accept && terms.price > 0 && terms.price <= human.gold ? terms.price : 0;
     if (pair.status === 'war' && !peaceBlock(state, human.id, rival.id, price))
-      foreign.order = {
-        label: price ? 'Offer peace to ' + name + ' for ' + price + ' gold' : 'Offer peace to ' + name,
-        command: { type: 'OFFER_PEACE', ...parties, ...(price && { gold: price }) },
-      };
+      foreign.order = rivalIsHuman
+        ? {
+            label: 'Propose peace to ' + name,
+            command: { type: 'PROPOSE_DIPLOMACY', civId: human.id, recipientCivId: rival.id, kind: 'peace' },
+          }
+        : {
+            label: price ? 'Offer peace to ' + name + ' for ' + price + ' gold' : 'Offer peace to ' + name,
+            command: { type: 'OFFER_PEACE', ...parties, ...(price && { gold: price }) },
+          };
     else if (canOfferAlliance(pair, state.turn)) {
       propose(
         foreign,
