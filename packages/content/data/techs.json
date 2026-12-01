@@ -32,7 +32,11 @@
   },
   {
     "id": "alphabet",
-    "insight": {"action": "village", "hint": "Visit a friendly village", "percent": 25},
+    "insight": {
+      "action": "village",
+      "hint": "Visit a friendly village",
+      "percent": 25
+    },
     "name": "Alphabet",
     "era": 1,
     "cost": 35,
@@ -97,7 +101,11 @@
   },
   {
     "id": "celestial_navigation",
-    "insight": {"action": "fishery", "hint": "Establish a Fishery", "percent": 25},
+    "insight": {
+      "action": "fishery",
+      "hint": "Establish a Fishery",
+      "percent": 25
+    },
     "name": "Celestial Navigation",
     "era": 1,
     "cost": 45,
@@ -116,7 +124,11 @@
   },
   {
     "id": "iron_working",
-    "insight": {"action": "mine", "hint": "Improve a hill or mineral deposit with a Mine", "percent": 25},
+    "insight": {
+      "action": "mine",
+      "hint": "Improve a hill or mineral deposit with a Mine",
+      "percent": 25
+    },
     "name": "Iron Working",
     "era": 1,
     "cost": 55,
@@ -153,7 +165,11 @@
   },
   {
     "id": "code_of_laws",
-    "insight": {"action": "temple", "hint": "Build a Temple", "percent": 25},
+    "insight": {
+      "action": "temple",
+      "hint": "Build a Temple",
+      "percent": 25
+    },
     "kind": "civic",
     "name": "Code of Laws",
     "era": 1,
@@ -204,7 +220,11 @@
   },
   {
     "id": "currency",
-    "insight": {"action": "delegation", "hint": "Send a delegation to another civilization", "percent": 25},
+    "insight": {
+      "action": "delegation",
+      "hint": "Send a delegation to another civilization",
+      "percent": 25
+    },
     "name": "Currency",
     "era": 2,
     "cost": 110,
@@ -312,7 +332,11 @@
   },
   {
     "id": "university",
-    "insight": {"action": "library", "hint": "Build a Library", "percent": 25},
+    "insight": {
+      "action": "library",
+      "hint": "Build a Library",
+      "percent": 25
+    },
     "name": "University",
     "era": 2,
     "cost": 170,
@@ -378,7 +402,11 @@
   },
   {
     "id": "banking",
-    "insight": {"action": "foreign_delivery", "hint": "Complete a round trip to a foreign city", "percent": 25},
+    "insight": {
+      "action": "foreign_delivery",
+      "hint": "Complete a round trip to a foreign city",
+      "percent": 25
+    },
     "name": "Banking",
     "era": 2,
     "cost": 205,
@@ -753,10 +781,12 @@
       "nuclear_power"
     ],
     "unlocks": [
-      "apollo_program"
+      "apollo_program",
+      "fuel",
+      "propulsion"
     ],
-    "purpose": "Start the Apollo Program while you finish researching spaceship modules.",
-    "description": "Build the Apollo Program to qualify your empire for spaceship construction. Space Flight supplies the four module designs."
+    "purpose": "Start the Apollo Program, then the Fuel and Propulsion modules, while research continues.",
+    "description": "Build the Apollo Program to qualify your empire for spaceship construction. Rocketry also supplies the Fuel and Propulsion module designs; Computers adds Habitat and Space Flight adds Life Support."
   },
   {
     "id": "computers",
@@ -768,10 +798,11 @@
       "mass_production"
     ],
     "unlocks": [
-      "research_lab"
+      "research_lab",
+      "habitat"
     ],
     "purpose": "Use Research Labs to speed up the final push toward Space Flight.",
-    "description": "Build Research Labs for 6 base science and a 100% city science modifier. Computers and Rocketry together open Space Flight."
+    "description": "Build Research Labs for 6 base science and a 100% city science modifier, and the Habitat spaceship module. Computers and Rocketry together open Space Flight."
   },
   {
     "id": "space_flight",
@@ -783,12 +814,9 @@
       "computers"
     ],
     "unlocks": [
-      "fuel",
-      "propulsion",
-      "habitat",
       "life_support"
     ],
     "purpose": "Finish and launch your spaceship when you can defend the empire for five turns.",
-    "description": "After completing the Apollo Program, build Fuel, Propulsion, Habitat and Life Support. Launch the completed ship and survive the five-turn journey to win a technology victory."
+    "description": "Build Life Support, the last spaceship module, then launch the completed ship and hold your original capital through the five-turn journey to win a technology victory."
   }
 ]

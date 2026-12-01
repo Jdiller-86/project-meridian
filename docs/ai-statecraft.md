@@ -104,6 +104,39 @@ outcome every other court is trying to prevent.
 | Food | Starving cities shrink. Science earned with no research chosen is banked. |
 | Barbarians | New camps rise in unwatched wilderness until the industrial age; raiders match the leading era and sack towns without holding them. |
 
+## Victory paths, measured against the Civilization series
+
+Meridian's victory set follows Civilization Revolution (domination by capitals,
+a spaceship, 20,000 gold plus the World Bank, cultural events plus the United
+Nations). Where our paths drifted from what makes those games work, we moved
+them back:
+
+| Principle in the series | Meridian before | Meridian now |
+| --- | --- | --- |
+| A path progresses through the late game, not at one gate: Civ V ties each spaceship part to a different technology; Civ VI spreads space projects across eras; Civ VII scores milestones every age. | All four modules unlocked only with Space Flight, the last and dearest technology, so production could not overlap research. | Fuel and Propulsion with Rocketry (beside Apollo), Habitat with Computers, Life Support with Space Flight. Launch still needs Space Flight. |
+| Every path has counterplay to the end: in Civ IV and V, taking the capital destroys a ship in flight. | A launched ship always arrived. | Taking the launching civ's original capital scrubs the launch and its modules. The AI makes that capital its top target and the launcher garrisons it. |
+| Theft takes income, not savings: Civ VI's Siphon Funds steals what the targeted district earned during the mission; Civ Rev's economic race has no treasury theft. | Payroll interception took 20% of the whole treasury, punishing exactly the saving an economic victory needs. | It diverts four turns of the targeted city's gold income (capped by era). |
+| Conquerors want the prize: the series' AI fights on for capitals. | A court that had taken two cities grew content, conquerors included. | A conquest plan keeps fighting while the enemy's original capital stands. |
+
+Second-order adjustments made with these: rivals now treat three modules (not
+two) as a runaway space race, since modules arrive earlier; victory-stage hints,
+Codex unlock lists, the Victory panel and mechanics guide describe the staged
+modules and the capital risk; tests pin the module techs, the capped income-based
+payroll and the scrubbed launch.
+
+Measured effect (50-game standard and rotated gates, before the capital rule):
+tech wins rose from 5 to 6 with launches from turn 157, economic wins rose to
+17-18 once saving stopped being punished, and culture fell to about 36%. The
+conqueror rule lifted domination to 4-5 and Rome now wins by all four paths.
+
+References: [Victory (CivRev)](https://civilization.fandom.com/wiki/Victory_(CivRev)),
+[Civilization Revolution info center](https://civfanatics.com/civrev/infocenter/),
+[Victory (Civ6)](https://civilization.fandom.com/wiki/Victory_(Civ6)),
+[Civ V spaceship parts](https://www.fandomspot.com/civ5-how-to-build-a-spaceship/),
+[Espionage (Civ6)](https://civilization.fandom.com/wiki/Espionage_(Civ6)),
+[How Siphon Funds works](https://forums.civfanatics.com/threads/how-siphon-funds-actually-works.622690),
+[Civilization VII Ages](https://civilization.2k.com/civ-vii/game-guide/dev-diary/ages).
+
 ## Tests
 
 `packages/sim-core/test/statecraft.test.ts` covers each rule and AI decision

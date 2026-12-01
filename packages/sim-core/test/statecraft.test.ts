@@ -266,6 +266,25 @@ describe('the palace and the battlefield', () => {
   });
 });
 
+describe('the space race has counterplay', () => {
+  it('destroys a ship in flight when its original capital falls', () => {
+    const { state, human, rival } = court();
+    const capital = state.cities['city_' + rival.templateId + '_1']!;
+    rival.spaceshipModules = ['fuel', 'propulsion', 'habitat', 'life_support'];
+    rival.arrivalTurn = state.turn + 3;
+    state.diplomacy[pairKey(human.id, rival.id)]!.status = 'war';
+    for (const u of Object.values(state.units)) if (u.pos.x === capital.pos.x && u.pos.y === capital.pos.y) delete state.units[u.id];
+    state.map.tiles[capital.pos.y * state.map.width + capital.pos.x]!.siteDefenseHp = 0;
+    const attacker = createUnit('legion', human, 'swordsman', { x: (capital.pos.x + 1) % state.map.width, y: capital.pos.y });
+    state.units.legion = attacker;
+    const events = resolveCombat(state, 'legion', capital.pos);
+    expect(capital.ownerCivId).toBe(human.id);
+    expect(events).toContainEqual({ type: 'SPACESHIP_LOST', civId: rival.id, byCivId: human.id });
+    expect(rival.arrivalTurn).toBeUndefined();
+    expect(rival.spaceshipModules).toEqual([]);
+  });
+});
+
 describe('the AI war planner', () => {
   it('wants war with a weak, near, resented neighbour and not during friendship', () => {
     const { state, human, rival } = court();

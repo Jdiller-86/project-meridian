@@ -121,7 +121,7 @@ it('locks AI victory path to domination in conquestOnly and isolates queuedElsew
   }
   const active = s2.civs[s2.activeCivIndex]!;
   active.aiVictoryPath = 'tech';
-  active.unlockedTechs.push('rocketry', 'space_flight');
+  active.unlockedTechs.push('rocketry', 'computers', 'space_flight');
   active.spaceshipModules = ['fuel', 'propulsion', 'life_support'];
   const ownCap = ownedCity(s2, active.id);
   ownCap.wonders = [...(ownCap.wonders ?? []), 'apollo_program'];

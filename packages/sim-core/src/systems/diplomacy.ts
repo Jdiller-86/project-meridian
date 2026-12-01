@@ -203,7 +203,7 @@ export function recordWarScore(state: GameState, winner: string, loser: string, 
  */
 export function isVictoryThreat(state: GameState, civ: Civilization): boolean {
   const progress = victoryProgress(state, civ);
-  return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 2 ||
+  return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 3 ||
     progress.cultural >= 0.5 || progress.economic >= 0.75 || progress.capitalShare >= 0.75 || progress.domination >= 0.75 ||
     progress.tech >= 0.75 ||
     Object.values(state.cities).some(c => c.ownerCivId === civ.id &&
@@ -246,7 +246,10 @@ export function assessPeace(state: GameState, decider: string, other: string): P
   // A builder plan needs peace to win, so it wants out (the -(-3) above);
   // a conqueror does not. Civ IV's AI fights for gains, then banks them: a court that has already
   // taken real ground grows content, while long wars wear on everyone.
-  const consolidation = mine >= 2 * capture ? 3 + Math.min(3, (mine - 2 * capture) / capture) : 0;
+  // A conqueror is not content while the prize (the enemy's original capital) still stands.
+  const prizeStands = civ.aiVictoryPath === 'domination' &&
+    state.cities['city_' + rival.templateId + '_1']?.ownerCivId === rival.id;
+  const consolidation = mine >= 2 * capture && !prizeStands ? 3 + Math.min(3, (mine - 2 * capture) / capture) : 0;
   let desire =
     -Math.max(-8, Math.min(8, net)) * 0.8 +
     consolidation +

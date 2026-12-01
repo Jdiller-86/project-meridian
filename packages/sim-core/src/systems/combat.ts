@@ -404,6 +404,14 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile, events: SimEve
       { aggressor: attacker.ownerCivId, victim: previousOwner, change, until: state.turn + TRADE_DURATION },
     ];
   }
+  // As in Civilization IV and V, taking the capital of a civ whose ship is in
+  // flight destroys the launch: the tech path has counterplay to the last turn.
+  const launcher = state.civs.find(c => c.id === previousOwner);
+  if (launcher?.arrivalTurn !== undefined && wasOriginalCapital) {
+    delete launcher.arrivalTurn;
+    launcher.spaceshipModules = [];
+    events.push({ type: 'SPACESHIP_LOST', civId: launcher.id, byCivId: attacker.ownerCivId });
+  }
   events.push(...ensureCapital(state, attacker.ownerCivId), ...ensureCapital(state, previousOwner));
   return city.id;
 }

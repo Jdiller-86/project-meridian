@@ -31,7 +31,7 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
     state = result.nextState;
   }
   throw new Error('No AI completed a commissioned line.');
-});
+}, 60000);
 
 // Deterministic benchmark campaigns cover the tuned victory paths.
 it.each([

@@ -65,7 +65,8 @@ const percent = points.max(100);
 export const ESPIONAGE = z.object({
   unlockTech: z.string(), defenseBuilding: z.string(), fee: points, recoveryTurns: points, alertTurns: points,
   successPercent: percent, defendedPercent: percent, grievance: points, grievanceTurns: points,
-  payrollPercent: percent, payrollCap: points, scienceCap: points, productionCap: points,
+  /** Turns of the target city's gold income a payroll interception takes (never the saved treasury). */
+  payrollTurns: points, payrollCap: points, scienceCap: points, productionCap: points,
 }).strict().parse(intelligence);
 export const CARAVANS = z.object({
   railGoldPerTile: points, railTilesPerMove: points.multipleOf(6),

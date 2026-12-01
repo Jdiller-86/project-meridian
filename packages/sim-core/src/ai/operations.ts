@@ -44,7 +44,7 @@ export function selectOperationTarget(
         continue;
       const isVictoryThreat =
         owner.arrivalTurn !== undefined ||
-        owner.spaceshipModules.length >= 2 ||
+        owner.spaceshipModules.length >= 3 ||
         !!city.wonders?.includes('apollo_program') ||
         !!city.wonders?.includes('united_nations') ||
         city.productionQueue[0]?.id === 'world_bank';
@@ -72,7 +72,10 @@ export function selectOperationTarget(
       city.wonders?.includes('united_nations') ||
       city.productionQueue[0]?.id === 'world_bank';
 
+    // A ship in flight dies with its capital: the one target worth everything.
+    const launchPad = owner.arrivalTurn !== undefined && city.id === 'city_' + owner.templateId + '_1';
     const score =
+      (launchPad ? 80 : 0) +
       (isCap ? (plan === 'domination' ? 35 : 15) : 0) +
       (isThreatCity ? 35 : 0) +
       (fighting ? 12 : 0) -

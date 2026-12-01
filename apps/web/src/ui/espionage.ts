@@ -2,7 +2,7 @@ import { CIVS_BY_ID, ESPIONAGE as rules } from '@meridian/content';
 import { knowsCity, SPY_MISSIONS, spyPreview, type Civilization, type GameCommand, type GameState, type SimEvent, type SpyMission } from '@meridian/sim-core';
 
 const operations: Record<SpyMission, { name: string; icon: string; effect: (n: number) => string }> = {
-  payroll: { name: 'Intercept payroll', icon: 'ui/yields/trade.webp', effect: n => 'Transfer ' + n + ' gold to your treasury' },
+  payroll: { name: 'Intercept payroll', icon: 'ui/yields/trade.webp', effect: n => 'Divert ' + n + ' gold of this city’s takings to your treasury' },
   research: { name: 'Copy research', icon: 'diplomacy/survey-charts.webp', effect: n => 'Add ' + n + ' science to your discovery' },
   sabotage: { name: 'Disrupt workshop', icon: 'ui/yields/production.webp', effect: n => 'Remove ' + n + ' invested production' },
 };

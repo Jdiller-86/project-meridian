@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ESPIONAGE as rules } from '@meridian/content';
-import { applyCommand, getTileIndex, pairKey, relation, relationshipFactors, restoreGameState, runAiTurn,
+import { applyCommand, computeCityYields, getTileIndex, pairKey, relation, relationshipFactors, restoreGameState, runAiTurn,
   setBit, spyPreview, type SpyMission } from '../src/index.js';
 import { established } from './established.js';
 
@@ -20,10 +20,17 @@ function court() {
 it('transfers exactly the quoted payroll, charges the fee and replays the same result', () => {
   const { state, actor, rival, city, order } = court();
   const before = structuredClone(state);
+  // The take is the city's own income over several turns, never a share of the treasury.
+  const quoted = spyPreview(state, order('payroll')).amount;
+  expect(quoted).toBe(Math.min(rules.payrollCap, Math.max(0, computeCityYields(state, city).gold) * rules.payrollTurns));
+  expect(quoted).toBeGreaterThan(0);
+  rival.gold = 100_000;
+  expect(spyPreview(state, order('payroll')).amount).toBe(quoted);
+  rival.gold = 200;
   const result = applyCommand(state, order('payroll'));
-  expect(result.events[0]).toMatchObject({ type: 'SPY_RESOLVED', success: true, amount: 40 });
-  expect(result.nextState.civs[0]!.gold).toBe(actor.gold + 40 - rules.fee);
-  expect(result.nextState.civs[1]!.gold).toBe(rival.gold - 40);
+  expect(result.events[0]).toMatchObject({ type: 'SPY_RESOLVED', success: true, amount: quoted });
+  expect(result.nextState.civs[0]!.gold).toBe(actor.gold + quoted - rules.fee);
+  expect(result.nextState.civs[1]!.gold).toBe(rival.gold - quoted);
   expect(result.nextState.cities[city.id]!.spyAlertUntil).toBe(state.turn + rules.alertTurns);
   expect(state).toEqual(before);
   expect(applyCommand(before, order('payroll'))).toEqual(result);
@@ -85,7 +92,11 @@ it('rejects hidden cities, changed ownership, pacts, wrong turns, alert cities a
 });
 
 it('allows an AI court to retaliate through the same paid order', () => {
-  const { state, actor, rival } = court();
+  const { state, actor, rival, city } = court();
+  // A city with real takings is worth the fee.
+  for (const c of Object.values(state.cities)) if (c.ownerCivId === rival.id && c !== city) delete state.cities[c.id];
+  city.buildings = ['market', 'bank'];
+  city.population = 6;
   relation(state, actor.id, rival.id).caughtSpiesUntil = { [rival.id]: state.turn + 8 };
   expect(runAiTurn(state).events).toContainEqual(expect.objectContaining({ type: 'SPY_RESOLVED', civId: actor.id, rivalId: rival.id }));
 });

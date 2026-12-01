@@ -261,6 +261,14 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           BUILDINGS_BY_ID[event.buildingId]!.name + '. Raise income or trim buildings to stop further sales.', '/assets/events/chronicle.webp', true);
         break;
       }
+      case 'SPACESHIP_LOST': {
+        if (event.civId !== player && !relation(state, player, event.civId).met) break;
+        const who = event.civId === player ? 'Your' : nation(state, event.civId).name + '’s';
+        report(who + ' spaceship is lost', (event.byCivId === player ? 'Your forces' : nation(state, event.byCivId)?.name ?? 'An enemy') +
+          ' took the capital while the ship was in flight. The launch is scrubbed and every module must be built again.',
+          '/assets/events/defeat.webp', event.civId === player, [event.civId, event.byCivId]);
+        break;
+      }
       case 'CAPITAL_MOVED': {
         if (event.civId !== player) break;
         const city = state.cities[event.cityId]!;

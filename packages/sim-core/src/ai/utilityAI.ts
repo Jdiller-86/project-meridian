@@ -516,7 +516,7 @@ export function runAiTurn(
       const score = Object.values(factors).reduce((a, b) => a + b, 0);
       const victoryThreat =
         other.arrivalTurn !== undefined ||
-        other.spaceshipModules.length >= 2 ||
+        other.spaceshipModules.length >= 3 ||
         other.culturalMilestones >= CULTURAL_TARGET - 3 ||
         other.gold >= ECONOMIC_TARGET * 0.75 ||
         Object.values(state.cities).some(
@@ -851,7 +851,9 @@ export function runAiTurn(
       }
     }
     for (const city of ownCities) {
-      const neededGuards = (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
+      // Guard the launch pad while the ship is in flight.
+      const launchPad = state.civs[state.activeCivIndex]!.arrivalTurn !== undefined && city.id === 'city_' + civ.templateId + '_1';
+      const neededGuards = launchPad ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
       if (neededGuards === 0) continue;
       const currentGuards = own().filter(
         (u) => !u.transportId && same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0,

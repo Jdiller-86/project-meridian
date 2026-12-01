@@ -3,7 +3,7 @@ import type { PlayerCommand, SimEvent } from '../commands/types.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
 import { relation } from './diplomacy.js';
-import { researchCost } from './economy.js';
+import { computeCityYields, researchCost } from './economy.js';
 import { knowsCity } from './visibility.js';
 import { isEliminated } from './victory.js';
 
@@ -30,7 +30,10 @@ export function spyPreview(state: GameState, order: Order) {
   let amount: number;
   switch (order.mission) {
     case 'payroll':
-      amount = Math.min(rules.payrollCap * eraScale, Math.floor(rival.gold * rules.payrollPercent / 100));
+      // Like Civ VI's Siphon Funds, a spy diverts the city's own takings, not the
+      // savings in the treasury: hoarding gold for the World Bank is not a liability.
+      amount = Math.min(rules.payrollCap * eraScale, rival.gold,
+        Math.max(0, computeCityYields(state, city).gold) * rules.payrollTurns);
       if (!amount) return blocked('There is no payroll to intercept.');
       break;
     case 'research': {

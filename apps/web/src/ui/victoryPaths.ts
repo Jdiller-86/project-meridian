@@ -10,7 +10,7 @@ export const paths = {
     rule: 'Original capitals count even after capture. Bring every rival capital under your control at the end of your turn.' },
   tech: { name: 'Spaceflight', image: '/assets/city-ledger/projects/apollo_program.webp',
     objective: 'Launch a ' + MODULES.length + '-module ship and survive its ' + ARRIVAL_TURNS + '-turn flight.',
-    rule: 'Build the Apollo Program and research Space Flight. Your cities can then build the modules for a single ship.' },
+    rule: 'Build the Apollo Program, then the four ship modules as their technologies arrive (Rocketry, Computers, Space Flight), and launch.' },
   economic: { name: 'Economic', image: '/assets/city-ledger/projects/world_bank.webp',
     objective: 'Amass ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold and hold the World Bank in your capital.',
     rule: 'Economics unlocks the World Bank. Keep your gold at or above the target throughout its ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns of construction.' },
@@ -58,21 +58,25 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
     const count = MODULES.filter(id => civ.spaceshipModules.includes(id)).length;
     const flight = civ.arrivalTurn !== undefined;
     const missing = MODULES.filter(id => !civ.spaceshipModules.includes(id)).map(id => BUILDINGS_BY_ID[id]!.name);
+    // Modules unlock with different technologies; only name the ones this civ can build now.
+    const buildable = MODULES.filter(id => !civ.spaceshipModules.includes(id) && knows(BUILDINGS_BY_ID[id]!.unlockTech!))
+      .map(id => BUILDINGS_BY_ID[id]!.name);
     const modules = count + ' / ' + MODULES.length + ' modules';
     const eta = flight ? 'Arrival on turn ' + civ.arrivalTurn : 'Awaiting launch';
     const discoveries = civ.unlockedTechs.length;
     const assembly = count > 0 || knows('space_flight');
-    const action = flight ? 'Keep your civilization alive until turn ' + civ.arrivalTurn + '.' :
+    const action = flight ? 'Hold your original capital until turn ' + civ.arrivalTurn + ': if it falls, the ship is lost.' :
       !holds('apollo_program') && count < MODULES.length ? (knows('rocketry') ? 'Build the Apollo Program in one of your cities.' : 'Research Rocketry to unlock the Apollo Program.') :
-      !knows('space_flight') ? 'Research Space Flight to unlock the four ship modules.' :
-      missing.length ? 'Build ' + missing.join(', ') + ' in your cities.' :
+      buildable.length ? 'Build ' + buildable.join(', ') + ' in your cities.' :
+      missing.length ? 'Research ' + (knows('computers') ? 'Space Flight' : knows('rocketry') ? 'Computers and Space Flight' : 'Rocketry') + ' to unlock the remaining modules.' :
+      !knows('space_flight') ? 'Research Space Flight to launch.' :
       'Launch your ship to start the journey.';
     return { metric: flight ? eta : modules, action, standing: flight ? eta : assembly ? modules :
       discoveries + (discoveries === 1 ? ' technology researched' : ' technologies researched'),
       measure: assembly || flight ? measure('Ship modules', count, MODULES.length) :
         measure('Technologies researched', discoveries, TECH_LIST.length),
       steps: [requirement('Build the Apollo Program', holds('apollo_program') || count === MODULES.length, holds('apollo_program') ? 'Built' : count === MODULES.length ? 'Ship assembled' : 'Requires Rocketry'),
-        requirement('Research Space Flight', knows('space_flight'), knows('space_flight') ? 'Researched' : 'Research needed'),
+        requirement('Research Space Flight (Life Support, launch)', knows('space_flight'), knows('space_flight') ? 'Researched' : 'Research needed'),
         requirement('Assemble the spaceship', count === MODULES.length, modules),
         requirement('Reach the destination', flight && state.turn >= civ.arrivalTurn!, flight ? eta : 'Awaiting launch')] };
   }

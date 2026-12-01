@@ -8,8 +8,8 @@
   "defendedPercent": 50,
   "grievance": 3,
   "grievanceTurns": 10,
-  "payrollPercent": 20,
   "payrollCap": 40,
   "scienceCap": 12,
-  "productionCap": 12
+  "productionCap": 12,
+  "payrollTurns": 4
 }

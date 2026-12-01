@@ -9,8 +9,8 @@
     {"id":"letters","label":"Discover Writing","metric":"writing","target":1,"hint":"Research Alphabet, then Writing. Libraries help your cities produce more science."},
     {"id":"scholars","label":"Discover University","metric":"university","target":1,"hint":"Research Writing and Currency to open University in the research tree."},
     {"id":"rockets","label":"Discover Rocketry","metric":"rocketry","target":1,"hint":"Work toward Flight and Nuclear Power, then research Rocketry to unlock Apollo."},
-    {"id":"apollo","label":"Complete the Apollo Program","metric":"apollo","target":1,"hint":"Queue the Apollo Program in a productive city. Research Space Flight to unlock the ship modules."},
-    {"id":"first_module","label":"Assemble one ship module","metric":"modules","target":1,"hint":"After Space Flight, queue any ship module in a city. Other cities can build the remaining modules."}
+    {"id":"apollo","label":"Complete the Apollo Program","metric":"apollo","target":1,"hint":"Queue the Apollo Program in a productive city. Rocketry also unlocks Fuel and Propulsion; Computers and Space Flight add the rest."},
+    {"id":"first_module","label":"Assemble one ship module","metric":"modules","target":1,"hint":"Once Apollo stands, queue an unlocked ship module in a city. Other cities can build the remaining modules while research continues."}
   ],
   "economic": [
     {"id":"first_reserve","label":"Save 100 gold","metric":"gold","target":100,"hint":"Work tiles with gold yields and keep your income above your expenses."},

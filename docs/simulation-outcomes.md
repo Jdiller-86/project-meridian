@@ -29,7 +29,7 @@ Review findings and the follow-up plan are in
 
 The source of truth is `AI_OUTCOME_TARGETS` in
 `packages/sim-core/src/simulation/outcomeTargets.ts`. The current 50-game run resolves
-42/50 (84%): 18 cultural (43%), 15 economic, 5 tech, 4 domination; median turn 166;
+47/50 (94%): 20 cultural (43%), 16 economic, 6 tech, 5 domination; median turn 167;
 about 7 ms per AI turn (run beside the rotated suite). These numbers follow the
 statecraft rules and AI in [ai-statecraft.md](ai-statecraft.md); earlier figures
 in this file's history describe the previous rules.
@@ -47,10 +47,10 @@ corepack pnpm sim-bench --games 50 --rotate
 ```
 
 Rotation is a gate too: it permutes the full six-civ roster and records the
-civilization-by-seat winner matrix. The current rotated run resolves 44/50 (88%)
-with 17 economic, 17 cultural (39%), 5 tech and 5 domination wins; median turn 170.
-Egypt wins 14 (32%), America 11, England 5, Greece 6, Mongolia 5, Rome 3; four
-civilizations win by more than one path. In the unrotated baseline Egypt always
+civilization-by-seat winner matrix. The current rotated run resolves 42/50 (84%)
+with 16 economic, 16 cultural (38%), 6 tech and 4 domination wins; median turn 166.
+Egypt wins 16 (38%), America 9, Rome 5 (by all four paths), England 4, Greece 4,
+Mongolia 4; three civilizations win by more than one path. In the unrotated baseline Egypt always
 sits in seat 1 and wins more often, so civilization strength is judged only on
 rotated runs.
 
@@ -81,11 +81,11 @@ are enforced on 50-game AI-only runs (`AI_BEHAVIOR_TARGETS` and
 
 | Measure | Target | Standard | Rotated |
 | --- | --- | --- | --- |
-| Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 32% (Egypt) |
-| Civilizations with at least one win | at least 4 | 6 | 6 |
-| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 4 | 4 |
-| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.72 | 1.78 |
-| AI war declarations per game (rivals use force, not only building) | at least 2 | 14.4 | 13.9 |
+| Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 38% (Egypt) |
+| Civilizations with at least one win | at least 4 | 5 | 6 |
+| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 4 | 3 |
+| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.60 | 1.58 |
+| AI war declarations per game (rivals use force, not only building) | at least 2 | 13.3 | 13.8 |
 
 The human suite adds targets for how rivals treat a real player
 (`HUMAN_RELATION_TARGETS`, checked on the peaceful Prince cells): a peaceful
@@ -98,8 +98,8 @@ treaties signed and bought, wars from defensive pacts, and cities lost and taken
 
 Current human suite (10 games per cell, 20 for the Prince conquest cell): every
 cell passes. Prince economist 0.1, scholar 0.1, balanced 0.1, rusher 0.2,
-exploiter 0.1. A peaceful Prince player sees 1.7 to 4.8 AI wars per game, with
-peace treaties signed for most of them.
+exploiter 0.1. A peaceful Prince player sees 1.8 to 4.2 AI wars per game and signs
+at least as many peace treaties.
 
 ## Map suite
 

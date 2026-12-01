@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getTileIndex, pairKey, setBit } from '@meridian/sim-core';
+import { getTileIndex, pairKey, setBit, spyPreview } from '@meridian/sim-core';
 import { startMatch, submitTurn } from '../src/sharedMatch.js';
 
 it.each([false,true])('delivers the right intelligence report to each seat (Courthouse %s)', defended => {
@@ -13,10 +13,11 @@ it.each([false,true])('delivers the right intelligence report to each seat (Cour
   setBit(actor!.exploredBitset,getTileIndex(city.pos.x,city.pos.y,state.map.width));
   if (defended) city.buildings.push('courthouse');
   state.rngState = 1;
+  const quoted = spyPreview(state, order).amount; // a share of the city's income, not the treasury
   const { journals } = submitTurn(match, 0, [order]);
   const reports = journals.map(j => j.find(row => row.title === (defended ? 'Spy captured' : 'Espionage report')));
-  expect(reports[0]?.body).toContain(defended ? 'caught' : 'Recovered 40 gold');
-  expect(reports[1]?.body).toContain(defended ? 'Rome' : '40 gold went missing');
+  expect(reports[0]?.body).toContain(defended ? 'caught' : 'Recovered ' + quoted + ' gold');
+  expect(reports[1]?.body).toContain(defended ? 'Rome' : quoted + ' gold went missing');
   expect(reports[1]?.civIds?.includes(actor!.id)).toBe(defended);
   expect(reports[2]).toBeUndefined();
 });
