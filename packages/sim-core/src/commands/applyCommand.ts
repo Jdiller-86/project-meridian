@@ -733,6 +733,28 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       return { nextState, events: [{ type: 'AI_VICTORY_PATH_SET', civId: civ.id, path: cmd.path }] };
     }
 
+    case 'SET_AI_OPERATION': {
+      const civ = nextState.civs.find((c) => c.id === cmd.civId);
+      if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
+      const op = cmd.operation;
+      if (op !== null) {
+        if (
+          !['assault', 'naval_invasion'].includes(op.kind) ||
+          !['staging', 'attacking'].includes(op.phase) ||
+          !Number.isInteger(op.stagingPos.x) ||
+          !Number.isInteger(op.stagingPos.y) ||
+          op.stagingPos.y < 0 ||
+          op.stagingPos.y >= height ||
+          !Number.isInteger(op.startedTurn)
+        )
+          return reject(state, cmd.type, 'Invalid AI operation');
+        civ.aiOperation = { ...op, stagingPos: { x: wrapX(op.stagingPos.x, width), y: op.stagingPos.y } };
+      } else {
+        delete civ.aiOperation;
+      }
+      return { nextState, events: [{ type: 'AI_OPERATION_SET', civId: civ.id, operation: civ.aiOperation ?? null }] };
+    }
+
     case 'END_TURN': {
       const activeCiv = nextState.civs[nextState.activeCivIndex];
       if (!activeCiv || activeCiv.id !== cmd.civId) {

@@ -1,5 +1,6 @@
 import type { VictoryPath } from '@meridian/content';
 import type {
+  AiOperation,
   City,
   CityId,
   CivId,
@@ -67,7 +68,9 @@ export type PlayerCommand =
   | { type: 'END_TURN'; civId: CivId };
 
 // AI bookkeeping is not a player order: keep it out of the shared-table order sheet.
-export type AiCommand = { type: 'SET_AI_VICTORY_PATH'; civId: CivId; path: VictoryPath };
+export type AiCommand =
+  | { type: 'SET_AI_VICTORY_PATH'; civId: CivId; path: VictoryPath }
+  | { type: 'SET_AI_OPERATION'; civId: CivId; operation: AiOperation | null };
 export type GameCommand = PlayerCommand | AiCommand | { type: 'AI_CHOICE'; choices: PlayerCommand[] };
 
 export interface CombatTerrain {
@@ -128,6 +131,7 @@ export type SimEvent =
   | { type: 'CITY_FOCUS_SET'; cityId: CityId; focus: City['focus'] }
   | { type: 'TECH_SELECTED'; civId: CivId; techId: TechId }
   | { type: 'AI_VICTORY_PATH_SET'; civId: CivId; path: VictoryPath }
+  | { type: 'AI_OPERATION_SET'; civId: CivId; operation: AiOperation | null }
   | { type: 'GOVERNMENT_DEFERRED'; civId: CivId; techId: TechId }
   | { type: 'GOVERNMENT_ADOPTED'; civId: CivId; governmentId: string }
   | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }

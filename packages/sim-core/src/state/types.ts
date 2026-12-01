@@ -119,6 +119,15 @@ export interface CaravanRoute {
   step: number; // Progress around the round trip.
 }
 
+export interface AiOperation {
+  kind: 'assault' | 'naval_invasion';
+  targetCivId: CivId;
+  targetCityId: CityId;
+  stagingPos: GridCoord;
+  phase: 'staging' | 'attacking';
+  startedTurn: number;
+}
+
 export interface Civilization {
   spyReadyTurn?: number;
   pendingEraTech?: TechId;
@@ -130,6 +139,8 @@ export interface Civilization {
   isHuman: boolean;
   /** Persisted AI commitment; re-evaluated each turn with hysteresis. */
   aiVictoryPath?: import('@meridian/content').VictoryPath;
+  /** Persisted multi-unit offensive operation (staging -> attacking). */
+  aiOperation?: AiOperation;
   era: 1 | 2 | 3 | 4;
   gold: number;
   activeTechId: TechId | null;

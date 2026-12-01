@@ -20,4 +20,5 @@ export { spyPreview } from './systems/espionage.js';
 export * from './ai/utilityAI.js';
 export * from './ai/victoryPlan.js';
 export * from './ai/tacticalMap.js';
+export * from './ai/operations.js';
 export * from './simulation/outcomeTargets.js';

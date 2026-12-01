@@ -586,6 +586,16 @@ export function restoreGameState(saved: GameState): GameState {
         (c.victoryStages === undefined || (Array.isArray(c.victoryStages) &&
           c.victoryStages.every(id => VICTORY_STAGE_IDS.has(id)) && new Set(c.victoryStages).size === c.victoryStages.length)) &&
         (c.aiVictoryPath === undefined || ['domination', 'tech', 'cultural', 'economic'].includes(c.aiVictoryPath)) &&
+        (c.aiOperation === undefined ||
+          (!!c.aiOperation &&
+            typeof c.aiOperation === 'object' &&
+            ['assault', 'naval_invasion'].includes(c.aiOperation.kind) &&
+            ['staging', 'attacking'].includes(c.aiOperation.phase) &&
+            typeof c.aiOperation.targetCivId === 'string' &&
+            typeof c.aiOperation.targetCityId === 'string' &&
+            Number.isSafeInteger(c.aiOperation.startedTurn) &&
+            Number.isSafeInteger(c.aiOperation.stagingPos?.x) &&
+            Number.isSafeInteger(c.aiOperation.stagingPos?.y))) &&
         Number.isSafeInteger(c.culturalMilestones) && c.culturalMilestones >= 0 &&
         (c.greatPersonCulture === undefined || (Number.isSafeInteger(c.greatPersonCulture) && c.greatPersonCulture >= 0)) &&
         Array.isArray(c.unlockedTechs) &&

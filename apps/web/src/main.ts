@@ -132,7 +132,7 @@ async function bootstrap(): Promise<void> {
 
   const issueCommand = (cmd: GameCommand, onRecordError = (reason: string) => hud.showToast(reason)) => {
     const res = applyCommand(state, cmd);
-    if (shared && cmd.type !== 'AI_CHOICE' && cmd.type !== 'SET_AI_VICTORY_PATH' && !res.events.some(e => e.type==='COMMAND_REJECTED')) {
+    if (shared && cmd.type !== 'AI_CHOICE' && cmd.type !== 'SET_AI_VICTORY_PATH' && cmd.type !== 'SET_AI_OPERATION' && !res.events.some(e => e.type==='COMMAND_REJECTED')) {
       try { shared.record(cmd); }
       catch(e) { onRecordError(e instanceof Error ? e.message : 'Orders could not be saved on this device.'); return []; }
     }

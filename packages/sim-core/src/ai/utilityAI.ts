@@ -1,6 +1,7 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
+import { updateOperation } from './operations.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
@@ -944,6 +945,60 @@ export function runAiTurn(
     }
     const threatMap = buildThreatMap(state, civId);
     const tileThreat = (p: GridCoord) => threatMap[getTileIndex(p.x, p.y, state.map.width)]!;
+    // Operational planning: coordinate multi-unit staging and capital-focused offensives.
+    const spareAttackers = own().filter(
+      (u) =>
+        !u.transportId &&
+        !cityGuards.has(u.id) &&
+        !reserved.has(u.id) &&
+        UNITS_BY_ID[u.typeId]!.attack > 0 &&
+        UNITS_BY_ID[u.typeId]!.domain === 'land',
+    );
+    const prevOp = state.civs[state.activeCivIndex]!.aiOperation ?? null;
+    const nextOp = updateOperation(
+      state,
+      state.civs[state.activeCivIndex]!,
+      plan,
+      spareAttackers,
+      threatenedCities.length,
+    );
+    if (JSON.stringify(prevOp) !== JSON.stringify(nextOp)) {
+      issue({ type: 'SET_AI_OPERATION', civId, operation: nextOp });
+    }
+    const activeOp = state.civs[state.activeCivIndex]!.aiOperation;
+    if (activeOp?.phase === 'attacking' && !atWar(state, civId, activeOp.targetCivId)) {
+      const opPair = relation(state, civId, activeOp.targetCivId);
+      if (
+        opPair.status === 'peace' &&
+        (opPair.friendshipUntil ?? 0) <= state.turn &&
+        !hasActiveTruce(opPair, state.turn) &&
+        state.turn >= 18
+      ) {
+        if (style === 'Aggressive' || plan === 'domination') {
+          issue({ type: 'DECLARE_WAR', civId, targetCivId: activeOp.targetCivId });
+        } else if ((opPair.denouncedUntil ?? 0) <= state.turn) {
+          issue({ type: 'DENOUNCE', civId, targetCivId: activeOp.targetCivId });
+        }
+      }
+    }
+    // Settler escort pairing: pair 1 spare combat unit with any Settler near hostiles.
+    const escortTargetByUnit = new Map<string, GridCoord>();
+    for (const settler of own()) {
+      if (settler.transportId || !UNITS_BY_ID[settler.typeId]?.canFoundCity) continue;
+      const dangerNear = Object.values(state.units).some(
+        (e) =>
+          !e.transportId &&
+          e.ownerCivId !== civId &&
+          (atWar(state, civId, e.ownerCivId) || e.ownerCivId === 'civ_barbarians') &&
+          isVisible(state, e.pos) &&
+          distance(state, settler.pos, e.pos) <= 6,
+      );
+      if (!dangerNear) continue;
+      const escort = spareAttackers
+        .filter((e) => !escortTargetByUnit.has(e.id) && distance(state, e.pos, settler.pos) <= 4)
+        .sort((a, b) => distance(state, a.pos, settler.pos) - distance(state, b.pos, settler.pos))[0];
+      if (escort) escortTargetByUnit.set(escort.id, settler.pos);
+    }
     const orderedUnits = own().sort(
       (a, b) => tacticalActionOrder(a) - tacticalActionOrder(b) || a.id.localeCompare(b.id),
     );
@@ -1303,7 +1358,40 @@ export function runAiTurn(
           }
         }
       }
-      // Offensive land and air units use A* pathfinding toward enemy cities (or barbarian camps when idle/Mongolia).
+      // Settler escort: shadow our Settler when hostiles are nearby.
+      const escortPos = escortTargetByUnit.get(curUnit.id);
+      if (escortPos && distance(state, curUnit.pos, escortPos) > 1) {
+        const escortMove = moveToward(state, curUnit, escortPos);
+        if (escortMove) {
+          issue(escortMove);
+          continue;
+        }
+      }
+      // Staging phase: rally spare land attackers near the operation staging point before declaring war.
+      if (
+        activeOp?.phase === 'staging' &&
+        unitDef.domain === 'land' &&
+        unitDef.attack > 0 &&
+        targets.length === 0
+      ) {
+        if (distance(state, curUnit.pos, activeOp.stagingPos) > 2) {
+          const rally = moveToward(state, curUnit, activeOp.stagingPos);
+          if (rally) {
+            issue(rally);
+            continue;
+          }
+        } else {
+          if (
+            !curUnit.fortified &&
+            curUnit.movesLeft > 0 &&
+            TERRAIN_BY_ID[tileAt(state, curUnit.pos).terrain]?.domain === 'land'
+          ) {
+            issue({ type: 'FORTIFY_UNIT', unitId: curUnit.id });
+          }
+          continue;
+        }
+      }
+      // Offensive land and air units use A* pathfinding toward the operation target, enemy cities, or barbarian camps.
       const campTarget =
         unitDef.domain === 'land' &&
         unitDef.attack > 0 &&
@@ -1321,10 +1409,15 @@ export function runAiTurn(
               .sort((a, b) => distance(state, curUnit.pos, a) - distance(state, curUnit.pos, b))[0]
           : undefined;
       if ((unitDef.domain === 'land' || unitDef.domain === 'air') && (targets.length > 0 || campTarget)) {
+        const opCity =
+          activeOp?.phase === 'attacking'
+            ? targets.find((c) => c.id === activeOp.targetCityId)
+            : undefined;
         const primaryPos =
-          targets.length > 0
+          opCity?.pos ??
+          (targets.length > 0
             ? [...targets].sort((a, b) => distance(state, curUnit.pos, a.pos) - distance(state, curUnit.pos, b.pos))[0]!.pos
-            : { x: campTarget!.x, y: campTarget!.y };
+            : { x: campTarget!.x, y: campTarget!.y });
         if (rangedRange >= 2 && distance(state, curUnit.pos, primaryPos) === rangedRange) {
           continue;
         }
