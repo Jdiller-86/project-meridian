@@ -18,8 +18,9 @@ import { CameraMotion } from './CameraMotion.js';
 import {
   Application,
   Assets,
-  Container,
   Color,
+  ColorMatrixFilter,
+  Container,
   Graphics,
   GraphicsPath,
   Matrix,
@@ -94,8 +95,8 @@ function setUnitFrame(sprite: Sprite, texture: Texture, height: number, faceWest
 }
 
 class UnitFooting extends Container {
-  private readonly contact = this.addChild(new Graphics().ellipse(0, 0, 16, 7)
-    .fill({ color: 0x14100c, alpha: 0.34 }));
+  private readonly contact = this.addChild(new Graphics().ellipse(0, 0, 17, 7.5)
+    .fill({ color: 0x14100c, alpha: 0.42 }));
   private readonly ink: Sprite;
   private readonly wash: Sprite;
 
@@ -110,7 +111,7 @@ class UnitFooting extends Container {
   }
 
   setAppearance(active: boolean, naval: boolean, color: string) {
-    this.contact.visible = !naval && active;
+    this.contact.visible = !naval;
     this.ink.visible = this.wash.visible = !naval && !active;
     this.wash.tint = color;
   }
@@ -254,12 +255,20 @@ export class IsoMapView {
   private readonly cityBanners = new Map<string, Container>();
   private readonly cityBannerSig = new Map<string, string>();
   private readonly unitFootings = new Map<string, UnitFooting>();
+  private readonly unitShadows = new Map<string, Sprite>();
   private readonly unitSprites = new Map<string, Sprite>();
   private readonly unitBadges = new Map<string, Container>();
+  private readonly unitContrast = (() => {
+    const f = new ColorMatrixFilter();
+    f.contrast(0.16, true);
+    f.saturate(0.2, true);
+    return f;
+  })();
 
   private readonly visibleUnits: {
     unit: Unit;
     garrison?: City;
+    shadow: Sprite;
     sprite: Sprite;
     badge: Container;
     badgeOffset: number;
@@ -849,7 +858,7 @@ export class IsoMapView {
   private updateAmbientAndTweens(): void {
     const now = performance.now();
 
-    for (const { unit, sprite, badge, badgeOffset, footing, footX, footY, height } of this.visibleUnits) {
+    for (const { unit, shadow, sprite, badge, badgeOffset, footing, footX, footY, height } of this.visibleUnits) {
       const tween = this.activeTweens.get(unit.id);
       if (tween) {
         const t = Math.min(1, (now - tween.startTime) / tween.duration);
@@ -888,10 +897,14 @@ export class IsoMapView {
             sprite.position.set(ax + (bx - ax) * progress, ay + (by - ay) * progress);
           }
         }
-        if (!this.attacks.has(unit.id))
-          setUnitFrame(sprite, this.unitFrame(unit, t < 1 ? 'move' : 'idle', facing), height,
-            isCoastEmbarked(this.state, unit) && facing.endsWith('w'));
+        if (!this.attacks.has(unit.id)) {
+          const tex = this.unitFrame(unit, t < 1 ? 'move' : 'idle', facing);
+          const faceWest = isCoastEmbarked(this.state, unit) && facing.endsWith('w');
+          setUnitFrame(sprite, tex, height, faceWest);
+          setUnitFrame(shadow, tex, height, faceWest);
+        }
       }
+      shadow.position.set(sprite.x + 1.8, sprite.y + 1.5);
       badge.position.set(sprite.x, sprite.y + badgeOffset);
       footing.position.set(sprite.x, tween ? sprite.y : footY);
       if (unit.id === this.selectedUnitId || (this.selectedUnitId && unit.cargoUnitIds.includes(this.selectedUnitId)))
@@ -2360,20 +2373,35 @@ export class IsoMapView {
           const dir = this.unitFacing.get(topUnit.id) ?? 'se';
           const attack = this.attacks.get(topUnit.id);
           const tex = this.unitFrame(topUnit, attack ? 'attack' : 'idle', attack?.dir ?? dir);
+          let unitShadow = this.unitShadows.get(unitKey);
+          if (!unitShadow) {
+            unitShadow = new Sprite(tex);
+            unitShadow.tint = 0x1e130a;
+            unitShadow.alpha = 0.45;
+            this.unitShadows.set(unitKey, unitShadow);
+            this.actors.addChild(unitShadow);
+          }
           let unitSprite = this.unitSprites.get(unitKey);
           if (!unitSprite) {
             unitSprite = new Sprite(tex);
+            if (this.app.renderer.name !== 'canvas') unitSprite.filters = [this.unitContrast];
             this.unitSprites.set(unitKey, unitSprite);
             this.actors.addChild(unitSprite);
           }
-          unitSprite.anchor.set(0.5, naval ? 0.76 : 0.9);
-          const singleHeight = embarked ? 38 : domain !== 'land' ? 78 : heavyUnits.has(unitArtId(topUnit.typeId)) ? 74 : 62;
+          const anchorY = naval ? 0.76 : 0.9;
+          unitShadow.anchor.set(0.5, anchorY);
+          unitSprite.anchor.set(0.5, anchorY);
+          const singleHeight = embarked ? 40 : domain !== 'land' ? 82 : heavyUnits.has(unitArtId(topUnit.typeId)) ? 80 : 68;
           const height = (singleHeight + (topUnit.isArmy ? 14 : 0)) * (city ? 0.85 : 1);
-          setUnitFrame(unitSprite, tex, height, embarked && dir.endsWith('w'));
+          const faceWest = embarked && dir.endsWith('w');
+          setUnitFrame(unitShadow, tex, height, faceWest);
+          setUnitFrame(unitSprite, tex, height, faceWest);
           unitSprite.tint = topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : 0xffffff;
           if (!this.activeTweens.has(topUnit.id)) {
             unitSprite.position.set(footX, footY);
+            unitShadow.position.set(footX + 1.8, footY + 1.5);
           }
+          unitShadow.zIndex = row * 10 + 4.8;
           unitSprite.zIndex = row * 10 + 5;
 
           const labelled = active && selected ? selected : topUnit;
@@ -2430,6 +2458,7 @@ export class IsoMapView {
           this.visibleUnits.push({
             unit: topUnit,
             garrison,
+            shadow: unitShadow,
             sprite: unitSprite,
             badge: uBadge,
             badgeOffset: 0,
@@ -2466,6 +2495,7 @@ export class IsoMapView {
     for (const key of this.cityBannerSig.keys())
       if (!activeCityKeys.has(key)) this.cityBannerSig.delete(key);
     cleanup(this.unitFootings, activeUnitKeys);
+    cleanup(this.unitShadows, activeUnitKeys);
     cleanup(this.unitSprites, activeUnitKeys);
     cleanup(this.unitBadges, activeUnitKeys);
   }
