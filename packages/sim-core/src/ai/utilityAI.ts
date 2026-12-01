@@ -1,5 +1,6 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
+import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
@@ -941,12 +942,23 @@ export function runAiTurn(
         }
       }
     }
-    for (const u of own()) {
-      if (!u.movesLeft || u.transportId || reserved.has(u.id)) continue;
-      if (UNITS_BY_ID[u.typeId]?.canFoundCity) {
-        const site = settleSite(state, u.pos, civId);
+    const threatMap = buildThreatMap(state, civId);
+    const tileThreat = (p: GridCoord) => threatMap[getTileIndex(p.x, p.y, state.map.width)]!;
+    const orderedUnits = own().sort(
+      (a, b) => tacticalActionOrder(a) - tacticalActionOrder(b) || a.id.localeCompare(b.id),
+    );
+    for (const u of orderedUnits) {
+      const liveU = state.units[u.id];
+      if (!liveU || !liveU.movesLeft || liveU.transportId || reserved.has(liveU.id)) continue;
+      if (UNITS_BY_ID[liveU.typeId]?.canFoundCity) {
+        const site = settleSite(state, liveU.pos, civId);
         if (site) {
-          if (!same(site, u.pos)) issue(moveToward(state, u, site));
+          if (!same(site, liveU.pos)) {
+            const march = moveToward(state, liveU, site);
+            if (march && (march.type !== 'MOVE_UNIT' || tileThreat(march.path[march.path.length - 1]!) === 0)) {
+              issue(march);
+            }
+          }
           if (same(state.units[u.id]!.pos, site))
             issue({ type: 'FOUND_CITY', settlerId: u.id });
         } else {
@@ -957,13 +969,13 @@ export function runAiTurn(
                 !ship.transportId &&
                 ship.cargoUnitIds.length < (UNITS_BY_ID[ship.typeId]?.cargoCapacity ?? 0),
             )
-            .sort((a, b) => distance(state, u.pos, a.pos) - distance(state, u.pos, b.pos))[0];
+            .sort((a, b) => distance(state, liveU.pos, a.pos) - distance(state, liveU.pos, b.pos))[0];
           if (openTransport) {
             const dock = getNeighbors8(openTransport.pos, state.map.width, state.map.height)
               .filter((p) => TERRAIN_BY_ID[tileAt(state, p).terrain]?.domain === 'land')
-              .sort((a, b) => distance(state, u.pos, a) - distance(state, u.pos, b))[0];
+              .sort((a, b) => distance(state, liveU.pos, a) - distance(state, liveU.pos, b))[0];
             if (dock) {
-              const march = moveToward(state, u, dock);
+              const march = moveToward(state, liveU, dock);
               if (march) issue(march);
               const moved = state.units[u.id];
               const liveShip = state.units[openTransport.id];
@@ -975,28 +987,70 @@ export function runAiTurn(
         }
         continue;
       }
-      if (UNITS_BY_ID[u.typeId]?.canAutoExplore) {
-        if (!u.autoExplore) issue({ type: 'SET_AUTO_EXPLORE', unitId: u.id, enabled: true });
+      if (UNITS_BY_ID[liveU.typeId]?.canAutoExplore) {
+        if (!liveU.autoExplore) issue({ type: 'SET_AUTO_EXPLORE', unitId: liveU.id, enabled: true });
         continue;
       }
+      const unitDef = UNITS_BY_ID[liveU.typeId]!;
+      // Tactical retreat: pull heavily wounded land units out of enemy threat range toward friendly territory.
+      const retreatThreshold = Math.floor(liveU.maxHp * (liveU.veteranTier > 0 ? 0.55 : 0.4));
       if (
-        UNITS_BY_ID[u.typeId]!.attack > 0 &&
-        u.hp <= Math.floor(u.maxHp / 2) &&
-        !cityGuards.has(u.id) &&
-        !u.cargoUnitIds.length &&
-        !enemyCityList.some((c) => distance(state, u.pos, c.pos) <= 1) &&
+        unitDef.domain === 'land' &&
+        unitDef.attack > 0 &&
+        liveU.hp <= retreatThreshold &&
+        !cityGuards.has(liveU.id) &&
+        !liveU.cargoUnitIds.length &&
+        tileThreat(liveU.pos) > 0 &&
+        !enemyCityList.some((c) => distance(state, liveU.pos, c.pos) <= 1)
+      ) {
+        const retMap = getReachableTiles(state, liveU.id);
+        const nearestHome = [...ownCities].sort(
+          (a, b) => distance(state, liveU.pos, a.pos) - distance(state, liveU.pos, b.pos),
+        )[0];
+        const safeTile = [...retMap.values()]
+          .filter(
+            (t) =>
+              !t.isAttackTarget &&
+              !t.isSwap &&
+              TERRAIN_BY_ID[tileAt(state, t.coord).terrain]?.domain === 'land' &&
+              tileThreat(t.coord) < tileThreat(liveU.pos),
+          )
+          .sort(
+            (a, b) =>
+              tileThreat(a.coord) - tileThreat(b.coord) ||
+              (nearestHome
+                ? distance(state, a.coord, nearestHome.pos) - distance(state, b.coord, nearestHome.pos)
+                : 0),
+          )[0];
+        if (safeTile) {
+          const p = reachablePath(retMap, safeTile.coord);
+          if (p.length) {
+            issue({ type: 'MOVE_UNIT', unitId: liveU.id, path: p });
+            const retreated = state.units[liveU.id];
+            if (retreated && retreated.movesLeft > 0 && tileThreat(retreated.pos) === 0) {
+              issue({ type: 'REST_UNIT', unitId: retreated.id });
+            }
+            continue;
+          }
+        }
+      }
+      if (
+        unitDef.attack > 0 &&
+        liveU.hp <= Math.floor(liveU.maxHp / 2) &&
+        !cityGuards.has(liveU.id) &&
+        !liveU.cargoUnitIds.length &&
+        !enemyCityList.some((c) => distance(state, liveU.pos, c.pos) <= 1) &&
         !Object.values(state.units).some(
           (e) =>
             !e.transportId &&
             atWar(state, civId, e.ownerCivId) &&
             isVisible(state, e.pos) &&
-            distance(state, u.pos, e.pos) <= 2,
+            distance(state, liveU.pos, e.pos) <= 2,
         )
       ) {
-        issue({ type: 'REST_UNIT', unitId: u.id });
+        issue({ type: 'REST_UNIT', unitId: liveU.id });
         continue;
       }
-      const unitDef = UNITS_BY_ID[u.typeId]!;
       const maxAttacks = unitDef.attacksPerTurn ?? 1;
       const runAttacks = (shotsOnly = false) => {
         let didAttack = false;
@@ -1028,16 +1082,23 @@ export function runAiTurn(
                 enemyCityList.some((c) => same(c.pos, t.coord)) ||
                 own().filter((f) => !f.transportId && UNITS_BY_ID[f.typeId]!.attack > 0 && distance(state, f.pos, t.coord) <= 2).length >= 2;
               const threshold = (leader.personality.style === 'Aggressive' ? 50 : 62) - (hasSiegeSupport ? 10 : 0);
+              // Focus-fire bonus: prefer finishing off already-wounded enemies.
+              const woundedBonus = defender
+                ? defender.hp <= 2
+                  ? 25
+                  : Math.round((1 - defender.hp / Math.max(1, defender.maxHp)) * 18)
+                : 0;
               return {
                 t,
                 prob: preview?.shot?.hitProbability ?? preview?.winProbability ?? 0,
+                woundedBonus,
                 priority,
                 threshold,
                 hostile: owner && atWar(state, civId, owner),
               };
             })
             .filter((a) => a.hostile && (a.t.shot || a.prob >= a.threshold))
-            .sort((a, b) => b.priority - a.priority || b.prob - a.prob);
+            .sort((a, b) => b.priority - a.priority || (b.prob + b.woundedBonus) - (a.prob + a.woundedBonus));
           let struck = false;
           for (const { t } of attacks) {
             const live = state.units[u.id];
@@ -1231,7 +1292,7 @@ export function runAiTurn(
                 TERRAIN_BY_ID[tileAt(state, t.coord).terrain]?.domain === 'land' &&
                 distance(state, t.coord, adjMelee.pos) === rangedRange,
             )
-            .sort((a, b) => a.cost - b.cost)[0];
+            .sort((a, b) => tileThreat(a.coord) - tileThreat(b.coord) || a.cost - b.cost)[0];
           if (kite) {
             const p = reachablePath(reachableMap, kite.coord);
             if (p.length) {
@@ -1282,7 +1343,7 @@ export function runAiTurn(
                       !t.isSwap &&
                       distance(state, t.coord, primaryPos) === rangedRange,
                   )
-                  .sort((a, b) => a.cost - b.cost)[0];
+                  .sort((a, b) => tileThreat(a.coord) - tileThreat(b.coord) || a.cost - b.cost)[0];
                 if (hold) {
                   const p = reachablePath(reachableMap, hold.coord);
                   if (p.length) {

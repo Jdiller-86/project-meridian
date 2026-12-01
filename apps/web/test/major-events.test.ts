@@ -56,7 +56,7 @@ it('relates discoveries to the owner’s fielded units and cultural milestones t
     {type:'TECH_UNLOCKED',civId:human.id,techId:'rifling'}, {type:'GREAT_PERSON',civId:human.id},
   ]);
   expect(reports.find(n => n.title.includes('Rifling'))?.body).toContain('1 unit can now upgrade (Musketman → Rifleman)');
-  expect(reports.find(n => n.title.includes('Great Person'))?.body).toContain('6 milestones. Cultural victory requires 20');
+  expect(reports.find(n => n.title.includes('Great Person'))?.body).toContain('6 milestones. Cultural victory requires 15');
   state.conquestOnly = true;
   expect(majorEvents(before,state,[{type:'GREAT_PERSON',civId:human.id}])[0]!.body).not.toContain('Cultural victory');
 });
@@ -84,7 +84,7 @@ it('reports city loss through combat or loyalty, and gives the endgame priority'
   const flip: SimEvent = { type: 'CITY_FLIPPED', cityId: home.id, from: human.id, to: rival.id };
   for (const event of [capture, flip]) {
     const report = majorEvents(before,state,[event])[0]!;
-    expect(report.body).toContain('You hold 0 of 6 cities');
+    expect(report.body).toContain('You hold 0 of 6 original capitals');
     expect(report).toMatchObject({ title: 'Rome lost', urgent: true, body: expect.stringContaining('Egypt') });
   }
   state.winner = { civId: rival.id, victoryType: 'domination' };
