@@ -10,6 +10,7 @@ import {
   relation,
   resolveDiplomacy,
   updateContacts,
+  validateDealTerms,
 } from '../systems/diplomacy.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
@@ -226,27 +227,18 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         return reject(state, cmd.type, 'Requires friendship or an active supply agreement');
       let clonedTerms: typeof cmd.terms;
       if (cmd.kind === 'trade') {
-        if (
-          pair.status === 'war' ||
-          !cmd.terms ||
-          !cmd.terms.offer ||
-          !cmd.terms.request ||
-          !Array.isArray(cmd.terms.offer.resources) ||
-          !Array.isArray(cmd.terms.request.resources) ||
-          !Number.isFinite(cmd.terms.offer.gold) ||
-          !Number.isFinite(cmd.terms.request.gold)
-        )
-          return reject(state, cmd.type, 'Trade proposal requires peace and valid deal terms');
+        const invalid = validateDealTerms(nextState, cmd.civId, cmd.recipientCivId, cmd.terms);
+        if (invalid) return reject(state, cmd.type, invalid);
         clonedTerms = {
           offer: {
-            gold: cmd.terms.offer.gold,
-            resources: [...cmd.terms.offer.resources],
-            ...(cmd.terms.offer.charts ? { charts: true } : {}),
+            gold: cmd.terms!.offer.gold,
+            resources: [...cmd.terms!.offer.resources],
+            ...(cmd.terms!.offer.charts ? { charts: true } : {}),
           },
           request: {
-            gold: cmd.terms.request.gold,
-            resources: [...cmd.terms.request.resources],
-            ...(cmd.terms.request.charts ? { charts: true } : {}),
+            gold: cmd.terms!.request.gold,
+            resources: [...cmd.terms!.request.resources],
+            ...(cmd.terms!.request.charts ? { charts: true } : {}),
           },
         };
       }

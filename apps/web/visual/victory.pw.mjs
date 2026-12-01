@@ -12,8 +12,8 @@ async function resume(page, conquestOnly = false) {
     const player = state.civs.find(c => c.isHuman);
     player.unlockedTechs.push('rocketry', 'space_flight', 'economics');
     player.spaceshipModules = ['fuel','propulsion','habitat','life_support'];
-    player.gold = 20000;
-    player.culturalMilestones = 20;
+    player.gold = 15000;
+    player.culturalMilestones = 15;
     if (conquestOnly) state.conquestOnly = true;
     await saveGameState('autosave', state);
   }, conquestOnly);
@@ -30,15 +30,15 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   const size = await screen.boundingBox();
   expect([size.width, size.height]).toEqual([1440,900]);
   await expect(screen.locator('#victory-paths button > span')).toHaveText([
-    /Control every city/, /4-module ship.*5-turn flight/, /20,000 gold.*World Bank in your capital/, /20 milestones.*United Nations/,
+    /Control every original capital/, /4-module ship.*5-turn flight/, /15,000 gold.*World Bank in your capital/, /15 milestones.*United Nations/,
   ]);
   await expect(screen.locator('#victory-path-name')).toHaveText('Spaceflight');
   await expect(screen.locator('#launch-ship')).toBeVisible();
   await screen.locator('[data-path=economic]').click();
-  await expect(screen.locator('#victory-requirements li')).toHaveText([/20,000 gold/, /World Bank.*Unbuilt/]);
+  await expect(screen.locator('#victory-requirements li')).toHaveText([/15,000 gold/, /World Bank.*Unbuilt/]);
   await expect(screen.locator('#victory-next')).toContainText('Queue the World Bank');
   await screen.locator('[data-path=cultural]').click();
-  await expect(screen.locator('#victory-requirements li')).toHaveText([/20 \/ 20 milestones/, /United Nations.*Not held/]);
+  await expect(screen.locator('#victory-requirements li')).toHaveText([/15 \/ 15 milestones/, /United Nations.*Not held/]);
   await expect(screen.locator('#victory-next')).toContainText('United Nations');
   await screen.locator('[data-path=domination]').click();
   await expect(screen.locator('#victory-standings li')).toHaveCount(3);

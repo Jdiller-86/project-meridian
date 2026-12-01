@@ -280,4 +280,62 @@ describe('alliance acceptance', () => {
     expect(relation(declined.nextState, human.id, ai.id).status).toBe('war');
     expect((relation(declined.nextState, human.id, ai.id).offerCooldownUntil?.[ai.id] ?? 0)).toBeGreaterThan(declined.nextState.turn);
   });
+
+  it('rejects negative, fractional, or invalid bilateral trade terms without mutating treasury', () => {
+    const state = createInitialGameState(2026, 44, 28, 2, 'rome', 'Prince',
+      { worldType: 'Frontier', startingForces: 'Established' }, ['egypt']);
+    const human = state.civs[0]!;
+    const ai = state.civs[1]!;
+    human.isHuman = true;
+    ai.isHuman = false;
+    state.activeCivIndex = 1;
+    state.diplomacy[pairKey(human.id, ai.id)] = { status: 'peace', met: true, contested: 0, deals: [] };
+    const startHumanGold = human.gold;
+    const startAiGold = ai.gold;
+
+    // Negative gold must be rejected at proposal creation.
+    const neg = applyCommand(state, {
+      type: 'PROPOSE_DIPLOMACY',
+      civId: ai.id,
+      recipientCivId: human.id,
+      kind: 'trade',
+      terms: { offer: { gold: -100, resources: [] }, request: { gold: 0, resources: [] } },
+    });
+    expect(neg.events[0]?.type).toBe('COMMAND_REJECTED');
+    expect(neg.nextState.civs[0]!.gold).toBe(startHumanGold);
+    expect(neg.nextState.civs[1]!.gold).toBe(startAiGold);
+
+    // Fractional gold and both-sides gold must also be rejected.
+    const frac = applyCommand(state, {
+      type: 'PROPOSE_DIPLOMACY',
+      civId: ai.id,
+      recipientCivId: human.id,
+      kind: 'trade',
+      terms: { offer: { gold: 2.5, resources: [] }, request: { gold: 0, resources: [] } },
+    });
+    expect(frac.events[0]?.type).toBe('COMMAND_REJECTED');
+
+    const bothGold = applyCommand(state, {
+      type: 'PROPOSE_DIPLOMACY',
+      civId: ai.id,
+      recipientCivId: human.id,
+      kind: 'trade',
+      terms: { offer: { gold: 5, resources: [] }, request: { gold: 5, resources: [] } },
+    });
+    expect(bothGold.events[0]?.type).toBe('COMMAND_REJECTED');
+
+    // Corrupted save with negative gold in pendingOffers must fail restoreGameState.
+    const corrupted = JSON.parse(JSON.stringify(state));
+    corrupted.pendingOffers = [
+      {
+        id: 'offer_bad',
+        fromCivId: ai.id,
+        toCivId: human.id,
+        kind: 'trade',
+        terms: { offer: { gold: -100, resources: [] }, request: { gold: 0, resources: [] } },
+        expiresTurn: 10,
+      },
+    ];
+    expect(() => restoreGameState(corrupted)).toThrow();
+  });
 });

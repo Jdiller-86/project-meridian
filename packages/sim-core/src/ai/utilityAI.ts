@@ -356,6 +356,7 @@ function moveToward(s: GameState, u: Unit, target: GridCoord): PlayerCommand | u
 export function runAiTurn(
   initial: GameState,
   onCommand?: (result: CommandResult) => void,
+  options?: { tacticalOnly?: boolean },
 ): CommandResult {
   if (initial.winner) return { nextState: initial, events: [] };
   let state = initial;
@@ -399,9 +400,20 @@ export function runAiTurn(
   if (leader && !isEliminated(state, civ)) {
     // A sale or another order can change the available treasury during this turn.
     const canFund = (cost: number, minimumGold = cost) =>
+      !options?.tacticalOnly &&
       canFundAiExpense(state, state.civs[state.activeCivIndex]!, cost, minimumGold);
     const style = leader.personality.style;
     const plan = chooseVictoryPath(state, state.civs[state.activeCivIndex]!);
+    const isLastTransportDowngrade = (unit: Unit, targetId: string) => {
+      if ((UNITS_BY_ID[unit.typeId]?.cargoCapacity ?? 0) <= 0 || (UNITS_BY_ID[targetId]?.cargoCapacity ?? 0) > 0)
+        return false;
+      return (
+        Object.values(state.units).filter(
+          (u) => u.ownerCivId === civId && (UNITS_BY_ID[u.typeId]?.cargoCapacity ?? 0) > 0,
+        ).length <= 1
+      );
+    };
+    if (!options?.tacticalOnly) {
     if (state.civs[state.activeCivIndex]!.aiVictoryPath !== plan)
       issue({ type: 'SET_AI_VICTORY_PATH', civId, path: plan });
     const activeCiv = state.civs[state.activeCivIndex]!;
@@ -576,15 +588,6 @@ export function runAiTurn(
         }
       }
     }
-    const isLastTransportDowngrade = (unit: Unit, targetId: string) => {
-      if ((UNITS_BY_ID[unit.typeId]?.cargoCapacity ?? 0) <= 0 || (UNITS_BY_ID[targetId]?.cargoCapacity ?? 0) > 0)
-        return false;
-      return (
-        Object.values(state.units).filter(
-          (u) => u.ownerCivId === civId && (UNITS_BY_ID[u.typeId]?.cargoCapacity ?? 0) > 0,
-        ).length <= 1
-      );
-    };
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
       if (!savingForBank && civ.unlockedTechs.includes(EARTHWORKS_TECH.id)) {
@@ -719,6 +722,7 @@ export function runAiTurn(
       )
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
       else if (!freshEligible) issue(productionOrder(state, freshCity, plan));
+    }
     }
     for (const order of unitUpgradeRoster(state, civId)) {
       if (order.reason || !canFund(order.costGold)) continue;
@@ -988,6 +992,7 @@ export function runAiTurn(
         UNITS_BY_ID[u.typeId]!.domain === 'land',
     );
     const prevOp = state.civs[state.activeCivIndex]!.aiOperation ?? null;
+    if (!options?.tacticalOnly) {
     const nextOp = updateOperation(
       state,
       state.civs[state.activeCivIndex]!,
@@ -998,7 +1003,8 @@ export function runAiTurn(
     if (JSON.stringify(prevOp) !== JSON.stringify(nextOp)) {
       issue({ type: 'SET_AI_OPERATION', civId, operation: nextOp });
     }
-    const activeOp = state.civs[state.activeCivIndex]!.aiOperation;
+    }
+    const activeOp = options?.tacticalOnly ? undefined : state.civs[state.activeCivIndex]!.aiOperation;
     if (activeOp?.phase === 'attacking' && !atWar(state, civId, activeOp.targetCivId)) {
       const opPair = relation(state, civId, activeOp.targetCivId);
       if (

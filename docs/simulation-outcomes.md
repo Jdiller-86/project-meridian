@@ -24,19 +24,18 @@ The benchmark fails if any target below is missed.
 
 The source of truth is `AI_OUTCOME_TARGETS` in
 `packages/sim-core/src/simulation/outcomeTargets.ts`. The current 50-game run resolves
-45/50: 15 cultural, 21 economic, 8 tech, 1 domination; median turn 171.
+45/50: 22 economic, 10 tech, 10 cultural, 3 domination; median turn 170 (~5.5 ms/turn).
 
 Domination is deliberately rare on a six-civ standard map. The AI evaluates its
-original-capital share, builds siege weapons and scores the capital objective when it
-commits to conquest, but it still has to win the war in front of it. The standard gate
-therefore does not make the whole suite hostage to a single 1-in-50 conquest seed.
-Conquest gets a deterministic smaller-map integration test instead:
+original-capital share, stages multi-unit operations, builds siege weapons and scores
+the capital objective when it commits to conquest, but it still has to win the war in
+front of it. The standard gate therefore does not make the whole suite hostage to a
+single 1-in-50 conquest seed. Conquest gets a deterministic integration test instead:
 
-`packages/sim-core/test/domination.test.ts` runs a 24x24 Frontier 1v1 campaign on
-seed 2026 and requires the AI to finish by taking the last original capital. That
-fails `pnpm test` if the conquest machinery regresses, even when the sampled 50-game
-distribution shifts. The four-civ human-rusher cell is the player-facing half of the
-same check.
+`packages/sim-core/test/domination.test.ts` runs a six-civ campaign on seed 2040 and
+requires the AI to finish by taking all six original capitals, while
+`packages/sim-core/test/operations.test.ts` covers overseas `naval_invasion` planning.
+The four-civ human-rusher cell is the player-facing half of the same check.
 
 ## Human-seat gate
 
@@ -49,9 +48,10 @@ separately: 36x36 maps, 200 turns, Settler and Prince, four- and six-civ games,
 and economist / scholar / balanced / rusher archetypes, ten games per cell. Each
 cell has its own win-rate band, earliest-win floor, era floor and AI-turn budget;
 the command exits nonzero when a cell fails. On Prince the floor is one win in ten,
-not a fraction of a six-game sample. The proxy uses delegations and alliances
-because a real human can, and because the AI deliberately does not initiate
-treaties with a human until a pending-consent UI exists.
+not a fraction of a six-game sample. The proxy owns its own tech, production,
+government, and diplomatic choices (delegating only unit tactical micro via
+`tacticalOnly: true`) and explicitly answers incoming bilateral AI proposals via
+`RESPOND_DIPLOMACY_OFFER`.
 
 Do not apply the AI-only win-rate target to the human suite. The human seat changes
 the map, turn order, diplomacy and the number of AI competitors.

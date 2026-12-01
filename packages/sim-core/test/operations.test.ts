@@ -129,4 +129,50 @@ describe('Operational planning layer (Phase 3)', () => {
     const movedEscort = res.nextState.units.escort!;
     expect(Math.abs(movedEscort.pos.x - settlerPos.x)).toBeLessThanOrEqual(1);
   });
+
+  it('selects a naval_invasion operation when the rival capital is separated by water', () => {
+    const state = established(2026);
+    const rome = state.civs[0]!;
+    const egypt = state.civs[1]!;
+    rome.isHuman = false;
+    egypt.isHuman = false;
+    state.diplomacy[pairKey(rome.id, egypt.id)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+    const cap = state.cities.city_rome_1!;
+    const wx = (x: number) => (x + state.map.width) % state.map.width;
+    // Surround Rome's small island with ocean so Egypt's capital is unreachable overland.
+    for (let y = 0; y < state.map.height; y++) {
+      for (let x = 0; x < state.map.width; x++) {
+        state.map.tiles[getTileIndex(x, y, state.map.width)]!.terrain = 'ocean';
+      }
+    }
+    state.map.tiles[getTileIndex(cap.pos.x, cap.pos.y, state.map.width)]!.terrain = 'plains';
+    state.map.tiles[getTileIndex(wx(cap.pos.x + 1), cap.pos.y, state.map.width)]!.terrain = 'plains';
+    const egyptCap = state.cities.city_egypt_1!;
+    egyptCap.pos = { x: wx(cap.pos.x + 6), y: cap.pos.y };
+    state.map.tiles[getTileIndex(egyptCap.pos.x, egyptCap.pos.y, state.map.width)]!.terrain = 'plains';
+    egyptCap.seenBy = [rome.id, egypt.id];
+    const eIdx = getTileIndex(egyptCap.pos.x, egyptCap.pos.y, state.map.width);
+    rome.exploredBitset[eIdx >>> 5] = (rome.exploredBitset[eIdx >>> 5] ?? 0) | (1 << (eIdx & 31));
+    const base = state.units.unit_rome_warrior_1!;
+    const attackers = [1, 2, 3].map((i) => ({
+      ...base,
+      id: `marine_${i}`,
+      typeId: 'swordsman',
+      pos: { x: cap.pos.x, y: cap.pos.y },
+      hp: 6,
+      maxHp: 6,
+      movesLeft: 2,
+    }));
+    state.units = Object.fromEntries(attackers.map((u) => [u.id, u]));
+    const op = selectOperationTarget(state, rome, 'domination', attackers);
+    expect(op).not.toBeNull();
+    expect(op!.kind).toBe('naval_invasion');
+    expect(op!.targetCityId).toBe('city_egypt_1');
+  });
 });

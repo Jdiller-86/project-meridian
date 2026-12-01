@@ -151,32 +151,43 @@ function earnsGoodwill({ offer, request }: DealTerms, chartTiles: number) {
     (offer.resources.length > 0 || offer.gold >= 5 || chartTiles >= 24);
 }
 
-// Both the negotiating table and the command handler use the receiving court's valuation.
-export function assessDeal(state: GameState, from: string, to: string, { offer, request }: DealTerms) {
-  const refuse = (reason: string, shortfall = 0) => ({ accepted: false, reason, shortfall });
+// Shared hard legality validator for direct deals, bilateral proposals, and bilateral acceptances.
+export function validateDealTerms(state: GameState, from: string, to: string, terms?: DealTerms): string | undefined {
+  if (!terms || !terms.offer || !terms.request) return 'Choose gold, charts or a resource to begin.';
+  const { offer, request } = terms;
   const source = state.civs.find(c => c.id === from), target = state.civs.find(c => c.id === to);
   const pair = relation(state, from, to);
   if (!source || !target || from === to || !pair.met || isEliminated(state, source) || isEliminated(state, target))
-    return refuse('Establish contact with a living civilization.');
-  if (pair.status === 'war') return refuse('Make peace before opening trade.');
-  function valid(side: DealSide, owner: string, treasury: number) {
-    return side && (side.charts === undefined || typeof side.charts === 'boolean') && Number.isSafeInteger(side.gold) && side.gold >= 0 && side.gold <= treasury &&
-      Array.isArray(side.resources) && new Set(side.resources).size === side.resources.length &&
-      side.resources.every(id => Object.hasOwn(RESOURCES_BY_ID, id) && RESOURCES_BY_ID[id]!.category !== 'bonus' &&
-        availableResource(state, owner, id, false) >= 1);
-  }
+    return 'Establish contact with a living civilization.';
+  if (pair.status === 'war') return 'Make peace before opening trade.';
+  const valid = (side: DealSide, owner: string, treasury: number) =>
+    side && (side.charts === undefined || typeof side.charts === 'boolean') &&
+    Number.isSafeInteger(side.gold) && side.gold >= 0 && side.gold <= treasury &&
+    Array.isArray(side.resources) && new Set(side.resources).size === side.resources.length &&
+    side.resources.every(id => Object.hasOwn(RESOURCES_BY_ID, id) && RESOURCES_BY_ID[id]!.category !== 'bonus' &&
+      availableResource(state, owner, id, false) >= 1);
   if (!valid(offer, from, source.gold) || !valid(request, to, target.gold))
-    return refuse('Each court can offer only its available gold and connected resources.');
-  if (!canFundAiExpense(state, target, request.gold))
-    return refuse('The court is holding that gold for the World Bank.');
+    return 'Each court can offer only its available gold and connected resources.';
   if ((offer.gold && request.gold) || offer.resources.some(id => request.resources.includes(id)))
-    return refuse('Place each item on only one side of the table.');
+    return 'Place each item on only one side of the table.';
   if (!offer.gold && !request.gold && !offer.resources.length && !request.resources.length && !offer.charts && !request.charts)
-    return refuse('Choose gold, charts or a resource to begin.');
+    return 'Choose gold, charts or a resource to begin.';
   const givingTiles = offer.charts ? newChartTiles(state, source, target) : 0;
   const askingTiles = request.charts ? newChartTiles(state, target, source) : 0;
   if ((offer.charts && !givingTiles) || (request.charts && !askingTiles))
-    return refuse('These charts contain no new territory for their recipient.');
+    return 'These charts contain no new territory for their recipient.';
+}
+
+// Both the negotiating table and the command handler use the receiving court's valuation.
+export function assessDeal(state: GameState, from: string, to: string, { offer, request }: DealTerms) {
+  const refuse = (reason: string, shortfall = 0) => ({ accepted: false, reason, shortfall });
+  const invalid = validateDealTerms(state, from, to, { offer, request });
+  if (invalid) return refuse(invalid);
+  const source = state.civs.find(c => c.id === from)!, target = state.civs.find(c => c.id === to)!;
+  if (!canFundAiExpense(state, target, request.gold))
+    return refuse('The court is holding that gold for the World Bank.');
+  const givingTiles = offer.charts ? newChartTiles(state, source, target) : 0;
+  const askingTiles = request.charts ? newChartTiles(state, target, source) : 0;
   const chartPrice = (tiles: number) => Math.min(12, Math.ceil(tiles / 8));
 
   if (request.resources.some(id => RESOURCES_BY_ID[id]?.category === 'strategic' && availableResource(state, to, id, false) <= 1)) {
@@ -354,14 +365,8 @@ export function resolveDiplomacy(
       terms = cmd.buy ? { offer: payment, request: goods } : { offer: goods, request: payment };
     } else terms = { offer: cmd.offer, request: cmd.request };
     if (acceptedBilateral) {
-      if (pair.status === 'war') return reject('Trade requires peace.');
-      if (terms.offer.gold > source.gold || terms.request.gold > rival.gold)
-        return reject('Treasury can no longer cover this trade.');
-      if (
-        terms.offer.resources.some((r) => availableResource(state, civId, r, false) < 1) ||
-        terms.request.resources.some((r) => availableResource(state, targetCivId, r, false) < 1)
-      )
-        return reject('A traded resource is no longer available.');
+      const invalid = validateDealTerms(state, civId, targetCivId, terms);
+      if (invalid) return reject(invalid);
     } else {
       const assessment = assessDeal(state, civId, targetCivId, terms);
       if (!assessment.accepted) return reject(assessment.reason);

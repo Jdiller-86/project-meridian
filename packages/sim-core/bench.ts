@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
-import { CIVS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import {
   applyCommand,
   atWar,
   canFormAlliance,
+  canLaunch,
+  caravanDestinations,
   chebyshevDistance,
   createInitialGameState,
   getAvailableBuilds,
   getAvailableTechs,
   getReachableTiles,
+  growthPlots,
   isEliminated,
   productionGoldPrice,
   reachablePath,
   relation,
   runAiTurn,
   settleSite,
+  unitUpgradeRoster,
   type Difficulty,
   type GameState,
   type PlayerCommand,
@@ -70,32 +74,76 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
   };
   const civ = () => state.civs[state.activeCivIndex]!;
 
-  // 1. Tech beeline by archetype
+  // 1. Government, spaceship launch, and tech beeline by archetype
+  const govPriority = style === 'economist' ? 'gold' : style === 'scholar' ? 'science' : 'production';
+  const bestGov = GOVERNMENTS.filter((g) => g.yieldType === govPriority && civ().unlockedTechs.includes(g.civic))
+    .sort((a, b) => b.era - a.era)[0];
+  if (bestGov && bestGov.id !== civ().governmentId) {
+    issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: bestGov.id });
+  }
+  if (canLaunch(civ()) && !state.conquestOnly) {
+    issue({ type: 'LAUNCH_SPACESHIP', civId });
+  }
   if (!civ().activeTechId) {
-    const prefs =
+    const unlocked = civ().unlockedTechs;
+    const goal =
       style === 'rusher'
-        ? ['bronze_working', 'iron_working', 'horseback_riding', 'mathematics', 'chivalry', 'gunpowder', 'metallurgy', 'combustion']
+        ? ['bronze_working', 'iron_working', 'chivalry', 'gunpowder', 'rifling', 'combustion', 'mass_production'].find(
+            (id) => !unlocked.includes(id),
+          ) ?? 'space_flight'
         : style === 'economist'
-          ? ['pottery', 'currency', 'banking', 'economics', 'trade_guilds', 'industrialization']
+          ? ['currency', 'banking', 'economics', 'industrialization', 'railroads'].find(
+              (id) => !unlocked.includes(id),
+            ) ?? 'space_flight'
           : style === 'scholar'
-            ? ['writing', 'alphabet', 'philosophy', 'university', 'democracy', 'electricity', 'rocketry', 'space_flight']
-            : ['pottery', 'writing', 'bronze_working', 'currency', 'iron_working', 'banking', 'university', 'economics', 'space_flight'];
+            ? ['writing', 'university', 'computers', 'rocketry', 'space_flight'].find(
+                (id) => !unlocked.includes(id),
+              ) ?? 'space_flight'
+            : ['democracy', 'radio', 'space_flight'].find((id) => !unlocked.includes(id)) ?? 'space_flight';
+    const onPath = new Set<string>();
+    const visit = (id: string) => {
+      if (onPath.has(id) || unlocked.includes(id)) return;
+      onPath.add(id);
+      TECHS_BY_ID[id]?.prerequisites.forEach(visit);
+    };
+    visit(goal);
     const avail = getAvailableTechs(state, civId);
-    const pick = prefs.map((id) => avail.find((t) => t.id === id)).find(Boolean) ?? avail.sort((a, b) => a.cost - b.cost)[0];
+    const pick =
+      avail.filter((t) => onPath.has(t.id)).sort((a, b) => a.cost - b.cost)[0] ??
+      avail.sort((a, b) => a.cost - b.cost)[0];
     if (pick) issue({ type: 'SELECT_TECH', civId, techId: pick.id });
   }
 
-  // 2. A human uses the diplomatic layer too. Delegations and alliances are
-  // especially important because the AI never initiates a treaty with a human
-  // seat until there is a consent UI.
-  for (const rival of state.civs) {
-    if (rival.id === civId || rival.templateId === 'barbarians' || isEliminated(state, rival)) continue;
-    const pair = relation(state, civId, rival.id);
-    if (!pair.met || pair.status !== 'peace') continue;
-    if (!pair.delegations?.includes(civId) && civ().gold >= 10)
-      issue({ type: 'SEND_DELEGATION', civId, targetCivId: rival.id });
-    if (canFormAlliance(state, civId, rival.id))
-      issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: rival.id });
+  // 2. Answer incoming AI proposals using an explicit human policy (no AI takeover).
+  const myCityCount = Object.values(state.cities).filter((c) => c.ownerCivId === civId).length;
+  for (const offer of [...(state.pendingOffers ?? [])].filter((o) => o.toCivId === civId)) {
+    const accept =
+      offer.kind === 'peace'
+        ? style !== 'rusher' || myCityCount <= 1
+        : offer.kind === 'trade'
+          ? (offer.terms?.offer.gold ?? 0) >= (offer.terms?.request.gold ?? 0) ||
+            (offer.terms?.offer.resources.length ?? 0) > 0
+          : style !== 'rusher';
+    issue({ type: 'RESPOND_DIPLOMACY_OFFER', civId, offerId: offer.id, accept });
+  }
+
+  // 2. A human uses the diplomatic layer too. Delegations, alliances, and peace
+  // offers keep peaceful archetypes focused on their victory condition.
+  if (style !== 'rusher') {
+    for (const rival of state.civs) {
+      if (rival.id === civId || rival.templateId === 'barbarians' || isEliminated(state, rival)) continue;
+      const pair = relation(state, civId, rival.id);
+      if (!pair.met) continue;
+      if (pair.status === 'war') {
+        issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id });
+        continue;
+      }
+      if (pair.status !== 'peace') continue;
+      if (!pair.delegations?.includes(civId) && civ().gold >= 10)
+        issue({ type: 'SEND_DELEGATION', civId, targetCivId: rival.id });
+      if (canFormAlliance(state, civId, rival.id))
+        issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: rival.id });
+    }
   }
 
   // 3. Rusher declares war on ONE met rival at a time once it has >= 5 combat units
@@ -136,15 +184,75 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
     (r) => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civId, r.id),
   );
   for (const city of myCities) {
-    const builds = getAvailableBuilds(state, city);
+    while (state.cities[city.id]?.pendingImprovements) {
+      const plot = growthPlots(state, state.cities[city.id]!).sort(
+        (a, b) => b.extraCopies - a.extraCopies || (b.tile.resource ? 1 : 0) - (a.tile.resource ? 1 : 0),
+      )[0];
+      if (!plot) break;
+      issue({ type: 'IMPROVE_TILE', cityId: city.id, tile: { x: plot.tile.x, y: plot.tile.y } });
+    }
+    const liveCity = state.cities[city.id]!;
+    const curProj = liveCity.productionQueue[0];
+    const cityThreat = Object.values(state.units).some(
+      (e) =>
+        !e.transportId &&
+        UNITS_BY_ID[e.typeId]!.attack > 0 &&
+        atWar(state, civId, e.ownerCivId) &&
+        chebyshevDistance(e.pos, liveCity.pos) <= 4,
+    );
+    // Human city focus: food at pop 1, production for wonders/projects/local threat/rusher, trade for economist/scholar.
+    const wantFocus =
+      curProj?.kind === 'wonder' || curProj?.kind === 'project' || cityThreat || style === 'rusher'
+        ? 'production'
+        : liveCity.population === 1
+          ? 'food'
+          : (style === 'economist' || style === 'scholar') && liveCity.population >= 3
+            ? 'trade'
+            : 'balanced';
+    if (wantFocus !== liveCity.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus: wantFocus });
+    // Human rush-buy for core infrastructure (economist banks gold for 15,000g World Bank once reserve >= 4,000g).
+    const savingBank = style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
+    if (cityThreat && style !== 'rusher') {
+      const guarded = Object.values(state.units).some(
+        (u) => u.ownerCivId === civId && !u.transportId && u.pos.x === liveCity.pos.x && u.pos.y === liveCity.pos.y,
+      );
+      if (!guarded) {
+        const def = getAvailableBuilds(state, liveCity).units
+          .filter((u) => u.defense > 0 && u.domain === 'land' && !u.canFoundCity)
+          .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
+        if (def && civ().gold >= productionGoldPrice(civ(), { kind: 'unit', id: def.id }, 0)) {
+          issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: def.id });
+        }
+      }
+    }
+    const rushList =
+      style === 'economist'
+        ? ['granary', 'library', 'market', 'bank']
+        : ['library', 'market', 'bank', 'university', 'factory', 'research_lab', 'aqueduct', 'courthouse'];
+    if (
+      !savingBank &&
+      curProj?.kind === 'building' &&
+      liveCity.productionProgress > 0 &&
+      rushList.includes(curProj.id)
+    ) {
+      const rushPrice = productionGoldPrice(civ(), curProj, liveCity.productionProgress);
+      if (civ().gold >= rushPrice + 60) issue({ type: 'RUSH_BUY', cityId: city.id });
+    }
+    if ((liveCity.caravans ?? 0) > (liveCity.tradeRoutes?.length ?? 0)) {
+      const routes = caravanDestinations(state, liveCity);
+      const dest = routes.find((r) => r.city.ownerCivId !== civId) ?? routes[0];
+      if (dest) issue({ type: 'SEND_CARAVAN', cityId: city.id, destinationId: dest.city.id });
+    }
+    const freshCity = state.cities[city.id]!;
+    const builds = getAvailableBuilds(state, freshCity);
     if (style === 'rusher') {
-      if (myCities.length + mySettlers.length < 3 && city.population >= 2 && builds.units.some((u) => u.id === 'settler')) {
-        if (!city.productionQueue.length) {
+      if (myCities.length + mySettlers.length < 3 && freshCity.population >= 2 && builds.units.some((u) => u.id === 'settler')) {
+        if (!freshCity.productionQueue.length) {
           issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: 'settler' });
         }
         continue;
       }
-      if (!city.productionQueue.length && myCombat.length >= 6 && myTransports.length < 2) {
+      if (!freshCity.productionQueue.length && myCombat.length >= 6 && myTransports.length < 2) {
         const ship = builds.units
           .filter((u) => (u.cargoCapacity ?? 0) > 0)
           .sort((a, b) => (b.cargoCapacity ?? 0) - (a.cargoCapacity ?? 0))[0];
@@ -161,11 +269,11 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
           .filter((u) => (u.cityAttackBonus ?? 0) > 0)
           .sort((a, b) => b.attack - a.attack)[0];
         if (siege) {
-          if (!city.productionQueue.length) issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: siege.id });
+          if (!freshCity.productionQueue.length) issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: siege.id });
           continue;
         }
       }
-      if (!city.productionQueue.length) {
+      if (!freshCity.productionQueue.length) {
         const infra = (fighting ? ['city_walls', 'barracks', 'granary', 'library', 'workshop'] : ['granary', 'library', 'barracks', 'workshop', 'city_walls'])
           .map((id) => builds.buildings.find((b) => b.id === id)).find(Boolean);
         if (infra && myCombat.length >= myCities.length * 2) {
@@ -177,7 +285,7 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
         .filter((u) => u.attack > 0 && u.domain === 'land' && !u.canFoundCity)
         .sort((a, b) => b.attack - a.attack || b.defense - a.defense)[0];
       if (bestAttacker) {
-        if (!city.productionQueue.length) {
+        if (!freshCity.productionQueue.length) {
           issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: bestAttacker.id });
         }
         const price = productionGoldPrice(civ(), { kind: 'unit', id: bestAttacker.id }, 0);
@@ -187,13 +295,50 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
       }
       continue;
     }
-    if (city.productionQueue.length) continue;
+    const queuedElsewhere = (id: string) =>
+      Object.values(state.cities).some(
+        (c) => c.ownerCivId === civId && c.id !== city.id && c.productionQueue[0]?.id === id,
+      );
+    const curItem = freshCity.productionQueue[0];
+    const onVictoryBuild = curItem?.kind === 'wonder' &&
+      (curItem.id === 'world_bank' || curItem.id === 'apollo_program' || curItem.id === 'united_nations' ||
+        builds.buildings.some((b) => b.id === curItem.id && b.kind === 'module'));
+    if (!onVictoryBuild) {
+      const econWonder =
+        builds.buildings.find((w) => w.id === 'world_bank' && !queuedElsewhere(w.id)) ??
+        builds.buildings.find((w) => w.id === 'trading_company' && !queuedElsewhere(w.id));
+      if (econWonder && style === 'economist') {
+        issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: econWonder.id });
+        continue;
+      }
+      const spacePart =
+        builds.buildings.find((p) => p.kind === 'module' && !queuedElsewhere(p.id)) ??
+        builds.buildings.find((p) => p.id === 'apollo_program' && !queuedElsewhere(p.id));
+      if (spacePart && style !== 'economist') {
+        issue({
+          type: 'SET_PRODUCTION', cityId: city.id,
+          kind: spacePart.kind === 'module' ? 'wonder' : spacePart.kind, id: spacePart.id,
+        });
+        continue;
+      }
+      const unitedNations = builds.buildings.find((p) => p.id === 'united_nations' && !queuedElsewhere(p.id));
+      if (unitedNations && style === 'balanced') {
+        issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: unitedNations.id });
+        continue;
+      }
+    }
+    if (freshCity.productionQueue.length && curItem?.kind !== 'project') continue;
     // Non-rusher archetypes: pick focused human-like build orders, then delegate unit micro to runAiTurn.
-    const wantCities = style === 'scholar' ? 3 : 4;
-    // A real human defends a science or bank plan; the old one-unit-per-city
-    // scholar proxy was simply conquered before its modules or reserve matured.
-    const minGarrisons = Math.ceil(myCities.length * (style === 'scholar' ? 2.5 : 1.5));
-    if (myCities.length + mySettlers.length < wantCities && city.population >= 2 && builds.units.some((u) => u.id === 'settler')) {
+    const wantCities = style === 'scholar' || style === 'economist' ? 5 : 4;
+    const minGarrisons = cityThreat ? Math.ceil(myCities.length * 2) : myCities.length + 1;
+    const queuedSettlers = Object.values(state.cities).filter(
+      (c) => c.ownerCivId === civId && c.productionQueue[0]?.id === 'settler',
+    ).length;
+    if (
+      myCities.length + mySettlers.length + queuedSettlers < wantCities &&
+      freshCity.population >= 2 &&
+      builds.units.some((u) => u.id === 'settler')
+    ) {
       issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: 'settler' });
       continue;
     }
@@ -206,48 +351,39 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
         continue;
       }
     }
-    const worldBank = builds.buildings.find((w) => w.id === 'world_bank');
-    if (worldBank && style !== 'scholar') {
-      issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: worldBank.id });
-      continue;
-    }
-    const spacePart = builds.buildings.find((p) => p.kind === 'module') ??
-      builds.buildings.find((p) => p.id === 'apollo_program');
-    if (spacePart && style !== 'economist') {
-      issue({
-        type: 'SET_PRODUCTION', cityId: city.id,
-        kind: spacePart.kind === 'module' ? 'wonder' : spacePart.kind, id: spacePart.id,
-      });
-      continue;
-    }
-    const unitedNations = builds.buildings.find((p) => p.id === 'united_nations');
-    if (unitedNations && style !== 'economist') {
-      issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: unitedNations.id });
-      continue;
-    }
     const buildingPrefs =
       style === 'economist'
-        ? ['granary', 'library', 'market', 'bank', 'university', 'workshop', 'harbor', 'city_walls']
+        ? (savingBank ? ['market', 'bank', 'granary'] : ['granary', 'library', 'market', 'bank'])
         : style === 'scholar'
-          ? ['granary', 'library', 'university', 'temple', 'cathedral', 'city_walls']
-          : ['granary', 'library', 'market', 'workshop', 'university', 'bank', 'city_walls'];
+          ? ['granary', 'library', 'university', 'research_lab', 'factory', 'aqueduct', 'courthouse']
+          : ['granary', 'temple', 'library', 'aqueduct', 'courthouse', 'broadcast_tower', 'university', 'market', 'city_walls'];
     const bPick = buildingPrefs.map((id) => builds.buildings.find((b) => b.id === id)).find(Boolean);
     if (bPick) {
       issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: bPick.id });
       continue;
     }
-    if (style === 'economist' && builds.units.some((u) => u.id === 'caravan')) {
-      issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: 'caravan' });
+    if (style === 'economist' && builds.buildings.some((b) => b.id === 'caravan')) {
+      if (curItem?.id !== 'caravan') issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'project', id: 'caravan' });
       continue;
     }
-    const projId = style === 'economist' ? 'trade_fair' : style === 'scholar' ? 'symposium' : 'trade_fair';
+    if (curItem?.kind === 'project') continue;
+    const projId = style === 'economist' ? 'trade_fair' : style === 'scholar' ? 'symposium' : 'arts_festival';
     const proj = builds.buildings.find((p) => p.id === projId);
     if (proj) {
       issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'project', id: proj.id });
     }
   }
+  // Upgrade units under human treasury policy (tacticalOnly never spends caller gold).
+  const preserveGold = style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 8000;
+  if (!preserveGold) {
+    for (const order of unitUpgradeRoster(state, civId)) {
+      if (!order.reason && civ().gold >= order.costGold + 60) {
+        issue({ type: 'UPGRADE_UNIT', unitId: order.unit.id, targetTypeId: order.target.id });
+      }
+    }
+  }
   if (style !== 'rusher') {
-    const aiRes = runAiTurn(state);
+    const aiRes = runAiTurn(state, undefined, { tacticalOnly: true });
     return { nextState: aiRes.nextState, events: [...events, ...aiRes.events] };
   }
 
@@ -267,7 +403,7 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
       issue({ type: 'FORM_ARMY', tile: { x, y }, unitTypeId });
     }
   }
-  const aiRes = runAiTurn(state);
+  const aiRes = runAiTurn(state, undefined, { tacticalOnly: true });
   return { nextState: aiRes.nextState, events: [...events, ...aiRes.events] };
 }
 function verify(state: GameState) {
@@ -331,7 +467,7 @@ function runBatch(cfg: {
       cfg.civCount,
       cfg.playerCiv,
       cfg.difficulty,
-      cfg.proxy !== 'none' || values.size ? { worldType: cfg.worldType, startingForces: 'Escorted' } : undefined,
+      { worldType: cfg.worldType, startingForces: 'Escorted' },
     );
     for (const c of state.civs) c.isHuman = cfg.proxy !== 'none' && c.templateId === cfg.playerCiv;
     const humanId = state.civs.find((c) => c.isHuman)?.id;
@@ -405,9 +541,17 @@ function runBatch(cfg: {
   const humanTurns = victories.filter((v) => v.human).map((v) => v.turn).sort((a, b) => a - b);
   const allTurns = victories.map((v) => v.turn).sort((a, b) => a - b);
   const median = (arr: number[]) => (arr.length ? arr[Math.floor(arr.length / 2)]! : null);
+  const civPaths: Record<string, Record<string, number>> = {};
+  for (const v of victories) {
+    civPaths[v.civ] ??= {};
+    civPaths[v.civ]![v.path] = (civPaths[v.civ]![v.path] ?? 0) + 1;
+  }
   return {
     games: cfg.games,
     turns: cfg.turns,
+    worldType: cfg.worldType,
+    width: cfg.width,
+    height: cfg.height,
     civilizations: cfg.civCount,
     difficulty: cfg.difficulty,
     proxy: cfg.proxy,
@@ -420,6 +564,7 @@ function runBatch(cfg: {
     boatsBuilt,
     warGarrisonPct: warCitySamples ? Math.round((100 * warCitiesGuarded) / warCitySamples) : null,
     pathPlans,
+    civPaths,
     humanWinRate: +(humanWins / cfg.games).toFixed(2),
     earliestHumanWin: humanTurns[0] ?? null,
     medianHumanWin: median(humanTurns),

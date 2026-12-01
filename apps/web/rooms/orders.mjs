@@ -24,6 +24,8 @@ const fields = {
   SELECT_TECH:{...civ,techId:id}, DEFER_GOVERNMENT:{...civ,techId:id}, ADOPT_GOVERNMENT:{...civ,governmentId:id},
   ACKNOWLEDGE_ERA:{...civ,techId:id},
   DECLARE_WAR:rival, OFFER_PEACE:rival, OFFER_ALLIANCE:rival, SEND_DELEGATION:rival, DECLARE_FRIENDSHIP:rival, DENOUNCE:rival,
+  PROPOSE_DIPLOMACY:{...civ,recipientCivId:id,kind:z.enum(['peace','friendship','alliance','trade']),terms:z.object({offer:side,request:side}).strict().optional()},
+  RESPOND_DIPLOMACY_OFFER:{...civ,offerId:id,accept:z.boolean()},
 };
 const deal = z.literal('TRADE_DEAL');
 export const ordersSchema = z.array(z.union([

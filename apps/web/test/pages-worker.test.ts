@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import worker from '../rooms/pagesWorker.mjs';
+import { ordersSchema } from '../rooms/orders.mjs';
 
 function mockDb() {
   const rooms = new Map<string, { data: string; updated_at: number }>();
@@ -75,5 +76,30 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
     );
     expect(play.status).toBe(200);
     expect(((await play.json()) as { state?: unknown }).state).toBeTruthy();
+
+    // Shared-room order schema accepts bilateral diplomacy responses/proposals and rejects negative gold.
+    expect(
+      ordersSchema.safeParse([
+        { type: 'RESPOND_DIPLOMACY_OFFER', civId: 'civ_rome', offerId: 'offer_12', accept: true },
+        {
+          type: 'PROPOSE_DIPLOMACY',
+          civId: 'civ_rome',
+          recipientCivId: 'civ_egypt',
+          kind: 'trade',
+          terms: { offer: { gold: 10, resources: [] }, request: { gold: 0, resources: ['wine'] } },
+        },
+      ]).success,
+    ).toBe(true);
+    expect(
+      ordersSchema.safeParse([
+        {
+          type: 'PROPOSE_DIPLOMACY',
+          civId: 'civ_rome',
+          recipientCivId: 'civ_egypt',
+          kind: 'trade',
+          terms: { offer: { gold: -100, resources: [] }, request: { gold: 0, resources: [] } },
+        },
+      ]).success,
+    ).toBe(false);
   });
 });
