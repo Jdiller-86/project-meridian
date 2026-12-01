@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
-import { CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { CIV_LIST, CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import {
   applyCommand,
   atWar,
@@ -9,25 +9,29 @@ import {
   canLaunch,
   caravanDestinations,
   chebyshevDistance,
+  courtActionBlock,
   createInitialGameState,
   getAvailableBuilds,
   getAvailableTechs,
   getReachableTiles,
   growthPlots,
   isEliminated,
+  peaceBlock,
   productionGoldPrice,
   reachablePath,
   relation,
   runAiTurn,
   settleSite,
   unitUpgradeRoster,
+  validateDealTerms,
   type Difficulty,
   type GameState,
   type PlayerCommand,
   type SimEvent,
   type WorldType,
 } from './src/index.js';
-import { evaluateOutcomeTargets } from './src/simulation/outcomeTargets.js';
+import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateOutcomeTargets, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
+import { rotatedRoster } from './bench/rotation.js';
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -41,12 +45,15 @@ const { values } = parseArgs({
     player: { type: 'string', default: 'rome' },
     proxy: { type: 'string', default: 'none' },
     suite: { type: 'string', default: '' },
+    rotate: { type: 'boolean', default: false },
   },
 });
 type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced';
 const games = Number(values.games),
   turns = Number(values.turns),
   civCount = Number(values.civs);
+if (values.rotate && civCount !== 6)
+  throw new Error('--rotate permutes all six civilizations; pass --civs 6 or drop --rotate');
 const width = values.size ? Number(values.size) : 44;
 const height = values.size ? Number(values.size) : 28;
 const difficulty = values.difficulty as Difficulty;
@@ -54,6 +61,7 @@ const worldType = values.world as WorldType;
 const playerCiv = values.player;
 const proxy = values.proxy as ProxyStyle;
 const suite = values.suite;
+const rotate = values.rotate;
 assert(
   Number.isSafeInteger(games) && games > 0 && Number.isSafeInteger(turns) && turns > 0,
   'Expected positive integer games and turns',
@@ -64,13 +72,17 @@ assert(
 function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'>) {
   let state = initial;
   const events: SimEvent[] = [];
+  const rejectedOrders: { commandType: string; reason: string }[] = [];
   const civId = state.civs[state.activeCivIndex]!.id;
   const issue = (cmd: PlayerCommand) => {
     const res = applyCommand(state, cmd);
-    if (!res.events.some((e) => e.type === 'COMMAND_REJECTED')) {
-      state = res.nextState;
-      events.push(...res.events);
+    const rejected = res.events.find((e) => e.type === 'COMMAND_REJECTED');
+    if (rejected) {
+      rejectedOrders.push({ commandType: rejected.commandType, reason: rejected.reason });
+      return;
     }
+    state = res.nextState;
+    events.push(...res.events);
   };
   const civ = () => state.civs[state.activeCivIndex]!;
 
@@ -117,13 +129,21 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
   // 2. Answer incoming AI proposals using an explicit human policy (no AI takeover).
   const myCityCount = Object.values(state.cities).filter((c) => c.ownerCivId === civId).length;
   for (const offer of [...(state.pendingOffers ?? [])].filter((o) => o.toCivId === civId)) {
+    // A trade can go stale between proposal and response when either court
+    // spends gold or loses a resource. Decline rather than submitting an
+    // acceptance the rules must reject.
+    const staleTrade =
+      offer.kind === 'trade' && offer.terms
+        ? validateDealTerms(state, offer.fromCivId, offer.toCivId, offer.terms)
+        : undefined;
     const accept =
-      offer.kind === 'peace'
+      !staleTrade &&
+      (offer.kind === 'peace'
         ? style !== 'rusher' || myCityCount <= 1
         : offer.kind === 'trade'
           ? (offer.terms?.offer.gold ?? 0) >= (offer.terms?.request.gold ?? 0) ||
             (offer.terms?.offer.resources.length ?? 0) > 0
-          : style !== 'rusher';
+          : style !== 'rusher');
     issue({ type: 'RESPOND_DIPLOMACY_OFFER', civId, offerId: offer.id, accept });
   }
 
@@ -135,11 +155,13 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
       const pair = relation(state, civId, rival.id);
       if (!pair.met) continue;
       if (pair.status === 'war') {
-        issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id });
+        if (!peaceBlock(state, civId, rival.id))
+          issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id });
         continue;
       }
       if (pair.status !== 'peace') continue;
-      if (!pair.delegations?.includes(civId) && civ().gold >= 10)
+      if (!pair.delegations?.includes(civId) && civ().gold >= 10 &&
+          !courtActionBlock(state, civId, rival.id, 'SEND_DELEGATION'))
         issue({ type: 'SEND_DELEGATION', civId, targetCivId: rival.id });
       if (canFormAlliance(state, civId, rival.id))
         issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: rival.id });
@@ -169,7 +191,8 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
             (u) => u.ownerCivId === r.id && UNITS_BY_ID[u.typeId]!.attack > 0,
           ).length;
           return power(a) - power(b) ||
-            (home && ca ? chebyshevDistance(home, ca) : 999) - (home && cb ? chebyshevDistance(home, cb) : 999);
+            (home && ca ? chebyshevDistance(home, ca, state.map.width) : 999) -
+              (home && cb ? chebyshevDistance(home, cb, state.map.width) : 999);
         })[0];
       if (target) issue({ type: 'DECLARE_WAR', civId, targetCivId: target.id });
     }
@@ -198,7 +221,7 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
         !e.transportId &&
         UNITS_BY_ID[e.typeId]!.attack > 0 &&
         atWar(state, civId, e.ownerCivId) &&
-        chebyshevDistance(e.pos, liveCity.pos) <= 4,
+        chebyshevDistance(e.pos, liveCity.pos, state.map.width) <= 4,
     );
     // Human city focus: food at pop 1, production for wonders/projects/local threat/rusher, trade for economist/scholar.
     const wantFocus =
@@ -384,7 +407,7 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
   }
   if (style !== 'rusher') {
     const aiRes = runAiTurn(state, undefined, { tacticalOnly: true });
-    return { nextState: aiRes.nextState, events: [...events, ...aiRes.events] };
+    return { nextState: aiRes.nextState, events: [...events, ...aiRes.events], rejectedOrders };
   }
 
   // 4. Form Armies whenever 3 matching combat units share a tile, then delegate tactical movement & naval transport to runAiTurn
@@ -404,7 +427,7 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
     }
   }
   const aiRes = runAiTurn(state, undefined, { tacticalOnly: true });
-  return { nextState: aiRes.nextState, events: [...events, ...aiRes.events] };
+  return { nextState: aiRes.nextState, events: [...events, ...aiRes.events], rejectedOrders };
 }
 function verify(state: GameState) {
   const ids = new Set(state.civs.map((c) => c.id));
@@ -441,6 +464,7 @@ function runBatch(cfg: {
   worldType: WorldType;
   playerCiv: string;
   proxy: ProxyStyle;
+  rotate?: boolean;
   quiet?: boolean;
 }) {
   let elapsed = 0,
@@ -454,22 +478,44 @@ function runBatch(cfg: {
     warCitiesGuarded = 0,
     humanWins = 0,
     eraSum = 0;
+  let rejectedOrders = 0;
+  const rejectedSamples: { seed: number; turn: number; commandType: string; reason: string }[] = [];
   const eraMatches = [0, 0, 0, 0];
   const pathPlans: Record<string, number> = {};
-  const victories: { seed: number; turn: number; path: VictoryPath; human: boolean; civId: string; civ: string; templateId: string }[] = [];
+  const victories: { seed: number; turn: number; path: VictoryPath; human: boolean; seat: number; civId: string; civ: string; templateId: string }[] = [];
   const victoryTypes: Record<string, number> = {};
   const outcomes: Record<string, number> = {};
   for (let game = 0; game < cfg.games; game++) {
+    const seats = CIV_LIST.map((civ) => civ.id);
+    // Rivals must stay normal AI starts. `aiRivals` seeds the full rotated
+    // roster without marking those civs human, and `playerSeat` puts the
+    // player at the same index so the whole six-civ roster permutes.
+    const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
+    const gamePlayer = rotation?.player ?? cfg.playerCiv;
+    const aiRivals = rotation?.aiRivals ?? [];
+    const otherPlayers: string[] = [];
     let state = createInitialGameState(
       2026 + game,
       cfg.width,
       cfg.height,
       cfg.civCount,
-      cfg.playerCiv,
+      gamePlayer,
       cfg.difficulty,
       { worldType: cfg.worldType, startingForces: 'Escorted' },
+      otherPlayers,
+      aiRivals,
+      rotation?.offset ?? 0,
     );
-    for (const c of state.civs) c.isHuman = cfg.proxy !== 'none' && c.templateId === cfg.playerCiv;
+    if (rotation) {
+      assert.equal(state.civs[rotation.offset]?.templateId, gamePlayer, 'Rotated player seat');
+      assert.equal(aiRivals.length, cfg.civCount - 1, 'Rotated rival count');
+    }
+    assert.equal(
+      state.civs.filter((c) => c.templateId !== 'barbarians' && c.activeTechId === null).length,
+      1,
+      'Exactly one civilization gets the player start',
+    );
+    for (const c of state.civs) c.isHuman = cfg.proxy !== 'none' && c.templateId === gamePlayer;
     const humanId = state.civs.find((c) => c.isHuman)?.id;
     const startTurn = state.turn;
     while (!state.winner && state.turn < startTurn + cfg.turns) {
@@ -477,21 +523,33 @@ function runBatch(cfg: {
         start = performance.now();
       const result =
         cfg.proxy !== 'none' && active.isHuman ? runHumanProxyTurn(state, cfg.proxy) : runAiTurn(state);
-      if (active.templateId !== 'barbarians') {
+      if (active.templateId !== 'barbarians' && !active.isHuman) {
         elapsed += performance.now() - start;
         samples++;
       }
+      const proxyRejects: { commandType: string; reason: string }[] =
+        'rejectedOrders' in result
+          ? (result.rejectedOrders as { commandType: string; reason: string }[])
+          : [];
+      for (const rejected of proxyRejects) {
+        rejectedOrders++;
+        if (rejectedSamples.length < 5)
+          rejectedSamples.push({ seed: state.seed, turn: state.turn, ...rejected });
+      }
       for (const e of result.events) {
-        assert(
-          e.type !== 'COMMAND_REJECTED',
-          JSON.stringify({ seed: state.seed, turn: state.turn, e }),
-        );
+        if (e.type === 'COMMAND_REJECTED') {
+          rejectedOrders++;
+          if (rejectedSamples.length < 5)
+            rejectedSamples.push({ seed: state.seed, turn: state.turn, commandType: e.commandType, reason: e.reason });
+          continue;
+        }
         if (e.type === 'CITY_FOUNDED') founded++;
         if (e.type === 'ARMY_FORMED') armies++;
         if (e.type === 'CITY_FLIPPED') flips++;
         if (
           (e.type === 'PRODUCTION_COMPLETED' && e.kind === 'unit' && UNITS_BY_ID[e.id]?.domain === 'naval') ||
-          (e.type === 'UNIT_PURCHASED' && UNITS_BY_ID[e.unitTypeId]?.domain === 'naval')
+          (e.type === 'UNIT_PURCHASED' &&
+            UNITS_BY_ID[result.nextState.units[e.unitId]?.typeId ?? '']?.domain === 'naval')
         ) {
           boatsBuilt++;
         }
@@ -529,7 +587,8 @@ function runBatch(cfg: {
       if (isHumanWin) humanWins++;
       const winner = state.civs.find((civ) => civ.id === state.winner!.civId)!;
       victories.push({
-        seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType, human: isHumanWin,
+        seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType as VictoryPath, human: isHumanWin,
+        seat: state.civs.findIndex((civ) => civ.id === state.winner!.civId),
         civId: winner.id, civ: CIVS_BY_ID[winner.templateId]?.name ?? winner.templateId, templateId: winner.templateId,
       });
       victoryTypes[state.winner.victoryType] = (victoryTypes[state.winner.victoryType] ?? 0) + 1;
@@ -542,9 +601,16 @@ function runBatch(cfg: {
   const allTurns = victories.map((v) => v.turn).sort((a, b) => a - b);
   const median = (arr: number[]) => (arr.length ? arr[Math.floor(arr.length / 2)]! : null);
   const civPaths: Record<string, Record<string, number>> = {};
+  const civSeatWins: Record<string, Record<number, number>> = {};
+  const humanPaths: Record<string, number> = {};
+  const seatWins: Record<number, number> = {};
   for (const v of victories) {
     civPaths[v.civ] ??= {};
     civPaths[v.civ]![v.path] = (civPaths[v.civ]![v.path] ?? 0) + 1;
+    civSeatWins[v.civ] ??= {};
+    civSeatWins[v.civ]![v.seat] = (civSeatWins[v.civ]![v.seat] ?? 0) + 1;
+    seatWins[v.seat] = (seatWins[v.seat] ?? 0) + 1;
+    if (v.human) humanPaths[v.path] = (humanPaths[v.path] ?? 0) + 1;
   }
   return {
     games: cfg.games,
@@ -555,6 +621,7 @@ function runBatch(cfg: {
     civilizations: cfg.civCount,
     difficulty: cfg.difficulty,
     proxy: cfg.proxy,
+    seatRotation: !!cfg.rotate,
     aiTurns: samples,
     averageAiTurnMs: +average.toFixed(3),
     citiesFounded: founded,
@@ -565,6 +632,11 @@ function runBatch(cfg: {
     warGarrisonPct: warCitySamples ? Math.round((100 * warCitiesGuarded) / warCitySamples) : null,
     pathPlans,
     civPaths,
+    civSeatWins,
+    humanPaths,
+    seatWins,
+    rejectedOrders,
+    rejectedSamples,
     humanWinRate: +(humanWins / cfg.games).toFixed(2),
     earliestHumanWin: humanTurns[0] ?? null,
     medianHumanWin: median(humanTurns),
@@ -578,7 +650,32 @@ function runBatch(cfg: {
   };
 }
 
-if (suite === 'human') {
+if (suite === 'maps') {
+  const perWorld = values.games === '50' ? 20 : games;
+  const worlds: WorldType[] = ['Pangaea', 'Archipelago', 'Frontier'];
+  let failed = 0;
+  const rows: Record<string, unknown>[] = [];
+  for (const worldType of worlds) {
+    const r = runBatch({
+      games: perWorld, turns, width: 44, height: 28, civCount: 6, difficulty,
+      worldType, playerCiv, proxy: 'none', rotate: true, quiet: true,
+    });
+    const failures = evaluateOutcomeTargets({
+      games: perWorld, turns, victories: r.victories, averageAiTurnMs: r.averageAiTurnMs,
+    }, worldType === 'Archipelago' ? ARCHIPELAGO_OUTCOME_TARGETS : MAP_OUTCOME_TARGETS);
+    if (r.rejectedOrders) failures.push(`rejected orders: ${r.rejectedOrders}`);
+    if (failures.length) failed++;
+    rows.push({
+      world: worldType, games: perWorld, resolved: r.victories.length,
+      medianWin: r.medianAnyWin, paths: r.victoryTypes,
+      civPaths: r.civPaths, civSeatWins: r.civSeatWins, turnMs: r.averageAiTurnMs,
+      rejectedOrders: r.rejectedOrders,
+      status: failures.length ? 'FAIL: ' + failures.join('; ') : 'PASS',
+    });
+  }
+  console.log(JSON.stringify({ suite: 'maps', gamesPerWorld: perWorld, maxTurns: turns, failedWorlds: failed, rows }, null, 2));
+  assert.equal(failed, 0, `${failed} map profiles missed their targets`);
+} else if (suite === 'human') {
   const perCell = values.games === '50' ? 10 : games;
   const maxTurns = turns;
   const profiles: {
@@ -602,6 +699,9 @@ if (suite === 'human') {
   ];
   let failed = 0;
   const rows: Record<string, unknown>[] = [];
+  const expectedPaths: Record<Exclude<ProxyStyle, 'none'>, VictoryPath> = {
+    economist: 'economic', scholar: 'tech', balanced: 'cultural', rusher: 'domination',
+  };
   for (const prof of profiles) {
     for (const arch of prof.archetypes) {
       const r = runBatch({
@@ -629,6 +729,15 @@ if (suite === 'human') {
       if (r.averageAiTurnMs >= 15) {
         issues.push(`turnMs=${r.averageAiTurnMs}`);
       }
+      const expectedWins = r.humanPaths[expectedPaths[arch]] ?? 0;
+      const humanPathWins = Object.values(r.humanPaths).reduce((sum, wins) => sum + wins, 0);
+      if (humanPathWins > 0 && expectedWins !== humanPathWins)
+        issues.push(`human wins split across paths (${JSON.stringify(r.humanPaths)})`);
+      if (r.rejectedOrders) {
+        const sample = r.rejectedSamples[0];
+        issues.push(`rejectedOrders=${r.rejectedOrders}` +
+          (sample ? ` (T${sample.turn} ${sample.commandType}: ${sample.reason})` : ''));
+      }
       if (issues.length) failed++;
       rows.push({
         profile: prof.label,
@@ -640,7 +749,9 @@ if (suite === 'human') {
         avgEra: r.avgMaxEra,
         wars: r.wars,
         turnMs: r.averageAiTurnMs,
-        paths: r.victoryTypes,
+        paths: r.humanPaths,
+        allPaths: r.victoryTypes,
+        rejectedOrders: r.rejectedOrders,
         status: issues.length ? 'FAIL: ' + issues.join('; ') : 'PASS',
       });
     }
@@ -648,7 +759,7 @@ if (suite === 'human') {
   console.log(JSON.stringify({ suite: 'human', gamesPerCell: perCell, maxTurns, failedCells: failed, rows }, null, 2));
   assert.equal(failed, 0, `${failed} human profile cells missed their targets`);
 } else {
-  const result = runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy });
+  const result = runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate });
   const targetFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
   console.log(JSON.stringify({
     ...result,
@@ -657,5 +768,6 @@ if (suite === 'human') {
       : { skipped: 'Run at least 50 games for the outcome gate' },
   }, null, 2));
   assert(result.averageAiTurnMs < 50, 'Average AI turn exceeded 50 ms');
+  assert.equal(result.rejectedOrders, 0, `Rejected commands: ${JSON.stringify(result.rejectedSamples)}`);
   assert.equal(targetFailures.length, 0, `Outcome targets failed: ${targetFailures.join('; ')}`);
 }

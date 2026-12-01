@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pairKey, relation, type GameState } from '@meridian/sim-core';
 import worker from '../rooms/pagesWorker.mjs';
 import { ordersSchema } from '../rooms/orders.mjs';
 
@@ -6,6 +7,8 @@ function mockDb() {
   const rooms = new Map<string, { data: string; updated_at: number }>();
   const reports = new Map<string, { data: string; updated_at: number }>();
   return {
+    rooms,
+    reports,
     prepare(sql: string) {
       let args: unknown[] = [];
       const stmt = {
@@ -34,7 +37,7 @@ function mockDb() {
 }
 
 describe('Cloudflare Pages /rooms/v1 worker', () => {
-  it('passes static requests to ASSETS and runs a multiplayer room lifecycle on D1', async () => {
+  it('passes static requests to ASSETS, runs a multiplayer room, and round-trips bilateral diplomacy', async () => {
     const db = mockDb();
     const env = {
       MERIDIAN_DB: db,
@@ -101,5 +104,64 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
         },
       ]).success,
     ).toBe(false);
+
+    // Seed contact between the two shared seats, then drive a real proposal and
+    // response through /turn. Every request below reloads the room from D1.
+    const stored = JSON.parse(db.rooms.get(code)!.data) as { state: GameState };
+    const [hostCiv, guestCiv] = stored.state.civs;
+    stored.state.diplomacy[pairKey(hostCiv!.id, guestCiv!.id)] = {
+      status: 'peace',
+      met: true,
+      contested: 0,
+      deals: [],
+    };
+    db.rooms.set(code, { data: JSON.stringify(stored), updated_at: Date.now() });
+
+    const proposed = await post(`/rooms/v1/${code}/turn`, hostToken, {
+      revision: 0,
+      orders: [{
+        type: 'PROPOSE_DIPLOMACY',
+        civId: hostCiv!.id,
+        recipientCivId: guestCiv!.id,
+        kind: 'friendship',
+      }],
+    });
+    expect(proposed.status).toBe(200);
+
+    // Wrong seat: the host cannot submit a second order sheet out of turn.
+    const wrongSeat = await post(`/rooms/v1/${code}/turn`, hostToken, { revision: 1, orders: [] });
+    expect(wrongSeat.status).toBe(409);
+
+    const guestPlay = await worker.fetch(
+      new Request(`https://project-meridian-11s.pages.dev/rooms/v1/${code}/play`, {
+        headers: { authorization: 'Bearer ' + guestToken },
+      }),
+      env,
+    );
+    expect(guestPlay.status).toBe(200);
+    const guestState = ((await guestPlay.json()) as { state: GameState }).state;
+    const offer = guestState.pendingOffers?.find(
+      (o) => o.fromCivId === hostCiv!.id && o.toCivId === guestCiv!.id,
+    );
+    expect(offer?.kind).toBe('friendship');
+
+    const accepted = await post(`/rooms/v1/${code}/turn`, guestToken, {
+      revision: 1,
+      orders: [{ type: 'RESPOND_DIPLOMACY_OFFER', civId: guestCiv!.id, offerId: offer!.id, accept: true }],
+    });
+    expect(accepted.status).toBe(200);
+
+    // Reload the room as the host and verify the signed friendship survived,
+    // along with the inbox being cleared.
+    const hostPlay = await worker.fetch(
+      new Request(`https://project-meridian-11s.pages.dev/rooms/v1/${code}/play`, {
+        headers: { authorization: 'Bearer ' + hostToken },
+      }),
+      env,
+    );
+    expect(hostPlay.status).toBe(200);
+    const hostState = ((await hostPlay.json()) as { state: GameState }).state;
+    expect(relation(hostState, hostCiv!.id, guestCiv!.id).friendshipUntil).toBeGreaterThan(hostState.turn);
+    expect(hostState.pendingOffers ?? []).toHaveLength(0);
   });
 });
