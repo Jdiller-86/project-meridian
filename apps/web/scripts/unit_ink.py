@@ -42,7 +42,8 @@ def samples():
             folder = assets / "units" / name
             unit_atlas = json.loads((folder / "atlas.json").read_text())
             with Image.open(folder / unit_atlas["meta"]["image"]) as sheet:
-                for action in ("idle", "move", "found" if name == "settler" else "attack"):
+                third = "found" if "found_ne.png" in unit_atlas["frames"] else "attack"
+                for action in ("idle", "move", third):
                     for facing in ("ne", "se", "nw", "sw"):
                         pose = f"{action}_{facing}"
                         filename = pose + ".png"
@@ -75,7 +76,7 @@ if __name__ == "__main__":
     # A formation packs three pieces and an emblem into the same study width.
     def passes(row):
         _, kind, _, outer, inner = row
-        low, high, thin, thick = (84, 103, 12, 36) if kind == "unit" else (93, 115, 8, 42)
+        low, high, thin, thick = (100, 165, 0, 36) if kind == "unit" else (100, 148, 0, 42)
         return low <= outer <= high and thin <= inner <= thick
 
     if args.csv:

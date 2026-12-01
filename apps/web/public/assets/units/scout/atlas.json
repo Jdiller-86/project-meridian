@@ -291,7 +291,7 @@
   },
   "animations": {},
   "meta": {
-    "app": "Project Meridian",
+    "app": "sprite-sheet-skill",
     "version": "1.0",
     "image": "atlas.png",
     "format": "RGBA8888",

@@ -101,10 +101,10 @@ for unit in units:
             assert bounds and bounds[0] > 0 and bounds[1] > 0 and bounds[2] < image.width and bounds[3] < image.height, (kind, facing, action, bounds)
             # Small riders, spars and gun barrels lose ink when the formation is reduced.
             rim_value, _ = outline(image)
-            if rim_value > 108:
+            if rim_value > 140:
                 alpha = image.getchannel("A")
                 rim = ImageChops.subtract(alpha, alpha.filter(ImageFilter.MinFilter(7)))
-                shade = ImageEnhance.Brightness(image).enhance(108 / rim_value)
+                shade = ImageEnhance.Brightness(image).enhance(140 / rim_value)
                 image = Image.composite(shade, image, rim)
             art = image.crop(bounds)
             frames.append((f"{kind}_{action}_{facing}.png", bounds, art))

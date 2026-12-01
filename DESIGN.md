@@ -26,7 +26,12 @@ Open the menu painting and the asset being replaced, or the nearest shipped asse
 
 ## Unit artwork
 
-Use the shipped Ancient warrior and settler as the figure masters. Map figures have tiny, blank face planes, long slender limbs, sharp elbows and angular clothing hems. Keep the same hand in riders and crews. In ships and machines, carry it into the spars, wheel spokes, wings and armor planes. Compare neighboring roles in ink weight, value range and pigment intensity while giving each its own silhouette and color.
+Use the shipped Ancient warrior and settler as the figure masters. Every unit sprite across all 19 unit types follows these locked-in rules:
+
+- **Silhouettes & proportions:** Tall, lanky, pointy storybook pen-and-wash silhouettes—never stocky or generic RPG miniature proportions. Keep long slender limbs, sharp elbows, and angular clothing hems across foot soldiers, riders, and crews, and carry the same hand into spars, wheel spokes, wings, and armor planes on ships and machines.
+- **No facial features:** Unit sprites never draw eyes, noses, or mouths—faces stay blank or obscured under helmet brims, hats, or hoods.
+- **Ink & wash:** Loose, airy sunlit sketchbook watercolor washes with delicate sepia nib linework (`#422D1C`), Venetian crimson (`#B53228`) accents, and zero heavy dark comic outlines or micro-greebling.
+- **4-direction isometric sheets:** True 4-direction isometric turns (NE/NW back-3/4 views and SE/SW front-3/4 views) packed into clean `256×256` cells (`1024×768` atlases) with `0.0%` white halo, synced to standalone `frames/*.png` and repacked into `armies/atlas.webp` via `apps/web/scripts/pack-armies.py`.
 
 Complete the [artwork acceptance checklist](docs/audit/asset-styling-checklist.md) for each changed family and variant, and retain the per-asset results with the release.
 
