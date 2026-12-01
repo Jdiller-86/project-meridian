@@ -79,6 +79,8 @@ export function createInitialGameState(
   difficulty: Difficulty = 'Prince',
   options: CampaignOptions = { worldType: 'Continents', startingForces: 'Escorted' },
   otherPlayers: string[] = [],
+  aiRivals: string[] = [],
+  playerSeat = 0,
 ): GameState {
   if (civCount < 2 || civCount > 6 || !Number.isInteger(civCount))
     throw new Error('Expected 2–6 civilizations');
@@ -88,13 +90,23 @@ export function createInitialGameState(
   const { worldType, startingForces } = options;
   if (!WORLD_TYPES.includes(worldType) ||
       !STARTING_FORCES.includes(startingForces)) throw new Error('Invalid world or start');
-  const players = [playerDef, ...otherPlayers.map(id => {
+  const rivalDef = (id: string) => {
     const def = CIV_LIST.find(c => c.id === id);
     if (!def) throw new Error('Unknown civilization');
     return def;
-  })];
+  };
+  const players = [playerDef, ...otherPlayers.map(rivalDef), ...aiRivals.map(rivalDef)];
   if (new Set(players).size !== players.length || players.length > civCount) throw new Error('Choose different civilizations');
+  if (!Number.isInteger(playerSeat) || playerSeat < 0 || playerSeat >= civCount) throw new Error('Invalid player seat');
   const roster = [...players, ...CIV_LIST.filter(c => !players.includes(c))].slice(0, civCount);
+  // `aiRivals` only seeds the roster; unlike `otherPlayers`, those civs keep
+  // normal AI starts. Move the player to the requested seat after filling out
+  // the roster so a benchmark can permute seats without changing the rules.
+  if (playerSeat !== 0) {
+    const at = roster.indexOf(playerDef);
+    roster.splice(at, 1);
+    roster.splice(playerSeat, 0, playerDef);
+  }
   const rng = { rngState: seed | 0 };
   const tileCount = width * height;
 

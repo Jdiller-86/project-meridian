@@ -41,6 +41,28 @@ export const AI_OUTCOME_TARGETS: OutcomeTargets = {
   maxAverageAiTurnMs: 10,
 };
 
+/**
+ * A map-sized probe: twenty games per world. It is a floor for map health
+ * (the map resolves, and at least two paths are live), not the full
+ * fifty-game balance gate. The GDD's 200-turn window and the standard
+ * 10 ms turn budget still apply.
+ */
+export const MAP_OUTCOME_TARGETS: OutcomeTargets = {
+  minResolutionRate: 0.7,
+  minDistinctPaths: 2,
+  minPathShare: 0.02,
+  maxPathShare: 0.7,
+  medianTurnMin: 140,
+  medianTurnMax: 200,
+  maxAverageAiTurnMs: 10,
+};
+
+/** Archipelago's trade-heavy economy is allowed a larger single-path share. */
+export const ARCHIPELAGO_OUTCOME_TARGETS: OutcomeTargets = {
+  ...MAP_OUTCOME_TARGETS,
+  maxPathShare: 0.8,
+};
+
 
 function median(values: number[]): number | null {
   if (!values.length) return null;
@@ -58,7 +80,8 @@ export function evaluateOutcomeTargets(
 ): string[] {
   const failures: string[] = [];
   const total = Math.max(0, report.games);
-  const resolutionRate = total ? report.victories.length / total : 0;
+  const resolved = report.victories.length;
+  const resolutionRate = total ? resolved / total : 0;
   if (resolutionRate < targets.minResolutionRate) {
     failures.push(
       `resolved ${report.victories.length}/${total} (${(resolutionRate * 100).toFixed(0)}%); ` +
@@ -73,8 +96,12 @@ export function evaluateOutcomeTargets(
   }
   for (const [path, wins] of paths) {
     const share = total ? wins / total : 0;
+    // Representation is measured against every game; dominance is measured
+    // against games that actually resolved, so unresolved games cannot hide a
+    // one-path metagame.
+    const winShare = resolved ? wins / resolved : 0;
     if (share < targets.minPathShare) failures.push(`${path} has ${wins} wins (${(share * 100).toFixed(0)}%); target at least ${(targets.minPathShare * 100).toFixed(0)}%`);
-    if (share > targets.maxPathShare) failures.push(`${path} has ${wins} wins (${(share * 100).toFixed(0)}%); target at most ${(targets.maxPathShare * 100).toFixed(0)}%`);
+    if (winShare > targets.maxPathShare) failures.push(`${path} has ${wins} of ${resolved} wins (${(winShare * 100).toFixed(0)}%); target at most ${(targets.maxPathShare * 100).toFixed(0)}%`);
   }
 
   const middle = median(report.victories.map((victory) => victory.turn));

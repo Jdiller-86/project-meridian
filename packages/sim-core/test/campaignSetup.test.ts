@@ -29,6 +29,22 @@ describe('campaign settings', () => {
     expect(createInitialGameState(4).civs[0]!.gold).toBe(25);
     expect(createInitialGameState(4, 56, 36, 6, 'egypt', 'Chieftain').civs[0]!.gold).toBe(75);
   });
+  it('permutes seats without turning AI rivals into hotseat humans', () => {
+    const roster = ['america', 'greece', 'england', 'rome', 'mongolia', 'egypt'];
+    const state = createInitialGameState(
+      7, 44, 28, 6, 'greece', 'Prince',
+      { worldType: 'Continents', startingForces: 'Established' },
+      [], roster.filter((id) => id !== 'greece'), 3,
+    );
+    expect(state.civs[3]?.templateId).toBe('greece');
+    expect(state.civs[3]?.isHuman).toBe(true);
+    expect(state.civs.filter((c) => c.templateId !== 'barbarians').map((c) => c.templateId).sort()).toEqual([...roster].sort());
+    for (const civ of state.civs.filter((c) => c.templateId !== 'barbarians' && !c.isHuman)) {
+      expect(civ.activeTechId).toBe('pottery');
+      const capital = Object.values(state.cities).find((c) => c.ownerCivId === civ.id)!;
+      expect(capital.productionQueue).toEqual([{ kind: 'unit', id: 'warrior' }]);
+    }
+  });
 });
 
 

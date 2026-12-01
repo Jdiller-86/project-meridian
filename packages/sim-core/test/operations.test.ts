@@ -175,4 +175,190 @@ describe('Operational planning layer (Phase 3)', () => {
     expect(op!.kind).toBe('naval_invasion');
     expect(op!.targetCityId).toBe('city_egypt_1');
   });
+
+  it('executes an overseas invasion from embark through capture', () => {
+    const state = established(2026, 44, 28, 2, 'rome', 'Prince');
+    const rome = state.civs[0]!;
+    const egypt = state.civs[1]!;
+    state.activeCivIndex = 0;
+    state.diplomacy[pairKey(rome.id, egypt.id)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+
+    // Two small islands with a coastal corridor between them. Every water tile
+    // is coast so the galley/caravel route does not depend on an ocean tech.
+    for (const tile of state.map.tiles) tile.terrain = 'coast';
+    const at = (x: number, y: number) => state.map.tiles[getTileIndex(x, y, state.map.width)]!;
+    const romePos = { x: 10, y: 14 };
+    const landing = { x: 19, y: 14 };
+    const egyptPos = { x: 20, y: 14 };
+    for (const pos of [romePos, landing, egyptPos]) at(pos.x, pos.y).terrain = 'plains';
+    const romeCity = state.cities.city_rome_1!;
+    romeCity.pos = romePos;
+    const egyptCity = state.cities.city_egypt_1!;
+    egyptCity.pos = egyptPos;
+    egyptCity.population = 1;
+    egyptCity.buildings = [];
+    at(egyptPos.x, egyptPos.y).siteDefenseHp = 1;
+
+    // One transport beside the capital carrying three swordsmen.
+    const template = state.units.unit_rome_warrior_1!;
+    const transport = {
+      ...template,
+      id: 'transport',
+      typeId: 'caravel',
+      pos: { x: 11, y: 14 },
+      hp: 6,
+      maxHp: 6,
+      movesLeft: 4,
+      cargoUnitIds: [],
+    };
+    state.units = { transport };
+    for (let i = 1; i <= 3; i++) {
+      state.units[`marine_${i}`] = {
+        ...template,
+        id: `marine_${i}`,
+        typeId: 'swordsman',
+        pos: { ...romePos },
+        hp: 100,
+        maxHp: 100,
+        movesLeft: 2,
+        cargoUnitIds: [],
+      };
+    }
+
+    let current = state;
+    for (let i = 1; i <= 3; i++) {
+      const embarked = applyCommand(current, {
+        type: 'EMBARK',
+        unitId: `marine_${i}`,
+        shipId: 'transport',
+      });
+      expect(embarked.events[0]?.type).toBe('CARGO_CHANGED');
+      current = embarked.nextState;
+    }
+    expect(current.units.transport!.cargoUnitIds).toHaveLength(3);
+
+    // Sail to the beach in two turns, then land the first swordsman.
+    const firstLeg = applyCommand(current, {
+      type: 'MOVE_UNIT',
+      unitId: 'transport',
+      path: [
+        { x: 12, y: 14 },
+        { x: 13, y: 14 },
+        { x: 14, y: 14 },
+        { x: 15, y: 14 },
+      ],
+    });
+    expect(firstLeg.events.length).toBeGreaterThan(0);
+    current = firstLeg.nextState;
+    current.turn += 1;
+    current.units.transport!.movesLeft = 4;
+    const secondLeg = applyCommand(current, {
+      type: 'MOVE_UNIT',
+      unitId: 'transport',
+      path: [
+        { x: 16, y: 14 },
+        { x: 17, y: 14 },
+        { x: 18, y: 14 },
+      ],
+    });
+    expect(secondLeg.events.length).toBeGreaterThan(0);
+    current = secondLeg.nextState;
+    const landed = applyCommand(current, {
+      type: 'DISEMBARK',
+      unitId: 'marine_1',
+      target: landing,
+    });
+    expect(landed.events[0]).toMatchObject({ type: 'CARGO_CHANGED', unitId: 'marine_1', embarked: false });
+    current = landed.nextState;
+    expect(current.units.marine_1!.pos).toEqual(landing);
+
+    let captured = false;
+    for (let attempt = 0; attempt < 20 && !captured; attempt++) {
+      const marine = current.units.marine_1!;
+      if (!marine) break;
+      marine.movesLeft = 1;
+      const attacked = applyCommand(current, {
+        type: 'ATTACK_TILE',
+        attackerId: marine.id,
+        target: egyptPos,
+      });
+      captured = attacked.events.some(
+        (event) => event.type === 'COMBAT_RESOLVED' && event.capturedCityId === 'city_egypt_1',
+      );
+      current = attacked.nextState;
+      if (captured && current.cities.city_egypt_1!.ownerCivId === rome.id) break;
+    }
+    expect(captured).toBe(true);
+    expect(current.cities.city_egypt_1!.ownerCivId).toBe(rome.id);
+  });
+
+  it('runs an AI naval_invasion operation from embark to capture', () => {
+    const state = established(2026, 44, 28, 2, 'rome', 'Prince');
+    const rome = state.civs[0]!;
+    const egypt = state.civs[1]!;
+    rome.isHuman = false;
+    egypt.isHuman = false;
+    state.activeCivIndex = 0;
+    state.diplomacy[pairKey(rome.id, egypt.id)] = {
+      status: 'war', met: true, contested: 0, deals: [], pastWarTurn: 1,
+    };
+    for (const tile of state.map.tiles) tile.terrain = 'coast';
+    const at = (x: number, y: number) => state.map.tiles[getTileIndex(x, y, state.map.width)]!;
+    const romePos = { x: 10, y: 14 };
+    const egyptPos = { x: 20, y: 14 };
+    for (const pos of [romePos, { x: 19, y: 14 }, egyptPos]) at(pos.x, pos.y).terrain = 'plains';
+    state.cities.city_rome_1!.pos = romePos;
+    const egyptCity = state.cities.city_egypt_1!;
+    egyptCity.pos = egyptPos;
+    egyptCity.population = 1;
+    egyptCity.buildings = [];
+    egyptCity.seenBy = [rome.id, egypt.id];
+    at(egyptPos.x, egyptPos.y).siteDefenseHp = 1;
+    const eIdx = getTileIndex(egyptPos.x, egyptPos.y, state.map.width);
+    rome.exploredBitset[eIdx >>> 5] = (rome.exploredBitset[eIdx >>> 5] ?? 0) | (1 << (eIdx & 31));
+
+    const template = state.units.unit_rome_warrior_1!;
+    state.units = {
+      transport: {
+        ...template, id: 'transport', typeId: 'caravel', pos: { x: 11, y: 14 },
+        hp: 6, maxHp: 6, movesLeft: 4, cargoUnitIds: [],
+      },
+    };
+    const landingTypes = ['swordsman', 'knight', 'pikeman'];
+    for (const [i, typeId] of landingTypes.entries()) {
+      state.units[`marine_${i + 1}`] = {
+        ...template, id: `marine_${i + 1}`, typeId, pos: { ...romePos },
+        hp: 100, maxHp: 100, movesLeft: 2, cargoUnitIds: [],
+      };
+    }
+    rome.aiVictoryPath = 'domination';
+    rome.aiOperation = {
+      kind: 'naval_invasion',
+      targetCivId: egypt.id,
+      targetCityId: 'city_egypt_1',
+      stagingPos: { ...romePos },
+      phase: 'attacking',
+      startedTurn: state.turn,
+    };
+    let current = state;
+    let captured = false;
+    for (let round = 0; round < 12 && !captured; round++) {
+      current.activeCivIndex = 0;
+      current.turn += 1;
+      const result = runAiTurn(current);
+      expect(result.events.filter((event) => event.type === 'COMMAND_REJECTED')).toEqual([]);
+      captured = result.events.some(
+        (event) => event.type === 'COMBAT_RESOLVED' && event.capturedCityId === 'city_egypt_1',
+      );
+      current = result.nextState;
+    }
+    expect(captured).toBe(true);
+    expect(current.cities.city_egypt_1!.ownerCivId).toBe(rome.id);
+  });
 });
