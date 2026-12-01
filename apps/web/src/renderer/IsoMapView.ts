@@ -4,7 +4,7 @@ import { visibleRoadLinks } from './tradeRoutes.js';
 import { LoyaltyOverlay } from './LoyaltyOverlay.js';
 import { cityOutlook } from '../ui/loyaltySurvey.js';
 import { unitAllegiance } from '../ui/unitAllegiance.js';
-import { oceanResearch, unitStatus } from '../ui/unitSelection.js';
+import { awaitsOrders, oceanResearch, unitStatus } from '../ui/unitSelection.js';
 import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
@@ -96,6 +96,11 @@ function setUnitFrame(sprite: Sprite, texture: Texture, height: number, faceWest
 class UnitFooting extends Container {
   private readonly contact = this.addChild(new Graphics().ellipse(0, 0, 17, 7.5)
     .fill({ color: 0x14100c, alpha: 0.42 }));
+  private readonly readyRing = this.addChild(new Graphics()
+    .ellipse(0, 0, 23, 10.5)
+    .stroke({ color: 0x24170c, width: 3.5, alpha: 0.6 })
+    .ellipse(0, 0, 23, 10.5)
+    .stroke({ color: 0xffdf78, width: 1.8, alpha: 0.92 }));
   private readonly ink: Sprite;
   private readonly wash: Sprite;
 
@@ -109,8 +114,9 @@ class UnitFooting extends Container {
     }
   }
 
-  setAppearance(active: boolean, naval: boolean, color: string) {
+  setAppearance(active: boolean, naval: boolean, color: string, ready = false) {
     this.contact.visible = !naval;
+    this.readyRing.visible = ready && !active;
     this.ink.visible = this.wash.visible = !naval && !active;
     this.wash.tint = color;
   }
@@ -648,8 +654,38 @@ export class IsoMapView {
             this.attacks.set(ev.defenderId, { dir: defenderDir, until: performance.now() + 300 });
           }
         }
-        if (ev.type === 'RANGED_ATTACK_RESOLVED') this.spawnCombatFx(ev.target, ev.damage > 0, ev.damage ? '−' + ev.damage + ' HP' : 'Miss');
-        else this.spawnCombatFx(ev.target, ev.attackerWon, ev.withdrew ? 'Withdrew' : undefined);
+        if (ev.type === 'RANGED_ATTACK_RESOLVED') {
+          const hitText = ev.damage
+            ? `−${ev.damage} HP${ev.defenderHpAfter ? ` (${ev.defenderHpAfter} left)` : ' · Defeated'}`
+            : 'Miss';
+          const good = ev.damage > 0 ? attacker?.ownerCivId === this.humanId : attacker?.ownerCivId !== this.humanId;
+          this.spawnCombatFx(ev.target, good, hitText);
+        } else {
+          const attackerIsHuman = attacker?.ownerCivId === this.humanId;
+          const defenderUnit = ev.defenderId ? previous.units[ev.defenderId] : undefined;
+          const defenderIsHuman = defenderUnit?.ownerCivId === this.humanId || ev.siteOwnerId === this.humanId;
+          const survivor = ev.attackerWon
+            ? nextState.units[ev.attackerId]
+            : ev.defenderId
+              ? nextState.units[ev.defenderId]
+              : undefined;
+          const hpNote = survivor ? ` · ${survivor.hp}/${survivor.maxHp} HP` : '';
+          const good = attackerIsHuman ? ev.attackerWon : defenderIsHuman ? !ev.attackerWon : ev.attackerWon;
+          const text = ev.withdrew
+            ? `Withdrew${hpNote}`
+            : attackerIsHuman
+              ? ev.attackerWon
+                ? `Won${hpNote}`
+                : `Defeated${hpNote}`
+              : defenderIsHuman
+                ? ev.attackerWon
+                  ? `Lost unit${hpNote}`
+                  : `Defended${hpNote}`
+                : ev.attackerWon
+                  ? `Attacker won${hpNote}`
+                  : `Repelled${hpNote}`;
+          this.spawnCombatFx(ev.target, good, text);
+        }
       }
     }
 
@@ -798,25 +834,26 @@ export class IsoMapView {
       });
     }
 
-    const labelText = label ?? (attackerWon ? 'Victory!' : 'Clash!');
+    const labelText = label ?? (attackerWon ? 'Victory!' : 'Defeated');
     const dmgLabel = new Text({
       resolution: this.textResolution,
       text: labelText,
       style: {
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: 'bold',
-        fill: attackerWon ? 0xf7e199 : 0xff8a80,
-        stroke: { color: 0x1a120b, width: 3 },
+        fill: attackerWon ? 0xffe58f : 0xff8a80,
+        stroke: { color: 0x1a120b, width: 3.5 },
       },
     });
     dmgLabel.anchor.set(0.5);
-    dmgLabel.position.set(cx, cy - 12);
+    dmgLabel.position.set(cx, cy - 16);
     this.fxContainer.addChild(dmgLabel);
 
     const start = performance.now();
+    const duration = 1500;
     const tick = () => {
       const elapsed = performance.now() - start;
-      if (elapsed >= 600) {
+      if (elapsed >= duration) {
         for (const p of particles) {
           this.fxContainer.removeChild(p.g);
           p.g.destroy();
@@ -826,14 +863,15 @@ export class IsoMapView {
         this.app.ticker.remove(tick);
         return;
       }
-      const t = elapsed / 600;
+      const pt = Math.min(1, elapsed / 600);
       for (const p of particles) {
         p.g.x += p.vx;
         p.g.y += p.vy;
-        p.g.alpha = Math.max(0, 1 - t * 1.3);
+        p.g.alpha = Math.max(0, 1 - pt * 1.3);
       }
-      dmgLabel.y = cy - 12 - t * 24;
-      dmgLabel.alpha = 1 - t;
+      const lt = elapsed / duration;
+      dmgLabel.y = cy - 16 - lt * 34;
+      dmgLabel.alpha = lt < 0.6 ? 1 : Math.max(0, 1 - (lt - 0.6) / 0.4);
     };
     this.app.ticker.add(tick);
   }
@@ -2352,7 +2390,8 @@ export class IsoMapView {
             footY = trackHub?.y ?? (sy + TILE_H * (city ? 0.74 : 0.62));
           footing.position.set(footX, footY);
           footing.scale.set(city ? 0.82 : 1);
-          footing.setAppearance(active, naval, allegiance.color);
+          const stackReady = !foreign && stack.some((u) => awaitsOrders(u));
+          footing.setAppearance(active, naval, allegiance.color, stackReady);
           footing.zIndex = row * 10 + 4;
 
           if (active && !naval) {
@@ -2430,7 +2469,7 @@ export class IsoMapView {
           }
           const [plate, label, heading, swatch] = uBadge.children as [NineSliceSprite, Text, Text, Graphics];
           label.text = badgeText;
-          label.tint = rallied || active ? 0xffdc83 : 0xfff4da;
+          label.tint = rallied || active || stackReady ? 0xffdf78 : foreign ? 0xfff4da : 0xc8bea6;
           label.y = -4;
           heading.visible = swatch.visible = foreign;
           let titleWidth = 0, titleHeight = 0;

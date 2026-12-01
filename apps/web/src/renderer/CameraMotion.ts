@@ -47,7 +47,7 @@ export class CameraMotion {
     this.vx = this.vy = 0;
     this.targetX = x;
     this.targetY = y;
-    this.rate = 8;
+    this.rate = 5.5;
   }
   grab(time: number) {
     this.stop();
@@ -70,8 +70,8 @@ export class CameraMotion {
   }
   release(time: number) {
     const decay = Math.exp((-18 * Math.max(0, time - this.sampleTime)) / 1000);
-    this.vx = Math.max(-2400, Math.min(2400, this.dragX * decay));
-    this.vy = Math.max(-2400, Math.min(2400, this.dragY * decay));
+    this.vx = Math.max(-1100, Math.min(1100, this.dragX * decay));
+    this.vy = Math.max(-1100, Math.min(1100, this.dragY * decay));
   }
   private boundedZoom(value: number) {
     const maximumZoom = this.minimumZoom < 2 ? 2 : this.minimumZoom * 2;
@@ -140,11 +140,11 @@ export class CameraMotion {
       dx += PAN_KEYS[key]![0];
       dy += PAN_KEYS[key]![1];
     }
-    const speed = 680 / Math.max(1, Math.hypot(dx, dy));
+    const speed = 420 / Math.max(1, Math.hypot(dx, dy));
     dx *= speed;
     dy *= speed;
     // Integrate the exponential velocity curve over the frame, including release.
-    const rate = this.keys.size ? 12 : reducedMotion ? 28 : 6;
+    const rate = this.keys.size ? 9 : reducedMotion ? 28 : 9;
     const blend = damp(rate, dt);
     const moveX = dx * dt + ((this.vx - dx) * blend) / rate;
     const moveY = dy * dt + ((this.vy - dy) * blend) / rate;

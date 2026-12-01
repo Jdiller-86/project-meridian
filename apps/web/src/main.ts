@@ -414,7 +414,7 @@ async function bootstrap(): Promise<void> {
             history.push(...step.records);
             syncAll(step.nextState, step.events);
             await showNotices(step.notices);
-            await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED' || e.type === 'RANGED_ATTACK_RESOLVED') ? 360 : 230);
+            await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED' || e.type === 'RANGED_ATTACK_RESOLVED') ? 850 : 230);
           }
           syncAll(result.nextState);
         }

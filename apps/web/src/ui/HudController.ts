@@ -457,7 +457,7 @@ export class HudController {
       button.disabled = busy;
   }
 
-  showToast(msg: string): void {
+  showToast(msg: string, duration = 4500): void {
     if (document.querySelector<HTMLDialogElement>('#endgame')!.open) {
       document.getElementById('endgame-status')!.textContent = msg;
       return;
@@ -465,7 +465,7 @@ export class HudController {
     this.toastEl.textContent = msg;
     this.toastEl.classList.remove('hidden');
     window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.add('hidden'), 4500);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.add('hidden'), duration);
   }
 
   private showEventToast(events: SimEvent[], before: GameState): void {
@@ -475,14 +475,39 @@ export class HudController {
       else if (ev.type === 'RESEARCH_INSIGHT' && ev.civId === this.human.id)
         this.showToast(TECHS_BY_ID[ev.techId]!.name + ' insight · ' + ev.amount + ' science saved');
       else if (ev.type === 'RANGED_ATTACK_RESOLVED') {
-        if (before.units[ev.attackerId]?.ownerCivId === this.human.id || (ev.defenderId ? before.units[ev.defenderId]?.ownerCivId : ev.siteOwnerId) === this.human.id)
-          this.showToast((ev.damage ? 'Bow shot · −' + ev.damage + ' HP' + (ev.defenderHpAfter ? '' : ev.siteOwnerId ? ' · Ready for occupation' : ' · Unit defeated') : 'Bow shot missed') +
-            ' · ' + combatGround(ev.terrain).summary);
+        const atk = before.units[ev.attackerId];
+        const def = ev.defenderId ? before.units[ev.defenderId] : undefined;
+        if (atk?.ownerCivId === this.human.id || (def?.ownerCivId ?? ev.siteOwnerId) === this.human.id) {
+          const atkName = atk ? UNITS_BY_ID[atk.typeId]!.name : 'Archers';
+          const defName = def ? UNITS_BY_ID[def.typeId]!.name : 'Garrison';
+          const outcome = ev.damage
+            ? `${atkName} hit ${defName} for −${ev.damage} HP${ev.defenderHpAfter ? ` (${ev.defenderHpAfter} left)` : ev.siteOwnerId ? ' · Ready for occupation' : ' · Defeated'}`
+            : `${atkName} missed ${defName}`;
+          this.showToast(outcome + ' · ' + combatGround(ev.terrain).summary, 5500);
+        }
       } else if (ev.type === 'COMBAT_RESOLVED' && !ev.capturedCityId) {
-        const attacking = before.units[ev.attackerId]?.ownerCivId === this.human.id;
-        if (!attacking && (ev.defenderId ? before.units[ev.defenderId]?.ownerCivId : ev.siteOwnerId) !== this.human.id) continue;
-        const result = ev.withdrew ? 'Cavalry withdrew!' : attacking === ev.attackerWon ? 'Victory in combat!' : 'Unit defeated!';
-        this.showToast(result + ' ' + combatGround(ev.terrain).summary);
+        const atk = before.units[ev.attackerId];
+        const def = ev.defenderId ? before.units[ev.defenderId] : undefined;
+        const attacking = atk?.ownerCivId === this.human.id;
+        if (!attacking && (def?.ownerCivId ?? ev.siteOwnerId) !== this.human.id) continue;
+        const atkName = atk ? UNITS_BY_ID[atk.typeId]!.name : 'Attacker';
+        const defName = def ? UNITS_BY_ID[def.typeId]!.name : 'Garrison';
+        const survivor = ev.attackerWon
+          ? this.state.units[ev.attackerId]
+          : ev.defenderId
+            ? this.state.units[ev.defenderId]
+            : undefined;
+        const hp = survivor ? ` (${survivor.hp}/${survivor.maxHp} HP)` : '';
+        const result = ev.withdrew
+          ? `${atkName} withdrew from ${defName}${hp}`
+          : attacking
+            ? ev.attackerWon
+              ? `${atkName} defeated ${defName}${hp}`
+              : `${atkName} was defeated by ${defName}${hp}`
+            : ev.attackerWon
+              ? `${defName} was defeated by ${atkName}${hp}`
+              : `${defName} repelled ${atkName}${hp}`;
+        this.showToast(result + ' · ' + combatGround(ev.terrain).summary, 5500);
       } else if (ev.type === 'UNIT_PURCHASED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {
         const name = UNITS_BY_ID[this.state.units[ev.unitId]!.typeId]!.name;
         this.cities.showPurchase(ev.cityId, name + ' purchased for ' + ev.costGold + ' gold.');
@@ -622,8 +647,16 @@ export class HudController {
     }
 
     this.techTree.render(this.state);
+    const readyCount = Object.values(this.state.units).filter(
+      (u) => u.ownerCivId === this.human.id && awaitsOrders(u),
+    ).length;
     const ready = nextReadyUnit(this.state, this.selectedUnitId);
+    this.nextUnitBtn.textContent = readyCount ? `Next unit (${readyCount})` : 'Next unit';
+    this.nextUnitBtn.dataset.tip = readyCount
+      ? `${readyCount} ${readyCount === 1 ? 'unit still awaits' : 'units still await'} orders. Click or press N to cycle.`
+      : '';
     this.nextUnitBtn.classList.toggle('hidden', !ready);
+    this.nextUnitBtn.classList.toggle('hud-btn-gold', Boolean(ready));
     this.endTurnBtn.classList.toggle('hud-btn-ready', !ready && this.state.civs[this.state.activeCivIndex]?.isHuman === true);
 
     this.renderUnitBar();
