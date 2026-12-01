@@ -96,7 +96,13 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       case 'DIPLOMACY_CHANGED': {
         if ((event.civId !== player && event.targetCivId !== player) || event.action === 'TRADE_DEAL') break;
         const rival = nation(state, event.civId === player ? event.targetCivId : event.civId);
-        if (event.action === 'SEND_DELEGATION') break; // Enter routine visits in the chronicle.
+        if (event.action === 'SEND_DELEGATION' || event.action === 'DEMAND_TRIBUTE') break; // Chronicle entries.
+        if (event.action === 'CANCEL_ALLIANCE') {
+          notices.push({ title: 'Alliance with ' + rival.name + ' dissolved', diplomatic: true, pictures: [portrait(rival)],
+            body: (event.civId === player ? 'You ended' : rival.leader + ' ended') + ' the alliance. Your courts remain at peace.',
+            urgent: event.civId !== player, civIds: [event.civId, event.targetCivId] });
+          break;
+        }
         if (event.action === 'DECLARE_FRIENDSHIP' || event.action === 'DENOUNCE') {
           const friendly = event.action === 'DECLARE_FRIENDSHIP';
           const title = friendly ? 'Friendship with ' + rival.name :
@@ -200,14 +206,65 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
               ? 'alliance'
               : event.offer.kind === 'friendship'
                 ? 'friendship'
-                : 'trade';
+                : event.offer.kind === 'tribute'
+                  ? 'tribute'
+                  : 'trade';
+        const demand = event.offer.kind === 'tribute';
         notices.push({
-          title: rival.name + ' sent a ' + kindLabel + ' proposal',
-          body: rival.leader + ' awaits your response in Diplomacy (expires turn ' + event.offer.expiresTurn + ').',
+          title: demand ? rival.name + ' demands ' + event.offer.terms!.request.gold + ' gold' : rival.name + ' sent a ' + kindLabel + ' proposal',
+          body: demand ? rival.leader + ' expects tribute. Answer in Diplomacy before turn ' + event.offer.expiresTurn + '; a refusal makes war more likely.'
+            : rival.leader + ' awaits your response in Diplomacy (expires turn ' + event.offer.expiresTurn + ').',
+          ...(demand && { urgent: true }),
           pictures: [portrait(rival)],
           civIds: [player, event.offer.fromCivId],
           diplomatic: true,
         });
+        break;
+      }
+      case 'ALLY_JOINED_WAR': {
+        if (![event.civId, event.targetCivId, event.allyOfCivId].includes(player)) break;
+        const ally = nation(state, event.civId), foe = nation(state, event.targetCivId), friend = nation(state, event.allyOfCivId);
+        const title = event.civId === player ? 'You honour your alliance with ' + friend.name :
+          event.targetCivId === player ? ally.name + ' joins the war against you' : ally.name + ' comes to your defence';
+        const body = event.civId === player
+          ? foe.name + ' attacked your ally. Your defensive pact puts you at war with ' + foe.name + '.'
+          : event.targetCivId === player ? ally.name + ' is allied with ' + friend.name + ' and declares war under their defensive pact.'
+          : ally.name + ' honours its alliance and declares war on ' + foe.name + '.';
+        notices.push({ title, body, diplomatic: true, urgent: event.allyOfCivId !== player, pictures: [portrait(event.civId === player ? foe : ally)],
+          civIds: [event.civId, event.targetCivId, event.allyOfCivId] });
+        break;
+      }
+      case 'TRIBUTE_RESOLVED': {
+        if (event.civId !== player && event.targetCivId !== player) break;
+        const rival = nation(state, event.civId === player ? event.targetCivId : event.civId);
+        const title = event.civId === player ? (event.paid ? rival.name + ' pays tribute' : rival.name + ' refuses tribute')
+          : event.paid ? 'Tribute paid to ' + rival.name : 'You refused ' + rival.name + '’s demand';
+        const body = event.civId === player
+          ? (event.paid ? 'Their court sent ' + event.gold + ' gold rather than risk war.' : 'Their court does not fear your army.')
+          : event.paid ? 'You paid ' + event.gold + ' gold. ' + rival.leader + ' is satisfied, for now.' : rival.leader + ' will remember this refusal.';
+        notices.push({ title, body, diplomatic: true, urgent: event.targetCivId === player && !event.paid, pictures: [portrait(rival)],
+          civIds: [event.civId, event.targetCivId] });
+        break;
+      }
+      case 'WONDER_LOST': {
+        const city = state.cities[event.cityId];
+        if (city?.ownerCivId !== player) break;
+        const wonder = BUILDINGS_BY_ID[event.wonderId]!;
+        report(wonder.name + ' lost', 'Another civilization finished ' + wonder.name + ' first. ' + city.name + ' keeps its ' +
+          event.progress + ' production toward the next order in its queue.', '/assets/city-ledger/projects/' + wonder.id + '.webp', true);
+        break;
+      }
+      case 'BUILDING_SOLD': {
+        const city = state.cities[event.cityId];
+        if (city?.ownerCivId !== player) break;
+        report(BUILDINGS_BY_ID[event.buildingId]!.name + ' sold', 'The treasury could not pay upkeep, so ' + city.name + ' sold its ' +
+          BUILDINGS_BY_ID[event.buildingId]!.name + '. Raise income or trim buildings to stop further sales.', '/assets/events/chronicle.webp', true);
+        break;
+      }
+      case 'CAPITAL_MOVED': {
+        if (event.civId !== player) break;
+        const city = state.cities[event.cityId]!;
+        report('The palace moves to ' + city.name, city.name + ' is your new capital. It cannot lose loyalty and anchors your court.', '/assets/events/city-allegiance.webp');
         break;
       }
       case 'GLOBAL_ALERT': {

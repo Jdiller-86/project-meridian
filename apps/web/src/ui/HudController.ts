@@ -12,6 +12,7 @@ import { art } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 import { codexBook, codexLink } from './codexLinks.js';
 import {
+  BALANCE,
   CIVS_BY_ID,
   TECHS_BY_ID,
   UNITS_BY_ID,
@@ -832,7 +833,7 @@ export class HudController {
     }
     const matchingCount = armyCandidates(this.state, unit.ownerCivId, unit.pos, unit.typeId).length;
     this.formArmyBtn.classList.toggle('hidden', Boolean(unit.resting) || matchingCount < 3 || (def?.attack ?? 0) <= 0);
-    this.formArmyBtn.dataset.tip = 'Merge 3 matching units on this tile or adjacent into an Army (2.25× strength).';
+    this.formArmyBtn.dataset.tip = 'Merge 3 matching units on this tile or adjacent into an Army (' + BALANCE.combat.armyMultiplier + '× strength).';
     this.foundCityBtn.classList.toggle(
       'hidden',
       !def?.canFoundCity || unavailable || afloat,

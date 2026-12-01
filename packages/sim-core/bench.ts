@@ -1,3 +1,4 @@
+// Node-only benchmark harness. Typechecked by tsconfig.bench.json (not the browser package config).
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
@@ -17,6 +18,8 @@ import {
   growthPlots,
   isEliminated,
   peaceBlock,
+  assessPeace,
+  civPower,
   productionGoldPrice,
   reachablePath,
   relation,
@@ -32,6 +35,7 @@ import {
 } from './src/index.js';
 import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateOutcomeTargets, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
 import { rotatedRoster } from './bench/rotation.js';
+import { applyStartPolicy, startPolicyFor } from './bench/startPolicy.js';
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -48,7 +52,7 @@ const { values } = parseArgs({
     rotate: { type: 'boolean', default: false },
   },
 });
-type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced';
+type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced' | 'exploiter';
 const games = Number(values.games),
   turns = Number(values.turns),
   civCount = Number(values.civs);
@@ -69,7 +73,11 @@ assert(
 
 // Exploit-seeking human proxy for civs[0]: plays opportunistically like a real player
 // rather than symmetrically like the AI.
-function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'>) {
+function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'none'>) {
+  // The exploiter plays the balanced game but leans on every known abuse:
+  // war-then-peace cycling, ignoring upkeep and festival spam.
+  const exploit = requested === 'exploiter';
+  const style = exploit ? 'balanced' : requested;
   let state = initial;
   const events: SimEvent[] = [];
   const rejectedOrders: { commandType: string; reason: string }[] = [];
@@ -136,9 +144,11 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
       offer.kind === 'trade' && offer.terms
         ? validateDealTerms(state, offer.fromCivId, offer.toCivId, offer.terms)
         : undefined;
+    const tribute = offer.kind === 'tribute' ? offer.terms?.request.gold ?? 0 : 0;
+    const feared = civPower(state, offer.fromCivId) > civPower(state, civId) * 1.5;
     const accept =
       !staleTrade &&
-      (offer.kind === 'peace'
+      (offer.kind === 'tribute' ? tribute <= civ().gold && feared && style !== 'rusher' : offer.kind === 'peace'
         ? style !== 'rusher' || myCityCount <= 1
         : offer.kind === 'trade'
           ? (offer.terms?.offer.gold ?? 0) >= (offer.terms?.request.gold ?? 0) ||
@@ -155,11 +165,21 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
       const pair = relation(state, civId, rival.id);
       if (!pair.met) continue;
       if (pair.status === 'war') {
-        if (!peaceBlock(state, civId, rival.id))
-          issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id });
+        // A court that is winning names a price; a human pays it when it is affordable.
+        const terms = assessPeace(state, rival.id, civId);
+        const gold = !terms.accept && terms.price > 0 && terms.price <= civ().gold * 0.5 ? terms.price : 0;
+        const holdWar = exploit && state.turn - (pair.pastWarTurn ?? state.turn) < 5;
+        if (!holdWar && !peaceBlock(state, civId, rival.id, gold))
+          issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id, ...(gold > 0 && { gold }) });
         continue;
       }
       if (pair.status !== 'peace') continue;
+      if (exploit && (pair.friendshipUntil ?? 0) <= state.turn && (pair.truceUntil ?? 0) <= state.turn && !pair.treaty &&
+          state.turn >= 30 && !state.civs.some(r => r.id !== civId && r.templateId !== 'barbarians' && atWar(state, civId, r.id)) &&
+          Object.values(state.units).filter(u => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]!.attack > 0).length >= 4) {
+        issue({ type: 'DECLARE_WAR', civId, targetCivId: rival.id });
+        continue;
+      }
       if (!pair.delegations?.includes(civId) && civ().gold >= 10 &&
           !courtActionBlock(state, civId, rival.id, 'SEND_DELEGATION'))
         issue({ type: 'SEND_DELEGATION', civId, targetCivId: rival.id });
@@ -350,6 +370,11 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
         continue;
       }
     }
+    const festival = exploit && builds.buildings.find((p) => p.id === 'arts_festival');
+    if (festival && curItem?.kind !== 'project' && curItem?.kind !== 'wonder') {
+      issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'project', id: festival.id });
+      continue;
+    }
     if (freshCity.productionQueue.length && curItem?.kind !== 'project') continue;
     // Non-rusher archetypes: pick focused human-like build orders, then delegate unit micro to runAiTurn.
     const wantCities = style === 'scholar' || style === 'economist' ? 5 : 4;
@@ -374,7 +399,7 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
         continue;
       }
     }
-    const buildingPrefs =
+    const buildingPrefs = exploit ? builds.buildings.filter(b => b.kind === 'building').map(b => b.id) :
       style === 'economist'
         ? (savingBank ? ['market', 'bank', 'granary'] : ['granary', 'library', 'market', 'bank'])
         : style === 'scholar'
@@ -494,6 +519,7 @@ function runBatch(cfg: {
     const gamePlayer = rotation?.player ?? cfg.playerCiv;
     const aiRivals = rotation?.aiRivals ?? [];
     const otherPlayers: string[] = [];
+    const startPolicy = startPolicyFor(cfg.proxy);
     let state = createInitialGameState(
       2026 + game,
       cfg.width,
@@ -515,7 +541,12 @@ function runBatch(cfg: {
       1,
       'Exactly one civilization gets the player start',
     );
-    for (const c of state.civs) c.isHuman = cfg.proxy !== 'none' && c.templateId === gamePlayer;
+    applyStartPolicy(state, gamePlayer, startPolicy);
+    assert.equal(
+      state.civs.filter((c) => c.templateId !== 'barbarians' && c.activeTechId === null).length,
+      startPolicy === 'human' ? 1 : 0,
+      'Player-slot start policy ' + startPolicy,
+    );
     const humanId = state.civs.find((c) => c.isHuman)?.id;
     const startTurn = state.turn;
     while (!state.winner && state.turn < startTurn + cfg.turns) {
@@ -621,6 +652,7 @@ function runBatch(cfg: {
     civilizations: cfg.civCount,
     difficulty: cfg.difficulty,
     proxy: cfg.proxy,
+    startPolicy: startPolicyFor(cfg.proxy),
     seatRotation: !!cfg.rotate,
     aiTurns: samples,
     averageAiTurnMs: +average.toFixed(3),
@@ -696,10 +728,13 @@ if (suite === 'maps') {
     // sample for an aggressive proxy that can also lose its capital.
     { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.5 },
     { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0 },
+    // Exploit ceiling: war/peace cycling, ignored upkeep and festival spam must
+    // not be a dominant strategy. No floor and no intended path.
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['exploiter'], minWin: 0, maxWin: 0.7, minTurn: 95, minEra: 3.5 },
   ];
   let failed = 0;
   const rows: Record<string, unknown>[] = [];
-  const expectedPaths: Record<Exclude<ProxyStyle, 'none'>, VictoryPath> = {
+  const expectedPaths: Partial<Record<Exclude<ProxyStyle, 'none'>, VictoryPath>> = {
     economist: 'economic', scholar: 'tech', balanced: 'cultural', rusher: 'domination',
   };
   for (const prof of profiles) {
@@ -729,9 +764,10 @@ if (suite === 'maps') {
       if (r.averageAiTurnMs >= 15) {
         issues.push(`turnMs=${r.averageAiTurnMs}`);
       }
-      const expectedWins = r.humanPaths[expectedPaths[arch]] ?? 0;
+      const expected = expectedPaths[arch];
+      const expectedWins = expected ? r.humanPaths[expected] ?? 0 : 0;
       const humanPathWins = Object.values(r.humanPaths).reduce((sum, wins) => sum + wins, 0);
-      if (humanPathWins > 0 && expectedWins !== humanPathWins)
+      if (expected && humanPathWins > 0 && expectedWins !== humanPathWins)
         issues.push(`human wins split across paths (${JSON.stringify(r.humanPaths)})`);
       if (r.rejectedOrders) {
         const sample = r.rejectedSamples[0];

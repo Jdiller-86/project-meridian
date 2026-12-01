@@ -104,11 +104,11 @@ export function renderLoyalty(state: GameState, city: City, onMap: (target: City
           ? rival +
               ' controls ' +
               leading![1] +
-              ' adjoining plots. Its empire produces ' +
+              ' adjoining plots. Its nearby cities project ' +
               outlook.rivalCulture +
-              ' culture per turn against your ' +
+              ' culture onto this town against ' +
               outlook.homeCulture +
-              '.'
+              ' from yours.'
           : leading
             ? nation(leading[0]) +
               ' controls ' +

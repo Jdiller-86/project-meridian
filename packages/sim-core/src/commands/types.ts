@@ -57,7 +57,10 @@ export type PlayerCommand =
   | { type: 'DEFER_GOVERNMENT'; civId: CivId; techId: TechId }
   | { type: 'ACKNOWLEDGE_ERA'; civId: CivId; techId: TechId }
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
-  | { type: 'DECLARE_WAR' | 'OFFER_PEACE' | 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE'; civId: CivId; targetCivId: CivId }
+  | { type: 'DECLARE_WAR' | 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId }
+  /** Gold, when given, is paid to the other court as the price of peace. */
+  | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number }
+  | { type: 'DEMAND_TRIBUTE'; civId: CivId; targetCivId: CivId; gold: number }
   | ({ type: 'TRADE_DEAL'; civId: CivId; targetCivId: CivId } & DealTerms)
   | {
       type: 'TRADE_DEAL';
@@ -157,6 +160,14 @@ export type SimEvent =
   | { type: 'GREAT_PERSON'; civId: CivId; count?: number }
   | { type: 'CARGO_CHANGED'; unitId: UnitId; shipId: UnitId; embarked: boolean }
   | { type: 'TURN_ENDED'; civId: CivId; nextCivId: CivId; turn: number }
+  | { type: 'WONDER_LOST'; cityId: CityId; wonderId: string; progress: number }
+  | { type: 'BUILDING_SOLD'; cityId: CityId; buildingId: string }
+  | { type: 'CITY_STARVED'; cityId: CityId; population: number }
+  | { type: 'QUEUE_ITEM_DROPPED'; cityId: CityId; kind: City['productionQueue'][number]['kind']; id: string }
+  | { type: 'CAPITAL_MOVED'; civId: CivId; cityId: CityId }
+  | { type: 'ALLY_JOINED_WAR'; civId: CivId; targetCivId: CivId; allyOfCivId: CivId }
+  | { type: 'BARBARIANS_APPEARED'; pos: GridCoord }
+  | { type: 'TRIBUTE_RESOLVED'; civId: CivId; targetCivId: CivId; gold: number; paid: boolean }
   | { type: 'COMMAND_REJECTED'; commandType: GameCommand['type']; reason: string };
 
 export interface CommandResult {

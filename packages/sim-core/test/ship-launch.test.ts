@@ -69,9 +69,11 @@ it('launches an Ancient Galley directly into ocean and retains a blockaded ship 
   const rush = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id });
   expect(rush.events[0]?.type).toBe('COMMAND_REJECTED');
   expect(rush.nextState.civs[0]!.gold).toBe(civ.gold);
+  // The blockaded order keeps its place and keeps stockpiling, up to the ship's cost.
   const waiting = applyCommand(state, { type: 'END_TURN', civId: civ.id }).nextState.cities[city.id]!;
   expect(waiting.productionQueue).toEqual(city.productionQueue);
-  expect(waiting.productionProgress).toBe(city.productionProgress);
+  expect(waiting.productionProgress).toBeGreaterThanOrEqual(city.productionProgress);
+  expect(waiting.productionProgress).toBeLessThanOrEqual(30);
 });
 
 it('preserves an existing ocean voyage on load without opening ocean for a coastal-only navy', () => {

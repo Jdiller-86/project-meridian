@@ -29,6 +29,9 @@ it.each(['symposium', 'trade_fair', 'arts_festival'])('%s needs its venue and pa
   expect(nextState.cities[city.id]!.cultureTotal - without.cities[city.id]!.cultureTotal).toBe(program.yield === 'culture' ? 60 : 0);
   expect(nextState.civs[0]!.greatPersonCulture! - without.civs[0]!.greatPersonCulture!).toBe(program.yield === 'culture' ? 60 : 0);
   nextState.activeCivIndex = 0;
+  // Programs rest between performances so they cannot be chained every turn.
+  expect(applyCommand(nextState,queue).events[0]?.type).toBe('COMMAND_REJECTED');
+  nextState.turn = nextState.cities[city.id]!.programReadyTurn![id]!;
   expect(applyCommand(nextState,queue).events[0]?.type).toBe('QUEUE_CHANGED');
 });
 

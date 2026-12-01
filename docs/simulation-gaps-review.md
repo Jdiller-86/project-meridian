@@ -135,6 +135,16 @@ Files:
 
 ## 3. Open findings and proposed changes
 
+> **Status (statecraft branch):** P0-1, P0-2 and P0-3 are implemented.
+> P0-1: `tsconfig.bench.json`, `@types/node`, and `typecheck:bench` (run by the
+> package `typecheck`). P0-2: `pnpm verify:sim` and `.github/workflows/sim-gates.yml`
+> (PRs run standard, rotated and map gates; the nightly run adds the human suite;
+> JSON logs upload as an artifact). P0-3: Option A, `bench/startPolicy.ts`. With no
+> proxy the player slot gets the AI start; with a proxy it gets the player start.
+> Runs report `startPolicy` and `test/startPolicy.test.ts` pins it. The gameplay
+> rules also changed (see [ai-statecraft.md](ai-statecraft.md)), so the section 1
+> numbers are superseded by [simulation-outcomes.md](simulation-outcomes.md).
+
 Ordered by value. Each item states the finding, the proposed change, and acceptance criteria.
 
 ### P0-1 — Put the benchmark under typechecking

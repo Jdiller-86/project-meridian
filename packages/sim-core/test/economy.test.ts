@@ -72,7 +72,7 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     expect(applyCommand(result.nextState,order).events[0]?.type).toBe('COMMAND_REJECTED');
   });
 
-  it('pauses inherited production and rejects a rush until the new owner qualifies', () => {
+  it('drops inherited production the new owner cannot build and keeps its stockpile', () => {
     const state = established(2026);
     const city = state.cities.city_rome_1!;
     city.productionQueue = [{ kind: 'building', id: 'university' }];
@@ -82,8 +82,9 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     expect(rush.events[0]?.type).toBe('COMMAND_REJECTED');
     expect(rush.nextState.civs[0]!.gold).toBe(1000);
     const turn = applyCommand(state, { type: 'END_TURN', civId: city.ownerCivId });
+    expect(turn.events).toContainEqual({ type: 'QUEUE_ITEM_DROPPED', cityId: city.id, kind: 'building', id: 'university' });
     expect(turn.nextState.cities[city.id]!.productionProgress).toBe(10);
-    expect(turn.nextState.cities[city.id]!.productionQueue).toEqual(city.productionQueue);
+    expect(turn.nextState.cities[city.id]!.productionQueue).toEqual([]);
   });
 
   it('founds a city with Settler, claims 3x3 ring, and updates Fog of War', () => {

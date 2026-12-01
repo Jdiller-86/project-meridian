@@ -1,5 +1,6 @@
 {
-  "maximumPercent": 20,
-  "fortifiedPercent": 10,
-  "garrisonArcherPercent": 5
+  "maximumPercent": 50,
+  "fortifiedPercent": 25,
+  "garrisonArcherPercent": 10,
+  "capitalPercent": 25
 }

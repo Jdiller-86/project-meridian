@@ -4,8 +4,9 @@ import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { depositCopies, rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { ECONOMIC_TARGET, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
-import { atWar, availableResource, relation, updateContacts } from './diplomacy.js';
+import { atWar, availableResource, pairKey, relation, updateContacts } from './diplomacy.js';
 import {
+  BALANCE,
   CIVS_BY_ID,
   EARTHWORKS_TECH,
   GOVERNMENTS_BY_ID,
@@ -31,6 +32,7 @@ import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, Civilization, GameState, Tile, Unit } from '../state/types.js';
 import { recomputeVisibility } from './visibility.js';
+import { stirBarbarians } from './barbarians.js';
 
 export interface CityYields {
   happyCap: number;
@@ -163,12 +165,22 @@ export function cityWorkforce(state: GameState, city: City) {
   plots.sort((a, b) => Number(b.locked) - Number(a.locked) ||
     Number(!!b.tile.improvement) - Number(!!a.tile.improvement) || b.score - a.score);
   const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
-  const activeWars = state.civs.filter(
-    r => r.id !== civ.id && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civ.id, r.id),
-  ).length;
-  const warWeariness = Math.min(2, activeWars);
+  const warWeariness = Math.min(BALANCE.warWeariness.maxPenalty, wearyWars(state, civ.id));
   const happyCap = Math.max(1, 3 + luxuries.length + buildingBonus(city.buildings, 'happiness') - warWeariness);
   return { plots, happyCap, workers: Math.min(city.population, happyCap, plots.length) };
+}
+
+/**
+ * Wars that weigh on the home front. A war you started is felt at once; a war
+ * forced on you is only resented once it has dragged past the grace period.
+ */
+export function wearyWars(state: GameState, civId: string): number {
+  return state.civs.filter(r => {
+    if (r.id === civId || r.templateId === 'barbarians' || isEliminated(state, r) || !atWar(state, civId, r.id)) return false;
+    const pair = state.diplomacy[pairKey(civId, r.id)];
+    if (!pair?.aggressor || pair.aggressor === civId) return true;
+    return state.turn - (pair.pastWarTurn ?? state.turn) >= BALANCE.warWeariness.defenderGraceTurns;
+  }).length;
 }
 
 export function terraformPlots(state: GameState, city: City) {
@@ -216,6 +228,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
   const governmentYield = (yieldType: 'gold' | 'science' | 'production') =>
     government?.yieldType === yieldType ? government.amount : government?.penaltyType === yieldType ? -government.penalty : 0;
   const handicap = campaignHandicap(state, civ);
+  const scale = 1 + handicap.yieldPercent / 100;
   const bonus = handicap.cityYield;
   const center = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
   const centerYield = tileYields(center, civ, city);
@@ -250,7 +263,6 @@ export function computeCityYields(state: GameState, city: City, workforce = city
     (city.buildings.includes('nuclear_plant') && city.buildings.includes('power_plant')
       ? (BUILDINGS_BY_ID.power_plant?.effects.productionMultiplier ?? 0)
       : 0);
-  const handicapScale = handicap.beneficiary === 'rival' ? 1 + bonus * 0.06 : 1;
   prod =
     Math.floor(
       prod *
@@ -269,8 +281,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
     science: Math.max(
       0,
       Math.floor(
-        (governmentYield('science') +
-          bonus +
+        (governmentYield('science') + bonus +
           Math.floor(
             (citizenScience +
               (city.isCapital ? 2 : 0) +
@@ -279,15 +290,15 @@ export function computeCityYields(state: GameState, city: City, workforce = city
               buildingBonus(city.buildings, 'science')) *
               (1 + scienceBonusPct),
           )) *
-          handicapScale,
+          scale,
       ),
     ),
     gold:
-      trade + governmentYield('gold') -
+      Math.floor(trade * scale) + governmentYield('gold') -
       city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
-    prod: Math.max(1, Math.floor((prod + bonus + governmentYield('production')) * handicapScale)),
+    prod: Math.max(1, Math.floor((prod + bonus + governmentYield('production')) * scale)),
     trade,
     culture,
   };
@@ -325,7 +336,7 @@ export function getAvailableBuilds(
       if (b.id === 'power_plant' && city.buildings.includes('nuclear_plant')) return false;
       return !city.buildings.includes(b.id);
     }
-    if (b.program) return city.buildings.includes(b.program.venue);
+    if (b.program) return city.buildings.includes(b.program.venue) && (city.programReadyTurn?.[b.id] ?? 0) <= state.turn;
     if (b.kind === 'project') {
       const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
       return built < capacity && (built + queued < capacity || city.productionQueue.some(p => p.id === b.id));
@@ -351,6 +362,23 @@ export function isProductionAvailable(builds: ReturnType<typeof getAvailableBuil
   return item.kind === 'unit'
     ? builds.units.some(u => u.id === item.id)
     : builds.buildings.some(b => b.id === item.id && (b.kind === 'module' ? 'wonder' : b.kind) === item.kind);
+}
+
+/**
+ * Why a queued order is not buildable this turn. 'waiting' orders resume on
+ * their own (a settler waiting for the city to grow, a ship waiting for a
+ * clear launch tile); 'unavailable' orders will never become buildable as-is.
+ */
+export function productionBlock(state: GameState, city: City, item: City['productionQueue'][number]): 'waiting' | 'unavailable' | null {
+  if (isProductionAvailable(getAvailableBuilds(state, city), item)) return null;
+  if (item.kind !== 'unit') return 'unavailable';
+  const civ = state.civs.find(c => c.id === city.ownerCivId)!;
+  const def = UNITS_BY_ID[item.id];
+  if (!def || (def.unlockTech && !civ.unlockedTechs.includes(def.unlockTech)) ||
+      !def.requiredResources.every(id => availableResource(state, civ.id, id as ResourceId) > 0)) return 'unavailable';
+  // Phased out by its own replacement.
+  if (def.upgradesTo && getAvailableBuilds(state, city).units.some(u => u.id === def.upgradesTo)) return 'unavailable';
+  return 'waiting';
 }
 
 export function latestGovernmentTier(civ: Civilization): TechDef | undefined {
@@ -413,6 +441,8 @@ export function completeCityProduction(
     if (state.scenarioId === 'exchange' && civ.isHuman && city.id === 'city_greece_1' && activeItem.id === 'trade_fair')
       state.scenarioFair = true;
     const program = BUILDINGS_BY_ID[activeItem.id]?.program;
+    if (program && BALANCE.economy.programCooldownTurns)
+      city.programReadyTurn = { ...city.programReadyTurn, [activeItem.id]: state.turn + BALANCE.economy.programCooldownTurns };
     if (activeItem.id === 'caravan') city.caravans = (city.caravans ?? 0) + 1;
     else if (program?.yield === 'gold') civ.gold += program.amount;
     else if (program?.yield === 'science') civ.techProgress += program.amount;
@@ -481,15 +511,28 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   const civ = state.civs.find((c) => c.id === civId);
   if (!civ) return events;
 
+  if (civ.templateId === 'barbarians') events.push(...stirBarbarians(state, civ));
   const civCities = Object.values(state.cities)
     .filter((c) => c.ownerCivId === civId)
     .sort((a, b) => a.id.localeCompare(b.id));
 
   const cityYieldMap = new Map(civCities.map((city) => [city.id, computeCityYields(state, city)]));
   const income = computeEmpireIncome(state, civ, cityYieldMap.values());
-  civ.gold = Math.max(0, civ.gold + income.gold);
+  civ.gold += income.gold;
+  // Bankruptcy: an empty treasury cannot pay upkeep, so the most expensive
+  // building is sold off rather than run for free (Civ V's rule).
+  for (let sold = 0; civ.gold < 0 && sold < BALANCE.economy.bankruptcySalesPerTurn; sold++) {
+    const sale = civCities.flatMap(city => city.buildings.map(id => ({city, id, upkeep: BUILDINGS_BY_ID[id]?.maintenance ?? 0})))
+      .filter(b => b.upkeep > 0)
+      .sort((a, b) => b.upkeep - a.upkeep || a.city.population - b.city.population || a.city.id.localeCompare(b.city.id) || a.id.localeCompare(b.id))[0];
+    if (!sale) break;
+    sale.city.buildings = sale.city.buildings.filter(id => id !== sale.id);
+    events.push({ type: 'BUILDING_SOLD', cityId: sale.city.id, buildingId: sale.id });
+  }
+  civ.gold = Math.max(0, civ.gold);
 
-  // 4. Tech Progress
+  // 4. Tech Progress. Science earned with no discovery chosen is banked, not lost.
+  if (!civ.activeTechId) civ.techProgress += income.science;
   if (civ.activeTechId) {
     const tech = TECHS_BY_ID[civ.activeTechId];
     if (tech) {
@@ -516,7 +559,15 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   for (const city of civCities) {
     events.push(...advanceCaravans(state,city));
     const yields = cityYieldMap.get(city.id)!;
-    city.foodProgress = Math.max(0, city.foodProgress + yields.netFood);
+    city.foodProgress += yields.netFood;
+    if (city.foodProgress < 0) {
+      city.foodProgress = 0;
+      if (BALANCE.economy.starvation && city.population > 1 && yields.netFood < 0) {
+        city.population -= 1;
+        city.lockedTiles = city.lockedTiles.slice(0, city.population);
+        events.push({ type: 'CITY_STARVED', cityId: city.id, population: city.population });
+      }
+    }
     const needed = foodToGrow(city.population);
     if (city.foodProgress >= needed) {
       city.population += 1;
@@ -525,12 +576,31 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
       events.push({ type: 'CITY_GREW', cityId: city.id, population: city.population });
     }
 
-    const activeItem = city.productionQueue[0];
-    const available = activeItem && isProductionAvailable(getAvailableBuilds(state, city), activeItem);
-    if (activeItem?.kind === 'wonder' && !available) {
+    let activeItem = city.productionQueue[0];
+    let available = activeItem && isProductionAvailable(getAvailableBuilds(state, city), activeItem);
+    // Orders that can no longer be built leave the queue. Their hammers stay in
+    // the city's stockpile and carry into the next order, so a lost wonder race
+    // costs the wonder, not the work.
+    // A queued unit made obsolete by research is built as its replacement.
+    const obsolete = activeItem?.kind === 'unit' && !available && UNITS_BY_ID[activeItem.id]?.upgradesTo;
+    if (obsolete && getAvailableBuilds(state, city).units.some(u => u.id === obsolete)) {
+      activeItem = city.productionQueue[0] = { kind: 'unit', id: obsolete };
+      available = true;
+    }
+    while (activeItem && !available && productionBlock(state, city, activeItem) === 'unavailable') {
       city.productionQueue.shift();
-      city.productionProgress = 0;
       delete city.bankTurns;
+      if (activeItem.id === 'world_bank') city.productionProgress = 0;
+      events.push(activeItem.kind === 'wonder'
+        ? { type: 'WONDER_LOST', cityId: city.id, wonderId: activeItem.id, progress: city.productionProgress }
+        : { type: 'QUEUE_ITEM_DROPPED', cityId: city.id, kind: activeItem.kind, id: activeItem.id });
+      activeItem = city.productionQueue[0];
+      available = activeItem && isProductionAvailable(getAvailableBuilds(state, city), activeItem);
+    }
+    if (activeItem && !available) {
+      // Waiting on growth or a free launch tile: keep stockpiling up to the cost.
+      const cost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
+      city.productionProgress = Math.min(cost, city.productionProgress + yields.prod);
     } else if (activeItem?.id === 'world_bank') {
       city.bankTurns = (city.bankTurns ?? 0) + 1;
       city.productionProgress = city.bankTurns;

@@ -1,6 +1,8 @@
-import { CIVS_BY_ID, TECH_LIST, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { CIVS_BY_ID, RESOURCES_BY_ID, TECH_LIST, TERRAIN_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
+import { temperament } from './warPlanning.js';
 import type { Civilization, GameState } from '../state/types.js';
-import { atWar } from '../systems/diplomacy.js';
+import { atWar, relation } from '../systems/diplomacy.js';
 import { CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
 
 const PATH_ORDER: VictoryPath[] = ['domination', 'tech', 'cultural', 'economic'];
@@ -129,7 +131,42 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   if (civ.arrivalTurn !== undefined) score.tech += 0.5;
   if (hasSpaceFlight && hasApollo && modules === 0) score.tech += 0.15;
 
+  // This match's temperament and the land the civ actually holds.
+  const mood = temperament(state, civ);
+  const terrain = environment(state, civ);
+  for (const path of PATH_ORDER) score[path] += mood.paths[path] + terrain[path];
+
   return score;
+}
+
+/**
+ * How the map shapes ambitions. An isolated civ has no one to conquer cheaply;
+ * a crowded one must fight for room. Strategic resources arm a war, luxuries
+ * and coastline feed culture and trade.
+ */
+export function environment(state: GameState, civ: Civilization): Record<VictoryPath, number> {
+  const owned = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
+  const lean = { domination: 0, tech: 0, cultural: 0, economic: 0 };
+  if (!owned.length) return lean;
+  const { width, height, tiles } = state.map;
+  const foreign = Object.values(state.cities).filter(c => c.ownerCivId !== civ.id &&
+    relation(state, civ.id, c.ownerCivId).met);
+  const neighbours = foreign.filter(c => owned.some(o => chebyshevDistance(o.pos, c.pos, width) <= 7)).length;
+  if (neighbours === 0) {
+    lean.domination -= 0.08;
+    lean.tech += 0.03;
+    lean.economic += 0.02;
+  } else if (neighbours >= 3) lean.domination += 0.06;
+  const holdings = civ.resources ?? {};
+  const strategic = Object.keys(holdings).filter(id => RESOURCES_BY_ID[id]?.category === 'strategic' && (holdings as Record<string, number>)[id]! > 0).length;
+  const luxuries = Object.keys(holdings).filter(id => RESOURCES_BY_ID[id]?.category === 'luxury' && (holdings as Record<string, number>)[id]! > 0).length;
+  lean.domination += Math.min(0.06, strategic * 0.02);
+  lean.cultural += Math.min(0.04, luxuries * 0.01);
+  lean.economic += Math.min(0.03, luxuries * 0.01);
+  const coastal = owned.filter(c => getNeighbors8(c.pos, width, height).some(n =>
+    TERRAIN_BY_ID[tiles[n.y * width + n.x]!.terrain]?.domain === 'naval')).length;
+  if (coastal / owned.length > 0.5) lean.economic += 0.04;
+  return lean;
 }
 
 /**

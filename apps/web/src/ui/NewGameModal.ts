@@ -64,11 +64,11 @@ export class NewGameModal {
     forces.trigger.setAttribute('aria-describedby', 'forces-help');
     const describe = () => {
       const level = DIFFICULTIES[difficulty.value as Difficulty];
-      const bonus = level.cityYield;
-      form.querySelector('#difficulty-help')!.textContent = bonus
+      const opening = level.cityYield ? ', +' + level.cityYield + ' science and production per city' : '';
+      form.querySelector('#difficulty-help')!.textContent = level.beneficiary !== 'none'
         ? (level.beneficiary === 'player' ? 'You receive ' : 'Each rival receives ') +
-          level.startingGold + ' extra starting gold, +' + bonus +
-          ' science and production per city each turn, and +' + level.strengthPercent + '% unit strength.'
+          level.startingGold + ' extra starting gold' + opening + ', +' + level.yieldPercent +
+          '% city production, science and gold, and +' + level.strengthPercent + '% unit strength.'
         : 'You and your rivals start on equal terms.';
       form.querySelector('#forces-help')!.textContent = openings[forces.value as StartingForces];
       form.querySelector('#world-help')!.textContent = worlds[world.value as WorldType];

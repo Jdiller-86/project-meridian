@@ -800,7 +800,7 @@ export function restoreGameState(saved: GameState): GameState {
           !owners.has(o.fromCivId) ||
           !owners.has(o.toCivId) ||
           o.fromCivId === o.toCivId ||
-          !['peace', 'friendship', 'alliance', 'trade'].includes(o.kind) ||
+          !['peace', 'friendship', 'alliance', 'trade', 'tribute'].includes(o.kind) ||
           !Number.isSafeInteger(o.expiresTurn) ||
           (o.kind === 'trade' &&
             (!o.terms ||

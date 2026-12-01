@@ -2,49 +2,57 @@
   "Settler": {
     "beneficiary": "player",
     "startingGold": 80,
-    "cityYield": 3,
-    "strengthPercent": 15
+    "yieldPercent": 40,
+    "strengthPercent": 15,
+    "cityYield": 2
   },
   "Chieftain": {
     "beneficiary": "player",
     "startingGold": 50,
-    "cityYield": 2,
-    "strengthPercent": 10
+    "yieldPercent": 25,
+    "strengthPercent": 10,
+    "cityYield": 2
   },
   "Warlord": {
     "beneficiary": "player",
     "startingGold": 25,
-    "cityYield": 1,
-    "strengthPercent": 5
+    "yieldPercent": 12,
+    "strengthPercent": 5,
+    "cityYield": 1
   },
   "Prince": {
     "beneficiary": "none",
     "startingGold": 0,
-    "cityYield": 0,
-    "strengthPercent": 0
+    "yieldPercent": 0,
+    "strengthPercent": 0,
+    "cityYield": 0
   },
   "King": {
     "beneficiary": "rival",
     "startingGold": 25,
-    "cityYield": 1,
-    "strengthPercent": 5
+    "yieldPercent": 12,
+    "strengthPercent": 5,
+    "cityYield": 0
   },
   "Emperor": {
     "beneficiary": "rival",
     "startingGold": 50,
-    "cityYield": 2,
-    "strengthPercent": 10
+    "yieldPercent": 25,
+    "strengthPercent": 10,
+    "cityYield": 0
   },
   "Immortal": {
     "beneficiary": "rival",
     "startingGold": 75,
-    "cityYield": 3,
-    "strengthPercent": 15
+    "yieldPercent": 40,
+    "strengthPercent": 15,
+    "cityYield": 0
   },
   "Deity": {
     "beneficiary": "rival",
     "startingGold": 100,
-    "cityYield": 4,
-    "strengthPercent": 20
+    "yieldPercent": 60,
+    "strengthPercent": 20,
+    "cityYield": 0
   }
 }

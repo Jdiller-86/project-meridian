@@ -2,9 +2,9 @@ import { renderCourtRecord } from './courtRecord.js';
 import type { HistoryEntry } from './eventHistory.js';
 import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
-import { CIVS_BY_ID } from '@meridian/content';
+import { BALANCE, CIVS_BY_ID } from '@meridian/content';
 import {
-  canOfferAlliance, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
+  assessPeace, assessTribute, canOfferAlliance, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
   type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
@@ -126,6 +126,8 @@ export class DiplomacyScreen {
                 ? `${senderName} proposes a formal Alliance.`
                 : offer.kind === 'friendship'
                   ? `${senderName} proposes a Declaration of Friendship.`
+                  : offer.kind === 'tribute'
+                    ? `${senderName} demands ${offer.terms!.request.gold} gold in tribute. Refusing will be remembered and may lead to war.`
                   : `${senderName} proposes a trade: they offer ${describeSide(offer.terms!.offer)} for ${describeSide(offer.terms!.request)}.`;
           text.textContent = summary;
           const btns = document.createElement('div');
@@ -211,6 +213,15 @@ export class DiplomacyScreen {
       'Peace Treaty / Shared War': pair.status === 'alliance' ? 'Your civilizations are allies.' : (pair.treaty || (pair.truceUntil ?? 0) > state.turn) ? 'You have signed a peace treaty.' : 'You share an enemy.',
       'Victory Threat': 'Your progress toward victory worries this court.',
       'Past War': 'Your civilizations have been at war. The grievance fades over time.',
+      'Declared War on Us': 'You declared war on this court. They have not forgotten.',
+      'Holds Our Cities': 'You hold cities this court founded. They want them back.',
+      'Past Dealings': (pair.memories?.[rival.id] ?? []).filter(m => m.until > state.turn).map(m => ({
+        refused_tribute: 'You refused their demand for tribute',
+        paid_tribute: 'You paid them tribute',
+        extorted: 'You extorted tribute from them',
+        honored_pact: 'You honoured your defensive pact with them',
+        betrayed: 'You betrayed your pact with them',
+      })[m.kind] + ' (until turn ' + m.until + ').').join(' '),
     };
     const active = (Object.keys(reasons) as (keyof typeof factors)[]).filter(key => factors[key])
       .sort((a, b) => Math.abs(factors[b]) - Math.abs(factors[a]) ||
@@ -285,27 +296,55 @@ export class DiplomacyScreen {
       button.onclick = begin;
       row.append(button,note); return row;
     })));
+    if (!war && !rivalIsHuman) {
+      const gold = tributeAmount(state, rival);
+      const verdictT = assessTribute(state, human.id, rival.id, gold);
+      const row = document.createElement('div'), button = document.createElement('button'), note = document.createElement('small');
+      button.id = 'dip-demand_tribute'; button.className = 'hud-btn'; button.type = 'button';
+      button.textContent = 'Demand ' + gold + ' gold tribute';
+      const cooling = (human.lastTributeDemand ?? -Infinity) + BALANCE.tribute.cooldownTurns > state.turn;
+      button.disabled = gold < 1 || cooling || pair.status !== 'peace' || friends || (pair.truceUntil ?? 0) > state.turn;
+      note.id = button.id + '-note';
+      note.textContent = button.disabled ? (cooling ? 'You demanded tribute too recently.' : 'Not possible under your current relations.')
+        : (verdictT.accept ? 'They fear your army and would likely pay. ' : verdictT.reason + ' ') + 'A refusal angers your own court; payment angers theirs.';
+      button.setAttribute('aria-describedby', note.id);
+      button.onclick = () => this.issue({ ...parties, type: 'DEMAND_TRIBUTE', gold }, 'Tribute demand sent to ' + def.name + '.', 'dip-receipt');
+      row.append(button, note);
+      byId('dip-envoys').append(row);
+    }
     const treaty = byId<HTMLButtonElement>('dip-treaty-action');
-    treaty.hidden = pair.status === 'alliance';
-    treaty.disabled = !war && !canOfferAlliance(pair, state.turn);
-    treaty.textContent = war ? 'Propose peace' : 'Offer alliance';
-    treaty.onclick = () => rivalIsHuman
+    const allied = pair.status === 'alliance';
+    // A computer court weighs the war before it signs; show its terms up front.
+    const verdict = war && !rivalIsHuman ? assessPeace(state, rival.id, human.id) : undefined;
+    const price = verdict && !verdict.accept && verdict.price > 0 ? verdict.price : 0;
+    const peaceRefusal = war && !rivalIsHuman ? peaceBlock(state, human.id, rival.id, price) : undefined;
+    treaty.hidden = false;
+    treaty.disabled = war ? !!peaceRefusal : !allied && !canOfferAlliance(pair, state.turn);
+    treaty.textContent = war ? (price ? 'Offer ' + price + ' gold for peace' : 'Propose peace') : allied ? 'Dissolve alliance' : 'Offer alliance';
+    treaty.onclick = () => allied
+      ? this.issue({ ...parties, type: 'CANCEL_ALLIANCE' }, 'Alliance with ' + def.name + ' dissolved.', 'dip-war')
+      : rivalIsHuman
       ? this.issue(
           { type: 'PROPOSE_DIPLOMACY', civId: human.id, recipientCivId: rival.id, kind: war ? 'peace' : 'alliance' },
           (war ? 'Peace' : 'Alliance') + ' proposal sent to ' + def.name + '.',
           'dip-war',
         )
-      : this.issue({ ...parties, type: war ? 'OFFER_PEACE' : 'OFFER_ALLIANCE' },
-          war ? 'Peace agreed with ' + def.name + '.' : 'Alliance formed with ' + def.name + '.', 'dip-war');
-    byId('dip-treaty-note').textContent = war ? 'Peace ends hostilities, reopens trade and reveals both sides’ cities.' :
-      pair.status === 'alliance' ? 'Allied courts share the locations of every city.' :
+      : this.issue(war ? { ...parties, type: 'OFFER_PEACE', ...(price && { gold: price }) } : { ...parties, type: 'OFFER_ALLIANCE' },
+          war ? 'Peace agreed with ' + def.name + (price ? ' for ' + price + ' gold.' : '.') : 'Alliance formed with ' + def.name + '.', 'dip-war');
+    byId('dip-treaty-note').textContent = war ? (peaceRefusal ?? (price ? verdict!.reason + ' Paying ends hostilities.' :
+      'Peace ends hostilities, reopens trade and reveals both sides’ cities.')) :
+      allied ? 'Allied courts share every city location and defend each other: if either is attacked, the other joins the war.' :
       denounced ? 'An alliance must wait until turn ' + pair.denouncedUntil + '.' :
       friends || deals.length ? 'Your courts can now sign an alliance and keep sharing city maps.' : 'Declare friendship or sign a supply agreement to unlock an alliance.';
     byId('dip-war').hidden = war;
     byId<HTMLButtonElement>('dip-war').disabled = friends;
     if (war || friends) this.reviewWar(false);
+    const defenders = state.civs.filter(c => c.id !== rival.id && c.id !== human.id && c.templateId !== 'barbarians' &&
+      !isEliminated(state, c) && relation(state, c.id, rival.id).status === 'alliance' &&
+      relation(state, c.id, human.id).status !== 'alliance' && relation(state, c.id, human.id).status !== 'war');
     byId('dip-war-terms').textContent = 'Declare war on ' + def.name + '? ' +
-      (pair.status === 'alliance' ? 'This breaks your alliance. ' : '') +
+      (pair.status === 'alliance' ? 'This betrays your alliance, and every court will remember it. ' : '') +
+      (defenders.length ? 'Their allies ' + defenders.map(c => CIVS_BY_ID[c.templateId]!.name).join(' and ') + ' will join the war against you. ' : '') +
       (deals.length ? 'All ' + (deals.length === 1 ? 'trade with this court ends' : deals.length + ' trade agreements end') + ' immediately.' : 'Your units may attack each other immediately.');
     byId('dip-confirm').onclick = () => {
       this.reviewWar(false);

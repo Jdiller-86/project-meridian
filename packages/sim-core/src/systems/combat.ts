@@ -1,13 +1,13 @@
 import { visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
-import { BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, POSITION_DEFENSE, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, POSITION_DEFENSE, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
 import type { CombatTerrain, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { getTileVisibility, recomputeVisibility } from './visibility.js';
-import { atWar, relation, TRADE_DURATION } from './diplomacy.js';
-import { isEliminated } from './victory.js';
+import { atWar, recordWarScore, relation, TRADE_DURATION } from './diplomacy.js';
+import { ensureCapital, isEliminated } from './victory.js';
 import { isCoastEmbarked } from './units.js';
 
 export interface CombatModifier {
@@ -65,6 +65,11 @@ function positionDefense(tile: Tile, city?: City, opponent?: Unit, unit?: Unit) 
   let wallBonus = 0;
   if (city && (!unit || city.ownerCivId === unit.ownerCivId)) {
     if (unit?.typeId === 'archer') add('Garrison Archer', POSITION_DEFENSE.garrisonArcherPercent);
+    if (city.isCapital) {
+      const palace = POSITION_DEFENSE.capitalPercent / 100;
+      modifiers.push({ label: 'Palace', value: palace });
+      wallBonus += palace;
+    }
     for (const id of city.buildings) {
       const building = BUILDINGS_BY_ID[id];
       if (!building?.effects.cityDefenseBonus) continue;
@@ -95,11 +100,11 @@ export function computeEffectiveStrength(
     if (isAttacker && unit.typeId === 'knight') baseStat += effect?.knightAttack ?? 0;
     if (!isAttacker && unit.typeId === 'pikeman') baseStat += effect?.pikemanDefense ?? 0;
   }
-  const armyMult = unit.isArmy ? 2.25 : 1.0;
+  const armyMult = unit.isArmy ? BALANCE.combat.armyMultiplier : 1.0;
 
   const modifiers: CombatModifier[] = [];
   if (unit.isArmy) {
-    modifiers.push({ label: 'Army (2.25x)', value: 2.25 });
+    modifiers.push({ label: 'Army (' + armyMult + 'x)', value: armyMult });
   }
 
   let modPct = campaignHandicap(state, civ).strengthPercent / 100;
@@ -112,11 +117,11 @@ export function computeEffectiveStrength(
     modifiers.push({ label: terrain.name, value: terrainBonus });
   }
   if (unit.veteranTier === 1) {
-    modPct += 0.5;
-    modifiers.push({ label: 'Veteran', value: 0.5 });
+    modPct += BALANCE.combat.veteranBonus;
+    modifiers.push({ label: 'Veteran', value: BALANCE.combat.veteranBonus });
   } else if (unit.veteranTier === 2) {
-    modPct += 0.75;
-    modifiers.push({ label: 'Elite', value: 0.75 });
+    modPct += BALANCE.combat.eliteBonus;
+    modifiers.push({ label: 'Elite', value: BALANCE.combat.eliteBonus });
   }
 
   if (isAttacker) {
@@ -231,7 +236,9 @@ export function siteDefense(state: GameState, tile: Tile) {
   if (!city && !tile.hasBarbarianCamp) return null;
   const base = SITE_DEFENSES[city ? 'city' : 'camp'];
   const ownerCiv = city ? state.civs.find((c) => c.id === city.ownerCivId) : undefined;
-  const scaled = city && ownerCiv ? { ...base, strength: base.strength + (ownerCiv.era - 1) } : base;
+  const byEra = 'strengthByEra' in base ? base.strengthByEra : undefined;
+  const scaled = city && ownerCiv
+    ? { ...base, strength: byEra?.[ownerCiv.era - 1] ?? base.strength + (ownerCiv.era - 1) } : base;
   return {
     owner: city?.ownerCivId ?? 'civ_barbarians', name: city ? city.name + ' militia' : 'Camp guards',
     hp: tile.siteDefenseHp ?? base.hp, base: scaled, city,
@@ -327,26 +334,32 @@ function canWithdraw(attacker: Unit, defender: Unit | null) {
 
 function awardWinPromotion(unit: Unit): void {
   unit.winsCount += 1;
-  if (unit.winsCount >= 4 && unit.veteranTier < 2) {
+  if (unit.winsCount >= BALANCE.combat.eliteWins && unit.veteranTier < 2) {
     unit.veteranTier = 2;
-  } else if (unit.winsCount >= 2 && unit.veteranTier < 1) {
+  } else if (unit.winsCount >= BALANCE.combat.veteranWins && unit.veteranTier < 1) {
     unit.veteranTier = 1;
   }
 }
 
-function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | undefined {
-  attacker.pos = { x: tile.x, y: tile.y };
-  for (const id of attacker.cargoUnitIds) state.units[id]!.pos = { ...attacker.pos };
+function scoreKill(state: GameState, winner: string, loser: Unit) {
+  recordWarScore(state, winner, loser.ownerCivId, loser.isArmy ? BALANCE.warScore.armyKill : BALANCE.warScore.unitKill);
+}
+
+function occupyTile(state: GameState, attacker: Unit, tile: Tile, events: SimEvent[]): string | undefined {
   const city = getCityAt(state, tile);
-  if (!city || city.ownerCivId === attacker.ownerCivId) return;
-  if (attacker.ownerCivId === 'civ_barbarians') {
-    // Barbarian raiders pillage gold and population rather than operating a civilized city.
+  if (city && city.ownerCivId !== attacker.ownerCivId && attacker.ownerCivId === 'civ_barbarians') {
+    // Barbarian raiders sack the town and fall back: they pillage gold,
+    // population and the work in progress but never hold a civilized city.
     const victim = state.civs.find((c) => c.id === city.ownerCivId);
     if (victim) victim.gold = Math.max(0, victim.gold - city.population * 10);
     if (city.population > 1) city.population -= 1;
     city.productionProgress = 0;
+    tile.siteDefenseHp = 1;
     return;
   }
+  attacker.pos = { x: tile.x, y: tile.y };
+  for (const id of attacker.cargoUnitIds) state.units[id]!.pos = { ...attacker.pos };
+  if (!city || city.ownerCivId === attacker.ownerCivId) return;
   const civ = state.civs.find((c) => c.id === attacker.ownerCivId)!;
   const reward = city.population * 10;
   civ.gold += Math.floor(
@@ -354,8 +367,11 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | unde
       (1 + (civ.era >= 3 ? (CIVS_BY_ID[civ.templateId]?.effects.conquestGoldMultiplier ?? 0) : 0)),
   );
   const previousOwner = city.ownerCivId;
+  const wasOriginalCapital = city.id === 'city_' + state.civs.find(c => c.id === previousOwner)?.templateId + '_1';
+  recordWarScore(state, attacker.ownerCivId, previousOwner,
+    wasOriginalCapital ? BALANCE.warScore.capitalCapture : BALANCE.warScore.cityCapture);
   city.ownerCivId = attacker.ownerCivId;
-  city.isCapital = city.id === 'city_' + civ.templateId + '_1';
+  city.isCapital = false;
   city.loyalty = 50;
   city.loyaltyLoss = 0;
   city.productionQueue = [];
@@ -388,6 +404,7 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | unde
       { aggressor: attacker.ownerCivId, victim: previousOwner, change, until: state.turn + TRADE_DURATION },
     ];
   }
+  events.push(...ensureCapital(state, attacker.ownerCivId), ...ensureCapital(state, previousOwner));
   return city.id;
 }
 
@@ -434,7 +451,10 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
     if (damage) recordDamage();
     if (hp === 0 && defender) {
       removeUnit(defender);
-      if (!settler) awardWinPromotion(attacker);
+      if (!settler) {
+        awardWinPromotion(attacker);
+        scoreKill(state, attacker.ownerCivId, defender);
+      }
     }
     return [{type:'RANGED_ATTACK_RESOLVED', ...sides, damage, defenderHpAfter:hp}];
   }
@@ -455,6 +475,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
   if (attackerWon) {
     if (defender) removeUnit(defender);
     if (!settler && battle.hp > 0) awardWinPromotion(attacker);
+    if (defender && !settler) scoreKill(state, attacker.ownerCivId, defender);
     if (settler) {
       goldLooted = 30;
       state.civs.find(c => c.id === attacker.ownerCivId)!.gold += goldLooted;
@@ -465,7 +486,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
     if (!airRaid && !siteStillDefends && !Object.values(state.units).some(u =>
       u.ownerCivId !== attacker.ownerCivId && u.pos.x === tile.x && u.pos.y === tile.y)) {
       if (site && site.owner !== attacker.ownerCivId) delete tile.siteDefenseHp;
-      capturedCityId = occupyTile(state, attacker, tile);
+      capturedCityId = occupyTile(state, attacker, tile, events);
       events.push(...visitSite(state, attacker.ownerCivId, tile));
       for (const e of events) if (e.type === 'SITE_DISCOVERED' && e.site === 'camp' && e.reward.kind === 'gold')
         goldLooted += e.reward.amount;
@@ -473,7 +494,11 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
   } else {
     recordDamage();
     removeUnit(attacker);
-    if (defender) awardWinPromotion(defender);
+    if (defender) {
+      awardWinPromotion(defender);
+      scoreKill(state, defender.ownerCivId, attacker);
+    } else if (site) recordWarScore(state, site.owner, attacker.ownerCivId,
+      attacker.isArmy ? BALANCE.warScore.armyKill : BALANCE.warScore.unitKill);
   }
   events.unshift({type:'COMBAT_RESOLVED', ...sides, attackerHpAfter:attacker.hp, defenderHpAfter:attackerWon ? 0 : hp,
     attackerWon, capturedCityId, goldLooted:goldLooted || undefined});

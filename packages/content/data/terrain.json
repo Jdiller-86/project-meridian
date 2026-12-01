@@ -33,7 +33,7 @@
     "moveCost": 2,
     "passable": true,
     "domain": "land",
-    "defenseBonus": 0.15,
+    "defenseBonus": 0.2,
     "notes": "Strong early production and ambush cover"
   },
   {
@@ -45,7 +45,7 @@
     "moveCost": 2,
     "passable": true,
     "domain": "land",
-    "defenseBonus": 0.1,
+    "defenseBonus": 0.25,
     "notes": "Mines and defensive chokepoints"
   },
   {

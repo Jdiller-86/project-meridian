@@ -22,8 +22,9 @@ for (const scenario of SCENARIOS) {
     const home = 'city_' + scenario.player + '_1';
     const partner = 'city_' + scenario.rival + '_1';
     const second = 'city_' + scenario.player + '_scenario';
+    // A city program rests between performances; wait for it like a player would.
     const produce = (cityId:string,kind:'building'|'project'|'wonder',id:string) =>
-      order({type:'QUEUE_PRODUCTION',cityId,kind,id});
+      (state.cities[cityId]?.programReadyTurn?.[id] ?? 0) <= state.turn && order({type:'QUEUE_PRODUCTION',cityId,kind,id});
     switch (scenario.id) {
       case 'shrines':
         order({type:'FOUND_CITY',settlerId:'expedition_0'});

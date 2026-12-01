@@ -1,0 +1,100 @@
+# AI statecraft and the rules it plays by
+
+This note explains how computer rivals decide on war, peace, tribute and
+alliances, and the rule changes that made those decisions matter. Every number
+below lives in `packages/content/data/balance.json` (validated by `BALANCE` in
+`packages/content/src/index.ts`), so tuning never touches logic files.
+
+The model follows the Civilization IV AI (BetterAI lineage) with ideas from
+Civilization V and VI: leaders have flavours with a per-match random component,
+wars are planned before they are declared, peace is negotiated from war success,
+and courts remember what you did to them.
+
+## War planning (`packages/sim-core/src/ai/warPlanning.ts`)
+
+`warDesire(state, civ, target, plan)` scores one possible war. The AI declares
+when the score reaches the threshold (8), or a little lower against a civ that
+is close to winning. Each factor is shown in the returned `factors` map:
+
+| Factor | What it measures |
+| --- | --- |
+| Military balance | Attacker coalition vs defender coalition. Allies count at 60%, because defensive pacts bring them in. |
+| Distance | Nearest pair of cities. Neighbours are tempting, far shores are not. |
+| Opinion | The leader's relationship score, excluding denunciations (a warning is not a cause). |
+| Lost cities | +3 for every city this civ founded that the target now holds (revanchism). |
+| Victory threat | The target is close to any victory: everyone gangs up on a runaway leader. |
+| Target distracted | The target is already at war elsewhere. |
+| Other fronts | −4 for each war the planner is already fighting. |
+| Spoils | Unwalled cities in reach, wonders, strategic resources the planner lacks. |
+| Temperament | Personality military flavour, Aggressive style, and this match's boldness. |
+| War plan | The planner's current victory path. |
+| Early peace | No conquest before turn 30, fading in until turn 80. |
+
+Operations (`ai/operations.ts`) stage an army against a peaceful target only
+when the planner is within two points of wanting that war: the AI prepares
+first, then declares, as Civ IV's `WARPLAN_PREPARING` does. Non-aggressive
+leaders denounce before they strike.
+
+## Temperament and the map (`temperament`, `environment`)
+
+Each leader gets a per-match temperament derived from the game seed and civ id:
+a boldness offset for war planning and a lean toward each victory path. It
+replays identically from a save but differs between matches, so Rome is not
+the same opponent every game.
+
+`environment()` reads the civ's position: no neighbours within 7 tiles turns it
+away from conquest and toward science and trade; three or more pushes it toward
+conquest; strategic resources arm a war; luxuries and a coastal empire favour
+culture and trade. Victory-path scores add both on top of the leader's style.
+
+## Peace (`assessPeace` in `systems/diplomacy.ts`)
+
+Peace is no longer granted on request. The receiving court weighs:
+
+- War score: kills and captures each side has made in this war (capped).
+- Coalition strength on both sides.
+- War length (weariness) and how many of its own cities are under threat.
+- Other wars it is fighting, its opinion of the enemy, its temperament and plan.
+- Consolidation: a court that has already taken real ground grows content.
+- Whether ending the war would hand a near-winner the game.
+
+The result is accept, refuse, or a price in gold. A beaten court that cannot
+pay can still buy peace by emptying its treasury. No court talks during the
+first few turns of a war unless it is already losing badly. The diplomacy
+screen and the advisor show these terms before you offer.
+
+## Alliances, tribute and memory
+
+- **Defensive pacts.** Declaring war on a civ brings its allies into the war.
+  Declaring war on your own ally is betrayal, remembered by the victim and
+  penalised by every witness. A court dissolves an alliance it no longer values.
+- **Tribute.** A court with at least twice the coalition strength of a peaceful
+  neighbour may demand gold (Aggressive leaders, or anyone on a conquest plan).
+  Humans can demand tribute too. A refusal is remembered by the demander and
+  raises its desire for war, while paying earns its goodwill and the payer's
+  resentment.
+- **Memory.** Relationship factors now include declarations of war against the
+  observer (fading over 40 turns), cities it founded that you hold, and timed
+  memories of tribute, betrayal and honoured pacts.
+
+## Rules that make these choices matter
+
+| Rule | Change |
+| --- | --- |
+| Bankruptcy | When upkeep would take the treasury below zero, the most expensive building is sold. The AI weighs upkeep before it builds. |
+| War weariness | A war you declare is felt at once; a war declared on you only after a grace period. |
+| Difficulty | Handicaps are percentages of city output. Only the easy player levels add a small flat opening bonus. |
+| Combat | Defensive cap 50% (terrain, fortify, garrison archer); walls +50% and palace +25% on top; Veteran +25% at 2 wins, Elite +50% at 5; Army ×2.0; city militia by era 2 / 3.5 / 5.5 / 8. |
+| Wonders | A lost wonder race keeps its production for the next order and says so. |
+| Production | Orders that can never be built leave the queue with a notice; obsolete units are built as their replacement; waiting orders keep stockpiling. |
+| Programs | Festivals, fairs and symposia rest six turns after each performance. |
+| Loyalty | Pressure comes from nearby cities (6 tiles), not whole empires. Allies and friends exert none. A flipped city's garrison marches out instead of defecting. |
+| Capitals | The palace moves to the largest city when the capital falls and returns when it is retaken. |
+| Food | Starving cities shrink. Science earned with no research chosen is banked. |
+| Barbarians | New camps rise in unwatched wilderness until the industrial age; raiders match the leading era and sack towns without holding them. |
+
+## Tests
+
+`packages/sim-core/test/statecraft.test.ts` covers each rule and AI decision
+above. The benchmark adds an `exploiter` human proxy (war/peace cycling,
+ignoring upkeep, festival spam) with a win-rate ceiling in `pnpm sim-bench-human`.

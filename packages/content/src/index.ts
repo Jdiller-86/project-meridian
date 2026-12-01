@@ -15,6 +15,7 @@ import techsJson from '../data/techs.json' with { type: 'json' };
 import buildingsJson from '../data/buildings.json' with { type: 'json' };
 import resourcesJson from '../data/resources.json' with { type: 'json' };
 import civsJson from '../data/civs.json' with { type: 'json' };
+import balanceJson from '../data/balance.json' with { type: 'json' };
 import {
   BuildingDefSchema,
   CivDefSchema,
@@ -84,18 +85,54 @@ export type Difficulty = keyof typeof difficulties;
 const handicap = z.object({
   beneficiary: z.enum(['player', 'rival', 'none']),
   startingGold: z.number().int().nonnegative(),
-  cityYield: z.number().int().nonnegative(),
+  yieldPercent: z.number().int().nonnegative().max(200),
+  /** Flat opening help, allowed only for the player side of the easy levels. */
+  cityYield: z.number().int().nonnegative().max(3),
   strengthPercent: z.number().int().nonnegative(),
 });
-export const DIFFICULTIES = z.record(z.enum(Object.keys(difficulties) as Difficulty[]), handicap).parse(difficulties);
+export const DIFFICULTIES = z.record(z.enum(Object.keys(difficulties) as Difficulty[]),
+  handicap.refine(level => level.beneficiary === 'player' || level.cityYield === 0, 'Rival handicaps are percentages only')).parse(difficulties);
 
 export const POSITION_DEFENSE = z.object({
   maximumPercent: percent, fortifiedPercent: percent, garrisonArcherPercent: percent,
+  /** A capital's palace guard, added on top of the cap like walls. */
+  capitalPercent: percent,
 }).strict().parse(positionDefense);
 
 export const SITE_DEFENSES = z.record(z.enum(['camp', 'city']), z.object({
   strength: z.number().positive(), hp: z.number().int().positive(),
+  /** Militia strength for eras 1-4; falls back to the flat strength. */
+  strengthByEra: z.array(z.number().positive()).length(4).optional(),
 })).parse(siteDefenses);
+
+const share = z.number().min(0).max(1);
+const turns = z.number().int().nonnegative();
+/** Cross-system tuning values. Logic files read every balance number from here. */
+export const BALANCE = z.object({
+  combat: z.object({
+    armyMultiplier: z.number().min(1), veteranWins: points, eliteWins: points,
+    veteranBonus: share, eliteBonus: share,
+  }).strict(),
+  economy: z.object({
+    bankruptcySalesPerTurn: points, starvation: z.boolean(), programCooldownTurns: turns,
+  }).strict(),
+  warWeariness: z.object({ maxPenalty: turns, defenderGraceTurns: turns }).strict(),
+  loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive() }).strict(),
+  peace: z.object({ minimumWarTurns: turns, goldPerPoint: points, capitulateGrace: turns }).strict(),
+  warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),
+  memory: z.object({
+    declaredWarTurns: points, declaredWarPenalty: points, capturedCityPenalty: points, capturedCityCap: points,
+    tributeRefusedPenalty: points, tributeTurns: points, tributePaidBonus: points, pactHonoredBonus: points,
+    betrayalPenalty: points,
+  }).strict(),
+  tribute: z.object({
+    minimumTurn: points, powerRatio: z.number().min(1), goldPercent: percent, maximumGold: points, cooldownTurns: points,
+  }).strict(),
+  barbarians: z.object({
+    spawnFromTurn: points, spawnInterval: points, lastSpawnEra: z.number().int().min(1).max(4), campsPerCivs: points,
+    raiderInterval: points, raidersPerCamp: points, minimumCityDistance: points,
+  }).strict(),
+}).strict().parse(balanceJson);
 
 export const HEALING = z.object({
   unitHp: z.number().int().positive(),

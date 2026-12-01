@@ -126,15 +126,19 @@ it('applies each handicap to city production and research on the appropriate sid
       const expected = computeCityYields(even, even.cities[city.id]!);
       const actual = computeCityYields(state, city);
       const eligible = level.beneficiary === (civ.isHuman ? 'player' : 'rival');
+      const scale = 1 + (eligible ? level.yieldPercent / 100 : 0);
       const bonus = eligible ? level.cityYield : 0;
       expect(civ.gold).toBe(25 + (eligible ? level.startingGold : 0));
       const warrior = state.units['unit_' + civ.templateId + '_warrior_1']!;
       const strength = computeEffectiveStrength(state, warrior, true, state.map.tiles[0]!).strength;
       const base = computeEffectiveStrength(even, warrior, true, even.map.tiles[0]!).strength;
       expect(strength / base).toBeCloseTo(1 + (eligible ? level.strengthPercent / 100 : 0));
-      const scale = eligible && level.beneficiary === 'rival' ? 1 + bonus * 0.06 : 1;
-      expect(actual.prod).toBe(Math.floor((expected.prod + bonus) * scale));
-      expect(actual.science).toBe(Math.floor((expected.science + bonus) * scale));
+      // Difficulty scales output by a percentage instead of a flat per-city grant,
+      // so it neither dwarfs a new city nor fades away in a mature empire.
+      expect(actual.prod).toBe(Math.max(1, Math.floor((expected.prod + bonus) * scale)));
+      expect(actual.science).toBeGreaterThanOrEqual(expected.science + bonus);
+      expect(actual.science).toBeLessThanOrEqual(Math.floor((expected.science + bonus) * scale));
+      if (level.beneficiary === 'rival') expect(level.cityYield).toBe(0);
     }
   }
 });

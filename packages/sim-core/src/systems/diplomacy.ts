@@ -1,7 +1,7 @@
 import { victoryProgress, isEliminated } from './victory.js';
-import { ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BALANCE, ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
-import type { Civilization, GameState, Relation, ResourceId } from '../state/types.js';
+import type { Civilization, DiplomaticMemory, GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
 import { canFundAiExpense, isPlayerSeat } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
@@ -134,7 +134,214 @@ export function relationshipFactors(state: GameState, observer: string, other: s
       pair.pastWarTurn === undefined
         ? 0
         : Math.min(0, -4 + Math.floor((state.turn - pair.pastWarTurn) / 15)),
+    'Declared War on Us': declaredWarGrievance(state, pair, observer, other),
+    'Holds Our Cities': -Math.min(BALANCE.memory.capturedCityCap,
+      BALANCE.memory.capturedCityPenalty * heldFoundedCities(state, observer, other)),
+    'Past Dealings': (pair.memories?.[observer] ?? []).reduce((sum, m) => sum + (m.until > state.turn ? m.change : 0), 0),
   };
+}
+
+/** Cities founded by `founder` that `holder` now controls: the root of revanchism. */
+export function heldFoundedCities(state: GameState, founder: string, holder: string): number {
+  const template = state.civs.find(c => c.id === founder)?.templateId;
+  if (!template) return 0;
+  const prefix = 'city_' + template + '_';
+  return Object.values(state.cities).filter(c => c.ownerCivId === holder && c.id.startsWith(prefix)).length;
+}
+
+function declaredWarGrievance(state: GameState, pair: Relation, observer: string, other: string): number {
+  if (pair.aggressor !== other || pair.pastWarTurn === undefined) return 0;
+  const age = state.turn - pair.pastWarTurn;
+  const {declaredWarTurns, declaredWarPenalty} = BALANCE.memory;
+  if (age >= declaredWarTurns) return 0;
+  return -Math.ceil(declaredWarPenalty * (1 - age / declaredWarTurns));
+}
+
+/** Record a timed grievance or favour that `holder` keeps about `about`. */
+export function remember(state: GameState, holder: string, about: string, kind: DiplomaticMemory['kind'], change: number, turns: number) {
+  const key = pairKey(holder, about);
+  const pair = (state.diplomacy[key] ??= relation(state, holder, about));
+  const kept = (pair.memories?.[holder] ?? []).filter(m => m.until > state.turn && m.kind !== kind);
+  pair.memories = { ...pair.memories, [holder]: [...kept, { kind, change, until: state.turn + turns }] };
+}
+
+/** Military strength weighted by unit health; the measure both AI war planning and peace talks use. */
+export function civPower(state: GameState, civId: string): number {
+  let sum = 0;
+  for (const u of Object.values(state.units)) {
+    if (u.ownerCivId !== civId || u.transportId) continue;
+    const def = UNITS_BY_ID[u.typeId];
+    if (!def || def.attack <= 0) continue;
+    const health = 0.5 + 0.5 * (u.hp / u.maxHp);
+    sum += (def.attack + def.defense) * (u.isArmy ? BALANCE.combat.armyMultiplier * 1.2 : 1) * health;
+  }
+  return sum;
+}
+
+/** Power of a civ plus every ally that would be drawn into a war on its behalf. */
+export function coalitionPower(state: GameState, civId: string, excluding?: string): number {
+  let total = civPower(state, civId);
+  for (const other of state.civs) {
+    if (other.id === civId || other.id === excluding || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
+    if (relation(state, civId, other.id).status === 'alliance') total += 0.6 * civPower(state, other.id);
+  }
+  return total;
+}
+
+export function recordWarScore(state: GameState, winner: string, loser: string, points: number) {
+  if (winner === loser || winner === 'civ_barbarians' || loser === 'civ_barbarians') return;
+  const key = pairKey(winner, loser);
+  const pair = state.diplomacy[key];
+  if (!pair || pair.status !== 'war') return;
+  pair.warScore = { ...pair.warScore, [winner]: (pair.warScore?.[winner] ?? 0) + points };
+}
+
+export function isVictoryThreat(state: GameState, civ: Civilization): boolean {
+  return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 2 ||
+    Object.values(victoryProgress(state, civ)).some(f => f >= 0.75) ||
+    Object.values(state.cities).some(c => c.ownerCivId === civ.id &&
+      (c.wonders?.includes('apollo_program') || c.productionQueue[0]?.id === 'world_bank'));
+}
+
+export interface PeaceAssessment {
+  /** Positive: the court wants peace. Negative: points it must be paid to stop. */
+  desire: number;
+  accept: boolean;
+  /** Gold the other side must pay for peace now (0 when peace is free). */
+  price: number;
+  reason: string;
+}
+
+/**
+ * How a court weighs ending a war, modelled on the Civ IV war-success and
+ * war-weariness tests: who is winning, how the armies compare, how long the war
+ * has dragged on, whether its own cities are under the gun, its temperament and
+ * victory plan, and whether stopping would hand a rival the game.
+ */
+export function assessPeace(state: GameState, decider: string, other: string): PeaceAssessment {
+  const pair = relation(state, decider, other);
+  const civ = state.civs.find(c => c.id === decider);
+  const rival = state.civs.find(c => c.id === other);
+  if (!civ || !rival || pair.status !== 'war') return { desire: 0, accept: false, price: 0, reason: 'Already at peace' };
+  const age = state.turn - (pair.pastWarTurn ?? state.turn);
+  const mine = pair.warScore?.[decider] ?? 0, theirs = pair.warScore?.[other] ?? 0;
+  const net = mine - theirs;
+  const ratio = (coalitionPower(state, decider, other) + 1) / (coalitionPower(state, other, decider) + 1);
+  const threatened = Object.values(state.cities).filter(c => c.ownerCivId === decider &&
+    Object.values(state.units).some(u => u.ownerCivId === other && !u.transportId &&
+      (UNITS_BY_ID[u.typeId]?.attack ?? 0) > 0 && chebyshev(state, u.pos, c.pos) <= 2)).length;
+  const otherWars = state.civs.filter(c => c.id !== decider && c.id !== other && c.templateId !== 'barbarians' &&
+    !isEliminated(state, c) && atWar(state, decider, c.id)).length;
+  const style = CIVS_BY_ID[civ.templateId]?.personality.style;
+  const opinion = Object.values(relationshipFactors(state, decider, other)).reduce((a, b) => a + b, 0);
+  const ownCities = Object.values(state.cities).filter(c => c.ownerCivId === decider).length;
+  const capture = BALANCE.warScore.cityCapture;
+  // Civ IV's AI fights for gains, then banks them: a court that has already
+  // taken real ground grows content, while long wars wear on everyone.
+  const consolidation = mine >= 2 * capture ? 3 + Math.min(3, (mine - 2 * capture) / capture) : 0;
+  let desire =
+    -Math.max(-8, Math.min(8, net)) * 0.8 +
+    consolidation +
+    (ratio < 1 ? Math.min(10, (1 / ratio - 1) * 6) : -Math.min(6, (ratio - 1) * 3)) +
+    age / 5 +
+    threatened * 2 +
+    otherWars * 2 +
+    Math.max(-3, Math.min(3, opinion * 0.3)) -
+    (civ.aiVictoryPath === 'domination' ? 3 : 0) -
+    (style === 'Aggressive' ? 1.5 : 0) -
+    (isVictoryThreat(state, rival) ? 4 : 0) +
+    (ownCities <= 1 ? 4 : 0);
+  // A court that has just declared, or just been struck, will not talk at once
+  // unless the war is already going badly for it.
+  const losingBadly = net <= -capture || ratio < 0.5;
+  if (age < BALANCE.peace.minimumWarTurns && !losingBadly)
+    return { desire, accept: false, price: 0, reason: 'The court will not discuss peace so soon after hostilities began.' };
+  desire = Math.round(desire * 10) / 10;
+  if (desire >= 0) return { desire, accept: true, price: 0, reason: 'The court is ready to make peace.' };
+  let price = Math.ceil(-desire) * BALANCE.peace.goldPerPoint * Math.max(1, civ.era);
+  // A beaten court that cannot pay the full price can still sue for peace by
+  // emptying its treasury, provided the victor is not set on annihilation.
+  const beaten = mine >= 2 * capture && net >= 2 * capture;
+  if (beaten && desire > -10 && rival.gold < price) {
+    if (rival.gold < 1) return { desire, accept: true, price: 0, reason: 'The court accepts the surrender of a ruined enemy.' };
+    price = rival.gold;
+  }
+  const reason = net > 0 ? 'The court believes it is winning this war.' :
+    ratio > 1.2 ? 'The court trusts its larger army.' : 'The court is not yet ready to end the war.';
+  return { desire, accept: false, price, reason };
+}
+
+/** Would `target` pay `gold` to make `demander` go away? */
+export function assessTribute(state: GameState, demander: string, target: string, gold: number) {
+  const pair = relation(state, demander, target);
+  const source = state.civs.find(c => c.id === demander), victim = state.civs.find(c => c.id === target);
+  if (!source || !victim || !pair.met || pair.status !== 'peace' || demander === target)
+    return { accept: false, reason: 'Tribute can only be demanded from a court at peace.' };
+  if ((pair.friendshipUntil ?? 0) > state.turn || hasActiveTruce(pair, state.turn))
+    return { accept: false, reason: 'A pact or treaty forbids demands.' };
+  if (!Number.isSafeInteger(gold) || gold < 1 || gold > victim.gold) return { accept: false, reason: 'They do not have that much gold.' };
+  if ((source.lastTributeDemand ?? -Infinity) + BALANCE.tribute.cooldownTurns > state.turn)
+    return { accept: false, reason: 'You demanded tribute too recently.' };
+  const ratio = (coalitionPower(state, demander, target) + 1) / (coalitionPower(state, target, demander) + 1);
+  const affordable = gold <= Math.max(10, victim.gold * BALANCE.tribute.goldPercent / 100);
+  const style = CIVS_BY_ID[victim.templateId]?.personality.style;
+  const pride = style === 'Aggressive' ? 0.5 : 0;
+  if (ratio >= BALANCE.tribute.powerRatio + pride && affordable)
+    return { accept: true, reason: 'The court pays rather than risk war.' };
+  return { accept: false, reason: ratio < BALANCE.tribute.powerRatio ? 'The court does not fear your army.' : 'The demand is too large.' };
+}
+
+export function tributeAmount(state: GameState, target: Civilization) {
+  return Math.min(BALANCE.tribute.maximumGold, Math.floor(target.gold * BALANCE.tribute.goldPercent / 100));
+}
+
+/** Apply a paid or refused tribute demand, with the memories both courts keep. */
+export function settleTribute(state: GameState, demander: string, target: string, gold: number, paid: boolean): SimEvent {
+  const source = state.civs.find(c => c.id === demander)!, victim = state.civs.find(c => c.id === target)!;
+  source.lastTributeDemand = state.turn;
+  const m = BALANCE.memory;
+  if (paid) {
+    victim.gold -= gold;
+    source.gold += gold;
+    remember(state, demander, target, 'paid_tribute', m.tributePaidBonus, m.tributeTurns);
+    remember(state, target, demander, 'extorted', -1, m.tributeTurns);
+  } else {
+    remember(state, demander, target, 'refused_tribute', -m.tributeRefusedPenalty, m.tributeTurns);
+  }
+  return { type: 'TRIBUTE_RESOLVED', civId: demander, targetCivId: target, gold: paid ? gold : 0, paid };
+}
+
+const chebyshev = (state: GameState, a: {x:number;y:number}, b: {x:number;y:number}) => {
+  const w = state.map.width;
+  const dx = Math.abs(a.x - b.x);
+  return Math.max(Math.min(dx, w - dx), Math.abs(a.y - b.y));
+};
+
+/**
+ * Alliances are defensive pacts: when `aggressor` declares on `victim`, every
+ * ally of the victim that is not also allied to the aggressor joins the war.
+ */
+function honorDefensivePacts(state: GameState, aggressor: string, victim: string): SimEvent[] {
+  const events: SimEvent[] = [];
+  for (const ally of state.civs) {
+    if (ally.id === aggressor || ally.id === victim || ally.templateId === 'barbarians' || isEliminated(state, ally)) continue;
+    if (relation(state, ally.id, victim).status !== 'alliance') continue;
+    const pair = (state.diplomacy[pairKey(ally.id, aggressor)] ??= relation(state, ally.id, aggressor));
+    if (pair.status === 'war' || pair.status === 'alliance') continue;
+    pair.met = true;
+    pair.status = 'war';
+    pair.treaty = false;
+    pair.pastWarTurn = state.turn;
+    pair.aggressor = aggressor;
+    pair.warScore = {};
+    pair.deals = [];
+    delete pair.truceUntil;
+    delete pair.friendshipUntil;
+    delete pair.delegations;
+    remember(state, victim, ally.id, 'honored_pact', BALANCE.memory.pactHonoredBonus, BALANCE.memory.declaredWarTurns);
+    events.push({ type: 'ALLY_JOINED_WAR', civId: ally.id, targetCivId: aggressor, allyOfCivId: victim });
+  }
+  return events;
 }
 
 // Alliances are accepted by the receiving court, so both the AI and the command
@@ -258,19 +465,23 @@ export function courtActionBlock(state: GameState, from: string, to: string, act
   }
 }
 
-export function peaceBlock(state: GameState, civId: string, targetCivId: string): string | undefined {
+/**
+ * Why `civId` cannot end its war with `targetCivId` on these terms, or
+ * undefined when peace would be signed. A computer court weighs the war
+ * (assessPeace); another player seat must accept a proposal instead.
+ */
+export function peaceBlock(state: GameState, civId: string, targetCivId: string, gold = 0): string | undefined {
   const pair = relation(state, civId, targetCivId);
   if (pair.status !== 'war') return 'Already at peace';
   const source = state.civs.find(c => c.id === civId);
   const rival = state.civs.find(c => c.id === targetCivId);
-  if (source && rival && isPlayerSeat(state, source) && !isPlayerSeat(state, rival)) {
-    const duration = state.turn - (pair.pastWarTurn ?? 0);
-    const sourceCities = Object.values(state.cities).filter(c => c.ownerCivId === civId).length;
-    const rivalCities = Object.values(state.cities).filter(c => c.ownerCivId === targetCivId).length;
-    if (duration < 5 && (rivalCities > 1 || rivalCities >= sourceCities)) {
-      return 'The rival court refuses peace so soon after hostilities began.';
-    }
-  }
+  if (!source || !rival || isPlayerSeat(state, rival)) return;
+  if (!Number.isSafeInteger(gold) || gold < 0) return 'Enter a whole amount of gold.';
+  if (gold > source.gold) return 'Your treasury cannot pay ' + gold + ' gold.';
+  const verdict = assessPeace(state, targetCivId, civId);
+  if (verdict.accept) return;
+  if (verdict.price > 0 && gold >= verdict.price) return;
+  return verdict.price > 0 ? verdict.reason + ' Peace would cost ' + verdict.price + ' gold.' : verdict.reason;
 }
 
 export function resolveDiplomacy(
@@ -278,6 +489,7 @@ export function resolveDiplomacy(
   cmd: Extract<GameCommand, { targetCivId: string }>,
   surpriseAttack = false,
   acceptedBilateral = false,
+  followUps: SimEvent[] = [],
 ): SimEvent {
   const { civId, targetCivId } = cmd;
   const pair = relation(state, civId, targetCivId);
@@ -299,6 +511,19 @@ export function resolveDiplomacy(
   }
   const wasSharing = sharesCityLocations(pair, state.turn);
   let signedTerms: DealTerms | undefined;
+  if (cmd.type === 'CANCEL_ALLIANCE') {
+    if (pair.status !== 'alliance') return reject('You are not allied.');
+    pair.status = 'peace';
+  } else if (cmd.type === 'DEMAND_TRIBUTE') {
+    if (isPlayerSeat(state, rival)) return reject('Requires a response from the other player.');
+    const verdict = assessTribute(state, civId, targetCivId, cmd.gold);
+    if (!verdict.accept && (pair.status !== 'peace' || !pair.met ||
+        (source.lastTributeDemand ?? -Infinity) + BALANCE.tribute.cooldownTurns > state.turn ||
+        !Number.isSafeInteger(cmd.gold) || cmd.gold < 1 || cmd.gold > rival.gold ||
+        (pair.friendshipUntil ?? 0) > state.turn || hasActiveTruce(pair, state.turn)))
+      return reject(verdict.reason);
+    followUps.push(settleTribute(state, civId, targetCivId, cmd.gold, verdict.accept));
+  } else
   if (cmd.type === 'SEND_DELEGATION' || cmd.type === 'DECLARE_FRIENDSHIP' || cmd.type === 'DENOUNCE') {
     if (acceptedBilateral && cmd.type === 'DECLARE_FRIENDSHIP') {
       if (pair.status !== 'peace' || (pair.denouncedUntil ?? 0) > state.turn || (pair.friendshipUntil ?? 0) > state.turn)
@@ -315,7 +540,9 @@ export function resolveDiplomacy(
   } else if (cmd.type === 'DECLARE_WAR') {
     if (pair.status === 'war') return reject('Already at war');
     if (!surpriseAttack && (pair.friendshipUntil ?? 0) > state.turn) return reject('Your friendship prevents war until turn ' + pair.friendshipUntil + '.');
-    const brokeTruce = hasActiveTruce(pair, state.turn);
+    const brokeTruce = hasActiveTruce(pair, state.turn) || pair.status === 'alliance';
+    if (pair.status === 'alliance' || (pair.friendshipUntil ?? 0) > state.turn)
+      remember(state, targetCivId, civId, 'betrayed', -BALANCE.memory.betrayalPenalty, BALANCE.memory.declaredWarTurns);
     if (surpriseAttack) {
       for (const {observer, change} of surpriseWarReactions(state, civId, targetCivId)) {
         const witness = relation(state, observer, civId);
@@ -338,8 +565,11 @@ export function resolveDiplomacy(
     pair.status = 'war';
     pair.treaty = false;
     pair.pastWarTurn = state.turn;
+    pair.aggressor = civId;
+    pair.warScore = {};
     pair.deals = [];
     delete pair.delegations;
+    followUps.push(...honorDefensivePacts(state, civId, targetCivId));
     if (state.pendingOffers?.length) {
       state.pendingOffers = state.pendingOffers.filter(
         (o) =>
@@ -348,13 +578,19 @@ export function resolveDiplomacy(
       );
     }
   } else if (cmd.type === 'OFFER_PEACE') {
+    const gold = cmd.gold ?? 0;
     if (!acceptedBilateral) {
-      const blocked = peaceBlock(state, civId, targetCivId);
+      const blocked = peaceBlock(state, civId, targetCivId, gold);
       if (blocked) return reject(blocked);
+      if (gold > 0) {
+        source.gold -= gold;
+        rival.gold += gold;
+      }
     } else if (pair.status !== 'war') {
       return reject('Already at peace');
     }
     pair.status = 'peace';
+    delete pair.warScore;
     pair.truceUntil = state.turn + 10;
     delete pair.treaty;
   } else if (cmd.type === 'OFFER_ALLIANCE') {

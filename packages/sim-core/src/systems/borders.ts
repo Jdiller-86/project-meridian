@@ -1,4 +1,5 @@
 import {
+  BALANCE,
   buildingBonus,
   CIVS_BY_ID,
   IMPROVEMENTS_BY_ID,
@@ -7,9 +8,10 @@ import {
   UNITS_BY_ID,
 } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
-import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
+import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, GameState, Tile } from '../state/types.js';
 import { atWar, pairKey, relation } from './diplomacy.js';
+import { ensureCapital } from './victory.js';
 
 export const ROAD_DIRECTIONS = [
   [1, 0],
@@ -162,27 +164,43 @@ export function rebuildBorders(state: GameState): void {
   }
   connectResources(state, cities);
 }
-function empireCulture(state: GameState) {
-  const outputs = new Map<string, number>();
-  for (const city of Object.values(state.cities))
-    outputs.set(city.ownerCivId, (outputs.get(city.ownerCivId) ?? 0) + cultureOutput(state, city));
-  return outputs;
+/**
+ * Culture each civilization projects onto this city: the output of its cities
+ * within the pressure radius, weighted by closeness. Distant heartlands do not
+ * reach a frontier town; neighbours do.
+ */
+function localCulture(state: GameState, city: City, civId: string) {
+  const radius = BALANCE.loyalty.pressureRadius;
+  let total = 0;
+  for (const other of Object.values(state.cities)) {
+    if (other.ownerCivId !== civId) continue;
+    const d = chebyshevDistance(city.pos, other.pos, state.map.width);
+    if (d > radius) continue;
+    total += cultureOutput(state, other) * (1 - d / (radius + 1)) + (other.id === city.id ? 0 : other.population * 0.25);
+  }
+  return total;
 }
-export function loyaltyOutlook(state: GameState, city: City, outputs = empireCulture(state)) {
+/** Allies and declared friends do not pull at each other's towns. */
+function exertsPressure(state: GameState, owner: string, rival: string) {
+  const pair = relation(state, owner, rival);
+  return pair.status !== 'alliance' && (pair.friendshipUntil ?? 0) <= state.turn;
+}
+export function loyaltyOutlook(state: GameState, city: City) {
   const {width,height,tiles} = state.map;
   const neighbors = getNeighbors8(city.pos,width,height).map(n => tiles[getTileIndex(n.x,n.y,width)]!);
   const counts = new Map<string,number>();
   for (const tile of neighbors) {
     const owner = tile.ownerCivId;
-    if (owner && owner !== city.ownerCivId) counts.set(owner,(counts.get(owner) ?? 0)+1);
+    if (owner && owner !== city.ownerCivId && exertsPressure(state, city.ownerCivId, owner))
+      counts.set(owner,(counts.get(owner) ?? 0)+1);
   }
   const contenders = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
   const rival = !city.isCapital && contenders[0] && contenders[0][1] >= 3 ? contenders[0][0] : null;
-  const homeCulture = outputs.get(city.ownerCivId) ?? 0;
-  const rivalCulture = rival ? outputs.get(rival) ?? 0 : 0;
+  const homeCulture = Math.round(localCulture(state, city, city.ownerCivId) * 10) / 10;
+  const rivalCulture = rival ? Math.round(localCulture(state, city, rival) * 10) / 10 : 0;
   const garrison = Object.values(state.units).filter(u => u.pos.x === city.pos.x && u.pos.y === city.pos.y &&
     u.ownerCivId === city.ownerCivId && UNITS_BY_ID[u.typeId]!.attack > 0).length;
-  const culturalPressure = rival ? Math.ceil((rivalCulture-homeCulture)*0.5) : 0;
+  const culturalPressure = rival ? Math.ceil((rivalCulture-homeCulture)*BALANCE.loyalty.pressureFactor) : 0;
   const garrisonProtection = Math.min(6, 3*garrison);
   const buildingProtection = buildingBonus(city.buildings,'loyaltyPerTurn');
   const pressure = culturalPressure-garrisonProtection;
@@ -192,12 +210,45 @@ export function loyaltyOutlook(state: GameState, city: City, outputs = empireCul
   return {neighbors,contenders,rival,homeCulture,rivalCulture,garrison,garrisonProtection,buildingProtection,
     culturalPressure,loss,rate,projected};
 }
+/** Move units out of a city that changed hands without a battle, or disband them if nowhere is safe. */
+function evictGarrison(state: GameState, city: City, formerOwner: string) {
+  const {width, height, tiles} = state.map;
+  const occupied = new Set(Object.values(state.units).filter(u => u.ownerCivId !== formerOwner)
+    .map(u => getTileIndex(u.pos.x, u.pos.y, width)));
+  for (const c of Object.values(state.cities)) occupied.add(getTileIndex(c.pos.x, c.pos.y, width));
+  const evicted = Object.values(state.units).filter(u => u.ownerCivId === formerOwner && u.pos.x === city.pos.x && u.pos.y === city.pos.y);
+  if (!evicted.length) return;
+  let refuge: {x:number;y:number} | undefined;
+  for (let r = 1; r <= 4 && !refuge; r++) {
+    for (let dy = -r; dy <= r && !refuge; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const y = city.pos.y + dy;
+      if (y < 0 || y >= height) continue;
+      const x = wrapX(city.pos.x + dx, width), i = getTileIndex(x, y, width), t = tiles[i]!;
+      if (TERRAIN_BY_ID[t.terrain]?.domain !== 'land' || !TERRAIN_BY_ID[t.terrain]?.passable || occupied.has(i) || t.hasBarbarianCamp) continue;
+      if (t.ownerCivId === city.ownerCivId) continue;
+      refuge = {x, y};
+      break;
+    }
+  }
+  for (const unit of evicted) {
+    if (refuge && !unit.transportId) {
+      unit.pos = {...refuge};
+      for (const id of unit.cargoUnitIds) state.units[id]!.pos = {...refuge};
+      delete unit.march;
+      delete unit.autoExplore;
+      unit.fortified = false;
+    } else if (!unit.transportId) {
+      for (const id of unit.cargoUnitIds) delete state.units[id];
+      delete state.units[unit.id];
+    }
+  }
+}
 export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
   const events: SimEvent[] = [];
-  const outputs = empireCulture(state);
   for (const city of Object.values(state.cities).sort((a, b) => a.id.localeCompare(b.id))) {
     if (city.ownerCivId !== civId || city.isCapital) continue;
-    const outlook = loyaltyOutlook(state,city,outputs);
+    const outlook = loyaltyOutlook(state,city);
     const rival = outlook.rival;
     const before = city.loyalty;
     city.loyaltyLoss = outlook.loss;
@@ -210,17 +261,11 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
         loss: city.loyaltyLoss,
       });
     if (city.loyalty === 0 && rival) {
-      // The local garrison changes allegiance with the city, preserving peaceful stacks.
-      for (const unit of Object.values(state.units)) {
-        if (unit.ownerCivId === civId && unit.pos.x === city.pos.x && unit.pos.y === city.pos.y) {
-          unit.ownerCivId = rival;
-          delete unit.march;
-          delete unit.autoExplore;
-        }
-      }
       const recipient = state.civs.find(c => c.id === rival)!;
       city.ownerCivId = rival;
-      city.isCapital = city.id === 'city_' + recipient.templateId + '_1';
+      city.isCapital = false;
+      // The old garrison marches out rather than defecting with the townsfolk.
+      evictGarrison(state, city, civId);
       city.loyalty = 100;
       city.loyaltyLoss = 0;
       city.productionQueue = [];
@@ -230,7 +275,8 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
       delete city.caravans;
       delete city.pendingImprovements;
       recipient.culturalMilestones++;
-      events.push({ type: 'CITY_FLIPPED', cityId: city.id, from: civId, to: rival });
+      events.push({ type: 'CITY_FLIPPED', cityId: city.id, from: civId, to: rival },
+        ...ensureCapital(state, rival), ...ensureCapital(state, civId));
     }
   }
   return events;

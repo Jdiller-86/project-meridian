@@ -1,0 +1,60 @@
+{
+  "combat": {
+    "armyMultiplier": 2.0,
+    "veteranWins": 2,
+    "eliteWins": 5,
+    "veteranBonus": 0.25,
+    "eliteBonus": 0.5
+  },
+  "economy": {
+    "bankruptcySalesPerTurn": 1,
+    "starvation": true,
+    "programCooldownTurns": 6
+  },
+  "warWeariness": {
+    "maxPenalty": 2,
+    "defenderGraceTurns": 12
+  },
+  "loyalty": {
+    "pressureRadius": 6,
+    "pressureFactor": 0.5
+  },
+  "peace": {
+    "minimumWarTurns": 4,
+    "goldPerPoint": 12,
+    "capitulateGrace": 0
+  },
+  "warScore": {
+    "unitKill": 1,
+    "armyKill": 2,
+    "cityCapture": 5,
+    "capitalCapture": 8
+  },
+  "memory": {
+    "declaredWarTurns": 40,
+    "declaredWarPenalty": 3,
+    "capturedCityPenalty": 2,
+    "capturedCityCap": 6,
+    "tributeRefusedPenalty": 2,
+    "tributeTurns": 20,
+    "tributePaidBonus": 1,
+    "pactHonoredBonus": 2,
+    "betrayalPenalty": 4
+  },
+  "tribute": {
+    "minimumTurn": 25,
+    "powerRatio": 2.0,
+    "goldPercent": 25,
+    "maximumGold": 300,
+    "cooldownTurns": 20
+  },
+  "barbarians": {
+    "spawnFromTurn": 20,
+    "spawnInterval": 10,
+    "lastSpawnEra": 3,
+    "campsPerCivs": 1,
+    "raiderInterval": 7,
+    "raidersPerCamp": 2,
+    "minimumCityDistance": 5
+  }
+}

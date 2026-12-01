@@ -20,6 +20,24 @@ export function isEliminated(state: GameState, civ: Civilization) {
     !Object.values(state.units).some(unit => unit.ownerCivId === civ.id && UNITS_BY_ID[unit.typeId]?.canFoundCity);
 }
 
+/**
+ * Keep exactly one capital per civilization. The original capital always
+ * reclaims the palace; otherwise the largest remaining city inherits it, as
+ * the palace moves in Civilization when a capital falls.
+ */
+export function ensureCapital(state: GameState, civId: string): SimEvent[] {
+  const civ = state.civs.find(c => c.id === civId);
+  if (!civ || civ.templateId === 'barbarians') return [];
+  const owned = Object.values(state.cities).filter(c => c.ownerCivId === civId);
+  if (!owned.length) return [];
+  const original = owned.find(c => c.id === 'city_' + civ.templateId + '_1');
+  const current = owned.filter(c => c.isCapital);
+  const chosen = original ?? (current.length ? current.sort((a, b) => a.id.localeCompare(b.id))[0]! :
+    [...owned].sort((a, b) => b.population - a.population || b.cultureTotal - a.cultureTotal || a.id.localeCompare(b.id))[0]!);
+  for (const city of owned) city.isCapital = city === chosen;
+  return current.length === 1 && current[0] === chosen ? [] : [{ type: 'CAPITAL_MOVED', civId, cityId: chosen.id }];
+}
+
 export function removeDefeatedForces(state: GameState, civ: Civilization) {
   for (const unit of Object.values(state.units)) {
     if (unit.ownerCivId === civ.id) delete state.units[unit.id];

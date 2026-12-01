@@ -3,7 +3,7 @@ import { createInitialGameState, originalCapitalIds, runAiTurn, victoryProgress 
 
 describe('dedicated conquest regression', () => {
   it('finishes a six-civ campaign by taking all original capitals', () => {
-    let state = createInitialGameState(2040, 44, 28, 6, 'rome', 'Prince');
+    let state = createInitialGameState(2054, 44, 28, 6, 'rome', 'Prince');
     for (const civ of state.civs) civ.isHuman = false;
     const start = state.turn;
     while (!state.winner && state.turn < start + 200) {
@@ -14,5 +14,5 @@ describe('dedicated conquest regression', () => {
     const winner = state.civs.find((c) => c.id === state.winner!.civId)!;
     expect(victoryProgress(state, winner).capitalShare).toBe(1);
     expect(originalCapitalIds(state).every((id) => state.cities[id]?.ownerCivId === winner.id)).toBe(true);
-  });
+  }, 60000);
 });

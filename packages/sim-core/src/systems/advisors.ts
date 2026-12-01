@@ -11,7 +11,7 @@ import type { PlayerCommand } from '../commands/types.js';
 import { getTileMoveCost } from './pathfinding.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
-import { assessDeal, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, peaceBlock, relation } from './diplomacy.js';
+import { assessDeal, assessPeace, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, peaceBlock, relation } from './diplomacy.js';
 import {
   cityWorkforce,
   growthPlots,
@@ -539,10 +539,12 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     const pair = relation(state, human.id, rival.id);
     const parties = { civId: human.id, targetCivId: rival.id };
     const name = CIVS_BY_ID[rival.templateId]!.name;
-    if (pair.status === 'war' && !peaceBlock(state, human.id, rival.id))
+    const terms = pair.status === 'war' ? assessPeace(state, rival.id, human.id) : undefined;
+    const price = terms && !terms.accept && terms.price > 0 && terms.price <= human.gold ? terms.price : 0;
+    if (pair.status === 'war' && !peaceBlock(state, human.id, rival.id, price))
       foreign.order = {
-        label: 'Offer peace to ' + name,
-        command: { type: 'OFFER_PEACE', ...parties },
+        label: price ? 'Offer peace to ' + name + ' for ' + price + ' gold' : 'Offer peace to ' + name,
+        command: { type: 'OFFER_PEACE', ...parties, ...(price && { gold: price }) },
       };
     else if (canOfferAlliance(pair, state.turn)) {
       propose(

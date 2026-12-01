@@ -23,8 +23,9 @@ const fields = {
   SET_CITY_FOCUS:{...city,focus:z.enum(['food','balanced','production','trade'])},
   SELECT_TECH:{...civ,techId:id}, DEFER_GOVERNMENT:{...civ,techId:id}, ADOPT_GOVERNMENT:{...civ,governmentId:id},
   ACKNOWLEDGE_ERA:{...civ,techId:id},
-  DECLARE_WAR:rival, OFFER_PEACE:rival, OFFER_ALLIANCE:rival, SEND_DELEGATION:rival, DECLARE_FRIENDSHIP:rival, DENOUNCE:rival,
-  PROPOSE_DIPLOMACY:{...civ,recipientCivId:id,kind:z.enum(['peace','friendship','alliance','trade']),terms:z.object({offer:side,request:side}).strict().optional()},
+  DECLARE_WAR:rival, OFFER_PEACE:{...rival,gold:gold.optional()}, OFFER_ALLIANCE:rival, SEND_DELEGATION:rival, DECLARE_FRIENDSHIP:rival, DENOUNCE:rival,
+  CANCEL_ALLIANCE:rival, DEMAND_TRIBUTE:{...rival,gold:gold.positive()},
+  PROPOSE_DIPLOMACY:{...civ,recipientCivId:id,kind:z.enum(['peace','friendship','alliance','trade','tribute']),terms:z.object({offer:side,request:side}).strict().optional()},
   RESPOND_DIPLOMACY_OFFER:{...civ,offerId:id,accept:z.boolean()},
 };
 const deal = z.literal('TRADE_DEAL');

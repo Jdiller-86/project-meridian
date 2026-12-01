@@ -5,6 +5,8 @@ import { applyCommand, pairKey, councilBriefing, productionRecommendations, getN
 function contestCity(state: GameState, city: City) {
   city.isCapital = false;
   const rival = Object.values(state.cities).find(c => c.ownerCivId !== city.ownerCivId)!;
+  // Loyalty pressure is local: the rival town must stand within reach.
+  rival.pos = { x: (city.pos.x + 4) % state.map.width, y: city.pos.y };
   rival.wonders = Array(20).fill('Ancient Wonder');
   for (const p of getNeighbors8(city.pos, state.map.width, state.map.height).slice(0,4)) {
     state.map.tiles[getTileIndex(p.x,p.y,state.map.width)]!.ownerCivId = rival.ownerCivId;

@@ -78,10 +78,11 @@ it('requires Ocean inside the producing city’s own borders to queue or finish 
   // A border change or an older save can leave a Harbor at the head of an inland queue.
   game.state.map.tiles[oceanIndex]!.ownerCityId = null;
   expect(game.order({ type: 'RUSH_BUY', cityId })[0]?.type).toBe('COMMAND_REJECTED');
-  game.order(endTurn);
+  // The impossible order leaves the queue with a notice; its production stays in the city.
+  expect(game.order(endTurn)).toContainEqual({ type: 'QUEUE_ITEM_DROPPED', cityId, kind: 'building', id: 'harbor' });
   expect(game.city.buildings).not.toContain('harbor');
-  expect(game.city.productionQueue[0]?.id).toBe('harbor');
-  expect(game.city.productionProgress).toBe(50);
+  expect(game.city.productionQueue[0]?.id).toBeUndefined();
+  expect(game.city.productionProgress).toBeGreaterThanOrEqual(50);
 });
 
 it('pins a citizen to owned land, observes capacity, and releases the plot to city focus', () => {

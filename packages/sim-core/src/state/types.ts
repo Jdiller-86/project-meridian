@@ -108,6 +108,8 @@ export interface City {
   wonders?: string[];
   focus: 'balanced' | 'food' | 'production' | 'trade';
   lockedTiles: GridCoord[];
+  /** Turn each city program (festival, fair, symposium) can run again. */
+  programReadyTurn?: Record<string, number>;
 }
 
 export interface CaravanRoute {
@@ -134,6 +136,8 @@ export interface Civilization {
   victoryStages?: string[];
   governmentId?: string;
   lastGovernmentOffer?: TechId;
+  /** Last turn this AI court demanded tribute (any target). */
+  lastTributeDemand?: number;
   id: CivId;
   templateId: string;
   isHuman: boolean;
@@ -169,6 +173,12 @@ export interface Relation {
   met: boolean;
   contested: number;
   pastWarTurn?: number;
+  /** Who declared the current or most recent war. */
+  aggressor?: CivId;
+  /** Points each side has earned in the current war (kills, captures). */
+  warScore?: Record<CivId, number>;
+  /** Timed grievances and favours one court holds against the other, keyed by the court that remembers. */
+  memories?: Record<CivId, DiplomaticMemory[]>;
   caughtSpiesUntil?: Record<CivId, number>;
   giftTurns?: Record<CivId, number>;
   warReactions?: {aggressor: CivId; victim: CivId; change: number; until: number}[];
@@ -180,7 +190,12 @@ export interface Relation {
   deals: TradeDeal[];
   offerCooldownUntil?: Record<CivId, number>;
 }
-export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade';
+export interface DiplomaticMemory {
+  kind: 'refused_tribute' | 'paid_tribute' | 'extorted' | 'honored_pact' | 'betrayed';
+  change: number;
+  until: number;
+}
+export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade' | 'tribute';
 export interface DiplomaticOffer {
   id: string;
   fromCivId: CivId;

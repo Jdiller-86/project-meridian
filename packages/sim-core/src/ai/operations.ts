@@ -1,23 +1,13 @@
 import { TERRAIN_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
 import type { AiOperation, City, Civilization, GameState, GridCoord, Unit } from '../state/types.js';
-import { atWar, hasActiveTruce, relation } from '../systems/diplomacy.js';
+import { atWar, civPower, hasActiveTruce, relation } from '../systems/diplomacy.js';
+import { warDesire } from './warPlanning.js';
 import { findPath } from '../systems/pathfinding.js';
 import { isEliminated, originalCapitalIds } from '../systems/victory.js';
 import { knowsCity } from '../systems/visibility.js';
 
 const dist = (s: GameState, a: GridCoord, b: GridCoord) => chebyshevDistance(a, b, s.map.width);
-
-function civPower(state: GameState, civId: string): number {
-  let sum = 0;
-  for (const u of Object.values(state.units)) {
-    if (u.ownerCivId !== civId || u.transportId) continue;
-    const def = UNITS_BY_ID[u.typeId];
-    if (!def || def.attack <= 0) continue;
-    sum += (def.attack + def.defense) * (u.isArmy ? 2.5 : 1);
-  }
-  return sum;
-}
 
 export function selectOperationTarget(
   state: GameState,
@@ -57,8 +47,10 @@ export function selectOperationTarget(
         !!city.wonders?.includes('apollo_program') ||
         !!city.wonders?.includes('united_nations') ||
         city.productionQueue[0]?.id === 'world_bank';
-      if (plan !== 'domination' && !isVictoryThreat) continue;
-      // Power-ratio war gate: don't stage a suicidal offensive against a vastly stronger rival.
+      // Prepare a war only against a rival the war planner is close to choosing;
+      // a victory threat lowers the bar, as every Civ AI dogpiles a runaway leader.
+      const desire = warDesire(state, civ, owner, plan);
+      if (desire.score < desire.threshold - (isVictoryThreat ? 4 : 2)) continue;
       const rivalPower = civPower(state, owner.id);
       if (!isVictoryThreat && ownPower < rivalPower * 0.9) continue;
     }

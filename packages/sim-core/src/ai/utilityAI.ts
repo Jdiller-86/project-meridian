@@ -5,6 +5,7 @@ import { updateOperation } from './operations.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
+  BALANCE,
   TECHS_BY_ID,
   BUILDINGS_BY_ID,
   CIVS_BY_ID,
@@ -22,7 +23,8 @@ import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
+import { assessPeace, atWar, canFormAlliance, canOfferAlliance, coalitionPower, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
+import { warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
@@ -33,6 +35,7 @@ import {
   terraformPlots,
   isProductionAvailable,
   getAvailableTechs,
+  computeEmpireIncome,
 } from '../systems/economy.js';
 import { canDisembark, canEmbark, findPath, getReachableTiles, getTileMoveCost, reachablePath } from '../systems/pathfinding.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
@@ -236,6 +239,12 @@ export function productionOrder(
   }
   const workforce = cityWorkforce(s, city);
   const unhappy = city.population > workforce.happyCap;
+  // Upkeep is real now: a court weighs each building's maintenance against its
+  // income instead of stacking buildings until the treasury sells them off.
+  const income = computeEmpireIncome(s, civ).gold;
+  const reserveTurns = civ.gold / Math.max(1, -income);
+  const queuedUpkeep = cities.reduce((sum, c) => sum + c.productionQueue.reduce((n, p) =>
+    n + (p.kind === 'building' ? BUILDINGS_BY_ID[p.id]?.maintenance ?? 0 : 0), 0), 0);
   const loyaltyRisk = (city.loyaltyLoss ?? 0) > 0 || city.loyalty < 80;
   const frontier = Object.values(s.cities).some(
     (c) => c.ownerCivId !== civ.id && distance(s, city.pos, c.pos) <= 6,
@@ -282,6 +291,11 @@ export function productionOrder(
       continue;
     }
     const culture = b.id === 'temple' || b.id === 'library' || b.id === 'broadcast_tower';
+    const earns = !!b.effects.tradeMultiplier || b.id === 'harbor';
+    const essential = (b.id === 'city_walls' && threat > 0) || (b.id === 'courthouse' && loyaltyRisk);
+    const afterUpkeep = income - queuedUpkeep - b.maintenance;
+    if (b.maintenance > 0 && !earns && !essential && afterUpkeep < 0 && reserveTurns < 30) continue;
+    const thrift = b.maintenance > 0 && !earns && afterUpkeep < 2 ? 0.6 : 1;
     const base =
       b.id === 'courthouse' && loyaltyRisk
         ? 18
@@ -324,7 +338,7 @@ export function productionOrder(
               : plan === 'domination' && b.id === 'city_walls' ? 1.25
                 : 1;
     candidates.push({
-      score: base * eraNeed * personality.infrastructure * urgency * victoryBoost,
+      score: base * eraNeed * personality.infrastructure * urgency * victoryBoost * thrift,
       cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: b.id },
     });
   }
@@ -492,8 +506,6 @@ export function runAiTurn(
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
       const factors = relationshipFactors(state, civId, other.id);
       const score = Object.values(factors).reduce((a, b) => a + b, 0);
-      // A warning changes prices and treaties. It cannot be its own cause for war.
-      const warScore = score - factors.Denunciation;
       const victoryThreat =
         other.arrivalTurn !== undefined ||
         other.spaceshipModules.length >= 2 ||
@@ -505,43 +517,26 @@ export function runAiTurn(
             (c.wonders?.includes('apollo_program') || c.productionQueue[0]?.id === 'world_bank'),
         );
       const combatReady = own().filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0).length;
-      const earlyPeaceWindow = state.turn < 18 && warScore > -4;
-      const aggressiveTrigger = (style === 'Aggressive' || plan === 'domination') &&
-        (warScore <= -1 || (state.turn >= 30 && warScore <= 0));
-      if (
-        !earlyPeaceWindow &&
-        combatReady >= 3 &&
-        pair.status === 'peace' &&
-        (pair.friendshipUntil ?? 0) <= state.turn &&
-        !hasActiveTruce(pair, state.turn) &&
-        (warScore <= -2 || aggressiveTrigger || (victoryThreat && warScore <= 2))
-      ) {
-        if (style === 'Aggressive') issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
+      const war = warDesire(state, state.civs[state.activeCivIndex]!, other, plan);
+      if (pair.status === 'alliance' && score < 0) {
+        // An alliance only holds while both courts value it.
+        issue({ type: 'CANCEL_ALLIANCE', civId, targetCivId: other.id });
+      } else if (combatReady >= 3 && war.score >= war.threshold - (victoryThreat ? 2 : 0)) {
+        // Aggressive leaders strike; others first denounce so the world sees it coming.
+        if (style === 'Aggressive' || war.score >= war.threshold + 4) issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
         else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id });
         else if (state.turn >= pair.denouncedUntil! - TRADE_DURATION + 3)
           issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
       }
-      else if (pair.status === 'war' && state.turn - (pair.pastWarTurn ?? state.turn) >= 8) {
-        const warDuration = state.turn - (pair.pastWarTurn ?? state.turn);
-        const ownCityCount = Object.values(state.cities).filter((c) => c.ownerCivId === civId).length;
-        const unitPower = (u: Unit) =>
-          (UNITS_BY_ID[u.typeId]!.attack + UNITS_BY_ID[u.typeId]!.defense) * (u.isArmy ? 2.5 : 1);
-        const ownMil = Object.values(state.units)
-          .filter((u) => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]!.attack > 0)
-          .reduce((n, u) => n + unitPower(u), 0);
-        const rivalMil = Object.values(state.units)
-          .filter((u) => u.ownerCivId === other.id && UNITS_BY_ID[u.typeId]!.attack > 0)
-          .reduce((n, u) => n + unitPower(u), 0);
-        const shouldSeekPeace =
-          plan === 'domination'
-            ? ownCityCount <= 1 || rivalMil > ownMil * 1.2
-            : score >= 0 ||
-              ownCityCount <= 1 ||
-              rivalMil > ownMil * 1.6 ||
-              (warDuration >= 24 && !victoryThreat);
-        if (shouldSeekPeace) {
+      else if (pair.status === 'war') {
+        const mine = assessPeace(state, civId, other.id);
+        if (mine.accept) {
           if (!isPlayerSeat(state, other)) {
-            issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
+            const theirs = assessPeace(state, other.id, civId);
+            const me = state.civs[state.activeCivIndex]!;
+            // Buy peace when the war is going badly enough to be worth the price.
+            const gold = theirs.accept ? 0 : theirs.price > 0 && mine.desire >= 3 && canFund(theirs.price) ? theirs.price : -1;
+            if (gold >= 0 && gold <= me.gold) issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id, ...(gold > 0 && { gold }) });
           } else if (
             (pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
             !state.pendingOffers?.some((o) => o.fromCivId === civId && o.toCivId === other.id && o.kind === 'peace')
@@ -549,6 +544,18 @@ export function runAiTurn(
             issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'peace' });
           }
         }
+      }
+      else if (pair.status === 'peace' && (style === 'Aggressive' || plan === 'domination') &&
+        state.turn >= BALANCE.tribute.minimumTurn && score <= 1 && war.score > war.threshold - 4 &&
+        ((state.civs[state.activeCivIndex]!.lastTributeDemand ?? -Infinity) + BALANCE.tribute.cooldownTurns <= state.turn) &&
+        (coalitionPower(state, civId, other.id) + 1) / (coalitionPower(state, other.id, civId) + 1) >= BALANCE.tribute.powerRatio &&
+        tributeAmount(state, other) >= 20) {
+        // Strong, hostile neighbours extort the weak before they invade them.
+        const gold = tributeAmount(state, other);
+        if (!isPlayerSeat(state, other)) issue({ type: 'DEMAND_TRIBUTE', civId, targetCivId: other.id, gold });
+        else if (!state.pendingOffers?.some(o => o.fromCivId === civId && o.toCivId === other.id))
+          issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'tribute',
+            terms: { offer: { gold: 0, resources: [] }, request: { gold, resources: [] } } });
       }
       else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && canFund(DELEGATION_COST, 35) && score > 0 &&
         !courtActionBlock(state, civId, other.id, 'SEND_DELEGATION'))
@@ -574,7 +581,7 @@ export function runAiTurn(
           issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'friendship' });
         }
       }
-      else if (pair.status !== 'war' && !pair.deals.length && state.turn % TRADE_DURATION === 1) {
+      else if (!pair.deals.length && state.turn % TRADE_DURATION === 1) {
         const terms = merchantOffer(state, state.civs[state.activeCivIndex]!, other);
         if (terms && (terms.offer.gold === 0 || !savingForBank) && canFund(terms.offer.gold)) {
           if (!isPlayerSeat(state, other)) {

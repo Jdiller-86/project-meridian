@@ -134,6 +134,11 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
           supply && 'Resource supply agreed through turn ' + (state.turn + TRADE_DURATION - 1) + '.'].filter(Boolean).join(' ');
         record(given && received ? 'Trade agreement signed' : 'Diplomatic gift', body, [human.id, rival.id], true);
       } else record('Trade agreement signed', 'Your civilization signed a trade agreement with ' + name + '.', [human.id, rival.id], true);
+    } else if (event.type === 'CITY_STARVED' && state.cities[event.cityId]?.ownerCivId === human.id) {
+      record(state.cities[event.cityId]!.name + ' starved', 'Food ran out and the city shrank to population ' + event.population + '.');
+    } else if (event.type === 'QUEUE_ITEM_DROPPED' && state.cities[event.cityId]?.ownerCivId === human.id) {
+      const item = event.kind === 'unit' ? UNITS_BY_ID[event.id] : BUILDINGS_BY_ID[event.id];
+      record((item?.name ?? event.id) + ' cancelled', state.cities[event.cityId]!.name + ' can no longer build it. Its production carries into the next order.');
     } else if (event.type === 'RANGED_ATTACK_RESOLVED') {
       const sides = [before.units[event.attackerId]?.ownerCivId, event.defenderId ? before.units[event.defenderId]?.ownerCivId : event.siteOwnerId].filter((id): id is string => !!id);
       if (sides.includes(human.id)) record(event.damage ? 'Bow shot hit' : 'Bow shot missed',

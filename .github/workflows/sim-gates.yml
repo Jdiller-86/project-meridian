@@ -1,0 +1,46 @@
+name: Simulation gates
+on:
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/sim-gates.yml'
+  schedule:
+    # Nightly: the human-archetype suite is the slowest gate.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Standard, rotated and map outcome gates
+        run: |
+          mkdir -p sim-logs
+          set -o pipefail
+          pnpm sim-bench --games 50 | tee sim-logs/standard.json
+          pnpm sim-bench --games 50 --rotate | tee sim-logs/rotated.json
+          pnpm sim-bench-maps | tee sim-logs/maps.json
+      - name: Human archetype and exploit suite
+        if: github.event_name != 'pull_request'
+        run: |
+          set -o pipefail
+          pnpm sim-bench-human | tee sim-logs/human.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-gate-logs
+          path: sim-logs/

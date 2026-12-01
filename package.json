@@ -10,7 +10,8 @@
     "typecheck": "pnpm -r typecheck",
     "sim-bench": "vite-node packages/sim-core/bench.ts",
     "sim-bench-human": "vite-node packages/sim-core/bench.ts --suite human",
-    "sim-bench-maps": "vite-node packages/sim-core/bench.ts --suite maps"
+    "sim-bench-maps": "vite-node packages/sim-core/bench.ts --suite maps",
+    "verify:sim": "pnpm sim-bench --games 50 && pnpm sim-bench --games 50 --rotate && pnpm sim-bench-maps"
   },
   "devDependencies": {
     "vite-node": "3.2.4"

@@ -5,6 +5,8 @@ import { isPlayerSeat } from '../systems/treasury.js';
 import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
 import {
   atWar,
+  hasActiveTruce,
+  settleTribute,
   canOfferAlliance,
   courtActionBlock,
   relation,
@@ -12,7 +14,7 @@ import {
   updateContacts,
   validateDealTerms,
 } from '../systems/diplomacy.js';
-import { BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
@@ -190,8 +192,11 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     case 'DENOUNCE':
     case 'OFFER_PEACE':
     case 'OFFER_ALLIANCE':
+    case 'CANCEL_ALLIANCE':
+    case 'DEMAND_TRIBUTE':
     case 'TRADE_DEAL': {
-      const event = resolveDiplomacy(nextState, cmd);
+      const followUps: SimEvent[] = [];
+      const event = resolveDiplomacy(nextState, cmd, false, false, followUps);
       if (event.type === 'DIPLOMACY_CHANGED' && cmd.type === 'DECLARE_WAR' && nextState.pendingOffers?.length) {
         nextState.pendingOffers = nextState.pendingOffers.filter(
           (o) =>
@@ -199,8 +204,17 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
               (o.fromCivId === cmd.targetCivId && o.toCivId === cmd.civId)),
         );
       }
-      const closures = event.type === 'DIPLOMACY_CHANGED' && cmd.type === 'DECLARE_WAR' ? closeHostileRoutes(nextState) : [];
-      return { nextState, events: [event, ...closures] };
+      if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
+      const war = cmd.type === 'DECLARE_WAR';
+      if (war) {
+        const fighting = new Set(followUps.flatMap(e => e.type === 'ALLY_JOINED_WAR' ? [e.civId] : []));
+        if (fighting.size && nextState.pendingOffers?.length)
+          nextState.pendingOffers = nextState.pendingOffers.filter(o =>
+            !(fighting.has(o.fromCivId) && o.toCivId === cmd.civId) && !(fighting.has(o.toCivId) && o.fromCivId === cmd.civId));
+        for (const civ of nextState.civs) recomputeVisibility(nextState, civ.id);
+      }
+      const closures = war ? closeHostileRoutes(nextState) : [];
+      return { nextState, events: [event, ...followUps, ...closures] };
     }
     case 'PROPOSE_DIPLOMACY': {
       const rival = nextState.civs.find((c) => c.id === cmd.recipientCivId);
@@ -232,8 +246,21 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
       if (cmd.kind === 'alliance' && !canOfferAlliance(pair, state.turn))
         return reject(state, cmd.type, 'Requires friendship or an active supply agreement');
+      if (cmd.kind === 'tribute') {
+        const gold = cmd.terms?.request.gold ?? 0;
+        const proposer = nextState.civs.find(c => c.id === cmd.civId)!;
+        if (pair.status !== 'peace' || (pair.friendshipUntil ?? 0) > state.turn || hasActiveTruce(pair, state.turn))
+          return reject(state, cmd.type, 'Tribute can only be demanded from a court at peace.');
+        if (!Number.isSafeInteger(gold) || gold < 1 || gold > rival.gold)
+          return reject(state, cmd.type, 'They do not have that much gold.');
+        if ((proposer.lastTributeDemand ?? -Infinity) + BALANCE.tribute.cooldownTurns > state.turn)
+          return reject(state, cmd.type, 'Tribute was demanded too recently.');
+        proposer.lastTributeDemand = state.turn;
+      }
       let clonedTerms: typeof cmd.terms;
-      if (cmd.kind === 'trade') {
+      if (cmd.kind === 'tribute')
+        clonedTerms = { offer: { gold: 0, resources: [] }, request: { gold: cmd.terms!.request.gold, resources: [] } };
+      else if (cmd.kind === 'trade') {
         const invalid = validateDealTerms(nextState, cmd.civId, cmd.recipientCivId, cmd.terms);
         if (invalid) return reject(state, cmd.type, invalid);
         clonedTerms = {
@@ -268,6 +295,15 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const offer = offers.find((o) => o.id === cmd.offerId && o.toCivId === cmd.civId);
       if (!offer) return reject(state, cmd.type, 'Proposal no longer available');
       nextState.pendingOffers = offers.filter((o) => o.id !== offer.id);
+      if (offer.kind === 'tribute') {
+        const gold = offer.terms?.request.gold ?? 0;
+        const payer = nextState.civs.find(c => c.id === offer.toCivId)!;
+        const pays = cmd.accept && gold <= payer.gold && relation(nextState, offer.fromCivId, offer.toCivId).status === 'peace';
+        if (cmd.accept && !pays) return reject(state, cmd.type, 'You cannot pay this tribute now.');
+        const settled = settleTribute(nextState, offer.fromCivId, offer.toCivId, gold, pays);
+        return { nextState, events: [settled, { type: 'DIPLOMACY_OFFER_RESOLVED', offerId: offer.id,
+          fromCivId: offer.fromCivId, toCivId: offer.toCivId, kind: offer.kind, accepted: pays }] };
+      }
       if (!cmd.accept) {
         const pair = relation(nextState, offer.fromCivId, offer.toCivId);
         pair.offerCooldownUntil = { ...(pair.offerCooldownUntil ?? {}), [offer.fromCivId]: state.turn + 6 };
@@ -457,9 +493,10 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       if (cmd.surpriseWarOn !== undefined) {
         if (!owner || cmd.surpriseWarOn !== owner || surpriseWarTarget(state, unit, target) !== owner)
           return reject(state, cmd.type, 'The confirmed surprise attack is no longer available');
-        const war = resolveDiplomacy(nextState, {type:'DECLARE_WAR', civId:active.id, targetCivId:owner}, true);
+        const pacts: SimEvent[] = [];
+        const war = resolveDiplomacy(nextState, {type:'DECLARE_WAR', civId:active.id, targetCivId:owner}, true, false, pacts);
         if (war.type === 'COMMAND_REJECTED') return reject(state, cmd.type, war.reason);
-        warEvents.push(war, ...closeHostileRoutes(nextState));
+        warEvents.push(war, ...pacts, ...closeHostileRoutes(nextState));
       }
       if (!owner || !atWar(nextState, active.id, owner)) return reject(state, cmd.type, 'Declare war first');
       if (atkDef.rangedShot) {
