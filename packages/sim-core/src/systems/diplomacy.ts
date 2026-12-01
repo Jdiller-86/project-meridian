@@ -3,7 +3,7 @@ import { ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } fr
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { Civilization, GameState, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
-import { canFundAiExpense } from './treasury.js';
+import { canFundAiExpense, isPlayerSeat } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
@@ -170,7 +170,7 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
     return refuse('These charts contain no new territory for their recipient.');
   const chartPrice = (tiles: number) => Math.min(12, Math.ceil(tiles / 8));
 
-  if (request.resources.some(id => RESOURCES_BY_ID[id]?.category === 'strategic' && availableResource(state, to, id) <= 1)) {
+  if (request.resources.some(id => RESOURCES_BY_ID[id]?.category === 'strategic' && availableResource(state, to, id, false) <= 1)) {
     return refuse('The court will not part with its last strategic supply.');
   }
   const valueFor = (id: ResourceId, needed: boolean) => {
@@ -180,7 +180,7 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
   };
   const askPrice = (id: ResourceId) => {
     const strategic = RESOURCES_BY_ID[id]?.category === 'strategic';
-    const spare = availableResource(state, to, id) > 1;
+    const spare = availableResource(state, to, id, false) > 1;
     return strategic ? 18 : spare ? 12 : 24;
   };
   const giving = offer.resources.reduce((sum, id) =>
@@ -243,11 +243,11 @@ export function peaceBlock(state: GameState, civId: string, targetCivId: string)
   if (pair.status !== 'war') return 'Already at peace';
   const source = state.civs.find(c => c.id === civId);
   const rival = state.civs.find(c => c.id === targetCivId);
-  if (source?.isHuman && rival && !rival.isHuman) {
+  if (source && rival && isPlayerSeat(state, source) && !isPlayerSeat(state, rival)) {
     const duration = state.turn - (pair.pastWarTurn ?? 0);
     const sourceCities = Object.values(state.cities).filter(c => c.ownerCivId === civId).length;
     const rivalCities = Object.values(state.cities).filter(c => c.ownerCivId === targetCivId).length;
-    if (duration < 5 && rivalCities >= sourceCities) {
+    if (duration < 5 && (rivalCities > 1 || rivalCities >= sourceCities)) {
       return 'The rival court refuses peace so soon after hostilities began.';
     }
   }
@@ -282,6 +282,7 @@ export function resolveDiplomacy(
   } else if (cmd.type === 'DECLARE_WAR') {
     if (pair.status === 'war') return reject('Already at war');
     if (!surpriseAttack && (pair.friendshipUntil ?? 0) > state.turn) return reject('Your friendship prevents war until turn ' + pair.friendshipUntil + '.');
+    const brokeTruce = hasActiveTruce(pair, state.turn);
     if (surpriseAttack) {
       for (const {observer, change} of surpriseWarReactions(state, civId, targetCivId)) {
         const witness = relation(state, observer, civId);
@@ -289,16 +290,18 @@ export function resolveDiplomacy(
           (r.aggressor !== civId || r.victim !== targetCivId)), {aggressor:civId, victim:targetCivId, change, until:state.turn + TRADE_DURATION}];
       }
     } else {
-      // Formal wars still draw diplomatic concern from met third parties not fighting the victim.
+      // Formal wars draw diplomatic concern from met third parties (-4 if breaking an active truce, else -2).
+      const penalty = brokeTruce ? -4 : -2;
       for (const other of state.civs) {
         if (other.id === civId || other.id === targetCivId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
         if (!relation(state, other.id, civId).met || atWar(state, other.id, targetCivId)) continue;
         const witness = relation(state, other.id, civId);
         witness.warReactions = [...(witness.warReactions ?? []).filter(r => r.until > state.turn &&
-          (r.aggressor !== civId || r.victim !== targetCivId)), {aggressor:civId, victim:targetCivId, change:-2, until:state.turn + TRADE_DURATION}];
+          (r.aggressor !== civId || r.victim !== targetCivId)), {aggressor:civId, victim:targetCivId, change:penalty, until:state.turn + TRADE_DURATION}];
       }
     }
     delete pair.friendshipUntil;
+    delete pair.truceUntil;
     pair.status = 'war';
     pair.treaty = false;
     pair.pastWarTurn = state.turn;
@@ -313,6 +316,9 @@ export function resolveDiplomacy(
   } else if (cmd.type === 'OFFER_ALLIANCE') {
     if (!canOfferAlliance(pair, state.turn))
       return reject('Requires friendship or an active supply agreement, and no current denunciation.');
+    const opinion = Object.values(relationshipFactors(state, targetCivId, civId)).reduce((a, b) => a + b, 0);
+    if (opinion < 1 && (pair.friendshipUntil ?? 0) <= state.turn)
+      return reject('Requires a favorable relationship (+1) to form an alliance.');
     pair.status = 'alliance';
   } else if (cmd.type === 'TRADE_DEAL') {
     let terms: DealTerms;

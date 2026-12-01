@@ -266,25 +266,28 @@ export function computeCityYields(state: GameState, city: City, workforce = city
 
   return {
     happyCap,
-    science: Math.floor(
-      (governmentYield('science') +
-        bonus +
-        Math.floor(
-          (citizenScience +
-            (city.isCapital ? 2 : 0) +
-            coastScience +
-            uniBonus +
-            buildingBonus(city.buildings, 'science')) *
-            (1 + scienceBonusPct),
-        )) *
-        handicapScale,
+    science: Math.max(
+      0,
+      Math.floor(
+        (governmentYield('science') +
+          bonus +
+          Math.floor(
+            (citizenScience +
+              (city.isCapital ? 2 : 0) +
+              coastScience +
+              uniBonus +
+              buildingBonus(city.buildings, 'science')) *
+              (1 + scienceBonusPct),
+          )) *
+          handicapScale,
+      ),
     ),
     gold:
       trade + governmentYield('gold') -
       city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
-    prod: Math.floor((prod + bonus + governmentYield('production')) * handicapScale),
+    prod: Math.max(1, Math.floor((prod + bonus + governmentYield('production')) * handicapScale)),
     trade,
     culture,
   };

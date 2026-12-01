@@ -7,6 +7,7 @@ import { nextRandom } from '../rng/mulberry32.js';
 import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { getTileVisibility, recomputeVisibility } from './visibility.js';
 import { atWar, relation, TRADE_DURATION } from './diplomacy.js';
+import { isEliminated } from './victory.js';
 import { isCoastEmbarked } from './units.js';
 
 export interface CombatModifier {
@@ -338,6 +339,14 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | unde
   for (const id of attacker.cargoUnitIds) state.units[id]!.pos = { ...attacker.pos };
   const city = getCityAt(state, tile);
   if (!city || city.ownerCivId === attacker.ownerCivId) return;
+  if (attacker.ownerCivId === 'civ_barbarians') {
+    // Barbarian raiders pillage gold and population rather than operating a civilized city.
+    const victim = state.civs.find((c) => c.id === city.ownerCivId);
+    if (victim) victim.gold = Math.max(0, victim.gold - city.population * 10);
+    if (city.population > 1) city.population -= 1;
+    city.productionProgress = 0;
+    return;
+  }
   const civ = state.civs.find((c) => c.id === attacker.ownerCivId)!;
   const reward = city.population * 10;
   civ.gold += Math.floor(
@@ -349,23 +358,34 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile): string | unde
   city.isCapital = city.id === 'city_' + civ.templateId + '_1';
   city.loyalty = 50;
   city.loyaltyLoss = 0;
+  city.productionQueue = [];
+  city.productionProgress = 0;
+  city.lockedTiles = [];
+  delete city.bankTurns;
+  delete city.caravans;
+  delete city.pendingImprovements;
   tile.ownerCivId = attacker.ownerCivId;
-  // Conquering cities draws warmonger concern from met third-party nations.
+  // Conquering cities draws warmonger concern from met third-party nations (never softening harsher betrayal penalties).
   for (const other of state.civs) {
     if (
       other.id === attacker.ownerCivId ||
       other.id === previousOwner ||
       other.templateId === 'barbarians' ||
+      isEliminated(state, other) ||
       !relation(state, other.id, attacker.ownerCivId).met ||
       atWar(state, other.id, previousOwner)
     )
       continue;
     const witness = relation(state, other.id, attacker.ownerCivId);
+    const prev = (witness.warReactions ?? []).find(
+      (r) => r.until > state.turn && r.aggressor === attacker.ownerCivId && r.victim === previousOwner,
+    );
+    const change = prev ? Math.min(prev.change, -2) : -2;
     witness.warReactions = [
       ...(witness.warReactions ?? []).filter(
         (r) => r.until > state.turn && (r.aggressor !== attacker.ownerCivId || r.victim !== previousOwner),
       ),
-      { aggressor: attacker.ownerCivId, victim: previousOwner, change: -2, until: state.turn + TRADE_DURATION },
+      { aggressor: attacker.ownerCivId, victim: previousOwner, change, until: state.turn + TRADE_DURATION },
     ];
   }
   return city.id;

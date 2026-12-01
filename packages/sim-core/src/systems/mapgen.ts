@@ -759,7 +759,10 @@ export function restoreGameState(saved: GameState): GameState {
       return total === civ.resources?.[resource] ? [] : [{index, resource, total}];
     });
   });
-  if (saved.version === 2 && !supplyUpdates.length && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return saved;
+  if (saved.sharedSeats !== undefined && (!Number.isInteger(saved.sharedSeats) || saved.sharedSeats < 2 || saved.sharedSeats > saved.civs.length)) {
+    throw new Error('Cannot restore game: invalid sharedSeats');
+  }
+  if (saved.version === 2 && !supplyUpdates.length && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return structuredClone(saved);
   const state = structuredClone(saved);
   for (const {index, resource, total} of supplyUpdates) (state.civs[index]!.resources ??= {})[resource] = total;
   for (const civ of legacyNavigators) state.civs.find(c => c.id === civ.id)!.unlockedTechs.push('celestial_navigation');

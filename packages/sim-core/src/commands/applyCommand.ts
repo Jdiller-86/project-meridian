@@ -199,6 +199,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       return {nextState,events:[{type:'CARAVAN_ROUTE',cityId:home.id,destinationId:cmd.destinationId,status:cmd.type === 'SEND_CARAVAN' ? 'departed' : 'recalled'}]};
     }
     case 'LAUNCH_SPACESHIP': {
+      if (state.conquestOnly) return reject(state, cmd.type, 'Conquest-only campaigns disable spaceship launch');
       const civ = nextState.civs[nextState.activeCivIndex]!;
       if (!canLaunch(civ)) return reject(state, cmd.type, 'Finish all four modules first');
       civ.arrivalTurn = state.turn + ARRIVAL_TURNS;
@@ -344,18 +345,54 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     }
 
     case 'FORM_ARMY': {
-      const wx = wrapX(cmd.tile.x, width);
-      const matching = armyCandidates(nextState, active.id, { x: wx, y: cmd.tile.y }, cmd.unitTypeId);
-      if (matching.length < 3) {
-        return reject(nextState, cmd.type, 'Requires 3 identical non-army units on the same tile or adjacent');
+      if (!Number.isInteger(cmd.tile.x) || !Number.isInteger(cmd.tile.y) || cmd.tile.y < 0 || cmd.tile.y >= height) {
+        return reject(nextState, cmd.type, 'Choose a valid tile on the map');
       }
+      const wx = wrapX(cmd.tile.x, width);
       const def = UNITS_BY_ID[cmd.unitTypeId];
       if (!def || def.attack <= 0) {
         return reject(nextState, cmd.type, 'Only combat units can form an Army');
       }
+      const targetTile = tiles[getTileIndex(wx, cmd.tile.y, width)]!;
+      if (getTileMoveCost(targetTile, def, active.unlockedTechs) === null || targetTile.hasBarbarianCamp) {
+        return reject(nextState, cmd.type, 'Army cannot form on impassable or hostile terrain');
+      }
+      if (
+        Object.values(nextState.units).some((u) => u.ownerCivId !== active.id && u.pos.x === wx && u.pos.y === cmd.tile.y) ||
+        Object.values(nextState.cities).some((c) => c.ownerCivId !== active.id && c.pos.x === wx && c.pos.y === cmd.tile.y)
+      ) {
+        return reject(nextState, cmd.type, 'Army cannot form on an enemy tile');
+      }
+      const matching = armyCandidates(nextState, active.id, { x: wx, y: cmd.tile.y }, cmd.unitTypeId);
+      if (matching.length < 3) {
+        return reject(nextState, cmd.type, 'Requires 3 identical non-army units on the same tile or adjacent');
+      }
 
       const toMerge = matching.slice(0, 3);
+      const mergeIds = new Set(toMerge.map((u) => u.id));
+      const friendlyCityHere = Object.values(nextState.cities).some(
+        (c) => c.ownerCivId === active.id && c.pos.x === wx && c.pos.y === cmd.tile.y,
+      );
+      if (
+        !friendlyCityHere &&
+        Object.values(nextState.units).some(
+          (u) =>
+            !mergeIds.has(u.id) &&
+            u.ownerCivId === active.id &&
+            !u.transportId &&
+            u.pos.x === wx &&
+            u.pos.y === cmd.tile.y &&
+            (UNITS_BY_ID[u.typeId]?.attack ?? 0) > 0,
+        )
+      ) {
+        return reject(nextState, cmd.type, 'Tile is already occupied by another friendly combat unit');
+      }
+
       const mergedVet = Math.floor(toMerge.reduce((sum, u) => sum + u.veteranTier, 0) / 3) as 0 | 1 | 2;
+      const totalHp = toMerge.reduce((sum, u) => sum + u.hp, 0);
+      const totalMaxHp = toMerge.reduce((sum, u) => sum + u.maxHp, 0);
+      const minMoves = Math.min(...toMerge.map((u) => u.movesLeft));
+      const maxAttacksUsed = Math.max(...toMerge.map((u) => u.attacksUsed ?? 0));
       for (const u of toMerge) {
         delete nextState.units[u.id];
       }
@@ -364,7 +401,12 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const armyId = `army_${cmd.unitTypeId}_${nextState.nextEntitySeq}`;
       const army = createUnit(armyId, active, def.id, { x: wx, y: cmd.tile.y }, true);
       army.veteranTier = mergedVet;
+      army.hp = Math.max(1, Math.min(army.maxHp, Math.round((totalHp / Math.max(1, totalMaxHp)) * army.maxHp)));
+      army.movesLeft = Math.min(army.movesLeft, minMoves);
+      if (maxAttacksUsed > 0) army.attacksUsed = maxAttacksUsed;
       nextState.units[armyId] = army;
+      recomputeVisibility(nextState, active.id);
+      updateContacts(nextState);
 
       return {
         nextState,
@@ -615,6 +657,8 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
       if (!isProductionAvailable(getAvailableBuilds(nextState, city), activeItem))
         return reject(state, cmd.type, 'Production requirements are no longer met');
+      if (city.productionProgress >= itemCost)
+        return reject(state, cmd.type, 'Production is already complete');
       const rushGold = productionGoldPrice(civ, activeItem, city.productionProgress);
       if (civ.gold < rushGold) {
         return reject(nextState, cmd.type, `Need ${rushGold} Gold (have ${civ.gold})`);

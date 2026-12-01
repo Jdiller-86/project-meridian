@@ -536,6 +536,59 @@ describe('Six-civ utility turns and diplomacy', () => {
     const tankAttacks = tankRes.events.filter((e) => e.type === 'COMBAT_RESOLVED' && e.attackerId === 'tank1');
     expect(tankAttacks.length).toBe(2);
   });
+  it('enforces FORM_ARMY integrity, hotseat human seat protection, alliance opinion check, and conquestOnly launch block', () => {
+    // 1. FORM_ARMY inherits HP & moves (no full-heal/refresh exploit) and rejects impassable mountain tiles.
+    const { s, tile } = fixture();
+    const w = s.units.unit_rome_warrior_1!;
+    tile(1, 10).terrain = 'mountain';
+    s.units = {
+      u1: { ...w, id: 'u1', pos: { x: 0, y: 10 }, hp: 2, maxHp: 6, movesLeft: 0 },
+      u2: { ...w, id: 'u2', pos: { x: 0, y: 11 }, hp: 2, maxHp: 6, movesLeft: 0 },
+      u3: { ...w, id: 'u3', pos: { x: 1, y: 11 }, hp: 2, maxHp: 6, movesLeft: 0 },
+    };
+    const badArmy = applyCommand(s, { type: 'FORM_ARMY', tile: { x: 1, y: 10 }, unitTypeId: 'warrior' });
+    expect(badArmy.events[0]?.type).toBe('COMMAND_REJECTED');
+    const goodArmy = applyCommand(s, { type: 'FORM_ARMY', tile: { x: 0, y: 10 }, unitTypeId: 'warrior' });
+    const formed = Object.values(goodArmy.nextState.units).find((u) => u.isArmy);
+    expect(formed).toBeDefined();
+    expect(formed!.hp).toBeLessThan(formed!.maxHp);
+    expect(formed!.movesLeft).toBe(0);
+
+    // 2. Hotseat (sharedSeats: 2): AI does not unilaterally force peace on inactive human seat.
+    const f2 = fixture();
+    f2.s.sharedSeats = 2;
+    f2.s.turn = 12;
+    f2.s.civs[0]!.isHuman = false;
+    f2.s.civs[1]!.isHuman = false;
+    f2.s.diplomacy[pairKey(f2.rome.ownerCivId, f2.egypt.ownerCivId)] = {
+      status: 'war',
+      met: true,
+      contested: 0,
+      deals: [],
+      pastWarTurn: 1,
+    };
+    const hotseatRes = runAiTurn(f2.s);
+    expect(relation(hotseatRes.nextState, f2.rome.ownerCivId, f2.egypt.ownerCivId).status).toBe('war');
+
+    // 3. LAUNCH_SPACESHIP is rejected in conquestOnly mode.
+    const f3 = fixture();
+    f3.s.conquestOnly = true;
+    f3.s.civs[0]!.spaceshipModules = ['life_support', 'hab_module', 'fuel_cell', 'thruster'];
+    const launchRes = applyCommand(f3.s, { type: 'LAUNCH_SPACESHIP', civId: f3.rome.ownerCivId });
+    expect(launchRes.events[0]?.type).toBe('COMMAND_REJECTED');
+
+    // 4. OFFER_ALLIANCE rejects hostile civs even with an active deal.
+    const f4 = fixture();
+    f4.s.diplomacy[pairKey(f4.rome.ownerCivId, f4.egypt.ownerCivId)] = {
+      status: 'peace',
+      met: true,
+      contested: 0,
+      deals: [{ seller: f4.rome.ownerCivId, buyer: f4.egypt.ownerCivId, resource: 'wine', gold: 0, expires: f4.s.turn + 10 }],
+      pastWarTurn: f4.s.turn,
+    };
+    const badAlly = applyCommand(f4.s, { type: 'OFFER_ALLIANCE', civId: f4.rome.ownerCivId, targetCivId: f4.egypt.ownerCivId });
+    expect(badAlly.events[0]?.type).toBe('COMMAND_REJECTED');
+  });
   it('records domination when both cities belong to one civilization', () => {
     const { s, rome, egypt } = fixture();
     egypt.ownerCivId = rome.ownerCivId;

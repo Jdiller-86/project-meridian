@@ -1,10 +1,11 @@
 import { CIVS_BY_ID, DISCOVERIES } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
-import { getTileIndex } from '../grid/iso.js';
+import { chebyshevDistance, getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { CivId, GameState, Tile } from '../state/types.js';
 import { nextCityName } from './cityNames.js';
 import { rebuildBorders } from './borders.js';
+import { closeHostileRoutes } from './caravans.js';
 import { getAvailableTechs, researchCost } from './economy.js';
 import { recomputeVisibility } from './visibility.js';
 
@@ -38,17 +39,23 @@ export function visitSite(state: GameState, civId: CivId, tile: Tile): SimEvent[
   const events: SimEvent[] = [{ type: 'SITE_DISCOVERED', site, reward, civId, pos: { x, y } }];
 
   const nation = CIVS_BY_ID[civ.templateId]!;
-  if (site === 'camp' && nation.effects.convertCamps && !Object.values(state.cities).some(c => c.pos.x === x && c.pos.y === y)) {
+  if (
+    site === 'camp' &&
+    nation.effects.convertCamps &&
+    Object.values(state.cities).every((c) => chebyshevDistance(c.pos, { x, y }, state.map.width) > 2)
+  ) {
     const id = 'city_' + civ.templateId + '_' + ++state.nextEntitySeq;
     const name = nextCityName(state, nation.cityNames, 'Camp', state.nextEntitySeq);
     state.cities[id] = {
       id, name, pos: { x, y }, ownerCivId: civId, isCapital: false, population: 1,
       foodProgress: 0, productionQueue: [], productionProgress: 0, buildings: [],
       cultureTotal: 0, borderLevel: 1, loyalty: 100, focus: 'balanced', lockedTiles: [],
+      seenBy: [civId],
     };
     // Moving and disembarking normally share untouched tiles with the previous snapshot.
     state.map.tiles = state.map.tiles.map(t => ({ ...t }));
     rebuildBorders(state);
+    events.push(...closeHostileRoutes(state));
     for (const owner of state.civs) recomputeVisibility(state, owner.id);
     events.push({ type: 'CITY_FOUNDED', cityId: id, pos: { x, y }, name }, { type: 'BORDERS_CHANGED' });
   }

@@ -193,9 +193,11 @@ function foreignOccupants(state: GameState, civId: string, observer?: Civilizati
 export function findShipLaunch(state: GameState, origin: GridCoord, ship: UnitDef, civ: Civilization, recoverInland = false): GridCoord | undefined {
   const { width, height, tiles } = state.map;
   const occupied = foreignOccupants(state, civ.id);
-  const canLaunch = (tile: Tile) => getTileMoveCost(tile, ship, civ.unlockedTechs) !== null &&
-    !occupied.has(getTileIndex(tile.x, tile.y, width));
-  const shore = getNeighbors8(origin, width, height).find(p => canLaunch(tiles[getTileIndex(p.x, p.y, width)]!));
+  const canLaunch = (tile: Tile, checkFriendly = true) =>
+    getTileMoveCost(tile, ship, civ.unlockedTechs) !== null &&
+    !occupied.has(getTileIndex(tile.x, tile.y, width)) &&
+    (!checkFriendly || !isCombatUnit(ship.id) || !friendlyCombatAt(state, civ.id, tile.x, tile.y));
+  const shore = getNeighbors8(origin, width, height).find(p => canLaunch(tiles[getTileIndex(p.x, p.y, width)]!, true));
   if (shore || !recoverInland) return shore;
 
   // Older saves can have a ship ashore with every adjacent berth occupied.
@@ -203,7 +205,7 @@ export function findShipLaunch(state: GameState, origin: GridCoord, ship: UnitDe
   let distance = Infinity;
   for (const tile of tiles) {
     const d = chebyshevDistance(origin, tile, width);
-    if (d < distance && canLaunch(tile)) {
+    if (d < distance && canLaunch(tile, false)) {
       nearest = { x: tile.x, y: tile.y };
       distance = d;
     }

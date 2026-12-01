@@ -187,7 +187,7 @@ export function loyaltyOutlook(state: GameState, city: City, outputs = empireCul
   const buildingProtection = buildingBonus(city.buildings,'loyaltyPerTurn');
   const pressure = culturalPressure-garrisonProtection;
   const loss = Math.max(0,Math.min(15,pressure)-buildingProtection);
-  const rate = city.isCapital ? 0 : pressure > 0 ? -loss : 4+buildingProtection;
+  const rate = city.isCapital ? 0 : loss > 0 ? -loss : 4 + Math.max(0, buildingProtection - Math.max(0, pressure));
   const projected = Math.max(0,Math.min(100,city.loyalty+rate));
   return {neighbors,contenders,rival,homeCulture,rivalCulture,garrison,garrisonProtection,buildingProtection,
     culturalPressure,loss,rate,projected};
@@ -212,14 +212,23 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
     if (city.loyalty === 0 && rival) {
       // The local garrison changes allegiance with the city, preserving peaceful stacks.
       for (const unit of Object.values(state.units)) {
-        if (unit.ownerCivId === civId && unit.pos.x === city.pos.x && unit.pos.y === city.pos.y)
+        if (unit.ownerCivId === civId && unit.pos.x === city.pos.x && unit.pos.y === city.pos.y) {
           unit.ownerCivId = rival;
+          delete unit.march;
+          delete unit.autoExplore;
+        }
       }
       const recipient = state.civs.find(c => c.id === rival)!;
       city.ownerCivId = rival;
       city.isCapital = city.id === 'city_' + recipient.templateId + '_1';
       city.loyalty = 100;
       city.loyaltyLoss = 0;
+      city.productionQueue = [];
+      city.productionProgress = 0;
+      city.lockedTiles = [];
+      delete city.bankTurns;
+      delete city.caravans;
+      delete city.pendingImprovements;
       recipient.culturalMilestones++;
       events.push({ type: 'CITY_FLIPPED', cityId: city.id, from: civId, to: rival });
     }
