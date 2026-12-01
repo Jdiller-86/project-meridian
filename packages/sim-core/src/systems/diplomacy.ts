@@ -266,6 +266,7 @@ export function resolveDiplomacy(
   state: GameState,
   cmd: Extract<GameCommand, { targetCivId: string }>,
   surpriseAttack = false,
+  acceptedBilateral = false,
 ): SimEvent {
   const { civId, targetCivId } = cmd;
   const pair = relation(state, civId, targetCivId);
@@ -281,8 +282,13 @@ export function resolveDiplomacy(
   const wasSharing = sharesCityLocations(pair, state.turn);
   let signedTerms: DealTerms | undefined;
   if (cmd.type === 'SEND_DELEGATION' || cmd.type === 'DECLARE_FRIENDSHIP' || cmd.type === 'DENOUNCE') {
-    const blocked = courtActionBlock(state, civId, targetCivId, cmd.type);
-    if (blocked) return reject(blocked);
+    if (acceptedBilateral && cmd.type === 'DECLARE_FRIENDSHIP') {
+      if (pair.status !== 'peace' || (pair.denouncedUntil ?? 0) > state.turn || (pair.friendshipUntil ?? 0) > state.turn)
+        return reject('Friendship cannot be signed right now.');
+    } else {
+      const blocked = courtActionBlock(state, civId, targetCivId, cmd.type);
+      if (blocked) return reject(blocked);
+    }
     if (cmd.type === 'SEND_DELEGATION') {
       source.gold -= DELEGATION_COST;
       pair.delegations = [...(pair.delegations ?? []), civId];
@@ -316,16 +322,27 @@ export function resolveDiplomacy(
     pair.pastWarTurn = state.turn;
     pair.deals = [];
     delete pair.delegations;
+    if (state.pendingOffers?.length) {
+      state.pendingOffers = state.pendingOffers.filter(
+        (o) =>
+          !((o.fromCivId === civId && o.toCivId === targetCivId) ||
+            (o.fromCivId === targetCivId && o.toCivId === civId)),
+      );
+    }
   } else if (cmd.type === 'OFFER_PEACE') {
-    const blocked = peaceBlock(state, civId, targetCivId);
-    if (blocked) return reject(blocked);
+    if (!acceptedBilateral) {
+      const blocked = peaceBlock(state, civId, targetCivId);
+      if (blocked) return reject(blocked);
+    } else if (pair.status !== 'war') {
+      return reject('Already at peace');
+    }
     pair.status = 'peace';
     pair.truceUntil = state.turn + 10;
     delete pair.treaty;
   } else if (cmd.type === 'OFFER_ALLIANCE') {
     if (!canOfferAlliance(pair, state.turn))
       return reject('Requires friendship or an active supply agreement, and no current denunciation.');
-    if (!canFormAlliance(state, civId, targetCivId))
+    if (!acceptedBilateral && !canFormAlliance(state, civId, targetCivId))
       return reject('Requires a favorable relationship (+1) to form an alliance.');
     pair.status = 'alliance';
   } else if (cmd.type === 'TRADE_DEAL') {
@@ -336,8 +353,19 @@ export function resolveDiplomacy(
       const goods = { gold: 0, resources: [cmd.resource] };
       terms = cmd.buy ? { offer: payment, request: goods } : { offer: goods, request: payment };
     } else terms = { offer: cmd.offer, request: cmd.request };
-    const assessment = assessDeal(state, civId, targetCivId, terms);
-    if (!assessment.accepted) return reject(assessment.reason);
+    if (acceptedBilateral) {
+      if (pair.status === 'war') return reject('Trade requires peace.');
+      if (terms.offer.gold > source.gold || terms.request.gold > rival.gold)
+        return reject('Treasury can no longer cover this trade.');
+      if (
+        terms.offer.resources.some((r) => availableResource(state, civId, r, false) < 1) ||
+        terms.request.resources.some((r) => availableResource(state, targetCivId, r, false) < 1)
+      )
+        return reject('A traded resource is no longer available.');
+    } else {
+      const assessment = assessDeal(state, civId, targetCivId, terms);
+      if (!assessment.accepted) return reject(assessment.reason);
+    }
     const { offer, request } = terms;
     source.gold += request.gold - offer.gold;
     rival.gold += offer.gold - request.gold;

@@ -976,7 +976,7 @@ export function runAiTurn(
         }
       }
     }
-    const threatMap = buildThreatMap(state, civId);
+    let threatMap = buildThreatMap(state, civId);
     const tileThreat = (p: GridCoord) => threatMap[getTileIndex(p.x, p.y, state.map.width)]!;
     // Operational planning: coordinate multi-unit staging and capital-focused offensives.
     const spareAttackers = own().filter(
@@ -1002,6 +1002,7 @@ export function runAiTurn(
     if (activeOp?.phase === 'attacking' && !atWar(state, civId, activeOp.targetCivId)) {
       const opPair = relation(state, civId, activeOp.targetCivId);
       if (
+        opPair.met &&
         opPair.status === 'peace' &&
         (opPair.friendshipUntil ?? 0) <= state.turn &&
         !hasActiveTruce(opPair, state.turn) &&
@@ -1011,6 +1012,20 @@ export function runAiTurn(
           issue({ type: 'DECLARE_WAR', civId, targetCivId: activeOp.targetCivId });
         } else if ((opPair.denouncedUntil ?? 0) <= state.turn) {
           issue({ type: 'DENOUNCE', civId, targetCivId: activeOp.targetCivId });
+        } else if (state.turn >= opPair.denouncedUntil! - TRADE_DURATION + 3) {
+          issue({ type: 'DECLARE_WAR', civId, targetCivId: activeOp.targetCivId });
+        }
+        if (atWar(state, civId, activeOp.targetCivId)) {
+          threatMap = buildThreatMap(state, civId);
+          for (const c of Object.values(state.cities)) {
+            if (
+              c.ownerCivId === activeOp.targetCivId &&
+              knowsCity(state.civs[state.activeCivIndex]!, c, state.map.width) &&
+              !enemyCityList.some((e) => e.id === c.id)
+            ) {
+              enemyCityList.push(c);
+            }
+          }
         }
       }
     }
@@ -1391,12 +1406,23 @@ export function runAiTurn(
           }
         }
       }
-      // Settler escort: shadow our Settler when hostiles are nearby.
+      // Settler escort: shadow our Settler when hostiles are nearby (hold station once adjacent).
       const escortPos = escortTargetByUnit.get(curUnit.id);
-      if (escortPos && distance(state, curUnit.pos, escortPos) > 1) {
-        const escortMove = moveToward(state, curUnit, escortPos);
-        if (escortMove) {
-          issue(escortMove);
+      if (escortPos) {
+        if (distance(state, curUnit.pos, escortPos) > 1) {
+          const escortMove = moveToward(state, curUnit, escortPos);
+          if (escortMove) {
+            issue(escortMove);
+            continue;
+          }
+        } else {
+          if (
+            !curUnit.fortified &&
+            curUnit.movesLeft > 0 &&
+            TERRAIN_BY_ID[tileAt(state, curUnit.pos).terrain]?.domain === 'land'
+          ) {
+            issue({ type: 'FORTIFY_UNIT', unitId: curUnit.id });
+          }
           continue;
         }
       }

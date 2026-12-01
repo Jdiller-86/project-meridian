@@ -46,9 +46,10 @@ export function selectOperationTarget(
     if (!knowsCity(civ, city, state.map.width)) continue;
 
     const pair = relation(state, civ.id, owner.id);
+    if (!pair.met) continue;
     const fighting = pair.status === 'war';
     if (!fighting) {
-      if (pair.status !== 'peace' || (pair.friendshipUntil ?? 0) > state.turn || hasActiveTruce(pair, state.turn))
+      if (state.turn < 14 || pair.status !== 'peace' || (pair.friendshipUntil ?? 0) > state.turn || hasActiveTruce(pair, state.turn))
         continue;
       const isVictoryThreat =
         owner.arrivalTurn !== undefined ||
@@ -117,12 +118,18 @@ export function updateOperation(
   if (existing) {
     const city = state.cities[existing.targetCityId];
     const targetCiv = state.civs.find((c) => c.id === existing.targetCivId);
+    const pair = targetCiv ? relation(state, civ.id, targetCiv.id) : undefined;
+    const blockedPeace =
+      !!pair &&
+      pair.status !== 'war' &&
+      (!pair.met || pair.status !== 'peace' || (pair.friendshipUntil ?? 0) > state.turn || hasActiveTruce(pair, state.turn));
     const invalid =
       !city ||
       city.ownerCivId !== existing.targetCivId ||
       !targetCiv ||
       isEliminated(state, targetCiv) ||
-      (existing.phase === 'staging' && threatenedCitiesCount > 0) ||
+      blockedPeace ||
+      (existing.phase === 'staging' && (threatenedCitiesCount > 0 || spareAttackers.length < 2)) ||
       state.turn - existing.startedTurn > 25;
     if (!invalid) {
       if (existing.phase === 'staging') {
@@ -130,7 +137,7 @@ export function updateOperation(
         if (
           staged >= 3 ||
           atWar(state, civ.id, existing.targetCivId) ||
-          state.turn - existing.startedTurn >= 6
+          (state.turn - existing.startedTurn >= 6 && spareAttackers.length >= 2)
         ) {
           return { ...existing, phase: 'attacking' };
         }

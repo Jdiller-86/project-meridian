@@ -595,7 +595,11 @@ export function restoreGameState(saved: GameState): GameState {
             typeof c.aiOperation.targetCityId === 'string' &&
             Number.isSafeInteger(c.aiOperation.startedTurn) &&
             Number.isSafeInteger(c.aiOperation.stagingPos?.x) &&
-            Number.isSafeInteger(c.aiOperation.stagingPos?.y))) &&
+            c.aiOperation.stagingPos.x >= 0 &&
+            c.aiOperation.stagingPos.x < saved.map.width &&
+            Number.isSafeInteger(c.aiOperation.stagingPos?.y) &&
+            c.aiOperation.stagingPos.y >= 0 &&
+            c.aiOperation.stagingPos.y < saved.map.height)) &&
         Number.isSafeInteger(c.culturalMilestones) && c.culturalMilestones >= 0 &&
         (c.greatPersonCulture === undefined || (Number.isSafeInteger(c.greatPersonCulture) && c.greatPersonCulture >= 0)) &&
         Array.isArray(c.unlockedTechs) &&
@@ -776,14 +780,24 @@ export function restoreGameState(saved: GameState): GameState {
   if (
     saved.pendingOffers !== undefined &&
     (!Array.isArray(saved.pendingOffers) ||
+      new Set(saved.pendingOffers.map((o) => o?.id)).size !== saved.pendingOffers.length ||
       saved.pendingOffers.some(
         (o) =>
           !o ||
           typeof o.id !== 'string' ||
-          typeof o.fromCivId !== 'string' ||
-          typeof o.toCivId !== 'string' ||
+          !owners.has(o.fromCivId) ||
+          !owners.has(o.toCivId) ||
+          o.fromCivId === o.toCivId ||
           !['peace', 'friendship', 'alliance', 'trade'].includes(o.kind) ||
-          !Number.isSafeInteger(o.expiresTurn),
+          !Number.isSafeInteger(o.expiresTurn) ||
+          (o.kind === 'trade' &&
+            (!o.terms ||
+              !o.terms.offer ||
+              !o.terms.request ||
+              !Array.isArray(o.terms.offer.resources) ||
+              !Array.isArray(o.terms.request.resources) ||
+              !Number.isFinite(o.terms.offer.gold) ||
+              !Number.isFinite(o.terms.request.gold))),
       ))
   ) {
     throw new Error('Cannot restore game: invalid pendingOffers');

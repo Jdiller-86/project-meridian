@@ -1,6 +1,7 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
 import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { depositCopies, rebuildBorders } from '../systems/borders.js';
+import { isPlayerSeat } from '../systems/treasury.js';
 import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
 import {
   atWar,
@@ -202,7 +203,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     }
     case 'PROPOSE_DIPLOMACY': {
       const rival = nextState.civs.find((c) => c.id === cmd.recipientCivId);
-      if (!rival || rival.templateId === 'barbarians' || isEliminated(nextState, rival))
+      if (!rival || rival.templateId === 'barbarians' || isEliminated(nextState, rival) || !isPlayerSeat(nextState, rival))
         return reject(state, cmd.type, 'Civilization unavailable');
       if (cmd.civId === cmd.recipientCivId) return reject(state, cmd.type, 'Cannot propose to yourself');
       const pair = relation(nextState, cmd.civId, cmd.recipientCivId);
@@ -223,15 +224,39 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
       if (cmd.kind === 'alliance' && !canOfferAlliance(pair, state.turn))
         return reject(state, cmd.type, 'Requires friendship or an active supply agreement');
-      if (cmd.kind === 'trade' && (pair.status === 'war' || !cmd.terms))
-        return reject(state, cmd.type, 'Trade proposal requires peace and deal terms');
+      let clonedTerms: typeof cmd.terms;
+      if (cmd.kind === 'trade') {
+        if (
+          pair.status === 'war' ||
+          !cmd.terms ||
+          !cmd.terms.offer ||
+          !cmd.terms.request ||
+          !Array.isArray(cmd.terms.offer.resources) ||
+          !Array.isArray(cmd.terms.request.resources) ||
+          !Number.isFinite(cmd.terms.offer.gold) ||
+          !Number.isFinite(cmd.terms.request.gold)
+        )
+          return reject(state, cmd.type, 'Trade proposal requires peace and valid deal terms');
+        clonedTerms = {
+          offer: {
+            gold: cmd.terms.offer.gold,
+            resources: [...cmd.terms.offer.resources],
+            ...(cmd.terms.offer.charts ? { charts: true } : {}),
+          },
+          request: {
+            gold: cmd.terms.request.gold,
+            resources: [...cmd.terms.request.resources],
+            ...(cmd.terms.request.charts ? { charts: true } : {}),
+          },
+        };
+      }
       nextState.nextEntitySeq += 1;
       const offer = {
         id: `offer_${nextState.nextEntitySeq}`,
         fromCivId: cmd.civId,
         toCivId: cmd.recipientCivId,
         kind: cmd.kind,
-        ...(cmd.terms && { terms: cmd.terms }),
+        ...(clonedTerms && { terms: clonedTerms }),
         expiresTurn: state.turn + 2,
       };
       nextState.pendingOffers = [...(nextState.pendingOffers ?? []), offer];
@@ -259,6 +284,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
           ],
         };
       }
+      if (offer.kind === 'trade' && !offer.terms) {
+        return reject(state, cmd.type, 'Trade proposal terms missing');
+      }
       const action =
         offer.kind === 'peace'
           ? ({ type: 'OFFER_PEACE', civId: offer.fromCivId, targetCivId: offer.toCivId } as const)
@@ -273,9 +301,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
                   offer: offer.terms!.offer,
                   request: offer.terms!.request,
                 } as const);
-      const dipEvent = resolveDiplomacy(nextState, action);
+      const dipEvent = resolveDiplomacy(nextState, action, false, true);
       if (dipEvent.type === 'COMMAND_REJECTED') {
-        return { nextState, events: [dipEvent] };
+        return reject(state, cmd.type, dipEvent.reason);
       }
       return {
         nextState,
@@ -858,6 +886,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const op = cmd.operation;
       if (op !== null) {
         if (
+          !op.stagingPos ||
+          typeof op.targetCivId !== 'string' ||
+          typeof op.targetCityId !== 'string' ||
           !['assault', 'naval_invasion'].includes(op.kind) ||
           !['staging', 'attacking'].includes(op.phase) ||
           !Number.isInteger(op.stagingPos.x) ||
