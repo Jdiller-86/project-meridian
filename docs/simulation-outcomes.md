@@ -10,10 +10,10 @@ corepack pnpm sim-bench
 ```
 
 Defaults: 50 games, 200 turns, six civilizations, 44x28, Prince. No proxy issues
-commands. The player slot still gets the normal player start (no starting
-pottery or warrior queue); the other five are AI starts, so this is a player-seat
-baseline rather than a pure AI mirror; the player-slot start is visible wherever
-rotation places that slot. The benchmark fails if any target below is missed.
+commands. With no proxy the player slot gets the same AI start as every rival
+(start policy `ai`, see `bench/startPolicy.ts`; runs report `startPolicy`), so
+the standard gate is a pure AI mirror. A proxy run gives that slot the normal
+player start. The benchmark fails if any target below is missed.
 Review findings and the follow-up plan are in
 [simulation-gaps-review.md](simulation-gaps-review.md).
 
@@ -29,7 +29,10 @@ Review findings and the follow-up plan are in
 
 The source of truth is `AI_OUTCOME_TARGETS` in
 `packages/sim-core/src/simulation/outcomeTargets.ts`. The current 50-game run resolves
-45/50: 22 economic, 10 tech, 10 cultural, 3 domination; median turn 170 (about 3.9 ms/turn on a desktop run).
+42/50 (84%): 18 cultural (43%), 15 economic, 5 tech, 4 domination; median turn 166;
+about 7 ms per AI turn (run beside the rotated suite). These numbers follow the
+statecraft rules and AI in [ai-statecraft.md](ai-statecraft.md); earlier figures
+in this file's history describe the previous rules.
 
 `--rotate` cycles the civilization in the player slot across the six-civ roster.
 Rivals keep normal AI starts; only the player slot (which has the normal player
@@ -44,11 +47,12 @@ corepack pnpm sim-bench --games 50 --rotate
 ```
 
 Rotation is a gate too: it permutes the full six-civ roster and records the
-civilization-by-seat winner matrix. The current rotated run resolves 47/50 with
-23 economic (49%), 10 tech, 13 cultural and 1 domination win; median turn 170.
-America wins 16 (15 economic, 1 cultural), Greece 12 (10 tech), England 8, Rome
-6, Mongolia 4 and Egypt 1. Seat 0 wins 14 of 47, so the matrix also exposes a positional
-edge that the unrotated baseline cannot show.
+civilization-by-seat winner matrix. The current rotated run resolves 44/50 (88%)
+with 17 economic, 17 cultural (39%), 5 tech and 5 domination wins; median turn 170.
+Egypt wins 14 (32%), America 11, England 5, Greece 6, Mongolia 5, Rome 3; four
+civilizations win by more than one path. In the unrotated baseline Egypt always
+sits in seat 1 and wins more often, so civilization strength is judged only on
+rotated runs.
 
 The earlier 59% economic concentration was mostly a harness error: rivals
 passed through the hotseat `otherPlayers` path got human starts (no pottery,
@@ -67,6 +71,35 @@ rare conquest seed (3/50 in the current run). Conquest gets a deterministic inte
 requires the AI to finish by taking all six original capitals, while
 `packages/sim-core/test/operations.test.ts` covers overseas `naval_invasion` planning.
 The four-civ human-rusher cell is the player-facing half of the same check.
+
+## AI behaviour targets
+
+The outcome gates say whether games finish and how the paths are spread. They
+do not say whether the AI is any good. These targets measure the AI itself and
+are enforced on 50-game AI-only runs (`AI_BEHAVIOR_TARGETS` and
+`evaluateBehaviorTargets` in `outcomeTargets.ts`):
+
+| Measure | Target | Standard | Rotated |
+| --- | --- | --- | --- |
+| Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 32% (Egypt) |
+| Civilizations with at least one win | at least 4 | 6 | 6 |
+| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 4 | 4 |
+| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.72 | 1.78 |
+| AI war declarations per game (rivals use force, not only building) | at least 2 | 14.4 | 13.9 |
+
+The human suite adds targets for how rivals treat a real player
+(`HUMAN_RELATION_TARGETS`, checked on the peaceful Prince cells): a peaceful
+player is attacked between 0.5 and 6 times a game, wars on the player end
+(at least one peace treaty per two declarations), and leaning on known abuses
+(the `exploiter` proxy: war/peace cycling, ignoring upkeep, festival spam) beats
+honest balanced play by at most 0.3 win rate. Each cell reports `humanRelations`:
+wars on and by the player, tribute demands and payments, turns of refused peace,
+treaties signed and bought, wars from defensive pacts, and cities lost and taken.
+
+Current human suite (10 games per cell, 20 for the Prince conquest cell): every
+cell passes. Prince economist 0.1, scholar 0.1, balanced 0.1, rusher 0.2,
+exploiter 0.1. A peaceful Prince player sees 1.7 to 4.8 AI wars per game, with
+peace treaties signed for most of them.
 
 ## Map suite
 
@@ -97,7 +130,9 @@ corepack pnpm sim-bench --suite human --games 10
 
 This suite always gives one seat to a human proxy and measures the human result
 separately: 36x36 maps, 200 turns, Settler and Prince, four- and six-civ games,
-and economist / scholar / balanced / rusher archetypes, ten games per cell. Each
+and economist / scholar / balanced / rusher / exploiter archetypes, ten games per
+cell (twenty for the Prince conquest cell, whose 10% floor a ten-game sample
+cannot resolve). Each
 cell has its own win-rate band, earliest-win floor, era floor and AI-turn budget;
 the command exits nonzero when a cell fails. On Prince the floor is one win in ten,
 not a fraction of a six-game sample. The proxy owns its own tech, production,

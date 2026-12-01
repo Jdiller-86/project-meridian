@@ -110,6 +110,8 @@ export interface City {
   lockedTiles: GridCoord[];
   /** Turn each city program (festival, fair, symposium) can run again. */
   programReadyTurn?: Record<string, number>;
+  /** Consecutive turns with an empty food store and a deficit. */
+  starvingTurns?: number;
 }
 
 export interface CaravanRoute {

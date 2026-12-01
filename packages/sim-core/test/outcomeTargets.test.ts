@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI_OUTCOME_TARGETS, evaluateOutcomeTargets, MAP_OUTCOME_TARGETS, type OutcomeReport } from '../src/simulation/outcomeTargets.js';
+import { AI_OUTCOME_TARGETS, evaluateBehaviorTargets, evaluateHumanRelations, evaluateOutcomeTargets, MAP_OUTCOME_TARGETS, type OutcomeReport } from '../src/simulation/outcomeTargets.js';
 
 function report(overrides: Partial<OutcomeReport> = {}): OutcomeReport {
   return {
@@ -78,5 +78,32 @@ describe('simulation outcome targets', () => {
         MAP_OUTCOME_TARGETS,
       ),
     ).toContainEqual(expect.stringContaining('median victory turn 120'));
+  });
+});
+
+describe('AI behaviour targets', () => {
+  const civs = ['Rome', 'Egypt', 'Greece', 'Mongolia', 'England', 'America'];
+  const healthy = {
+    games: 50, eliminatedPerGame: 1.2, warsPerGame: 8,
+    victories: Array.from({ length: 40 }, (_, i) => ({ civ: civs[i % 6]!, path: (['economic', 'cultural', 'tech', 'domination'] as const)[i % 4]! })),
+  };
+  it('accepts a varied, contested world', () => {
+    expect(evaluateBehaviorTargets(healthy)).toEqual([]);
+  });
+  it('flags a runaway civilization, scripted paths, extinction and passivity', () => {
+    const failures = evaluateBehaviorTargets({
+      games: 50, eliminatedPerGame: 3, warsPerGame: 1, seatRotation: true,
+      victories: Array.from({ length: 40 }, (_, i) => ({ civ: i < 30 ? 'Egypt' : 'Rome', path: i < 30 ? 'cultural' as const : 'domination' as const })),
+    });
+    expect(failures).toContainEqual(expect.stringContaining('Egypt wins 30/40'));
+    expect(failures).toContainEqual(expect.stringContaining('only 2 civilizations win;'));
+    expect(failures).toContainEqual(expect.stringContaining('more than one path'));
+    expect(failures).toContainEqual(expect.stringContaining('eliminated per game'));
+    expect(failures).toContainEqual(expect.stringContaining('AI wars per game'));
+  });
+  it('wants rivals that challenge a player and also make peace', () => {
+    expect(evaluateHumanRelations({ warsOnHuman: 2, peaceSigned: 1.5 })).toEqual([]);
+    expect(evaluateHumanRelations({ warsOnHuman: 0, peaceSigned: 0 })).toHaveLength(1);
+    expect(evaluateHumanRelations({ warsOnHuman: 8, peaceSigned: 1 })).toHaveLength(2);
   });
 });

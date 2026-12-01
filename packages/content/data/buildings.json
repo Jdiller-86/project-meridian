@@ -6,17 +6,17 @@
   },
   {
     "id": "symposium", "name": "Scholars’ Symposium", "kind": "project", "era": 1, "unlockTech": "writing",
-    "cost": 24, "maintenance": 0, "effects": {}, "program": {"venue":"library","yield":"science","amount":36},
+    "cost": 24, "maintenance": 0, "effects": {}, "program": {"venue":"library","yield":"science","amount":36,"cooldownTurns":3},
     "description": "Gather scholars at this city’s Library. Their research goes toward your current or next discovery."
   },
   {
     "id": "trade_fair", "name": "Trade Fair", "kind": "project", "era": 2, "unlockTech": "currency",
-    "cost": 28, "maintenance": 0, "effects": {}, "program": {"venue":"market","yield":"gold","amount":72},
+    "cost": 28, "maintenance": 0, "effects": {}, "program": {"venue":"market","yield":"gold","amount":72,"cooldownTurns":3},
     "description": "Invite merchants to this city’s Market. The fair pays its proceeds into your treasury."
   },
   {
     "id": "arts_festival", "name": "Festival of Arts", "kind": "project", "era": 1, "unlockTech": null,
-    "cost": 26, "maintenance": 0, "effects": {}, "program": {"venue":"temple","yield":"culture","amount":60},
+    "cost": 26, "maintenance": 0, "effects": {}, "program": {"venue":"temple","yield":"culture","amount":60,"cooldownTurns":6},
     "description": "Host artists at this city’s Temple. Their work grows local culture and counts toward your next Great Person."
   },
   {
@@ -260,7 +260,7 @@
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},
-    "description": "Secure cultural victory with 15 milestones."
+    "description": "Secure cultural victory once your civilization has earned the required cultural milestones."
   },
   {
     "id": "world_bank",
@@ -271,7 +271,7 @@
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},
-    "description": "Maintain 15,000 gold and complete five turns of construction in your capital."
+    "description": "Maintain 12,500 gold and complete five turns of construction in your capital."
   },
   {
     "id": "apollo_program",

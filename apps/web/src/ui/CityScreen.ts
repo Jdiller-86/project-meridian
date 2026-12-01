@@ -5,6 +5,7 @@ import {
   improvementRecommendations, productionRecommendations, productionGoldPrice, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
   caravanFleet, caravanDestinations, caravanReturns, caravanService, railwayQuote, freightPowered, terraformPlots, tileYields, depositCopies,
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
+  greatPersonThreshold,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { cityOutlook, renderLoyalty } from './loyaltySurvey.js';
@@ -668,7 +669,7 @@ export class CityScreen {
     }
     const garrison = Object.values(state.units).filter(u => u.ownerCivId === city.ownerCivId && !u.transportId && u.pos.x === city.pos.x && u.pos.y === city.pos.y);
     const owner = state.civs.find(c => c.id === city.ownerCivId)!;
-    const gpThreshold = (CIVS_BY_ID[owner.templateId]?.effects.greatPersonThreshold ?? 240) + 10 * (owner.greatPeople ?? 0);
+    const gpThreshold = greatPersonThreshold(owner);
     id('city-survey').replaceChildren(
       entry('Territory', tiles.length + ' plots · ' + Math.floor(city.cultureTotal) + ' accumulated culture', asset('survey')),
       entry('Great People', Math.floor(owner.greatPersonCulture ?? 0) + ' / ' + gpThreshold + ' empire culture toward next automatic cultural milestone (not a map unit)'),

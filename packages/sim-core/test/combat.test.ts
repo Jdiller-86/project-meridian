@@ -1,5 +1,6 @@
 import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
+import { POSITION_DEFENSE } from '@meridian/content';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import { pairKey, recomputeVisibility, restoreGameState, runAiTurn } from '../src/index.js';
 import { getTileIndex } from '../src/grid/iso.js';
@@ -244,27 +245,28 @@ it.each(['camp', 'city'] as const)('previews, damages and occupies a %s with no 
   s.units = {[bow.id]:bow, [infantry.id]:infantry};
   recomputeVisibility(s, bow.ownerCivId);
   const odds = previewCombat(s, infantry.id, target)!;
-  // A capital's militia fights with the palace guard (+25%).
-  expect(odds.defenderEffective).toBe(kind === 'city' ? 2.5 : 1);
+  // A capital's militia fights with the palace guard.
+  const palace = POSITION_DEFENSE.capitalPercent / 100;
+  expect(odds.defenderEffective).toBeCloseTo(kind === 'city' ? 2 * (1 + palace) : 1);
   expect(odds.defenderHp).toBe(kind === 'city' ? 4 : 2);
   expect(odds.winProbability).toBeLessThan(100);
   if (kind === 'city') {
     city.buildings.push('city_walls');
-    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(3.5);
-    expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBe(2.5); // Tanks ignore walls, not the palace.
+    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBeCloseTo(2 * (1.5 + palace));
+    expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBeCloseTo(2 * (1 + palace)); // Tanks ignore walls, not the palace.
     tile.terrain = 'forest';
-    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBe(3.9);
-    expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBe(2.9);
+    expect(previewCombat(s, bow.id, target)?.defenderEffective).toBeCloseTo(2 * (1.7 + palace));
+    expect(previewCombat(s, infantry.id, target)?.defenderEffective).toBeCloseTo(2 * (1.2 + palace));
     const guard = {...bow, id:'guard', pos:target, ownerCivId:owner, fortified:true};
     s.units.guard = guard;
     const capped = previewCombat(s, bow.id, target)!;
-    // Terrain, Fortified and Garrison Archer cap at +50%, while the Palace (+25%) and City Walls (+50%) stack on top.
-    expect(capped.defenderEffective).toBe(4.5);
+    // Terrain, Fortified and Garrison Archer cap at +50%, while the Palace and City Walls (+50%) stack on top.
+    expect(capped.defenderEffective).toBeCloseTo(2 * (2 + palace));
     expect(capped.defenderModifiers).toEqual([
       {label:'Forest',value:0.2},
       {label:'Fortified',value:0.25},
       {label:'Garrison Archer',value:0.05},
-      {label:'Palace',value:0.25},
+      {label:'Palace',value:palace},
       {label:'City Walls',value:0.5},
     ]);
     s.rngState = 12;

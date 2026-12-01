@@ -112,7 +112,7 @@ export function relationshipFactors(state: GameState, observer: string, other: s
         sum + (u.ownerCivId === id ? (UNITS_BY_ID[u.typeId]?.attack ?? 0) * (u.isArmy ? 3 : 1) : 0),
       0,
     );
-  const threat = Object.values(victoryProgress(state, rival)).some((fraction) => fraction >= 0.75);
+  const threat = isVictoryThreat(state, rival);
   const sharedWar = state.civs.some(
     (c) =>
       c.templateId !== 'barbarians' && atWar(state, observer, c.id) && atWar(state, other, c.id) && !isEliminated(state, c),
@@ -196,11 +196,18 @@ export function recordWarScore(state: GameState, winner: string, loser: string, 
   pair.warScore = { ...pair.warScore, [winner]: (pair.warScore?.[winner] ?? 0) + points };
 }
 
+/**
+ * Is this civ close enough to winning that rivals should band together?
+ * Culture is noticed at half the target: its milestones compound through
+ * Great People and festivals, so waiting for 75% lets a builder run away.
+ */
 export function isVictoryThreat(state: GameState, civ: Civilization): boolean {
+  const progress = victoryProgress(state, civ);
   return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 2 ||
-    Object.values(victoryProgress(state, civ)).some(f => f >= 0.75) ||
+    progress.cultural >= 0.5 || progress.economic >= 0.75 || progress.capitalShare >= 0.75 || progress.domination >= 0.75 ||
+    progress.tech >= 0.75 ||
     Object.values(state.cities).some(c => c.ownerCivId === civ.id &&
-      (c.wonders?.includes('apollo_program') || c.productionQueue[0]?.id === 'world_bank'));
+      (c.wonders?.includes('apollo_program') || c.wonders?.includes('united_nations') || c.productionQueue[0]?.id === 'world_bank'));
 }
 
 export interface PeaceAssessment {
@@ -236,7 +243,8 @@ export function assessPeace(state: GameState, decider: string, other: string): P
   const opinion = Object.values(relationshipFactors(state, decider, other)).reduce((a, b) => a + b, 0);
   const ownCities = Object.values(state.cities).filter(c => c.ownerCivId === decider).length;
   const capture = BALANCE.warScore.cityCapture;
-  // Civ IV's AI fights for gains, then banks them: a court that has already
+  // A builder plan needs peace to win, so it wants out (the -(-3) above);
+  // a conqueror does not. Civ IV's AI fights for gains, then banks them: a court that has already
   // taken real ground grows content, while long wars wear on everyone.
   const consolidation = mine >= 2 * capture ? 3 + Math.min(3, (mine - 2 * capture) / capture) : 0;
   let desire =
@@ -247,7 +255,7 @@ export function assessPeace(state: GameState, decider: string, other: string): P
     threatened * 2 +
     otherWars * 2 +
     Math.max(-3, Math.min(3, opinion * 0.3)) -
-    (civ.aiVictoryPath === 'domination' ? 3 : 0) -
+    (civ.aiVictoryPath === 'domination' ? 3 : civ.aiVictoryPath ? -3 : 0) -
     (style === 'Aggressive' ? 1.5 : 0) -
     (isVictoryThreat(state, rival) ? 4 : 0) +
     (ownCities <= 1 ? 4 : 0);
@@ -317,6 +325,23 @@ const chebyshev = (state: GameState, a: {x:number;y:number}, b: {x:number;y:numb
   return Math.max(Math.min(dx, w - dx), Math.abs(a.y - b.y));
 };
 
+/** Why a pending proposal can no longer be accepted, or undefined while it stands. */
+export function offerBlock(state: GameState, offer: import('../state/types.js').DiplomaticOffer): string | undefined {
+  const from = state.civs.find(c => c.id === offer.fromCivId), to = state.civs.find(c => c.id === offer.toCivId);
+  if (!from || !to || isEliminated(state, from) || isEliminated(state, to)) return 'That court is gone.';
+  const pair = relation(state, offer.fromCivId, offer.toCivId);
+  switch (offer.kind) {
+    case 'peace': return pair.status === 'war' ? undefined : 'You are no longer at war.';
+    case 'friendship':
+      return pair.status !== 'peace' ? 'Friendship needs peace without an alliance.' :
+        (pair.denouncedUntil ?? 0) > state.turn ? 'A denunciation is in force.' :
+        (pair.friendshipUntil ?? 0) > state.turn ? 'You are already friends.' : undefined;
+    case 'alliance': return canOfferAlliance(pair, state.turn) ? undefined : 'The friendship or supply agreement behind this offer has lapsed.';
+    case 'trade': return validateDealTerms(state, offer.fromCivId, offer.toCivId, offer.terms);
+    case 'tribute': return pair.status !== 'peace' ? 'You are no longer at peace.' : undefined;
+  }
+}
+
 /**
  * Alliances are defensive pacts: when `aggressor` declares on `victim`, every
  * ally of the victim that is not also allied to the aggressor joins the war.
@@ -349,7 +374,9 @@ function honorDefensivePacts(state: GameState, aggressor: string, victim: string
 export function canFormAlliance(state: GameState, from: string, to: string) {
   const pair = relation(state, from, to);
   const targetOpinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
-  return canOfferAlliance(pair, state.turn) &&
+  // Nobody signs a defensive pact that shields a civ about to win the game.
+  const proposer = state.civs.find(c => c.id === from);
+  return canOfferAlliance(pair, state.turn) && !(proposer && isVictoryThreat(state, proposer)) &&
     (targetOpinion >= 1 || (pair.friendshipUntil ?? 0) > state.turn);
 }
 

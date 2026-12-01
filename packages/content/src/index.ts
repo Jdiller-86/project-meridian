@@ -114,9 +114,12 @@ export const BALANCE = z.object({
     veteranBonus: share, eliteBonus: share,
   }).strict(),
   economy: z.object({
-    bankruptcySalesPerTurn: points, starvation: z.boolean(), programCooldownTurns: turns,
+    bankruptcySalesPerTurn: points, starvation: z.boolean(), starvationGraceTurns: turns,
+    /** Treasury an economic victory requires (with the World Bank). */
+    victoryGold: points,
   }).strict(),
   warWeariness: z.object({ maxPenalty: turns, defenderGraceTurns: turns }).strict(),
+  culture: z.object({ greatPersonStep: points, milestoneTarget: points }).strict(),
   loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive() }).strict(),
   peace: z.object({ minimumWarTurns: turns, goldPerPoint: points, capitulateGrace: turns }).strict(),
   warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),

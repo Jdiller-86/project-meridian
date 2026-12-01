@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('incoming war and denunciation interrupt the AI replay before the next turn’s orders', async ({ page }) => {
+test('incoming war and denunciation interrupt the AI replay, and a fresh war cannot be ended at once', async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('war-dispatch'));
@@ -26,12 +26,11 @@ test('incoming war and denunciation interrupt the AI replay before the next turn
   await page.locator('#decision-map').click();
   await page.getByRole('button', {name: 'At war with Rome', exact: true}).click();
   await expect(page.locator('#dip-nation')).toHaveText('Rome');
-  await page.locator('#dip-treaty-action').click();
-  await expect(notice.getByRole('heading')).toHaveText('Peace with Rome');
-  await page.getByRole('button', { name: 'Acknowledge' }).click();
-  await expect(page.locator('#dip-status')).toHaveText('At peace');
+  // A court that has just declared war will not discuss peace yet; the screen says why.
+  await expect(page.locator('#dip-treaty-action')).toBeDisabled();
+  await expect(page.locator('#dip-treaty-note')).toContainText('will not discuss peace');
   await page.locator('#dip-close').click();
-  await expect(page.getByRole('button', {name: 'At war with Rome', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'At war with Rome', exact: true})).toHaveCount(1);
   await expect(notice).toBeHidden();
 });
 

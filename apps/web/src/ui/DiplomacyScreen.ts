@@ -4,7 +4,7 @@ import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
 import { BALANCE, CIVS_BY_ID } from '@meridian/content';
 import {
-  assessPeace, assessTribute, canOfferAlliance, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
+  assessPeace, assessTribute, canOfferAlliance, offerBlock, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
   type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
@@ -136,6 +136,8 @@ export class DiplomacyScreen {
           acceptBtn.type = 'button';
           acceptBtn.className = 'hud-btn hud-btn-primary';
           acceptBtn.textContent = 'Accept';
+          const lapsed = offerBlock(state, offer);
+          if (lapsed) { acceptBtn.disabled = true; acceptBtn.title = lapsed; text.textContent = summary + ' ' + lapsed; }
           acceptBtn.onclick = () =>
             this.issue(
               { type: 'RESPOND_DIPLOMACY_OFFER', civId: human.id, offerId: offer.id, accept: true },

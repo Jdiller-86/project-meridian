@@ -13,7 +13,7 @@ and courts remember what you did to them.
 ## War planning (`packages/sim-core/src/ai/warPlanning.ts`)
 
 `warDesire(state, civ, target, plan)` scores one possible war. The AI declares
-when the score reaches the threshold (8), or a little lower against a civ that
+when the score reaches the threshold (10), or a little lower against a civ that
 is close to winning. Each factor is shown in the returned `factors` map:
 
 | Factor | What it measures |
@@ -22,13 +22,13 @@ is close to winning. Each factor is shown in the returned `factors` map:
 | Distance | Nearest pair of cities. Neighbours are tempting, far shores are not. |
 | Opinion | The leader's relationship score, excluding denunciations (a warning is not a cause). |
 | Lost cities | +3 for every city this civ founded that the target now holds (revanchism). |
-| Victory threat | The target is close to any victory: everyone gangs up on a runaway leader. |
+| Victory threat | The target is close to any victory and further ahead than the planner: courts gang up on a runaway, but a court that is itself closer to winning keeps racing instead. |
 | Target distracted | The target is already at war elsewhere. |
 | Other fronts | −4 for each war the planner is already fighting. |
 | Spoils | Unwalled cities in reach, wonders, strategic resources the planner lacks. |
 | Temperament | Personality military flavour, Aggressive style, and this match's boldness. |
-| War plan | The planner's current victory path. |
-| Early peace | No conquest before turn 30, fading in until turn 80. |
+| War plan | Victory comes first: a conquest plan seeks wars (+2); a tech, cultural or economic plan avoids wars that do not serve it (−3), unless a rival is about to win. |
+| Early peace | No conquest before turn 30, fading in until turn 70. |
 
 Operations (`ai/operations.ts`) stage an army against a peaceful target only
 when the planner is within two points of wanting that war: the AI prepares
@@ -54,7 +54,8 @@ Peace is no longer granted on request. The receiving court weighs:
 - War score: kills and captures each side has made in this war (capped).
 - Coalition strength on both sides.
 - War length (weariness) and how many of its own cities are under threat.
-- Other wars it is fighting, its opinion of the enemy, its temperament and plan.
+- Other wars it is fighting, its opinion of the enemy and its temperament.
+- Its victory plan: a conqueror fights on (−3), a builder needs peace to win and wants out (+3).
 - Consolidation: a court that has already taken real ground grows content.
 - Whether ending the war would hand a near-winner the game.
 
@@ -63,9 +64,19 @@ pay can still buy peace by emptying its treasury. No court talks during the
 first few turns of a war unless it is already losing badly. The diplomacy
 screen and the advisor show these terms before you offer.
 
+## Victory comes first
+
+The AI is not trying to make the world feel busy; it is trying to win. The
+victory planner (`ai/victoryPlan.ts`) picks the path the civ is best placed to
+finish, and every diplomatic decision is weighed against that plan: builders
+stay out of wars and buy their way out of them, conquerors seek wars and refuse
+peace until they have taken real ground, and anyone close to winning loses its
+allies and becomes everyone's target, because letting a rival win is the one
+outcome every other court is trying to prevent.
+
 ## Alliances, tribute and memory
 
-- **Defensive pacts.** Declaring war on a civ brings its allies into the war.
+- **Defensive pacts.** Declaring war on a civ brings its allies into the war. No court signs a pact with a civ about to win, and an ally that pulls ahead toward victory is dropped.
   Declaring war on your own ally is betrayal, remembered by the victim and
   penalised by every witness. A court dissolves an alliance it no longer values.
 - **Tribute.** A court with at least twice the coalition strength of a peaceful
@@ -84,10 +95,10 @@ screen and the advisor show these terms before you offer.
 | Bankruptcy | When upkeep would take the treasury below zero, the most expensive building is sold. The AI weighs upkeep before it builds. |
 | War weariness | A war you declare is felt at once; a war declared on you only after a grace period. |
 | Difficulty | Handicaps are percentages of city output. Only the easy player levels add a small flat opening bonus. |
-| Combat | Defensive cap 50% (terrain, fortify, garrison archer); walls +50% and palace +25% on top; Veteran +25% at 2 wins, Elite +50% at 5; Army ×2.0; city militia by era 2 / 3.5 / 5.5 / 8. |
+| Combat | Defensive cap 50% (terrain, fortify, garrison archer); walls +50% and palace +15% on top; Veteran +25% at 2 wins, Elite +50% at 5; Army ×2.0; city militia by era 2 / 3.5 / 5.5 / 8. |
 | Wonders | A lost wonder race keeps its production for the next order and says so. |
 | Production | Orders that can never be built leave the queue with a notice; obsolete units are built as their replacement; waiting orders keep stockpiling. |
-| Programs | Festivals, fairs and symposia rest six turns after each performance. |
+| Programs | Each program rests between performances (data: `program.cooldownTurns`): Festival of Arts 6 turns, Trade Fair and Symposium 3. |
 | Loyalty | Pressure comes from nearby cities (6 tiles), not whole empires. Allies and friends exert none. A flipped city's garrison marches out instead of defecting. |
 | Capitals | The palace moves to the largest city when the capital falls and returns when it is retaken. |
 | Food | Starving cities shrink. Science earned with no research chosen is banked. |

@@ -441,8 +441,8 @@ export function completeCityProduction(
     if (state.scenarioId === 'exchange' && civ.isHuman && city.id === 'city_greece_1' && activeItem.id === 'trade_fair')
       state.scenarioFair = true;
     const program = BUILDINGS_BY_ID[activeItem.id]?.program;
-    if (program && BALANCE.economy.programCooldownTurns)
-      city.programReadyTurn = { ...city.programReadyTurn, [activeItem.id]: state.turn + BALANCE.economy.programCooldownTurns };
+    if (program?.cooldownTurns)
+      city.programReadyTurn = { ...city.programReadyTurn, [activeItem.id]: state.turn + program.cooldownTurns };
     if (activeItem.id === 'caravan') city.caravans = (city.caravans ?? 0) + 1;
     else if (program?.yield === 'gold') civ.gold += program.amount;
     else if (program?.yield === 'science') civ.techProgress += program.amount;
@@ -470,6 +470,12 @@ export function completeCityProduction(
     id: activeItem.id,
     spawnedUnitId: trained?.id,
   };
+}
+
+/** Culture needed for this civ's next Great Person (each one costs more than the last). */
+export function greatPersonThreshold(civ: Pick<Civilization, 'templateId' | 'greatPeople'>, extra = 0): number {
+  return (CIVS_BY_ID[civ.templateId]?.effects.greatPersonThreshold ?? 240) +
+    BALANCE.culture.greatPersonStep * ((civ.greatPeople ?? 0) + extra);
 }
 
 export function researchCost(civ: Civilization, tech: TechDef, state: GameState): number {
@@ -560,14 +566,18 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     events.push(...advanceCaravans(state,city));
     const yields = cityYieldMap.get(city.id)!;
     city.foodProgress += yields.netFood;
-    if (city.foodProgress < 0) {
-      city.foodProgress = 0;
-      if (BALANCE.economy.starvation && city.population > 1 && yields.netFood < 0) {
+    // A city lives off its store first and shrinks only after a sustained famine,
+    // so a passing dip (war weariness, a lost luxury) does not cost citizens.
+    if (city.foodProgress < 0 && yields.netFood < 0 && BALANCE.economy.starvation && city.population > 1) {
+      city.starvingTurns = (city.starvingTurns ?? 0) + 1;
+      if (city.starvingTurns >= BALANCE.economy.starvationGraceTurns) {
         city.population -= 1;
+        delete city.starvingTurns;
         city.lockedTiles = city.lockedTiles.slice(0, city.population);
         events.push({ type: 'CITY_STARVED', cityId: city.id, population: city.population });
       }
-    }
+    } else if (yields.netFood >= 0) delete city.starvingTurns;
+    if (city.foodProgress < 0) city.foodProgress = 0;
     const needed = foodToGrow(city.population);
     if (city.foodProgress >= needed) {
       city.population += 1;
@@ -626,11 +636,10 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     city.cultureTotal += yields.culture;
     civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + yields.culture;
   }
-  const baseInspiration = CIVS_BY_ID[civ.templateId]?.effects.greatPersonThreshold ?? 240;
   let earned = 0;
   let pool = civ.greatPersonCulture ?? 0;
   while (true) {
-    const threshold = baseInspiration + 10 * ((civ.greatPeople ?? 0) + earned);
+    const threshold = greatPersonThreshold(civ, earned);
     if (pool < threshold) break;
     pool -= threshold;
     earned++;

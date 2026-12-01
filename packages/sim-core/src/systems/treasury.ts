@@ -1,6 +1,8 @@
 import type { Civilization, GameState } from '../state/types.js';
 
-export const ECONOMIC_TARGET = 15_000;
+import { BALANCE } from '@meridian/content';
+
+export const ECONOMIC_TARGET = BALANCE.economy.victoryGold;
 
 export function isPlayerSeat(state: GameState, civ: Civilization): boolean {
   const index = state.civs.findIndex((c) => c.id === civ.id);

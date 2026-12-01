@@ -18,6 +18,7 @@ import {
   growthPlots,
   isEliminated,
   peaceBlock,
+  offerBlock,
   assessPeace,
   civPower,
   productionGoldPrice,
@@ -33,7 +34,7 @@ import {
   type SimEvent,
   type WorldType,
 } from './src/index.js';
-import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateOutcomeTargets, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
+import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateBehaviorTargets, evaluateHumanRelations, evaluateOutcomeTargets, HUMAN_RELATION_TARGETS, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
 import { rotatedRoster } from './bench/rotation.js';
 import { applyStartPolicy, startPolicyFor } from './bench/startPolicy.js';
 
@@ -73,6 +74,9 @@ assert(
 
 // Exploit-seeking human proxy for civs[0]: plays opportunistically like a real player
 // rather than symmetrically like the AI.
+// How the AI treats the human seat, for decisions about play against real players.
+const humanRelations = { warsOnHuman: 0, humanWars: 0, tributeDemands: 0, tributePaid: 0, peaceRefusedTurns: 0,
+  peaceSigned: 0, peaceBought: 0, pactWars: 0, citiesLost: 0, citiesTaken: 0 };
 function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'none'>) {
   // The exploiter plays the balanced game but leans on every known abuse:
   // war-then-peace cycling, ignoring upkeep and festival spam.
@@ -140,10 +144,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     // A trade can go stale between proposal and response when either court
     // spends gold or loses a resource. Decline rather than submitting an
     // acceptance the rules must reject.
-    const staleTrade =
-      offer.kind === 'trade' && offer.terms
-        ? validateDealTerms(state, offer.fromCivId, offer.toCivId, offer.terms)
-        : undefined;
+    const staleTrade = offerBlock(state, offer);
     const tribute = offer.kind === 'tribute' ? offer.terms?.request.gold ?? 0 : 0;
     const feared = civPower(state, offer.fromCivId) > civPower(state, civId) * 1.5;
     const accept =
@@ -169,8 +170,10 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
         const terms = assessPeace(state, rival.id, civId);
         const gold = !terms.accept && terms.price > 0 && terms.price <= civ().gold * 0.5 ? terms.price : 0;
         const holdWar = exploit && state.turn - (pair.pastWarTurn ?? state.turn) < 5;
-        if (!holdWar && !peaceBlock(state, civId, rival.id, gold))
+        if (!holdWar && !peaceBlock(state, civId, rival.id, gold)) {
           issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id, ...(gold > 0 && { gold }) });
+          if (gold > 0) humanRelations.peaceBought++;
+        } else if (!holdWar) humanRelations.peaceRefusedTurns++;
         continue;
       }
       if (pair.status !== 'peace') continue;
@@ -448,6 +451,12 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     if (ids.length >= 3) {
       const [coords, unitTypeId] = k.split(':') as [string, string];
       const [x, y] = coords.split(',').map(Number) as [number, number];
+      // Outside a friendly city an army needs the tile to itself; a human would
+      // move the extra units off first rather than issue an order that fails.
+      const inCity = Object.values(state.cities).some(c => c.ownerCivId === civId && c.pos.x === x && c.pos.y === y);
+      const crowd = Object.values(state.units).filter(u => u.ownerCivId === civId && !u.transportId &&
+        u.pos.x === x && u.pos.y === y && UNITS_BY_ID[u.typeId]!.attack > 0).length;
+      if (!inCity && crowd > 3) continue;
       issue({ type: 'FORM_ARMY', tile: { x, y }, unitTypeId });
     }
   }
@@ -492,6 +501,7 @@ function runBatch(cfg: {
   rotate?: boolean;
   quiet?: boolean;
 }) {
+  for (const key of Object.keys(humanRelations) as (keyof typeof humanRelations)[]) humanRelations[key] = 0;
   let elapsed = 0,
     samples = 0,
     founded = 0,
@@ -502,7 +512,8 @@ function runBatch(cfg: {
     warCitySamples = 0,
     warCitiesGuarded = 0,
     humanWins = 0,
-    eraSum = 0;
+    eraSum = 0,
+    eliminated = 0;
   let rejectedOrders = 0;
   const rejectedSamples: { seed: number; turn: number; commandType: string; reason: string }[] = [];
   const eraMatches = [0, 0, 0, 0];
@@ -577,6 +588,19 @@ function runBatch(cfg: {
         if (e.type === 'CITY_FOUNDED') founded++;
         if (e.type === 'ARMY_FORMED') armies++;
         if (e.type === 'CITY_FLIPPED') flips++;
+        if (humanId) {
+          if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'DECLARE_WAR')
+            if (e.targetCivId === humanId) humanRelations.warsOnHuman++; else if (e.civId === humanId) humanRelations.humanWars++;
+          if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'OFFER_PEACE' && (e.civId === humanId || e.targetCivId === humanId)) humanRelations.peaceSigned++;
+          if (e.type === 'ALLY_JOINED_WAR' && e.targetCivId === humanId) humanRelations.pactWars++;
+          if (e.type === 'DIPLOMACY_OFFER_RECEIVED' && e.offer.toCivId === humanId && e.offer.kind === 'tribute') humanRelations.tributeDemands++;
+          if (e.type === 'TRIBUTE_RESOLVED' && e.targetCivId === humanId && e.paid) humanRelations.tributePaid++;
+          if (e.type === 'COMBAT_RESOLVED' && e.capturedCityId) {
+            if (state.cities[e.capturedCityId]?.ownerCivId === humanId) humanRelations.citiesLost++;
+            else if (result.nextState.cities[e.capturedCityId]?.ownerCivId === humanId) humanRelations.citiesTaken++;
+          }
+          if (e.type === 'CITY_FLIPPED') { if (e.from === humanId) humanRelations.citiesLost++; if (e.to === humanId) humanRelations.citiesTaken++; }
+        }
         if (
           (e.type === 'PRODUCTION_COMPLETED' && e.kind === 'unit' && UNITS_BY_ID[e.id]?.domain === 'naval') ||
           (e.type === 'UNIT_PURCHASED' &&
@@ -612,6 +636,7 @@ function runBatch(cfg: {
     if (!cfg.quiet && (game + 1) % 5 === 0) console.log(`Completed ${game + 1}/${cfg.games} matches`);
     const maxEra = Math.max(...state.civs.map((c) => c.era));
     eraSum += maxEra;
+    eliminated += state.civs.filter((c) => c.templateId !== 'barbarians' && isEliminated(state, c)).length;
     for (let era = 0; era < maxEra; era++) eraMatches[era]!++;
     if (state.winner) {
       const isHumanWin = state.winner.civId === humanId;
@@ -659,7 +684,12 @@ function runBatch(cfg: {
     citiesFounded: founded,
     armiesFormed: armies,
     wars,
+    warsPerGame: +(wars / cfg.games).toFixed(2),
+    eliminatedPerGame: +(eliminated / cfg.games).toFixed(2),
     culturalFlips: flips,
+    // Per-game averages of how computer rivals treated the human seat.
+    humanRelations: cfg.proxy === 'none' ? undefined : Object.fromEntries(Object.entries(humanRelations)
+      .map(([k, v]) => [k, +(v / cfg.games).toFixed(2)])),
     boatsBuilt,
     warGarrisonPct: warCitySamples ? Math.round((100 * warCitiesGuarded) / warCitySamples) : null,
     pathPlans,
@@ -720,6 +750,8 @@ if (suite === 'maps') {
     maxWin: number;
     minTurn: number;
     minEra: number;
+    /** Games for this cell when a 10-game sample cannot resolve its floor. */
+    games?: number;
   }[] = [
     { label: 'Settler 36x36 4c Continents', difficulty: 'Settler', civCount: 4, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.5, maxWin: 1.0, minTurn: 90, minEra: 3.0 },
     { label: 'Settler 36x36 4c Frontier  ', difficulty: 'Settler', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.33, maxWin: 1.0, minTurn: 90, minEra: 2.5 },
@@ -727,7 +759,8 @@ if (suite === 'maps') {
     // the old 0.17 floor a single lucky seed; ten games is the smallest stable
     // sample for an aggressive proxy that can also lose its capital.
     { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.5 },
-    { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0 },
+    // A 10% floor needs 20 games: at a true 10-20% rate, a 10-game cell reads 0 too often to gate on.
+    { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0, games: 20 },
     // Exploit ceiling: war/peace cycling, ignored upkeep and festival spam must
     // not be a dominant strategy. No floor and no intended path.
     { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['exploiter'], minWin: 0, maxWin: 0.7, minTurn: 95, minEra: 3.5 },
@@ -740,7 +773,7 @@ if (suite === 'maps') {
   for (const prof of profiles) {
     for (const arch of prof.archetypes) {
       const r = runBatch({
-        games: perCell,
+        games: prof.games ?? perCell,
         turns: maxTurns,
         width: 36,
         height: 36,
@@ -772,7 +805,15 @@ if (suite === 'maps') {
       if (r.rejectedOrders) {
         const sample = r.rejectedSamples[0];
         issues.push(`rejectedOrders=${r.rejectedOrders}` +
-          (sample ? ` (T${sample.turn} ${sample.commandType}: ${sample.reason})` : ''));
+          (sample ? ` (seed ${sample.seed} T${sample.turn} ${sample.commandType}: ${sample.reason})` : ''));
+      }
+      // Peaceful archetypes at Prince measure how the AI treats a real player.
+      if (prof.difficulty === 'Prince' && ['economist', 'scholar', 'balanced'].includes(arch) && r.humanRelations)
+        issues.push(...evaluateHumanRelations(r.humanRelations as { warsOnHuman: number; peaceSigned: number }));
+      if (arch === 'exploiter') {
+        const honest = rows.find(row => row.profile === prof.label && row.archetype === 'balanced');
+        if (honest && r.humanWinRate - (honest.winRate as number) > HUMAN_RELATION_TARGETS.maxExploitEdge)
+          issues.push(`exploit edge ${(r.humanWinRate - (honest.winRate as number)).toFixed(2)} over balanced; target at most ${HUMAN_RELATION_TARGETS.maxExploitEdge}`);
       }
       if (issues.length) failed++;
       rows.push({
@@ -788,6 +829,7 @@ if (suite === 'maps') {
         paths: r.humanPaths,
         allPaths: r.victoryTypes,
         rejectedOrders: r.rejectedOrders,
+        humanRelations: r.humanRelations,
         status: issues.length ? 'FAIL: ' + issues.join('; ') : 'PASS',
       });
     }
@@ -796,11 +838,14 @@ if (suite === 'maps') {
   assert.equal(failed, 0, `${failed} human profile cells missed their targets`);
 } else {
   const result = runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate });
-  const targetFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
+  const outcomeFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
+  // Behaviour targets judge the AI itself, so they apply to AI-only runs.
+  const behaviourFailures = games >= 50 && proxy === 'none' ? evaluateBehaviorTargets(result) : [];
+  const targetFailures = [...outcomeFailures, ...behaviourFailures];
   console.log(JSON.stringify({
     ...result,
     targets: games >= 50
-      ? { passed: targetFailures.length === 0, failures: targetFailures }
+      ? { passed: targetFailures.length === 0, outcome: outcomeFailures, behaviour: behaviourFailures }
       : { skipped: 'Run at least 50 games for the outcome gate' },
   }, null, 2));
   assert(result.averageAiTurnMs < 50, 'Average AI turn exceeded 50 ms');

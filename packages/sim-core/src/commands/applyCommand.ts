@@ -6,6 +6,7 @@ import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } f
 import {
   atWar,
   hasActiveTruce,
+  offerBlock,
   settleTribute,
   canOfferAlliance,
   courtActionBlock,
@@ -959,10 +960,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       if (!nextState.winner) {
         if (nextState.pendingOffers?.length) {
           nextState.pendingOffers = nextState.pendingOffers.filter((o) => {
-            if (o.expiresTurn < nextState.turn) return false;
-            const from = nextState.civs.find((c) => c.id === o.fromCivId);
-            const to = nextState.civs.find((c) => c.id === o.toCivId);
-            return !!from && !!to && !isEliminated(nextState, from) && !isEliminated(nextState, to);
+            // Proposals whose basis has lapsed are withdrawn instead of
+            // lingering as an Accept button that can only fail.
+            return o.expiresTurn >= nextState.turn && !offerBlock(nextState, o);
           });
         }
         events.push(...resumeMarches(nextState));

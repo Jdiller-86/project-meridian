@@ -165,6 +165,10 @@ describe('treasury, food and production', () => {
     const city = Object.values(state.cities).find(c => c.ownerCivId === human.id)!;
     city.population = 12;
     city.foodProgress = 0;
+    // A single bad turn draws on the store; a sustained famine costs a citizen.
+    const first = applyCommand(state, { type: 'END_TURN', civId: human.id });
+    expect(first.events.some(e => e.type === 'CITY_STARVED')).toBe(false);
+    city.starvingTurns = BALANCE.economy.starvationGraceTurns - 1;
     const { nextState, events } = applyCommand(state, { type: 'END_TURN', civId: human.id });
     expect(events).toContainEqual({ type: 'CITY_STARVED', cityId: city.id, population: 11 });
     expect(nextState.cities[city.id]!.population).toBe(11);
@@ -210,7 +214,7 @@ describe('treasury, food and production', () => {
     city.productionQueue = [{ kind: 'project', id: 'arts_festival' }];
     city.productionProgress = 30;
     const { nextState } = applyCommand(state, { type: 'END_TURN', civId: human.id });
-    expect(nextState.cities[city.id]!.programReadyTurn?.arts_festival).toBe(state.turn + BALANCE.economy.programCooldownTurns);
+    expect(nextState.cities[city.id]!.programReadyTurn?.arts_festival).toBe(state.turn + BUILDINGS_BY_ID.arts_festival!.program!.cooldownTurns);
   });
 });
 

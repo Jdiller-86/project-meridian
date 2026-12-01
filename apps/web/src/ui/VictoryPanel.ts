@@ -9,6 +9,7 @@ import {
   originalCapitalIds,
   relation,
   type GameState,
+  greatPersonThreshold,
 } from '@meridian/sim-core';
 
 import { campaignDate } from './campaignYear.js';
@@ -156,7 +157,7 @@ export class VictoryPanel {
       button.onclick = city && known ? () => { this.close(); this.reviewProduction(city.id, item.id); } : null;
     }
     document.getElementById('victory-path-name')!.textContent = path.name;
-    const gpThreshold = (CIVS_BY_ID[human.templateId]?.effects.greatPersonThreshold ?? 240) + 10 * (human.greatPeople ?? 0);
+    const gpThreshold = greatPersonThreshold(human);
     document.getElementById('victory-rule')!.textContent = this.path === 'cultural'
       ? path.rule + ' Next Great Person: ' + Math.floor(human.greatPersonCulture ?? 0) + ' / ' + gpThreshold + ' empire culture.'
       : path.rule;

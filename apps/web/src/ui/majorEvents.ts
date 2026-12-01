@@ -1,5 +1,5 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { CULTURAL_TARGET, isEliminated, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
+import { CULTURAL_TARGET, greatPersonThreshold, isEliminated, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 
@@ -86,7 +86,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       }
       case 'GREAT_PERSON':
         if (event === people[0]) {
-          const nextThreshold = (CIVS_BY_ID[human.templateId]?.effects.greatPersonThreshold ?? 240) + 10 * (human.greatPeople ?? 0);
+          const nextThreshold = greatPersonThreshold(human);
           report(earned === 1 ? 'A Great Person emerges' : earned + ' Great People emerge',
             'Culture from your cities inspired ' + (earned === 1 ? 'a Great Person, awarding a cultural milestone automatically (not a map unit).' : earned + ' Great People, awarding ' + earned + ' cultural milestones automatically (not map units).') +
             (state.conquestOnly ? '' : ' You have ' + human.culturalMilestones + ' milestones. Cultural victory requires ' +

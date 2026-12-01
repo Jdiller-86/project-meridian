@@ -322,14 +322,26 @@ export async function prepareScene(scene) {
     rebuildBorders(state);
   }
   if (scene === 'war-dispatch') {
+    // A mid-game Greece with no army beside two armed, aggrieved neighbours:
+    // a war the AI war planner genuinely chooses (power, grievance, spoils).
+    const warriors = Object.values(state.units).filter(u => u.typeId === 'warrior');
     state.units = {};
+    state.turn = 90;
     human.techProgress = 24;
     for (const other of state.civs.filter(c => c !== human && c.templateId !== 'barbarians')) {
       const hostile = ['rome', 'egypt'].includes(other.templateId);
       state.diplomacy[pairKey(human.id, other.id)] = {
-        met: true, status: 'peace', treaty: !hostile, pastWarTurn: hostile ? state.turn : undefined,
+        met: true, status: 'peace', treaty: !hostile, pastWarTurn: hostile ? state.turn - 10 : undefined,
         contested: 0, deals: [],
+        ...(hostile && { memories: { [other.id]: [{ kind: 'refused_tribute', change: -2, until: state.turn + 20 }] } }),
       };
+      if (!hostile) continue;
+      const capital = Object.values(state.cities).find(c => c.ownerCivId === other.id);
+      const sample = warriors.find(u => u.ownerCivId === other.id) ?? warriors[0];
+      for (let i = 0; i < 8; i++) {
+        const id = other.templateId + '-legion-' + i;
+        state.units[id] = { ...sample, id, typeId: 'swordsman', ownerCivId: other.id, pos: { ...capital.pos }, cargoUnitIds: [] };
+      }
     }
   }
   if (scene === 'civic-discovery') {

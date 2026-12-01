@@ -9,7 +9,8 @@
   "economy": {
     "bankruptcySalesPerTurn": 1,
     "starvation": true,
-    "programCooldownTurns": 6
+    "victoryGold": 12500,
+    "starvationGraceTurns": 5
   },
   "warWeariness": {
     "maxPenalty": 2,
@@ -56,5 +57,9 @@
     "raiderInterval": 7,
     "raidersPerCamp": 2,
     "minimumCityDistance": 5
+  },
+  "culture": {
+    "greatPersonStep": 20,
+    "milestoneTarget": 15
   }
 }

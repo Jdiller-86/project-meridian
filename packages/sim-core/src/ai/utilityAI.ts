@@ -1,4 +1,4 @@
-import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
+import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
 import { updateOperation } from './operations.js';
@@ -23,7 +23,7 @@ import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { assessPeace, atWar, canFormAlliance, canOfferAlliance, coalitionPower, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
+import { assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, coalitionPower, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
 import { warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
@@ -37,7 +37,7 @@ import {
   getAvailableTechs,
   computeEmpireIncome,
 } from '../systems/economy.js';
-import { canDisembark, canEmbark, findPath, getReachableTiles, getTileMoveCost, reachablePath } from '../systems/pathfinding.js';
+import { armyCandidates, canDisembark, canEmbark, findPath, getReachableTiles, getTileMoveCost, reachablePath } from '../systems/pathfinding.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
 
 const same = (a: GridCoord, b: GridCoord) => a.x === b.x && a.y === b.y;
@@ -257,6 +257,9 @@ export function productionOrder(
           ? plan === 'cultural' && civ.culturalMilestones < CULTURAL_TARGET
           : b.program.yield === 'gold'
             ? plan === 'economic' && civ.gold < ECONOMIC_TARGET
+            // Symposia are the final push only: earlier, the production is
+            // worth more as science buildings and as the army that keeps a
+            // scholar civ alive (measured: earlier symposia cost tech wins).
             : plan === 'tech' && civ.activeTechId === 'space_flight' &&
               cities.some((c) => c.wonders?.includes('apollo_program'));
       if (finish) candidates.push({
@@ -291,7 +294,10 @@ export function productionOrder(
       continue;
     }
     const culture = b.id === 'temple' || b.id === 'library' || b.id === 'broadcast_tower';
-    const earns = !!b.effects.tradeMultiplier || b.id === 'harbor';
+    // Buildings that drive the civ's own victory are investments, not luxuries.
+    const earns = !!b.effects.tradeMultiplier || b.id === 'harbor' ||
+      (plan === 'tech' && !!(b.effects.science || b.effects.scienceMultiplier)) ||
+      (plan === 'cultural' && !!b.effects.culturePerTurn);
     const essential = (b.id === 'city_walls' && threat > 0) || (b.id === 'courthouse' && loyaltyRisk);
     const afterUpkeep = income - queuedUpkeep - b.maintenance;
     if (b.maintenance > 0 && !earns && !essential && afterUpkeep < 0 && reserveTurns < 30) continue;
@@ -388,8 +394,10 @@ export function runAiTurn(
   const leader = CIVS_BY_ID[civ.templateId];
   if (civ.templateId === 'barbarians') {
     const camps = state.map.tiles.filter(t => t.hasBarbarianCamp);
-    for (const raider of own()) {
-      if (!raider.movesLeft || raider.transportId) continue;
+    for (const snapshot of own()) {
+      // Read the live unit: earlier orders this turn can change the world it sees.
+      const raider = state.units[snapshot.id];
+      if (!raider || !raider.movesLeft || raider.transportId) continue;
       const enemies = Object.values(state.units).filter(u => !u.transportId && u.ownerCivId !== civId &&
         isVisible(state, u.pos) && distance(state, raider.pos, u.pos) <= 3);
       const reachable = getReachableTiles(state, raider.id);
@@ -431,14 +439,14 @@ export function runAiTurn(
     if (state.civs[state.activeCivIndex]!.aiVictoryPath !== plan)
       issue({ type: 'SET_AI_VICTORY_PATH', civId, path: plan });
     const activeCiv = state.civs[state.activeCivIndex]!;
-    // An economic plan protects the 15,000-gold bank gate from every gold sink,
+    // An economic plan protects the World Bank gold gate from every gold sink,
     // not just from buildings and terraforming.
     const savingForBank =
       plan === 'economic' &&
       activeCiv.unlockedTechs.includes('economics') &&
       !Object.values(state.cities).some((c) => c.wonders?.includes('world_bank')) &&
       activeCiv.gold < ECONOMIC_TARGET &&
-      activeCiv.gold >= ECONOMIC_TARGET * 0.5;
+      activeCiv.gold >= ECONOMIC_TARGET * 0.2;
     const priority = style === 'Expansionist' || style === 'Maritime' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
     const government = GOVERNMENTS.filter(g => g.yieldType === priority && civ.unlockedTechs.includes(g.civic))
       .sort((a, b) => b.era - a.era)[0];
@@ -518,10 +526,13 @@ export function runAiTurn(
         );
       const combatReady = own().filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0).length;
       const war = warDesire(state, state.civs[state.activeCivIndex]!, other, plan);
-      if (pair.status === 'alliance' && score < 0) {
-        // An alliance only holds while both courts value it.
+      const leadsUs = isVictoryThreat(state, other) &&
+        Math.max(...Object.values(victoryProgress(state, other))) > Math.max(...Object.values(victoryProgress(state, state.civs[state.activeCivIndex]!)));
+      if (pair.status === 'alliance' && (score < 0 || leadsUs)) {
+        // An alliance only holds while both courts value it, and no court
+        // shields an ally that is about to win the game out from under it.
         issue({ type: 'CANCEL_ALLIANCE', civId, targetCivId: other.id });
-      } else if (combatReady >= 3 && war.score >= war.threshold - (victoryThreat ? 2 : 0)) {
+      } else if (combatReady >= 3 && war.score >= war.threshold - (victoryThreat ? 1 : 0)) {
         // Aggressive leaders strike; others first denounce so the world sees it coming.
         if (style === 'Aggressive' || war.score >= war.threshold + 4) issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
         else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id });
@@ -553,7 +564,8 @@ export function runAiTurn(
         // Strong, hostile neighbours extort the weak before they invade them.
         const gold = tributeAmount(state, other);
         if (!isPlayerSeat(state, other)) issue({ type: 'DEMAND_TRIBUTE', civId, targetCivId: other.id, gold });
-        else if (!state.pendingOffers?.some(o => o.fromCivId === civId && o.toCivId === other.id))
+        else if ((pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
+          !state.pendingOffers?.some(o => o.fromCivId === civId && o.toCivId === other.id))
           issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'tribute',
             terms: { offer: { gold: 0, resources: [] }, request: { gold, resources: [] } } });
       }
@@ -680,6 +692,7 @@ export function runAiTurn(
       if (
         !savingForBank &&
         eligible && project.kind === 'building' &&
+        (plan !== 'economic' || ['market', 'bank', 'harbor'].includes(project.id)) &&
         [
           'market',
           'bank',
@@ -824,6 +837,11 @@ export function runAiTurn(
               distance(state, g.pos, anchor.pos) <= 1,
           );
         if (pullsExternalGuard) continue;
+        // Outside a city the army needs the tile to itself (the command rejects any other combat unit there).
+        const groupIds = new Set(armyCandidates(state, civId, anchor.pos, anchor.typeId).slice(0, 3).map((u) => u.id));
+        const crowded = !ownCities.some((c) => same(c.pos, anchor.pos)) && own().some((u) => !groupIds.has(u.id) &&
+          !u.transportId && same(u.pos, anchor.pos) && UNITS_BY_ID[u.typeId]!.attack > 0);
+        if (crowded) continue;
         const hadGuard = group.some((u) => cityGuards.has(u.id)) || ownCities.some((c) => same(c.pos, anchor.pos));
         issue({ type: 'FORM_ARMY', tile: anchor.pos, unitTypeId: anchor.typeId });
         if (hadGuard) {

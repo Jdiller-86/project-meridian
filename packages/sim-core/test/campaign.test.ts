@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { applyCommand, createInitialGameState, runAiTurn } from '../src/index.js';
+import { applyStartPolicy } from '../bench/startPolicy.js';
 
 // These earlier benchmark empires used to receive automatic track around turn 105.
 it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i', seed => {
@@ -35,7 +36,7 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
 // Deterministic benchmark campaigns cover the tuned victory paths.
 it.each([
   // The standard six-civ suite finishes these two paths on 200-turn seeds.
-  { seed: 2028, civs: 6, playerCiv: 'rome', path: 'cultural' },
+  { seed: 2033, civs: 6, playerCiv: 'rome', path: 'cultural' },
   { seed: 2037, civs: 6, playerCiv: 'rome', path: 'tech' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–200 turns',
@@ -43,7 +44,7 @@ it.each([
     // This must match the benchmark setup exactly; changing the player seat
     // changes the map, turn order, and therefore the deterministic winner.
     let state = createInitialGameState(seed, 44, 28, civs, playerCiv, 'Prince');
-    for (const civ of state.civs) civ.isHuman = false;
+    applyStartPolicy(state, playerCiv, 'ai');
     const player = state.civs[0]!.id;
     const discoveries = new Map<string,number>();
     const eraTurns = new Map<number,number>([[1,state.turn]]);

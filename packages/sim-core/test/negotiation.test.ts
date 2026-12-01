@@ -232,6 +232,7 @@ describe('alliance acceptance', () => {
     pair.contested = 4;
     pair.delegations = [first.id];
     pair.caughtSpiesUntil = { [first.id]: state.turn + 5 };
+    pair.giftTurns = { [second.id]: state.turn };
     pair.deals = [{ resource: 'silk', seller: second.id, buyer: first.id, gold: 0, expires: state.turn + 5 }];
     state.diplomacy[pairKey(first.id, second.id)] = pair;
     // Egypt's own view is >= 3; Mongolia's is below +1 because of the base,

@@ -2,6 +2,7 @@ import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { CIV_LIST, UNITS_BY_ID } from '@meridian/content';
 import {
+  greatPersonThreshold,
   applyCommand,
   availableResource,
   chebyshevDistance,
@@ -168,8 +169,8 @@ describe('Culture, supply and frontier loyalty', () => {
   it('resumes stored inspiration and reports all earned Great People in one event', () => {
     const { s } = fixture();
     const civ = s.civs[s.activeCivIndex]!;
-    // Progressive thresholds: 240 + 250 + 260 = 750 for 3 Great People.
-    civ.greatPersonCulture = 750;
+    // Progressive thresholds: each Great Person costs the step more than the last.
+    civ.greatPersonCulture = [0, 1, 2].reduce((sum, n) => sum + greatPersonThreshold(civ, n), 0);
     const result = applyCommand(restoreGameState(s), { type: 'END_TURN', civId: civ.id });
     expect(result.events.filter(e => e.type === 'GREAT_PERSON')).toEqual([{ type: 'GREAT_PERSON', civId: civ.id, count: 3 }]);
     expect(result.nextState.civs[0]!.greatPeople).toBe((civ.greatPeople ?? 0) + 3);

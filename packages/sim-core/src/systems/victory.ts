@@ -3,13 +3,13 @@ import { ECONOMIC_TARGET } from './treasury.js';
 import { caravanService } from './caravans.js';
 import { pairKey } from './diplomacy.js';
 import { hasBit } from './visibility.js';
-import { scenarioById, UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
+import { BALANCE, scenarioById, UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import type { CampaignSample, Civilization, GameState } from '../state/types.js';
 
 export const MODULES = BUILDING_LIST.filter((b) => b.kind === 'module').map((b) => b.id);
 export { ECONOMIC_TARGET } from './treasury.js';
-export const CULTURAL_TARGET = 15;
+export const CULTURAL_TARGET = BALANCE.culture.milestoneTarget;
 export const ARRIVAL_TURNS = 5;
 
 // The original capital stays on the map after capture. Only an unfounded

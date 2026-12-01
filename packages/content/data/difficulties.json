@@ -2,7 +2,7 @@
   "Settler": {
     "beneficiary": "player",
     "startingGold": 80,
-    "yieldPercent": 40,
+    "yieldPercent": 30,
     "strengthPercent": 15,
     "cityYield": 2
   },

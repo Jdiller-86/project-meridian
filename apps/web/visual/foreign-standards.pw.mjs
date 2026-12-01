@@ -184,11 +184,11 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await page.mouse.move(848, 450);
   await expect(panel.locator('#combat-context')).toHaveText('Egypt · At peace');
   await expect(panel.locator('#combat-ground-name')).toHaveText('Hills');
-  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +10% strength');
-  await expect(panel.locator('#combat-def-str')).toHaveText('1.1');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +25% strength');
+  await expect(panel.locator('#combat-def-str')).toHaveText('1.25');
   await page.mouse.move(528, 546);
   await expect(panel.locator('#combat-context')).toHaveText('Attack unavailable this turn');
-  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +15% strength');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +20% strength'); // Forest
   await page.mouse.move(848, 514);
   await expect(panel).toContainText('In range · Rome (19, 15)');
   await page.mouse.move(720, 450);
@@ -199,11 +199,12 @@ test('ordinary map hover compares the selected combat unit to visible foreign de
   await page.locator('#dip-confirm').click();
   await page.getByRole('button', {name:'Acknowledge'}).click();
   await page.locator('#dip-close').click();
-  await page.mouse.move(848, 450);
+  // Hover Egypt's own nameplate: a barbarian warrior's plate can sit lower on this tile.
+  await page.mouse.move(848, 350);
   await expect(panel).toContainText('In range · Egypt (21, 13)');
   await page.mouse.move(720, 450);
   await expect(panel).toContainText('In range · Egypt (21, 13)');
-  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +10% strength');
+  await expect(panel.locator('#combat-ground-effect')).toHaveText('Defender +25% strength');
   await selectHomeGarrison(page);
   await page.mouse.move(592, 450);
   await expect(page.locator('#unit-name')).toContainText('Settler');
@@ -309,8 +310,8 @@ for (const [width, kind] of [[390, 'camp'], [1440, 'city']]) {
     await page.getByRole('button',{name:'Shoot · 2 tiles'}).click();
     const panel = page.locator('#combat-preview');
     await expect(panel.locator('#combat-def-name')).toContainText(kind === 'camp' ? 'Camp guards · 2 HP' : 'militia · 4 HP');
-    await expect(panel.locator('#combat-def-str')).toHaveText(kind === 'camp' ? '1' : '2.4');
-    if (kind === 'city') await expect(panel.locator('#combat-ground-effect')).toHaveText('Defense +20% (maximum) · Forest +15% · City Walls +5%');
+    await expect(panel.locator('#combat-def-str')).toHaveText(kind === 'camp' ? '1' : '3.7');
+    if (kind === 'city') await expect(panel.locator('#combat-ground-effect')).toHaveText('Defense +85% · Forest +20% · Palace +15% · City Walls +50%');
     await panel.screenshot({path:info.outputPath(kind + '-defense.png')});
     await panel.getByRole('button',{name:'Fire shot'}).click();
     await expect(page.locator('#hud-toast')).toContainText(kind === 'camp' ? 'Ready for occupation' : 'Bow shot · −2 HP');

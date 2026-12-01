@@ -28,6 +28,7 @@ export function selectOperationTarget(
   );
 
   let best: { score: number; city: City; kind: 'assault' | 'naval_invasion'; stagingPos: GridCoord } | null = null;
+  const desireByOwner = new Map<string, ReturnType<typeof warDesire>>();
 
   for (const city of Object.values(state.cities)) {
     if (city.ownerCivId === civ.id) continue;
@@ -49,7 +50,8 @@ export function selectOperationTarget(
         city.productionQueue[0]?.id === 'world_bank';
       // Prepare a war only against a rival the war planner is close to choosing;
       // a victory threat lowers the bar, as every Civ AI dogpiles a runaway leader.
-      const desire = warDesire(state, civ, owner, plan);
+      let desire = desireByOwner.get(owner.id);
+      if (!desire) desireByOwner.set(owner.id, desire = warDesire(state, civ, owner, plan));
       if (desire.score < desire.threshold - (isVictoryThreat ? 4 : 2)) continue;
       const rivalPower = civPower(state, owner.id);
       if (!isVictoryThreat && ownPower < rivalPower * 0.9) continue;

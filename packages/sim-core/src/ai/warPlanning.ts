@@ -10,7 +10,9 @@ import {
   relation,
   relationshipFactors,
 } from '../systems/diplomacy.js';
-import { isEliminated } from '../systems/victory.js';
+import { isEliminated, victoryProgress } from '../systems/victory.js';
+
+const best = (state: GameState, civ: Civilization) => Math.max(...Object.values(victoryProgress(state, civ)));
 
 /**
  * A leader's temperament for this game. Like Civ IV's per-leader flavours with
@@ -98,17 +100,19 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     'Distance': nearest <= 6 ? 2 : nearest <= 10 ? 0.5 : nearest <= 16 ? -1.5 : -4,
     'Opinion': Math.max(-6, Math.min(6, -opinion * 0.6)),
     'Lost cities': heldFoundedCities(state, civ.id, target.id) * 3,
-    'Victory threat': isVictoryThreat(state, target) ? 4 : 0,
+    // Deny a runaway, unless this court is the one closer to winning: then it races instead.
+    'Victory threat': isVictoryThreat(state, target) && best(state, target) > best(state, civ) ? 3 : 0,
     'Target distracted': targetDistracted ? 1.5 : 0,
     'Other fronts': -4 * otherWars,
     'Spoils': Math.min(3, unwalled * 0.5 + prizes * 0.5 + prizeResources * 0.75),
     'Temperament': ((leader?.military ?? 1) - 1) * 5 + (leader?.style === 'Aggressive' ? 1.5 : 0) + mood.boldness,
-    'War plan': plan === 'domination' ? 2 : plan === 'tech' || plan === 'cultural' ? -1 : 0,
+    // A victory-seeking court only starts wars that serve its plan.
+    'War plan': plan === 'domination' ? 2 : plan ? -3 : 0,
     // Early empires are still settling; wars of conquest come later.
-    'Early peace': state.turn < 30 ? -10 : state.turn < 80 ? -(80 - state.turn) / 8 : 0,
+    'Early peace': state.turn < 30 ? -10 : state.turn < 70 ? -(70 - state.turn) / 6 : 0,
   };
   const score = Object.values(factors).reduce((a, b) => a + b, 0);
-  return { score, threshold: 8, factors };
+  return { score, threshold: 10, factors };
 }
 
 /** The best target for a war this leader wants, if any clears its threshold. */

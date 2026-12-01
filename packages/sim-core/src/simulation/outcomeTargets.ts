@@ -113,3 +113,81 @@ export function evaluateOutcomeTargets(
   }
   return failures;
 }
+
+/**
+ * What the AI should be like, beyond what the outcome distribution says.
+ * These are the targets for "rivals that play to win and react to the world":
+ * many civilizations can win, a civilization can win more than one way, the
+ * world is not an extinction event, and no AI just sits still.
+ */
+export interface BehaviorReport {
+  games: number;
+  /** Civ-identity targets need the roster rotated through every seat; otherwise a seat's start position is measured instead. */
+  seatRotation?: boolean;
+  victories: { civ: string; path: VictoryPath }[];
+  /** Average non-barbarian civilizations eliminated per game. */
+  eliminatedPerGame: number;
+  /** Average AI war declarations per game. */
+  warsPerGame: number;
+}
+
+export const AI_BEHAVIOR_TARGETS = {
+  /** No single civilization takes more than this share of resolved games (fair share of six is 17%). */
+  maxCivShare: 0.4,
+  /** At least this many different civilizations win somewhere in the suite. */
+  minWinningCivs: 4,
+  /** At least this many civilizations win by two or more different paths (adapting to the map, not scripted). */
+  minAdaptiveCivs: 2,
+  /** The world is contested, not an extinction event. */
+  maxEliminatedPerGame: 2,
+  /** Rivals pursue their ends by force as well as by building: they are not passive. */
+  minWarsPerGame: 2,
+} as const;
+
+export function evaluateBehaviorTargets(report: BehaviorReport, targets = AI_BEHAVIOR_TARGETS): string[] {
+  const failures: string[] = [];
+  const resolved = report.victories.length;
+  const byCiv = new Map<string, Set<VictoryPath>>();
+  const wins = new Map<string, number>();
+  for (const v of report.victories) {
+    wins.set(v.civ, (wins.get(v.civ) ?? 0) + 1);
+    byCiv.set(v.civ, (byCiv.get(v.civ) ?? new Set()).add(v.path));
+  }
+  for (const [civ, n] of wins)
+    if (report.seatRotation && resolved && n / resolved > targets.maxCivShare)
+      failures.push(`${civ} wins ${n}/${resolved} (${Math.round(100 * n / resolved)}%); target at most ${targets.maxCivShare * 100}%`);
+  if (wins.size < targets.minWinningCivs) failures.push(`only ${wins.size} civilizations win; target ${targets.minWinningCivs}`);
+  const adaptive = [...byCiv.values()].filter(paths => paths.size >= 2).length;
+  if (adaptive < targets.minAdaptiveCivs) failures.push(`only ${adaptive} civilizations win by more than one path; target ${targets.minAdaptiveCivs}`);
+  if (report.eliminatedPerGame > targets.maxEliminatedPerGame)
+    failures.push(`${report.eliminatedPerGame} civilizations eliminated per game; target at most ${targets.maxEliminatedPerGame}`);
+  if (report.warsPerGame < targets.minWarsPerGame)
+    failures.push(`${report.warsPerGame} AI wars per game; target at least ${targets.minWarsPerGame}`);
+  return failures;
+}
+
+/** How computer rivals treat a human seat, per game (from the human-archetype suite). */
+export interface HumanRelationsReport {
+  warsOnHuman: number;
+  peaceSigned: number;
+}
+
+export const HUMAN_RELATION_TARGETS = {
+  /** A peaceful player at Prince is challenged at least now and then... */
+  minWarsOnPeacefulHuman: 0.5,
+  /** ...but not dogpiled. */
+  maxWarsOnPeacefulHuman: 6,
+  /** Wars on a peaceful player end: at least this many peace treaties per war declared on them. */
+  minPeacePerWar: 0.5,
+  /** Leaning on known abuses beats honest play by at most this win-rate margin. */
+  maxExploitEdge: 0.3,
+} as const;
+
+export function evaluateHumanRelations(r: HumanRelationsReport, targets = HUMAN_RELATION_TARGETS): string[] {
+  const failures: string[] = [];
+  if (r.warsOnHuman < targets.minWarsOnPeacefulHuman) failures.push(`AI wars on the player ${r.warsOnHuman}/game; target at least ${targets.minWarsOnPeacefulHuman}`);
+  if (r.warsOnHuman > targets.maxWarsOnPeacefulHuman) failures.push(`AI wars on the player ${r.warsOnHuman}/game; target at most ${targets.maxWarsOnPeacefulHuman}`);
+  if (r.warsOnHuman >= 1 && r.peaceSigned / r.warsOnHuman < targets.minPeacePerWar)
+    failures.push(`only ${r.peaceSigned} peace treaties for ${r.warsOnHuman} wars on the player; target ratio ${targets.minPeacePerWar}`);
+  return failures;
+}
