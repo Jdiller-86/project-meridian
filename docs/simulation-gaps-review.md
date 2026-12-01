@@ -282,6 +282,6 @@ Do not weaken a target, delete a rejection assertion, or route rivals through `o
 
 ## 6. Branch state
 
-The work is on `feature/simulation-gaps`, branched from `main` at `137dcf3`. The branch commit contains only the simulation/test/docs files listed above. The unrelated image edits and `apps/web/scripts/__pycache__/` are intentionally excluded. Nothing has been pushed or released.
+The work is on `feature/simulation-gaps`, branched from `main` at `137dcf3` and pushed to `origin/feature/simulation-gaps`. The branch commits contain only the simulation/test/docs files listed above. The unrelated image edits and `apps/web/scripts/__pycache__/` are intentionally excluded. No release has been published.
 
-The branch is local-only. A ready-to-copy bundle is at `simulation-gaps.bundle` in the repository root (`git bundle verify simulation-gaps.bundle`); apply it with `git fetch simulation-gaps.bundle feature/simulation-gaps`. To use the branch in another checkout without the bundle, push it with the owner's authorization (`git push -u origin feature/simulation-gaps`). Do not rewrite the commit after handing it off.
+Fetch it in another checkout with `git fetch origin && git switch feature/simulation-gaps`. The branch is ready for review; do not rewrite the pushed commits after handing it off.
