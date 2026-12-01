@@ -585,6 +585,7 @@ export function restoreGameState(saved: GameState): GameState {
         typeof c.isHuman === 'boolean' &&
         (c.victoryStages === undefined || (Array.isArray(c.victoryStages) &&
           c.victoryStages.every(id => VICTORY_STAGE_IDS.has(id)) && new Set(c.victoryStages).size === c.victoryStages.length)) &&
+        (c.aiVictoryPath === undefined || ['domination', 'tech', 'cultural', 'economic'].includes(c.aiVictoryPath)) &&
         Number.isSafeInteger(c.culturalMilestones) && c.culturalMilestones >= 0 &&
         (c.greatPersonCulture === undefined || (Number.isSafeInteger(c.greatPersonCulture) && c.greatPersonCulture >= 0)) &&
         Array.isArray(c.unlockedTechs) &&

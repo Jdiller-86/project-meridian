@@ -137,6 +137,15 @@ export function relationshipFactors(state: GameState, observer: string, other: s
   };
 }
 
+// Alliances are accepted by the receiving court, so both the AI and the command
+// handler must evaluate the target's opinion, not the initiator's.
+export function canFormAlliance(state: GameState, from: string, to: string) {
+  const pair = relation(state, from, to);
+  const targetOpinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
+  return canOfferAlliance(pair, state.turn) &&
+    (targetOpinion >= 1 || (pair.friendshipUntil ?? 0) > state.turn);
+}
+
 function earnsGoodwill({ offer, request }: DealTerms, chartTiles: number) {
   return !request.gold && !request.charts && !request.resources.length &&
     (offer.resources.length > 0 || offer.gold >= 5 || chartTiles >= 24);
@@ -316,8 +325,7 @@ export function resolveDiplomacy(
   } else if (cmd.type === 'OFFER_ALLIANCE') {
     if (!canOfferAlliance(pair, state.turn))
       return reject('Requires friendship or an active supply agreement, and no current denunciation.');
-    const opinion = Object.values(relationshipFactors(state, targetCivId, civId)).reduce((a, b) => a + b, 0);
-    if (opinion < 1 && (pair.friendshipUntil ?? 0) <= state.turn)
+    if (!canFormAlliance(state, civId, targetCivId))
       return reject('Requires a favorable relationship (+1) to form an alliance.');
     pair.status = 'alliance';
   } else if (cmd.type === 'TRADE_DEAL') {

@@ -18,3 +18,5 @@ export * from './systems/caravans.js';
 export * from './systems/diplomacy.js';
 export { spyPreview } from './systems/espionage.js';
 export * from './ai/utilityAI.js';
+export * from './ai/victoryPlan.js';
+export * from './simulation/outcomeTargets.js';

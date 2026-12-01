@@ -36,7 +36,7 @@ it('lets a safe city host a festival to finish the cultural path and earn a Grea
   const state = established(123), civ = state.civs[0]!;
   const city = Object.values(state.cities).find(c => c.ownerCivId === civ.id)!;
   city.buildings = ['temple']; city.wonders = ['united_nations']; city.productionQueue = [];
-  civ.greatPersonCulture = 200; civ.culturalMilestones = 19; city.productionProgress = 25;
+  civ.greatPersonCulture = 200; civ.culturalMilestones = 14; city.productionProgress = 25;
   const order = productionOrder(state,city)!;
   expect(order).toMatchObject({type:'SET_PRODUCTION',id:'arts_festival'});
   const ready = applyCommand(state,order).nextState;

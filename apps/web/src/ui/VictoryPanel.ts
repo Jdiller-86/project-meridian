@@ -6,6 +6,7 @@ import {
   canContinueConquest,
   canLaunch,
   isEliminated,
+  originalCapitalIds,
   relation,
   type GameState,
 } from '@meridian/sim-core';
@@ -73,7 +74,8 @@ export class VictoryPanel {
   }
   private openingPath(state: GameState, owner: string): Path {
     const cities = Object.values(state.cities).filter(c => c.ownerCivId === owner);
-    if (state.civs.some(r => r.id !== owner && state.cities['city_' + r.templateId + '_1']?.ownerCivId === owner)) return 'domination';
+    const ownCapitalId = 'city_' + (state.civs.find(c => c.id === owner)?.templateId ?? '') + '_1';
+    if (originalCapitalIds(state).some(id => id !== ownCapitalId && state.cities[id]?.ownerCivId === owner)) return 'domination';
     const venues = (path: keyof typeof pathPrograms) => cities.filter(c =>
       c.buildings.includes(BUILDINGS_BY_ID[pathPrograms[path]]!.program!.venue)).length;
     const best = (Object.keys(pathPrograms) as (keyof typeof pathPrograms)[]).sort((a,b) => venues(b) - venues(a))[0]!;
@@ -123,7 +125,7 @@ export class VictoryPanel {
     document.getElementById('victory-date')!.textContent = civName + ' · Turn ' + state.turn + ' · ' + campaignDate(state);
     const overview = document.getElementById('victory-overview')!;
     overview.innerHTML = state.conquestOnly
-      ? '<strong>Domination only:</strong> Control every city on the map to win the campaign.'
+      ? '<strong>Total conquest:</strong> Control every city to win the campaign.'
       : 'Complete <strong>any one</strong> of the four victory paths below before a rival does. Select a path to review its requirements or pin it to the map.';
     for (const button of this.screen.querySelectorAll<HTMLButtonElement>('[data-path]')) {
       const key = button.dataset.path as Path;

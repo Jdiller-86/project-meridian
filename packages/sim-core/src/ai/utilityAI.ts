@@ -1,4 +1,5 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated } from '../systems/victory.js';
+import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
@@ -19,7 +20,7 @@ import type { City, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { atWar, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
+import { atWar, canFormAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION } from '../systems/diplomacy.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
@@ -120,13 +121,19 @@ export function settleSite(s: GameState, origin: GridCoord, civId: string): Grid
   }
   return bestSite;
 }
-export function productionOrder(s: GameState, city: City): GameCommand | undefined {
+export function productionOrder(
+  s: GameState,
+  city: City,
+  plan = chooseVictoryPath(s, s.civs[s.activeCivIndex]!),
+): GameCommand | undefined {
   const civ = s.civs[s.activeCivIndex]!,
     personality = CIVS_BY_ID[civ.templateId]!.personality;
   const builds = getAvailableBuilds(s, city),
     units = Object.values(s.units),
     own = units.filter((u) => u.ownerCivId === civ.id);
   const cities = Object.values(s.cities).filter((c) => c.ownerCivId === civ.id);
+  const queuedElsewhere = (id: string) =>
+    cities.some((c) => c.id !== city.id && c.productionQueue.some((p) => p.id === id));
   const strength = (u: Unit) => (UNITS_BY_ID[u.typeId]?.defense ?? 0) * (u.isArmy ? 3 : 1);
   const threat = units
     .filter(
@@ -187,7 +194,7 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
     const isSiege = (unit.cityAttackBonus ?? 0) > 0;
     const needSiege =
       isSiege &&
-      (atWarNow || personality.style === 'Aggressive') &&
+      (atWarNow || personality.style === 'Aggressive' || plan === 'domination') &&
       ownSiege < Math.min(2, Math.max(1, Math.floor(cities.length / 2))) &&
       ownCombat.length >= cities.length &&
       threat <= garrison;
@@ -215,8 +222,11 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
                   : unit.domain === 'land' && atWarNow
                     ? 1.8
                     : 1;
+    const victoryBoost =
+      plan === 'domination' && !settler && unit.domain === 'land' && unit.attack > 0 ? 1.25 : 1;
+    const growthBoost = settler && (plan === 'cultural' || plan === 'domination') ? 1.15 : 1;
     const score =
-      base * eraNeed * (settler ? personality.expansion : personality.military) * urgency;
+      base * eraNeed * (settler ? personality.expansion : personality.military) * urgency * victoryBoost * growthBoost;
     candidates.push({
       score,
       cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: unit.id },
@@ -233,16 +243,15 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
       if (threat > garrison || s.conquestOnly || cities.some(c => c.id !== city.id && c.productionQueue.some(p => p.id === b.id))) continue;
       const finish =
         b.program.yield === 'culture'
-          ? civ.culturalMilestones < CULTURAL_TARGET &&
-            civ.culturalMilestones >= 16 &&
-            cities.some((c) => c.wonders?.includes('united_nations'))
+          ? plan === 'cultural' && civ.culturalMilestones < CULTURAL_TARGET
           : b.program.yield === 'gold'
-            ? civ.unlockedTechs.includes('economics') &&
-              civ.gold < ECONOMIC_TARGET &&
-              civ.gold >= ECONOMIC_TARGET * 0.65
-            : civ.activeTechId === 'space_flight' &&
+            ? plan === 'economic' && civ.gold < ECONOMIC_TARGET
+            : plan === 'tech' && civ.activeTechId === 'space_flight' &&
               cities.some((c) => c.wonders?.includes('apollo_program'));
-      if (finish) candidates.push({ score: 20, cmd: {type:'SET_PRODUCTION',cityId:city.id,kind:'project',id:b.id} });
+      if (finish) candidates.push({
+        score: b.program.yield === 'culture' ? 24 : 20,
+        cmd: {type:'SET_PRODUCTION',cityId:city.id,kind:'project',id:b.id},
+      });
       continue;
     }
     if (b.kind === 'project') {
@@ -251,21 +260,26 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
       continue;
     }
     if (b.kind !== 'building') {
+      // Wonders and spaceship modules are empire-wide: never queue the same
+      // one in two cities, or the later completion is wasted.
+      if (queuedElsewhere(b.id)) continue;
       const score =
-        b.id === 'world_bank' || b.kind === 'module'
-          ? 50
-          : b.id === 'united_nations' && civ.culturalMilestones >= 10
-            ? 40
+        b.id === 'world_bank'
+          ? plan === 'economic' ? 55 : 0
+          : b.kind === 'module'
+            ? plan === 'tech' ? 60 : 0
             : b.id === 'apollo_program'
-              ? 32
-              : 7;
-      candidates.push({
+              ? plan === 'tech' ? 50 : 0
+              : b.id === 'united_nations'
+                ? plan === 'cultural' && civ.culturalMilestones >= 10 ? 55 : 0
+                : plan === 'cultural' ? 24 : 5;
+      if (score > 0) candidates.push({
         score,
         cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: b.id },
       });
       continue;
     }
-    const culture = b.id === 'temple' || b.id === 'library';
+    const culture = b.id === 'temple' || b.id === 'library' || b.id === 'broadcast_tower';
     const base =
       b.id === 'courthouse' && loyaltyRisk
         ? 18
@@ -300,8 +314,15 @@ export function productionOrder(s: GameState, city: City): GameCommand | undefin
                               : 1;
     const urgency = culture && wantsCulture ? 2.2 : 1;
     const eraNeed = city.population >= 2 ? 1.15 : 1;
+    const victoryBoost =
+      plan === 'cultural' && culture ? 1.55
+        : plan === 'cultural' && b.effects.science ? 1.35
+          : plan === 'economic' && (b.id === 'market' || b.id === 'bank' || b.id === 'harbor') ? 1.45
+            : plan === 'tech' && b.effects.science ? 1.4
+              : plan === 'domination' && b.id === 'city_walls' ? 1.25
+                : 1;
     candidates.push({
-      score: base * eraNeed * personality.infrastructure * urgency,
+      score: base * eraNeed * personality.infrastructure * urgency * victoryBoost,
       cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: b.id },
     });
   }
@@ -378,6 +399,18 @@ export function runAiTurn(
     const canFund = (cost: number, minimumGold = cost) =>
       canFundAiExpense(state, state.civs[state.activeCivIndex]!, cost, minimumGold);
     const style = leader.personality.style;
+    const plan = chooseVictoryPath(state, state.civs[state.activeCivIndex]!);
+    if (state.civs[state.activeCivIndex]!.aiVictoryPath !== plan)
+      issue({ type: 'SET_AI_VICTORY_PATH', civId, path: plan });
+    const activeCiv = state.civs[state.activeCivIndex]!;
+    // An economic plan protects the 15,000-gold bank gate from every gold sink,
+    // not just from buildings and terraforming.
+    const savingForBank =
+      plan === 'economic' &&
+      activeCiv.unlockedTechs.includes('economics') &&
+      !Object.values(state.cities).some((c) => c.wonders?.includes('world_bank')) &&
+      activeCiv.gold < ECONOMIC_TARGET &&
+      activeCiv.gold >= ECONOMIC_TARGET * 0.5;
     const priority = style === 'Expansionist' || style === 'Maritime' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
     const government = GOVERNMENTS.filter(g => g.yieldType === priority && civ.unlockedTechs.includes(g.civic))
       .sort((a, b) => b.era - a.era)[0];
@@ -386,15 +419,7 @@ export function runAiTurn(
     if (canLaunch(civ) && !state.conquestOnly) issue({ type: 'LAUNCH_SPACESHIP', civId });
     if (!state.civs[state.activeCivIndex]!.activeTechId) {
       const techCiv = state.civs[state.activeCivIndex]!;
-      const goal =
-        leader.personality.style === 'Maritime' && !techCiv.unlockedTechs.includes('navigation')
-          ? 'navigation'
-          : (leader.personality.style === 'Expansionist' || leader.personality.style === 'Maritime') &&
-              !techCiv.unlockedTechs.includes('economics')
-            ? 'economics'
-            : leader.personality.style === 'Builder' && !techCiv.unlockedTechs.includes('democracy')
-              ? 'democracy'
-              : 'space_flight';
+      const goal = victoryTechGoal(plan, techCiv);
       const path = new Set<string>();
       const visit = (id: string) => {
         if (path.has(id) || techCiv.unlockedTechs.includes(id)) return;
@@ -402,14 +427,14 @@ export function runAiTurn(
         TECHS_BY_ID[id]!.prerequisites.forEach(visit);
       };
       visit(goal);
-      const tech = getAvailableTechs(state, civId).sort(
-        (a, b) => a.cost * (path.has(a.id) ? 0.65 : 1) - b.cost * (path.has(b.id) ? 0.65 : 1),
-      )[0];
+      const available = getAvailableTechs(state, civId);
+      const onPath = available.filter((tech) => path.has(tech.id)).sort((a, b) => a.cost - b.cost);
+      const tech = onPath[0] ?? available.sort((a, b) => a.cost - b.cost)[0];
       if (tech) issue({ type: 'SELECT_TECH', civId, techId: tech.id });
     }
     // Pick the single highest-value espionage mission across all met rivals (including peaceful economic leaders).
     const spyAgent = state.civs[state.activeCivIndex]!;
-    if ((spyAgent.spyReadyTurn ?? 0) <= state.turn && canFund(ESPIONAGE.fee, ESPIONAGE.fee * 3)) {
+    if (!savingForBank && (spyAgent.spyReadyTurn ?? 0) <= state.turn && canFund(ESPIONAGE.fee, ESPIONAGE.fee * 3)) {
       const spyOptions: { score: number; order: PlayerCommand }[] = [];
       for (const other of state.civs) {
         const pair = relation(state, civId, other.id);
@@ -467,7 +492,8 @@ export function runAiTurn(
         );
       const combatReady = own().filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0).length;
       const earlyPeaceWindow = state.turn < 18 && warScore > -4;
-      const aggressiveTrigger = style === 'Aggressive' && (warScore <= -1 || (state.turn >= 30 && warScore <= 0));
+      const aggressiveTrigger = (style === 'Aggressive' || plan === 'domination') &&
+        (warScore <= -1 || (state.turn >= 30 && warScore <= 0));
       if (
         !earlyPeaceWindow &&
         combatReady >= 3 &&
@@ -492,33 +518,29 @@ export function runAiTurn(
         const rivalMil = Object.values(state.units)
           .filter((u) => u.ownerCivId === other.id && UNITS_BY_ID[u.typeId]!.attack > 0)
           .reduce((n, u) => n + unitPower(u), 0);
-        if (
-          score >= 0 ||
-          ownCityCount <= 1 ||
-          rivalMil > ownMil * 1.6 ||
-          (warDuration >= 24 && !victoryThreat)
-        )
-          issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
+        const shouldSeekPeace =
+          plan === 'domination'
+            ? ownCityCount <= 1 || rivalMil > ownMil * 1.2
+            : score >= 0 ||
+              ownCityCount <= 1 ||
+              rivalMil > ownMil * 1.6 ||
+              (warDuration >= 24 && !victoryThreat);
+        if (shouldSeekPeace) issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id });
       }
       else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && canFund(DELEGATION_COST, 35) && score > 0 &&
         !courtActionBlock(state, civId, other.id, 'SEND_DELEGATION'))
         issue({ type: 'SEND_DELEGATION', civId, targetCivId: other.id });
-      else if (!isPlayerSeat(state, other) && pair.status === 'peace' && score >= 3 && canOfferAlliance(pair, state.turn))
+      else if (!isPlayerSeat(state, other) && pair.status === 'peace' && score >= 3 && canFormAlliance(state, civId, other.id))
         issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: other.id });
       else if (!isPlayerSeat(state, other) && pair.status === 'peace' && score >= 4 && pair.delegations?.length === 2 &&
         !courtActionBlock(state, civId, other.id, 'DECLARE_FRIENDSHIP'))
         issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: other.id });
       else if (!isPlayerSeat(state, other) && pair.status !== 'war' && !pair.deals.length && state.turn % TRADE_DURATION === 1) {
         const terms = merchantOffer(state, state.civs[state.activeCivIndex]!, other);
-        if (terms && canFund(terms.offer.gold)) issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
+        if (terms && (terms.offer.gold === 0 || !savingForBank) && canFund(terms.offer.gold))
+          issue({ type: 'TRADE_DEAL', civId, targetCivId: other.id, ...terms });
       }
     }
-    const savingForBank =
-      civ.unlockedTechs.includes('economics') &&
-      !Object.values(state.cities).some((c) => c.wonders?.includes('world_bank')) &&
-      state.civs[state.activeCivIndex]!.gold < ECONOMIC_TARGET &&
-      state.civs[state.activeCivIndex]!.gold >=
-        ECONOMIC_TARGET * (style === 'Expansionist' || style === 'Maritime' ? 0.25 : 0.5);
     const isLastTransportDowngrade = (unit: Unit, targetId: string) => {
       if ((UNITS_BY_ID[unit.typeId]?.cargoCapacity ?? 0) <= 0 || (UNITS_BY_ID[targetId]?.cargoCapacity ?? 0) > 0)
         return false;
@@ -642,18 +664,23 @@ export function runAiTurn(
       const freshAvailable = getAvailableBuilds(state, freshCity);
       const freshProject = freshCity.productionQueue[0];
       const freshEligible = freshProject && isProductionAvailable(freshAvailable, freshProject);
+      const currentCulture = state.civs[state.activeCivIndex]!.culturalMilestones;
+      const queuedElsewhere = (id: string) =>
+        Object.values(state.cities).some(
+          (c) => c.id !== city.id && c.productionQueue.some((p) => p.id === id),
+        );
       const priority =
-        freshAvailable.buildings.find((b) => b.id === 'world_bank') ??
-        (cityThreat <= cityGarrison
-          ? freshAvailable.buildings.find((b) => b.kind === 'module') ??
-            freshAvailable.buildings.find((b) => b.id === 'apollo_program') ??
-            (civ.culturalMilestones >= (style === 'Builder' ? 12 : 14)
-              ? freshAvailable.buildings.find((b) => b.id === 'united_nations')
-              : undefined)
-          : undefined);
-      if (priority && (freshProject?.kind !== 'wonder' || (priority.id === 'world_bank' && freshProject.id !== 'world_bank')))
+        plan === 'economic'
+          ? freshAvailable.buildings.find((b) => b.id === 'world_bank' && !queuedElsewhere(b.id))
+          : plan === 'tech' && cityThreat <= cityGarrison
+            ? freshAvailable.buildings.find((b) => b.kind === 'module' && !queuedElsewhere(b.id)) ??
+              freshAvailable.buildings.find((b) => b.id === 'apollo_program' && !queuedElsewhere(b.id))
+            : plan === 'cultural' && cityThreat <= cityGarrison && currentCulture >= 10
+              ? freshAvailable.buildings.find((b) => b.id === 'united_nations' && !queuedElsewhere(b.id))
+              : undefined;
+      if (priority && freshProject?.id !== priority.id)
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
-      else if (!freshEligible) issue(productionOrder(state, freshCity));
+      else if (!freshEligible) issue(productionOrder(state, freshCity, plan));
     }
     for (const order of unitUpgradeRoster(state, civId)) {
       if (order.reason || !canFund(order.costGold)) continue;

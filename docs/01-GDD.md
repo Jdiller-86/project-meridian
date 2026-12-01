@@ -7,7 +7,7 @@
 ### Core Design Pillars
 
 1. **Zero Clerical Busywork:** No manual Worker or Builder units. Cities automatically upgrade and connect tiles via buildings, cultural expansion, and one-click tile development projects.
-2. **Every Turn Has a Tempting Decision:** Overlapping payoff timers (a city finishes a build in 2 turns, a scout reaches a ruin in 1 turn, Iron Working completes in 3 turns) keep momentum high from Turn 1 to Turn 150.
+2. **Every Turn Has a Tempting Decision:** Overlapping payoff timers (a city finishes a build in 2 turns, a scout reaches a ruin in 1 turn, Iron Working completes in 3 turns) keep momentum high from Turn 1 to Turn 200.
 3. **Tactical Depth Without Traffic Jams:** Classic **2:1 isometric square grid** with **Civ Rev 2-style unit stacking**—multiple units can occupy one square, and 3 identical units on the same tile can merge into a single **Army** (`3x` combat strength, one counter to move).
 4. **Living Cartography:** Hand-inked painted watercolor/gouache isometric visuals enriched with constant ambient motion (swaying forests, drifting surf, chimney smoke, fluttering banners, road trade carts, and animated clashes).
 
@@ -20,7 +20,7 @@
 | **Micro (Turn)** | 15–45 seconds | Resolve notifications, move scouts/armies, pick city builds, end turn | Immediate map reveal, skirmish outcome, or completed building |
 | **Meso (Expansion)** | 5–10 turns | Found frontier city, claim strategic/luxury resource, merge an Army, rush a Wonder | Border push, new unit tier unlocked, or city power spike |
 | **Macro (Era Pivot)** | 25–40 turns | Cross into Medieval/Industrial/Modern era, switch government, unlock era civ bonus | Obsolete old units, reshape diplomacy, unlock next resource tier |
-| **Meta (Victory Race)** | 120–160 turns | Commit to Domination, Tech, Economic, or Cultural win while disrupting rivals | Tense endgame countdown and clear victory screen |
+| **Meta (Victory Race)** | 120–200 turns | Commit to Domination, Tech, Economic, or Cultural win while disrupting rivals | Tense endgame countdown and clear victory screen |
 
 ---
 
@@ -29,7 +29,7 @@
 - **Grid Geometry:** Classic **2:1 isometric diamond square grid** (8-directional movement: orthogonal + diagonal, matching classic Civ III / Civ Rev 2 feel).
 - **Map Sizes:**
   - **Duel / Quick:** `32 x 22` squares (4 civilizations, ~90–120 turns).
-  - **Standard (Default):** `44 x 28` squares (6 civilizations, ~120–160 turns).
+  - **Standard (Default):** `44 x 28` squares (6 civilizations, ~120–200 turns).
   - **Large:** `56 x 36` squares (8 civilizations, ~150–200 turns).
 - **Horizontal Wrap:** East-West cylindrical wrapping (`x` wraps modulo `width`); North-South polar caps are impassable ice/tundra borders.
 - **Visibility States:** `UNEXPLORED` (parchment/ink cloud fog), `EXPLORED` (muted sepia tint showing last known terrain/cities), `VISIBLE` (full color + live unit animations).
@@ -160,10 +160,10 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 
 All four victory clocks are visible in a top-right **Victory Progress** drawer for every civilization:
 
-1. **Domination Victory:** End your turn controlling **every city on the map**. A surviving rival still seeking its first settlement keeps the campaign in play.
+1. **Domination Victory:** End your turn controlling **every original capital on the map**. Ordinary towns do not block victory. A surviving rival still seeking its first settlement keeps the campaign in play.
 2. **Technology Victory:** Research **Space Flight** and build + launch the **4 Spaceship Modules** (Fuel, Propulsion, Habitat, Life Support). Launching starts a 5-turn arrival countdown (faster if extra engines are built).
-3. **Economic Victory:** Amass **20,000 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
-4. **Cultural Victory:** Accumulate **20 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
+3. **Economic Victory:** Amass **15,000 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
+4. **Cultural Victory:** Accumulate **15 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
 
 ---
 

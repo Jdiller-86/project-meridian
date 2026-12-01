@@ -1,13 +1,13 @@
 import { BUILDINGS_BY_ID, TECH_LIST } from '@meridian/content';
 import {
-  ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, victoryProgress,
+  ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, originalCapitalIds, victoryProgress,
   type Civilization, type GameState,
 } from '@meridian/sim-core';
 
 export const paths = {
   domination: { name: 'Domination', image: '/assets/cities/frames/city_era_2.png',
-    objective: 'Control every city. No rival may still be able to found its first.',
-    rule: 'Every town counts, including cities that change hands through loyalty. Control them all at the end of your turn.' },
+    objective: 'Control every original capital. Ordinary towns do not block victory.',
+    rule: 'Original capitals count even after capture. Bring every rival capital under your control at the end of your turn.' },
   tech: { name: 'Spaceflight', image: '/assets/city-ledger/projects/apollo_program.webp',
     objective: 'Launch a ' + MODULES.length + '-module ship and survive its ' + ARRIVAL_TURNS + '-turn flight.',
     rule: 'Build the Apollo Program and research Space Flight. Your cities can then build the modules for a single ship.' },
@@ -29,16 +29,18 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
   const knows = (id: string) => civ.unlockedTechs.includes(id);
   const end = 'Keep these conditions through the end of your turn.';
   if (path === 'domination') {
-    const total = cities.length, remaining = total - owned.length;
-    const complete = victoryProgress(state, civ).domination === 1;
-    const metric = owned.length + ' / ' + total + ' cities';
-    const action = !owned.length ? 'Found or capture your first city.' :
-      remaining ? 'Bring the remaining ' + remaining + (remaining === 1 ? ' city' : ' cities') + ' under your control through conquest or loyalty.' :
-      complete ? end : 'A rival can still found a city. Seek out its founding settler.';
-    return { metric, action, standing: owned.length + (owned.length === 1 ? ' city held' : ' cities held'),
-      measure: measure('Cities controlled', owned.length, total),
-      steps: [requirement('Control all cities, including ordinary towns', total > 0 && !remaining, metric),
-        requirement('Leave no rival with a city or founding settler', complete, complete ? 'Secured' : 'Rivals remain')] };
+    const capitals = originalCapitalIds(state);
+    const ownedCapitals = capitals.filter(id => state.cities[id]?.ownerCivId === civ.id);
+    const total = capitals.length, remaining = total - ownedCapitals.length;
+    const complete = victoryProgress(state, civ).capitalShare === 1;
+    const metric = ownedCapitals.length + ' / ' + total + ' original capitals';
+    const action = !ownedCapitals.length ? 'Found or capture your first original capital.' :
+      remaining ? 'Bring the remaining ' + remaining + (remaining === 1 ? ' original capital' : ' original capitals') + ' under your control through conquest or loyalty.' :
+      end;
+    return { metric, action, standing: ownedCapitals.length + (ownedCapitals.length === 1 ? ' original capital held' : ' original capitals held'),
+      measure: measure('Original capitals controlled', ownedCapitals.length, total),
+      steps: [requirement('Control every original capital', total > 0 && !remaining, metric),
+        requirement('Keep them through the end of your turn', complete, complete ? 'Secured' : 'Capitals remain')] };
   }
   if (path === 'tech') {
     const count = MODULES.filter(id => civ.spaceshipModules.includes(id)).length;

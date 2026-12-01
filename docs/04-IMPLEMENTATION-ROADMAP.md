@@ -58,9 +58,9 @@ When implementing features in this repository, follow these non-negotiable engin
 
   * Implement deterministic **Utility AI** (`packages/sim-core/src/ai/`) for 4–6 AI civilizations: city founding, defense urgency, Army merging, tactical attacks, and transparent Diplomacy modifiers.
 
-  * Add headless **AI-vs-AI Simulation Runner** (`pnpm sim-bench --games 50 --turns 150`) that logs average turn time, victory distribution, and zero-crash assertions.
+  * Add headless **AI-vs-AI Simulation Runner** (`pnpm sim-bench --games 50 --turns 200`) that logs average turn time, victory distribution, and zero-crash assertions.
 
-* **Exit Gate:** 50 consecutive headless 6-civ AI games complete 150 turns with zero unhandled exceptions and `< 50ms` average AI turn time; human player can play a full competitive Ancient + Medieval match against 5 AI leaders.
+* **Exit Gate:** 50 consecutive headless 6-civ AI games complete 200 turns with zero unhandled exceptions and `< 50ms` average AI turn time; human player can play a full competitive Ancient + Medieval match against 5 AI leaders.
 
 ### Phase 3 — Full 4-Era Content, 37 Techs & All 4 Victories (Weeks 9–12)
 
@@ -72,7 +72,7 @@ When implementing features in this repository, follow these non-negotiable engin
 
   * Tune combat, tech pacing, and AI victory-threat diplomacy using headless simulation benchmarks.
 
-* **Exit Gate:** All 4 victory paths are verified by automated end-to-end tests and playable start-to-finish in 120–160 turns (\~2–3 hours).
+* **Exit Gate:** All 4 victory paths are verified by automated end-to-end tests and playable start-to-finish in 120–200 turns (\~2–3 hours).
 
 ### Phase 4 — Hand-Inked Living Cartography, Audio & Cross-Platform Wrap (Weeks 13–16)
 

@@ -155,19 +155,47 @@ describe('later eras', () => {
 });
 
 describe('campaign victories through commands', () => {
-  it.each(['civ_egypt', 'civ_barbarians'])('requires even the last ordinary city held by %s', (owner) => {
+  it.each(['civ_egypt', 'civ_barbarians'])('ignores an ordinary town held by %s once every original capital is held', (owner) => {
     const s = setup();
     for (const city of Object.values(s.cities)) city.ownerCivId = rome;
     const town = {...s.cities[capital]!, id:'outpost', pos:{x:0,y:0}, ownerCivId:owner, isCapital:false};
     s.cities[town.id] = town;
+    expect(victoryProgress(s,s.civs[0]!).capitalShare).toBe(1);
     expect(victoryProgress(s,s.civs[0]!).domination).toBe(6/7);
-    expect(issue(s, {type:'END_TURN',civId:rome}).nextState.winner).toBeNull();
-    town.ownerCivId = rome;
     const result = issue(s, {type:'END_TURN',civId:rome});
     expect(result.nextState.winner).toEqual({civId:rome,victoryType:'domination'});
     expect(result.events).toContainEqual({type:'VICTORY',civId:rome,victoryType:'domination'});
   });
-  it('reopens a legacy domination result on the pending AI turn and requires every remaining city', () => {
+  it('still blocks domination when one original capital remains in rival hands', () => {
+    const s = setup();
+    for (const city of Object.values(s.cities)) city.ownerCivId = rome;
+    s.cities.city_egypt_1!.ownerCivId = 'civ_egypt';
+    expect(victoryProgress(s, s.civs[0]!).capitalShare).toBe(5 / 6);
+    const held = issue(s, { type: 'END_TURN', civId: rome }).nextState;
+    expect(held.winner).toBeNull();
+    held.cities.city_egypt_1!.ownerCivId = rome;
+    held.activeCivIndex = 0;
+    expect(endRound(held).winner).toEqual({ civId: rome, victoryType: 'domination' });
+  });
+
+  it('requires every city once continue-conquest is chosen after a capital win', () => {
+    const s = setup();
+    for (const city of Object.values(s.cities)) city.ownerCivId = rome;
+    const town = { ...s.cities[capital]!, id: 'outpost', pos: { x: 0, y: 0 }, ownerCivId: 'civ_egypt', isCapital: false };
+    s.cities[town.id] = town;
+    s.winner = { civId: rome, victoryType: 'domination' };
+    s.victoryTurn = s.turn;
+    const resumed = issue(s, { type: 'CONTINUE_CONQUEST', civId: rome }).nextState;
+    expect(resumed.winner).toBeNull();
+    expect(resumed.conquestOnly).toBe(true);
+    const held = issue(resumed, { type: 'END_TURN', civId: rome }).nextState;
+    expect(held.winner).toBeNull();
+    held.activeCivIndex = 0;
+    held.cities[town.id]!.ownerCivId = rome;
+    expect(issue(held, { type: 'END_TURN', civId: rome }).nextState.winner).toEqual({ civId: rome, victoryType: 'domination' });
+  });
+
+  it('reopens a legacy domination result on the pending AI turn and requires every original capital', () => {
     const s = setup();
     s.winner = {civId:rome, victoryType:'domination'};
     s.victoryTurn = s.turn;
@@ -232,10 +260,10 @@ describe('campaign victories through commands', () => {
     }
     expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'economic' });
   });
-  it('awards a wonder milestone and requires both the United Nations and 20 milestones', () => {
+  it('awards a wonder milestone and requires both the United Nations and 15 milestones', () => {
     let s = setup();
     s.civs[0]!.unlockedTechs.push('democracy');
-    s.civs[0]!.culturalMilestones = 18;
+    s.civs[0]!.culturalMilestones = 13;
     s = issue(s, {
       type: 'SET_PRODUCTION',
       cityId: capital,
@@ -244,7 +272,7 @@ describe('campaign victories through commands', () => {
     }).nextState;
     s.cities[capital]!.productionProgress = 200;
     s = endRound(s);
-    expect(s.civs[0]!.culturalMilestones).toBe(19);
+    expect(s.civs[0]!.culturalMilestones).toBe(14);
     expect(s.winner).toBeNull();
     expect(relationshipFactors(s, 'civ_egypt', rome)['Victory Threat']).toBe(-3);
     s.civs[0]!.greatPersonCulture = 240;

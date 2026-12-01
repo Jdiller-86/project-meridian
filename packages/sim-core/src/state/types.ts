@@ -128,6 +128,8 @@ export interface Civilization {
   id: CivId;
   templateId: string;
   isHuman: boolean;
+  /** Persisted AI commitment; re-evaluated each turn with hysteresis. */
+  aiVictoryPath?: import('@meridian/content').VictoryPath;
   era: 1 | 2 | 3 | 4;
   gold: number;
   activeTechId: TechId | null;
@@ -166,7 +168,7 @@ export interface Relation {
   treaty?: boolean;
   deals: TradeDeal[];
 }
-export type { Difficulty } from '@meridian/content';
+export type { Difficulty, VictoryPath } from '@meridian/content';
 export const WORLD_TYPES = ['Continents', 'Pangaea', 'Archipelago', 'Frontier'] as const;
 export type WorldType = typeof WORLD_TYPES[number];
 export const STARTING_FORCES = ['Escorted', 'Settler', 'Established'] as const;

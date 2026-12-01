@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
-import { UNITS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import {
   applyCommand,
   atWar,
+  canFormAlliance,
   chebyshevDistance,
   createInitialGameState,
   getAvailableBuilds,
@@ -22,12 +23,13 @@ import {
   type SimEvent,
   type WorldType,
 } from './src/index.js';
+import { evaluateOutcomeTargets } from './src/simulation/outcomeTargets.js';
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
     games: { type: 'string', default: '50' },
-    turns: { type: 'string', default: '150' },
+    turns: { type: 'string', default: '200' },
     difficulty: { type: 'string', default: 'Prince' },
     civs: { type: 'string', default: '6' },
     size: { type: 'string', default: '' },
@@ -72,7 +74,7 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
   if (!civ().activeTechId) {
     const prefs =
       style === 'rusher'
-        ? ['bronze_working', 'iron_working', 'horseback_riding', 'chivalry', 'gunpowder', 'combustion']
+        ? ['bronze_working', 'iron_working', 'horseback_riding', 'mathematics', 'chivalry', 'gunpowder', 'metallurgy', 'combustion']
         : style === 'economist'
           ? ['pottery', 'currency', 'banking', 'economics', 'trade_guilds', 'industrialization']
           : style === 'scholar'
@@ -83,21 +85,44 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
     if (pick) issue({ type: 'SELECT_TECH', civId, techId: pick.id });
   }
 
-  // 2. Rusher declares war on ONE met rival at a time once it has >= 5 combat units
+  // 2. A human uses the diplomatic layer too. Delegations and alliances are
+  // especially important because the AI never initiates a treaty with a human
+  // seat until there is a consent UI.
+  for (const rival of state.civs) {
+    if (rival.id === civId || rival.templateId === 'barbarians' || isEliminated(state, rival)) continue;
+    const pair = relation(state, civId, rival.id);
+    if (!pair.met || pair.status !== 'peace') continue;
+    if (!pair.delegations?.includes(civId) && civ().gold >= 10)
+      issue({ type: 'SEND_DELEGATION', civId, targetCivId: rival.id });
+    if (canFormAlliance(state, civId, rival.id))
+      issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: rival.id });
+  }
+
+  // 3. Rusher declares war on ONE met rival at a time once it has >= 5 combat units
   if (style === 'rusher') {
     const alreadyFighting = state.civs.some(
       (r) => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civId, r.id),
     );
     const combat = Object.values(state.units).filter((u) => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]!.attack > 0);
     if (!alreadyFighting && combat.length >= 5) {
-      const target = state.civs.find(
-        (r) =>
+      const home = state.cities['city_' + civ().templateId + '_1']?.pos;
+      const target = state.civs
+        .filter((r) =>
           r.id !== civId &&
           r.templateId !== 'barbarians' &&
           !isEliminated(state, r) &&
           relation(state, civId, r.id).met &&
           relation(state, civId, r.id).status === 'peace',
-      );
+        )
+        .sort((a, b) => {
+          const ca = state.cities['city_' + a.templateId + '_1']?.pos;
+          const cb = state.cities['city_' + b.templateId + '_1']?.pos;
+          const power = (r: typeof a) => Object.values(state.units).filter(
+            (u) => u.ownerCivId === r.id && UNITS_BY_ID[u.typeId]!.attack > 0,
+          ).length;
+          return power(a) - power(b) ||
+            (home && ca ? chebyshevDistance(home, ca) : 999) - (home && cb ? chebyshevDistance(home, cb) : 999);
+        })[0];
       if (target) issue({ type: 'DECLARE_WAR', civId, targetCivId: target.id });
     }
   }
@@ -107,6 +132,9 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
   const myCombat = Object.values(state.units).filter((u) => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]!.attack > 0);
   const myTransports = Object.values(state.units).filter((u) => u.ownerCivId === civId && (UNITS_BY_ID[u.typeId]?.cargoCapacity ?? 0) > 0);
   const mySettlers = Object.values(state.units).filter((u) => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]?.canFoundCity);
+  const fighting = state.civs.some(
+    (r) => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civId, r.id),
+  );
   for (const city of myCities) {
     const builds = getAvailableBuilds(state, city);
     if (style === 'rusher') {
@@ -125,8 +153,21 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
           continue;
         }
       }
+      const mySiege = Object.values(state.units).filter(
+        (u) => u.ownerCivId === civId && (UNITS_BY_ID[u.typeId]?.cityAttackBonus ?? 0) > 0,
+      ).length;
+      if (fighting && mySiege < Math.min(2, myCities.length)) {
+        const siege = builds.units
+          .filter((u) => (u.cityAttackBonus ?? 0) > 0)
+          .sort((a, b) => b.attack - a.attack)[0];
+        if (siege) {
+          if (!city.productionQueue.length) issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: siege.id });
+          continue;
+        }
+      }
       if (!city.productionQueue.length) {
-        const infra = ['granary', 'library', 'barracks', 'workshop'].map((id) => builds.buildings.find((b) => b.id === id)).find(Boolean);
+        const infra = (fighting ? ['city_walls', 'barracks', 'granary', 'library', 'workshop'] : ['granary', 'library', 'barracks', 'workshop', 'city_walls'])
+          .map((id) => builds.buildings.find((b) => b.id === id)).find(Boolean);
         if (infra && myCombat.length >= myCities.length * 2) {
           issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: infra.id });
           continue;
@@ -149,7 +190,9 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
     if (city.productionQueue.length) continue;
     // Non-rusher archetypes: pick focused human-like build orders, then delegate unit micro to runAiTurn.
     const wantCities = style === 'scholar' ? 3 : 4;
-    const minGarrisons = style === 'scholar' ? myCities.length : Math.ceil(myCities.length * 1.5);
+    // A real human defends a science or bank plan; the old one-unit-per-city
+    // scholar proxy was simply conquered before its modules or reserve matured.
+    const minGarrisons = Math.ceil(myCities.length * (style === 'scholar' ? 2.5 : 1.5));
     if (myCities.length + mySettlers.length < wantCities && city.population >= 2 && builds.units.some((u) => u.id === 'settler')) {
       issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: 'settler' });
       continue;
@@ -168,9 +211,18 @@ function runHumanProxyTurn(initial: GameState, style: Exclude<ProxyStyle, 'none'
       issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: worldBank.id });
       continue;
     }
-    const shipPart = builds.buildings.find((p) => p.id.startsWith('spaceship_'));
-    if (shipPart && style !== 'economist') {
-      issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'project', id: shipPart.id });
+    const spacePart = builds.buildings.find((p) => p.kind === 'module') ??
+      builds.buildings.find((p) => p.id === 'apollo_program');
+    if (spacePart && style !== 'economist') {
+      issue({
+        type: 'SET_PRODUCTION', cityId: city.id,
+        kind: spacePart.kind === 'module' ? 'wonder' : spacePart.kind, id: spacePart.id,
+      });
+      continue;
+    }
+    const unitedNations = builds.buildings.find((p) => p.id === 'united_nations');
+    if (unitedNations && style !== 'economist') {
+      issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: unitedNations.id });
       continue;
     }
     const buildingPrefs =
@@ -267,7 +319,8 @@ function runBatch(cfg: {
     humanWins = 0,
     eraSum = 0;
   const eraMatches = [0, 0, 0, 0];
-  const victories: { seed: number; turn: number; path: string; human: boolean }[] = [];
+  const pathPlans: Record<string, number> = {};
+  const victories: { seed: number; turn: number; path: VictoryPath; human: boolean; civId: string; civ: string; templateId: string }[] = [];
   const victoryTypes: Record<string, number> = {};
   const outcomes: Record<string, number> = {};
   for (let game = 0; game < cfg.games; game++) {
@@ -317,6 +370,8 @@ function runBatch(cfg: {
       assert.equal(result.nextState.activeCivIndex, next);
       assert.equal(result.nextState.turn, state.turn + Number(next <= state.activeCivIndex));
       state = result.nextState;
+      const plan = state.civs.find((c) => c.id === active.id)?.aiVictoryPath;
+      if (plan && active.templateId !== 'barbarians') pathPlans[plan] = (pathPlans[plan] ?? 0) + 1;
       if (state.activeCivIndex === 0 && state.turn % 10 === 0) {
         for (const city of Object.values(state.cities)) {
           const fighting = Object.entries(state.diplomacy).some(([k, v]) => v.status === 'war' && k.includes(city.ownerCivId));
@@ -336,7 +391,11 @@ function runBatch(cfg: {
     if (state.winner) {
       const isHumanWin = state.winner.civId === humanId;
       if (isHumanWin) humanWins++;
-      victories.push({ seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType, human: isHumanWin });
+      const winner = state.civs.find((civ) => civ.id === state.winner!.civId)!;
+      victories.push({
+        seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType, human: isHumanWin,
+        civId: winner.id, civ: CIVS_BY_ID[winner.templateId]?.name ?? winner.templateId, templateId: winner.templateId,
+      });
       victoryTypes[state.winner.victoryType] = (victoryTypes[state.winner.victoryType] ?? 0) + 1;
     }
     const outcome = state.winner?.civId ?? 'unresolved';
@@ -360,6 +419,7 @@ function runBatch(cfg: {
     culturalFlips: flips,
     boatsBuilt,
     warGarrisonPct: warCitySamples ? Math.round((100 * warCitiesGuarded) / warCitySamples) : null,
+    pathPlans,
     humanWinRate: +(humanWins / cfg.games).toFixed(2),
     earliestHumanWin: humanTurns[0] ?? null,
     medianHumanWin: median(humanTurns),
@@ -374,8 +434,8 @@ function runBatch(cfg: {
 }
 
 if (suite === 'human') {
-  const perCell = values.games === '50' ? 6 : games;
-  const maxTurns = values.turns === '150' ? 180 : turns;
+  const perCell = values.games === '50' ? 10 : games;
+  const maxTurns = turns;
   const profiles: {
     label: string;
     difficulty: Difficulty;
@@ -389,8 +449,11 @@ if (suite === 'human') {
   }[] = [
     { label: 'Settler 36x36 4c Continents', difficulty: 'Settler', civCount: 4, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.5, maxWin: 1.0, minTurn: 90, minEra: 3.0 },
     { label: 'Settler 36x36 4c Frontier  ', difficulty: 'Settler', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.33, maxWin: 1.0, minTurn: 90, minEra: 2.5 },
-    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.17, maxWin: 0.85, minTurn: 95, minEra: 3.5 },
-    { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.17, maxWin: 0.85, minTurn: 95, minEra: 3.0 },
+    // On Prince the floor is one win in a ten-game cell. A six-game cell made
+    // the old 0.17 floor a single lucky seed; ten games is the smallest stable
+    // sample for an aggressive proxy that can also lose its capital.
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.5 },
+    { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0 },
   ];
   let failed = 0;
   const rows: Record<string, unknown>[] = [];
@@ -438,8 +501,16 @@ if (suite === 'human') {
     }
   }
   console.log(JSON.stringify({ suite: 'human', gamesPerCell: perCell, maxTurns, failedCells: failed, rows }, null, 2));
+  assert.equal(failed, 0, `${failed} human profile cells missed their targets`);
 } else {
   const result = runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy });
-  console.log(JSON.stringify(result, null, 2));
+  const targetFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
+  console.log(JSON.stringify({
+    ...result,
+    targets: games >= 50
+      ? { passed: targetFailures.length === 0, failures: targetFailures }
+      : { skipped: 'Run at least 50 games for the outcome gate' },
+  }, null, 2));
   assert(result.averageAiTurnMs < 50, 'Average AI turn exceeded 50 ms');
+  assert.equal(targetFailures.length, 0, `Outcome targets failed: ${targetFailures.join('; ')}`);
 }

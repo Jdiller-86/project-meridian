@@ -723,6 +723,16 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       };
     }
 
+    case 'SET_AI_VICTORY_PATH': {
+      const civ = nextState.civs.find((c) => c.id === cmd.civId);
+      if (!civ) return reject(nextState, cmd.type, 'Civilization not found');
+      if (!['domination', 'tech', 'cultural', 'economic'].includes(cmd.path))
+        return reject(state, cmd.type, 'Unknown victory path');
+      if (civ.aiVictoryPath === cmd.path) return { nextState, events: [] };
+      civ.aiVictoryPath = cmd.path;
+      return { nextState, events: [{ type: 'AI_VICTORY_PATH_SET', civId: civ.id, path: cmd.path }] };
+    }
+
     case 'END_TURN': {
       const activeCiv = nextState.civs[nextState.activeCivIndex];
       if (!activeCiv || activeCiv.id !== cmd.civId) {

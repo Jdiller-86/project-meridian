@@ -9,7 +9,7 @@ import type { CampaignSample, Civilization, GameState } from '../state/types.js'
 
 export const MODULES = BUILDING_LIST.filter((b) => b.kind === 'module').map((b) => b.id);
 export { ECONOMIC_TARGET } from './treasury.js';
-export const CULTURAL_TARGET = 20;
+export const CULTURAL_TARGET = 15;
 export const ARRIVAL_TURNS = 5;
 
 // The original capital stays on the map after capture. Only an unfounded
@@ -29,14 +29,31 @@ export function removeDefeatedForces(state: GameState, civ: Civilization) {
   }
 }
 
+// Original-capital identity is shared by the victory check, AI path scoring and
+// the UI. A living rival whose capital has not been founded still counts; an
+// eliminated civ with no capital does not.
+export function originalCapitalIds(state: GameState): string[] {
+  return state.civs
+    .filter(r => r.templateId !== 'barbarians')
+    .map(r => ({ civ: r, id: 'city_' + r.templateId + '_1' }))
+    .filter(({ civ: r, id }) => state.cities[id] || !isEliminated(state, r))
+    .map(({ id }) => id);
+}
+
 export function victoryProgress(state: GameState, civ: Civilization) {
   const cities = Object.values(state.cities);
-  // An opening settler still represents a rival whose first city has yet to be founded.
-  const unsettled = state.civs.filter(r => r.id !== civ.id && r.templateId !== 'barbarians' &&
-    !state.cities['city_' + r.templateId + '_1'] && !isEliminated(state, r)).length;
   const held = cities.filter(c => c.ownerCivId === civ.id).length;
+  // Domination is about the original capitals, not every ordinary town. Use
+  // stable capital ids so a captured capital still counts even when its
+  // isCapital flag moves to the captor's own capital. An opening settler still
+  // represents a rival whose first city has yet to be founded.
+  const originalCapitals = originalCapitalIds(state);
+  const ownCapitalId = 'city_' + civ.templateId + '_1';
+  const unsettled = originalCapitals.filter(id => id !== ownCapitalId && !state.cities[id]).length;
+  const heldCapitals = originalCapitals.filter(id => state.cities[id]?.ownerCivId === civ.id).length;
   return {
     domination: held / Math.max(1, cities.length + unsettled),
+    capitalShare: heldCapitals / Math.max(1, originalCapitals.length),
     tech: Math.max(
       (0.75 * civ.unlockedTechs.length) / TECH_LIST.length,
       MODULES.filter((id) => civ.spaceshipModules.includes(id)).length / MODULES.length,
@@ -49,10 +66,11 @@ export function victoryProgress(state: GameState, civ: Civilization) {
 export function victoryStageReport(state: GameState, civ: Civilization) {
   const owned = Object.values(state.cities).filter(city => city.ownerCivId === civ.id);
   const knows = (id: string) => Number(civ.unlockedTechs.includes(id));
+  const ownCapitalId = 'city_' + civ.templateId + '_1';
+  const enemyCapitals = new Set(originalCapitalIds(state).filter(id => id !== ownCapitalId));
   const values = {
     cities: owned.length,
-    foreignCapital: Number(state.civs.some(rival => rival.id !== civ.id && rival.templateId !== 'barbarians' &&
-      state.cities['city_' + rival.templateId + '_1']?.ownerCivId === civ.id)),
+    foreignCapital: Number(owned.some(city => enemyCapitals.has(city.id))),
     cityShare: Math.floor(100 * victoryProgress(state, civ).domination),
     writing: knows('writing'), university: knows('university'), rocketry: knows('rocketry'), banking: knows('banking'),
     apollo: Number(owned.some(c => c.wonders?.includes('apollo_program')) || civ.spaceshipModules.length > 0),
@@ -159,6 +177,7 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
     victoryType = 'scenario';
   } else if (progress.domination === 1) victoryType = 'domination';
   else if (state.conquestOnly) return [];
+  else if (progress.capitalShare === 1) victoryType = 'domination';
   else if (civ.arrivalTurn !== undefined && state.turn >= civ.arrivalTurn) victoryType = 'tech';
   else if (
     progress.economic === 1 &&

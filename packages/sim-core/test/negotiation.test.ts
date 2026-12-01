@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, assessDeal, availableResource, pairKey, relation, relationshipFactors, restoreGameState, TRADE_DURATION, type DealTerms } from '../src/index.js';
+import { applyCommand, assessDeal, availableResource, canFormAlliance, canOfferAlliance, createInitialGameState, pairKey, relation, relationshipFactors, restoreGameState, runAiTurn, TRADE_DURATION, type DealTerms } from '../src/index.js';
 import { established } from './established.js';
 import { DELEGATION_COST, ECONOMIC_TARGET, getTileVisibility, merchantOffer, newChartTiles, recomputeVisibility, setBit } from '../src/index.js';
 
@@ -162,5 +162,69 @@ describe('negotiating with a court', () => {
     expect(relationshipFactors(state, targetCivId, civId)['Recent Gift']).toBe(0);
     again.turn += TRADE_DURATION;
     expect(relationshipFactors(again, targetCivId, civId)['Recent Gift']).toBe(0);
+  });
+});
+
+describe('alliance acceptance', () => {
+  function alliancePair(humanFirst: boolean) {
+    const state = established(2026, 44, 28, 2, 'rome', 'Prince');
+    const first = state.civs[0]!, second = state.civs[1]!;
+    state.activeCivIndex = 0;
+    for (const civ of state.civs) civ.isHuman = humanFirst && civ === first;
+    const pair = relation(state, first.id, second.id);
+    pair.status = 'peace';
+    pair.met = true;
+    pair.contested = 0;
+    pair.deals = [];
+    state.diplomacy[pairKey(first.id, second.id)] = pair;
+    return { state, first, second, pair };
+  }
+
+  it('offers and forms an alliance when the AI target is favorable', () => {
+    const { state, first, second, pair } = alliancePair(false);
+    pair.friendshipUntil = state.turn + 5;
+    pair.delegations = [first.id];
+    const result = runAiTurn(state);
+    expect(result.events).toContainEqual(expect.objectContaining({
+      type: 'DIPLOMACY_CHANGED', action: 'OFFER_ALLIANCE', civId: first.id, targetCivId: second.id,
+    }));
+    expect(relation(result.nextState, first.id, second.id).status).toBe('alliance');
+  });
+
+  it('accepts a human-initiated alliance when the AI target is favorable', () => {
+    const { state, first, second, pair } = alliancePair(true);
+    pair.delegations = [first.id];
+    pair.deals.push({ resource: 'silk', seller: second.id, buyer: first.id, gold: 0, expires: state.turn + 5 });
+    const result = applyCommand(state, { type: 'OFFER_ALLIANCE', civId: first.id, targetCivId: second.id });
+    expect(result.events).toContainEqual(expect.objectContaining({ type: 'DIPLOMACY_CHANGED', action: 'OFFER_ALLIANCE' }));
+    expect(relation(result.nextState, first.id, second.id).status).toBe('alliance');
+  });
+
+  it('does not offer an alliance the target court would reject', () => {
+    const state = createInitialGameState(2026, 44, 28, 2, 'egypt', 'Prince',
+      { worldType: 'Frontier', startingForces: 'Established' }, ['mongolia']);
+    const first = state.civs[0]!, second = state.civs[1]!;
+    state.activeCivIndex = 0;
+    for (const civ of state.civs) civ.isHuman = false;
+    const pair = relation(state, first.id, second.id);
+    pair.status = 'peace';
+    pair.met = true;
+    pair.contested = 4;
+    pair.delegations = [first.id];
+    pair.caughtSpiesUntil = { [first.id]: state.turn + 5 };
+    pair.deals = [{ resource: 'silk', seller: second.id, buyer: first.id, gold: 0, expires: state.turn + 5 }];
+    state.diplomacy[pairKey(first.id, second.id)] = pair;
+    // Egypt's own view is >= 3; Mongolia's is below +1 because of the base,
+    // border tension, captured spy and the one-sided delegation. The active
+    // deal makes the offer structurally legal, so only the target's opinion
+    // can explain the AI declining to emit it.
+    expect(Object.values(relationshipFactors(state, first.id, second.id)).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(3);
+    expect(Object.values(relationshipFactors(state, second.id, first.id)).reduce((a, b) => a + b, 0)).toBeLessThan(1);
+    expect(canOfferAlliance(pair, state.turn)).toBe(true);
+    expect(canFormAlliance(state, first.id, second.id)).toBe(false);
+    const result = runAiTurn(state);
+    expect(result.events).not.toContainEqual(expect.objectContaining({ type: 'DIPLOMACY_CHANGED', action: 'OFFER_ALLIANCE' }));
+    expect(result.events.filter((e) => e.type === 'COMMAND_REJECTED')).toEqual([]);
+    expect(relation(result.nextState, first.id, second.id).status).not.toBe('alliance');
   });
 });

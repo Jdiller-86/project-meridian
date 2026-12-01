@@ -1,5 +1,5 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { CULTURAL_TARGET, isEliminated, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
+import { CULTURAL_TARGET, isEliminated, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 
@@ -132,9 +132,9 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         if (!city || (!wasYours && city.ownerCivId !== player)) break;
         const peaceful = event.type === 'CITY_FLIPPED';
         const title = city.name + (wasYours ? ' lost' : peaceful ? ' joins your civilization' : ' captured');
-        const cities = Object.values(state.cities);
-        const owned = cities.filter(c => c.ownerCivId === player).length;
-        const standing = ' You hold ' + owned + ' of ' + cities.length + ' cities. Domination requires every city. No rival may still be able to found its first.';
+        const capitals = originalCapitalIds(state);
+        const owned = capitals.filter(id => state.cities[id]?.ownerCivId === player).length;
+        const standing = ' You hold ' + owned + ' of ' + capitals.length + ' original capitals. Domination requires every original capital; ordinary towns do not block it.';
         report(title, city.name + (peaceful ? ' has pledged allegiance to ' : ' is now under the control of ') +
           (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.' +
           (event.type === 'COMBAT_RESOLVED' ? ' ' + combatGround(event.terrain).summary : '') + standing, '/assets/events/city-allegiance.webp', wasYours,

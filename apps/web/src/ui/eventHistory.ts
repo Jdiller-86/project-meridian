@@ -56,7 +56,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       const earned = Object.values(VICTORY_STAGES).flat().filter(stage => event.stageIds.includes(stage.id));
       record('Victory path goals reached', earned.map(stage => stage.label).join(' · '));
     } else if (event.type === 'CONQUEST_CONTINUED') {
-      record('Conquest continued', 'The campaign resumed. Domination now requires control of every city.');
+      record('Conquest continued', 'The campaign resumed. Total conquest now requires control of every city.');
     } else if (event.type === 'VICTORY') {
       const winner = state.civs.find(c => c.id === event.civId)!;
       const kind = event.victoryType === 'tech' ? 'technology' : event.victoryType;
