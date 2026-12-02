@@ -176,7 +176,9 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
         message: idle
           ? `I can balance a ledger, but I cannot sell an empty workbench. Give ${city.name} its next commission.`
           : income.gold < 0
-            ? `I count ${human.gold} gold in the vault and a loss of ${-income.gold} each turn. Let us inspect our trade income before we commission anything else.`
+            ? `I count ${human.gold} gold in the vault and a loss of ${-income.gold} each turn.` +
+              (human.gold + income.gold < 0 ? ' Next turn the vault runs dry and our costliest building will be sold to pay the upkeep.' : '') +
+              ' Let us inspect our trade income before we commission anything else.'
             : `I have counted it twice: ${human.gold} gold in reserve and ${income.gold} coming in each turn. Shall we invest some of it in ${city.name}?`,
         action: { label: 'Review ' + city.name, destination: { cityId: city.id } },
       }

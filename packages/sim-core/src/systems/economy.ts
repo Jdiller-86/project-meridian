@@ -374,8 +374,8 @@ export function productionBlock(state: GameState, city: City, item: City['produc
   if (item.kind !== 'unit') return 'unavailable';
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
   const def = UNITS_BY_ID[item.id];
-  if (!def || (def.unlockTech && !civ.unlockedTechs.includes(def.unlockTech)) ||
-      !def.requiredResources.every(id => availableResource(state, civ.id, id as ResourceId) > 0)) return 'unavailable';
+  if (!def || (def.unlockTech && !civ.unlockedTechs.includes(def.unlockTech))) return 'unavailable';
+  // A lost or blockaded strategic resource pauses the order until supply returns.
   // Phased out by its own replacement.
   if (def.upgradesTo && getAvailableBuilds(state, city).units.some(u => u.id === def.upgradesTo)) return 'unavailable';
   return 'waiting';

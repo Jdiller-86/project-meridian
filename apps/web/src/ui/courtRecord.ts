@@ -8,7 +8,8 @@ const byId = (id: string) => document.getElementById(id)!;
 function isExchange(entry: HistoryEntry, player: string, rival: string, nation: string) {
   if (!entry.civIds?.includes(player) || !entry.civIds.includes(rival)) return false;
   return entry.diplomatic || ['Trade agreement signed', 'Diplomatic gift', 'Delegation received',
-    'Friendship with ' + nation, 'Alliance with ' + nation, 'Peace with ' + nation,
+    'Friendship with ' + nation, 'Alliance with ' + nation, 'Peace with ' + nation, 'Alliance with ' + nation + ' dissolved',
+    nation + ' pays tribute', nation + ' refuses tribute', 'Tribute paid to ' + nation, 'You refused ' + nation + '’s demand',
     'You declared war on ' + nation, nation + ' declared war on you', 'You denounced ' + nation,
     nation + ' denounced you'].includes(entry.title);
 }
@@ -35,7 +36,12 @@ export function renderCourtRecord(pair: Relation, turn: number, player: Civiliza
     const left = end - turn;
     return left + (left === 1 ? ' turn left' : ' turns left') + ' · Ends turn ' + end;
   }
-  if (pair.status === 'alliance') add('Alliance', 'Both courts share city locations.');
+  if (pair.status === 'alliance') add('Alliance', 'Defensive pact: if either court is attacked, the other joins the war. Both courts share city locations.');
+  if (pair.status === 'war') {
+    const ours = pair.warScore?.[player.id] ?? 0, theirs = pair.warScore?.[rival.id] ?? 0;
+    add('War score', 'You ' + ours + ' · ' + nation + ' ' + theirs + (pair.aggressor === player.id ? ' · You declared this war' :
+      pair.aggressor === rival.id ? ' · ' + nation + ' declared this war' : '') + '. Battles won and cities taken weigh in peace talks.');
+  }
   else if ((pair.treaty || (pair.truceUntil ?? 0) > turn) && pair.status === 'peace') add('Peace treaty', (pair.truceUntil ?? 0) > turn ? duration(pair.truceUntil!) + ' · Both courts share city locations.' : 'Both courts share city locations.');
   if ((pair.friendshipUntil ?? 0) > turn) add('Declared friendship', duration(pair.friendshipUntil!));
   if (pair.delegations?.includes(player.id)) add('Your delegation in ' + nation, '+2 opinion until war');

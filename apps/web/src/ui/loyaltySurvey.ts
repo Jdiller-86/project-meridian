@@ -113,8 +113,8 @@ export function renderLoyalty(state: GameState, city: City, onMap: (target: City
             ? nation(leading[0]) +
               ' controls ' +
               leading[1] +
-              ' adjoining plots. One rival needs four to exert loyalty pressure.'
-            : 'No rival holds an adjoining plot. One rival needs four to exert loyalty pressure.',
+              ' adjoining plots. One rival needs three to exert loyalty pressure (allies and declared friends never do).'
+            : 'No rival holds an adjoining plot. One rival needs three to exert loyalty pressure (allies and declared friends never do).',
       ),
     );
     if (rival)
@@ -123,7 +123,7 @@ export function renderLoyalty(state: GameState, city: City, onMap: (target: City
           'p',
           'Culture pressure · ' +
             Math.max(0, outlook.culturalPressure) +
-            ' before defenses. Each garrisoned combat unit offsets 4. Loss is capped at 15 before building protection.',
+            ' before defenses. Each garrisoned combat unit offsets 3 (up to 6). Loss is capped at 15 before building protection.',
         ),
       );
     factors.append(
@@ -206,8 +206,8 @@ export function renderLoyalty(state: GameState, city: City, onMap: (target: City
     button.textContent = 'Locate ' + target.name;
     button.onclick = () => onMap(target);
     const condition = target.isCapital ? 'This capital is protected.' :
-      total >= 4 ? 'Those claims meet the four-plot requirement for loyalty pressure.' :
-      'Four claims from your empire are needed for loyalty pressure.';
+      total >= 3 ? 'Those claims meet the three-plot requirement for loyalty pressure.' :
+      'Three claims from your empire are needed for loyalty pressure.';
     const footprint = `${city.name} claims ${count} adjoining ${count === 1 ? 'plot' : 'plots'} at ${target.name}.`;
     reach.append(node('p', `${footprint} Your empire holds ${total} in sight. ${condition}`), button);
   }

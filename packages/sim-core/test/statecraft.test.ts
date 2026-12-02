@@ -207,6 +207,20 @@ describe('treasury, food and production', () => {
     expect(next.productionQueue[0]?.id ?? next.lastCompletedProduction?.id).not.toBe('warrior');
   });
 
+  it('pauses, rather than cancels, an order whose strategic resource is lost', () => {
+    const { state, human } = court();
+    const city = Object.values(state.cities).find(c => c.ownerCivId === human.id)!;
+    human.unlockedTechs.push('bronze_working', 'iron_working');
+    human.resources = {};
+    for (const t of state.map.tiles) if (t.resource === 'iron') t.resource = null;
+    city.productionQueue = [{ kind: 'unit', id: 'swordsman' }];
+    city.productionProgress = 5;
+    const { nextState, events } = applyCommand(state, { type: 'END_TURN', civId: human.id });
+    expect(events.some(e => e.type === 'QUEUE_ITEM_DROPPED')).toBe(false);
+    expect(nextState.cities[city.id]!.productionQueue[0]?.id).toBe('swordsman');
+    expect(nextState.cities[city.id]!.productionProgress).toBeGreaterThan(5);
+  });
+
   it('rests a city program between performances', () => {
     const { state, human } = court();
     const city = Object.values(state.cities).find(c => c.ownerCivId === human.id)!;

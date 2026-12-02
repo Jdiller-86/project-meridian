@@ -250,6 +250,23 @@ export class CityScreen {
     }));
     const list = id('city-build-list');
     list.replaceChildren();
+    // A program that just ran rests before its venue can host it again: show it, don't hide it.
+    if (this.filter.value === 'all' || this.filter.value === 'wonder') {
+      for (const b of Object.values(BUILDINGS_BY_ID)) {
+        const ready = city.programReadyTurn?.[b.id] ?? 0;
+        if (!b.program || ready <= state.turn || !city.buildings.includes(b.program.venue)) continue;
+        const row = entry(b.name, b.description, projectArt(b.id), programReward(b.id));
+        const choice = el('div');
+        choice.className = 'city-price';
+        choice.append(el('small', 'Ready turn ' + ready));
+        const btn = action('Resting', b.name + ' is resting', 'rest-' + b.id, () => {});
+        btn.disabled = true;
+        btn.dataset.tip = 'The ' + BUILDINGS_BY_ID[b.program.venue]!.name + ' rests until turn ' + ready + ' before it can host another ' + b.name + '.';
+        choice.append(btn);
+        row.append(choice);
+        list.append(row);
+      }
+    }
     for (const def of [...avail.buildings.filter(b => b.program), ...avail.units, ...avail.buildings.filter(b => !b.program)]) {
       const kind = 'attack' in def ? 'unit' : def.kind === 'module' ? 'wonder' : def.kind;
       if (this.filter.value !== 'all' && this.filter.value !== (kind === 'project' ? 'wonder' : kind)) continue;

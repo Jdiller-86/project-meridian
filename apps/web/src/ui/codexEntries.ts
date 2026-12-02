@@ -73,7 +73,7 @@ function add(entry: CodexEntry) {
 for (const [id, name, image, description] of [
   ['village', 'Village', '/assets/events/village.webp', 'Enter a friendly village to receive a gift from its people.'],
   ['ruins', 'Ancient ruins', '/assets/landmarks/frames/ancient_ruins.png', 'Enter the ruins to recover a cache or learn from surviving records.'],
-  ['camp', 'Barbarian camp', '/assets/landmarks/frames/barbarian_camp.png', `Barbarian warriors patrol near their camp and attack nearby units. Even when they leave, guards with ${SITE_DEFENSES.camp.strength} defense and ${SITE_DEFENSES.camp.hp} HP protect the treasury. Defeat the guards and occupy the camp to claim its gold.`],
+  ['camp', 'Barbarian camp', '/assets/landmarks/frames/barbarian_camp.png', `Barbarian warriors patrol near their camp and attack nearby units. Even when they leave, guards with ${SITE_DEFENSES.camp.strength} defense and ${SITE_DEFENSES.camp.hp} HP protect the treasury. Defeat the guards and occupy the camp to claim its gold. New camps appear in unwatched wilderness until the Modern era, and their raiders sack towns without holding them.`],
 ] as const) {
   add({ key: 'sites/' + id, name, image, description, category: 'terrain', kind: 'Exploration site',
     facts: [['Possible rewards', DISCOVERIES[id].map(r => r.kind === 'insight' ? r.percent + '% off one available discovery' : r.amount + ' ' + r.kind).join(' · ')],
@@ -162,7 +162,7 @@ for (const b of BUILDING_LIST)
     description: b.description,
     facts: facts({
       [b.id === 'world_bank' ? 'Construction turns' : 'Production']: b.cost,
-      ...(b.program ? { 'On completion': programReward(b.id) } : { 'Gold upkeep': b.maintenance }),
+      ...(b.program ? { 'On completion': programReward(b.id), 'Rest after each performance': b.program.cooldownTurns + ' turns' } : { 'Gold upkeep': b.maintenance }),
     }),
     links: [group('Required technology', b.unlockTech ? [techKey(b.unlockTech)] : []),
       ...(b.program ? [group('Required building', ['buildings/' + b.program.venue])] : [])],

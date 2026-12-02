@@ -147,10 +147,14 @@ export class VictoryPanel {
       const city = host ?? cities.find(c => c.isCapital) ?? cities[0];
       const known = !project.unlockTech || human.unlockedTechs.includes(project.unlockTech);
       const item = host ? project : venue;
-      box.querySelector('p')!.textContent = project.name + ' · ' + project.cost + ' production for ' + programReward(project.id) + '. ' +
-        (this.path === 'cultural' ? 'Counts toward your next Great Person. ' : '') +
-        (!known ? 'Research ' + TECHS_BY_ID[project.unlockTech!]!.name + ' to unlock the ' + venue.name + '.' :
-          !host ? 'Build a ' + venue.name + ' to host it.' : '');
+      box.querySelector('p')!.textContent = [
+        project.name + ' · ' + project.cost + ' production for ' + programReward(project.id) + '.',
+        this.path === 'cultural' ? 'Counts toward your next Great Person.' : '',
+        !known ? 'Research ' + TECHS_BY_ID[project.unlockTech!]!.name + ' to unlock the ' + venue.name + '.' :
+          !host ? 'Build a ' + venue.name + ' to host it.' :
+          (host.programReadyTurn?.[project.id] ?? 0) > state.turn ? 'The ' + venue.name + ' in ' + host.name + ' rests until turn ' + host.programReadyTurn![project.id] + '.' : '',
+        'Each ' + venue.name + ' rests ' + project.program!.cooldownTurns + ' turns between performances.',
+      ].filter(Boolean).join(' ');
       const button = box.querySelector('button')!;
       button.hidden = !city || !known;
       button.textContent = 'Review ' + item.name + ' in ' + (city?.name ?? '');

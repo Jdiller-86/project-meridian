@@ -63,7 +63,7 @@
       "military": "Walls will strengthen our cities against attack."
     },
     "purpose": "Give an exposed city stronger defenses while your army fights elsewhere.",
-    "description": "Build City Walls to give the city militia and garrison up to 15% extra defensive strength. Masonry also supplies the building knowledge needed for Mathematics and Construction."
+    "description": "Build City Walls to give the city militia and garrison 50% extra defensive strength, on top of terrain and fortification. Masonry also supplies the building knowledge needed for Mathematics and Construction."
   },
   {
     "id": "horseback_riding",

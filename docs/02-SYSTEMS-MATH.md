@@ -10,9 +10,9 @@ At the end of each civilization's turn (`END_TURN` command), `sim-core` processe
 
 1. **City Yields:** Sum Food, Production, Trade, and Culture for each city (sorted by `city.id`).
 2. **City Science.** Base Science is population plus 2 for the capital Palace, worked-coast civilization bonuses, and flat building output (Library +2, University +4, Research Lab +6). Multiply by one plus the sum of science multipliers from buildings and civilization effects, round down per city, and sum across the empire.
-3. **Treasury and upkeep.** Round each city's worked Trade after its Market, Bank, and wonder multipliers. Add coastal Gold bonuses, subtract the maintenance of its buildings, and sum across cities. Apply any civilization interest to the opening treasury, rounded down. Add net income and clamp the treasury at zero.
-4. **Tech Progress:** Add Science to active tech; if `progress >= tech.cost`, unlock tech, carry over overflow Science, and emit `TECH_UNLOCKED`.
-5. **City Growth & Production:** Apply Food to growth bucket; apply Production to active queue item (carry over up to `50%` overflow).
+3. **Treasury and upkeep.** Round each city's worked Trade after its Market, Bank, and wonder multipliers. Add coastal Gold bonuses, subtract the maintenance of its buildings, and sum across cities. Apply any civilization interest to the opening treasury, rounded down. Add net income. If upkeep would take the treasury below zero, sell the building with the highest maintenance (emit `BUILDING_SOLD`), then clamp the treasury at zero.
+4. **Tech Progress:** Add Science to the active tech (with no active tech, bank it in `techProgress`); if `progress >= tech.cost`, unlock tech, carry over overflow Science, and emit `TECH_UNLOCKED`.
+5. **City Growth & Production:** Apply Food to the growth bucket (a city whose empty store runs a deficit for 5 turns loses a citizen); apply Production to the active queue item (carry over up to `50%` overflow). Orders that can never be built leave the queue (`QUEUE_ITEM_DROPPED` / `WONDER_LOST`) and keep their production; obsolete units are built as their replacement; units waiting on a resource, growth or a launch tile keep stockpiling up to their cost.
 6. **Culture & Borders:** Add Culture to city; check border radius level-up; run Civ III-style frontier loyalty check.
 7. **Unit Refresh & Healing:** Reset unit movement points; heal idle units (`+15%` in neutral, `+25%` in friendly territory, `+40%` in friendly city).
 8. **Victory Check:** Evaluate Domination, Technology (Spaceship arrival), Economic (World Bank), and Cultural (United Nations) win conditions.
@@ -65,13 +65,13 @@ Every combatant computes its effective strength before rolling:
 
 ```text
 baseStat = isAttacker ? unit.attack : unit.defense
-armyMult = unit.isArmy ? 3.0 : 1.0
+armyMult = unit.isArmy ? BALANCE.combat.armyMultiplier : 1.0   // 2.0
 
 // Additive percentage modifiers (summed cleanly so players can read them in the tooltip)
 modPct = 0
-  + veteranBonus          // Veteran: +0.50, Elite: +0.75
-  + terrainBonus          // Defender only: Forest +0.50, Hills +0.50, River crossing +0.25
-  + fortificationBonus    // Defender only: Fortified +0.50, City Walls +0.50 (ignored by Siege/Gunpowder)
+  + veteranBonus          // Veteran (2 wins): +0.25, Elite (5 wins): +0.50
+  + positionBonus         // Defender only, capped at +0.50: Forest +0.20, Hills +0.25, Fortified +0.25, garrisoned Archer +0.10
+  + structureBonus        // Defender only, outside the cap: Palace +0.15, City Walls +0.50 (walls ignored by gunpowder units)
   + classCounterBonus     // e.g., Pikeman vs Mounted +0.50, Siege vs City +0.50
   + navalSupportBonus     // +0.25 per adjacent friendly Cruiser/Battleship (max +0.50)
 
@@ -127,11 +127,12 @@ pressure(city, T) = (city.cultureTotal + 10) / (chebyshevDist(city.pos, T)^2 + 1
 
 To preserve [Civilization III's](https://civilization.2k.com/civ-iii/) memorable peaceful city-flipping without feeling random or unfair, we use a **visible Loyalty Gauge** (`0` to `100`, starts at `100`):
 
-- Each turn, for any non-Capital city whose adjacent `3x3` ring contains `>= 4` tiles owned by a single rival civilization `R`:
-  - `loyaltyDelta = (rivalCultureOutput - ownCultureOutput) * 0.5 - (garrisonCount * 4)`
-  - If `loyaltyDelta > 0`, reduce `city.loyalty` by `ceil(loyaltyDelta)` (capped at `-15/turn`).
-  - Otherwise, recover `city.loyalty` by `+10/turn` up to `100`.
-- When `city.loyalty <= 0`, the city **flips peacefully** to civilization `R`, emits `CITY_FLIPPED`, and grants `+1` toward Cultural Victory. Players see a clear warning badge (`"Loyalty falling: 5 turns"`) so they can garrison troops or build a Temple to counter it.
+- Each turn, for any non-Capital city whose adjacent ring contains `>= 3` tiles owned by a single rival civilization `R` that is neither an ally nor a declared friend:
+  - Culture is local: each side sums the culture of its cities within 6 tiles, weighted by closeness.
+  - `pressure = ceil((rivalLocalCulture - ownLocalCulture) * 0.5) - min(6, garrisonCount * 3)`
+  - If `pressure > 0`, reduce `city.loyalty` by `min(15, pressure)` less Courthouse protection.
+  - Otherwise, recover `city.loyalty` by `+4/turn` up to `100`.
+- When `city.loyalty <= 0`, the city **flips peacefully** to civilization `R`, emits `CITY_FLIPPED`, and grants `+1` toward Cultural Victory. The old garrison marches out to a nearby tile rather than defecting. Players see a clear warning badge (`"Loyalty falling: 5 turns"`) so they can garrison troops or build a Temple to counter it.
 
 ---
 
@@ -186,5 +187,10 @@ Every AI-to-human relationship is the exact sum of visible factors (shown direct
 | **Shared War / Peace Treaty** | `+2` | While active |
 | **Close Borders Tension** | `-1` per 4 contested tiles | Recalculated each turn |
 | **Military Weakness / Strength** | `-2` if player army `< 50%` of AI | Tempts Aggressive AIs |
-| **Victory Threat** | `-3` | When player reaches `>= 75%` of any Victory track |
+| **Victory Threat** | `-3` | When the player is near a win: 50% of the cultural target (or the United Nations), 75% of the economic, domination or capital track, 3 spaceship modules, or a ship in flight |
 | **Past War / Broken Deal** | `-4` | Decays by `+1` every 15 turns |
+| **Declared War on Us** | up to `-3` | Fades over 40 turns after the observer was attacked |
+| **Holds Our Cities** | `-2` per city founded by the observer | Up to `-6`, while held |
+| **Past Dealings** | tribute paid `+1` / refused `-2` / extorted `-1`, honored pact `+2`, betrayal `-4` | Timed memories |
+
+The AI's war, peace, tribute and alliance decisions built on these factors are described in [ai-statecraft.md](ai-statecraft.md).

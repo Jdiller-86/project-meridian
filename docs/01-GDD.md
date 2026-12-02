@@ -40,8 +40,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | **Grassland** | 2 | 0 | 1 | 1 | +0% | Prime city growth terrain |
 | **Plains** | 1 | 1 | 1 | 1 | +0% | Mounted units and tanks gain +25% attack into plains |
-| **Forest** | 1 | 2 | 0 | 2 | +15% | Strong early production & ambush cover |
-| **Hills** | 0 | 2 | 1 | 2 | +10% | Mines & defensive chokepoints |
+| **Forest** | 1 | 2 | 0 | 2 | +20% | Strong early production & ambush cover |
+| **Hills** | 0 | 2 | 1 | 2 | +25% | Mines & defensive chokepoints |
 | **Desert** | 0 | 1 | 1 | 1 | +0% | Hosts Oil, Gold, and Oasis (+2 Food) |
 | **Tundra** | 1 | 1 | 0 | 1 | +0% | Polar fringes; hosts Fur and Oil |
 | **Mountains** | 0 | 0 | 0 | Riflemen and Infantry spend their remaining movement to enter. Aircraft fly over. | — | Natural borders with nearby Iron/Coal |
@@ -78,14 +78,14 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 
 ## 5. Unit Stacking, Armies & Combat (Civ Rev 2 Style)
 
-- **Stacking Rule:** Any number of friendly units may share a square tile. Moving a stack supports both **Move Single Unit** and **Move Stack Together**.
+- **Stacking Rule:** Outside cities each tile holds one military unit; civilians may travel with a military escort, and cities may garrison several units. A group with an escort can **Move Together**.
 - **3-Unit Army Merging:** When 3 identical combat units occupy the same tile, a prominent **Form Army** action appears. Merging consumes the 3 units into a single **Army** counter with:
-  - `3x` Base Attack and `3x` Base Defense.
-  - Combined promotion inheritance (keeps the highest veteran tier among the 3 units).
+  - `2x` Base Attack and Defense and a larger health pool (`BALANCE.combat.armyMultiplier`).
+  - Combined promotion inheritance (the average veteran tier of the 3 units).
   - Full heal on formation and distinct triple-banner visual presentation on the map.
 - **Combat Resolution:** When attacking a stacked tile, the defender with the highest effective Defense automatically defends first. Attacking displays a live pre-combat preview showing **Attacker Effective Strength**, **Defender Effective Strength**, **Modifiers**, and **Estimated Win %**.
-- **Defensive position:** Terrain, Fortify (+10%), a garrisoned Archer (+5%) and City Walls (+15%) share a +20% defensive strength ceiling.
-- **Veterancy & Promotions:** Winning 2 combats promotes a unit to **Veteran** (`+50%` strength). Winning 4 combats promotes to **Elite** (`+75%` strength + 1 special trait such as *March*, *Blitz*, *Infiltration*, or *Guerrilla*).
+- **Defensive position:** Terrain, Fortify (+25%) and a garrisoned Archer (+10%) share a +50% defensive strength ceiling. A capital's palace guard (+15%) and City Walls (+50%) apply on top of that ceiling.
+- **Veterancy & Promotions:** Winning 2 combats promotes a unit to **Veteran** (`+25%` strength). Winning 5 combats promotes to **Elite** (`+50%` strength). Values live in `packages/content/data/balance.json`.
 
 ### Core Unit Roster
 
@@ -161,8 +161,8 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 All four victory clocks are visible in a top-right **Victory Progress** drawer for every civilization:
 
 1. **Domination Victory:** End your turn controlling **every original capital on the map**. Ordinary towns do not block victory. A surviving rival still seeking its first settlement keeps the campaign in play.
-2. **Technology Victory:** Research **Space Flight** and build + launch the **4 Spaceship Modules** (Fuel, Propulsion, Habitat, Life Support). Launching starts a 5-turn arrival countdown (faster if extra engines are built).
-3. **Economic Victory:** Amass **15,000 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
+2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch once Space Flight is researched. Launching starts a 5-turn arrival countdown; if the original capital falls during the flight, the launch is scrubbed.
+3. **Economic Victory:** Amass **12,500 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
 4. **Cultural Victory:** Accumulate **15 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
 
 ---
