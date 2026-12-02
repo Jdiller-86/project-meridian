@@ -23,3 +23,11 @@ it('gives the no-proxy benchmark player slot the AI start and a proxy the player
     }
   }
 });
+
+it.each(['Settler', 'Deity'] as const)('gives the AI player slot the rival treasury on %s', difficulty => {
+  const state = createInitialGameState(7, 36, 36, 4, 'greece', difficulty);
+  const [player, rival] = state.civs;
+  expect(player!.gold).not.toBe(rival!.gold);
+  applyStartPolicy(state, 'greece', 'ai');
+  expect(player!.gold).toBe(rival!.gold);
+});

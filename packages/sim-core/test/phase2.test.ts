@@ -23,6 +23,7 @@ import {
   runAiTurn,
   restoreGameState,
   settleSite,
+  setBit,
 } from '../src/index.js';
 
 function fixture() {
@@ -335,8 +336,26 @@ describe('Six-civ utility turns and diplomacy', () => {
     for (const t of s.map.tiles) Object.assign(t, { terrain: 'tundra', resource: null });
     tile(3, 10).terrain = 'grassland';
     tile(3, 10).resource = 'wheat';
+    setBit(s.civs[0]!.exploredBitset, getTileIndex(3, 10, s.map.width));
     const picked = settleSite(s, rome.pos, rome.ownerCivId)!;
     expect(Math.max(Math.abs(picked.x - 3), Math.abs(picked.y - 10))).toBeLessThanOrEqual(1);
+  });
+  it('values a strategic deposit only after scouting it and learning its reveal technology', () => {
+    const { s, rome, tile } = fixture();
+    const civ = s.civs[0]!;
+    const site = () => settleSite(s, rome.pos, civ.id);
+    const deposit = tile(3, 10);
+    civ.exploredBitset.fill(0);
+    const baseline = site();
+    deposit.resource = 'oil';
+    civ.unlockedTechs.push('combustion');
+    expect(site()).toEqual(baseline);
+    civ.unlockedTechs.pop();
+    setBit(civ.exploredBitset, getTileIndex(deposit.x, deposit.y, s.map.width));
+    expect(site()).toEqual(baseline);
+    civ.unlockedTechs.push('combustion');
+    expect(site()).not.toEqual(baseline);
+    expect(chebyshevDistance(site()!, deposit, s.map.width)).toBeLessThanOrEqual(1);
   });
   it('emergency-buys a defender when a city is threatened by wartime enemies', () => {
     const { s, rome, egypt } = fixture();

@@ -523,9 +523,6 @@ function runBatch(cfg: {
   const outcomes: Record<string, number> = {};
   for (let game = 0; game < cfg.games; game++) {
     const seats = CIV_LIST.map((civ) => civ.id);
-    // Rivals must stay normal AI starts. `aiRivals` seeds the full rotated
-    // roster without marking those civs human, and `playerSeat` puts the
-    // player at the same index so the whole six-civ roster permutes.
     const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
     const gamePlayer = rotation?.player ?? cfg.playerCiv;
     const aiRivals = rotation?.aiRivals ?? [];
@@ -541,10 +538,10 @@ function runBatch(cfg: {
       { worldType: cfg.worldType, startingForces: 'Escorted' },
       otherPlayers,
       aiRivals,
-      rotation?.offset ?? 0,
+      rotation?.playerSeat ?? 0,
     );
     if (rotation) {
-      assert.equal(state.civs[rotation.offset]?.templateId, gamePlayer, 'Rotated player seat');
+      assert.equal(state.civs[rotation.playerSeat]?.templateId, gamePlayer, 'Rotated player seat');
       assert.equal(aiRivals.length, cfg.civCount - 1, 'Rotated rival count');
     }
     assert.equal(

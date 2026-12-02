@@ -103,7 +103,9 @@ export function settleSite(s: GameState, origin: GridCoord, civId: string): Grid
         const rt = tileAt(s, ring);
         const def = TERRAIN_BY_ID[rt.terrain];
         if (def) score += def.food + def.prod + def.trade;
-        if (rt.resource) score += 4;
+        const resource = rt.resource && RESOURCES_BY_ID[rt.resource];
+        if (resource && hasBit(civ.exploredBitset, getTileIndex(rt.x, rt.y, s.map.width)) &&
+            (!resource.revealTech || techs.includes(resource.revealTech))) score += 4;
         if (rt.hasBarbarianCamp) score -= 12;
         if (maritime && rt.terrain === 'coast') score += 2;
       }
@@ -159,6 +161,7 @@ export function productionOrder(
     (t) =>
       t.resource &&
       !t.ownerCivId &&
+      hasBit(civ.exploredBitset, getTileIndex(t.x, t.y, s.map.width)) &&
       RESOURCES_BY_ID[t.resource]!.category !== 'bonus' &&
       (!RESOURCES_BY_ID[t.resource]!.revealTech ||
         civ.unlockedTechs.includes(RESOURCES_BY_ID[t.resource]!.revealTech!)) &&
@@ -350,10 +353,13 @@ export function productionOrder(
   }
   return choose(candidates);
 }
-function moveToward(s: GameState, u: Unit, target: GridCoord): PlayerCommand | undefined {
+function moveToward(
+  s: GameState, u: Unit, target: GridCoord,
+  knownReachable?: ReturnType<typeof getReachableTiles>, knownPath?: GridCoord[],
+): PlayerCommand | undefined {
   if (!s.units[u.id]?.movesLeft || u.transportId) return;
-  const reachable = getReachableTiles(s, u.id);
-  const full = findPath(s, u.id, target)?.path;
+  const reachable = knownReachable ?? getReachableTiles(s, u.id);
+  const full = knownPath ?? findPath(s, u.id, target)?.path;
   if (full?.length) {
     // Follow the farthest reachable non-swap tile along the A* path so AI respects Field 1UPT.
     for (let i = full.length - 1; i >= 0; i--) {
@@ -1187,13 +1193,16 @@ export function runAiTurn(
         issue({ type: 'REST_UNIT', unitId: liveU.id });
         continue;
       }
+      const beforeAttacks = state;
+      const initialReach = getReachableTiles(state, liveU.id);
+      const currentReach = () => state === beforeAttacks ? initialReach : getReachableTiles(state, liveU.id);
       const maxAttacks = unitDef.attacksPerTurn ?? 1;
       const runAttacks = (shotsOnly = false) => {
         let didAttack = false;
         for (let strike = 0; strike < maxAttacks; strike++) {
           const cur = state.units[u.id];
           if (!cur || !cur.movesLeft || (cur.attacksUsed ?? 0) >= maxAttacks) break;
-          const atkMap = getReachableTiles(state, cur.id);
+          const atkMap = currentReach();
           const isSoleGuard =
             cityGuards.has(cur.id) &&
             own().filter((other) => !other.transportId && same(other.pos, cur.pos) && UNITS_BY_ID[other.typeId]!.attack > 0)
@@ -1258,7 +1267,7 @@ export function runAiTurn(
       const attacked = runAttacks(false);
       if (attacked || !state.units[u.id]?.movesLeft) continue;
       const curUnit = state.units[u.id]!;
-      const reachableMap = getReachableTiles(state, curUnit.id);
+      const reachableMap = currentReach();
       const reachable = [...reachableMap.values()];
       const refit = unitUpgrade(state, curUnit);
       if (
@@ -1270,7 +1279,7 @@ export function runAiTurn(
         const home = reachable.filter(t => !t.isAttackTarget && !t.isSwap && tileAt(state,t.coord).ownerCivId === civId)
           .sort((a,b) => a.cost - b.cost).find(t => !unitUpgrade(state,{...curUnit, pos:t.coord})?.reason);
         if (home) {
-          issue(moveToward(state,curUnit,home.coord));
+          issue(moveToward(state, curUnit, home.coord, reachableMap));
           const ready = unitUpgrade(state,state.units[u.id]!);
           if (ready && !ready.reason) issue({type:'UPGRADE_UNIT',unitId:u.id,targetTypeId:ready.target.id});
           continue;
@@ -1326,7 +1335,7 @@ export function runAiTurn(
         }
         if (anchor) {
           if (same(curUnit.pos, anchor)) continue;
-          const sail = moveToward(state, curUnit, anchor);
+          const sail = moveToward(state, curUnit, anchor, reachableMap);
           if (sail) {
             issue(sail);
             const arrived = state.units[curUnit.id];
@@ -1379,7 +1388,7 @@ export function runAiTurn(
         const pickup = stranded ? nearestNavalAnchor(stranded.pos, unitDef, 6, true, curUnit.id) : undefined;
         if (pickup) {
           if (same(curUnit.pos, pickup)) continue;
-          const sail = moveToward(state, curUnit, pickup);
+          const sail = moveToward(state, curUnit, pickup, reachableMap);
           if (sail) {
             issue(sail);
             continue;
@@ -1399,7 +1408,7 @@ export function runAiTurn(
         const supportTile = coastalEnemy ? nearestNavalAnchor(coastalEnemy.pos, unitDef, 1, false, curUnit.id) : undefined;
         if (supportTile) {
           if (same(curUnit.pos, supportTile)) continue;
-          const sail = moveToward(state, curUnit, supportTile);
+          const sail = moveToward(state, curUnit, supportTile, reachableMap);
           if (sail) {
             issue(sail);
             continue;
@@ -1443,7 +1452,7 @@ export function runAiTurn(
       const escortPos = escortTargetByUnit.get(curUnit.id);
       if (escortPos) {
         if (distance(state, curUnit.pos, escortPos) > 1) {
-          const escortMove = moveToward(state, curUnit, escortPos);
+          const escortMove = moveToward(state, curUnit, escortPos, reachableMap);
           if (escortMove) {
             issue(escortMove);
             continue;
@@ -1467,7 +1476,7 @@ export function runAiTurn(
         targets.length === 0
       ) {
         if (distance(state, curUnit.pos, activeOp.stagingPos) > 2) {
-          const rally = moveToward(state, curUnit, activeOp.stagingPos);
+          const rally = moveToward(state, curUnit, activeOp.stagingPos, reachableMap);
           if (rally) {
             issue(rally);
             continue;
@@ -1515,7 +1524,7 @@ export function runAiTurn(
         }
         const directPath = findPath(state, curUnit.id, primaryPos);
         if (directPath?.path.length) {
-          const move = moveToward(state, curUnit, primaryPos);
+          const move = moveToward(state, curUnit, primaryPos, reachableMap, directPath.path);
           if (move) {
             // Keep ranged units from stepping to distance 1 of a target city when they can hold at range 2.
             if (rangedRange >= 2 && move.type === 'MOVE_UNIT') {
@@ -1577,7 +1586,7 @@ export function runAiTurn(
                 )
                 .sort((a, b) => distance(state, curUnit.pos, a.pos) - distance(state, curUnit.pos, b.pos))[0]?.pos;
             if (dock) {
-              const march = moveToward(state, curUnit, dock);
+              const march = moveToward(state, curUnit, dock, reachableMap);
               if (march) {
                 issue(march);
                 const moved = state.units[curUnit.id];

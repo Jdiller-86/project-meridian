@@ -464,6 +464,15 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
   bestCost[startIdx] = 0;
   const exclude = new Set((group ?? [unit]).map((u) => u.id));
   const checkFieldStack = (group ?? [unit]).some((u) => isCombatUnit(u.typeId));
+  // A reachability search visits each field repeatedly. Index its blockers once.
+  const occupiedFields = new Set<number>();
+  if (checkFieldStack) {
+    for (const ally of Object.values(state.units)) {
+      if (ally.ownerCivId === unit.ownerCivId && !ally.transportId && !exclude.has(ally.id) && isCombatUnit(ally.typeId))
+        occupiedFields.add(getTileIndex(ally.pos.x, ally.pos.y, width));
+    }
+    for (const city of Object.values(state.cities)) occupiedFields.delete(getTileIndex(city.pos.x, city.pos.y, width));
+  }
   const tracePath = (endIdx: number): GridCoord[] => {
     const steps: GridCoord[] = [];
     let cur = endIdx;
@@ -562,10 +571,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
         ) {
           // Cannot melee-attack from an occupied non-city friendly combat tile.
           const fromOccupied =
-            current.idx !== startIdx &&
-            checkFieldStack &&
-            !hasCityAt(state, fromCoord.x, fromCoord.y) &&
-            !!friendlyCombatAt(state, unit.ownerCivId, fromCoord.x, fromCoord.y, exclude);
+            current.idx !== startIdx && occupiedFields.has(current.idx);
           if (!fromOccupied) {
             const approach = current.idx === startIdx ? [] : tracePath(current.idx);
             result.set(nKey, {
@@ -587,10 +593,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
       if (nextCost < bestCost[nIdx]!) {
         bestCost[nIdx] = nextCost;
         cameFrom[nIdx] = current.idx;
-        const fieldOccupied =
-          checkFieldStack &&
-          !hasCityAt(state, neighbor.x, neighbor.y) &&
-          !!friendlyCombatAt(state, unit.ownerCivId, neighbor.x, neighbor.y, exclude);
+        const fieldOccupied = occupiedFields.has(nIdx);
         const swap = !group && fieldOccupied && current.idx === startIdx && !!canSwapUnits(state, unit, neighbor);
         if (!fieldOccupied || swap) {
           result.set(nKey, {
