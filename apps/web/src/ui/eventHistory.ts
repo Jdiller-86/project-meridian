@@ -1,4 +1,4 @@
-import { recentReports, renderTurnReport } from './turnReport.js';
+import { recentReports, renderTurnReport, victoryStageTitle } from './turnReport.js';
 import { programReward } from './cityPrograms.js';
 import { spyReport } from './espionage.js';
 import { campaignDate } from './campaignYear.js';
@@ -9,6 +9,7 @@ import { majorEvents } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
 import { combatGround } from './combatGround.js';
 import { playerCombatants } from './combatParticipants.js';
+import { supplyChanges } from './productionSupply.js';
 
 export interface HistoryEntry {
   turn: number;
@@ -42,6 +43,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
   });
   const human = state.civs.find(c => c.isHuman)!;
   const record = (title: string, body: string, civIds = [human.id], diplomatic?: true) => entries.push({turn, title, body, civIds, ...(diplomatic && {diplomatic})});
+  for (const change of supplyChanges(before,state,human)) record(change.title,change.body);
   for (const event of events) {
     if (event.type === 'CIV_ELIMINATED' && event.civId === human.id) {
       record('Defeat', 'Your civilization was eliminated.');
@@ -57,7 +59,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       record(tech.name + ' insight', tech.insight!.hint + ' · Completed. Saved ' + event.amount + ' science.');
     } else if (event.type === 'VICTORY_STAGES_EARNED' && event.civId === human.id) {
       const earned = Object.values(VICTORY_STAGES).flat().filter(stage => event.stageIds.includes(stage.id));
-      record('Victory path goals reached', earned.map(stage => stage.label).join(' · '));
+      record(victoryStageTitle, earned.map(stage => stage.label).join(' · '));
     } else if (event.type === 'CONQUEST_CONTINUED') {
       record('Conquest continued', 'The campaign resumed. Total conquest now requires control of every city.');
     } else if (event.type === 'VICTORY') {
@@ -209,7 +211,7 @@ export function restoreHistory(raw: unknown, state: GameState): HistoryEntry[] {
   });
 }
 
-export function bindEventHistory(read: () => HistoryEntry[], game: () => GameState) {
+export function bindEventHistory(read: () => HistoryEntry[], game: () => GameState, openCounsel: () => void) {
   const dialog = document.querySelector<HTMLDialogElement>('#event-history')!;
   const scroll = dialog.querySelector<HTMLElement>('.chronicle-pages')!;
   const tabs = document.getElementById('chronicle-tabs')!;
@@ -217,7 +219,10 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
   function renderEntries() {
     scroll.setAttribute('aria-labelledby', 'chronicle-tab-' + selected);
     if (selected === 'report') {
-      scroll.replaceChildren(renderTurnReport(game(), recentReports(read(), game().turn)));
+      scroll.replaceChildren(renderTurnReport(game(), recentReports(read(), game().turn), () => {
+        dialog.close();
+        openCounsel();
+      }));
       return;
     }
     const entries = selected === 'all' ? read() : read().filter(e => e.civIds?.includes(selected));

@@ -78,6 +78,33 @@ it('issues legal, campaign-specific orders and withdraws them when the condition
   expect(Object.values(councilBriefing(s)).every((r) => !r.order)).toBe(true);
 });
 
+it('can buy an immediate defender without replacing orders and ignores a lone enemy settler', () => {
+  const state = established(42);
+  const human = state.civs.find(c => c.isHuman)!;
+  const rival = state.civs.find(c => !c.isHuman && c.templateId !== 'barbarians')!;
+  const home = Object.values(state.cities).find(c => c.ownerCivId === human.id)!;
+  const enemy = Object.values(state.units).find(u => u.ownerCivId === rival.id && u.typeId === 'warrior')!;
+  const neighbor = getNeighbors8(home.pos, state.map.width, state.map.height)[0]!;
+  enemy.pos = neighbor;
+  state.units = { [enemy.id]: enemy };
+  state.diplomacy[pairKey(human.id, rival.id)] = { status: 'war', met: true, deals: [], contested: 0 };
+  home.productionQueue = [{kind:'building', id:'granary'}];
+  home.productionProgress = 3;
+  human.gold = 200;
+  human.visibleBitset.fill(-1);
+  const purchase = councilBriefing(state).military.order!.command;
+  expect(purchase).toMatchObject({ type:'BUY_UNIT', cityId:home.id });
+  const {nextState,events} = applyCommand(state, purchase);
+  expect(events[0]?.type).toBe('UNIT_PURCHASED');
+  expect(nextState.cities[home.id]!.productionQueue).toEqual(home.productionQueue);
+  expect(nextState.cities[home.id]!.productionProgress).toBe(3);
+  expect(councilBriefing(nextState).military.order?.command.type).not.toBe('BUY_UNIT');
+  human.gold = 0;
+  expect(councilBriefing(state).military.order).toBeUndefined();
+  enemy.typeId = 'settler';
+  expect(councilBriefing(state).military.heading).not.toBe('Watch the approaches');
+});
+
 it('recommends eligible city projects by office and leaves orders to the player', () => {
   const state = established(42);
   const city = state.cities.city_rome_1!;

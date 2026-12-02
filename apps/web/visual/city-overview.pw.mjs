@@ -1,6 +1,61 @@
 import { test, expect } from '@playwright/test';
 import { enterCampaign } from './enter-campaign.mjs';
 
+test('an occupied iron deposit pauses a saved workshop order until the player switches work or buys supply',async ({page},info) => {
+  await page.setViewportSize({width:320,height:640});
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('supply-interruption');
+    localStorage.setItem('meridian-canvas-renderer','true');
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  await page.locator('#hud:not([hidden])').waitFor();
+  await page.getByRole('button',{name:'Acknowledge'}).click();
+  const orders = page.locator('#turn-decisions');
+  if (await orders.isVisible()) await orders.getByRole('button',{name:'Back to map'}).click();
+  const overview = page.locator('#city-overview'), workshop = page.locator('#city-modal');
+  async function openWorkshop() {
+    await page.getByRole('button',{name:'Cities (1)',exact:true}).click();
+    await overview.getByRole('button',{name:'Swordsman in Rome'}).click();
+  }
+  await openWorkshop();
+  const work = workshop.locator('#city-active-prod');
+  await expect(work).toContainText(/Paused\. Needs Iron\. An enemy warrior occupies your Iron deposit at \(\d+, \d+\)/);
+  await expect(workshop.locator('#btn-rush-buy')).toBeDisabled();
+  const locate = workshop.getByRole('button',{name:'Show occupied Iron deposit on the map'});
+  await expect(locate).toBeVisible();
+  expect(await work.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.mouse.move(0,0);
+  await workshop.screenshot({path:info.outputPath('interrupted-workshop-phone.png')});
+  await locate.click();
+  await expect(workshop).toBeHidden();
+  await expect(page.locator('#app canvas')).toBeFocused();
+  await openWorkshop();
+  await workshop.getByRole('button',{name:'Move Granary earlier'}).click();
+  await expect(work).toContainText('Granary');
+  await expect(work).not.toContainText('Paused');
+  await workshop.getByRole('button',{name:'Move Legion / Swordsman earlier'}).click();
+  await expect(work).toContainText('Paused. Needs Iron.');
+  await workshop.getByRole('button',{name:/Negotiate for Iron with/}).click();
+  const court = page.locator('#diplomacy');
+  const iron = court.getByRole('checkbox',{name:/offers Iron$/});
+  await expect(iron).toBeChecked();
+  await expect(iron).toBeFocused();
+  await court.locator('#dip-counter').click();
+  await court.getByRole('button',{name:'Propose deal'}).click();
+  await expect(court.locator('#dip-receipt')).toContainText('accepted');
+  await court.locator('#dip-close').click();
+  await openWorkshop();
+  await expect(work).toContainText('12 /');
+  await expect(work).toContainText('turn');
+  await expect(work).not.toContainText('Paused');
+  await expect(workshop.locator('#btn-rush-buy')).toBeEnabled();
+  await workshop.locator('#btn-close-city').click();
+  await page.locator('#btn-history').click();
+  await expect(page.locator('#event-history')).toContainText('Rome resumed Legion / Swordsman');
+});
+
 test('city overview orders the player’s cities, opens the right control, and reflects a new queue',async ({page}, info) => {
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');

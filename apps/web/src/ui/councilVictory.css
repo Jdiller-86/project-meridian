@@ -1,0 +1,28 @@
+#council-victory {
+  margin-top: .65rem;
+  border-top: 1px solid #af9262;
+  color: var(--ink-primary);
+}
+#council-victory > summary {
+  display: flex; align-items: center; gap: .5rem;
+  min-height: 44px;
+  cursor: var(--cursor-action);
+}
+#council-victory summary strong { color: #304839; font-family: var(--font-display); }
+#counsel-favored { color: #685035; }
+#council-victory > p, #counsel-alternative p { max-width: 66ch; margin: .2rem 0 .45rem; line-height: 1.4; }
+.counsel-next strong { margin-right: .25rem; }
+.counsel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .85rem; }
+.folio .counsel-link {
+  min-height: 36px; padding: .15rem 0; text-align: left;
+  color: #304839; font: 650 .96rem var(--font-body);
+  border: 0; background: transparent; text-decoration: underline;
+  text-decoration-color: #89714c; text-underline-offset: .16em;
+  cursor: var(--cursor-action);
+}
+#counsel-alternative { margin-top: .25rem; }
+#counsel-alternative summary { color: #594831; cursor: var(--cursor-action); }
+#victory-counsel { margin-bottom: .45rem; }
+@media (any-pointer: coarse) {
+  .folio .counsel-link, #counsel-alternative summary { min-height: 44px; }
+}

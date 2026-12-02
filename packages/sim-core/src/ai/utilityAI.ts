@@ -1,7 +1,7 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
-import { culturalObjective, updateOperation } from './operations.js';
+import { culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
@@ -1095,6 +1095,13 @@ export function runAiTurn(
         .sort((a, b) => distance(state, a.pos, settler.pos) - distance(state, b.pos, settler.pos))[0];
       if (escort) escortTargetByUnit.set(escort.id, settler.pos);
     }
+    const fieldTroops = spareAttackers.filter(u => !escortTargetByUnit.has(u.id) &&
+      !threatenedCities.some(city => distance(state, u.pos, city.pos) <= 4));
+    // Keep three troops for a land assault. Troops staging for war or invading by sea stay together.
+    const canDetach = !activeOp || (activeOp.kind === 'assault' && activeOp.phase === 'attacking' && fieldTroops.length > 3);
+    const blockade = !options?.tacticalOnly && canDetach
+      ? selectResourceBlockade(state, state.civs[state.activeCivIndex]!, fieldTroops, threatMap)
+      : undefined;
     const orderedUnits = own().sort(
       (a, b) => tacticalActionOrder(a) - tacticalActionOrder(b) || a.id.localeCompare(b.id),
     );
@@ -1470,6 +1477,19 @@ export function runAiTurn(
           continue;
         }
       }
+      // A spare regiment can hold an exposed supply while the other troops keep their roles.
+      if (blockade?.unitId === curUnit.id) {
+        if (same(curUnit.pos, blockade.target)) {
+          if (!curUnit.fortified) issue({ type: 'FORTIFY_UNIT', unitId: curUnit.id });
+          continue;
+        }
+        const observer = state.civs[state.activeCivIndex]!;
+        const march = moveToward(state, curUnit, blockade.target, getReachableTiles(state, curUnit.id, undefined, observer), blockade.path);
+        if (march) {
+          issue(march);
+          continue;
+        }
+      }
       // Staging phase: rally spare land attackers near the operation staging point before declaring war.
       if (
         activeOp?.phase === 'staging' &&
@@ -1614,8 +1634,7 @@ export function runAiTurn(
               ),
           ).length;
           const strategic =
-            tile.resource &&
-            RESOURCES_BY_ID[tile.resource]!.category === 'strategic' &&
+            visibleStrategicDeposit(state, state.civs[state.activeCivIndex]!, tile) &&
             tile.connectedResource &&
             tile.ownerCivId &&
             atWar(state, civId, tile.ownerCivId);

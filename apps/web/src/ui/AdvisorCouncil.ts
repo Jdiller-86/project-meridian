@@ -7,6 +7,10 @@ import {
   type SimEvent,
 } from '@meridian/sim-core';
 
+import { BUILDINGS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { victoryAdvice, type VictoryRecommendation } from './victoryAdvice.js';
+import { paths, type Path } from './victoryPaths.js';
+import './councilVictory.css';
 import { eras } from './codexEntries.js';
 
 export const offices = {
@@ -19,14 +23,20 @@ export const offices = {
 const seats = Object.keys(offices) as AdvisorOffice[];
 export const portrait = (office: AdvisorOffice) => '/assets/advisors/' + office + '.webp';
 
+type CounselAction = NonNullable<VictoryRecommendation['action']>;
+
 export class AdvisorCouncil {
   private readonly dialog = document.querySelector<HTMLDialogElement>('#advisor-council')!;
   private office: AdvisorOffice = 'military';
+  private readonly counsel = document.querySelector<HTMLDetailsElement>('#council-victory')!;
+  private readonly alternative = document.querySelector<HTMLDetailsElement>('#counsel-alternative')!;
 
   constructor(
     private readonly issue: (command: PlayerCommand) => SimEvent[] | undefined,
     private readonly state: () => GameState,
     private readonly visit: (destination: AdvisorDestination) => void,
+    private readonly showPlan: (path: Path, source: HTMLButtonElement) => void,
+    private readonly review: (action: CounselAction) => void,
   ) {
     const nav = this.dialog.querySelector('nav')!;
     for (const office of seats) {
@@ -52,12 +62,7 @@ export class AdvisorCouncil {
       this.office = upcoming;
       this.refresh();
     };
-    document.getElementById('btn-advisors')!.onclick = () => {
-      this.office = 'military';
-      this.dialog.showModal();
-      this.refresh();
-      nav.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus();
-    };
+    document.getElementById('btn-advisors')!.onclick = () => this.open();
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
       this.dialog.close();
     this.dialog.onclick = (e) => {
@@ -65,11 +70,56 @@ export class AdvisorCouncil {
     };
   }
 
+  open(showCounsel = false) {
+    this.office = 'military';
+    this.counsel.open = false;
+    this.alternative.open = false;
+    this.dialog.showModal();
+    this.refresh();
+    if (showCounsel && !this.counsel.hidden) {
+      this.counsel.open = true;
+      this.counsel.querySelector('summary')!.focus();
+    } else this.dialog.querySelector<HTMLButtonElement>('#council-offices [aria-pressed=true]')!.focus();
+  }
+
+  private renderCounsel(state: GameState) {
+    const advice = victoryAdvice(state);
+    this.counsel.hidden = !advice;
+    if (!advice) return;
+    const {primary, alternative} = advice;
+    const name = paths[primary.path].name;
+    document.getElementById('counsel-favored')!.textContent = name;
+    document.getElementById('counsel-reason')!.textContent = primary.reason;
+    document.getElementById('counsel-next')!.textContent = primary.nextStep;
+    const plan = document.querySelector<HTMLButtonElement>('#counsel-plan')!;
+    plan.textContent = 'View ' + name + ' plan';
+    plan.onclick = () => this.showPlan(primary.path,plan);
+    const review = document.querySelector<HTMLButtonElement>('#counsel-review')!;
+    const action = primary.action;
+    review.hidden = !action;
+    if (action) {
+      review.setAttribute('aria-controls',action.kind === 'research' ? 'tech-modal' : 'city-modal');
+      review.textContent = action.kind === 'research' ? 'Review ' + TECHS_BY_ID[action.techId]!.name + ' research' :
+        'Review ' + (BUILDINGS_BY_ID[action.itemId] ?? UNITS_BY_ID[action.itemId])!.name + ' in ' + state.cities[action.cityId]!.name;
+      review.onclick = () => this.review(action);
+    }
+    this.alternative.hidden = !alternative;
+    if (alternative) {
+      const other = paths[alternative.path].name;
+      this.alternative.querySelector('summary')!.textContent = 'Consider ' + other + ' instead';
+      this.alternative.querySelector('p')!.textContent = alternative.reason + ' ' + alternative.nextStep;
+      const link = this.alternative.querySelector('button')!;
+      link.textContent = 'View ' + other + ' plan';
+      link.onclick = () => this.showPlan(alternative.path,link);
+    }
+  }
+
   refresh() {
     if (!this.dialog.open) return;
     const receipt = this.dialog.querySelector<HTMLElement>('#advice-receipt')!;
     receipt.textContent = '';
     const state = this.state();
+    this.renderCounsel(state);
     const advice = councilBriefing(state)[this.office];
     this.dialog.querySelector('#council-turn')!.textContent =
       eras[state.civs.find((c) => c.isHuman)!.era - 1] + ' · Turn ' + state.turn;

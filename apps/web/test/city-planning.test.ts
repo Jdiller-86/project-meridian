@@ -1,6 +1,36 @@
 import { expect, it } from 'vitest';
-import { advanceCaravans, applyCommand, createScenarioGame, seatPerspective } from '@meridian/sim-core';
+import { advanceCaravans, applyCommand, createInitialGameState, createScenarioGame, getTileIndex, pairKey, relation, seatPerspective, setBit } from '@meridian/sim-core';
 import { cityPlans, productionForecast } from '../src/ui/cityPlanning.js';
+import { supplyChanges } from '../src/ui/productionSupply.js';
+
+it('records the viewing seat’s interrupted order and names an occupier only while visible', () => {
+  const state = createInitialGameState(2026,36,36,4,'rome','Prince',{worldType:'Frontier',startingForces:'Established'});
+  const [player,rival] = state.civs;
+  const home = Object.values(state.cities).find(c=>c.ownerCivId===player!.id)!;
+  player!.unlockedTechs.push('iron_working');
+  home.productionQueue = [{kind:'unit',id:'swordsman'}];
+  player!.resources = {iron:1};
+  const before = structuredClone(state);
+  const army = Object.values(state.units).find(u=>u.ownerCivId===rival!.id && u.typeId==='warrior')!;
+  const tileIndex = getTileIndex(home.pos.x,home.pos.y,state.map.width);
+  army.pos = {...home.pos};
+  Object.assign(state.map.tiles[tileIndex]!,{resource:'iron',connectedResource:false});
+  state.diplomacy[pairKey(player!.id,rival!.id)] = {...relation(state,player!.id,rival!.id),status:'war',met:true};
+  player!.resources.iron = 0;
+  player!.visibleBitset.fill(0);
+  setBit(player!.exploredBitset,tileIndex);
+  const obscured = supplyChanges(before,state,player!);
+  expect(obscured).toEqual([{title:home.name+' paused Legion / Swordsman',body:'Needs Iron. Review the order in the city workshop.'}]);
+  expect(supplyChanges(before,state,rival!)).toEqual([]);
+  const imported = structuredClone(state);
+  imported.diplomacy[pairKey(player!.id,rival!.id)]!.deals.push({buyer:player!.id,seller:rival!.id,resource:'iron',expires:state.turn+1});
+  expect(supplyChanges(imported,state,player!)[0]!.body).toContain('Your Iron import from ');
+  setBit(player!.visibleBitset,tileIndex);
+  const visible = supplyChanges(before,state,player!);
+  expect(visible[0]!.body).toContain('An enemy warrior occupies your Iron deposit at ('+home.pos.x+', '+home.pos.y+').');
+  expect(supplyChanges(state,before,before.civs[0]!)[0]!.title).toBe(home.name+' resumed Legion / Swordsman');
+  expect(supplyChanges(state,state,player!)).toEqual([]);
+});
 
 it('orders interrupted and idle cities before payoffs and follows the current owner', () => {
   const state = createScenarioGame('railway');

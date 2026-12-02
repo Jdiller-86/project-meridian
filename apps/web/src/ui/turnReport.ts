@@ -1,7 +1,11 @@
 import { TECHS_BY_ID } from '@meridian/content';
 import { computeCityYields, computeEmpireIncome, researchCost, type GameState } from '@meridian/sim-core';
 import { inTurns, productionForecast, turnsToFinish } from './cityPlanning.js';
+import { victoryAdvice } from './victoryAdvice.js';
+import { paths } from './victoryPaths.js';
 import type { HistoryEntry } from './eventHistory.js';
+
+export const victoryStageTitle = 'Victory path goals reached';
 
 export function recentReports(history: HistoryEntry[], turn: number) {
   return history.filter(entry => entry.turn >= turn - 1 && entry.turn <= turn);
@@ -24,7 +28,7 @@ export function upcomingProjects(state: GameState) {
 }
 
 // Called with the viewing seat's journal, including on shared tables and after loading a save.
-export function renderTurnReport(state: GameState, recent: HistoryEntry[]) {
+export function renderTurnReport(state: GameState, recent: HistoryEntry[], openCounsel: () => void) {
   const fragment = document.createDocumentFragment();
   const add = (label: string, lines: {title: string; body: string}[]) => {
     if (!lines.length) return;
@@ -49,6 +53,17 @@ export function renderTurnReport(state: GameState, recent: HistoryEntry[]) {
   const entries = [...recent].reverse();
   add('Foreign affairs', entries.filter(entry => entry.diplomatic));
   add('Campaign news', entries.filter(entry => !entry.diplomatic));
+  if (recent.some(entry => entry.title === victoryStageTitle)) {
+    const advice = victoryAdvice(state);
+    if (advice) {
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'counsel-link';
+      link.textContent = 'Ask the High Council about ' + paths[advice.primary.path].name;
+      link.onclick = openCounsel;
+      fragment.append(link);
+    }
+  }
   if (!recent.length) {
     const quiet = document.createElement('p');
     quiet.textContent = 'No new events since last turn.';

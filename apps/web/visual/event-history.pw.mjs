@@ -120,3 +120,34 @@ test('chronicle tabs follow first contact and retain the history of a defeated r
   await expect(panel).toHaveAccessibleName('All events');
   await expect(panel).not.toContainText('Egypt');
 });
+
+test('a newly earned victory goal leads from the turn report to voluntary council advice', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('plain');
+    const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+    const {campaignEvents} = await import('/src/ui/eventHistory.ts');
+    const state = await loadGameState('autosave');
+    state.turn = 80;
+    const human = state.civs.find(c => c.isHuman);
+    human.gold = 7500;
+    human.unlockedTechs.push('banking');
+    const records = campaignEvents(state,state,[{type:'VICTORY_STAGES_EARNED',civId:human.id,stageIds:['large_reserve']}]).records;
+    await saveGameState('autosave',state,records);
+  });
+  await page.reload();
+  await page.locator('#start-continue').click();
+  const orders = page.locator('#turn-decisions');
+  if (await orders.isVisible()) await page.locator('#decision-map').click();
+  const history = page.locator('#event-history');
+  await page.locator('#btn-history').click();
+  await history.getByRole('tab',{name:'Turn report'}).click();
+  const link = history.getByRole('button',{name:'Ask the High Council about Economic'});
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(history).toBeHidden();
+  await expect(page.locator('#council-victory')).toHaveAttribute('open','');
+  await expect(page.locator('#council-victory > summary')).toBeFocused();
+  await expect(page.locator('#counsel-reason')).toContainText('7,500');
+});

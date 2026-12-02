@@ -1,6 +1,6 @@
-import { TERRAIN_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
-import type { AiOperation, City, Civilization, GameState, GridCoord, Unit } from '../state/types.js';
+import type { AiOperation, City, Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { atWar, civPower, hasActiveTruce, relation } from '../systems/diplomacy.js';
 import { knownPower, warDesire } from './warPlanning.js';
 import { findPath } from '../systems/pathfinding.js';
@@ -8,6 +8,47 @@ import { CULTURAL_TARGET, isEliminated, originalCapitalIds } from '../systems/vi
 import { hasBit, knowsCity } from '../systems/visibility.js';
 
 const dist = (s: GameState, a: GridCoord, b: GridCoord) => chebyshevDistance(a, b, s.map.width);
+
+export function visibleStrategicDeposit(state: GameState, observer: Civilization, tile: Tile) {
+  if (!tile.resource || !hasBit(observer.visibleBitset, tile.y * state.map.width + tile.x)) return false;
+  const resource = RESOURCES_BY_ID[tile.resource];
+  return resource?.category === 'strategic' && (!resource.revealTech || observer.unlockedTechs.includes(resource.revealTech));
+}
+
+/** A lone field detachment can cut a known supply without assembling a siege.
+ * Assign at most one regiment, and reassess the position from sight every turn. */
+export function selectResourceBlockade(state: GameState, civ: Civilization, troops: Unit[], threat: Int16Array) {
+  if (!troops.length) return;
+  const enemies = new Set(state.civs.filter(other => {
+    const pair = relation(state, civ.id, other.id);
+    return other.templateId !== 'barbarians' && pair.met && pair.status === 'war';
+  }).map(other => other.id));
+  if (!enemies.size) return;
+  const deposits = state.map.tiles.filter(tile => tile.ownerCivId && enemies.has(tile.ownerCivId) &&
+    visibleStrategicDeposit(state, civ, tile));
+  let best: { unitId: string; target: GridCoord; path: GridCoord[]; cost: number } | undefined;
+  for (const tile of deposits) {
+    // A visible second supply makes this blockade ineffective. Never consult the rival's private inventory.
+    if (deposits.some(other => other !== tile && other.connectedResource &&
+        other.ownerCivId === tile.ownerCivId && other.resource === tile.resource)) continue;
+    if (TERRAIN_BY_ID[tile.terrain]?.domain !== 'land' || Object.values(state.cities).some(c => dist(state, c.pos, tile) === 0)) continue;
+    const holder = troops.find(u => u.pos.x === tile.x && u.pos.y === tile.y);
+    // Our own occupation disconnects the resource until we leave it.
+    if (!tile.connectedResource && !holder) continue;
+    if (!holder && Object.values(state.units).some(u => !u.transportId && u.pos.x === tile.x && u.pos.y === tile.y)) continue;
+    for (const unit of holder ? [holder] : troops) {
+      const def = UNITS_BY_ID[unit.typeId]!;
+      if (unit.hp * 2 <= unit.maxHp || threat[tile.y * state.map.width + tile.x]! > def.defense * (unit.isArmy ? 2.5 : 1)) continue;
+      if (holder) return { unitId: holder.id, target: tile, path: [], cost: 0 };
+      if (dist(state, unit.pos, tile) > def.move * 2) continue;
+      const route = findPath(state, unit.id, tile, civ);
+      if (!route?.path.length || route.totalCost > def.move * 2 || (best && route.totalCost >= best.cost)) continue;
+      if (!route.path.every(p => hasBit(civ.visibleBitset, p.y * state.map.width + p.x))) continue;
+      best = { unitId: unit.id, target: tile, path: route.path, cost: route.totalCost };
+    }
+  }
+  return best;
+}
 
 /** Holding the foreign UN is the unfinished part of this victory. Its owner is
  * public in a met court's standings; its location still has to be scouted. */

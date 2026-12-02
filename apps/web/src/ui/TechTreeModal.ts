@@ -187,6 +187,13 @@ export class TechTreeModal {
       });
     this.syncActiveEra();
   }
+  review(state: GameState, techId: string) {
+    this.open(state,true);
+    const card = this.board.querySelector<HTMLElement>('[data-tech="' + CSS.escape(techId) + '"]');
+    const target = card?.querySelector<HTMLElement>('.tech-choice') ?? card?.querySelector<HTMLElement>('.tech-face');
+    target?.focus();
+  }
+
   render(state: GameState) {
     if (!this.dialog.open || state === this.renderedState) return;
     this.renderedState = state;

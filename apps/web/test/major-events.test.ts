@@ -106,6 +106,23 @@ it('reports city loss through combat or loyalty, and gives the endgame priority'
   expect(records.map(entry => entry.title)).toEqual(['Rome lost', 'Defeat']);
 });
 
+it('explains recovery from a lost launch capital without offering a finished or scenario-only race', () => {
+  const { before, state, human, rival, home } = campaign();
+  const fallback = { ...home, id: 'city_rome_2', name: 'Antium', isCapital: true };
+  state.cities[fallback.id] = fallback;
+  home.ownerCivId = rival.id;
+  home.isCapital = false;
+  human.unlockedTechs.push('rocketry');
+  const palace: SimEvent = { type:'CAPITAL_MOVED', civId:human.id, cityId:fallback.id };
+  const report = () => majorEvents(before,state,[palace])[0]?.body;
+  expect(report()).toContain('Open Antium in Cities');
+  expect(report()).toContain('Recover Rome to launch a spaceship.');
+  state.conquestOnly = true;
+  expect(report()).not.toContain('spaceship');
+  fallback.ownerCivId = rival.id;
+  expect(report()).toBeUndefined();
+});
+
 it('announces public wonders without revealing an unmet builder and shows project deadlines', () => {
   const { before, state, human, rival } = campaign();
   const city = Object.values(state.cities).find(c => c.ownerCivId === rival.id)!;

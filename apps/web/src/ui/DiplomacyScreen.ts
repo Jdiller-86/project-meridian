@@ -82,6 +82,15 @@ export class DiplomacyScreen {
     this.dialog.querySelector('.dip-book')!.scrollTop = 0;
   }
 
+  openTradeFor(partner:string, resource:string) {
+    this.open(partner);
+    const request = this.dialog.querySelector<HTMLInputElement>('#dip-ask [data-resource="' + resource + '"]');
+    if (!request || request.disabled) return;
+    request.checked = true;
+    request.dispatchEvent(new Event('input',{bubbles:true}));
+    request.focus();
+  }
+
   private showCourt(id: string) {
     this.selected = id;
     this.lastState = undefined;

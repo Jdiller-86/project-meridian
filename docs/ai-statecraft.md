@@ -35,6 +35,8 @@ ordinary target must come within two points of the war threshold. A victory
 threat gives the planner four points of leeway. A cultural contender can
 also stage specifically to capture the United Nations.
 
+A court already at war can send one spare land regiment to occupy a connected strategic deposit. Its scouts must see the approach and identify the resource with their own discovery. A garrison, settler escort or regiment needed to assemble the main assault keeps its assignment. A visible replacement source makes holding the deposit less attractive. The occupation cuts supply under the same rules that apply to the player.
+
 ## Temperament and the map (`temperament`, `environment`)
 
 Each leader gets a per-match temperament derived from the game seed and civ id:

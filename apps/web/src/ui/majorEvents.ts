@@ -1,5 +1,5 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { CULTURAL_TARGET, greatPersonThreshold, isEliminated, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
+import { assessPeace, CULTURAL_TARGET, greatPersonThreshold, isEliminated, isPlayerSeat, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
 import { diplomaticMotive } from './diplomaticMotive.js';
 import { combatGround } from './combatGround.js';
@@ -278,8 +278,27 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       }
       case 'CAPITAL_MOVED': {
         if (event.civId !== player) break;
-        const city = state.cities[event.cityId]!;
-        report('The palace moves to ' + city.name, city.name + ' is your new capital. It cannot lose loyalty and anchors your court.', '/assets/events/city-allegiance.webp');
+        const city = state.cities[event.cityId];
+        if (!city?.isCapital || city.ownerCivId !== player) break;
+        const original = state.cities['city_' + human.templateId + '_1'];
+        const displaced = original && original.ownerCivId !== player;
+        const rebuilding = displaced ? ' Open ' + city.name + ' in Cities to reinforce your new capital.' : '';
+        const launch = displaced && !state.scenarioId && !state.conquestOnly &&
+          (human.unlockedTechs.includes('rocketry') || human.spaceshipModules.length)
+          ? ' Recover ' + original.name + ' to launch a spaceship.' : '';
+        let peace = '';
+        if (displaced && relation(state, player, original.ownerCivId).status === 'war') {
+          const rival = state.civs.find(c => c.id === original.ownerCivId)!;
+          if (rival.templateId !== 'barbarians' && !isPlayerSeat(state,rival)) {
+            const terms = assessPeace(state, rival.id, player);
+            if (terms.accept || (terms.price > 0 && terms.price <= human.gold)) {
+              const price = terms.accept ? 'without payment' : 'for ' + terms.price + ' gold';
+              peace = ' ' + nation(state,rival.id).name + ' will currently sign peace ' + price + ' in Diplomacy.';
+            }
+          }
+        }
+        report('The palace moves to ' + city.name, city.name + ' is your capital. Its loyalty is secure.' + rebuilding + peace + launch,
+          '/assets/events/city-allegiance.webp');
         break;
       }
       case 'GLOBAL_ALERT': {

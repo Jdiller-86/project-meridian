@@ -191,6 +191,9 @@ export function victoryTechGoal(path: VictoryPath, civ: Civilization): string {
   const has = (id: string) => civ.unlockedTechs.includes(id);
   switch (path) {
     case 'tech':
+      // Invest in science output first, then build Apollo while researching the final technologies.
+      if (!has('university')) return 'university';
+      if (!has('rocketry')) return 'rocketry';
       return 'space_flight';
     case 'cultural':
       if (!has('democracy')) return 'democracy';

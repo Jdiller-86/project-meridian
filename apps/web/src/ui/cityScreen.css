@@ -67,6 +67,8 @@
 #city-build-list .project-estimate { margin-top: 4px; color: var(--surface-pine); font-weight: 650; font-variant-numeric: tabular-nums; }
 .city-unit-actions { display:flex; gap:4px; justify-content:end; }
 #city-rush-note:empty { display:none; }
+.supply-actions { display:flex; flex-wrap:wrap; gap:6px; margin-block:6px; }
+.supply-actions .hud-btn { min-height:44px; }
 #city-purchase-ledger { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; border-top:3px double #b7a077; font-size:.9rem; }
 #city-purchase-balance { white-space:nowrap; }
 @container (max-width: 29rem) {

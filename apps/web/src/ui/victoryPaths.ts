@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, TECH_LIST } from '@meridian/content';
+import { BUILDINGS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridian/content';
 import {
   ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, knowsCity, originalCapitalIds, ownsOriginalCapital, victoryProgress,
   type Civilization, type GameState,
@@ -19,6 +19,21 @@ export const paths = {
     rule: 'Your cities’ culture fills an empire-wide pool that automatically attracts Great People (+1 milestone each — not a unit on the map). Wonders and cities gained through loyalty also earn milestones. Build or capture the United Nations to secure the wonder.' },
 };
 export type Path = keyof typeof paths;
+
+// Return a research choice the player can make now, preserving work already on this route.
+export function nextVictoryResearch(civ: Civilization, target: string) {
+  const options = new Set<string>();
+  const visited = new Set(civ.unlockedTechs);
+  function visit(id: string) {
+    if (visited.has(id)) return;
+    visited.add(id);
+    const missing = TECHS_BY_ID[id]!.prerequisites.filter(p => !civ.unlockedTechs.includes(p));
+    if (missing.length) missing.forEach(visit);
+    else options.add(id);
+  }
+  visit(target);
+  return civ.activeTechId && options.has(civ.activeTechId) ? civ.activeTechId : options.values().next().value;
+}
 
 const totalConquest = { ...paths.domination,
   objective: 'Control every city, including ordinary towns.',

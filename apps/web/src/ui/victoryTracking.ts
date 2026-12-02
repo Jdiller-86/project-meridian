@@ -1,6 +1,6 @@
 import { TECHS_BY_ID } from '@meridian/content';
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, researchCost, victoryStageReport, type Civilization, type GameState } from '@meridian/sim-core';
-import { campaignPath, paths, pathStatus, type Path } from './victoryPaths.js';
+import { campaignPath, nextVictoryResearch, paths, pathStatus, type Path } from './victoryPaths.js';
 
 type Stage = ReturnType<typeof victoryStageReport>[Path][number];
 const keys = Object.keys(paths) as Path[];
@@ -20,17 +20,7 @@ function currentGoal(stages: Stage[], path: Path, civ: Civilization, state: Game
   if (!stage) return;
   const target = TECHS_BY_ID[stage.metric];
   if (target) {
-    const options = new Set<string>();
-    const visited = new Set<string>(civ.unlockedTechs);
-    function visit(id: string) {
-      if (visited.has(id)) return;
-      visited.add(id);
-      const missing = TECHS_BY_ID[id]!.prerequisites.filter(p => !civ.unlockedTechs.includes(p));
-      if (missing.length) missing.forEach(visit);
-      else options.add(id);
-    }
-    visit(target.id);
-    const id = civ.activeTechId && options.has(civ.activeTechId) ? civ.activeTechId : options.values().next().value;
+    const id = nextVictoryResearch(civ, target.id);
     if (id) {
       const study = TECHS_BY_ID[id]!;
       const tally = civ.activeTechId === id ? ' · ' + count(civ.techProgress) + ' / ' + count(researchCost(civ, study, state)) + ' science' : '';

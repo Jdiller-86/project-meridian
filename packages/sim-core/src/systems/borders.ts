@@ -9,7 +9,7 @@ import {
 } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
-import type { City, GameState, Tile } from '../state/types.js';
+import type { City, GameState, Tile, Unit } from '../state/types.js';
 import { atWar, pairKey, relation } from './diplomacy.js';
 import { ensureCapital } from './victory.js';
 
@@ -59,6 +59,11 @@ export function depositCopies(tile: Tile, improvement = tile.improvement): numbe
   return 1 + (site && site.resources.includes(tile.resource) ? site.extraResourceCopies : 0);
 }
 
+export function blocksDeposit(state: GameState, owner: string, unit: Unit) {
+  return !unit.transportId && !!UNITS_BY_ID[unit.typeId]?.attack &&
+    unit.ownerCivId !== owner && atWar(state, owner, unit.ownerCivId);
+}
+
 // Supply can reach an owned resource from any friendly city without paving the land.
 function connectResources(state: GameState, cities: City[]): void {
   const { width, height, tiles } = state.map;
@@ -67,8 +72,7 @@ function connectResources(state: GameState, cities: City[]): void {
     civ.resources = {};
     const blockaded = new Set<number>();
     for (const u of allUnits) {
-      if (u.transportId || !UNITS_BY_ID[u.typeId]?.attack) continue;
-      if (u.ownerCivId !== civ.id && atWar(state, civ.id, u.ownerCivId)) {
+      if (blocksDeposit(state, civ.id, u)) {
         blockaded.add(getTileIndex(u.pos.x, u.pos.y, width));
       }
     }

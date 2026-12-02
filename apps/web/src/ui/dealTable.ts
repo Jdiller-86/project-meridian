@@ -56,6 +56,7 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
       const line = document.createElement('label'), check = document.createElement('input'), img = document.createElement('img');
       line.className = 'dip-good';
       check.type = 'checkbox';
+      check.dataset.resource = res.id;
       check.setAttribute('aria-label', heading + ' ' + res.name);
       img.src = entries.get('resources/' + res.id)!.image!;
       img.alt = '';

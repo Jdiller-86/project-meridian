@@ -81,7 +81,7 @@
         <button id="btn-actions" class="hud-btn" popovertarget="header-actions">Menu</button>
         <div id="header-actions" class="topbar-group" role="group" aria-label="Game actions">
           <div class="header-reference">
-            <button id="btn-advisors" data-tip="Find suggestions for what to build, research, or do with your units." class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
+            <button id="btn-advisors" data-tip="Review field orders and the High Council’s advice on winning the campaign." class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
             <button id="btn-victory" data-tip="See the ways to win. Pin one to track your progress while you play." class="hud-btn" aria-controls="victory-screen" aria-haspopup="dialog"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
             <button id="btn-diplomacy" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
             <button id="btn-codex" class="hud-btn" data-tip="Look up units, technologies, and game rules in the Codex (F1 or ?)." aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
@@ -337,11 +337,12 @@
       <div class="victory-scroll">
         <div class="victory-pages">
           <p id="victory-overview">Complete <strong>any one</strong> of the four victory paths below before a rival does. Select a path to review its requirements or pin it to the map.</p>
+          <button type="button" class="counsel-link" id="victory-counsel" aria-controls="advisor-council" aria-haspopup="dialog" hidden>Ask the High Council about victory</button>
           <section id="rival-races" aria-labelledby="rival-races-heading" hidden><h3 id="rival-races-heading" tabindex="-1">Rival victory deadlines</h3><ul></ul></section>
           <nav id="victory-paths" aria-label="Victory paths"></nav>
           <div id="victory-tracks">
             <section class="victory-path" aria-labelledby="victory-path-name">
-              <header class="victory-plate"><div><h3 id="victory-path-name"></h3><p id="victory-objective"></p><p id="victory-rule"></p></div><img id="victory-illustration" width="240" height="150" decoding="async" alt="" /></header>
+              <header class="victory-plate"><div><h3 id="victory-path-name" tabindex="-1"></h3><p id="victory-objective"></p><p id="victory-rule"></p></div><img id="victory-illustration" width="240" height="150" decoding="async" alt="" /></header>
               <h4>Victory requirements</h4><ul id="victory-requirements"></ul>
               <section class="victory-roadmap" aria-labelledby="victory-goal-label">
                 <header><h4 id="victory-goal-label">Next milestone</h4><button type="button" class="hud-btn" id="victory-pin" aria-pressed="false"><img src="/assets/ui/folio/map-pin.webp" alt=""><span>Pin to map</span></button></header>
@@ -459,6 +460,13 @@
         </article>
         <p id="advice-receipt" role="status"></p>
         <footer class="council-orders"><button id="advice-order" class="hud-btn hud-btn-gold" hidden></button><button id="advice-action" class="hud-btn"></button><button id="advice-next" class="hud-btn hud-btn-primary">Next speaker</button></footer>
+        <details id="council-victory" hidden>
+          <summary><img src="/assets/ui/icons/frames/victory.png" alt="" width="26" height="26" /><strong>Victory counsel</strong><span id="counsel-favored"></span></summary>
+          <p id="counsel-reason"></p>
+          <p class="counsel-next"><strong>Next step</strong> <span id="counsel-next"></span></p>
+          <div class="counsel-actions"><button type="button" class="hud-btn" id="counsel-review" aria-haspopup="dialog" hidden></button><button type="button" class="counsel-link" id="counsel-plan" aria-controls="victory-screen" aria-haspopup="dialog"></button></div>
+          <details id="counsel-alternative" hidden><summary></summary><p></p><button type="button" class="counsel-link" aria-controls="victory-screen" aria-haspopup="dialog"></button></details>
+        </details>
       </div>
     </dialog>
     <dialog id="event-history" class="folio" aria-labelledby="history-title">
