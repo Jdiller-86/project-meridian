@@ -9,6 +9,8 @@ const messages: Record<DiplomaticMotive, string> = {
   'hostile-relations': 'Their court distrusts your civilization.',
   'other-war': 'Their court believes your forces are committed to another war.',
   'territorial-prize': 'Their court sees a prize in taking your territory.',
+  'united-nations': 'Their court seeks control of the United Nations for a cultural victory.',
+  'intercept-launch': 'Their court wants to capture your original capital before your spaceship arrives.',
   'tribute-leverage': 'Their court believes its military advantage gives it the leverage to demand payment.',
 };
 

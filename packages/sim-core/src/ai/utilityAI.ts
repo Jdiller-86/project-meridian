@@ -1,7 +1,7 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
-import { updateOperation } from './operations.js';
+import { culturalObjective, updateOperation } from './operations.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
@@ -1049,12 +1049,19 @@ export function runAiTurn(
         !hasActiveTruce(opPair, state.turn) &&
         state.turn >= 18
       ) {
+        const objective = state.cities[activeOp.targetCityId];
+        const opponent = state.civs.find(c => c.id === activeOp.targetCivId)!;
+        // Use the position the court assessed before this turn's forces merged or moved.
+        const recovery = plan === 'cultural' && objective && isVisible(initial, objective.pos)
+          ? culturalObjective(initial, initial.civs[initial.activeCivIndex]!) : undefined;
+        const motive = recovery?.recoverable && recovery.host.id === objective?.id ? 'united-nations' :
+          opponent.arrivalTurn !== undefined && objective?.id === 'city_' + opponent.templateId + '_1' ? 'intercept-launch' : 'territorial-prize';
         if (style === 'Aggressive' || plan === 'domination') {
-          issue({ type: 'DECLARE_WAR', civId, targetCivId: activeOp.targetCivId });
+          issue({ type: 'DECLARE_WAR', civId, targetCivId: activeOp.targetCivId, motive });
         } else if ((opPair.denouncedUntil ?? 0) <= state.turn) {
-          issue({ type: 'DENOUNCE', civId, targetCivId: activeOp.targetCivId });
+          issue({ type: 'DENOUNCE', civId, targetCivId: activeOp.targetCivId, motive });
         } else if (state.turn >= opPair.denouncedUntil! - TRADE_DURATION + 3) {
-          issue({ type: 'DECLARE_WAR', civId, targetCivId: activeOp.targetCivId });
+          issue({ type: 'DECLARE_WAR', civId, targetCivId: activeOp.targetCivId, motive });
         }
         if (atWar(state, civId, activeOp.targetCivId)) {
           threatMap = buildThreatMap(state, civId);

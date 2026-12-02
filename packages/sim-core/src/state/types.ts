@@ -199,7 +199,7 @@ export interface DiplomaticMemory {
 }
 export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade' | 'tribute';
 export type DiplomaticMotive = 'lost-cities' | 'victory-threat' | 'military-balance' | 'nearby-frontier' |
-  'hostile-relations' | 'other-war' | 'territorial-prize' | 'tribute-leverage';
+  'hostile-relations' | 'other-war' | 'territorial-prize' | 'tribute-leverage' | 'united-nations' | 'intercept-launch';
 export interface DiplomaticOffer {
   motive?: DiplomaticMotive;
   id: string;
