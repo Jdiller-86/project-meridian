@@ -1,7 +1,7 @@
 import { victoryProgress, isEliminated } from './victory.js';
 import { BALANCE, ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
-import type { Civilization, DiplomaticMemory, GameState, Relation, ResourceId } from '../state/types.js';
+import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
 import { canFundAiExpense, isPlayerSeat } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
@@ -44,19 +44,11 @@ export function atWar(state: GameState, a: string, b: string): boolean {
   );
 }
 export function updateContacts(state: GameState): void {
-  const actors = [...Object.values(state.cities), ...Object.values(state.units)];
-  for (const civ of state.civs) {
-    if (civ.templateId === 'barbarians') continue;
-    const unknown = new Set(
-      state.civs
-        .filter(
-          (other) =>
-            other !== civ &&
-            other.templateId !== 'barbarians' &&
-            !relation(state, civ.id, other.id).met,
-        )
-        .map((c) => c.id),
-    );
+  const courts = state.civs.filter(c => c.templateId !== 'barbarians');
+  let actors: {ownerCivId: string; pos: GridCoord}[] | undefined;
+  for (const civ of courts) {
+    const unknown = new Set(courts.filter(other => other !== civ &&
+      !state.diplomacy[pairKey(civ.id, other.id)]?.met).map(other => other.id));
     if (!unknown.size) continue;
     function meet(owner: string, index: number) {
       if (!unknown.has(owner) || !hasBit(civ.visibleBitset, index)) return;
@@ -65,11 +57,17 @@ export function updateContacts(state: GameState): void {
       pair.met = true;
       unknown.delete(owner);
     }
+    actors ??= [...Object.values(state.cities), ...Object.values(state.units)];
     for (const actor of actors)
       meet(actor.ownerCivId, getTileIndex(actor.pos.x, actor.pos.y, state.map.width));
-    for (let i = 0; i < state.map.tiles.length && unknown.size; i++) {
-      const owner = state.map.tiles[i]!.ownerCivId;
-      if (owner) meet(owner, i);
+    // Empty visibility words cover 32 tiles where this court cannot make contact.
+    for (let word = 0; word < civ.visibleBitset.length && unknown.size; word++) {
+      if (!civ.visibleBitset[word]) continue;
+      const end = Math.min((word + 1) * 32, state.map.tiles.length);
+      for (let i = word * 32; i < end; i++) {
+        const owner = state.map.tiles[i]!.ownerCivId;
+        if (owner) meet(owner, i);
+      }
     }
   }
 }
