@@ -38,6 +38,7 @@ for (const width of [390, 1280]) {
     await city.locator('[data-section=production]').click();
     await expect(city.locator('#city-active-prod')).toContainText('Caravan');
     await city.locator('#btn-rush-buy').click();
+    await city.getByRole('button', {name:/Confirm rush/}).click();
     await trade.click();
     await expect(send).toBeEnabled();
     await send.click();
@@ -45,6 +46,7 @@ for (const width of [390, 1280]) {
     await expect(city.locator('[data-city-action=trade-build]')).toBeDisabled();
     await city.screenshot({path:testInfo.outputPath('trade-ledger.png')});
     await city.getByRole('button', {name:/Recall caravan/}).click();
+    await city.getByRole('button', {name:/Confirm recalling caravan/}).click();
     await expect(send).toBeEnabled();
     if (width === 1280) {
       await send.click();

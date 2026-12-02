@@ -30,7 +30,7 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   const size = await screen.boundingBox();
   expect([size.width, size.height]).toEqual([1440,900]);
   await expect(screen.locator('#victory-paths button > span')).toHaveText([
-    /Control every original capital/, /4-module ship.*5-turn flight/, /15,000 gold.*World Bank in your capital/, /15 milestones.*United Nations/,
+    /Control every original capital/, /4-module ship.*5-turn flight/, /12,500 gold.*World Bank in your capital/, /15 milestones.*United Nations/,
   ]);
   await expect(screen.locator('#victory-path-name')).toHaveText('Spaceflight');
   await expect(screen.locator('#launch-ship')).toBeVisible();
@@ -87,6 +87,8 @@ test('two pinned paths follow the campaign through reload, turn end and removal'
   const orders = page.locator('#turn-decisions[open]');
   if (await orders.isVisible()) await page.locator('#decision-end').click();
   await expect(economic).not.toContainText('25 / 100');
+  // The new turn's order sheet covers the map; return to it before using the tracker.
+  await orders.waitFor({timeout:5000}).then(() => page.locator('#decision-map').click(), () => {});
   await page.setViewportSize({width:390,height:844});
   await economic.click();
   await expect(screen.locator('#victory-path-name')).toHaveText('Economic');

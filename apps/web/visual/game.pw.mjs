@@ -1,4 +1,4 @@
-import { chooseCivilization, enterCampaign } from './enter-campaign.mjs';
+import { chooseCivilization, enterCampaign, openSetupOptions } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 async function start(page, scene) {
@@ -87,7 +87,9 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await page.getByRole('button', { name: 'Declare war', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm war' }).click();
   await page.getByRole('button', { name: 'Acknowledge' }).click();
-  await expect(page.locator('#dip-agreements')).toBeHidden();
+  // War cancels the trade deal; the court record keeps only the war score in effect.
+  await expect(page.locator('#dip-deals li')).toHaveCount(1);
+  await expect(page.locator('#dip-deals')).toContainText('War score');
   await expect(page.getByRole('button', { name: 'Propose peace' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Propose deal' })).toBeHidden();
 });
@@ -934,7 +936,7 @@ test('invalid seed, populated search and tooltips use game controls', async ({ p
   await page.locator('#start-new').click();
   const seed = page.locator('#campaign-seed');
   await chooseCivilization(page);
-  await page.getByText('Map & starting options').click();
+  await openSetupOptions(page);
   await seed.fill('-1');
   await page.getByRole('button', { name: 'Start campaign' }).click();
   await expect(page.locator('#campaign-seed-error')).toBeVisible();

@@ -204,7 +204,8 @@ test('the minimap reaches the four corners and horizontal keyboard panning cross
     await page.waitForTimeout(450);
     await page.locator('#app canvas').focus();
     await page.keyboard.down(key);
-    await page.waitForTimeout(220);
+    // Keyboard panning eases in at 420 px/s since v1.86.0; hold long enough to cross a tile.
+    await page.waitForTimeout(400);
     await page.keyboard.up(key);
     const position = await page.locator('#map-position').textContent();
     const [, column, latitude] = /Tile (\d+), (\d+)\./.exec(position);

@@ -25,7 +25,8 @@ test('rallies dispersed military units from the roster and the map', async ({pag
   await page.screenshot({path:info.outputPath('field.png')});
   await page.mouse.click(720+64,450+32);
   await expect(page.locator('#rally-heading')).toHaveText('Rally · Tile (21, 14)');
-  await expect(page.locator('#rally-message')).toHaveText('1 marching · 1 in position');
+  // With one combat unit per tile, the second warrior stages beside the target and arrives this turn.
+  await expect(page.locator('#rally-message')).toHaveText('2 in position');
   await page.locator('#rally-dismiss').click();
   await expect(page.locator('#rally-order')).toBeHidden();
   await page.keyboard.down('Shift');

@@ -31,6 +31,7 @@ test('the workshop previews a research saving and the tree credits the completed
   await expect(queue.locator('../..')).toContainText(`Saves ${saved} science on Code of Laws`);
   await queue.click();
   await page.locator('#btn-rush-buy').click();
+  await page.getByRole('button', {name:/Confirm rush/}).click();
   await page.locator('#btn-close-city').click();
   await page.addLocatorHandler(page.locator('#turn-decisions[open]'), () => page.locator('#decision-map').click(), {noWaitAfter:true});
   await page.locator('#btn-tech').click();

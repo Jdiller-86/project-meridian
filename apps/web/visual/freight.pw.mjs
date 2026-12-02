@@ -2,6 +2,8 @@ import {expect,test} from '@playwright/test';
 import {enterCampaign} from './enter-campaign.mjs';
 
 test('commissioning a paved route explains its price, resumes construction and opens express freight',async ({page},info) => {
+  // Ends four turns and reloads after each; allow headroom under parallel load.
+  test.setTimeout(120000);
   await page.setViewportSize({width:1440,height:900});
   const locomotiveRequests = [];
   page.on('request', request => { if (request.url().includes('/trade/locomotive/')) locomotiveRequests.push(request.url()); });
@@ -91,6 +93,7 @@ test('commissioning a paved route explains its price, resumes construction and o
   await finishTurn(4);
   await expect(ledger).toContainText('Rail freight · Homeward · 1 turn until payment');
   await city.getByRole('button',{name:/Recall rail freight from Ostia/}).click();
+  await city.getByRole('button',{name:/Confirm recalling/}).click();
   await expect(city.getByRole('button',{name:'Send rail freight to Ostia',exact:true})).toBeEnabled();
   await expect(city.locator('#city-trade-destinations')).toContainText('4 tiles · 2 turns round trip');
   expect(locomotiveRequests).toEqual([]);

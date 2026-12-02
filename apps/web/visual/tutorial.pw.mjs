@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseCivilization } from './enter-campaign.mjs';
+import { chooseCivilization, openSetupOptions } from './enter-campaign.mjs';
 
 test('a founder learns on the map and can choose production before research on a phone', async ({page}, info) => {
   await page.setViewportSize({width:390,height:844});
@@ -7,6 +7,7 @@ test('a founder learns on the map and can choose production before research on a
   await page.locator('#start-new').click();
   await chooseCivilization(page, 'Rome');
   await page.getByRole('checkbox',{name:'Include guided tutorial'}).check();
+  await openSetupOptions(page);
   await page.locator('#campaign-seed').fill('42');
   await page.getByRole('button', {name:'Start campaign', exact:true}).click();
   const welcome = page.getByRole('dialog', {name:'Welcome to Meridian'});
@@ -95,7 +96,8 @@ test('a founder learns on the map and can choose production before research on a
   await orders.getByRole('button',{name:/Choose research/}).click();
   await expect(heading).toHaveText('Choose a discovery');
   await expect(panel.locator('#guide-text')).toContainText('Choose Start research');
-  await expect(panel.locator('#guide-text a')).toHaveCount(0);
+  // Codex terms are cross-linked everywhere since v1.74.0; the guide adds no other links.
+  await expect(panel.locator('#guide-text a:not([data-codex])')).toHaveCount(0);
   await expect(page.locator('#tech-modal #campaign-guide + .tree-scroll')).toBeVisible();
   await expect(locate).toBeHidden();
   await page.screenshot({path:info.outputPath('research-inline.png')});
@@ -122,6 +124,7 @@ test('an established empire gets its own opening advice and can skip the tutoria
   await page.goto('/');
   await page.locator('#start-new').click();
   await chooseCivilization(page);
+  await openSetupOptions(page);
   await page.getByRole('combobox', {name:'Starting forces'}).click();
   await page.getByRole('option', {name:'Established empire'}).click();
   const start = page.getByRole('button',{name:'Start campaign',exact:true});

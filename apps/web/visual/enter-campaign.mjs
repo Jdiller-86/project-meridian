@@ -4,6 +4,12 @@ export async function chooseCivilization(page, name = 'Rome') {
   await page.locator('#setup-player').getByRole('option', { name, exact: true }).click();
 }
 
+// Map and starting options live in a collapsed section of the setup dialog; open it as a player would.
+export async function openSetupOptions(page) {
+  const options = page.locator('#campaign-setup .setup-advanced');
+  if (!await options.evaluate(details => details.open)) await options.locator('summary').click();
+}
+
 export async function enterCampaign(page) {
   let fresh = false;
   if (await page.locator('#start-menu').isVisible()) {
@@ -15,8 +21,7 @@ export async function enterCampaign(page) {
       await page.locator('#start-new').click();
       fresh = true;
       await chooseCivilization(page);
-      // Map and starting options live in a collapsed section of the setup dialog.
-      await page.locator('.setup-advanced').evaluate(details => { details.open = true; });
+      await openSetupOptions(page);
       await page.getByRole('combobox', {name: 'Starting forces'}).click();
       await page.getByRole('option', {name: 'Established empire'}).click();
       await page.getByRole('combobox', {name: 'World type'}).click();

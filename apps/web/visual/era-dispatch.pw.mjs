@@ -7,7 +7,8 @@ async function openCampaign(page, era) {
     const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
     const state = await loadGameState('autosave'), civ = state.civs[0], capital = state.cities.city_rome_1;
     state.turn = era === 2 ? 45 : era === 3 ? 80 : 110;
-    civ.gold = 50;
+    // Enough for one refit at current prices: Pathfinder 43, Musketman 85, Infantry 55.
+    civ.gold = era === 3 ? 120 : era === 4 ? 85 : 50;
     if (era === 3) {
       civ.era = 2;
       civ.unlockedTechs.push('bronze_working','engineering','feudalism');
@@ -63,12 +64,12 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await expect(dialog.getByRole('status')).toHaveText('Upgrade unavailable. Review the current requirements.');
   const before = parseInt(await dialog.locator('#era-gold').innerText());
   await rows.first().getByRole('button').click();
-  await expect(dialog.getByRole('status')).toHaveText('Musketman refitted for 35 gold.');
-  await expect(dialog.locator('#era-gold')).toHaveText((before-35)+' gold');
+  await expect(dialog.getByRole('status')).toHaveText('Musketman refitted for 85 gold.');
+  await expect(dialog.locator('#era-gold')).toHaveText((before-85)+' gold');
   await expect(rows).toHaveCount(1);
   const persisted = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
   expect(persisted.units.home.typeId).toBe('musketman');
-  expect(persisted.civs[0].gold).toBe(before - 35);
+  expect(persisted.civs[0].gold).toBe(before - 85);
   await dialog.getByRole('button',{name:'Continue',exact:true}).click();
   await page.locator('#turn-decisions').getByRole('button',{name:'Back to map'}).click();
   await page.getByRole('button',{name:'Review unit upgrades'}).click();
@@ -97,8 +98,8 @@ for (const [era,name] of [[2,'Medieval'],[4,'Modern']]) {
       await expect(dialog).toContainText('Scout → Pathfinder');
       await expect(dialog).toContainText('Movement 3 → 4');
       await expect(dialog).toContainText('Extra sight 1 → 2');
-      await dialog.getByRole('button', {name: /Scout → Pathfinder.*14 gold/}).click();
-      await expect(dialog.getByRole('status')).toHaveText('Pathfinder refitted for 14 gold.');
+      await dialog.getByRole('button', {name: /Scout → Pathfinder.*43 gold/}).click();
+      await expect(dialog.getByRole('status')).toHaveText('Pathfinder refitted for 43 gold.');
       await expect(dialog).toContainText('Your current forces have no further unit upgrades.');
     }
     else await expect(dialog.locator('li button')).toBeEnabled();
@@ -133,7 +134,7 @@ test('a failed solo save keeps the applied refit visible and explains how to sav
   });
   await dialog.getByRole('button',{name:/Scout → Pathfinder/}).click();
   await expect(dialog.getByRole('status')).toHaveText('The refit was applied but could not be saved. Use Save to try again.');
-  await expect(dialog.locator('#era-gold')).toHaveText('36 gold');
+  await expect(dialog.locator('#era-gold')).toHaveText('7 gold');
   const saved = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
   expect(saved.units.guard.typeId).toBe('scout');
 });
@@ -144,15 +145,17 @@ test('a full shared order sheet leaves the unit unchanged and explains the remed
   await page.getByRole('button',{name:'Hot seat',exact:true}).click();
   await page.getByRole('button',{name:'Start hot seat'}).click();
   await expect(page.getByRole('button',{name:'Open my map'})).toBeVisible();
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    // Hot-seat matches are kept compressed in IndexedDB; their order drafts stay in localStorage.
+    const {loadCompressedJson, saveCompressedJson} = await import('/src/storage/saveStore.ts');
     const [{id}] = JSON.parse(localStorage.getItem('meridian.table.seats'));
-    const key = 'meridian.table.' + id, game = JSON.parse(localStorage.getItem(key));
+    const key = 'meridian.table.' + id, game = await loadCompressedJson(id);
     const civ = game.state.civs[0], city = Object.values(game.state.cities).find(c => c.ownerCivId === civ.id);
     const unit = Object.values(game.state.units).find(u => u.ownerCivId === civ.id);
     Object.assign(unit,{typeId:'scout',pos:city.pos,movesLeft:2});
     Object.assign(civ,{gold:50,era:2,pendingEraTech:'feudalism'});
     civ.unlockedTechs.push('feudalism','mathematics');
-    localStorage.setItem(key,JSON.stringify(game));
+    await saveCompressedJson(id, game);
     const orders = Array.from({length:256},()=>({type:'SET_CITY_FOCUS',cityId:city.id,focus:'balanced'}));
     localStorage.setItem(key+'.draft.0',JSON.stringify({revision:game.revision,orders}));
   });

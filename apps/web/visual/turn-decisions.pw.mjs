@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseCivilization } from './enter-campaign.mjs';
+import { chooseCivilization, openSetupOptions } from './enter-campaign.mjs';
 
 for (const width of [390, 1280]) {
   test('players choose a civilization and inspect research advice at ' + width, async ({ page },info) => {
@@ -9,13 +9,17 @@ for (const width of [390, 1280]) {
     const start = page.getByRole('button', {name: 'Start campaign', exact: true});
     await expect(start).toBeDisabled();
     await chooseCivilization(page, 'Greece');
+    await openSetupOptions(page);
     await expect(page.getByRole('combobox', {name: 'Starting forces'})).toHaveText('Settler and warrior');
     await page.getByRole('combobox', {name: 'World type'}).click();
     await page.getByRole('option', {name: 'Archipelago'}).click();
     await page.getByRole('combobox', {name: 'Difficulty'}).click();
     await page.getByRole('option', {name: 'Deity'}).click();
-    await expect(page.locator('#difficulty-help')).toContainText('+4 science and production');
-    await expect(page.getByRole('checkbox',{name:'Include guided tutorial'})).not.toBeChecked();
+    await expect(page.locator('#difficulty-help')).toContainText('+60% city production, science and gold');
+    // New campaigns include the guided tutorial by default; this one plays without it.
+    const tutorial = page.getByRole('checkbox',{name:'Include guided tutorial'});
+    await expect(tutorial).toBeChecked();
+    await tutorial.uncheck();
     await start.click();
     await expect(page.locator('#guide-invitation')).toBeHidden();
     await expect(page.locator('#unit-field-note')).toContainText('Found City');
@@ -50,7 +54,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#tech-modal')).toBeVisible();
     const details = pottery.getByRole('link', {name: 'Pottery View details', exact: true});
     const research = pottery.getByRole('button', {name: 'Start research: Pottery', exact: true});
-    await expect(research).toHaveText('Start research');
+    await expect(research).toHaveText('Research');
     await details.click();
     await expect(page.locator('#codex-modal article h3')).toHaveText('Pottery');
     await page.keyboard.press('Escape');
@@ -217,7 +221,7 @@ test('a civic completion offers three governments before research orders', async
   await expect(page.getByRole('dialog',{name:'The Medieval Era'})).toBeHidden();
   const council = page.getByRole('dialog', {name:'Choose a government'});
   await expect(council).toBeVisible();
-  await expect(council.locator('h2')).toBeFocused();
+  await expect(council.locator('#government-title')).toBeFocused();
   await expect(council.locator('#campaign-guide[data-lesson=government]')).toBeVisible();
   await expect(council.locator('#guide-locate')).toHaveCount(0);
   await expect(council.getByRole('button', {name:/^Adopt /})).toHaveCount(3);
