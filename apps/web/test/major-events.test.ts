@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createInitialGameState, pairKey, type SimEvent } from '@meridian/sim-core';
+import { createInitialGameState, pairKey, seatPerspective, type SimEvent } from '@meridian/sim-core';
 import { majorEvents } from '../src/ui/majorEvents.js';
 
 import { campaignEvents, restoreHistory } from '../src/ui/eventHistory.js';
@@ -162,4 +162,18 @@ it('attributes identifiable legacy reports and preserves ambiguous entries in th
   const restored = restoreHistory([...legacy, null], state);
   expect(restored.map(entry => entry.civIds)).toEqual([[human.id], [human.id, rival.id], [rival.id], []]);
   expect(restored.map(({civIds, ...entry}) => entry)).toEqual(legacy);
+});
+
+it('keeps diplomatic dispatches private to involved seats and the original reason in the saved journal', () => {
+  const {before, state, human, rival} = campaign();
+  for (const s of [before, state]) s.diplomacy[pairKey(human.id, rival.id)] = {met:true, status:'war', contested:0, deals:[]};
+  const declaration: SimEvent = {type:'DIPLOMACY_CHANGED', action:'DECLARE_WAR', civId:rival.id, targetCivId:human.id, motive:'lost-cities'};
+  const report = campaignEvents(before, state, [declaration]);
+  expect(report.notices[0]?.body).toContain('recover cities founded by its people');
+  expect(restoreHistory(report.records, state)[0]).toMatchObject({body:report.records[0]!.body, dispatchFrom:rival.id, diplomatic:true});
+  expect(report.records[0]?.dispatchFrom).toBe(rival.id);
+  const outsider = state.civs.findIndex(c => c.id !== human.id && c.id !== rival.id);
+  expect(campaignEvents(seatPerspective(before, outsider), seatPerspective(state, outsider), [declaration]).records).toEqual([]);
+  const legacy = campaignEvents(before, state, [{...declaration, motive:undefined}]);
+  expect(legacy.notices[0]?.body).not.toContain('recover cities');
 });

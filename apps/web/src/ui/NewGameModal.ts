@@ -32,6 +32,14 @@ export class NewGameModal {
   private start?: (settings: CampaignSettings) => void;
   constructor() {
     const form = this.dialog.querySelector('form')!;
+    const chart = form.querySelector<HTMLElement>('.setup-chart')!;
+    const narrow = matchMedia('(max-width: 600px)');
+    const placeWorldPreview = () => {
+      if (narrow.matches) form.querySelector('.setup-pair')!.after(chart);
+      else form.querySelector('.setup-reference')!.append(chart);
+    };
+    placeWorldPreview();
+    narrow.addEventListener('change', placeWorldPreview);
     const seed = form.querySelector<HTMLInputElement>('[name=seed]')!;
     this.player.configure(
       'Civilization',

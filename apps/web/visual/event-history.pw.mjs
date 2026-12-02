@@ -6,7 +6,7 @@ async function toolbar(page, id) {
   await button.click();
 }
 
-test('the mobile chronicle retains discoveries and routine reports in their own save slot', async ({ page }) => {
+test('the mobile chronicle retains discoveries and routine reports in their own save slot', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('discovery'));
@@ -27,9 +27,18 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await page.locator('#decision-map').click();
   await page.reload();
   await page.locator('#start-continue').click();
+  const summary = page.locator('#decision-report');
+  await summary.locator('summary').click();
+  await expect(summary).toContainText('Warrior trained');
   await page.locator('#decision-map').click();
-  await page.locator('#btn-history').click();
-  await expect(journal.getByRole('heading', {name: 'Turn 1'})).toBeVisible();
+  await page.getByRole('button', {name:'Turn report', exact:true}).click();
+  const latest = journal.getByRole('tabpanel', {name:'Turn report'});
+  await expect(latest.getByRole('heading', {name:'Campaign news'})).toBeVisible();
+  await expect(latest).toContainText('Warrior trained');
+  expect(await latest.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await journal.screenshot({path:info.outputPath('turn-report-phone.png')});
+  await journal.getByRole('tab', {name:'All events'}).click();
+  await expect(journal.getByRole('heading', {name: /Turn 1/})).toBeVisible();
   await expect(journal.getByText('Pottery discovered', {exact: true})).toHaveCount(1);
   await expect(journal).toContainText('A Great Person emerges');
   await expect(journal).toContainText('Warrior trained');

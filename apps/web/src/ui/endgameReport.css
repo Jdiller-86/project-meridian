@@ -84,3 +84,17 @@
   #endgame footer { padding:4px 0; }
   #endgame :is(th,td) { padding:7px 10px; }
 }
+@media (orientation:landscape) and (max-height:480px) and (min-width:560px) {
+  #endgame { width:100vw; height:100dvh; }
+  #endgame .outcome-hero { min-height:0; }
+  #endgame .outcome-heading { padding:5px 14px; }
+  #endgame-date, #endgame-summary { margin:0; font-size:.85rem; }
+  #endgame h2 { font-size:clamp(1.5rem,4vw,2rem); }
+  #endgame .victory-seal { width:32px; }
+  #report-nav { padding-block:3px; }
+  #report-scroll { padding-block:8px; }
+  #endgame footer { padding:3px 0; }
+  #endgame .endgame-actions { display:flex; flex-wrap:nowrap; gap:3px; }
+  #endgame .endgame-actions button { min-width:0; padding:3px; gap:3px; line-height:1.1; }
+  #endgame .endgame-actions img { width:18px; height:18px; }
+}

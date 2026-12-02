@@ -80,6 +80,7 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await page.keyboard.press('Escape');
   await page.reload();
   await page.locator('#start-continue').click();
+  await page.locator('#hud:not([hidden])').waitFor();
   await expect(page.locator('#turn-decisions')).toBeVisible();
   await expect(page.locator('#era-dispatch')).toBeHidden();
   const saved = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));

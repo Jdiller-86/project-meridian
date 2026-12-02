@@ -1,5 +1,5 @@
 import { openScenarioAtlas } from './scenarioAtlas.js';
-import { createScenarioGame, createInitialGameState, type GameState } from '@meridian/sim-core';
+import { createScenarioGame, createSoloCampaign, type GameState } from '@meridian/sim-core';
 import { listSaves, loadCampaign, newSlot, saveGameState, type CampaignSave, type SaveInfo } from '../storage/saveStore.js';
 import { openSaveLibrary } from './saveLibrary.js';
 import { openingHistory } from './eventHistory.js';
@@ -75,21 +75,21 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
       choices.inert = false;
     };
     document.getElementById('start-codex')!.onclick = () => codex.open();
-    const start = async (state:GameState, guided = false) => {
+    const start = async (state:GameState, tutorial?: string) => {
       choices.inert = true;
       status.textContent = 'Charting the world…';
       const history = openingHistory(state);
       const id = newSlot('campaign');
-      const ready = await saveGameState(id, state, history).then(() => true, () => false);
-      enter({state, history, tutorial:guided ? 'welcome' : undefined}, id, ready, true);
+      const ready = await saveGameState(id, state, history, tutorial).then(() => true, () => false);
+      enter({state, history, tutorial}, id, ready, true);
     };
     guidedStart.onclick = () => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-      return start(createInitialGameState(seed, 36, 36, 4, 'rome', 'Settler', { worldType: 'Continents', startingForces: 'Escorted' }), true);
+      return start(createSoloCampaign(seed, 36, 36, 4, 'rome', 'Settler', { worldType: 'Continents', startingForces: 'Escorted' }), 'first:');
     };
     document.getElementById('start-scenarios')!.onclick = () => openScenarioAtlas({start:id => start(createScenarioGame(id))});
-    document.getElementById('start-new')!.onclick = () => setup.open(s => start(createInitialGameState(
+    document.getElementById('start-new')!.onclick = () => setup.open(s => start(createSoloCampaign(
       s.seed, s.width, s.height, s.opponents + 1, s.player, s.difficulty,
-      {worldType:s.worldType, startingForces:s.startingForces}), s.guided), !latest);
+      {worldType:s.worldType, startingForces:s.startingForces}), s.guided ? 'welcome' : undefined), !latest);
   });
 }

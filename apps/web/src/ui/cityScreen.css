@@ -61,7 +61,10 @@
 .city-entry > div:first-of-type { flex: 1; min-width: 0; }
 .city-entry strong, .city-entry small { display: block; }
 .city-entry strong { font-weight: 700; }
-#city-build-list { container-type:inline-size; }
+#city-build-list { container-type: inline-size; }
+#city-build-list .city-entry > img { width: 52px; height: 58px; }
+#city-build-list .city-entry strong { font: 650 1.03rem/1.25 var(--font-display); margin-bottom: 2px; }
+#city-build-list .project-estimate { margin-top: 4px; color: var(--surface-pine); font-weight: 650; font-variant-numeric: tabular-nums; }
 .city-unit-actions { display:flex; gap:4px; justify-content:end; }
 #city-rush-note:empty { display:none; }
 #city-purchase-ledger { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; border-top:3px double #b7a077; font-size:.9rem; }
@@ -210,11 +213,18 @@
 #city-modal #city-queue li > span { color: #624922; }
 #city-modal .city-entry { border-bottom-color: #a9906a73; }
 @media (max-width: 540px) {
-  #city-modal .city-sections { gap: 2px; padding: 4px 1px; }
-  #city-modal .city-sections button { position: relative; flex-direction: column; padding: 2px 0; gap: 1px; font-size: .81rem; }
-  #city-modal .city-sections button[data-section=improvements] { flex-grow: 1.45; }
-  #city-modal .city-sections button[data-section=trade] { flex-grow: .78; }
+  .city-mast { min-height: clamp(80px, 12dvh, 102px); }
+  .city-heading { padding: 6px 10px; }
+  #city-modal .city-sections { gap: 2px; padding: 3px 0; overflow-x: auto; }
+  #city-modal .city-sections button { position: relative; flex: 1 0 auto; flex-direction: column; justify-content: center; padding: 2px; border-width: 2px; gap: 1px; font: 650 .8rem/1.12 var(--font-body); }
+  #city-modal .current-project img { width: 48px; height: 52px; }
+  #city-modal #city-active-prod h4 { margin-bottom: 2px; }
+  #city-build-list .city-entry > img { width: 44px; height: 50px; }
   #city-modal #city-improvement-count { position: absolute; top: 0; right: 2px; font-size: .65rem; }
+}
+@media (max-width: 360px) {
+  #city-modal .city-sections { gap: 1px; }
+  #city-modal nav.city-sections button { min-width: 44px; padding-inline: 0; border-inline-width: 1px; font-size: .77rem; }
 }
 #city-modal { border: 8px solid transparent; border-image: url('/assets/ui/frames/parchment_panel.png') 72 fill / 8px; }
 .current-project { display: flex; gap: 10px; align-items: center; }

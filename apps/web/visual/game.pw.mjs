@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 async function start(page, scene) {
   await page.goto('/');
-  await enterCampaign(page);
+  await page.locator('#campaign-choices:not([inert])').waitFor();
   await page.evaluate(
     async (name) => (await import('/visual/scenes.js')).prepareScene(name),
     scene,

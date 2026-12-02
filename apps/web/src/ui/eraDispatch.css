@@ -39,3 +39,13 @@
   #era-units li img { width: 40px; height: 54px; }
   #era-units li button { grid-column: 2; justify-self: start; }
 }
+@media (orientation:landscape) and (max-height:480px) and (min-width:560px) {
+  #era-dispatch > header { padding-block:2px 5px; }
+  #era-dispatch .era-pages:has(#era-arrival:not([hidden])) {
+    display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:start;
+  }
+  #era-dispatch .era-roll { padding:6px 10px; }
+  #era-bonus { padding:6px 8px; }
+  #era-units li { grid-template-columns:34px minmax(0,1fr) auto; gap:6px; }
+  #era-units li img { width:34px; height:48px; }
+}

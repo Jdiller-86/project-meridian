@@ -29,17 +29,20 @@ Review findings and the follow-up plan are in
 | Rejected AI commands / invariant violations | 0 |
 
 The victory and behaviour thresholds live in
-`packages/sim-core/src/simulation/outcomeTargets.ts`. With the audited scouting and
-launch rules, the v1.88.2 comparison on seeds 2026–2075 produced these results.
+`packages/sim-core/src/simulation/outcomeTargets.ts`. The campaign strategy
+update produced these results on seeds 2026–2075 in GitHub Actions.
 
-| Six-civilization Prince Continents | Resolved by T200 | Median winning turn | Economic | Cultural | Spaceflight | Domination |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Playable Standard, 36×36 | 44/50 | 167 | 18 | 19 | 1 | 6 |
-| Reference, 44×28 | 44/50 | 170 | 15 | 15 | 4 | 10 |
-| Rotated reference, 44×28 | 44/50 | 169 | 19 | 11 | 6 | 8 |
+| Six-civilization Prince Continents | Resolved by T200 | Median winning turn | Economic | Cultural | Spaceflight | Domination | Average AI turn |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Playable Standard, 36×36 | 46/50 | 165 | 23 | 19 | 0 | 4 | 4.79 ms |
+| Reference, 44×28 | 41/50 | 166 | 17 | 18 | 3 | 3 | 4.78 ms |
+| Rotated reference, 44×28 | 44/50 | 171 | 18 | 15 | 8 | 3 | 6.16 ms |
 
-Each run had zero rejected orders and zero invariant violations. On the playable
-preset, America's 2%, 1.5% and 1.75% treasury rates yielded 20, 10 and 13
+Each run had zero rejected orders and zero invariant violations. The playable
+sample produced no spaceflight wins and economic wins accounted for exactly
+half its resolved games. Both reference runs produced all four paths.
+
+In the v1.88.2 playable comparison, America's 2%, 1.5% and 1.75% treasury rates yielded 20, 10 and 13
 American economic wins respectively. The 1.5% trial resolved 39 of 50 rotated
 reference campaigns, below the 40-game floor. At 1.75% all three sets passed
 their outcome and behaviour gates. The 12,500-gold victory target stays in effect.
@@ -55,7 +58,7 @@ corepack pnpm sim-bench --games 50 --rotate
 ```
 
 The rotated suite records wins by civilization and seat. America won 17 games,
-Egypt and Mongolia eight each, Greece six, England four and Rome one.
+Egypt 12, Greece eight, England three, and Rome and Mongolia two each.
 
 The conquest planner scores original capitals, stages multi-unit operations and
 builds siege weapons. `packages/sim-core/test/domination.test.ts` exercises an
@@ -72,10 +75,10 @@ are enforced by `evaluateBehaviorTargets` in 50-game AI-only runs. The two colum
 | Measure | Target | Standard | Rotated |
 | --- | --- | --- | --- |
 | Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 39% (America) |
-| Civilizations with at least one win | at least 4 | 6 | 6 |
-| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 2 | 3 |
-| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.76 | 1.82 |
-| AI war declarations per game (rivals use force, not only building) | at least 2 | 13.3 | 13.7 |
+| Civilizations with at least one win | at least 4 | 5 | 6 |
+| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 3 | 3 |
+| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.30 | 1.36 |
+| AI war declarations per game (rivals use force, not only building) | at least 2 | 11.16 | 12.48 |
 
 The human suite adds targets for how rivals treat a real player
 (`HUMAN_RELATION_TARGETS`, checked on the peaceful Prince cells): a peaceful
@@ -90,10 +93,10 @@ The scholar researches Rocketry in time to build Apollo while researching
 Computers and can spend its treasury on peace. The conquest proxy researches
 siege weapons and stages a field force at a friendly city near its scouted
 objective. It leaves a city defender behind and includes a unit that can occupy
-the capital. It seeks peace after taking a rival's last objective. On Frontier
-it won 6/10 four-civilization Settler games and 4/20 four-civilization Prince
-games. On six-civilization Prince Continents the economist won 2/10, and the
-scholar, balanced and exploiter proxies each won 1/10.
+the capital. It seeks peace after taking a rival's last objective. Peaceful
+proxies use enemy troops visible within four tiles as a warning for production
+and garrison planning. An emergency purchase compares immediate attack reach
+with the combat strength and health of the city's defenders.
 
 ## Map suite
 
@@ -111,9 +114,11 @@ average AI turn stays under 10 ms. Path dominance is measured against resolved
 games, so unresolved games cannot hide a one-path map. The 20-game probes are a
 floor for map health, not a substitute for the 50-game standard gate.
 
-The v1.88.2 probe resolved 17/20 Pangaea games, 20/20 Archipelago games and
-18/20 Frontier games. Pangaea and Frontier produced all four victories. Economic
-victory led on Archipelago (10/20) and domination led on Frontier (8/18).
+The campaign strategy probe resolved 17/20 Pangaea games, 18/20 Archipelago
+games and 18/20 Frontier games. Pangaea and Frontier produced all four
+victories. Economic victory led on Archipelago with 12 of its 18 wins, and
+domination led on Frontier with nine of 18. The average AI turn took
+5.33–6.15 ms across the three maps.
 
 ## Human-seat gate
 
@@ -141,6 +146,22 @@ reported turn time now covers AI seats only, not the human proxy.
 
 Do not apply the standard win-rate target to the human suite. The human seat changes
 the map, turn order, diplomacy and the number of AI competitors.
+
+All nine campaign strategy profiles passed, with zero rejected orders across
+100 games. The Prince research, cultural and economic profiles each reached
+their one-win floor. AI turns in these games averaged 2.30–4.36 ms per profile.
+
+| Human profile | Four-civ Settler wins | Earliest Settler win | Prince wins | Earliest Prince win |
+| --- | ---: | ---: | ---: | ---: |
+| Economist, Continents | 10/10 | T125 | 1/10 | T154 |
+| Scholar, Continents | 6/10 | T136 | 1/10 | T165 |
+| Balanced, Continents | 10/10 | T131 | 1/10 | T171 |
+| Rusher, Frontier | 6/10 | T92 | 3/20 | T104 |
+| Exploiter, Continents | — | — | 1/10 | T164 |
+
+The Prince Continents profiles use six civilizations. The Prince Frontier
+profile uses four. The exploiter won by culture, matching the balanced
+profile’s win rate.
 
 ## Why 200 turns
 

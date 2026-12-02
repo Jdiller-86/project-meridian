@@ -9,6 +9,7 @@ import {
 import { governmentRow } from './governmentChoice.js';
 import { art, eras, governmentBenefit, techKey, unlocks } from './codexEntries.js';
 import { codexLink } from './codexLinks.js';
+import { turnsToFinish } from './cityPlanning.js';
 
 import { advisorSeal } from './advisorSeal.js';
 
@@ -76,7 +77,7 @@ export class TechTreeModal {
     }, { passive: false });
     let drag: { id: number; x: number; y: number; left: number; top: number; moved: boolean } | null = null;
     this.scroll.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, summary, input')) return;
+      if (this.filterAvailable || e.button !== 0 || (e.target as HTMLElement).closest('button, a, summary, input')) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: this.scroll.scrollLeft, top: this.scroll.scrollTop, moved: false };
     });
     this.scroll.addEventListener('pointermove', (e) => {
@@ -125,11 +126,26 @@ export class TechTreeModal {
       if (entry.x <= probe) active = entry;
     }
     for (const entry of this.eraStarts) {
-      entry.btn.setAttribute('aria-pressed', String(entry === active));
+      entry.btn.setAttribute('aria-pressed', String(!this.filterAvailable && entry === active));
     }
   }
 
+  private showAvailable(enabled: boolean) {
+    this.filterAvailable = enabled;
+    this.board.classList.toggle('filter-available', enabled);
+    if (enabled) this.board.classList.remove('has-focus');
+    this.nav.querySelector('.available-toggle')?.setAttribute('aria-pressed', String(enabled));
+    this.scroll.setAttribute('aria-label', enabled ? 'Available research choices' : 'Technology tree by prerequisite depth');
+    this.syncActiveEra();
+  }
+
+  private panTo(left: number, top: number) {
+    this.scroll.scrollTo({ left: Math.max(0, left), top: Math.max(0, top),
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+
   private setPathFocus(techId: string | null) {
+    if (this.filterAvailable) return;
     this.board.classList.toggle('has-focus', Boolean(techId));
     const prereqs = techId ? ancestors(techId) : null;
     const unlocksSet = techId ? dependentsMap.get(techId) ?? null : null;
@@ -175,8 +191,9 @@ export class TechTreeModal {
     if (!this.dialog.open || state === this.renderedState) return;
     this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
-    const width = touch ? 284 : 268,
-      height = touch ? 206 : 164;
+    const width = Math.min(touch ? 284 : 268, this.scroll.clientWidth - 2 * margin);
+    // Narrow columns need another touch-sized row for discoveries with several unlocks.
+    const height = touch ? (width < 268 ? 284 : 236) : 194;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
@@ -221,8 +238,10 @@ export class TechTreeModal {
     const rows = Math.max(...[...columns.values()].map((ids) => ids.length));
     const sizeX = (Math.max(...columns.keys()) + 1) * (width + gapX) - gapX + 2 * margin;
     const sizeY = top + rows * (height + gapY) - gapY + margin;
-    this.board.style.width = sizeX + 'px';
-    this.board.style.height = sizeY + 'px';
+    this.board.style.setProperty('--tree-width', sizeX + 'px');
+    this.board.style.setProperty('--tree-height', sizeY + 'px');
+    this.board.style.setProperty('--card-width', width + 'px');
+    this.board.style.setProperty('--card-height', height + 'px');
     svg.setAttribute('width', String(sizeX));
     svg.setAttribute('height', String(sizeY));
     for (const [d, ids] of [...columns].sort(([a], [b]) => a - b)) {
@@ -259,8 +278,12 @@ export class TechTreeModal {
       jump.type = 'button';
       const count = document.createElement('small');
       count.textContent = `${done}/${techs.length}`;
+      jump.className = 'era-jump';
       jump.append(name + ' ', count);
-      jump.onclick = () => this.scroll.scrollTo({ left: Math.max(0, start - margin), top: 0, behavior: 'smooth' });
+      jump.onclick = () => {
+        this.showAvailable(false);
+        this.panTo(start - margin, 0);
+      };
       this.nav.append(jump);
       this.eraStarts.push({ era: i + 1, x: start, btn: jump });
     }
@@ -271,18 +294,14 @@ export class TechTreeModal {
     if (available.size > 0) {
       const availBtn = document.createElement('button');
       availBtn.type = 'button';
-      availBtn.setAttribute('aria-pressed', String(this.filterAvailable));
+      availBtn.className = 'available-toggle';
       const badge = document.createElement('small');
       badge.textContent = String(available.size);
       availBtn.append('Available ', badge);
       availBtn.onclick = () => {
-        this.filterAvailable = !this.filterAvailable;
-        availBtn.setAttribute('aria-pressed', String(this.filterAvailable));
-        this.board.classList.toggle('filter-available', this.filterAvailable);
-        if (this.filterAvailable) {
-          const first = this.board.querySelector<HTMLElement>('.tech-card.available');
-          if (first) this.scroll.scrollTo({ left: Math.max(0, first.offsetLeft - margin), top: Math.max(0, first.offsetTop - top), behavior: 'smooth' });
-        }
+        this.showAvailable(!this.filterAvailable);
+        const target = this.filterAvailable ? null : this.board.querySelector<HTMLElement>('.tech-card.active, .tech-card.available');
+        this.scroll.scrollTo({left: target ? Math.max(0, target.offsetLeft - margin) : 0, top: target ? Math.max(0, target.offsetTop - top) : 0});
       };
       this.nav.append(availBtn);
     }
@@ -291,12 +310,13 @@ export class TechTreeModal {
       currentBtn.type = 'button';
       currentBtn.textContent = 'Current';
       currentBtn.onclick = () => {
+        this.showAvailable(false);
         const activeCard = this.board.querySelector<HTMLElement>('.tech-card.active');
-        if (activeCard) this.scroll.scrollTo({ left: Math.max(0, activeCard.offsetLeft - margin), top: Math.max(0, activeCard.offsetTop - top), behavior: 'smooth' });
+        if (activeCard) this.panTo(activeCard.offsetLeft - margin, activeCard.offsetTop - top);
       };
       this.nav.append(currentBtn);
     }
-    this.board.classList.toggle('filter-available', this.filterAvailable && available.size > 0);
+    this.showAvailable(this.filterAvailable && available.size > 0);
     let rail = 0;
     for (const tech of TECH_LIST) {
       const { x, y } = positions.get(tech.id)!;
@@ -334,8 +354,6 @@ export class TechTreeModal {
       Object.assign(card.style, {
         left: x + 'px',
         top: y + 'px',
-        width: width + 'px',
-        height: height + 'px',
       });
       const heading = document.createElement('div');
       heading.className = 'tech-status';
@@ -362,21 +380,22 @@ export class TechTreeModal {
       details.replaceChildren(img, copy);
       const cost = document.createElement('span');
       cost.className = 'tech-cost';
-      const science = researchCost(civ, tech, state),
-        turns = Math.max(1, Math.ceil((science - civ.techProgress) / scienceGain));
+      cost.id = 'research-cost-' + tech.id;
+      const science = researchCost(civ, tech, state);
+      const turns = turnsToFinish(science, civ.techProgress, scienceGain);
       cost.textContent =
         (active ? civ.techProgress + '/' : '') +
         science +
         ' science' + (civ.researchBoosts?.[tech.id] ? ' · ' + civ.researchBoosts[tech.id] + ' saved by insight' : '') +
         (known || status === 'Locked'
           ? ''
-          : scienceGain
-            ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns')
-            : ' · No income');
+          : turns !== null
+            ? ' · About ' + turns + (turns === 1 ? ' turn' : ' turns')
+            : ' · No science income');
       const purpose = document.createElement('p');
       purpose.className = 'tech-purpose';
+      purpose.id = 'research-payoff-' + tech.id;
       purpose.textContent = tech.purpose;
-      purpose.title = tech.purpose;
       card.append(heading, details, cost, purpose);
       if (tech.insight && !known && !civ.researchBoosts?.[tech.id]) {
         const hint = document.createElement('small');
@@ -405,6 +424,7 @@ export class TechTreeModal {
         choose.className = 'tech-choice hud-btn hud-btn-primary';
         choose.textContent = civ.activeTechId ? 'Switch' : 'Research';
         choose.setAttribute('aria-label', (civ.activeTechId ? 'Switch research' : 'Start research') + ': ' + tech.name);
+        choose.setAttribute('aria-describedby', purpose.id + ' ' + cost.id);
         choose.onclick = () => {
           if (this.select(civ.id, tech.id) && this.prompted) this.dialog.close();
         };

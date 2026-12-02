@@ -150,20 +150,25 @@ function cityOwnedTiles(state: GameState, city: City): Array<{ tile: Tile; index
   return owned;
 }
 
+export function rankedCitizenPlots(candidates: { tile: Tile }[], civ: Civilization, city?: City) {
+  const focus = city?.focus ?? 'balanced';
+  const plots = candidates.map(({ tile }) => {
+    const yields = tileYields(tile, civ, city);
+    const { food, prod, trade } = yields;
+    const score = focus === 'balanced' ? food * 1.4 + prod * 1.3 + trade :
+      food + prod + trade + 2 * (focus === 'food' ? food : focus === 'production' ? prod : trade);
+    const locked = city?.lockedTiles.some(p => p.x === tile.x && p.y === tile.y) ?? false;
+    return { tile, yields, score, locked };
+  });
+  return plots.sort((a, b) => Number(b.locked) - Number(a.locked) ||
+    Number(!!b.tile.improvement) - Number(!!a.tile.improvement) || b.score - a.score);
+}
+
 export function cityWorkforce(state: GameState, city: City) {
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
-  const plots = cityOwnedTiles(state, city)
-    .filter(({ tile }) => tile.x !== city.pos.x || tile.y !== city.pos.y)
-    .map(({ tile }) => {
-      const yields = tileYields(tile, civ, city);
-      const { food, prod, trade } = yields;
-      const score = city.focus === 'balanced' ? food * 1.4 + prod * 1.3 + trade :
-        food + prod + trade + 2 * (city.focus === 'food' ? food : city.focus === 'production' ? prod : trade);
-      const locked = city.lockedTiles.some(p => p.x === tile.x && p.y === tile.y);
-      return { tile, yields, score, locked };
-    });
-  plots.sort((a, b) => Number(b.locked) - Number(a.locked) ||
-    Number(!!b.tile.improvement) - Number(!!a.tile.improvement) || b.score - a.score);
+  const candidates = cityOwnedTiles(state, city)
+    .filter(({ tile }) => tile.x !== city.pos.x || tile.y !== city.pos.y);
+  const plots = rankedCitizenPlots(candidates, civ, city);
   const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
   const warWeariness = Math.min(BALANCE.warWeariness.maxPenalty, wearyWars(state, civ.id));
   const happyCap = Math.max(1, 3 + luxuries.length + buildingBonus(city.buildings, 'happiness') - warWeariness);

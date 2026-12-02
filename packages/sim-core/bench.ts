@@ -6,6 +6,7 @@ import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNI
 import {
   applyCommand,
   atWar,
+  buildThreatMap,
   canFormAlliance,
   canLaunch,
   caravanDestinations,
@@ -14,8 +15,10 @@ import {
   createInitialGameState,
   getAvailableBuilds,
   getAvailableTechs,
+  getTileIndex,
   getReachableTiles,
   growthPlots,
+  hasBit,
   isEliminated,
   knowsCity,
   peaceBlock,
@@ -40,6 +43,7 @@ import {
 import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateBehaviorTargets, evaluateHumanRelations, evaluateOutcomeTargets, HUMAN_RELATION_TARGETS, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
 import { rotatedRoster } from './bench/rotation.js';
 import { applyStartPolicy, startPolicyFor } from './bench/startPolicy.js';
+import { garrisonStrength } from './bench/cityDefense.js';
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -258,6 +262,10 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   const fighting = state.civs.some(
     (r) => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civId, r.id),
   );
+  const danger = buildThreatMap(state, civId);
+  const visibleHostiles = Object.values(state.units).filter(u =>
+    !u.transportId && UNITS_BY_ID[u.typeId]!.attack > 0 && atWar(state, civId, u.ownerCivId) &&
+    hasBit(civ().visibleBitset, getTileIndex(u.pos.x, u.pos.y, state.map.width)));
   for (const city of myCities) {
     while (state.cities[city.id]?.pendingImprovements) {
       const plot = growthPlots(state, state.cities[city.id]!).sort(
@@ -268,13 +276,9 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     }
     const liveCity = state.cities[city.id]!;
     const curProj = liveCity.productionQueue[0];
-    const cityThreat = Object.values(state.units).some(
-      (e) =>
-        !e.transportId &&
-        UNITS_BY_ID[e.typeId]!.attack > 0 &&
-        atWar(state, civId, e.ownerCivId) &&
-        chebyshevDistance(e.pos, liveCity.pos, state.map.width) <= 4,
-    );
+    const tileIndex = getTileIndex(liveCity.pos.x, liveCity.pos.y, state.map.width);
+    // Nearby troops are an advance warning for production and garrison planning.
+    const cityThreat = visibleHostiles.some(u => chebyshevDistance(u.pos, liveCity.pos, state.map.width) <= 4);
     // Human city focus: food at pop 1, production for wonders/projects/local threat/rusher, trade for economist/scholar.
     const wantFocus =
       curProj?.kind === 'wonder' || curProj?.kind === 'project' || cityThreat || style === 'rusher'
@@ -287,13 +291,12 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     if (wantFocus !== liveCity.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus: wantFocus });
     // Human rush-buy for core infrastructure (economist banks gold for the World Bank once reserve >= 4,000g).
     const savingBank = style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
-    if (cityThreat && style !== 'rusher') {
-      const guarded = Object.values(state.units).some(
-        (u) => u.ownerCivId === civId && !u.transportId && u.pos.x === liveCity.pos.x && u.pos.y === liveCity.pos.y,
-      );
-      if (!guarded) {
+    const immediateThreat = danger[tileIndex]!;
+    if (immediateThreat && style !== 'rusher') {
+      const defense = garrisonStrength(state, liveCity);
+      if (immediateThreat > defense) {
         const def = getAvailableBuilds(state, liveCity).units
-          .filter((u) => u.defense > 0 && u.domain === 'land' && !u.canFoundCity)
+          .filter((u) => u.attack > 0 && u.domain === 'land')
           .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
         if (def && civ().gold >= productionGoldPrice(civ(), { kind: 'unit', id: def.id }, 0)) {
           issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: def.id });

@@ -1,3 +1,4 @@
+import { orderName, productionForecast, productionRate, turnsToFinish, type CityPage } from './cityPlanning.js';
 import { programReward, projectArt } from './cityPrograms.js';
 import { insightNote } from './insightNote.js';
 import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
@@ -15,7 +16,6 @@ import { offices, portrait } from './AdvisorCouncil.js';
 import { unitPortrait } from './unitArt.js';
 import './cityScreen.css';
 
-type Order = City['productionQueue'][number];
 const asset = (name: string) => '/assets/city-ledger/' + name + '.webp';
 const improvementArt = (key: string) => '/assets/improvements/' + key + '.webp';
 const yieldNames = {food: 'food', prod: 'production', trade: 'trade'};
@@ -58,10 +58,6 @@ function entry(name: string, detail: string, src?: string, stats?: string) {
   row.append(copy);
   return row;
 }
-function orderName(order: Order) {
-  return (order.kind === 'unit' ? UNITS_BY_ID[order.id] : BUILDINGS_BY_ID[order.id])!.name;
-}
-
 export class CityScreen {
   private cityId = '';
   private section = 'production';
@@ -111,7 +107,7 @@ export class CityScreen {
     id('btn-rush-buy').onclick = () => this.requireConfirm('rush', () => this.dispatch({ type: 'RUSH_BUY', cityId: this.cityId }));
   }
 
-  open(cityId: string, section: 'production' | 'improvements' | 'trade' | 'loyalty' = 'production') {
+  open(cityId: string, section: CityPage = 'production') {
     this.clearConfirm();
     this.earthworks = false;
     this.cityId = cityId;
@@ -195,8 +191,7 @@ export class CityScreen {
   private production(state: GameState, city: City, civ: Civilization, output: number) {
     const avail = getAvailableBuilds(state, city);
     const recommendations = productionRecommendations(state, city, avail);
-    const rateFor = (id: string) => id === 'world_bank' ? 1 :
-      output * (id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
+    const rateFor = (id: string) => productionRate(civ,id,output);
     const head = city.productionQueue[0];
     const current = id('city-active-prod');
     const rush = id('btn-rush-buy') as HTMLButtonElement;
@@ -212,8 +207,8 @@ export class CityScreen {
     else {
       const cost = getProductionItemCost(head.kind, head.id, civ);
       const fixed = head.id === 'world_bank';
-      const rate = rateFor(head.id);
-      const left = Math.max(1, Math.ceil((cost - city.productionProgress) / rate));
+      const forecast = productionForecast(state,city,civ,output,avail);
+      const left = forecast.turns;
       const ready = isProductionAvailable(avail, head);
       const project = el('div');
       project.className = 'current-project';
@@ -223,7 +218,7 @@ export class CityScreen {
       current.append(project,
         progress('City production', city.productionProgress, cost),
         el('p', Math.floor(city.productionProgress) + ' / ' + cost + (fixed ? ' turns' : ' production') + ' · ' +
-          (!ready ? 'Paused' : rate <= 0 ? 'No production' : left + (left === 1 ? ' turn remaining' : ' turns remaining'))));
+          (forecast.detail || left + (left === 1 ? ' turn remaining' : ' turns remaining'))));
       const price = productionGoldPrice(civ,head,city.productionProgress);
       rush.textContent = (this.confirmKey === 'rush' ? 'Confirm rush · ' : 'Rush buy · ') + price + ' gold';
       const mustBuild = head.kind === 'wonder' || !!BUILDINGS_BY_ID[head.id]?.program;
@@ -276,14 +271,24 @@ export class CityScreen {
       const row = entry(def.name, 'attack' in def ? def.role : def.description + insightNote(state, civ, def.id), kind === 'unit' ? unitPortrait(def.id) : projectArt(def.id), stats);
       const choice = el('div');
       choice.className = 'city-price';
-      choice.append(el('small', cost + (def.id === 'world_bank' ? ' turns' : ' prod.')));
       const queued = kind !== 'unit' && city.productionQueue.some(p => p.id === def.id);
       const btn = action(queued ? 'Queued' : 'Queue', (queued ? 'Queued ' : 'Queue ') + def.name, 'add-' + def.id, () =>
         this.dispatch({ type: 'QUEUE_PRODUCTION', cityId: city.id, kind, id: def.id }));
-      const rate = rateFor(def.id);
       const progress = head || def.id === 'world_bank' ? 0 : city.productionProgress;
-      const turns = Math.max(1, Math.ceil((cost - progress) / rate));
-      const estimate = rate > 0 ? 'About ' + turns + (turns === 1 ? ' turn' : ' turns') + ' to finish once work begins.' :
+      const turns = turnsToFinish(cost, progress, rateFor(def.id));
+      const duration = turns === null ? '' : turns + (turns === 1 ? ' turn' : ' turns');
+      const payoff = row.querySelector('small')!;
+      payoff.id = 'production-payoff-' + def.id;
+      let costAndTime = cost + (def.id === 'world_bank' ? ' turns' : ' production');
+      if (!queued && def.id !== 'world_bank') {
+        costAndTime += duration ? ' · About ' + duration + (head ? ' of work' : ' to finish') : ' · No production income';
+      }
+      const priceLabel = el('small', costAndTime);
+      priceLabel.className = 'project-estimate';
+      priceLabel.id = 'production-cost-' + def.id;
+      payoff.parentElement!.append(priceLabel);
+      btn.setAttribute('aria-describedby', payoff.id + ' ' + priceLabel.id);
+      const estimate = duration ? 'About ' + duration + ' to finish once work begins.' :
         'The city needs to produce more before it can finish this order.';
       btn.dataset.tip = queued ? def.name + ' is already in this city’s queue.' :
         (head ? 'Add ' + def.name + ' after ' + (city.productionQueue.length === 1 ? 'the current order' :
@@ -324,7 +329,7 @@ export class CityScreen {
 
   private citizens(city: City, workforce: ReturnType<typeof cityWorkforce>, y: ReturnType<typeof computeCityYields>) {
     const needed = foodToGrow(city.population);
-    const turns = y.netFood > 0 ? Math.max(1, Math.ceil((needed - city.foodProgress) / y.netFood)) : 0;
+    const turns = turnsToFinish(needed,city.foodProgress,y.netFood);
     const growth = entry('Population ' + city.population, turns ? 'Next citizen in ' + turns + (turns === 1 ? ' turn' : ' turns') : 'Growth stalled', asset('citizens'));
     id('city-growth').replaceChildren(growth, progress('Population growth', city.foodProgress, needed),
       el('p', Math.floor(city.foodProgress) + ' / ' + needed + ' food stored'),

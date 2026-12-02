@@ -17,7 +17,7 @@ import { SoundManager } from './audio/SoundManager.js';
 import { CIVS_BY_ID, UNITS_BY_ID, SCENARIOS } from '@meridian/content';
 import {
   applyCommand,
-  createInitialGameState, createScenarioGame,
+  createSoloCampaign, createScenarioGame,
   getTileVisibility,
   isEliminated,
   runAiTurn,
@@ -94,7 +94,9 @@ async function bootstrap(): Promise<void> {
   const refreshHistory = bindEventHistory(() => history, () => state);
   sound.setCampaign(state.civs.find(c => c.isHuman)!, campaign.isNew ? 'start' : 'load');
   const hudRoot = document.getElementById('hud')!;
-  let selectedUnitId: string | null = foundingSettler(state)?.id ?? null;
+  const openingUnit = (position: GameState, tutorial?: string) => foundingSettler(position)?.id ??
+    (tutorial?.includes('first:') && position.turn <= 3 ? nextReadyUnit(position,null)?.id : null) ?? null;
+  let selectedUnitId: string | null = openingUnit(state,campaign.tutorial);
   if (resume?.id === campaignId && (!resume.unit || state.units[resume.unit]?.ownerCivId === state.civs.find(c => c.isHuman)?.id))
     selectedUnitId = resume.unit;
 
@@ -102,6 +104,14 @@ async function bootstrap(): Promise<void> {
   let mapView: IsoMapView;
   let hud: HudController;
   let guide: CampaignGuide;
+
+  // Keep early orders and normal end-turn saves in order, even if compression finishes out of order.
+  let writingSave = Promise.resolve();
+  function saveCurrent(tutorial?: string) {
+    const slot = campaignId, position = state, entries = history.slice();
+    writingSave = writingSave.catch(() => {}).then(() => saveGameState(slot,position,entries,tutorial));
+    return writingSave;
+  }
 
   const syncAll = (nextState: GameState, events: SimEvent[] = [], musicChange: 'start' | 'load' | 'update' = 'update') => {
     if (musicChange !== 'update') rally.close();
@@ -146,14 +156,17 @@ async function bootstrap(): Promise<void> {
     const boarding = res.events.find(e => e.type === 'CARGO_CHANGED' && e.embarked);
     if (boarding?.type === 'CARGO_CHANGED' && current?.id === boarding.unitId) {
       selectedUnitId = boarding.shipId;
-    } else if (finished) {
-      selectedUnitId = nextReadyUnit(res.nextState, current.id, Object.keys(state.units))?.id ?? null;
+    } else if (finished || (guide.firstCampaign && state.turn <= 3 && cmd.type === 'FOUND_CITY' && res.events.some(e => e.type === 'CITY_FOUNDED'))) {
+      selectedUnitId = nextReadyUnit(res.nextState, current?.id ?? null, Object.keys(state.units))?.id ?? null;
     }
     const { records, notices } = campaignEvents(state, res.nextState, res.events);
     history.push(...records);
     const previousCities = state.cities;
     syncAll(res.nextState, res.events);
     void showNotices(notices);
+    if (guide.firstCampaign && !shared && !busy && state.turn <= 3 && res.events.length &&
+        !res.events.some(event => event.type === 'COMMAND_REJECTED'))
+      void saveCurrent(guide.progress).catch(() => hud.showToast('Could not save this order. Use Save to try again.'));
     if (previousCities !== state.cities) {
       const player = state.civs.find(c => c.isHuman)!;
       const needsProduction = Object.values(state.cities).some(city => {
@@ -207,7 +220,7 @@ async function bootstrap(): Promise<void> {
       let recordError: string | undefined;
       const events = issueCommand({type:'UPGRADE_UNIT', unitId, targetTypeId}, reason => { recordError = reason; });
       return {events, recordError};
-    }, arrival, shared ? undefined : () => saveGameState(campaignId, state, history, guide.progress));
+    }, arrival, shared ? undefined : () => saveCurrent(guide.progress));
 
   async function offerTurnBriefing() {
     const human = state.civs[state.activeCivIndex]!;
@@ -215,7 +228,7 @@ async function bootstrap(): Promise<void> {
     if (human.pendingEraTech) {
       await reviewUpgrades(true);
       issueCommand({type:'ACKNOWLEDGE_ERA', civId:human.id, techId:human.pendingEraTech});
-      if (!shared) await saveGameState(campaignId, state, history, guide.progress).catch(() =>
+      if (!shared) await saveCurrent(guide.progress).catch(() =>
         hud.showToast('Could not save the era review. Use Save to try again.'));
     }
     const tier = pendingGovernmentTier(human);
@@ -223,7 +236,7 @@ async function bootstrap(): Promise<void> {
     const choice = await chooseGovernment(tier, human.governmentId);
     issueCommand(choice ? {type:'ADOPT_GOVERNMENT', civId:human.id, governmentId:choice}
       : {type:'DEFER_GOVERNMENT', civId:human.id, techId:tier.id});
-    if (!shared) await saveGameState(campaignId, state, history, guide.progress).catch(() =>
+    if (!shared) await saveCurrent(guide.progress).catch(() =>
       hud.showToast('Could not save this decision. Use Save to try again.'));
   }
 
@@ -270,18 +283,27 @@ async function bootstrap(): Promise<void> {
   }
 
   const resumeGuide = async (saved?: string) => {
-    if (saved === 'welcome') saved = await guide.welcome() ? 'tour:overview' : undefined;
+    if (saved === 'welcome') {
+      saved = await guide.welcome() ? 'tour:overview' : undefined;
+      if (!saved && !shared) await saveCurrent().catch(() => hud.showToast('Could not save tutorial preferences.'));
+    }
     if (!saved?.startsWith('tour:')) {
       guide.restore(saved);
       return;
     }
+    const [step, priorGuide] = saved.slice(5).split('|');
+    const returnTo = priorGuide === undefined ? 'field:' : priorGuide || undefined;
     guide.restore();
     const ready = nextReadyUnit(state, null);
     if (!selectedUnitId && ready) selectUnit(ready.id);
-    const saveProgress = (progress: string) => shared ? Promise.resolve() : saveGameState(campaignId, state, history, progress).catch(() =>
-      hud.showToast('Could not save tutorial progress. Use Save to try again.'));
-    await showInterfaceTour(saved.slice(5), saveProgress);
-    guide.restore('field:');
+    const saveProgress = (progress: string) => {
+      if (shared) return Promise.resolve();
+      const marker = progress === 'field:' ? returnTo : priorGuide === undefined ? progress : progress + '|' + priorGuide;
+      return saveCurrent(marker).catch(() =>
+        hud.showToast('Could not save tutorial progress. Use Save to try again.'));
+    };
+    await showInterfaceTour(step || 'overview', saveProgress);
+    guide.restore(returnTo);
   };
 
   function showScenarioOpening() {
@@ -291,9 +313,9 @@ async function bootstrap(): Promise<void> {
   }
   const startFresh = (fresh:GameState, guided = false) => storageAction(async () => {
     const opening = openingHistory(fresh);
-    await saveGameState(campaignId, state, history, guide.progress);
+    await saveCurrent(guide.progress);
     const id = newSlot('campaign');
-    await saveGameState(id, fresh, opening);
+    await saveGameState(id, fresh, opening, guided ? 'welcome' : undefined);
     campaignId = id;
     history = opening;
     selectedUnitId = foundingSettler(fresh)?.id ?? null;
@@ -304,7 +326,7 @@ async function bootstrap(): Promise<void> {
     if (fresh.scenarioId) showScenarioOpening();
     else hud.promptDecisions();
   }, 'Could not start the campaign. Check browser storage and try again.');
-  const newCampaign = () => setup.open(s => startFresh(createInitialGameState(s.seed,s.width,s.height,s.opponents+1,s.player,s.difficulty,
+  const newCampaign = () => setup.open(s => startFresh(createSoloCampaign(s.seed,s.width,s.height,s.opponents+1,s.player,s.difficulty,
     {worldType:s.worldType,startingForces:s.startingForces}), s.guided));
   document.getElementById('endgame-scenarios')!.onclick = () => {
     const next = SCENARIOS[SCENARIOS.findIndex(s => s.id === state.scenarioId) + 1];
@@ -361,7 +383,7 @@ async function bootstrap(): Promise<void> {
         const { records, notices } = campaignEvents(state, end.nextState, end.events);
         history.push(...records);
         syncAll(end.nextState, end.events);
-        await showNotices(notices);
+        await showNotices(notices.filter(notice => !notice.journalOnlyBetweenTurns));
         const fastPlayback = settings.fastRivalTurns();
         while (!state.winner && !isEliminated(state, human) && !state.civs[state.activeCivIndex]!.isHuman) {
           // Even in fast playback, yield between seats so the browser can paint and handle input.
@@ -419,7 +441,7 @@ async function bootstrap(): Promise<void> {
               ' · ' + UNITS_BY_ID[unit.typeId]!.name + ' moves';
             history.push(...step.records);
             syncAll(step.nextState, step.events);
-            await showNotices(step.notices);
+            await showNotices(step.notices.filter(notice => !notice.journalOnlyBetweenTurns));
             if (!fastPlayback && step.events.length) {
               const battle = step.events.some(e => e.type === 'COMBAT_RESOLVED' || e.type === 'RANGED_ATTACK_RESOLVED');
               await wait(battle ? 850 : 230);
@@ -432,7 +454,7 @@ async function bootstrap(): Promise<void> {
           if (next) selectUnit(next.id, next.pos);
         }
         if (continueConquest || state.turn % 5 === 0 || state.winner || isEliminated(state,human)) recordCampaign(campaignId,state,history);
-        await saveGameState(campaignId, state, history, guide.progress).catch(() =>
+        await saveCurrent(guide.progress).catch(() =>
             hud.showToast('Autosave failed. Use Save to try a manual save.'),
           );
         await offerTurnBriefing();
@@ -458,10 +480,11 @@ async function bootstrap(): Promise<void> {
         const {choice} = await openSaveLibrary('load', campaignId);
         if (!choice) return;
         const {info, game:loaded} = choice;
-        if (campaignId !== info.campaignId) await saveGameState(campaignId, state, history, guide.progress);
+        if (campaignId !== info.campaignId) await saveCurrent(guide.progress);
+        else await writingSave.catch(() => {});
         await saveGameState(info.campaignId, loaded.state, loaded.history, loaded.tutorial);
         campaignId = info.campaignId;
-        selectedUnitId = foundingSettler(loaded.state)?.id ?? null;
+        selectedUnitId = openingUnit(loaded.state,loaded.tutorial);
         history = loaded.history;
         syncAll(loaded.state, [], 'load');
         mapView.centerOnHome();
@@ -478,18 +501,23 @@ async function bootstrap(): Promise<void> {
     },
   });
   const returnToMainMenu = () => storageAction(async () => {
-    if (!shared) await saveGameState(campaignId, state, history, guide.progress);
+    if (!shared) await saveCurrent(guide.progress);
     location.reload();
   }, 'Could not save your campaign. Please try again.');
   document.getElementById('btn-main-menu')!.onclick = returnToMainMenu;
   document.getElementById('endgame-main-menu')!.onclick = returnToMainMenu;
 
-  guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => mapView.locateGuideTile(), () => {
+  guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => mapView.locateGuideTile(guide.firstCampaign && state.turn <= 3), () => {
       if (shared) return;
       void storageAction(async () => {
-        await saveGameState(campaignId, state, history, guide.progress);
+        await saveCurrent(guide.progress);
       }, 'Could not save tutorial preferences. Use Save to try again.');
-    }, () => { void resumeGuide('tour:overview'); });
+    }, () => resumeGuide('tour:overview|' + (guide.progress ?? '')));
+  document.getElementById('turn-decisions')!.addEventListener('close', () => {
+    if (!guide.firstCampaign || state.turn !== 1 || selectedUnitId) return;
+    const escort = nextReadyUnit(state,null);
+    if (escort) selectUnit(escort.id,escort.pos);
+  });
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   const { IsoMapView: MapRenderer } = await import('./renderer/IsoMapView.js');
   mapView = await MapRenderer.create(container, state, {
@@ -536,7 +564,7 @@ async function bootstrap(): Promise<void> {
     hudRoot.inert = true;
     try {
       try {
-        await saveGameState(campaignId, state, history, guide.progress);
+        await saveCurrent(guide.progress);
         sessionStorage.setItem(resumeKey, JSON.stringify({id:campaignId, unit:selectedUnitId}));
       } catch { throw new Error('Could not save your campaign. Please try again.'); }
       await activate();
@@ -551,6 +579,8 @@ async function bootstrap(): Promise<void> {
   if (!shared) updates.enterCampaign(saveAndResume);
   container.querySelector('canvas')?.focus({ preventScroll: true });
   await resumeGuide(campaign.tutorial);
+  if (campaign.isNew && campaign.tutorial === 'first:')
+    document.querySelector<HTMLElement>('#btn-found-city:enabled')?.focus({preventScroll:true});
   if (campaign.isNew && state.scenarioId) showScenarioOpening();
   else {
     await showNotices(wartimeSummary(state));

@@ -1,0 +1,31 @@
+#city-overview { width:min(53rem,calc(100vw - 1.4rem)); }
+#city-overview[open] { display:flex; flex-direction:column; }
+#city-overview > header { flex:none; margin:0 10px; }
+#city-overview .folio-body { display:block; min-height:0; max-height:none; overflow:auto; overscroll-behavior:contain; }
+#city-overview header img.overview-seal { width:3.1rem; height:3.1rem; object-fit:contain; }
+#city-overview h2, #overview-position, #overview-order { margin:0; }
+#overview-position { color:#5d4b35; font-variant-numeric:tabular-nums; }
+#overview-order { padding:.65rem 0; }
+#overview-cities, .overview-outlook { list-style:none; margin:0; padding:0; }
+#overview-columns, #overview-cities > li { display:grid; grid-template-columns:minmax(7rem,1fr) minmax(9rem,1.25fr) minmax(12rem,1.75fr); align-items:start; gap:.85rem; padding:.8rem 0; border-top:1px solid #b59c75; }
+#overview-columns { padding:.3rem 0; border:0; color:#604c32; font:600 .88rem var(--font-body); }
+#overview-columns[hidden] { display:none; }
+#overview-cities h3 { margin:0; font:600 1.15rem var(--font-display); color:#344a3c; }
+#overview-cities small { display:block; margin-top:2px; font:400 .88rem/1.3 var(--font-body); color:#574731; }
+#overview-cities .overview-link { color:#30483c; font:600 .98rem/1.25 var(--font-body); background:transparent; border:0; border-radius:0; text-decoration:underline; text-decoration-color:#9a8866; text-underline-offset:3px; text-align:left; padding:.22rem .1rem; }
+#overview-cities .overview-link:is(:hover,:focus-visible) { color:#773b29; }
+#overview-cities .overview-attention { color:#783d28; }
+@media (max-width:600px) {
+  #overview-columns { display:none; }
+  #overview-cities > li { grid-template-columns:1fr; gap:.25rem; padding:.65rem 0; }
+  #overview-cities .overview-identity small { display:inline; }
+  .overview-identity small + small::before { content:" · "; }
+  .overview-production { display:flex; align-items:center; flex-wrap:wrap; gap:0 .55rem; }
+  .overview-production small { margin-top:0; }
+}
+@media (max-width:600px), (pointer:coarse) {
+  #overview-cities .overview-link { min-height:44px; min-width:44px; }
+}
+
+.city-context-line { display:flex; align-items:center; gap:.7rem; }
+#city-all { padding:.15rem .35rem; border:0; background:transparent; color:#30483c; font:600 .9rem var(--font-body); text-decoration:underline; text-underline-offset:3px; }

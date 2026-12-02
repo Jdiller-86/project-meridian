@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, TECH_LIST } from '@meridian/content';
 import {
-  ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, originalCapitalIds, ownsOriginalCapital, victoryProgress,
+  ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, knowsCity, originalCapitalIds, ownsOriginalCapital, victoryProgress,
   type Civilization, type GameState,
 } from '@meridian/sim-core';
 
@@ -31,7 +31,7 @@ export function campaignPath(state: GameState, path: Path) {
 const requirement = (label: string, done: boolean, status: string) => ({label, done, status});
 const measure = (label: string, value: number, target: number) => ({label, value, target});
 
-export function pathStatus(state: GameState, civ: Civilization, path: Path) {
+export function pathStatus(state: GameState, civ: Civilization, path: Path, viewer = civ) {
   const cities = Object.values(state.cities);
   const owned = cities.filter(c => c.ownerCivId === civ.id);
   const holds = (id: string) => owned.some(c => c.wonders?.includes(id));
@@ -101,7 +101,8 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
     const rich = civ.gold >= ECONOMIC_TARGET;
     const funds = civ.gold.toLocaleString('en-US') + ' gold';
     const elsewhere = cities.some(c => c.id !== capital?.id && c.wonders?.includes('world_bank'));
-    const bankStatus = bank ? 'Built in ' + capital!.name : building ? (capital.bankTurns ?? 0) + ' / ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns' :
+    const knownCapital = capital && knowsCity(viewer, capital, state.map.width);
+    const bankStatus = bank ? (knownCapital ? 'Built in ' + capital.name : 'Built') : building ? (capital.bankTurns ?? 0) + ' / ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns' :
       elsewhere ? 'Held elsewhere' : 'Unbuilt';
     const action = !capital ? (state.cities['city_' + civ.templateId + '_1'] ? 'Recover your original capital to house the World Bank.' :
       'Found your capital to begin building an economy.') :
@@ -110,7 +111,7 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
       !rich ? 'Save another ' + (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US') + ' gold.' :
       bank ? end : building ? 'Keep your treasury at or above the required minimum while construction finishes.' :
       'Queue the World Bank in ' + capital.name + ' and keep your treasury at the target for ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns.';
-    return { metric: funds, action, standing: funds + (bank ? ' · World Bank in ' + capital!.name : ' · World Bank ' + bankStatus.toLowerCase()),
+    return { metric: funds, action, standing: funds + (bank && knownCapital ? ' · World Bank in ' + capital.name : ' · World Bank ' + bankStatus.toLowerCase()),
       measure: measure('Gold in treasury', civ.gold, ECONOMIC_TARGET),
       steps: [requirement('Accumulate ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold', rich, funds),
         requirement('Hold the World Bank in your capital', bank, bankStatus)] };

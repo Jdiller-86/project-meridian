@@ -10,6 +10,7 @@ import {
   getTileVisibility,
   pairKey,
   rebuildBorders,
+  recomputeVisibility,
   setBit,
   updateContacts,
 } from '@meridian/sim-core';
@@ -322,12 +323,13 @@ export async function prepareScene(scene) {
     rebuildBorders(state);
   }
   if (scene === 'war-dispatch') {
-    // A mid-game Greece with no army beside two armed, aggrieved neighbours:
-    // a war the AI war planner genuinely chooses (power, grievance, spoils).
+    // Rome and Egypt can see the undefended Greek capital. Greece is approaching
+    // a cultural victory, so both courts have a public reason to act this turn.
     const warriors = Object.values(state.units).filter(u => u.typeId === 'warrior');
     state.units = {};
     state.turn = 90;
     human.techProgress = 24;
+    human.culturalMilestones = CULTURAL_TARGET - 3;
     for (const other of state.civs.filter(c => c !== human && c.templateId !== 'barbarians')) {
       const hostile = ['rome', 'egypt'].includes(other.templateId);
       state.diplomacy[pairKey(human.id, other.id)] = {
@@ -342,7 +344,11 @@ export async function prepareScene(scene) {
         const id = other.templateId + '-legion-' + i;
         state.units[id] = { ...sample, id, typeId: 'swordsman', ownerCivId: other.id, pos: { ...capital.pos }, cargoUnitIds: [] };
       }
+      const patrol = state.units[other.templateId + '-legion-0'];
+      patrol.pos = {x:wrapX(home.pos.x + (other.templateId === 'rome' ? -2 : 2), state.map.width), y:home.pos.y};
+      state.map.tiles[getTileIndex(patrol.pos.x, patrol.pos.y, state.map.width)].terrain = 'grassland';
     }
+    for (const c of state.civs) recomputeVisibility(state, c.id);
   }
   if (scene === 'civic-discovery') {
     human.era = 2;

@@ -1026,9 +1026,17 @@ export class IsoMapView {
     this.dirty = true;
   }
 
-  locateGuideTile() {
+  locateGuideTile(immediate = false) {
     if (!this.guideDestination) return;
+    if (immediate) this.camera.stop();
     this.panToTile(this.guideDestination.x, this.guideDestination.y);
+    if (immediate) {
+      // The opening guide offers Enter immediately. Place the tile under the keyboard cursor first.
+      this.camera.x = this.camera.targetX;
+      this.camera.y = this.camera.targetY;
+      this.world.position.set(this.camera.x,this.camera.y);
+      this.dirty = true;
+    }
     this.app.canvas.focus({preventScroll:true});
   }
 
@@ -1359,6 +1367,9 @@ export class IsoMapView {
     const picked = isoToGrid(wx, wy);
     const selected = this.selectedUnitId && this.state.units[this.selectedUnitId];
     if (!selected) return picked;
+    // The tutorial marks an empty reachable plot. An adjacent garrison's label may overlap it.
+    if (this.moveMode === 'unit' && this.guideDestination?.y === picked.y &&
+        this.guideDestination.x === wrapX(picked.x,this.state.map.width)) return picked;
 
     // A nameplate or painted figure can extend over a neighboring diamond.
     // Resolve the same tile for the forecast and for an order at that point.

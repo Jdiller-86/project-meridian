@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CIV_LIST, DIFFICULTIES, type Difficulty } from '@meridian/content';
-import { createInitialGameState, restoreGameState, applyCommand, computeCityYields, computeEffectiveStrength, runAiTurn, isEliminated,
+import { createInitialGameState, createSoloCampaign, restoreGameState, applyCommand, computeCityYields, computeEffectiveStrength, runAiTurn, isEliminated,
   victoryProgress, getNeighbors8, getTileIndex, getTileVisibility, recomputeVisibility, pairKey, relation, type WorldType } from '../src/index.js';
 
 describe('campaign settings', () => {
@@ -28,6 +28,17 @@ describe('campaign settings', () => {
   it('keeps Prince as the default and grants the Chieftain treasury to the player', () => {
     expect(createInitialGameState(4).civs[0]!.gold).toBe(25);
     expect(createInitialGameState(4, 56, 36, 6, 'egypt', 'Chieftain').civs[0]!.gold).toBe(75);
+  });
+  it('draws reproducible solo opponents without changing who controls the campaign', () => {
+    const roster = (seed: number, count: number) => {
+      const state = createSoloCampaign(seed, 32, 22, count, 'egypt', 'Prince', {worldType:'Continents', startingForces:'Settler'});
+      expect(state.civs.filter(c => c.isHuman).map(c => c.templateId)).toEqual(['egypt']);
+      const seats = state.civs.filter(c => c.templateId !== 'barbarians').map(c => c.templateId);
+      expect(new Set(seats).size).toBe(count);
+      return seats;
+    };
+    expect(roster(42, 6)).toEqual(roster(42, 6));
+    expect(new Set([0, 1, 2, 3, 4, 5].map(seed => roster(seed, 2)[1])).size).toBeGreaterThan(1);
   });
   it('permutes seats without turning AI rivals into hotseat humans', () => {
     const roster = ['america', 'greece', 'england', 'rome', 'mongolia', 'egypt'];

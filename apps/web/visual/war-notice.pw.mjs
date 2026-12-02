@@ -6,6 +6,7 @@ test('incoming war and denunciation interrupt the AI replay, and a fresh war can
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('war-dispatch'));
   await page.reload();
   await page.locator('#start-continue').click();
+  await page.locator('#hud:not([hidden])').waitFor();
   await page.locator('#btn-end-turn').click();
   const notice = page.getByRole('alertdialog');
   await expect(notice.getByRole('heading')).toHaveText('Pottery discovered');
@@ -40,6 +41,7 @@ test('an existing wartime save opens with a war report, including on manual relo
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('foreign-standards'));
   await page.reload();
   await page.locator('#start-continue').click();
+  await page.locator('#hud:not([hidden])').waitFor();
   const notice = page.getByRole('alertdialog');
   await expect(notice).toContainText('You are at war with Rome');
   await expect(notice).not.toContainText('declared war');

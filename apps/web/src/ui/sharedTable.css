@@ -25,3 +25,9 @@
 #decision-recap h3 { margin:0 0 4px; font-family:var(--font-display); }
 #decision-recap summary { padding:4px 0; cursor:pointer; font-weight:600; }
 #decision-recap details p { margin:0 0 6px 1em; }
+
+#decision-report:not([hidden]) { margin-block: .5rem; }
+#decision-report > summary { cursor: var(--cursor-action); font-weight: 600; padding: .5rem 0; }
+#decision-report h3 { margin: .5rem 0; font: 650 1rem var(--font-display); }
+#decision-report ol { padding-inline-start: 1.4rem; }
+#decision-report li p { margin: .1rem 0 .4rem; }

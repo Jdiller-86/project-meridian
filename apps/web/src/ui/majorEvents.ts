@@ -1,6 +1,7 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { CULTURAL_TARGET, greatPersonThreshold, isEliminated, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
+import { diplomaticMotive } from './diplomaticMotive.js';
 import { combatGround } from './combatGround.js';
 
 type Illustration = { src: string; caption?: string; key?: string };
@@ -9,6 +10,7 @@ export interface EventNotice {
   body: string;
   pictures: Illustration[];
   urgent?: boolean;
+  journalOnlyBetweenTurns?: boolean;
   reveal?: 'Technology completed' | 'Civic completed' | 'Civilization discovered' | 'Expedition report';
   rewards?: { label: 'Unlocks' | 'Leads to' | 'Reward'; items: { key: string; name: string; image: string }[] };
 }
@@ -36,9 +38,9 @@ export function wartimeSummary(state: GameState): EventNotice[] {
 export function majorEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const human = state.civs.find(civ => civ.isHuman)!;
   const player = human.id;
-  const notices: (EventNotice & { civIds: string[]; diplomatic?: true })[] = [];
-  const report = (title: string, body: string, src: string, urgent = false, civIds = [player]) =>
-    notices.push({ title, body, pictures: [{ src }], urgent, civIds });
+  const notices: (EventNotice & { civIds: string[]; diplomatic?: true; dispatchFrom?: string })[] = [];
+  const report = (title: string, body: string, src: string, urgent = false, civIds = [player], journalOnlyBetweenTurns = false) =>
+    notices.push({ title, body, pictures: [{ src }], urgent, civIds, journalOnlyBetweenTurns });
   const rivals = state.civs.filter(civ => civ.id !== player && civ.templateId !== 'barbarians');
   for (const civ of rivals) {
     if (!relation(before, player, civ.id).met && relation(state, player, civ.id).met) {
@@ -97,9 +99,12 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         if ((event.civId !== player && event.targetCivId !== player) || event.action === 'TRADE_DEAL') break;
         const rival = nation(state, event.civId === player ? event.targetCivId : event.civId);
         if (event.action === 'SEND_DELEGATION' || event.action === 'DEMAND_TRIBUTE') break; // Chronicle entries.
+        const motive = event.targetCivId === player ? diplomaticMotive(event.motive) : '';
+        const withMotive = (body: string) => motive ? body + ' ' + motive : body;
         if (event.action === 'CANCEL_ALLIANCE') {
           notices.push({ title: 'Alliance with ' + rival.name + ' dissolved', diplomatic: true, pictures: [portrait(rival)],
-            body: (event.civId === player ? 'You ended' : rival.leader + ' ended') + ' the alliance. Your courts remain at peace.',
+            body: withMotive((event.civId === player ? 'You ended' : rival.leader + ' ended') + ' the alliance. Your courts remain at peace.'),
+            ...(event.targetCivId === player && {dispatchFrom:event.civId}),
             urgent: event.civId !== player, civIds: [event.civId, event.targetCivId] });
           break;
         }
@@ -110,7 +115,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           const pair = relation(state, player, event.civId === player ? event.targetCivId : event.civId);
           const body = friendly ? 'Both courts share city locations and pledge peace until turn ' + pair.friendshipUntil + '.' :
             'Opinion falls by 4. New pacts are blocked until turn ' + pair.denouncedUntil + '.';
-          notices.push({title, body, diplomatic:true, pictures:[portrait(rival)], civIds:[event.civId, event.targetCivId]});
+          notices.push({title, body:withMotive(body), diplomatic:true, journalOnlyBetweenTurns:friendly, pictures:[portrait(rival)], civIds:[event.civId, event.targetCivId]});
           break;
         }
         const war = event.action === 'DECLARE_WAR';
@@ -119,13 +124,14 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           : (alliance ? 'Alliance with ' : 'Peace with ') + rival.name;
         const body = war ? 'Your units and cities are open to attack. Trade agreements with ' + rival.name + ' have ended.'
           : alliance ? 'Your alliance shares every city location on the map.' : 'Hostilities have ended. Your peace treaty shares every city location.';
-        notices.push({ title, body, diplomatic:true, pictures: [portrait(rival)], urgent: war, civIds: [event.civId, event.targetCivId] });
+        notices.push({ title, body:withMotive(body), diplomatic:true, pictures: [portrait(rival)], urgent: war,
+          ...(war && event.targetCivId === player && {dispatchFrom:event.civId}), civIds: [event.civId, event.targetCivId] });
         break;
       }
       case 'CIV_ELIMINATED': {
         if (event.civId === player || !relation(state, player, event.civId).met) break;
         const rival = nation(state, event.civId);
-        notices.push({ title: rival.name + ' eliminated', body: rival.name + ' is out of the campaign.', pictures: [portrait(rival)], civIds: [event.civId] });
+        notices.push({ title: rival.name + ' eliminated', body: rival.name + ' is out of the campaign.', journalOnlyBetweenTurns:true, pictures: [portrait(rival)], civIds: [event.civId] });
         break;
       }
       case 'CITY_FLIPPED':
@@ -193,7 +199,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const project = BUILDINGS_BY_ID[event.id];
         if (!city || !project || (project.kind !== 'wonder' && !(project.kind === 'module' && city.ownerCivId === player))) break;
         const builder = city.ownerCivId === player ? city.name : relation(state, player, city.ownerCivId).met ? nation(state, city.ownerCivId).name : 'A distant civilization';
-        report(project.name + ' completed', builder + ' completed ' + project.name + '.', '/assets/city-ledger/projects/' + project.id + '.webp', false, [city.ownerCivId]);
+        report(project.name + ' completed', builder + ' completed ' + project.name + '.', '/assets/city-ledger/projects/' + project.id + '.webp', false, [city.ownerCivId], city.ownerCivId !== player);
         break;
       }
       case 'DIPLOMACY_OFFER_RECEIVED': {
@@ -212,9 +218,9 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const demand = event.offer.kind === 'tribute';
         notices.push({
           title: demand ? rival.name + ' demands ' + event.offer.terms!.request.gold + ' gold' : rival.name + ' sent a ' + kindLabel + ' proposal',
-          body: demand ? rival.leader + ' expects tribute. Respond in Diplomacy by the end of turn ' + event.offer.expiresTurn + '. Refusal makes war more likely.'
+          body: demand ? [diplomaticMotive(event.offer.motive), 'Respond in Diplomacy by the end of turn ' + event.offer.expiresTurn + '. Refusal will be remembered.'].filter(Boolean).join(' ')
             : rival.leader + ' awaits your response in Diplomacy (expires turn ' + event.offer.expiresTurn + ').',
-          ...(demand && { urgent: true }),
+          urgent: true,
           pictures: [portrait(rival)],
           civIds: [player, event.offer.fromCivId],
           diplomatic: true,
@@ -231,6 +237,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           : event.targetCivId === player ? ally.name + ' is allied with ' + friend.name + ' and declares war under their defensive pact.'
           : ally.name + ' honours its alliance and declares war on ' + foe.name + '.';
         notices.push({ title, body, diplomatic: true, urgent: event.allyOfCivId !== player, pictures: [portrait(event.civId === player ? foe : ally)],
+          dispatchFrom: event.civId === player ? event.allyOfCivId : event.civId,
           civIds: [event.civId, event.targetCivId, event.allyOfCivId] });
         break;
       }
@@ -240,7 +247,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const title = event.civId === player ? (event.paid ? rival.name + ' pays tribute' : rival.name + ' refuses tribute')
           : event.paid ? 'Tribute paid to ' + rival.name : 'You refused ' + rival.name + '’s demand';
         const body = event.civId === player
-          ? (event.paid ? 'Their court sent ' + event.gold + ' gold rather than risk war.' : 'Their court does not fear your army.')
+          ? (event.paid ? 'Their court sent ' + event.gold + ' gold.' : 'Their court refused your demand.')
           : event.paid ? 'You paid ' + event.gold + ' gold. ' + rival.leader + ' is satisfied, for now.' : rival.leader + ' will remember this refusal.';
         notices.push({ title, body, diplomatic: true, urgent: event.targetCivId === player && !event.paid, pictures: [portrait(rival)],
           civIds: [event.civId, event.targetCivId] });

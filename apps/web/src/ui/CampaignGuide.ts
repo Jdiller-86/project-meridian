@@ -1,4 +1,6 @@
-import { isEliminated, type GameState, type SimEvent } from '@meridian/sim-core';
+import { TECHS_BY_ID } from '@meridian/content';
+import { orderName } from './cityPlanning.js';
+import { getProductionItemCost, isEliminated, researchCost, type GameState, type SimEvent } from '@meridian/sim-core';
 import { awaitsOrders, foundingSettler, nextReadyUnit } from './unitSelection.js';
 import { paths } from './victoryPaths.js';
 import { codexLink } from './codexLinks.js';
@@ -6,6 +8,9 @@ import './campaignGuide.css';
 
 const lessons = {
   capital: ['Found your capital', 'Found City settles this square. You can also move your settler first.'],
+  relocate: ['Find open land', 'Choose Move and take the settler to another tile. Its site survey updates when it arrives.'],
+  results: ['What your orders produced', ''],
+  next: ['Choose your next move', 'Keep exploring with a ready unit, or open your capital to review its queue and worked plots.'],
   orders: ['Choose your next order', 'Pick any open order. You can return to the map and decide later.'],
   research: ['Choose a discovery', 'View details opens the Codex. Choose Start research to begin, or select an advisor portrait for advice.'],
   production: ['Give the workshop an order', 'Choose Queue beside a project. Buy beside a unit recruits it immediately for gold while the workshop keeps building. A Temple earns culture and an insight into Code of Laws.'],
@@ -32,7 +37,7 @@ const lessons = {
 } as const;
 type Lesson = keyof typeof lessons;
 const reading: Record<Lesson, string> = {
-  capital:'growth', orders:'turns', research:'research', production:'production', workers:'growth', growth:'growth',
+  capital:'growth', relocate:'growth', results:'production', next:'movement', orders:'turns', research:'research', production:'production', workers:'growth', growth:'growth',
   holdings:'roads', trade:'roads', rail:'roads', loyalty:'borders', earthworks:'growth', government:'research', upgrades:'combat',
   rally:'groups', espionage:'diplomacy', units:'movement', destination:'movement', turn:'turns', combat:'combat',
   diplomacy:'diplomacy', council:'turns', victory:'victory', history:'turns', map:'movement',
@@ -43,6 +48,7 @@ const tip = (key: Lesson, targets: string, before?: string) => ({key, targets, b
 
 export class CampaignGuide {
   private enabled = false;
+  firstCampaign = false;
   private seen = new Set<Lesson>();
   private located = new Set<Lesson>();
   private current?: Lesson;
@@ -51,11 +57,14 @@ export class CampaignGuide {
   private frame = 0;
   private readonly panel = byId('campaign-guide');
   private readonly locate = document.createElement('button');
-  get progress() { return this.enabled ? 'field:' + [...this.seen].join(',') : undefined; }
+  get progress() {
+    if (!this.enabled && !this.firstCampaign) return;
+    return (this.enabled ? '' : 'off:') + (this.firstCampaign ? 'first:' : 'field:') + [...this.seen].join(',');
+  }
 
   constructor(private readonly state: () => GameState, private readonly selected: () => string | null,
     private readonly markMap: (show: boolean) => void, private readonly tileBounds: () => DOMRect | undefined,
-    private readonly locateTile: () => void, private readonly save: () => void, startTour: () => void) {
+    private readonly locateTile: () => void, private readonly save: () => void, startTour: () => Promise<void>) {
     const routes = byId('guide-victories');
     for (const {name, objective} of Object.values(paths)) {
       const term = document.createElement('dt'), description = document.createElement('dd');
@@ -95,10 +104,20 @@ export class CampaignGuide {
     byId('settings-guide').hidden = false;
     byId('settings-guide').onclick = () => {
       (byId('settings') as HTMLDialogElement).close();
-      if (this.enabled) {
-        this.restore();
-        this.save();
-      } else startTour();
+      this.enabled = !this.enabled;
+      this.render();
+      this.save();
+    };
+    byId('settings-tour').hidden = false;
+    byId('settings-tour').onclick = async () => {
+      (byId('settings') as HTMLDialogElement).close();
+      await startTour();
+      const button = byId('btn-settings');
+      (button.getClientRects().length ? button : byId('btn-actions')).focus({preventScroll:true});
+    };
+    byId('guide-tour').onclick = async () => {
+      await startTour();
+      byId('btn-found-city').focus({preventScroll:true});
     };
     const observer = new MutationObserver(() => this.schedule());
     for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
@@ -151,10 +170,14 @@ export class CampaignGuide {
   restore(saved?: string) {
     this.inspection = undefined;
     this.located.clear();
+    const off = saved?.startsWith('off:');
+    if (off) saved = saved!.slice(4);
     const old = oldOrder.indexOf(saved as Lesson);
-    this.enabled = !!saved?.startsWith('field:') || old >= 0;
-    this.seen = new Set(saved?.startsWith('field:')
-      ? saved.slice(6).split(',').filter((k): k is Lesson => Object.hasOwn(lessons,k))
+    this.firstCampaign = !!saved?.startsWith('first:');
+    const field = this.firstCampaign || !!saved?.startsWith('field:');
+    this.enabled = !off && (field || old >= 0);
+    this.seen = new Set(field
+      ? saved!.slice(6).split(',').filter((k): k is Lesson => Object.hasOwn(lessons,k))
       : old >= 0 ? oldOrder.slice(0,old) : []);
     this.render();
   }
@@ -188,8 +211,13 @@ export class CampaignGuide {
   }
 
   private context(dialog?: string) {
+    const state = this.state(), opening = this.firstCampaign && state.turn <= 3;
+    const settled = opening && state.turn >= 2 && Object.values(state.cities).some(city =>
+      city.ownerCivId === state.civs[state.activeCivIndex]?.id && city.isCapital);
+    const milestone = settled ? (state.turn === 2 ? 'results' : 'next') : undefined;
+    const step = milestone && !this.seen.has(milestone) ? milestone : undefined;
     switch (dialog) {
-      case 'turn-decisions': return tip('orders','#decision-list button','#decision-list');
+      case 'turn-decisions': return tip(step ?? 'orders','#decision-list button','#decision-list');
       case 'tech-modal': return tip('research','.tech-card.available .tech-choice','.tree-scroll');
       case 'city-modal':
         if (!byId('trade-page').hidden) {
@@ -222,20 +250,24 @@ export class CampaignGuide {
       case undefined: break;
       default: return;
     }
-    const state = this.state(), selected = this.selected();
+    const selected = this.selected();
     const unit = selected ? state.units[selected] : undefined;
     // Once opened, a field note must survive the pointer's journey off the map to Dismiss.
     if (unit && !this.seen.has('combat') && (this.inspection === 'combat' || byId('combat-preview').hasAttribute('data-inspecting'))) {
       this.inspection = 'combat';
       return tip('combat','#combat-preview:not(.hidden)','#combat-preview');
     }
-    if (awaitsOrders(unit)) {
-      if (byId('btn-attack').getAttribute('aria-pressed') === 'true') return;
-      if (byId('btn-move').getAttribute('aria-pressed') === 'true') return tip('destination','#btn-move');
-      if (unit && foundingSettler(state)?.id === unit.id) return tip('capital','#btn-found-city');
-      return tip('units','#btn-move');
+    if (byId('btn-attack').getAttribute('aria-pressed') === 'true' && unit) return;
+    if (byId('btn-move').getAttribute('aria-pressed') === 'true' && awaitsOrders(unit)) return tip('destination','#btn-move');
+    const slot = opening ? '#combat-preview' : undefined;
+    if (unit && foundingSettler(state)?.id === unit.id && awaitsOrders(unit)) {
+      if ((byId('btn-found-city') as HTMLButtonElement).disabled) return tip('relocate','#btn-move',slot);
+      return tip('capital','#btn-found-city',slot);
     }
-    if (!nextReadyUnit(state,null)) return tip('turn','#btn-end-turn');
+    if (step === 'results') return tip(step,'#btn-tech',slot);
+    if (step === 'next') return tip(step,awaitsOrders(unit) ? '#btn-move' : '#btn-end-turn',slot);
+    if (awaitsOrders(unit)) return tip('units','#btn-move',slot);
+    if (!nextReadyUnit(state,null)) return tip('turn','#btn-end-turn',slot);
     if (!unit && !this.seen.has('map') && (this.inspection === 'map' || !byId('tile-readout').hasAttribute('data-empty'))) {
       this.inspection = 'map';
       return tip('map','#tile-readout:not([data-empty])','#combat-preview');
@@ -269,6 +301,7 @@ export class CampaignGuide {
     // Only a map briefing needs a locator. Inline hints already sit beside their controls.
     const briefing = !!this.current && !dialog && !hint?.before && !this.located.has(this.current);
     if (briefing) {
+      this.locate.textContent = 'Show me';
       if (!this.locate.isConnected) this.panel.append(this.locate);
     } else this.locate.remove();
     if (!hint || !this.current) { this.panel.hidden = true; return; }
@@ -282,18 +315,50 @@ export class CampaignGuide {
       this.panel.style.removeProperty('top');
       this.panel.style.removeProperty('left');
     }
-    const [title, instruction] = lessons[this.current];
-    let copy: string = instruction;
+    let [title, copy]: [string, string] = [...lessons[this.current]];
+    const opening = this.firstCampaign && state.turn <= 3;
+    this.panel.toggleAttribute('data-opening',opening);
+    const tour = byId('guide-tour');
+    tour.hidden = !(opening && this.current === 'capital');
+    if (opening && this.current === 'capital')
+      copy = 'Settle here, or choose Move to survey another tile.';
+    if (opening && this.current === 'production')
+      copy = 'Compare what each project does and how long it takes. Choose Queue to start it.';
+    if (opening && this.current === 'units') {
+      title = 'Explore with your escort';
+      copy = 'Choose Move, then a nearby blue tile to explore the land around your capital.';
+    }
+    if (opening && this.current === 'destination')
+      copy = 'Choose Show me to locate a reachable tile. Select that tile to send your unit there.';
+    if (this.current === 'next' && dialog?.id === 'turn-decisions') {
+      const city = Object.values(state.cities).find(c => c.ownerCivId === human.id && !c.productionQueue.length &&
+        c.lastCompletedProduction && c.lastCompletedProduction.turn >= state.turn - 1);
+      copy = city?.lastCompletedProduction
+        ? `${city.name} finished ${orderName(city.lastCompletedProduction)}. Choose its next project, or go back to the map to explore.`
+        : 'Choose an open order to set your next goal, or go back to the map to explore.';
+    }
+    if (this.current === 'results') {
+      const capital = Object.values(state.cities).find(c => c.ownerCivId === human.id && c.isCapital);
+      const project = capital?.productionQueue[0];
+      const tech = human.activeTechId && TECHS_BY_ID[human.activeTechId];
+      const production = capital && project
+        ? `${capital.name} has ${capital.productionProgress}/${getProductionItemCost(project.kind,project.id,human)} production toward ${orderName(project)}.`
+        : capital?.lastCompletedProduction ? `${capital.name} finished ${orderName(capital.lastCompletedProduction)}.` : 'Open your capital to choose a project.';
+      const science = tech ? `${tech.name} has ${human.techProgress}/${researchCost(human,tech,state)} science.` : 'Open research to choose a discovery.';
+      copy = production + ' ' + science;
+    }
     if (this.current === 'research' && human.activeTechId)
       copy = 'View details opens the Codex. Choose Switch research to change discoveries, or select an advisor portrait for advice.';
     if (this.current === 'earthworks' && !byId('growth-preview').hidden)
       copy = 'Compare the yields and defensive cover. Spend gold to make this change permanent. You can leave the preview to keep the plot as it is.';
     if (this.current === 'growth' && !byId('growth-preview').hidden)
       copy = 'Compare the yield change, then choose Build to use this growth opportunity on the selected plot.';
+    if (opening && this.current === 'destination' && this.located.has('destination'))
+      copy = 'Select the marked tile to move there. With the map focused, press Enter.';
     if (this.current === 'destination' && !this.tileBounds())
       copy = 'Choose a blue-washed tile to move this turn, or a farther destination for a multi-turn march.';
     const guideReading = byId('guide-reading');
-    const article = reading[this.current];
+    const article = opening && this.current === 'capital' ? undefined : reading[this.current];
     guideReading.hidden = !article;
     if (article) {
       const key = 'mechanics/' + article;
@@ -314,8 +379,14 @@ export class CampaignGuide {
   trackTile() {
     if (this.current !== 'destination' || !this.located.has('destination')) return;
     const tile = this.tileBounds();
-    this.place(tile && tile.top >= 0 && tile.bottom <= innerHeight && tile.left >= 0 && tile.right <= innerWidth
-      ? tile : this.marked[0]!.getBoundingClientRect());
+    const visible = tile && tile.top >= 0 && tile.bottom <= innerHeight && tile.left >= 0 && tile.right <= innerWidth;
+    if (tile && !visible) {
+      if (!this.locate.isConnected) {
+        this.locate.textContent = 'Locate tile';
+        this.panel.append(this.locate);
+      }
+    } else this.locate.remove();
+    this.place(visible ? tile : this.marked[0]!.getBoundingClientRect());
   }
 
   private place(box: DOMRect) {

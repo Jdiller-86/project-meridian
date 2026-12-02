@@ -1,6 +1,6 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
 import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, spaceshipLaunchBlock, isEliminated, removeDefeatedForces } from '../systems/victory.js';
-import { depositCopies, rebuildBorders } from '../systems/borders.js';
+import { depositCopies, foundingSiteBlock, rebuildBorders } from '../systems/borders.js';
 import { isPlayerSeat } from '../systems/treasury.js';
 import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
 import {
@@ -198,6 +198,8 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     case 'TRADE_DEAL': {
       const followUps: SimEvent[] = [];
       const event = resolveDiplomacy(nextState, cmd, false, false, followUps);
+      if (event.type === 'DIPLOMACY_CHANGED' && (cmd.type === 'DECLARE_WAR' || cmd.type === 'DENOUNCE' || cmd.type === 'CANCEL_ALLIANCE') &&
+          cmd.motive && !isPlayerSeat(nextState, active)) event.motive = cmd.motive;
       if (event.type === 'DIPLOMACY_CHANGED' && cmd.type === 'DECLARE_WAR' && nextState.pendingOffers?.length) {
         nextState.pendingOffers = nextState.pendingOffers.filter(
           (o) =>
@@ -285,6 +287,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         fromCivId: cmd.civId,
         toCivId: cmd.recipientCivId,
         kind: cmd.kind,
+        ...(cmd.kind === 'tribute' && cmd.motive === 'tribute-leverage' && !isPlayerSeat(nextState, active) && {motive:cmd.motive}),
         ...(clonedTerms && { terms: clonedTerms }),
         expiresTurn: state.turn + (recipientIdx > proposerIdx ? 1 : 2),
       };
@@ -664,15 +667,8 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
 
       const wx = wrapX(settler.pos.x, width);
       const tile = tiles[getTileIndex(wx, settler.pos.y, width)]!;
-      if (tile.terrain === 'ocean' || tile.terrain === 'coast' || tile.terrain === 'mountain') {
-        return reject(nextState, cmd.type, 'Cannot found city on water or mountain');
-      }
-      if (tile.ownerCivId && tile.ownerCivId !== active.id)
-        return reject(state, cmd.type, 'Foreign territory');
-      const tooClose = Object.values(nextState.cities).some(
-        (c) => chebyshevDistance(c.pos, { x: wx, y: settler.pos.y }, width) <= 2,
-      );
-      if (tooClose) return reject(nextState, cmd.type, 'Too close to an existing city');
+      const blocked = foundingSiteBlock(tile, active.id, Object.values(nextState.cities), width);
+      if (blocked) return reject(state, cmd.type, blocked);
 
       const civ = nextState.civs.find((c) => c.id === settler.ownerCivId);
       if (!civ) return reject(nextState, cmd.type, 'Civilization not found');

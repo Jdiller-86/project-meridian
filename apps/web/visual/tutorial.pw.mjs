@@ -182,9 +182,14 @@ test('a resumed legacy guide follows unit selection, move mode, and an optional 
   await page.keyboard.down('ArrowRight');
   try {
     await expect.poll(async () => (await hint.boundingBox()).x).toBeLessThan(initial.x - 12);
+    await expect(hint.getByRole('button',{name:'Locate tile'})).toBeVisible();
   } finally {
     await page.keyboard.up('ArrowRight');
   }
+  await hint.getByRole('button',{name:'Locate tile'}).click();
+  await expect.poll(() => hint.evaluate(el =>
+    Math.abs(el.getBoundingClientRect().left + parseFloat(el.style.getPropertyValue('--guide-pointer')) - innerWidth/2)
+  )).toBeLessThan(3);
   // Follow the callout to the center of its actual 128 × 64 map diamond.
   const center = await hint.evaluate(el => {
     const box = el.getBoundingClientRect();
@@ -217,6 +222,9 @@ test('a resumed legacy guide follows unit selection, move mode, and an optional 
   await page.locator('#start-continue').click();
   await page.locator('#btn-settings').click();
   await page.getByRole('button',{name:'Turn on tutorial hints'}).click();
+  await expect(page.locator('#interface-tour')).toBeHidden();
+  await page.locator('#btn-settings').click();
+  await page.getByRole('button',{name:'Replay map tour'}).click();
   const tour = page.locator('#interface-tour');
   await expect(tour.getByRole('heading')).toHaveText('Your empire at a glance');
   await tour.getByRole('button',{name:'Skip tour'}).click();
@@ -266,3 +274,93 @@ test('growth teaches the actual plot and build controls when a city can improve 
   await expect(page.locator('#growth-result')).toContainText('built');
   await expect(panel).toBeHidden();
 });
+
+for (const phone of [false,true]) {
+  test.describe(phone ? 'Touch map' : 'Keyboard map', () => {
+    test.use({ viewport: {width:phone ? 390 : 1280, height:844}, hasTouch:phone });
+    test('first campaign carries real orders through turn three', async ({page}, info) => {
+      await page.goto('/');
+      const act = async button => {
+        await expect(button).toBeVisible({timeout:30000});
+        if (phone) await button.tap();
+        else { await button.focus(); await page.keyboard.press('Enter'); }
+      };
+      const enter = page.locator('#start-guided');
+      await expect(enter).toBeVisible();
+      await page.evaluate(() => {
+        const original = crypto.getRandomValues.bind(crypto);
+        crypto.getRandomValues = array => {
+          if (!(array instanceof Uint32Array) || array.length !== 1) return original(array);
+          crypto.getRandomValues = original;
+          array[0] = 42;
+          return array;
+        };
+      });
+      await act(enter);
+      const guide = page.locator('#campaign-guide'), tour = page.locator('#interface-tour');
+      const found = page.locator('#btn-found-city'), orders = page.locator('#turn-decisions');
+      await expect(guide).toHaveAttribute('data-lesson','capital',{timeout:30000});
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      await expect(found).toHaveAccessibleDescription(/first citizen can work.*food.*production/);
+      await expect(found).toBeInViewport();
+      await page.screenshot({path:info.outputPath('first-site.png')});
+      if (phone) {
+        for (const width of [320,390]) {
+          await page.setViewportSize({width,height:width === 320 ? 640 : 844});
+          await expect.poll(() => found.evaluate(el => {
+            const button = el.getBoundingClientRect(), bar = el.closest('#unit-bar').getBoundingClientRect();
+            return button.top >= bar.top && button.bottom <= bar.bottom &&
+              el.contains(document.elementFromPoint(button.x + button.width/2,button.y + button.height/2));
+          })).toBe(true);
+          if (width === 320) await page.screenshot({path:info.outputPath('first-site-small-phone.png')});
+        }
+        await act(page.locator('#guide-tour'));
+        await expect(tour).toBeVisible();
+        await act(page.locator('#tour-skip'));
+        await expect(guide).toBeVisible();
+      }
+      await act(found);
+      await act(page.getByRole('button',{name:'Acknowledge'}));
+      await act(orders.getByRole('button',{name:/Choose production/}));
+      const scout = page.getByRole('button',{name:'Queue Scout',exact:true});
+      await expect(scout).toHaveAccessibleDescription(/Find city sites.*About \d+ turns?/);
+      await act(scout);
+      await act(page.locator('#btn-close-city'));
+      await act(orders.getByRole('button',{name:/Choose research/}));
+      const pottery = page.locator('[data-tech=pottery] .tech-choice');
+      await expect(pottery).toHaveAccessibleDescription(/Grow a small town faster.*About \d+ turns?/);
+      await act(pottery);
+      await expect(guide).toHaveAttribute('data-lesson','units');
+      await expect(page.locator('#unit-name')).toHaveText('Warrior');
+      if (!phone) {
+        // Continue must retain both orders before the first turn has ended.
+        await expect.poll(() => page.evaluate(async () => {
+          const {listSaves,loadCampaign} = await import('/src/storage/saveStore.ts');
+          const campaign = await loadCampaign((await listSaves())[0].id);
+          return campaign?.state.civs.find(c => c.isHuman)?.activeTechId;
+        })).toBe('pottery');
+        await page.reload();
+        await act(page.locator('#start-continue'));
+        await expect(guide).toHaveAttribute('data-lesson','units');
+        await expect(page.locator('#unit-name')).toHaveText('Warrior');
+      }
+      await act(page.locator('#btn-move'));
+      await act(page.locator('#guide-locate'));
+      const map = page.locator('#app canvas');
+      await expect(map).toBeFocused();
+      if (phone) {
+        const box = await map.boundingBox();
+        await page.touchscreen.tap(box.x + box.width/2,box.y + box.height/2);
+      } else await page.keyboard.press('Enter');
+      await expect(guide).toHaveAttribute('data-lesson','turn');
+      await act(page.locator('#btn-end-turn'));
+      await expect(page.locator('#hud-turn')).toHaveText('2');
+      await expect(guide).toContainText(/Rome has [1-9]\d*\/\d+ production toward Scout.*Pottery has [1-9]\d*\/\d+ science/);
+      await page.screenshot({path:info.outputPath('first-results.png')});
+      await act(page.locator('#btn-end-turn'));
+      await act(page.locator('#decision-end'));
+      await expect(page.locator('#hud-turn')).toHaveText('3');
+      await expect(guide).toHaveAttribute('data-lesson','next');
+    });
+  });
+}

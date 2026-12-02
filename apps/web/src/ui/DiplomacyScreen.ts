@@ -1,3 +1,4 @@
+import { diplomaticMotive } from './diplomaticMotive.js';
 import { renderCourtRecord } from './courtRecord.js';
 import type { HistoryEntry } from './eventHistory.js';
 import { renderEspionage } from './espionage.js';
@@ -133,7 +134,9 @@ export class DiplomacyScreen {
     byId('dip-date').textContent = eras[human.era - 1] + ' · Turn ' + state.turn;
     const incoming = this.incomingOffers;
     const inbox = byId('dip-inbox'), list = byId('dip-inbox-list');
-    inbox.hidden = incoming.length === 0;
+    const dispatch = rival && [...this.history()].reverse().find(entry => entry.dispatchFrom === rival.id);
+    inbox.hidden = !incoming.length && !dispatch;
+    byId('dip-inbox-title').textContent = dispatch ? 'Diplomatic inbox' : 'Incoming proposals';
     if (!incoming.length) list.replaceChildren();
     if (!rival) {
       this.selected = '';
@@ -158,9 +161,9 @@ export class DiplomacyScreen {
                 : offer.kind === 'friendship'
                   ? `${senderName} proposes a Declaration of Friendship.`
                   : offer.kind === 'tribute'
-                    ? `${senderName} demands ${offer.terms!.request.gold} gold in tribute. Refusing will be remembered and may lead to war.`
+                    ? `${senderName} demands ${offer.terms!.request.gold} gold in tribute. Refusing costs goodwill with their court.`
                   : `${senderName} proposes a trade: they offer ${describeSide(offer.terms!.offer)} for ${describeSide(offer.terms!.request)}.`;
-          text.textContent = summary + ' Respond by the end of turn ' + offer.expiresTurn + '.';
+          text.textContent = [summary, diplomaticMotive(offer.motive), 'Respond by the end of turn ' + offer.expiresTurn + '.'].filter(Boolean).join(' ');
           const btns = document.createElement('div');
           btns.className = 'dip-buttons';
           const acceptBtn = document.createElement('button');
@@ -191,6 +194,15 @@ export class DiplomacyScreen {
           return row;
         }),
       );
+    }
+    if (dispatch) {
+      const row = document.createElement('div');
+      row.className = 'dip-dispatch';
+      const title = document.createElement('strong'), detail = document.createElement('p');
+      title.textContent = 'Turn ' + dispatch.turn + ' · ' + dispatch.title;
+      detail.textContent = dispatch.body;
+      row.append(title, detail);
+      list.append(row);
     }
     const nav = byId('dip-contacts');
     nav.replaceChildren(...met.map(c => {

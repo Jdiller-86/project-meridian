@@ -1,8 +1,10 @@
-import { CIVS_BY_ID, RESOURCES_BY_ID, TECH_LIST, TERRAIN_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { CIVS_BY_ID, RESOURCES_BY_ID, TECH_LIST, TERRAIN_BY_ID, type VictoryPath } from '@meridian/content';
 import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
-import { temperament } from './warPlanning.js';
+import { knownPower, temperament } from './warPlanning.js';
 import type { Civilization, GameState } from '../state/types.js';
-import { atWar, relation } from '../systems/diplomacy.js';
+import { culturalObjective } from './operations.js';
+import { knowsCity } from '../systems/visibility.js';
+import { atWar, civPower, relation } from '../systems/diplomacy.js';
 import { CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
 
 const PATH_ORDER: VictoryPath[] = ['domination', 'tech', 'cultural', 'economic'];
@@ -30,19 +32,14 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   const cultureBuildings = countBuildings(['temple', 'library', 'broadcast_tower']);
   const economyBuildings = countBuildings(['market', 'bank', 'harbor']);
 
-  const powerByCiv = new Map<string, number>();
-  for (const unit of Object.values(state.units)) {
-    if (unit.transportId) continue;
-    const attack = (UNITS_BY_ID[unit.typeId]?.attack ?? 0) * (unit.isArmy ? 3 : 1);
-    if (attack > 0) powerByCiv.set(unit.ownerCivId, (powerByCiv.get(unit.ownerCivId) ?? 0) + attack);
-  }
-  const ownMilitary = powerByCiv.get(civ.id) ?? 0;
-  const rivalMilitary = Math.max(1, ...rivals.map((rival) => powerByCiv.get(rival.id) ?? 0));
-  const militaryRatio = ownMilitary / rivalMilitary;
+  const contacts = rivals.filter(r => relation(state, civ.id, r.id).met);
+  const ownMilitary = civPower(state, civ.id);
+  const rivalMilitary = Math.max(1, ...contacts.map(r => knownPower(state, civ, r)));
+  const militaryRatio = contacts.length ? ownMilitary / rivalMilitary : 1;
   const wars = rivals.filter((rival) => atWar(state, civ.id, rival.id)).length;
   const rivalBest = Math.max(
     0,
-    ...rivals.map((rival) => Math.max(...Object.values(victoryProgress(state, rival)))),
+    ...contacts.map((rival) => Math.max(...Object.values(victoryProgress(state, rival)))),
   );
 
   const hasSpaceFlight = civ.unlockedTechs.includes('space_flight');
@@ -136,6 +133,8 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   const terrain = environment(state, civ);
   for (const path of PATH_ORDER) score[path] += mood.paths[path] + terrain[path];
 
+  const recovery = culturalObjective(state, civ);
+  if (recovery && !recovery.recoverable) score.cultural = -Infinity;
   return score;
 }
 
@@ -150,7 +149,7 @@ export function environment(state: GameState, civ: Civilization): Record<Victory
   if (!owned.length) return lean;
   const { width, height, tiles } = state.map;
   const foreign = Object.values(state.cities).filter(c => c.ownerCivId !== civ.id &&
-    relation(state, civ.id, c.ownerCivId).met);
+    relation(state, civ.id, c.ownerCivId).met && knowsCity(civ, c, width));
   const neighbours = foreign.filter(c => owned.some(o => chebyshevDistance(o.pos, c.pos, width) <= 7)).length;
   if (neighbours === 0) {
     lean.domination -= 0.08;

@@ -1,3 +1,4 @@
+import { recentReports, renderTurnReport } from './turnReport.js';
 import { programReward } from './cityPrograms.js';
 import { spyReport } from './espionage.js';
 import { campaignDate } from './campaignYear.js';
@@ -15,6 +16,7 @@ export interface HistoryEntry {
   body: string;
   civIds?: string[];
   diplomatic?: true;
+  dispatchFrom?: string;
 }
 
 export function openingHistory(state: GameState): HistoryEntry[] {
@@ -31,12 +33,12 @@ export function openingHistory(state: GameState): HistoryEntry[] {
 export function campaignEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const reports = majorEvents(before, state, events);
   const turn = before.turn;
-  const entries: HistoryEntry[] = reports.map(({ title, body, rewards, civIds, reveal, diplomatic }) => {
+  const entries: HistoryEntry[] = reports.map(({ title, body, rewards, civIds, reveal, diplomatic, dispatchFrom }) => {
     const summary = rewards?.items.length
       ? rewards.label + ' ' + new Intl.ListFormat('en').format(rewards.items.map(item => item.name)) + '.'
       : '';
     // A queued march can discover a site after the turn counter advances.
-    return { turn: reveal === 'Expedition report' ? state.turn : turn, title, body: [body, summary].filter(Boolean).join(' '), civIds, ...(diplomatic && {diplomatic}) };
+    return { turn: reveal === 'Expedition report' ? state.turn : turn, title, body: [body, summary].filter(Boolean).join(' '), civIds, ...(diplomatic && {diplomatic}), ...(dispatchFrom && {dispatchFrom}) };
   });
   const human = state.civs.find(c => c.isHuman)!;
   const record = (title: string, body: string, civIds = [human.id], diplomatic?: true) => entries.push({turn, title, body, civIds, ...(diplomatic && {diplomatic})});
@@ -181,7 +183,10 @@ export function restoreHistory(raw: unknown, state: GameState): HistoryEntry[] {
     if (!entry || !Number.isInteger(entry.turn) || typeof entry.title !== 'string' || typeof entry.body !== 'string') return [];
     const {turn, title, body} = entry as HistoryEntry;
     if (Array.isArray(entry.civIds)) {
-      return [{turn, title, body, ...(entry.diplomatic === true && {diplomatic:true as const}), civIds: civs.filter(c => entry.civIds.includes(c.id)).map(c => c.id)}];
+      const civIds = civs.filter(c => entry.civIds.includes(c.id)).map(c => c.id);
+      return [{turn, title, body, ...(entry.diplomatic === true && {diplomatic:true as const}),
+        ...(entry.diplomatic === true && civIds.includes(entry.dispatchFrom) && entry.dispatchFrom !== human && {dispatchFrom:entry.dispatchFrom}),
+        civIds}];
     }
     for (const civ of civs.slice(1)) {
       const name = CIVS_BY_ID[civ.templateId]!.name;
@@ -210,6 +215,11 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
   const tabs = document.getElementById('chronicle-tabs')!;
   let selected = 'all';
   function renderEntries() {
+    scroll.setAttribute('aria-labelledby', 'chronicle-tab-' + selected);
+    if (selected === 'report') {
+      scroll.replaceChildren(renderTurnReport(game(), recentReports(read(), game().turn)));
+      return;
+    }
     const entries = selected === 'all' ? read() : read().filter(e => e.civIds?.includes(selected));
     const fragment = document.createDocumentFragment();
     let group: HTMLOListElement | undefined;
@@ -237,13 +247,12 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
       fragment.append(empty);
     }
     scroll.replaceChildren(fragment);
-    scroll.setAttribute('aria-labelledby', 'chronicle-tab-' + selected);
   }
   function render() {
     const civs = chronicleCivs(game());
-    if (!civs.some(c => c.id === selected)) selected = 'all';
+    if (selected !== 'report' && !civs.some(c => c.id === selected)) selected = 'all';
     const hadFocus = tabs.contains(document.activeElement);
-    const filters = [{id:'all', label:'All events', portrait:''}, ...civs.map(c => ({
+    const filters = [...(game().turn > 1 && !game().winner ? [{id:'report', label:'Turn report', portrait:''}] : []), {id:'all', label:'All events', portrait:''}, ...civs.map(c => ({
       id:c.id, label:CIVS_BY_ID[c.templateId]!.name, portrait:'/assets/diplomacy/' + c.templateId + '.webp',
     }))];
     tabs.replaceChildren(...filters.map(({id, label, portrait}) => {
@@ -285,15 +294,22 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
     event.preventDefault();
     buttons[index]?.click();
   };
-  function open() {
-    selected = 'all';
+  function open(tab: 'all' | 'report') {
+    selected = tab;
     render();
     dialog.showModal();
     scroll.scrollTop = 0;
     tabs.querySelector<HTMLButtonElement>('[aria-selected="true"]')!.focus();
   }
-  document.getElementById('btn-history')!.onclick = open;
-  document.getElementById('endgame-history')!.onclick = open;
+  const button = document.getElementById('btn-history')!;
+  const currentTab = () => game().turn > 1 && !game().winner ? 'report' : 'all';
+  button.onclick = () => open(currentTab());
+  document.getElementById('endgame-history')!.onclick = () => open('all');
   dialog.querySelector<HTMLButtonElement>('header button')!.onclick = () => dialog.close();
-  return () => { if (dialog.open) render(); };
+  const refresh = () => {
+    button.querySelector('span')!.textContent = currentTab() === 'report' ? 'Turn report' : 'Event history';
+    if (dialog.open) render();
+  };
+  refresh();
+  return refresh;
 }

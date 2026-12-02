@@ -1,9 +1,9 @@
 # AI statecraft and the rules it plays by
 
 This note explains how computer rivals decide on war, peace, tribute and
-alliances, and the rule changes that made those decisions matter. Every number
-below lives in `packages/content/data/balance.json` (validated by `BALANCE` in
-`packages/content/src/index.ts`), so tuning never touches logic files.
+alliances. Shared rules such as tribute cooldowns live in
+`packages/content/data/balance.json`. The AI's scores and thresholds live
+in the planner named in each section.
 
 The model follows the Civilization IV AI (BetterAI lineage) with ideas from
 Civilization V and VI: leaders have flavours with a per-match random component,
@@ -18,22 +18,22 @@ is close to winning. Each factor is shown in the returned `factors` map:
 
 | Factor | What it measures |
 | --- | --- |
-| Military balance | Attacker coalition vs defender coalition. Allies count at 60%, because defensive pacts bring them in. |
-| Distance | Nearest pair of cities. Neighbours are tempting, far shores are not. |
+| Military balance | Leaders add visible enemy troops to an estimate of the forces that could guard charted cities and their unscouted approaches. They use the quality of their own land units to estimate a defender. Until they locate a rival city, they assume parity unless they see a stronger army. Known allies contribute 60% of their estimated strength. |
+| Distance | Distance from an own city to the nearest rival city located through scouting or diplomacy. |
 | Opinion | The leader's relationship score, excluding denunciations (a warning is not a cause). |
 | Lost cities | +3 for every city this civ founded that the target now holds (revanchism). |
 | Victory threat | The target is close to any victory and further ahead than the planner: courts gang up on a runaway, but a court that is itself closer to winning keeps racing instead. |
-| Target distracted | The target is already at war elsewhere. |
+| Target distracted | The target is already at war with another court the leader has met. |
 | Other fronts | −4 for each war the planner is already fighting. |
-| Spoils | Unwalled cities in reach, wonders, strategic resources the planner lacks. |
+| Spoils | Visible unwalled cities, wonders and strategic resources the leader can identify and lacks at home. |
 | Temperament | Personality military flavour, Aggressive style, and this match's boldness. |
 | War plan | Victory comes first: a conquest plan seeks wars (+2); a tech, cultural or economic plan avoids wars that do not serve it (−3), unless a rival is about to win. |
 | Early peace | No conquest before turn 30, fading in until turn 70. |
 
-Operations (`ai/operations.ts`) stage an army against a peaceful target only
-when the planner is within two points of wanting that war: the AI prepares
-first, then declares, as Civ IV's `WARPLAN_PREPARING` does. Non-aggressive
-leaders denounce before they strike.
+Operations (`ai/operations.ts`) can stage an army before a declaration. An
+ordinary target must come within two points of the war threshold. A victory
+threat gives the planner four points of leeway. A cultural contender can
+also stage specifically to capture the United Nations.
 
 ## Temperament and the map (`temperament`, `environment`)
 
@@ -73,6 +73,12 @@ stay out of wars and buy their way out of them, conquerors seek wars and refuse
 peace until they have taken real ground, and anyone close to winning loses its
 allies and becomes everyone's target, because letting a rival win is the one
 outcome every other court is trying to prevent.
+
+Once a court knows another civilization holds the unique United Nations, it
+rechecks its cultural plan each turn. A court with at least ten milestones
+can target the scouted host city if it has a field force, a route and freedom
+to attack under its current treaties. Otherwise it chooses among its remaining
+victories and directs research and production toward that goal.
 
 ## Alliances, tribute and memory
 

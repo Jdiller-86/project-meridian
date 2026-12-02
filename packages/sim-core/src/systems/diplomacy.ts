@@ -1,7 +1,7 @@
 import { victoryProgress, isEliminated } from './victory.js';
 import { BALANCE, ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
-import type { Civilization, DiplomaticMemory, GameState, Relation, ResourceId } from '../state/types.js';
+import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
 import { canFundAiExpense, isPlayerSeat } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
@@ -44,19 +44,11 @@ export function atWar(state: GameState, a: string, b: string): boolean {
   );
 }
 export function updateContacts(state: GameState): void {
-  const actors = [...Object.values(state.cities), ...Object.values(state.units)];
-  for (const civ of state.civs) {
-    if (civ.templateId === 'barbarians') continue;
-    const unknown = new Set(
-      state.civs
-        .filter(
-          (other) =>
-            other !== civ &&
-            other.templateId !== 'barbarians' &&
-            !relation(state, civ.id, other.id).met,
-        )
-        .map((c) => c.id),
-    );
+  const courts = state.civs.filter(c => c.templateId !== 'barbarians');
+  let actors: {ownerCivId: string; pos: GridCoord}[] | undefined;
+  for (const civ of courts) {
+    const unknown = new Set(courts.filter(other => other !== civ &&
+      !state.diplomacy[pairKey(civ.id, other.id)]?.met).map(other => other.id));
     if (!unknown.size) continue;
     function meet(owner: string, index: number) {
       if (!unknown.has(owner) || !hasBit(civ.visibleBitset, index)) return;
@@ -65,11 +57,17 @@ export function updateContacts(state: GameState): void {
       pair.met = true;
       unknown.delete(owner);
     }
+    actors ??= [...Object.values(state.cities), ...Object.values(state.units)];
     for (const actor of actors)
       meet(actor.ownerCivId, getTileIndex(actor.pos.x, actor.pos.y, state.map.width));
-    for (let i = 0; i < state.map.tiles.length && unknown.size; i++) {
-      const owner = state.map.tiles[i]!.ownerCivId;
-      if (owner) meet(owner, i);
+    // Empty visibility words cover 32 tiles where this court cannot make contact.
+    for (let word = 0; word < civ.visibleBitset.length && unknown.size; word++) {
+      if (!civ.visibleBitset[word]) continue;
+      const end = Math.min((word + 1) * 32, state.map.tiles.length);
+      for (let i = word * 32; i < end; i++) {
+        const owner = state.map.tiles[i]!.ownerCivId;
+        if (owner) meet(owner, i);
+      }
     }
   }
 }
@@ -166,10 +164,11 @@ export function remember(state: GameState, holder: string, about: string, kind: 
 }
 
 /** Military strength weighted by unit health; the measure both AI war planning and peace talks use. */
-export function civPower(state: GameState, civId: string): number {
+export function civPower(state: GameState, civId: string, observer?: Civilization): number {
   let sum = 0;
   for (const u of Object.values(state.units)) {
     if (u.ownerCivId !== civId || u.transportId) continue;
+    if (observer && observer.id !== civId && !hasBit(observer.visibleBitset, getTileIndex(u.pos.x, u.pos.y, state.map.width))) continue;
     const def = UNITS_BY_ID[u.typeId];
     if (!def || def.attack <= 0) continue;
     const health = 0.5 + 0.5 * (u.hp / u.maxHp);
@@ -201,13 +200,15 @@ export function recordWarScore(state: GameState, winner: string, loser: string, 
  * Culture is noticed at half the target: its milestones compound through
  * Great People and festivals, so waiting for 75% lets a builder run away.
  */
-export function isVictoryThreat(state: GameState, civ: Civilization): boolean {
+export function isVictoryThreat(state: GameState, civ: Civilization, observer?: Civilization): boolean {
   const progress = victoryProgress(state, civ);
   return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 3 ||
     progress.cultural >= 0.5 || progress.economic >= 0.75 || progress.capitalShare >= 0.75 || progress.domination >= 0.75 ||
     progress.tech >= 0.75 ||
     Object.values(state.cities).some(c => c.ownerCivId === civ.id &&
-      (c.wonders?.includes('apollo_program') || c.wonders?.includes('united_nations') || c.productionQueue[0]?.id === 'world_bank'));
+      // The World Bank broadcasts construction and the standings identify the UN's owner.
+      (c.wonders?.includes('united_nations') || c.productionQueue[0]?.id === 'world_bank' ||
+       (c.wonders?.includes('apollo_program') && (!observer || hasBit(observer.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width))))));
 }
 
 export interface PeaceAssessment {
