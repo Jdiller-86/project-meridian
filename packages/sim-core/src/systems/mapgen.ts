@@ -816,7 +816,18 @@ export function restoreGameState(saved: GameState): GameState {
               o.terms.offer.gold < 0 ||
               !Number.isSafeInteger(o.terms.request.gold) ||
               o.terms.request.gold < 0 ||
-              (o.terms.offer.gold > 0 && o.terms.request.gold > 0))),
+              (o.terms.offer.gold > 0 && o.terms.request.gold > 0))) ||
+          (o.kind === 'tribute' &&
+            (!o.terms ||
+              !o.terms.offer ||
+              !o.terms.request ||
+              o.terms.offer.gold !== 0 ||
+              !Array.isArray(o.terms.offer.resources) ||
+              o.terms.offer.resources.length > 0 ||
+              !Array.isArray(o.terms.request.resources) ||
+              o.terms.request.resources.length > 0 ||
+              !Number.isSafeInteger(o.terms.request.gold) ||
+              o.terms.request.gold < 1)),
       ))
   ) {
     throw new Error('Cannot restore game: invalid pendingOffers');

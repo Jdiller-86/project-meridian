@@ -366,6 +366,11 @@ function honorDefensivePacts(state: GameState, aggressor: string, victim: string
     delete pair.truceUntil;
     delete pair.friendshipUntil;
     delete pair.delegations;
+    if (state.pendingOffers?.length) {
+      state.pendingOffers = state.pendingOffers.filter(
+        (o) => !((o.fromCivId === ally.id && o.toCivId === aggressor) || (o.fromCivId === aggressor && o.toCivId === ally.id)),
+      );
+    }
     remember(state, victim, ally.id, 'honored_pact', BALANCE.memory.pactHonoredBonus, BALANCE.memory.declaredWarTurns);
     events.push({ type: 'ALLY_JOINED_WAR', civId: ally.id, targetCivId: aggressor, allyOfCivId: victim });
   }
