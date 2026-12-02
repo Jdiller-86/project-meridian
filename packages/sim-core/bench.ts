@@ -18,6 +18,7 @@ import {
   getTileIndex,
   getReachableTiles,
   growthPlots,
+  hasBit,
   isEliminated,
   knowsCity,
   peaceBlock,
@@ -262,6 +263,9 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     (r) => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civId, r.id),
   );
   const danger = buildThreatMap(state, civId);
+  const visibleHostiles = Object.values(state.units).filter(u =>
+    !u.transportId && UNITS_BY_ID[u.typeId]!.attack > 0 && atWar(state, civId, u.ownerCivId) &&
+    hasBit(civ().visibleBitset, getTileIndex(u.pos.x, u.pos.y, state.map.width)));
   for (const city of myCities) {
     while (state.cities[city.id]?.pendingImprovements) {
       const plot = growthPlots(state, state.cities[city.id]!).sort(
@@ -273,7 +277,8 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     const liveCity = state.cities[city.id]!;
     const curProj = liveCity.productionQueue[0];
     const tileIndex = getTileIndex(liveCity.pos.x, liveCity.pos.y, state.map.width);
-    const cityThreat = danger[tileIndex]!;
+    // Nearby troops are an advance warning for production and garrison planning.
+    const cityThreat = visibleHostiles.some(u => chebyshevDistance(u.pos, liveCity.pos, state.map.width) <= 4);
     // Human city focus: food at pop 1, production for wonders/projects/local threat/rusher, trade for economist/scholar.
     const wantFocus =
       curProj?.kind === 'wonder' || curProj?.kind === 'project' || cityThreat || style === 'rusher'
@@ -286,9 +291,10 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     if (wantFocus !== liveCity.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus: wantFocus });
     // Human rush-buy for core infrastructure (economist banks gold for the World Bank once reserve >= 4,000g).
     const savingBank = style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
-    if (cityThreat && style !== 'rusher') {
+    const immediateThreat = danger[tileIndex]!;
+    if (immediateThreat && style !== 'rusher') {
       const defense = garrisonStrength(state, liveCity);
-      if (cityThreat > defense) {
+      if (immediateThreat > defense) {
         const def = getAvailableBuilds(state, liveCity).units
           .filter((u) => u.attack > 0 && u.domain === 'land')
           .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
