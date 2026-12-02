@@ -16,7 +16,7 @@ Found cities, explore uncharted continents, research technologies across four er
 
 ## What is Project Meridian?
 
-Project Meridian is a streamlined, classic-feeling 4X strategy game painted in a hand-inked storybook pen-and-wash style and designed to be finished in a sitting or two. Start with a single settlement in the Ancient Era and guide your nation through the Medieval, Industrial, and Modern eras — trading with neighbors, expanding your borders, and racing rival civilizations to one of four victories:
+Project Meridian is a streamlined, classic-feeling 4X strategy game painted in a hand-inked storybook pen-and-wash style and designed to be finished in a sitting or two. Guide your nation from its first settlers in the Ancient Era through the Medieval, Industrial, and Modern eras — trading with neighbors, expanding your borders, and racing rival civilizations to one of four victories:
 
 - **Domination** — Conquer or flip every original capital. Ordinary towns do not block victory.
 - **Spaceflight** — Build the Apollo Program and four spaceship modules as late-era research unlocks them, launch from your original capital with Space Flight, and hold it until the ship arrives.
@@ -61,7 +61,9 @@ Play right away at **[project-meridian-11s.pages.dev](https://project-meridian-1
 | **Fedora** | Install the `.rpm` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and launch **Project Meridian** from Applications. |
 | **Other Linux** | Extract the `.tar.gz` from the **[latest release](https://github.com/Jdiller-86/project-meridian/releases/latest)** and run `project-meridian`. |
 
-*New to strategy games? Click **First campaign** on the title screen for a guided start, or press `F1` / `?` anytime to open the built-in Meridian Codex.*
+Choose **First campaign** to start with a settler and escort. Read the settler’s site survey, found your capital, and choose a project and a discovery. The optional **Map tour** introduces the controls. Press `F1` or `?` to open the Meridian Codex.
+
+Once you have a city, open **Cities** on the map to find idle workshops, stalled orders and upcoming payoffs. Select an entry to act in that city. From turn two, **Turn report** shows recent events and the projects closest to completion, including when you return to a save. If a rival launches a ship or starts the World Bank, select its deadline on the map to see how to intervene.
 
 ---
 

@@ -55,6 +55,7 @@ for (const width of [390, 1280]) {
     const details = pottery.getByRole('link', {name: 'Pottery View details', exact: true});
     const research = pottery.getByRole('button', {name: 'Start research: Pottery', exact: true});
     await expect(research).toHaveText('Research');
+    await expect(research).toHaveAccessibleDescription(/Grow a small town faster.*science · About \d+ turns?/);
     await details.click();
     await expect(page.locator('#codex-modal article h3')).toHaveText('Pottery');
     await page.keyboard.press('Escape');
@@ -81,6 +82,10 @@ for (const width of [390, 1280]) {
     await expect(orders).toContainText('Choose production');
     await expect(orders).toContainText('1 unit awaits orders');
     await expect(page.locator('#hud-turn')).toHaveText('1');
+    await orders.getByRole('button', {name: /Choose production/}).click();
+    const scout = page.getByRole('button', {name: 'Queue Scout', exact: true});
+    await expect(scout).toHaveAccessibleDescription(/Find city sites.*12 production · About \d+ turns? to finish/);
+    await expect(page.locator('#production-cost-scout')).toBeVisible();
   });
 }
 

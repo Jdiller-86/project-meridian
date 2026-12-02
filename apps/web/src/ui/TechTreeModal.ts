@@ -9,6 +9,7 @@ import {
 import { governmentRow } from './governmentChoice.js';
 import { art, eras, governmentBenefit, techKey, unlocks } from './codexEntries.js';
 import { codexLink } from './codexLinks.js';
+import { turnsToFinish } from './cityPlanning.js';
 
 import { advisorSeal } from './advisorSeal.js';
 
@@ -176,7 +177,7 @@ export class TechTreeModal {
     this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
     const width = touch ? 284 : 268,
-      height = touch ? 206 : 164;
+      height = touch ? 236 : 194;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
@@ -362,21 +363,22 @@ export class TechTreeModal {
       details.replaceChildren(img, copy);
       const cost = document.createElement('span');
       cost.className = 'tech-cost';
-      const science = researchCost(civ, tech, state),
-        turns = Math.max(1, Math.ceil((science - civ.techProgress) / scienceGain));
+      cost.id = 'research-cost-' + tech.id;
+      const science = researchCost(civ, tech, state);
+      const turns = turnsToFinish(science, civ.techProgress, scienceGain);
       cost.textContent =
         (active ? civ.techProgress + '/' : '') +
         science +
         ' science' + (civ.researchBoosts?.[tech.id] ? ' · ' + civ.researchBoosts[tech.id] + ' saved by insight' : '') +
         (known || status === 'Locked'
           ? ''
-          : scienceGain
-            ? ' · ' + turns + (turns === 1 ? ' turn' : ' turns')
-            : ' · No income');
+          : turns !== null
+            ? ' · About ' + turns + (turns === 1 ? ' turn' : ' turns')
+            : ' · No science income');
       const purpose = document.createElement('p');
       purpose.className = 'tech-purpose';
+      purpose.id = 'research-payoff-' + tech.id;
       purpose.textContent = tech.purpose;
-      purpose.title = tech.purpose;
       card.append(heading, details, cost, purpose);
       if (tech.insight && !known && !civ.researchBoosts?.[tech.id]) {
         const hint = document.createElement('small');
@@ -405,6 +407,7 @@ export class TechTreeModal {
         choose.className = 'tech-choice hud-btn hud-btn-primary';
         choose.textContent = civ.activeTechId ? 'Switch' : 'Research';
         choose.setAttribute('aria-label', (civ.activeTechId ? 'Switch research' : 'Start research') + ': ' + tech.name);
+        choose.setAttribute('aria-describedby', purpose.id + ' ' + cost.id);
         choose.onclick = () => {
           if (this.select(civ.id, tech.id) && this.prompted) this.dialog.close();
         };

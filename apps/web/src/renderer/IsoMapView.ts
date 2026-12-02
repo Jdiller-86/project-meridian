@@ -1028,7 +1028,13 @@ export class IsoMapView {
 
   locateGuideTile() {
     if (!this.guideDestination) return;
+    // Enter acts on the displayed center, so the target must be there as soon as focus arrives.
+    this.camera.stop();
     this.panToTile(this.guideDestination.x, this.guideDestination.y);
+    this.camera.x = this.camera.targetX;
+    this.camera.y = this.camera.targetY;
+    this.world.position.set(this.camera.x,this.camera.y);
+    this.dirty = true;
     this.app.canvas.focus({preventScroll:true});
   }
 

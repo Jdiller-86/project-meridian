@@ -1,4 +1,6 @@
+import { recentReports, renderTurnReport } from './turnReport.js';
 import { campaignDate } from './campaignYear.js';
+import { CityOverview } from './CityOverview.js';
 import { CityScreen } from './CityScreen.js';
 import { cityOutlook, frontierClaims } from './loyaltySurvey.js';
 import { wartimeOpponents } from './majorEvents.js';
@@ -7,7 +9,8 @@ import { VictoryPanel } from './VictoryPanel.js';
 import { AdvisorCouncil } from './AdvisorCouncil.js';
 import { TechTreeModal } from './TechTreeModal.js';
 import { unitPortrait } from './unitArt.js';
-import { awaitsOrders, describeRefit, foundingSettler, nextReadyUnit, oceanResearch, unitStatus } from './unitSelection.js';
+import { settlementSurvey } from './settlementSurvey.js';
+import { awaitsOrders, describeRefit, nextReadyUnit, oceanResearch, unitStatus } from './unitSelection.js';
 import { art } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
 import { playerCombatants } from './combatParticipants.js';
@@ -81,6 +84,7 @@ export class HudController {
   private state: GameState;
   private selectedUnitId: string | null = null;
   private readonly cities: CityScreen;
+  private readonly cityOverview: CityOverview;
   private readonly diplomacy: DiplomacyScreen;
   private readonly actions: HudActions;
   private readonly council: AdvisorCouncil;
@@ -127,7 +131,7 @@ export class HudController {
   private readonly moveGroupBtn = document.getElementById('btn-move-group')!;
   private readonly openCityBtn = document.getElementById('btn-open-city')!;
   private readonly formArmyBtn = document.getElementById('btn-form-army')!;
-  private readonly foundCityBtn = document.getElementById('btn-found-city')!;
+  private readonly foundCityBtn = document.querySelector<HTMLButtonElement>('#btn-found-city')!;
   private readonly moveBtn = document.getElementById('btn-move')!;
   private readonly attackBtn = document.querySelector<HTMLButtonElement>('#btn-attack')!;
   private readonly upgradeBtn = document.querySelector<HTMLButtonElement>('#btn-upgrade')!;
@@ -142,6 +146,7 @@ export class HudController {
     () => this.actions.onNewGame(),
     () => this.actions.onEndTurn(true),
     () => this.actions.campaignKey(),
+    pos => this.actions.onSelectUnit(null, pos),
     (cityId, itemId) => this.cities.reviewProduction(cityId, itemId),
   );
   private readonly techTree = new TechTreeModal(
@@ -182,6 +187,16 @@ export class HudController {
       document.getElementById('loyalty-done')!.onclick=()=>{this.closeSurvey();document.querySelector<HTMLElement>('#app canvas')?.focus();};
       back.focus({preventScroll:true});
     });
+    this.cityOverview = new CityOverview(() => this.state, (cityId,page) => {
+      this.actions.onSelectUnit(null,this.state.cities[cityId]!.pos);
+      this.closeSurvey();
+      this.cities.open(cityId,page);
+      document.querySelector<HTMLButtonElement>('#city-modal [data-section="' + page + '"]')?.focus({preventScroll:true});
+    });
+    document.getElementById('city-all')!.onclick = () => {
+      document.querySelector<HTMLDialogElement>('#city-modal')!.close();
+      this.cityOverview.open();
+    };
     this.council = new AdvisorCouncil(actions.dispatch, () => this.state, destination => {
       if (destination === 'research') this.techTree.open(this.state);
       else if (destination === 'diplomacy') {
@@ -302,6 +317,17 @@ export class HudController {
       else if (endTurn) this.actions.onEndTurn();
       return;
     }
+    const report = this.decisions.querySelector<HTMLDetailsElement>('#decision-report')!;
+    report.hidden = this.state.turn < 2 || !!this.actions.takeSharedRecap;
+    report.open = false;
+    report.ontoggle = null;
+    if (!report.hidden) {
+      const entries = recentReports(this.actions.history(), this.state.turn);
+      report.querySelector('summary')!.textContent = 'Turn report · ' + entries.length + (entries.length === 1 ? ' event' : ' events');
+      report.ontoggle = () => {
+        if (report.open) report.querySelector('div')!.replaceChildren(renderTurnReport(this.state, entries));
+      };
+    }
     this.reviewingEndTurn = endTurn;
     document.getElementById('decision-turn')!.textContent = 'Turn ' + this.state.turn;
     document.getElementById('decision-end')!.hidden = !endTurn;
@@ -333,6 +359,14 @@ export class HudController {
       nav.append(button);
       return button;
     };
+    this.victory.addRivalAlerts(nav);
+    const cities = Object.values(this.state.cities).filter(city => city.ownerCivId === this.human.id);
+    if (cities.length) {
+      const overview = add('Cities (' + cities.length + ')', () => this.cityOverview.open());
+      overview.id = 'btn-city-overview';
+      overview.setAttribute('aria-haspopup','dialog');
+      overview.setAttribute('aria-controls','city-overview');
+    }
     for (const rival of wartimeOpponents(this.state, this.human.id)) {
       const alert = add('At war with ' + CIVS_BY_ID[rival.templateId]!.name, () => {
         this.victory.close();
@@ -355,9 +389,7 @@ export class HudController {
     for (const choice of this.pendingChoices())
       add(choice.icon === 'science' ? 'Choose tech' : choice.detail +
         (choice.icon === 'food' ? ' · Choose improvement' : ' · City idle'), choice.visit);
-    for (const city of Object.values(this.state.cities).filter(
-      (c) => c.ownerCivId === this.human.id,
-    )) {
+    for (const city of cities) {
       const loss=cityOutlook(this.state,city).loss;
       if (loss || city.loyalty<100) add(city.name + (loss ? ' · Loyalty falling' : ' · Loyalty '+city.loyalty+'/100'), () => {
         this.actions.onSelectUnit(null,city.pos);this.cities.open(city.id,'loyalty');
@@ -688,6 +720,7 @@ export class HudController {
 
     this.renderUnitBar();
     this.cities.render();
+    this.cityOverview.render();
   }
 
   private renderUnitBar(): void {
@@ -731,10 +764,11 @@ export class HudController {
     );
     const capacity = def?.cargoCapacity ?? 0;
     const note = document.getElementById('unit-field-note')!;
-    let instruction = '';
-    if (def?.canFoundCity && !afloat && !unit.transportId && !unit.resting && foundingSettler(this.state)?.id === unit.id)
-      instruction = 'Found City establishes your capital here. Then choose what to build and research.';
-    else if (def?.domain === 'naval') {
+    const site = def?.canFoundCity && !afloat && !unit.transportId && !unit.resting
+      ? settlementSurvey(this.state, unit) : undefined;
+    this.foundCityBtn.disabled = !!site?.blocked;
+    let instruction = site?.description ?? '';
+    if (def?.domain === 'naval') {
       const research = oceanResearch(this.human);
       instruction = research ? 'Sail along the coast. ' + research + '.' :
         capacity ? (unit.cargoUnitIds.length ? 'Cross open ocean with your passengers. Open Cargo to select a unit for landing.' :

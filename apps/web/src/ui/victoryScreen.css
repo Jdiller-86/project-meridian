@@ -152,3 +152,8 @@
   .victory-order { padding: 10px 12px; margin-top: 16px; }
 }
 @media (max-height: 470px) { .victory-masthead { padding-block: 3px; } .victory-masthead > img { width: 40px; } #victory-heading { font-size: 1.5rem; } }
+
+#rival-races { margin-block: 12px; padding: 10px 14px; background: var(--surface-paper); border-block: 1px solid var(--border-rule); }
+#rival-races ul { list-style: none; }
+#rival-races li { margin-top: 7px; }
+#rival-races button { margin-top: 5px; min-height: 44px; }

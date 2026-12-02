@@ -113,6 +113,9 @@
 #dip-inbox { margin:0 0 10px; padding:8px 13px; border:5px solid transparent; border-image:var(--folio-vellum) 12 24 fill / 5px 9px; background:#efe2c4; }
 #dip-inbox h4 { margin:0 0 6px; color:#344c3b; font:650 1.02rem var(--font-display); }
 .dip-offer-card { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:5px 0; border-top:1px solid #b9a27b70; }
+.dip-dispatch { padding:5px 0; }
+.dip-dispatch p { margin:3px 0 0; }
+.dip-offer-card + .dip-dispatch { border-top:1px solid #b9a27b70; }
 .dip-offer-card:first-child { border-top:0; padding-top:0; }
 .dip-offer-card p { margin:0; color:#3a2b1c; font-weight:600; flex:1 1 220px; }
 #dip-ledger-title { display:flex; align-items:center; gap:7px; margin:0; color:#344c3b; font:650 1.08rem var(--font-display); }

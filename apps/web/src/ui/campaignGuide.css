@@ -39,6 +39,7 @@
   .hud-side > #campaign-guide .guide-illustration { display: none; }
   .hud-side > #campaign-guide #guide-copy { display: contents; }
   .hud-side > #campaign-guide #guide-text { grid-area: 2 / 1 / auto / span 2; }
+  .hud-side > #campaign-guide #guide-reading, .hud-side > #campaign-guide #guide-tour { grid-column: 1 / -1; justify-self: start; }
   .hud-side > #campaign-guide #guide-skip { grid-area: 1 / 2; }
   .hud-side:has(> #campaign-guide:not([hidden])) > :is(#btn-history, #btn-diplomacy-inbox, #combat-preview, #turn-alerts) { grid-column: 2; }
   .hud-side > #btn-history { justify-self: end; }
@@ -58,6 +59,19 @@ dialog #campaign-guide .guide-illustration { display: none; }
 }
 #campaign-guide.briefing h2 { font-size: 1.3rem; }
 #campaign-guide.briefing .guide-illustration { width: 38px; height: 38px; }
+@media (max-width: 700px) {
+  #hud:has(#campaign-guide[data-opening]:not([hidden])) .hud-bottom { padding-right: 0; }
+  #hud:has(#campaign-guide[data-opening][data-lesson=capital]:not([hidden])) #unit-stats { display: none; }
+  /* Leave the marked map tile uncovered while the player chooses a destination. */
+  #hud:has(#campaign-guide[data-opening][data-lesson=destination]:not([hidden])) #unit-bar {
+    gap: 2px; flex-direction: row; align-items: center;
+    & .unit-top { flex: 1; }
+    & :is(.unit-thumb, #unit-stats, .unit-location, #unit-status, #unit-field-note),
+    & .unit-actions > :not(#btn-move) { display: none; }
+  }
+}
+#guide-tour { display: block; margin-top: 5px; }
+#guide-tour[hidden] { display: none; }
 #guide-locate { grid-column: 2; justify-self: start; }
 #guide-skip { width: 30px; height: 30px; padding: 4px; background: transparent; border: 0; cursor: var(--cursor-action); }
 @media (any-pointer: coarse) {

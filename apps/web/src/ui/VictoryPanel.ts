@@ -8,10 +8,11 @@ import {
   isEliminated,
   originalCapitalIds,
   relation,
-  type GameState,
+  type GameState, type GridCoord,
   greatPersonThreshold,
 } from '@meridian/sim-core';
 
+import { rivalDeadlines, type RivalDeadline } from './rivalDeadlines.js';
 import { campaignDate } from './campaignYear.js';
 import { campaignPath, paths, pathStatus, type Path } from './victoryPaths.js';
 import { EndgameReport } from './endgameReport.js';
@@ -42,6 +43,7 @@ export class VictoryPanel {
     restart: () => void,
     continueConquest: () => void,
     private readonly campaignKey: () => string,
+    private readonly locate: (pos: GridCoord) => void,
     private readonly reviewProduction: (cityId: string, itemId: string) => void,
   ) {
     this.tracking = new VictoryTracking(campaignKey, (path, source) => this.open(path, source));
@@ -82,6 +84,42 @@ export class VictoryPanel {
     const best = (Object.keys(pathPrograms) as (keyof typeof pathPrograms)[]).sort((a,b) => venues(b) - venues(a))[0]!;
     return venues(best) ? best : 'cultural';
   }
+  addRivalAlerts(container: HTMLElement) {
+    const state = this.state(), viewer = state.civs.find(c => c.isHuman)!;
+    for (const race of rivalDeadlines(state, viewer)) {
+      const button = element('button', race.title);
+      button.type = 'button';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-controls', 'victory-screen');
+      button.onclick = () => {
+        this.open(race.path, button);
+        document.getElementById('rival-races-heading')!.focus();
+      };
+      container.append(button);
+    }
+  }
+
+  private showRaces(races: RivalDeadline[]) {
+    const section = document.getElementById('rival-races')!;
+    section.hidden = !races.length;
+    section.querySelector('ul')!.replaceChildren(...races.map(race => {
+      const row = element('li'), target = race.location;
+      row.append(element('strong', race.title), element('p', race.rule));
+      if (target) {
+        const locate = element('button', 'Locate ' + target.name);
+        locate.type = 'button';
+        locate.className = 'hud-btn';
+        locate.onclick = () => {
+          this.opener = document.querySelector<HTMLElement>('#app canvas') ?? this.toggle;
+          this.close();
+          this.locate(target.pos);
+        };
+        row.append(locate);
+      } else row.append(element('small', 'Scout the capital or obtain its location through diplomacy.'));
+      return row;
+    }));
+  }
+
   private open(path: Path, source: HTMLElement) {
     this.lastViewer = this.campaignKey() + '/' + this.state().civs.find(c => c.isHuman)!.id;
     this.opener = source;
@@ -122,6 +160,7 @@ export class VictoryPanel {
     }
     this.tracking.render(state, this.screen.open ? this.path : undefined);
     if (!this.screen.open) return;
+    this.showRaces(rivalDeadlines(state, human));
     const civName = CIVS_BY_ID[human.templateId]!.name;
     document.getElementById('victory-date')!.textContent = civName + ' · Turn ' + state.turn + ' · ' + campaignDate(state);
     const overview = document.getElementById('victory-overview')!;
@@ -178,7 +217,7 @@ export class VictoryPanel {
     const rivals = state.civs.filter(c => c !== human && c.templateId !== 'barbarians' &&
       !isEliminated(state, c) && relation(state, human.id, c.id).met);
     document.getElementById('victory-contact-note')!.hidden = rivals.length > 0;
-    const standings = [human, ...rivals].map(c => ({c, report: pathStatus(state, c, this.path)}));
+    const standings = [human, ...rivals].map(c => ({c, report: pathStatus(state, c, this.path, human)}));
     standings.sort((a, b) => {
       if (this.path === 'tech') {
         const arrival = (a.c.arrivalTurn ?? Infinity) - (b.c.arrivalTurn ?? Infinity);
