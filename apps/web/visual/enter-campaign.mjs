@@ -23,6 +23,8 @@ export async function enterCampaign(page) {
       await page.getByRole('combobox', {name: 'World type'}).click();
       await page.getByRole('option', {name: 'Frontier'}).click();
       await page.locator('#campaign-seed').fill('2026');
+      // The guided tutorial is on by default and would open a welcome dialog before the turn orders.
+      await page.locator('#setup-tutorial').uncheck();
       await page.getByRole('button', { name: 'Start campaign', exact: true }).click();
     }
   }
