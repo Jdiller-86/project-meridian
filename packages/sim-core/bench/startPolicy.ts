@@ -1,3 +1,4 @@
+import { campaignHandicap } from '../src/systems/handicap.js';
 import type { GameState } from '../src/index.js';
 
 /**
@@ -16,9 +17,11 @@ export function startPolicyFor(proxy: string): StartPolicy {
 
 /** Apply the policy to the player slot of a freshly created benchmark game. */
 export function applyStartPolicy(state: GameState, playerTemplate: string, policy: StartPolicy) {
+  const player = state.civs.find(c => c.templateId === playerTemplate)!;
+  const previousBonus = campaignHandicap(state, player).startingGold;
   for (const civ of state.civs) civ.isHuman = policy === 'human' && civ.templateId === playerTemplate;
   if (policy !== 'ai') return;
-  const player = state.civs.find(c => c.templateId === playerTemplate)!;
+  player.gold += campaignHandicap(state, player).startingGold - previousBonus;
   if (player.activeTechId === null && !player.unlockedTechs.includes('pottery')) player.activeTechId = 'pottery';
   for (const city of Object.values(state.cities))
     if (city.ownerCivId === player.id && !city.productionQueue.length) city.productionQueue = [{ kind: 'unit', id: 'warrior' }];

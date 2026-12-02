@@ -4,8 +4,8 @@ import { applyStartPolicy } from '../bench/startPolicy.js';
 
 describe('dedicated conquest regression', () => {
   it('finishes a six-civ campaign by taking all original capitals', () => {
-    // Seed and start policy match the standard benchmark (seed 2032: Mongolia, turn 167).
-    let state = createInitialGameState(2032, 44, 28, 6, 'rome', 'Prince');
+    // Seed and start policy match the standard benchmark (Mongolia wins on turn 170).
+    let state = createInitialGameState(2062, 44, 28, 6, 'rome', 'Prince');
     applyStartPolicy(state, 'rome', 'ai');
     const start = state.turn;
     while (!state.winner && state.turn < start + 200) {

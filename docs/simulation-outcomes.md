@@ -29,37 +29,23 @@ Review findings and the follow-up plan are in
 
 The source of truth is `AI_OUTCOME_TARGETS` in
 `packages/sim-core/src/simulation/outcomeTargets.ts`. The current 50-game run resolves
-47/50 (94%): 20 cultural (43%), 16 economic, 6 tech, 5 domination; median turn 167;
-about 7 ms per AI turn (run beside the rotated suite). These numbers follow the
-statecraft rules and AI in [ai-statecraft.md](ai-statecraft.md); earlier figures
-in this file's history describe the previous rules.
+49/50 games (98%). Economic victories accounted for 21 wins, cultural for 19,
+spaceflight for six and domination for three. The median victory turn was 166.
 
-`--rotate` cycles the civilization in the player slot across the six-civ roster.
-Rivals keep normal AI starts; only the player slot (which has the normal player
-start) rotates, so the standard gate does not measure one civilization fifty
-times. Per-civ and per-seat winner counts are printed with every run, including
-wins those civilizations take as AI from the other five seats. Use the rotated
-command when comparing civilizations; the unrotated default remains the release
-baseline.
+`--rotate` shifts the full roster one starting position per game. Over six
+games every civilization plays each position once. The designated player seat
+advances after each six-game cycle. In AI-only runs all six slots receive the
+AI opening, including difficulty-adjusted starting gold. A proxy keeps the
+player opening in its designated seat.
 
 ```sh
 corepack pnpm sim-bench --games 50 --rotate
 ```
 
-Rotation is a gate too: it permutes the full six-civ roster and records the
-civilization-by-seat winner matrix. The current rotated run resolves 42/50 (84%)
-with 16 economic, 16 cultural (38%), 6 tech and 4 domination wins; median turn 166.
-Egypt wins 16 (38%), America 9, Rome 5 (by all four paths), England 4, Greece 4,
-Mongolia 4; three civilizations win by more than one path. In the unrotated baseline Egypt always
-sits in seat 1 and wins more often, so civilization strength is judged only on
-rotated runs.
-
-The earlier 59% economic concentration was mostly a harness error: rivals
-passed through the hotseat `otherPlayers` path got human starts (no pottery,
-no starting warrior). Rotation now uses a separate `aiRivals` roster and a
-`playerSeat`, so the five rivals keep normal AI starts. With that fixed, the
-original 240 interest cap passes the rotated gate; no gameplay balance change
-is retained.
+The rotated suite records wins by civilization and seat. It resolved 45/50
+games (90%) at a median of turn 167. Economic victories accounted for 20 wins,
+cultural for 11, spaceflight for eight and domination for six. America won 16
+games, Egypt 11, Greece six, England and Mongolia five apiece, and Rome two.
 
 Domination is deliberately rare on a six-civ standard map. The AI evaluates its
 original-capital share, stages multi-unit operations, builds siege weapons and scores
@@ -67,7 +53,7 @@ the capital objective when it commits to conquest, but it still has to win the w
 front of it. The standard gate therefore does not make the whole suite hostage to a
 rare conquest seed (3/50 in the current run). Conquest gets a deterministic integration test instead:
 
-`packages/sim-core/test/domination.test.ts` runs a six-civ campaign on seed 2040 and
+`packages/sim-core/test/domination.test.ts` runs a six-civ campaign on seed 2062 and
 requires the AI to finish by taking all six original capitals, while
 `packages/sim-core/test/operations.test.ts` covers overseas `naval_invasion` planning.
 The four-civ human-rusher cell is the player-facing half of the same check.
@@ -81,11 +67,11 @@ are enforced on 50-game AI-only runs (`AI_BEHAVIOR_TARGETS` and
 
 | Measure | Target | Standard | Rotated |
 | --- | --- | --- | --- |
-| Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 38% (Egypt) |
-| Civilizations with at least one win | at least 4 | 5 | 6 |
-| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 4 | 3 |
-| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.60 | 1.58 |
-| AI war declarations per game (rivals use force, not only building) | at least 2 | 13.3 | 13.8 |
+| Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 36% (America) |
+| Civilizations with at least one win | at least 4 | 6 | 6 |
+| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 5 | 2 |
+| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.24 | 1.52 |
+| AI war declarations per game (rivals use force, not only building) | at least 2 | 13.6 | 13.2 |
 
 The human suite adds targets for how rivals treat a real player
 (`HUMAN_RELATION_TARGETS`, checked on the peaceful Prince cells): a peaceful
@@ -96,10 +82,12 @@ honest balanced play by at most 0.3 win rate. Each cell reports `humanRelations`
 wars on and by the player, tribute demands and payments, turns of refused peace,
 treaties signed and bought, wars from defensive pacts, and cities lost and taken.
 
-Current human suite (10 games per cell, 20 for the Prince conquest cell): every
-cell passes. Prince economist 0.1, scholar 0.1, balanced 0.1, rusher 0.2,
-exploiter 0.1. A peaceful Prince player sees 1.8 to 4.2 AI wars per game and signs
-at least as many peace treaties.
+The scholar researches Rocketry in time to build Apollo while researching
+Computers and can spend its treasury on peace. The conquest proxy researches
+siege weapons, fights for scouted original capitals and seeks peace after it
+has taken a rival's last objective. On Prince the four-civ conquest proxy won
+2/20 games. The economist, scholar, balanced and exploiter proxies each won
+1/10 on six-civ Continents.
 
 ## Map suite
 
@@ -117,10 +105,9 @@ average AI turn stays under 10 ms. Path dominance is measured against resolved
 games, so unresolved games cannot hide a one-path map. The 20-game probes are a
 floor for map health, not a substitute for the 50-game standard gate.
 
-The current rotated probe passes all three: Pangaea 16/20 (10 economic, 2 tech,
-4 cultural), Archipelago 20/20 (14 economic, 4 tech, 2 cultural), and Frontier
-18/20 (7 cultural, 7 economic, 3 domination, 1 tech). Pangaea is the tightest
-path share at 62.5%, against the 70% cap.
+The rotated probe resolved 16/20 Pangaea games, 18/20 Archipelago games and
+18/20 Frontier games. Pangaea split its wins across all four paths. Economic
+victory led on Archipelago (9/18) and domination led on Frontier (9/18).
 
 ## Human-seat gate
 

@@ -17,8 +17,11 @@ import {
   getReachableTiles,
   growthPlots,
   isEliminated,
+  knowsCity,
   peaceBlock,
   offerBlock,
+  hasActiveTruce,
+  originalCapitalIds,
   assessPeace,
   civPower,
   productionGoldPrice,
@@ -112,7 +115,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     const unlocked = civ().unlockedTechs;
     const goal =
       style === 'rusher'
-        ? ['bronze_working', 'iron_working', 'chivalry', 'gunpowder', 'rifling', 'combustion', 'mass_production'].find(
+        ? ['bronze_working', 'iron_working', 'mathematics', 'chivalry', 'gunpowder', 'rifling', 'combustion', 'mass_production'].find(
             (id) => !unlocked.includes(id),
           ) ?? 'space_flight'
         : style === 'economist'
@@ -120,7 +123,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
               (id) => !unlocked.includes(id),
             ) ?? 'space_flight'
           : style === 'scholar'
-            ? ['writing', 'university', 'computers', 'rocketry', 'space_flight'].find(
+            ? ['writing', 'university', 'rocketry', 'computers', 'space_flight'].find(
                 (id) => !unlocked.includes(id),
               ) ?? 'space_flight'
             : ['democracy', 'radio', 'space_flight'].find((id) => !unlocked.includes(id)) ?? 'space_flight';
@@ -168,7 +171,8 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       if (pair.status === 'war') {
         // A court that is winning names a price; a human pays it when it is affordable.
         const terms = assessPeace(state, rival.id, civId);
-        const gold = !terms.accept && terms.price > 0 && terms.price <= civ().gold * 0.5 ? terms.price : 0;
+        const peaceBudget = style === 'scholar' ? civ().gold : civ().gold / 2;
+        const gold = !terms.accept && terms.price <= peaceBudget ? terms.price : 0;
         const holdWar = exploit && state.turn - (pair.pastWarTurn ?? state.turn) < 5;
         if (!holdWar && !peaceBlock(state, civId, rival.id, gold)) {
           issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id, ...(gold > 0 && { gold }) });
@@ -193,31 +197,27 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
 
   // 3. Rusher declares war on ONE met rival at a time once it has >= 5 combat units
   if (style === 'rusher') {
-    const alreadyFighting = state.civs.some(
-      (r) => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r) && atWar(state, civId, r.id),
-    );
-    const combat = Object.values(state.units).filter((u) => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]!.attack > 0);
+    const capitals = originalCapitalIds(state).map(id => state.cities[id]).filter(c => c !== undefined);
+    const rivals = state.civs.filter(r => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r));
+    for (const rival of rivals) {
+      if (atWar(state, civId, rival.id) && !capitals.some(c => c.ownerCivId === rival.id) &&
+          !peaceBlock(state, civId, rival.id))
+        issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id });
+    }
+    const alreadyFighting = rivals.some(r => atWar(state, civId, r.id));
+    const combat = Object.values(state.units).filter(u => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]!.attack > 0);
     if (!alreadyFighting && combat.length >= 5) {
-      const home = state.cities['city_' + civ().templateId + '_1']?.pos;
-      const target = state.civs
-        .filter((r) =>
-          r.id !== civId &&
-          r.templateId !== 'barbarians' &&
-          !isEliminated(state, r) &&
-          relation(state, civId, r.id).met &&
-          relation(state, civId, r.id).status === 'peace',
-        )
-        .sort((a, b) => {
-          const ca = state.cities['city_' + a.templateId + '_1']?.pos;
-          const cb = state.cities['city_' + b.templateId + '_1']?.pos;
-          const power = (r: typeof a) => Object.values(state.units).filter(
-            (u) => u.ownerCivId === r.id && UNITS_BY_ID[u.typeId]!.attack > 0,
-          ).length;
-          return power(a) - power(b) ||
-            (home && ca ? chebyshevDistance(home, ca, state.map.width) : 999) -
-              (home && cb ? chebyshevDistance(home, cb, state.map.width) : 999);
-        })[0];
-      if (target) issue({ type: 'DECLARE_WAR', civId, targetCivId: target.id });
+      // Strike the nearest remaining objective from the current front.
+      const bases = Object.values(state.cities).filter(c => c.ownerCivId === civId);
+      const distance = (city: typeof capitals[number]) => Math.min(...bases.map(base =>
+        chebyshevDistance(base.pos, city.pos, state.map.width)));
+      const objective = capitals.filter(city => {
+        if (city.ownerCivId === civId || !knowsCity(civ(), city, state.map.width)) return false;
+        const pair = relation(state, civId, city.ownerCivId);
+        return pair.met && pair.status === 'peace' &&
+          !hasActiveTruce(pair, state.turn) && (pair.friendshipUntil ?? 0) <= state.turn;
+      }).sort((a, b) => distance(a) - distance(b))[0];
+      if (objective) issue({ type: 'DECLARE_WAR', civId, targetCivId: objective.ownerCivId });
     }
   }
 
@@ -523,9 +523,6 @@ function runBatch(cfg: {
   const outcomes: Record<string, number> = {};
   for (let game = 0; game < cfg.games; game++) {
     const seats = CIV_LIST.map((civ) => civ.id);
-    // Rivals must stay normal AI starts. `aiRivals` seeds the full rotated
-    // roster without marking those civs human, and `playerSeat` puts the
-    // player at the same index so the whole six-civ roster permutes.
     const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
     const gamePlayer = rotation?.player ?? cfg.playerCiv;
     const aiRivals = rotation?.aiRivals ?? [];
@@ -541,10 +538,10 @@ function runBatch(cfg: {
       { worldType: cfg.worldType, startingForces: 'Escorted' },
       otherPlayers,
       aiRivals,
-      rotation?.offset ?? 0,
+      rotation?.playerSeat ?? 0,
     );
     if (rotation) {
-      assert.equal(state.civs[rotation.offset]?.templateId, gamePlayer, 'Rotated player seat');
+      assert.equal(state.civs[rotation.playerSeat]?.templateId, gamePlayer, 'Rotated player seat');
       assert.equal(aiRivals.length, cfg.civCount - 1, 'Rotated rival count');
     }
     assert.equal(
