@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TECHS_BY_ID } from '@meridian/content';
-import { createInitialGameState, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, seatPerspective } from '@meridian/sim-core';
+import { computeCityYields, createInitialGameState, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, seatPerspective } from '@meridian/sim-core';
 import { victoryAdvice } from '../src/ui/victoryAdvice.js';
 
 const empire = () => createInitialGameState(8,36,28,3,'rome','Prince',{worldType:'Frontier',startingForces:'Established'});
@@ -17,6 +17,37 @@ describe('victory advice', () => {
     state.cities['city_'+rival.templateId+'_1']!.wonders=['world_bank'];
     expect(victoryAdvice(state)?.primary.path).not.toBe('economic');
     expect(victoryAdvice(state)?.alternative?.path).not.toBe('economic');
+  });
+
+  it('sends the final ship part to the earliest finish, accounting for work ahead and stalled orders', () => {
+    const state=createInitialGameState(8,36,28,3,'greece','Prince',{worldType:'Frontier',startingForces:'Established'});
+    const player=state.civs[0]!, athens=state.cities.city_greece_1!;
+    const site=state.map.tiles.find(tile => !tile.ownerCityId && tile.terrain === 'grassland' && !tile.resource)!;
+    const argos={...structuredClone(athens),id:'city_argos',name:'Argos',pos:{x:site.x,y:site.y},isCapital:false};
+    state.cities[argos.id]=argos;
+    site.ownerCityId=argos.id;
+    site.ownerCivId=player.id;
+    athens.population=4;
+    athens.buildings=['temple'];
+    for (const tile of state.map.tiles.filter(t=>t.ownerCityId===athens.id)) {
+      tile.terrain='hills';
+      tile.resource=null;
+      tile.improvement=tile.x===athens.pos.x && tile.y===athens.pos.y ? null : 'mine';
+    }
+    expect([computeCityYields(state,athens).prod,computeCityYields(state,argos).prod]).toEqual([14,1]);
+    player.unlockedTechs.push('rocketry','computers','space_flight','iron_working');
+    player.spaceshipModules=['fuel','propulsion'];
+    athens.wonders=['apollo_program'];
+    athens.productionQueue=[{kind:'wonder',id:'habitat'}];
+    athens.productionProgress=60;
+    expect(victoryAdvice(state)?.primary.action).toEqual({kind:'production',cityId:athens.id,itemId:'life_support'});
+
+    // With iron cut off, the order ahead of the ship can no longer finish on current supplies.
+    for (const tile of state.map.tiles) if (tile.resource==='iron') tile.resource=null;
+    athens.productionQueue.push({kind:'unit',id:'swordsman'});
+    expect(victoryAdvice(state)?.primary.action).toEqual({kind:'production',cityId:argos.id,itemId:'life_support'});
+    argos.productionQueue.push({kind:'unit',id:'swordsman'});
+    expect(victoryAdvice(state)?.primary.nextStep).toContain('Resolve the stalled production');
   });
 
   it('uses an existing active research prerequisite and gives a competing route only when it has comparable groundwork', () => {
@@ -52,6 +83,9 @@ describe('victory advice', () => {
     expect(culture.nextStep).toContain('Locate');
     const report=JSON.stringify(culture);
     expect(report).not.toContain(foreign.name);
+    expect(culture.action).toBeUndefined();
+    player.visibleBitset.fill(-1);
+    expect(victoryAdvice(state)?.primary.action).toEqual({kind:'map',cityId:foreign.id});
     const view=seatPerspective(state,1), before=victoryAdvice(view);
     view.civs[0]!.gold=ECONOMIC_TARGET;
     expect(victoryAdvice(view)).toEqual(before);
@@ -67,8 +101,9 @@ describe('victory advice', () => {
     state.diplomacy[[player!.id,remaining!.id].sort().join('/')]={met:true,status:'war',contested:0,deals:[]};
     expect(victoryAdvice(state)?.primary).toMatchObject({path:'domination',reason:expect.stringContaining('2 of 3')});
     expect(victoryAdvice(state)?.primary.nextStep).not.toContain(target.name);
+    expect(victoryAdvice(state)?.primary.action).toBeUndefined();
     player!.visibleBitset.fill(-1);
-    expect(victoryAdvice(state)?.primary.nextStep).toContain(target.name);
+    expect(victoryAdvice(state)?.primary.action).toEqual({kind:'map',cityId:target.id});
   });
 
   it('starts with a founding order and respects scenario, conquest and endgame rules', () => {

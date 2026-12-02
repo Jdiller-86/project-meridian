@@ -35,7 +35,7 @@ ordinary target must come within two points of the war threshold. A victory
 threat gives the planner four points of leeway. A cultural contender can
 also stage specifically to capture the United Nations.
 
-A court already at war can send one spare land regiment to occupy a connected strategic deposit. Its scouts must see the approach and identify the resource with their own discovery. A garrison, settler escort or regiment needed to assemble the main assault keeps its assignment. A visible replacement source makes holding the deposit less attractive. The occupation cuts supply under the same rules that apply to the player.
+A court already at war can send one spare land regiment to occupy a connected strategic deposit. Its scouts must see the approach and identify the resource with their own discovery. A garrison, settler escort or regiment needed to assemble the main assault keeps its assignment. A visible replacement source makes holding the deposit less attractive. The occupation cuts supply under the same rules that apply to the player. If a garrison sorties while a second defender covers the city, the last defender takes over the watch. A ranged garrison can still fire from the city.
 
 ## Temperament and the map (`temperament`, `environment`)
 
@@ -81,6 +81,10 @@ rechecks its cultural plan each turn. A court with at least ten milestones
 can target the scouted host city if it has a field force, a route and freedom
 to attack under its current treaties. Otherwise it chooses among its remaining
 victories and directs research and production toward that goal.
+
+After Space Flight, a science contender compares when each safe workshop can
+finish Life Support. A city can queue it behind a nearly completed ship part
+when that gets the ship ready sooner than starting immediately in a slower city.
 
 ## Alliances, tribute and memory
 

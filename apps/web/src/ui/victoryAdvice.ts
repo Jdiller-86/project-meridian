@@ -1,17 +1,45 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  canLaunch, cityWorkforce, computeCityYields, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, hasBit, isEliminated, knowsCity,
-  MODULES, originalCapitalIds, ownsOriginalCapital, relation, victoryStageReport,
-  type City, type GameState,
+  canLaunch, cityWorkforce, computeCityYields, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getProductionItemCost, hasBit,
+  isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, productionBlock, relation, victoryStageReport,
+  type City, type Civilization, type GameState, type ProductionOrder,
 } from '@meridian/sim-core';
+import { productionRate, turnsToFinish } from './cityPlanning.js';
 import { nextVictoryResearch, pathStatus, type Path } from './victoryPaths.js';
 
-type AdviceAction = {kind:'production'; cityId:string; itemId:string} | {kind:'research'; techId:string};
+type AdviceAction = {kind:'production'; cityId:string; itemId:string} | {kind:'research'; techId:string} | {kind:'map'; cityId:string};
 type Step = {nextStep:string; action?:AdviceAction};
 export interface VictoryRecommendation extends Step { path:Path; reason:string }
 export interface VictoryAdvice { primary:VictoryRecommendation; alternative?:VictoryRecommendation }
 
 const number = (value:number) => value.toLocaleString('en-US');
+
+// Keep today's workshop output fixed and count the orders that will run before the proposed project.
+function workshopTurns(state: GameState, city: City, civ: Civilization, project: ProductionOrder,
+  available: ReturnType<typeof getAvailableBuilds>) {
+  const output = computeCityYields(state,city).prod;
+  let progress = city.productionProgress;
+  let turns = 0;
+  for (let item of [...city.productionQueue, project]) {
+    if (!isProductionAvailable(available,item)) {
+      const upgrade = item.kind === 'unit' && UNITS_BY_ID[item.id]?.upgradesTo;
+      if (upgrade && available.units.some(u => u.id === upgrade)) item = {kind:'unit',id:upgrade};
+      else if (productionBlock(state,city,item) === 'waiting') return Infinity;
+      else {
+        if (item.id === 'world_bank') progress = 0;
+        continue;
+      }
+    }
+    const cost = getProductionItemCost(item.kind,item.id,civ);
+    const rate = productionRate(civ,item.id,output);
+    if (item.id === 'world_bank') progress = item === city.productionQueue[0] ? city.bankTurns ?? 0 : 0;
+    const duration = turnsToFinish(cost,progress,rate);
+    if (duration === null) return Infinity;
+    turns += duration;
+    progress = Math.min(Math.floor(cost / 2), Math.max(0, progress + duration * rate - cost));
+  }
+  return turns;
+}
 
 export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
   const civ = state.civs.find(c => c.isHuman);
@@ -46,20 +74,20 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
   const venue = (program:string) => BUILDINGS_BY_ID[program]!.program!.venue;
   const projectName = (id:string) => BUILDINGS_BY_ID[id]!.name;
   const builds = new Map<string,ReturnType<typeof getAvailableBuilds>>();
-  const output = new Map<string,number>();
-  function production(city:City) {
-    if (!output.has(city.id)) output.set(city.id,computeCityYields(state,city).prod);
-    return output.get(city.id)!;
-  }
   function workshop(id:string, cities:City[] = owned): Step | undefined {
-    const available = (c:City) => {
-      if (!builds.has(c.id)) builds.set(c.id,getAvailableBuilds(state,c));
-      return builds.get(c.id)!.buildings.some(b => b.id === id);
-    };
-    const active = cities.find(c => c.productionQueue.some(p => p.id === id) && available(c));
-    const host = active ?? [...cities].sort((a,b) => a.productionQueue.length - b.productionQueue.length ||
-      production(b)-production(a) || a.id.localeCompare(b.id)).find(available);
-    if (!host) return;
+    const kind = BUILDINGS_BY_ID[id]!.kind;
+    const project: ProductionOrder = {kind:kind === 'module' ? 'wonder' : kind,id};
+    const eligible = cities.filter(city => {
+      if (!builds.has(city.id)) builds.set(city.id,getAvailableBuilds(state,city));
+      return isProductionAvailable(builds.get(city.id)!,project);
+    });
+    if (!eligible.length) return;
+    const active = eligible.find(city => city.productionQueue.some(item => item.id === id));
+    const host = active ?? eligible.map(city => ({
+      city, turns:workshopTurns(state,city,civ!,project,builds.get(city.id)!),
+    })).filter(option => Number.isFinite(option.turns))
+      .sort((a,b) => a.turns-b.turns || a.city.id.localeCompare(b.city.id))[0]?.city;
+    if (!host) return {nextStep:'Resolve the stalled production in ' + eligible[0]!.name + ' before queueing ' + projectName(id) + '.'};
     // An existing project leads back to its queue even when a unique wonder is already reserved.
     const action = {kind:'production' as const,cityId:host.id,itemId:id};
     const verb = !active ? 'Queue ' : active.productionQueue[0]?.id === id ? 'Finish ' : 'Review the queued ';
@@ -146,8 +174,9 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
   consider('cultural',cultureLevel,cultureReason,() => {
     if (holdsUN && milestones >= CULTURAL_TARGET) return {nextStep:'Hold the United Nations through the end of your turn.'};
     if (!holdsUN && (knows('democracy') || milestones >= CULTURAL_TARGET)) {
-      if (unitedNations) return {nextStep:knowsCity(civ,unitedNations,state.map.width) ?
-        'Gain control of ' + unitedNations.name + ', which holds the United Nations.' : 'Locate and gain control of the city that holds the United Nations.'};
+      if (unitedNations) return knowsCity(civ,unitedNations,state.map.width)
+        ? {nextStep:'Gain control of ' + unitedNations.name + ', which holds the United Nations.',action:{kind:'map',cityId:unitedNations.id}}
+        : {nextStep:'Locate and gain control of the city that holds the United Nations.'};
       if (!knows('democracy')) return research('democracy');
       const order = workshop('united_nations');
       if (order) return order;
@@ -161,9 +190,12 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
   const dominationReason = captured ? 'You control ' + held + ' of ' + capitals.length + ' original capitals.' :
     nextCapital && landArmy >= 3 ? 'You have ' + landArmy + ' land combat units and have charted an enemy capital.' :
     effects.horseMove ? 'Your mounted units gain movement, and your Knights gain attack.' : 'An original capital counts even after its owner moves the palace.';
-  consider('domination',dominationLevel,dominationReason,() => ({nextStep:held === capitals.length ?
-    'Hold the original capitals through the end of your turn.' : nextCapital ? 'Rally land units to take the original capital at ' + nextCapital.name + '.' :
-    'Scout the approaches to a rival’s original capital before committing troops.'}));
+  consider('domination',dominationLevel,dominationReason,() => {
+    if (held === capitals.length) return {nextStep:'Hold the original capitals through the end of your turn.'};
+    if (nextCapital) return {nextStep:'Rally land units to take the original capital at ' + nextCapital.name + '.',
+      action:{kind:'map',cityId:nextCapital.id}};
+    return {nextStep:'Scout the approaches to a rival’s original capital before committing troops.'};
+  });
 
   candidates.sort((a,b) => b.level-a.level || b.evidence-a.evidence);
   const [first,second] = candidates;

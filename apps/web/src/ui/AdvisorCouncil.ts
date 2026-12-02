@@ -94,23 +94,38 @@ export class AdvisorCouncil {
     const plan = document.querySelector<HTMLButtonElement>('#counsel-plan')!;
     plan.textContent = 'View ' + name + ' plan';
     plan.onclick = () => this.showPlan(primary.path,plan);
-    const review = document.querySelector<HTMLButtonElement>('#counsel-review')!;
-    const action = primary.action;
-    review.hidden = !action;
-    if (action) {
-      review.setAttribute('aria-controls',action.kind === 'research' ? 'tech-modal' : 'city-modal');
-      review.textContent = action.kind === 'research' ? 'Review ' + TECHS_BY_ID[action.techId]!.name + ' research' :
-        'Review ' + (BUILDINGS_BY_ID[action.itemId] ?? UNITS_BY_ID[action.itemId])!.name + ' in ' + state.cities[action.cityId]!.name;
-      review.onclick = () => this.review(action);
-    }
+    this.reviewButton(document.querySelector<HTMLButtonElement>('#counsel-review')!,primary.action,state);
     this.alternative.hidden = !alternative;
     if (alternative) {
       const other = paths[alternative.path].name;
       this.alternative.querySelector('summary')!.textContent = 'Consider ' + other + ' instead';
       this.alternative.querySelector('p')!.textContent = alternative.reason + ' ' + alternative.nextStep;
-      const link = this.alternative.querySelector('button')!;
+      this.reviewButton(this.alternative.querySelector<HTMLButtonElement>('#counsel-alternative-map')!,
+        alternative.action?.kind === 'map' ? alternative.action : undefined,state);
+      const link = this.alternative.querySelector<HTMLButtonElement>('.counsel-link')!;
       link.textContent = 'View ' + other + ' plan';
       link.onclick = () => this.showPlan(alternative.path,link);
+    }
+  }
+
+  private reviewButton(button: HTMLButtonElement, action: CounselAction | undefined, state: GameState) {
+    button.hidden = !action;
+    if (!action) {
+      button.textContent = '';
+      button.onclick = null;
+      return;
+    }
+    if (action.kind === 'map') {
+      button.removeAttribute('aria-haspopup');
+      button.setAttribute('aria-controls','app');
+      button.textContent = 'Show ' + state.cities[action.cityId]!.name + ' on map';
+      button.onclick = () => { this.dialog.close(); this.review(action); };
+    } else {
+      button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-controls',action.kind === 'research' ? 'tech-modal' : 'city-modal');
+      button.textContent = action.kind === 'research' ? 'Review ' + TECHS_BY_ID[action.techId]!.name + ' research' :
+        'Review ' + (BUILDINGS_BY_ID[action.itemId] ?? UNITS_BY_ID[action.itemId])!.name + ' in ' + state.cities[action.cityId]!.name;
+      button.onclick = () => this.review(action);
     }
   }
 

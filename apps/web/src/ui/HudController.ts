@@ -35,6 +35,7 @@ import {
   unitUpgrade,
   unitUpgradeRoster,
   isEliminated,
+  knowsCity,
   canDisembark,
   getNeighbors8,
   computeEmpireIncome,
@@ -170,6 +171,12 @@ export class HudController {
       this.victory.close();
       this.diplomacy.openInbox();
     };
+    const showMap = (pos: GridCoord) => {
+      this.deferredPrompt = false;
+      if (this.decisions.open) this.decisions.close();
+      actions.onSelectUnit(null,pos);
+      document.querySelector<HTMLElement>('#app canvas')?.focus({preventScroll:true});
+    };
     this.cities = new CityScreen(actions.dispatch, () => this.state,(home,target)=>{
       this.deferredPrompt=false;
       if (this.decisions.open) this.decisions.close();
@@ -188,12 +195,7 @@ export class HudController {
       back.onclick=()=>{this.closeSurvey();this.cities.open(home.id,'loyalty');};
       document.getElementById('loyalty-done')!.onclick=()=>{this.closeSurvey();document.querySelector<HTMLElement>('#app canvas')?.focus();};
       back.focus({preventScroll:true});
-    }, pos => {
-      this.deferredPrompt = false;
-      if (this.decisions.open) this.decisions.close();
-      actions.onSelectUnit(null,pos);
-      document.querySelector<HTMLElement>('#app canvas')?.focus({preventScroll:true});
-    }, (partner,resource) => this.diplomacy.openTradeFor(partner,resource));
+    }, showMap, (partner,resource) => this.diplomacy.openTradeFor(partner,resource));
     this.cityOverview = new CityOverview(() => this.state, (cityId,page) => {
       this.actions.onSelectUnit(null,this.state.cities[cityId]!.pos);
       this.closeSurvey();
@@ -225,7 +227,11 @@ export class HudController {
       document.getElementById('victory-path-name')!.focus();
     }, action => {
       if (action.kind === 'research') this.techTree.review(this.state,action.techId);
-      else this.cities.reviewProduction(action.cityId,action.itemId);
+      else if (action.kind === 'production') this.cities.reviewProduction(action.cityId,action.itemId);
+      else {
+        const city = this.state.cities[action.cityId];
+        if (city && knowsCity(this.human,city,this.state.map.width)) showMap(city.pos);
+      }
     });
     document.getElementById('decision-map')!.onclick = () => this.decisions.close();
     document.getElementById('decision-end')!.onclick = () => {

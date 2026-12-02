@@ -28,6 +28,7 @@ import { declarationMotive, warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
+  computeCityYields,
   getProductionItemCost,
   getAvailableBuilds,
   growthPlots,
@@ -348,6 +349,33 @@ export function productionOrder(
   }
   return choose(candidates);
 }
+/** A fast workshop can finish its current ship part and Life Support before a slower city finishes Life Support alone. */
+function lifeSupportOrder(state: GameState, civ: Civilization): PlayerCommand | undefined {
+  if (!civ.unlockedTechs.includes('space_flight') || civ.spaceshipModules.includes('life_support')) return;
+  const cities = Object.values(state.cities).filter(city => city.ownerCivId === civ.id);
+  if (!cities.some(city => city.wonders?.includes('apollo_program')) ||
+      cities.some(city => city.productionQueue.some(order => order.id === 'life_support'))) return;
+
+  const danger = buildThreatMap(state, civ.id);
+  const partCost = getProductionItemCost('wonder', 'life_support', civ);
+  let best: PlayerCommand | undefined;
+  let bestTurns = Infinity;
+  for (const city of cities) {
+    if (danger[getTileIndex(city.pos.x, city.pos.y, state.map.width)]) continue;
+    const current = city.productionQueue[0];
+    const finishingPart = current?.kind === 'wonder' && BUILDINGS_BY_ID[current.id]?.kind === 'module';
+    if (current?.kind === 'wonder' && (!finishingPart || city.productionQueue.length > 1)) continue;
+    const rate = computeCityYields(state, city).prod;
+    if (!rate) continue;
+    const work = partCost + (finishingPart ? getProductionItemCost('wonder', current.id, civ) : 0) - city.productionProgress;
+    const turns = Math.max(finishingPart ? 2 : 1, Math.ceil(work / rate));
+    if (turns >= bestTurns) continue;
+    bestTurns = turns;
+    best = {type: finishingPart ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: 'life_support'};
+  }
+  return best;
+}
+
 function moveToward(
   s: GameState, u: Unit, target: GridCoord,
   knownReachable?: ReturnType<typeof getReachableTiles>, knownPath?: GridCoord[],
@@ -614,6 +642,7 @@ export function runAiTurn(
         }
       }
     }
+    if (plan === 'tech') issue(lifeSupportOrder(state, state.civs[state.activeCivIndex]!));
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
       if (!savingForBank && civ.unlockedTechs.includes(EARTHWORKS_TECH.id)) {
@@ -1102,6 +1131,8 @@ export function runAiTurn(
     const blockade = !options?.tacticalOnly && canDetach
       ? selectResourceBlockade(state, state.civs[state.activeCivIndex]!, fieldTroops, threatMap)
       : undefined;
+    const hasOtherDefender = (guard: Unit) => own().some(other =>
+      other.id !== guard.id && !other.transportId && same(other.pos, guard.pos) && UNITS_BY_ID[other.typeId]!.attack > 0);
     const orderedUnits = own().sort(
       (a, b) => tacticalActionOrder(a) - tacticalActionOrder(b) || a.id.localeCompare(b.id),
     );
@@ -1150,6 +1181,11 @@ export function runAiTurn(
         continue;
       }
       const unitDef = UNITS_BY_ID[liveU.typeId]!;
+      // The original guard can sortie with cover. Its last replacement must then hold the city.
+      if (unitDef.attack > 0 && !cityGuards.has(liveU.id) &&
+          ownCities.some(city => same(city.pos, liveU.pos)) && !hasOtherDefender(liveU)) {
+        cityGuards.add(liveU.id);
+      }
       // Tactical retreat: pull heavily wounded land units out of enemy threat range toward friendly territory.
       const retreatThreshold = Math.floor(liveU.maxHp * (liveU.veteranTier > 0 ? 0.55 : 0.4));
       if (
@@ -1219,10 +1255,7 @@ export function runAiTurn(
           const cur = state.units[u.id];
           if (!cur || !cur.movesLeft || (cur.attacksUsed ?? 0) >= maxAttacks) break;
           const atkMap = currentReach();
-          const isSoleGuard =
-            cityGuards.has(cur.id) &&
-            own().filter((other) => !other.transportId && same(other.pos, cur.pos) && UNITS_BY_ID[other.typeId]!.attack > 0)
-              .length <= 1;
+          const isSoleGuard = cityGuards.has(cur.id) && !hasOtherDefender(cur);
           const attacks = [...atkMap.values()]
             .filter((t) => t.isAttackTarget && isVisible(state, t.coord) && (!isSoleGuard || t.shot) && (!shotsOnly || t.shot))
             .map((t) => {

@@ -65,7 +65,7 @@ Choose **First campaign** to start with a settler and escort. Read the settler�
 
 Once you have a city, open **Cities** on the map to find idle workshops, stalled orders and upcoming payoffs. Select an entry to act in that city. From turn two, **Turn report** shows recent events and the projects closest to completion, including when you return to a save. If a rival launches a ship or starts the World Bank, select its deadline on the map to see how to intervene.
 
-Open **High Council** and expand **Victory counsel** to see which path fits your empire, why, and what to do next. You can review a suggested discovery or city project before issuing an order. If an enemy cuts a strategic supply, the Workshop identifies the affected order and shows the recovery options available to your city.
+Choose **Advisors → Victory counsel** to see which path fits your empire, why it fits, and what you can do this turn. Select the suggested discovery or city project to review it before giving an order. If an enemy cuts a strategic supply, open the affected city’s Workshop to see how to restore production.
 
 To try the council in a running campaign, download the turn-80 Rome save and choose **Load game → Import file**. Read the turn report and decide which city needs your attention before ending the turn. [Download the campaign](https://github.com/Jdiller-86/project-meridian/raw/refs/tags/v1.90.0/docs/verification/strategic-council/rome-antium-frontier-turn-80.meridian.json)
 

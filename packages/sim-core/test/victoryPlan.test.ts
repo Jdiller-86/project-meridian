@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   applyCommand,
   chooseVictoryPath,
+  getProductionItemCost,
   pairKey,
   selectOperationTarget,
   restoreGameState,
@@ -144,11 +145,7 @@ it('assigns a path on an AI turn and uses path-specific research goals', () => {
   const active = result.nextState.civs.find((c) => c.id === event.civId)!;
   expect(active.aiVictoryPath).toBe(event.path);
   const fresh = civ(state, 'greece');
-  expect(victoryTechGoal('tech', fresh)).toBe('university');
-  const scholar = { ...fresh, unlockedTechs: [...fresh.unlockedTechs, 'university'] };
-  expect(victoryTechGoal('tech', scholar)).toBe('rocketry');
-  scholar.unlockedTechs.push('rocketry');
-  expect(victoryTechGoal('tech', scholar)).toBe('space_flight');
+  expect(victoryTechGoal('tech', fresh)).toBe('space_flight');
   expect(victoryTechGoal('cultural', fresh)).toBe('democracy');
   expect(victoryTechGoal('economic', fresh)).toBe('currency');
   expect(victoryTechGoal('domination', fresh)).toBe('bronze_working');
@@ -183,4 +180,29 @@ it('locks AI victory path to domination in conquestOnly and isolates queuedElsew
       (c) => c.ownerCivId === active.id && c.productionQueue[0]?.id === 'habitat',
     ),
   ).toBe(true);
+});
+
+it('queues Life Support behind a nearly finished module in the faster workshop', () => {
+  const state = game();
+  const active = state.civs[state.activeCivIndex]!;
+  active.aiVictoryPath = 'tech';
+  active.unlockedTechs.push('rocketry', 'computers', 'space_flight');
+  active.spaceshipModules = ['propulsion', 'habitat'];
+  const capital = ownedCity(state, active.id);
+  capital.wonders = ['apollo_program'];
+  capital.buildings.push('factory', 'power_plant');
+  capital.population = 8;
+  capital.productionQueue = [{kind:'wonder', id:'fuel'}];
+  capital.productionProgress = getProductionItemCost('wonder', 'fuel', active) - 1;
+  const town = Object.values(state.cities).find(city => city.ownerCivId !== active.id)!;
+  town.ownerCivId = active.id;
+  town.isCapital = false;
+  town.population = 1;
+  town.productionQueue = [];
+  for (const unit of Object.values(state.units)) if (unit.ownerCivId === 'civ_barbarians') delete state.units[unit.id];
+
+  const result = runAiTurn(state);
+  expect(result.events.some(event => event.type === 'COMMAND_REJECTED')).toBe(false);
+  expect(result.nextState.cities[capital.id]!.productionQueue[0]?.id).toBe('life_support');
+  expect(result.nextState.cities[town.id]!.productionQueue.some(order => order.id === 'life_support')).toBe(false);
 });
