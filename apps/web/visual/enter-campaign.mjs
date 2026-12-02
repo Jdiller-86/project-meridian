@@ -15,6 +15,8 @@ export async function enterCampaign(page) {
       await page.locator('#start-new').click();
       fresh = true;
       await chooseCivilization(page);
+      // Map and starting options live in a collapsed section of the setup dialog.
+      await page.locator('.setup-advanced').evaluate(details => { details.open = true; });
       await page.getByRole('combobox', {name: 'Starting forces'}).click();
       await page.getByRole('option', {name: 'Established empire'}).click();
       await page.getByRole('combobox', {name: 'World type'}).click();
@@ -24,6 +26,9 @@ export async function enterCampaign(page) {
     }
   }
   await page.locator('#hud:not([inert])').waitFor();
+  // A fresh campaign first offers the guided tutorial; these captures play without it.
+  const skip = page.getByRole('button', { name: 'Skip tutorial', exact: true });
+  if (fresh) await skip.waitFor({ timeout: 5000 }).then(() => skip.click(), () => {});
   const report = page.locator('#event-notice');
   if (await report.isVisible()) await report.getByRole('button', {name: 'Acknowledge'}).click();
   const orders = page.locator('#turn-decisions');

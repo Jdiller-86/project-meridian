@@ -1,5 +1,5 @@
-import { BALANCE, BUILDINGS_BY_ID, SCENARIOS, HEALING, POSITION_DEFENSE, SITE_DEFENSES } from '@meridian/content';
-import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET } from '@meridian/sim-core';
+import { BALANCE, BUILDINGS_BY_ID, CARAVANS, SCENARIOS, HEALING, POSITION_DEFENSE, SITE_DEFENSES } from '@meridian/content';
+import { ARRIVAL_TURNS, caravanReturns, CULTURAL_TARGET, ECONOMIC_TARGET } from '@meridian/sim-core';
 
 interface Guide {
   id: string;
@@ -127,7 +127,7 @@ export const mechanicsGuides: Guide[] = [
     introduction: 'A worked resource tile can improve city yields. Strategic resources and luxuries also supply your empire when connected.',
     sections: [
       ['Send a caravan', 'Research Currency, then open Trade in a city to outfit a caravan through its production queue. Your empire supports one caravan plus another per six citizens. Choose a city within twelve surveyed land steps. Foreign destinations require contact and peace.'],
-      ['Collect the return', 'A caravan lays permanent road links one step per turn. On its return, each tile of one-way distance earns two food at home on a domestic trip, or three gold at home and one gold for the host on a foreign trip. The route repeats. Recall, war or a hostile encounter ends the assignment without paying for the unfinished journey.'],
+      ['Collect the return', `A caravan lays permanent road links one step per turn. On its return, a domestic trip brings home ${caravanReturns(0, false).food} food plus ${CARAVANS.domesticFoodPerTile} per tile of one-way distance; a foreign trip brings home ${caravanReturns(0, true).gold} gold plus ${CARAVANS.foreignGoldPerTile} per tile and pays the host ${caravanReturns(0, true).hostGold} plus ${CARAVANS.hostGoldPerTile} per tile. The route repeats. Recall, war or a hostile encounter ends the assignment without paying for the unfinished journey.`],
       ['Secure a supply', 'Claim a luxury or strategic deposit and discover its reveal technology if required. A deposit accessible from a friendly city without crossing foreign territory supplies one copy. Build its matching improvement for a second copy. Both are available even when the tile is unworked. Trade one away and keep the other for your cities or units.'],
       ['Find resources on the map', 'Discovered deposits have icons on surveyed tiles. Hover over an icon to read its resource name, or inspect the tile for supply details. Choose Resources above the minimap or press Q to hide or show the icons.'],
       ['Commission a railway', 'Research Railroads and connect or import Coal. Open Trade in the origin city. Send a caravan and let it finish paving the route, then choose Commission railway for that destination. The estimate counts only tiles still needing track. Crews start at home and lay one tile each turn for 8 gold, including the city centers. For example, five unbuilt tiles take five working turns and 40 gold.'],

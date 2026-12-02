@@ -33,7 +33,7 @@ for (const width of [390, 1280]) {
     await trade.click();
     const send = city.getByRole('button', {name:'Send caravan to ' + destination});
     await expect(send).toBeDisabled();
-    await expect(send.locator('..')).toContainText('+9 gold home');
+    await expect(send.locator('..')).toContainText('+15 gold home');
     await city.locator('[data-city-action=trade-build]').click();
     await city.locator('[data-section=production]').click();
     await expect(city.locator('#city-active-prod')).toContainText('Caravan');

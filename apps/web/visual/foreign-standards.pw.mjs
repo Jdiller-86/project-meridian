@@ -274,7 +274,7 @@ for (const width of [390, 1440]) {
       await expect(page.locator('#app canvas')).toHaveAttribute('aria-description','Shoot from here');
       await page.mouse.click(x-128,y+64);
     }
-    await expect(page.locator('#hud-toast')).toContainText('Bow shot · −2 HP');
+    await expect(page.locator('#hud-toast')).toContainText(/Archer hit .+ for −2 HP/);
     await page.locator('#btn-history').click();
     await expect(page.locator('#chronicle-pages')).toContainText('2 damage · 4 HP left');
   });
@@ -314,7 +314,7 @@ for (const [width, kind] of [[390, 'camp'], [1440, 'city']]) {
     if (kind === 'city') await expect(panel.locator('#combat-ground-effect')).toHaveText('Defense +85% · Forest +20% · Palace +15% · City Walls +50%');
     await panel.screenshot({path:info.outputPath(kind + '-defense.png')});
     await panel.getByRole('button',{name:'Fire shot'}).click();
-    await expect(page.locator('#hud-toast')).toContainText(kind === 'camp' ? 'Ready for occupation' : 'Bow shot · −2 HP');
+    await expect(page.locator('#hud-toast')).toContainText(kind === 'camp' ? 'Ready for occupation' : /Archer hit .+ for −2 HP/);
   });
 }
 

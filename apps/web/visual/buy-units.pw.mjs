@@ -29,6 +29,8 @@ for (const width of [390,1280]) {
     expect(b.x + b.width).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath('buy-warrior.png')});
     await buy.click();
+    // Purchases ask for confirmation before gold is spent.
+    await page.getByRole('button',{name:'Confirm buying Warrior for 67 gold',exact:true}).click();
     await expect(page.locator('#city-purchase-receipt')).toHaveText('Warrior purchased for 67 gold.');
     await expect(page.locator('#city-purchase-balance')).toContainText('33 gold');
     await expect(buy).toBeDisabled();
