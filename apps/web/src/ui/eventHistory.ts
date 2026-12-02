@@ -7,6 +7,7 @@ import { governmentBenefit } from './codexEntries.js';
 import { majorEvents } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
 import { combatGround } from './combatGround.js';
+import { playerCombatants } from './combatParticipants.js';
 
 export interface HistoryEntry {
   turn: number;
@@ -139,21 +140,24 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
     } else if (event.type === 'QUEUE_ITEM_DROPPED' && state.cities[event.cityId]?.ownerCivId === human.id) {
       const item = event.kind === 'unit' ? UNITS_BY_ID[event.id] : BUILDINGS_BY_ID[event.id];
       record((item?.name ?? event.id) + ' cancelled', state.cities[event.cityId]!.name + ' can no longer build it. Its production carries into the next order.');
-    } else if (event.type === 'RANGED_ATTACK_RESOLVED') {
-      const sides = [before.units[event.attackerId]?.ownerCivId, event.defenderId ? before.units[event.defenderId]?.ownerCivId : event.siteOwnerId].filter((id): id is string => !!id);
-      if (sides.includes(human.id)) record(event.damage ? 'Bow shot hit' : 'Bow shot missed',
-        'Target (' + event.target.x + ', ' + event.target.y + ') · ' + event.damage + ' damage · ' +
-        event.defenderHpAfter + ' HP left. ' + combatGround(event.terrain).summary, sides);
-    } else if (event.type === 'COMBAT_RESOLVED' && !event.capturedCityId) {
-      const attacker = before.units[event.attackerId];
-      const defender = event.defenderId ? before.units[event.defenderId] : undefined;
-      const defenderOwner = defender?.ownerCivId ?? event.siteOwnerId;
-      if (attacker?.ownerCivId !== human.id && defenderOwner !== human.id) continue;
-      const withdrew = event.withdrew;
-      const won = (attacker?.ownerCivId === human.id) === event.attackerWon;
-      record(withdrew ? 'Cavalry withdrew' : won ? 'Battle won' : 'Battle lost',
-        'Battle at (' + event.target.x + ', ' + event.target.y + '). ' + combatGround(event.terrain).summary,
-        [attacker?.ownerCivId, defenderOwner].filter((id): id is string => !!id));
+    } else if (event.type === 'RANGED_ATTACK_RESOLVED' || (event.type === 'COMBAT_RESOLVED' && (!event.capturedCityId || event.defenderId))) {
+      const sides = playerCombatants(before, event, human.id);
+      if (!sides) continue;
+      const from = (sides.attacking ? 'Your ' : 'Enemy ') + sides.attacker;
+      const to = (sides.attacking ? 'enemy ' : 'your ') + sides.defender;
+      const location = '(' + event.target.x + ', ' + event.target.y + ')';
+      const terrain = combatGround(event.terrain).summary;
+      if (event.type === 'RANGED_ATTACK_RESOLVED') {
+        const result = event.damage ? from + ' hit ' + to : from + ' missed ' + to;
+        const loss = event.damage && !event.defenderHpAfter ? (event.defenderId ? ' · Unit lost' : ' · Garrison defeated') : '';
+        record(event.damage ? 'Bow shot hit' : 'Bow shot missed', result + ' at ' + location + '. ' +
+          event.damage + ' damage · ' + event.defenderHpAfter + ' HP left' + loss + '. ' + terrain, sides.civIds);
+      } else {
+        const won = sides.attacking === event.attackerWon;
+        const result = event.withdrew ? from + ' withdrew from ' + to : event.attackerWon ? from + ' defeated ' + to : from + ' was defeated by ' + to;
+        record(event.withdrew ? 'Cavalry withdrew' : won ? 'Battle won' : 'Battle lost',
+          result + '. Battle at ' + location + '. ' + terrain, sides.civIds);
+      }
     }
   }
   // An anonymous world report stays anonymous even after its author is encountered.

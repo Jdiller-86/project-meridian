@@ -39,6 +39,8 @@ Reject and regenerate immediately if **any** of the following appear at full res
   - Edge clipping on transparent cutouts (`edge_clipped`).
   - Dark-ink density **`> 12.0%`** on non-mask art (catches heavy black outlines and dark wood/metal).
 
+The release check includes the source frames used to build live atlases. The [reference art list](../../apps/web/scripts/reference-art.json) identifies the Ancient city prototype and the retired ground, fog and road drawings. The build omits those files from game packages and the checker counts their warnings separately. Run `--include-reference --strict` to include those files and their duplicate exports. A direct `--path` check always evaluates the selected files. Pine-cloth panels and the thin territory boundary use deliberately dark pigment. The white unit-footing wash takes its color from the owning civilization at runtime, so its white fringe is judged after tinting.
+
 ---
 
 ## 2. Mandatory 5-Step Acceptance Pipeline

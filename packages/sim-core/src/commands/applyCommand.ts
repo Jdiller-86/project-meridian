@@ -1,5 +1,5 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
-import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, canLaunch, isEliminated, removeDefeatedForces } from '../systems/victory.js';
+import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, spaceshipLaunchBlock, isEliminated, removeDefeatedForces } from '../systems/victory.js';
 import { depositCopies, rebuildBorders } from '../systems/borders.js';
 import { isPlayerSeat } from '../systems/treasury.js';
 import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
@@ -385,9 +385,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       return {nextState,events:[{type:'CARAVAN_ROUTE',cityId:home.id,destinationId:cmd.destinationId,status:cmd.type === 'SEND_CARAVAN' ? 'departed' : 'recalled'}]};
     }
     case 'LAUNCH_SPACESHIP': {
-      if (state.conquestOnly) return reject(state, cmd.type, 'Conquest-only campaigns disable spaceship launch');
       const civ = nextState.civs[nextState.activeCivIndex]!;
-      if (!canLaunch(civ)) return reject(state, cmd.type, 'Finish all four modules first');
+      const blocked = spaceshipLaunchBlock(nextState, civ);
+      if (blocked) return reject(state, cmd.type, blocked);
       civ.arrivalTurn = state.turn + ARRIVAL_TURNS;
       return {
         nextState,

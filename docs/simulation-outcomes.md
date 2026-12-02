@@ -3,13 +3,14 @@
 The simulation suite is the game's balance harness. Victory conditions are measured
 as a distribution, not as a promise that every seed finishes.
 
-## Standard player-seat gate
+## Playable Standard and reference outcomes
 
 ```sh
+corepack pnpm sim-bench --size Standard
 corepack pnpm sim-bench
 ```
 
-Defaults: 50 games, 200 turns, six civilizations, 44x28, Prince. No proxy issues
+Both gates run 50 games for up to 200 turns with six civilizations on Prince. The Standard preset uses the same 36×36 dimensions as New Campaign. The default command retains the historical 44×28 Continents reference. No proxy issues
 commands. With no proxy the player slot gets the same AI start as every rival
 (start policy `ai`, see `bench/startPolicy.ts`; runs report `startPolicy`), so
 the standard gate is a pure AI mirror. A proxy run gives that slot the normal
@@ -139,7 +140,7 @@ the map, turn order, diplomacy and the number of AI competitors.
 ## Why 200 turns
 
 The last steps of the slow paths are intentionally back-loaded: four modules plus a
-five-turn flight, 15,000 gold plus five World Bank turns, 15 cultural milestones plus
+five-turn flight, 12,500 gold plus five World Bank turns, 15 cultural milestones plus
 the United Nations. A 150-turn cutoff measures mostly pre-victory positions. At 150
 the previous suite produced 3/50 wins; at 200 it produces 45/50.
 

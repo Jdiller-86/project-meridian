@@ -14,10 +14,14 @@ it.each([false,true])('delivers the right intelligence report to each seat (Cour
   if (defended) city.buildings.push('courthouse');
   state.rngState = 1;
   const quoted = spyPreview(state, order).amount; // a share of the city's income, not the treasury
-  const { journals } = submitTurn(match, 0, [order]);
+  const { journals, recapCounts } = submitTurn(match, 0, [order]);
   const reports = journals.map(j => j.find(row => row.title === (defended ? 'Spy captured' : 'Espionage report')));
   expect(reports[0]?.body).toContain(defended ? 'caught' : 'Recovered ' + quoted + ' gold');
   expect(reports[1]?.body).toContain(defended ? 'Rome' : quoted + ' gold went missing');
   expect(reports[1]?.civIds?.includes(actor!.id)).toBe(defended);
   expect(reports[2]).toBeUndefined();
+  const recaps = journals.map((journal,i) => recapCounts?.[i] ? journal.slice(-recapCounts[i]!) : []);
+  expect(recaps[0]).not.toContain(reports[0]); // The actor saw their own order before handoff.
+  expect(recaps[1]).toContain(reports[1]);
+  expect(recaps[2].some(entry => /Spy captured|Espionage report/.test(entry.title))).toBe(false);
 });

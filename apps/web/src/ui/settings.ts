@@ -34,6 +34,10 @@ export function bindSettings(sound: SoundManager) {
   const music = dialog.querySelector<HTMLInputElement>('#music-volume')!;
   const effects = dialog.querySelector<HTMLInputElement>('#effects-volume')!;
   const ambient = dialog.querySelector<HTMLInputElement>('#settings-effects')!;
+  const fastTurns = dialog.querySelector<HTMLInputElement>('#settings-fast-turns')!;
+  const fastTurnsNote = dialog.querySelector<HTMLElement>('#fast-turns-note')!;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let fastTurnsPreferred = false;
   const grid = dialog.querySelector<HTMLInputElement>('#settings-grid')!;
   const gridButton = document.getElementById('btn-grid')!;
   const yields = dialog.querySelector<HTMLInputElement>('#settings-yields')!;
@@ -47,10 +51,18 @@ export function bindSettings(sound: SoundManager) {
     if (Number.isFinite(saved.music)) music.value = String(saved.music);
     if (Number.isFinite(saved.effects)) effects.value = String(saved.effects);
     if (typeof saved.ambient === 'boolean') ambient.checked = saved.ambient;
+    if (typeof saved.fastTurns === 'boolean') fastTurnsPreferred = saved.fastTurns;
     if (typeof saved.grid === 'boolean') grid.checked = saved.grid;
     if (typeof saved.yields === 'boolean') yields.checked = saved.yields;
     if (typeof saved.resources === 'boolean') resources.checked = saved.resources;
   } catch { /* Use the defaults when storage is unavailable. */ }
+  function applyPlayback() {
+    fastTurns.checked = fastTurnsPreferred || reducedMotion.matches;
+    fastTurns.disabled = reducedMotion.matches;
+    fastTurnsNote.hidden = !reducedMotion.matches;
+  }
+  reducedMotion.addEventListener('change', applyPlayback);
+  applyPlayback();
   function applyAudio() {
     for (const input of [music, effects]) {
       const value = input.value + '%';
@@ -72,12 +84,14 @@ export function bindSettings(sound: SoundManager) {
   function save() {
     try {
       localStorage.setItem('meridian-settings', JSON.stringify({
-        music: music.valueAsNumber, effects: effects.valueAsNumber, ambient: ambient.checked, grid: grid.checked, yields: yields.checked, resources: resources.checked,
+        music: music.valueAsNumber, effects: effects.valueAsNumber, ambient: ambient.checked, fastTurns: fastTurnsPreferred,
+        grid: grid.checked, yields: yields.checked, resources: resources.checked,
       }));
     } catch { /* Preferences still apply for this session. */ }
   }
   dialog.oninput = event => {
     if (event.target === music || event.target === effects) applyAudio();
+    else if (event.target === fastTurns) fastTurnsPreferred = fastTurns.checked;
     else applyMap();
     save();
   };
@@ -88,10 +102,13 @@ export function bindSettings(sound: SoundManager) {
   document.getElementById('start-settings')!.onclick = document.getElementById('btn-settings')!.onclick = () => dialog.showModal();
   applyAudio();
   applyMap();
-  return (view: IsoMapView, restartMap?: () => Promise<void>) => {
-    map = view;
-    restart = restartMap;
-    activePreference = compatibility.checked;
-    applyMap();
+  return {
+    fastRivalTurns: () => fastTurns.checked,
+    attachMap(view: IsoMapView, restartMap?: () => Promise<void>) {
+      map = view;
+      restart = restartMap;
+      activePreference = compatibility.checked;
+      applyMap();
+    },
   };
 }

@@ -3,7 +3,9 @@ import { enterCampaign } from './enter-campaign.mjs';
 
 async function resume(page, conquestOnly = false) {
   const dispatch = page.locator('#event-notice[open]');
-  await page.addLocatorHandler(dispatch, () => dispatch.getByRole('button', {name:'Acknowledge'}).click());
+  await page.addLocatorHandler(dispatch, async () => {
+    while (await dispatch.isVisible()) await dispatch.getByRole('button', {name:'Acknowledge'}).click();
+  });
   await page.goto('/');
   await page.evaluate(async conquestOnly => {
     await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
@@ -18,7 +20,7 @@ async function resume(page, conquestOnly = false) {
     await saveGameState('autosave', state);
   }, conquestOnly);
   await page.reload();
-  await page.locator('#start-continue').click();
+  await enterCampaign(page);
   await page.locator('#btn-victory').click();
 }
 
@@ -55,6 +57,10 @@ test('continued conquest has one path and a fixed close control on a small scree
   const screen = page.locator('#victory-screen');
   await expect(screen.locator('#victory-paths button:visible')).toHaveCount(1);
   await expect(screen.locator('#victory-path-name')).toHaveText('Domination');
+  for (const selector of ['#victory-objective', '#victory-goal', '[data-path=domination] > span']) {
+    await expect(screen.locator(selector)).toContainText('every city, including ordinary towns');
+  }
+  await expect(screen.locator('#victory-rule')).toContainText('founding settler');
   const scroll = screen.locator('.victory-scroll');
   expect(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });

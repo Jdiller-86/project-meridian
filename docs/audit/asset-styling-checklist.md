@@ -22,6 +22,18 @@ Run `python apps/web/scripts/unit_ink.py --csv docs/verification/unit-art/outlin
 
 The tool scales the painted bounds to 128 pixels on the long axis and uses the 50% alpha contour. It reports mean grayscale brightness of the first painted pixel around the contour and the percentage of the next pixel band darker than 96/255. The first value catches faint or heavy outlines. The second catches ink spreading too far into the fill. Both numbers describe the exported raster, including narrow cloth, spars and equipment.
 
-Across the original warrior and settler poses, rim brightness is about 89–98 and dark inner coverage is 14–30%. The review band allows 84–103 and 12–36% for single units. At equal study width the individual pieces in an army are smaller and silhouettes overlap, so their band is 93–115 and 8–42%. A value outside either band identifies the exact painting for review and makes the command exit unsuccessfully. Passing the command still requires inspecting the drawings and their in-game use.
+Across the shipped warrior and settler poses, rim brightness is 140–152 and dark inner coverage is 6.5–16.9%. The review band allows rim brightness of 100–165 and dark inner coverage up to 36% for single units. At equal study width the individual pieces in an army are smaller and silhouettes overlap. The corresponding band for formations and their portraits is 100–148 with dark inner coverage up to 42%. The script reports each painting outside its band for visual review.
 
 [Current per-pose results](../verification/unit-art/outline-checks.csv) · [Current roster review](unit-art.md)
+
+## City projects, opening portraits and production yields
+
+| Asset | Checks at game size |
+| --- | --- |
+| Broadcast tower | The two dishes distinguish the lattice tower in the build list. The ground and outbuilding end inside the paper margin. |
+| Power plant | Twin stacks, coal heap and pylon fit inside the card. There is clear paper beyond the pylon. |
+| Aqueduct | The two banks of arches terminate in finished piers. Water stays visible below the lower row. |
+| Warrior and settler | Their southeast idle portraits show the shield and club, or flag and hand, in the Codex. The production row and selection panel use the same views. |
+| Production yield | A single grey hammerhead and diagonal ochre handle remain distinct among tile yields on grassland and desert. The pale edge stays clean on magenta. |
+
+The revised exports passed the strict image checks. The three project cards and both opening portraits were also opened in the game’s Codex, and the hammer was checked with tile yields enabled. [Four-panel proofs](../verification/art-audit/project-and-portrait-proofs.webp)

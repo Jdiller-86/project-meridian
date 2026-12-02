@@ -33,6 +33,7 @@ import type { IsoMapView } from './renderer/IsoMapView.js';
 import { newSlot, saveGameState } from './storage/saveStore.js';
 import { recordCampaign } from './storage/campaignReport.js';
 import { wartimeSummary } from './ui/majorEvents.js';
+import { playerCombatants } from './ui/combatParticipants.js';
 import { bindEventHistory, campaignEvents, openingHistory } from './ui/eventHistory.js';
 import { chooseGovernment } from './ui/governmentChoice.js';
 import { showEraDispatch } from './ui/eraDispatch.js';
@@ -78,7 +79,7 @@ async function bootstrap(): Promise<void> {
   };
   titleSound.onclick = mute.onclick = () => { sound.toggle(); updateSound(); };
   updateSound();
-  const attachMapSettings = bindSettings(sound);
+  const settings = bindSettings(sound);
   const setup = new NewGameModal();
   const codex = new CodexModal();
   let resume: {id:string; unit:string | null} | null = null;
@@ -330,6 +331,7 @@ async function bootstrap(): Promise<void> {
           (document.getElementById('btn-review-upgrades') ?? document.getElementById('btn-end-turn'))?.focus({preventScroll:true});
       });
     },
+    takeSharedRecap: shared?.takeRecap,
     campaignKey: () => shared ? 'table.' + shared.id : campaignId,
     onLoyaltySurvey:cityId=>mapView.showLoyalty(cityId),
     dispatch,
@@ -360,8 +362,10 @@ async function bootstrap(): Promise<void> {
         history.push(...records);
         syncAll(end.nextState, end.events);
         await showNotices(notices);
+        const fastPlayback = settings.fastRivalTurns();
         while (!state.winner && !isEliminated(state, human) && !state.civs[state.activeCivIndex]!.isHuman) {
-          await wait(20);
+          // Even in fast playback, yield between seats so the browser can paint and handle input.
+          await wait(fastPlayback ? 0 : 20);
           const active = state.civs[state.activeCivIndex]!;
           const name = CIVS_BY_ID[active.templateId]?.name ?? 'Barbarians';
           status.textContent = 'AI Turns… ' + name;
@@ -369,7 +373,6 @@ async function bootstrap(): Promise<void> {
           let previous = state;
           const result = runAiTurn(state, (step) => {
             const { notices, records } = campaignEvents(previous, step.nextState, step.events);
-            previous = step.nextState;
             const observer = step.nextState.civs.find((c) => c.isHuman)!;
             const visible = (p: GridCoord) =>
               getTileVisibility(observer, p.x, p.y, state.map.width) === 'VISIBLE';
@@ -385,7 +388,9 @@ async function bootstrap(): Promise<void> {
                   return step.nextState.units[e.unitId]?.ownerCivId === human.id;
                 case 'COMBAT_RESOLVED':
                 case 'RANGED_ATTACK_RESOLVED':
-                  return visible(e.target);
+                  // Losing the last scout can put the battle tile back under fog.
+                  return visible(e.target) || !!playerCombatants(previous, e, human.id) ||
+                    (e.type === 'COMBAT_RESOLVED' && !!e.capturedCityId && previous.cities[e.capturedCityId]?.ownerCivId === human.id);
                 case 'CITY_FOUNDED':
                   return visible(e.pos);
                 case 'ARMY_FORMED':
@@ -404,6 +409,7 @@ async function bootstrap(): Promise<void> {
                   return false;
               }
             });
+            previous = step.nextState;
             if (shown.length || records.length) steps.push({ nextState: step.nextState, events: shown, notices, records });
           });
           for (const step of steps) {
@@ -414,7 +420,10 @@ async function bootstrap(): Promise<void> {
             history.push(...step.records);
             syncAll(step.nextState, step.events);
             await showNotices(step.notices);
-            await wait(step.events.some((e) => e.type === 'COMBAT_RESOLVED' || e.type === 'RANGED_ATTACK_RESOLVED') ? 850 : 230);
+            if (!fastPlayback && step.events.length) {
+              const battle = step.events.some(e => e.type === 'COMBAT_RESOLVED' || e.type === 'RANGED_ATTACK_RESOLVED');
+              await wait(battle ? 850 : 230);
+            }
           }
           syncAll(result.nextState);
         }
@@ -502,7 +511,7 @@ async function bootstrap(): Promise<void> {
       dispatch({ type: 'ATTACK_TILE', attackerId, target, ...(surpriseWarOn && {surpriseWarOn}) });
     },
   });
-  attachMapSettings(mapView, shared ? undefined : () => saveAndResume(async () => location.reload(), true));
+  settings.attachMap(mapView, shared ? undefined : () => saveAndResume(async () => location.reload(), true));
   busy = false;
   document.getElementById('start-menu')!.hidden = true;
   container.inert = false;

@@ -816,7 +816,7 @@
     "unlocks": [
       "life_support"
     ],
-    "purpose": "Finish and launch your spaceship when you can defend the empire for five turns.",
+    "purpose": "Launch your completed spaceship from your original capital and defend it for five turns.",
     "description": "Build Life Support, the last spaceship module, then launch the completed ship and hold your original capital through the five-turn journey to win a technology victory."
   }
 ]

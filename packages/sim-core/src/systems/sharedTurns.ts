@@ -3,7 +3,7 @@ import { applyCommand } from '../commands/applyCommand.js';
 import type { CommandResult, PlayerCommand } from '../commands/types.js';
 import type { GameState } from '../state/types.js';
 import { createInitialGameState } from './mapgen.js';
-import { isEliminated } from './victory.js';
+import { isEliminated, restoreSavedFlights } from './victory.js';
 
 export function sharedCampaign(seed: number, nations: string[]) {
   if (nations.length < 2 || nations.length > 6) throw new Error('Choose two to six players.');
@@ -17,7 +17,7 @@ export function finishSharedTurn(start: GameState, seat: number, orders: PlayerC
   observe?: (before:GameState, result:CommandResult) => void): GameState {
   const seats=start.sharedSeats ?? 0;
   if (start.winner || seat !== start.activeCivIndex || seat < 0 || seat >= seats) throw new Error('This turn has already passed.');
-  let state = start;
+  let state = restoreSavedFlights(start);
   const accept = (result: CommandResult) => {
     observe?.(state,result);
     state = result.nextState;
@@ -36,5 +36,6 @@ export function finishSharedTurn(start: GameState, seat: number, orders: PlayerC
 }
 
 export function seatPerspective(state: GameState, seat: number): GameState {
-  return {...state, civs:state.civs.map((c,i) => ({...c, isHuman:i === seat}))};
+  const restored = restoreSavedFlights(state);
+  return {...restored, civs:restored.civs.map((c,i) => ({...c, isHuman:i === seat}))};
 }

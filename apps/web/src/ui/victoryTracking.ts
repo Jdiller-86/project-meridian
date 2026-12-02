@@ -1,6 +1,6 @@
 import { TECHS_BY_ID } from '@meridian/content';
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, researchCost, victoryStageReport, type Civilization, type GameState } from '@meridian/sim-core';
-import { paths, pathStatus, type Path } from './victoryPaths.js';
+import { campaignPath, paths, pathStatus, type Path } from './victoryPaths.js';
 
 type Stage = ReturnType<typeof victoryStageReport>[Path][number];
 const keys = Object.keys(paths) as Path[];
@@ -13,7 +13,7 @@ function progress(stage: Stage) {
 }
 
 function currentGoal(stages: Stage[], path: Path, civ: Civilization, state: GameState) {
-  if ((path === 'tech' && (canLaunch(civ) || civ.arrivalTurn !== undefined)) ||
+  if (state.conquestOnly || (path === 'tech' && (canLaunch(state, civ) || civ.arrivalTurn !== undefined)) ||
       (path === 'cultural' && civ.culturalMilestones >= CULTURAL_TARGET) ||
       (path === 'economic' && civ.gold >= ECONOMIC_TARGET && civ.unlockedTechs.includes('economics'))) return;
   const stage = stages.find(s => !s.earned && s.value < s.target);
@@ -123,7 +123,7 @@ export class VictoryTracking {
     this.pin.setAttribute('aria-label', (pinned ? 'Unpin ' : 'Pin ') + paths[selected].name + (pinned ? ' from map' : ' to map'));
     this.pin.querySelector('span')!.textContent = pinned ? 'Pinned to map' : 'Pin to map';
     document.getElementById('victory-goal-label')!.textContent = goal ? 'Current goal' : 'Final objective';
-    document.getElementById('victory-goal')!.textContent = goal?.title ?? paths[selected].objective;
+    document.getElementById('victory-goal')!.textContent = goal?.title ?? campaignPath(state, selected).objective;
     document.getElementById('victory-goal-hint')!.textContent = goal?.hint ?? '';
     this.stages.querySelector('summary span')!.textContent = 'Campaign milestones · ' + stages.filter(s => s.earned).length + ' of ' + stages.length + ' earned';
     this.stages.querySelector('ol')!.replaceChildren(...stages.map(stage => {

@@ -19,7 +19,7 @@ import {
 import { applyCommand } from '../commands/applyCommand.js';
 import type { GameCommand, PlayerCommand, CommandResult, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
-import type { City, GameState, GridCoord, Unit } from '../state/types.js';
+import type { City, Civilization, GameState, GridCoord, Unit } from '../state/types.js';
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
@@ -52,61 +52,51 @@ function choose(candidates: { score: number; cmd: PlayerCommand }[]): GameComman
   return choices.length > 1 ? { type: 'AI_CHOICE', choices } : choices[0];
 }
 
-// Search access from the actual settler (or its producing city). A promising
-// tile across an ocean is not an expansion opportunity.
+// Scouted land and remembered cities guide settlement. Changing ownership, camps
+// and foreign units are reliable only while the tile is in sight.
+function knownSettlementLand(s: GameState, civ: Civilization, p: GridCoord, knownCities: City[]) {
+  const index = getTileIndex(p.x, p.y, s.map.width);
+  if (!hasBit(civ.exploredBitset, index)) return false;
+  const tile = s.map.tiles[index]!;
+  return TERRAIN_BY_ID[tile.terrain]?.domain === 'land' &&
+    (!hasBit(civ.visibleBitset, index) || (!tile.hasBarbarianCamp && (!tile.ownerCivId || tile.ownerCivId === civ.id))) &&
+    knownCities.every(c => distance(s, c.pos, p) > 2);
+}
+
 export function settleSite(s: GameState, origin: GridCoord, civId: string): GridCoord | undefined {
   const civ = s.civs.find(c => c.id === civId)!;
   const techs = civ.unlockedTechs;
   const maritime = CIVS_BY_ID[civ.templateId]?.personality.style === 'Maritime';
-  const cities = Object.values(s.cities);
-  const blocked = new Set(
-    Object.values(s.units)
-      .filter((u) => u.ownerCivId !== civId)
-      .map((u) => getTileIndex(u.pos.x, u.pos.y, s.map.width)),
-  );
-  const hasCity = cities.some((c) => c.ownerCivId === civId);
-  const originTile = tileAt(s, origin);
-  if (
-    !hasCity &&
-    (!originTile.ownerCivId || originTile.ownerCivId === civId) &&
-    !originTile.hasBarbarianCamp &&
-    cities.every((c) => distance(s, c.pos, origin) > 2) &&
-    TERRAIN_BY_ID[originTile.terrain]?.domain === 'land'
-  ) {
-    return origin;
-  }
-  const seen = new Set<number>(),
-    queue = [origin];
-  const hostiles = Object.values(s.units).filter(
-    (u) =>
-      !u.transportId &&
-      u.ownerCivId !== civId &&
-      (atWar(s, civId, u.ownerCivId) || u.ownerCivId === 'civ_barbarians') &&
-      isVisible(s, u.pos),
-  );
+  const cities = Object.values(s.cities).filter(c => knowsCity(civ, c, s.map.width));
+  const foreign = Object.values(s.units).filter(u => !u.transportId && u.ownerCivId !== civId &&
+    hasBit(civ.visibleBitset, getTileIndex(u.pos.x, u.pos.y, s.map.width)));
+  const blocked = new Set([...foreign, ...cities.filter(c => c.ownerCivId !== civId)]
+    .map(occupant => getTileIndex(occupant.pos.x, occupant.pos.y, s.map.width)));
+  const hostiles = foreign.filter(u => u.ownerCivId === 'civ_barbarians' || atWar(s, civId, u.ownerCivId));
+  if (!cities.some(c => c.ownerCivId === civId) && knownSettlementLand(s, civ, origin, cities)) return origin;
+
+  const seen = new Set([getTileIndex(origin.x, origin.y, s.map.width)]), queue = [origin];
   let bestSite: GridCoord | undefined;
+  let frontier: GridCoord | undefined;
   let bestScore = -Infinity;
   let found = 0;
   for (let head = 0; head < queue.length && found < 40; head++) {
-    const p = queue[head]!,
-      tile = tileAt(s, p);
-    if (
-      (!tile.ownerCivId || tile.ownerCivId === civId) &&
-      !tile.hasBarbarianCamp &&
-      cities.every((c) => distance(s, c.pos, p) > 2) &&
-      TERRAIN_BY_ID[tile.terrain]?.domain === 'land' &&
-      !hostiles.some((h) => distance(s, h.pos, p) <= 1)
-    ) {
+    const p = queue[head]!;
+    if (knownSettlementLand(s, civ, p, cities) && !hostiles.some(h => distance(s, h.pos, p) <= 1)) {
       let score = -distance(s, origin, p) * 0.5;
-      if (hostiles.some((h) => distance(s, h.pos, p) <= 2)) score -= 20;
+      if (hostiles.some(h => distance(s, h.pos, p) <= 2)) score -= 20;
       for (const ring of [p, ...getNeighbors8(p, s.map.width, s.map.height)]) {
-        const rt = tileAt(s, ring);
-        const def = TERRAIN_BY_ID[rt.terrain];
-        if (def) score += def.food + def.prod + def.trade;
+        const index = getTileIndex(ring.x, ring.y, s.map.width);
+        if (!hasBit(civ.exploredBitset, index)) {
+          score += 2; // Neutral yield estimate until this part of the city radius is scouted.
+          continue;
+        }
+        const rt = s.map.tiles[index]!;
+        const def = TERRAIN_BY_ID[rt.terrain]!;
+        score += def.food + def.prod + def.trade;
         const resource = rt.resource && RESOURCES_BY_ID[rt.resource];
-        if (resource && hasBit(civ.exploredBitset, getTileIndex(rt.x, rt.y, s.map.width)) &&
-            (!resource.revealTech || techs.includes(resource.revealTech))) score += 4;
-        if (rt.hasBarbarianCamp) score -= 12;
+        if (resource && (!resource.revealTech || techs.includes(resource.revealTech))) score += 4;
+        if (hasBit(civ.visibleBitset, index) && rt.hasBarbarianCamp) score -= 12;
         if (maritime && rt.terrain === 'coast') score += 2;
       }
       if (score > bestScore) {
@@ -119,14 +109,19 @@ export function settleSite(s: GameState, origin: GridCoord, civId: string): Grid
       const k = getTileIndex(n.x, n.y, s.map.width);
       if (seen.has(k) || blocked.has(k) || distance(s, origin, n) > 12) continue;
       seen.add(k);
-      const t = tileAt(s, n);
+      if (!hasBit(civ.exploredBitset, k)) {
+        // A frontier is a scouting destination. Do not search through unknown terrain.
+        if (!frontier && !hostiles.some(h => distance(s, h.pos, n) <= 1)) frontier = n;
+        continue;
+      }
+      const t = s.map.tiles[k]!;
       const terrain = TERRAIN_BY_ID[t.terrain]!;
       if ((terrain.domain === 'land' || (terrain.embarkTech && techs.includes(terrain.embarkTech))) &&
-          (!t.ownerCivId || t.ownerCivId === civId))
+          (!hasBit(civ.visibleBitset, k) || (!t.hasBarbarianCamp && (!t.ownerCivId || t.ownerCivId === civId))))
         queue.push(n);
     }
   }
-  return bestSite;
+  return bestSite ?? frontier;
 }
 export function productionOrder(
   s: GameState,
@@ -358,8 +353,13 @@ function moveToward(
   knownReachable?: ReturnType<typeof getReachableTiles>, knownPath?: GridCoord[],
 ): PlayerCommand | undefined {
   if (!s.units[u.id]?.movesLeft || u.transportId) return;
-  const reachable = knownReachable ?? getReachableTiles(s, u.id);
-  const full = knownPath ?? findPath(s, u.id, target)?.path;
+  const settling = UNITS_BY_ID[u.typeId]?.canFoundCity || u.cargoUnitIds.some(id => UNITS_BY_ID[s.units[id]?.typeId ?? '']?.canFoundCity);
+  const observer = settling ? s.civs.find(c => c.id === u.ownerCivId) : undefined;
+  // A Pioneer or transport can outrun its vision on a road or open water.
+  // Plan distant steps through the fog, but choose this turn's leg within sight.
+  const reachable = observer ? getReachableTiles(s, u.id, undefined, observer) :
+    knownReachable ?? getReachableTiles(s, u.id);
+  const full = knownPath ?? findPath(s, u.id, target, observer)?.path;
   if (full?.length) {
     // Follow the farthest reachable non-swap tile along the A* path so AI respects Field 1UPT.
     for (let i = full.length - 1; i >= 0; i--) {
@@ -458,7 +458,7 @@ export function runAiTurn(
       .sort((a, b) => b.era - a.era)[0];
     if (government && government.id !== civ.governmentId)
       issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: government.id });
-    if (canLaunch(civ) && !state.conquestOnly) issue({ type: 'LAUNCH_SPACESHIP', civId });
+    if (canLaunch(state, civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });
     if (!state.civs[state.activeCivIndex]!.activeTechId) {
       const techCiv = state.civs[state.activeCivIndex]!;
       const goal = victoryTechGoal(plan, techCiv);
@@ -946,6 +946,10 @@ export function runAiTurn(
       overlandCache.set(unit.id, unreachable);
       return unreachable;
     };
+    const canSettleHere = (p: GridCoord) => {
+      const observer = state.civs[state.activeCivIndex]!;
+      return knownSettlementLand(state, observer, p, Object.values(state.cities).filter(c => knowsCity(observer, c, state.map.width)));
+    };
     for (const ship of own()) {
       const liveShip = state.units[ship.id];
       if (!liveShip || liveShip.transportId || (UNITS_BY_ID[liveShip.typeId]?.cargoCapacity ?? 0) <= 0) continue;
@@ -960,10 +964,7 @@ export function runAiTurn(
           canDisembark(state, passenger, p),
         );
         const isSettler = !!UNITS_BY_ID[passenger.typeId]?.canFoundCity;
-        const allCities = Object.values(state.cities);
-        const settlerLanding = isSettler
-          ? shores.find((p) => allCities.every((c) => distance(state, c.pos, p) > 2))
-          : undefined;
+        const settlerLanding = isSettler ? shores.find(canSettleHere) : undefined;
         const nearEnemy = !isSettler && enemyCityList.some((c) => distance(state, curShip.pos, c.pos) <= 6);
         const returnHome = !isSettler && !enemyCityList.length && ownCities.some((c) => distance(state, curShip.pos, c.pos) <= 2);
         if (settlerLanding) {
@@ -1101,7 +1102,7 @@ export function runAiTurn(
               issue(march);
             }
           }
-          if (same(state.units[u.id]!.pos, site))
+          if (same(state.units[u.id]!.pos, site) && canSettleHere(site))
             issue({ type: 'FOUND_CITY', settlerId: u.id });
         } else {
           // Home landmass full: walk toward an open transport to colonize overseas.
@@ -1298,11 +1299,11 @@ export function runAiTurn(
       // Loaded transports sail directly toward enemy coastal anchors (or explored unsettled coast for Settlers).
       if ((unitDef.cargoCapacity ?? 0) > 0 && curUnit.cargoUnitIds.length > 0) {
         const carriesSettler = curUnit.cargoUnitIds.some((pid) => UNITS_BY_ID[state.units[pid]?.typeId ?? '']?.canFoundCity);
-        const allCitiesNow = Object.values(state.cities);
         let anchor: GridCoord | undefined;
         if (carriesSettler) {
           const activeCiv = state.civs[state.activeCivIndex]!;
           const unlocked = activeCiv.unlockedTechs;
+          const knownCities = Object.values(state.cities).filter(c => knowsCity(activeCiv, c, state.map.width));
           let bestDist = Infinity;
           for (const t of state.map.tiles) {
             if (
@@ -1311,15 +1312,8 @@ export function runAiTurn(
               getTileMoveCost(t, unitDef, unlocked) === null
             )
               continue;
-            const hasUnsettledShore = getNeighbors8(t, state.map.width, state.map.height).some((n) => {
-              const nt = tileAt(state, n);
-              return (
-                TERRAIN_BY_ID[nt.terrain]?.domain === 'land' &&
-                !nt.ownerCivId &&
-                !nt.hasBarbarianCamp &&
-                allCitiesNow.every((c) => distance(state, c.pos, n) > 2)
-              );
-            });
+            const hasUnsettledShore = getNeighbors8(t, state.map.width, state.map.height)
+              .some(n => knownSettlementLand(state, activeCiv, n, knownCities));
             if (!hasUnsettledShore) continue;
             const d = distance(state, curUnit.pos, t);
             if (d < bestDist) {
@@ -1349,7 +1343,7 @@ export function runAiTurn(
                 );
                 if (!shores.length) continue;
                 if (UNITS_BY_ID[passenger.typeId]?.canFoundCity) {
-                  const settlerLand = shores.find((p) => allCitiesNow.every((c) => distance(state, c.pos, p) > 2));
+                  const settlerLand = shores.find(canSettleHere);
                   if (settlerLand) {
                     issue({ type: 'DISEMBARK', unitId: passenger.id, target: settlerLand });
                     settlerLanded = true;

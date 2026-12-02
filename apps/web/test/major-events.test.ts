@@ -76,6 +76,19 @@ it('announces new contact once and keeps private research and everyday productio
   expect(majorEvents(state, state, events)).toEqual([]);
 });
 
+it('identifies a lost patrol from its pre-battle unit, including a ranged kill', () => {
+  const {before, state, human, rival} = campaign();
+  const guard = Object.values(before.units).find(u => u.ownerCivId === human.id && u.typeId === 'warrior')!;
+  const enemy = Object.values(before.units).find(u => u.ownerCivId === rival.id && u.typeId === 'warrior')!;
+  delete state.units[guard.id];
+  const attack = {attackerId:enemy.id, defenderId:guard.id, target:guard.pos, terrain:null, defenderHpAfter:0};
+  const {records} = campaignEvents(before, state, [{...attack, type:'COMBAT_RESOLVED', attackerWon:true, attackerHpAfter:1}]);
+  expect(records).toContainEqual(expect.objectContaining({title:'Battle lost', body:expect.stringContaining('Enemy Warrior defeated your Warrior')}));
+  enemy.typeId = 'archer';
+  const ranged = campaignEvents(before, state, [{...attack, type:'RANGED_ATTACK_RESOLVED', damage:2}]);
+  expect(ranged.records).toContainEqual(expect.objectContaining({body:expect.stringContaining('Enemy Archer hit your Warrior')}));
+});
+
 it('reports city loss through combat or loyalty, and gives the endgame priority', () => {
   const { before, state, human, rival, home } = campaign();
   home.ownerCivId = rival.id;

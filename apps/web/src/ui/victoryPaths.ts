@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, TECH_LIST } from '@meridian/content';
 import {
-  ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, originalCapitalIds, victoryProgress,
+  ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, originalCapitalIds, ownsOriginalCapital, victoryProgress,
   type Civilization, type GameState,
 } from '@meridian/sim-core';
 
@@ -10,7 +10,7 @@ export const paths = {
     rule: 'Original capitals count even after capture. Bring every rival capital under your control at the end of your turn.' },
   tech: { name: 'Spaceflight', image: '/assets/city-ledger/projects/apollo_program.webp',
     objective: 'Launch a ' + MODULES.length + '-module ship and survive its ' + ARRIVAL_TURNS + '-turn flight.',
-    rule: 'Build the Apollo Program, then the four ship modules as their technologies arrive (Rocketry, Computers, Space Flight), and launch.' },
+    rule: 'Build the Apollo Program, then the four ship modules as their technologies arrive (Rocketry, Computers, Space Flight), and launch from your original capital. Defend it until arrival.' },
   economic: { name: 'Economic', image: '/assets/city-ledger/projects/world_bank.webp',
     objective: 'Amass ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold and hold the World Bank in your capital.',
     rule: 'Economics unlocks the World Bank. Keep your gold at or above the target throughout its ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns of construction.' },
@@ -19,6 +19,15 @@ export const paths = {
     rule: 'Your cities’ culture fills an empire-wide pool that automatically attracts Great People (+1 milestone each — not a unit on the map). Wonders and cities gained through loyalty also earn milestones. Build or capture the United Nations to secure the wonder.' },
 };
 export type Path = keyof typeof paths;
+
+const totalConquest = { ...paths.domination,
+  objective: 'Control every city, including ordinary towns.',
+  rule: 'Take or gain every city and leave no rival with a founding settler. Hold them through the end of your turn.',
+};
+
+export function campaignPath(state: GameState, path: Path) {
+  return state.conquestOnly && path === 'domination' ? totalConquest : paths[path];
+}
 const requirement = (label: string, done: boolean, status: string) => ({label, done, status});
 const measure = (label: string, value: number, target: number) => ({label, value, target});
 
@@ -57,6 +66,7 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
   if (path === 'tech') {
     const count = MODULES.filter(id => civ.spaceshipModules.includes(id)).length;
     const flight = civ.arrivalTurn !== undefined;
+    const hasCapital = ownsOriginalCapital(state, civ);
     const missing = MODULES.filter(id => !civ.spaceshipModules.includes(id)).map(id => BUILDINGS_BY_ID[id]!.name);
     // Modules unlock with different technologies; only name the ones this civ can build now.
     const buildable = MODULES.filter(id => !civ.spaceshipModules.includes(id) && knows(BUILDINGS_BY_ID[id]!.unlockTech!))
@@ -70,6 +80,7 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
       buildable.length ? 'Build ' + buildable.join(', ') + ' in your cities.' :
       missing.length ? 'Research ' + (knows('computers') ? 'Space Flight' : knows('rocketry') ? 'Computers and Space Flight' : 'Rocketry') + ' to unlock the remaining modules.' :
       !knows('space_flight') ? 'Research Space Flight to launch.' :
+      !hasCapital ? 'Recover your original capital to launch the spaceship.' :
       'Launch your ship to start the journey.';
     return { metric: flight ? eta : modules, action, standing: flight ? eta : assembly ? modules :
       discoveries + (discoveries === 1 ? ' technology researched' : ' technologies researched'),
@@ -78,6 +89,7 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path) {
       steps: [requirement('Build the Apollo Program', holds('apollo_program') || count === MODULES.length, holds('apollo_program') ? 'Built' : count === MODULES.length ? 'Ship assembled' : 'Requires Rocketry'),
         requirement('Research Space Flight (Life Support, launch)', knows('space_flight'), knows('space_flight') ? 'Researched' : 'Research needed'),
         requirement('Assemble the spaceship', count === MODULES.length, modules),
+        requirement('Control your original capital for launch and flight', hasCapital, hasCapital ? 'Held' : 'Capital needed'),
         requirement('Reach the destination', flight && state.turn >= civ.arrivalTurn!, flight ? eta : 'Awaiting launch')] };
   }
   if (path === 'economic') {

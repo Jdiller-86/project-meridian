@@ -1,42 +1,68 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { pairKey, relation, type GameState } from '@meridian/sim-core';
 import worker from '../rooms/pagesWorker.mjs';
 import { ordersSchema } from '../rooms/orders.mjs';
 
 function mockDb() {
-  const rooms = new Map<string, { data: string; updated_at: number }>();
-  const reports = new Map<string, { data: string; updated_at: number }>();
-  return {
-    rooms,
-    reports,
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec('CREATE TABLE rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+  const db = {
+    sqlite,
+    afterRoomRead: undefined as (() => Promise<void>) | undefined,
     prepare(sql: string) {
-      let args: unknown[] = [];
+      const statement = sqlite.prepare(sql);
+      let args: SQLInputValue[] = [];
       const stmt = {
-        bind(...params: unknown[]) {
+        bind(...params: SQLInputValue[]) {
           args = params;
           return stmt;
         },
         async first() {
-          if (sql.includes('SELECT data, updated_at FROM rooms')) return rooms.get(String(args[0])) ?? null;
-          if (sql.includes('SELECT 1 FROM rooms')) return rooms.has(String(args[0])) ? { 1: 1 } : null;
-          if (sql.includes('SELECT COUNT(*) AS n FROM rooms')) return { n: rooms.size };
-          if (sql.includes('SELECT data FROM campaign_reports')) return reports.get(String(args[0])) ?? null;
-          if (sql.includes('SELECT COUNT(*) AS n FROM campaign_reports')) return { n: reports.size };
-          return null;
+          const row = statement.get(...args);
+          if (sql.startsWith('SELECT data, updated_at FROM rooms')) await db.afterRoomRead?.();
+          return row ?? null;
         },
         async run() {
-          if (sql.includes('INSERT INTO rooms')) rooms.set(String(args[0]), { data: String(args[1]), updated_at: Number(args[2]) });
-          else if (sql.includes('DELETE FROM rooms WHERE code')) rooms.delete(String(args[0]));
-          else if (sql.includes('INSERT INTO campaign_reports')) reports.set(String(args[0]), { data: String(args[1]), updated_at: Number(args[2]) });
-          return { success: true };
+          return { meta: { changes: Number(statement.run(...args).changes) } };
         },
       };
       return stmt;
     },
   };
+  return db;
+}
+
+function postRoom(db: ReturnType<typeof mockDb>, path: string, token: string, body: unknown) {
+  return worker.fetch(new Request('https://project-meridian-11s.pages.dev' + path, {
+    method:'POST', headers:{'content-type':'application/json', authorization:'Bearer ' + token},
+    body:JSON.stringify(body),
+  }), {MERIDIAN_DB:db});
 }
 
 describe('Cloudflare Pages /rooms/v1 worker', () => {
+  it('keeps both seats when two friends join the same lobby snapshot', async () => {
+    const db = mockDb();
+    const host = 'a'.repeat(48);
+    const created = await postRoom(db,'/rooms/v1/create',host,{nation:'rome'});
+    const {code} = await created.json();
+    let readers = 0;
+    let resume!: () => void;
+    const bothRead = new Promise<void>(resolve => { resume = resolve; });
+    db.afterRoomRead = async () => {
+      if (++readers === 2) { db.afterRoomRead = undefined; resume(); }
+      await bothRead;
+    };
+    const joined = await Promise.all([
+      postRoom(db,'/rooms/v1/'+code+'/join','b'.repeat(48),{nation:'egypt'}),
+      postRoom(db,'/rooms/v1/'+code+'/join','c'.repeat(48),{nation:'greece'}),
+    ]);
+    expect(joined.map(response => response.status)).toEqual([200,200]);
+    const started = await postRoom(db,'/rooms/v1/'+code+'/start',host,{});
+    expect(started.status).toBe(200);
+    expect((await started.json()).nations.sort()).toEqual(['egypt','greece','rome']);
+  });
+
   it('passes static requests to ASSETS, runs a multiplayer room, and round-trips bilateral diplomacy', async () => {
     const db = mockDb();
     const env = {
@@ -48,15 +74,7 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
 
     const hostToken = 'a'.repeat(48);
     const guestToken = 'b'.repeat(48);
-    const post = (path: string, token: string, body: unknown) =>
-      worker.fetch(
-        new Request('https://project-meridian-11s.pages.dev' + path, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
-          body: JSON.stringify(body),
-        }),
-        env,
-      );
+    const post = (path: string, token: string, body: unknown) => postRoom(db,path,token,body);
 
     const created = await post('/rooms/v1/create', hostToken, { nation: 'rome' });
     expect(created.status).toBe(201);
@@ -107,7 +125,7 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
 
     // Seed contact between the two shared seats, then drive a real proposal and
     // response through /turn. Every request below reloads the room from D1.
-    const stored = JSON.parse(db.rooms.get(code)!.data) as { state: GameState };
+    const stored = JSON.parse(String(db.sqlite.prepare('SELECT data FROM rooms WHERE code = ?').get(code)!.data)) as { state: GameState };
     const [hostCiv, guestCiv] = stored.state.civs;
     stored.state.diplomacy[pairKey(hostCiv!.id, guestCiv!.id)] = {
       status: 'peace',
@@ -115,7 +133,7 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
       contested: 0,
       deals: [],
     };
-    db.rooms.set(code, { data: JSON.stringify(stored), updated_at: Date.now() });
+    db.sqlite.prepare('UPDATE rooms SET data = ? WHERE code = ?').run(JSON.stringify(stored), code);
 
     const proposed = await post(`/rooms/v1/${code}/turn`, hostToken, {
       revision: 0,
@@ -139,7 +157,10 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
       env,
     );
     expect(guestPlay.status).toBe(200);
-    const guestState = ((await guestPlay.json()) as { state: GameState }).state;
+    const guestView = await guestPlay.json() as {state:GameState; history:{title:string}[]; recapCount:number};
+    const guestState = guestView.state;
+    expect(guestView.recapCount).toBeGreaterThan(0);
+    expect(guestView.history.slice(-guestView.recapCount).some(row => /friendship/i.test(row.title))).toBe(true);
     const offer = guestState.pendingOffers?.find(
       (o) => o.fromCivId === hostCiv!.id && o.toCivId === guestCiv!.id,
     );

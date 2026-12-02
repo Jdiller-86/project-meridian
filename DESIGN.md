@@ -49,6 +49,8 @@ All visual assets belong to one of three explicit tiers so map figures stay read
 | **Tier 2 · Map Figures & World** | Units, army portraits, cities, landmarks, improvements, terrain, wildlife | `apps/web/public/assets/units/warrior/` & `settler/` | `0.55 – 0.70` (units) / `0.44 – 0.52` (structures) | `0.30 – 0.45` | Deliberate map-readability boost: firmer sepia contours and warmer colored-pencil washes so silhouettes pop over terrain at 1× zoom. |
 | **Tier 3 · Hand-Inked Parchment UI** | Techs, era badges, actions, controls, codex, HUD icons, chrome, folio, app icons | Approved parchment UI medallion anchor + `title/chart.webp` | `0.34 – 0.48` | `0.18 – 0.30` | Warm vellum/parchment fills (`#F4EDDE` / `#E7DAC0`), thin double-penned sepia or matte antique-brass rings (`#6B5335`), flat hand-painted washes. Never use glossy 3D riveted brass, dark carved wood, or glowing FX. |
 
+Use the palette ranges to compare the painted subjects on the proof sheet. The checker averages every pixel with alpha above 24, including bare parchment. With this measurement the sailing chart averages 0.27 saturation and the southeast warrior idle frame averages 0.52. Compare a candidate with its family anchor at play size before changing its pigment.
+
 ## Scale-to-detail budget
 
 Always match visual complexity to the asset's **actual on-screen display size**—never pack poster-level micro-detail into icons or small sprites that turn into noisy mud when downscaled.

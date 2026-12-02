@@ -4,10 +4,11 @@ async function pass(page) {
   await page.getByRole('button',{name:'Back to map'}).click();
   await page.locator('#btn-end-turn').click();
   await page.locator('#decision-end').click();
-  await expect(page.locator('#shared-table')).toBeVisible();
+  await expect(page.locator('#shared-table')).toBeVisible({timeout:30000});
   await expect(page.locator('#hud')).toBeHidden();
 }
 test('hot seat covers each map, keeps orders on reload and fills unused seats with AI',async({page},info)=>{
+  test.slow(); // Includes five private map loads and the intervening AI turn.
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');
   await page.locator('#start-shared').click();
@@ -34,6 +35,18 @@ test('hot seat covers each map, keeps orders on reload and fills unused seats wi
   await pass(page);
   await expect(page.locator('#table-kicker')).toContainText('Turn 2');
   await expect(page.locator('#table-title')).toHaveText('Pass to Rome');
+  await expect(page.getByRole('heading',{name:'Since your last turn'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Open my map'}).click();
+  const recap = page.locator('#decision-recap');
+  await expect(recap).toContainText('Victory path goals reached',{timeout:30000});
+  await recap.getByText('Victory path goals reached',{exact:true}).first().click();
+  await expect(recap).toContainText('Establish a city');
+  await page.reload();
+  await page.locator('#start-shared').click();
+  await page.getByRole('button',{name:'Rome & Egypt'}).click();
+  await page.getByRole('button',{name:'Open my map'}).click();
+  await expect(page.locator('#turn-decisions')).toBeVisible({timeout:30000});
+  await expect(recap).toHaveCount(0);
 });
 
 test('hot-seat victory pins stay with the player who chose them', async ({page}) => {

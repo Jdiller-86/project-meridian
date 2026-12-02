@@ -10,6 +10,7 @@ import { unitPortrait } from './unitArt.js';
 import { awaitsOrders, describeRefit, foundingSettler, nextReadyUnit, oceanResearch, unitStatus } from './unitSelection.js';
 import { art } from './codexEntries.js';
 import { combatGround } from './combatGround.js';
+import { playerCombatants } from './combatParticipants.js';
 import { codexBook, codexLink } from './codexLinks.js';
 import {
   BALANCE,
@@ -62,6 +63,7 @@ function yieldMedal(id: string, label: string, value: string | number) {
 
 export interface HudActions {
   history: () => import('./eventHistory.js').HistoryEntry[];
+  takeSharedRecap?: () => import('./eventHistory.js').HistoryEntry[];
   onReviewUpgrades: () => void;
   campaignKey: () => string;
   onLoyaltySurvey:(cityId:string)=>void;
@@ -273,7 +275,24 @@ export class HudController {
           this.actions.onSelectUnit(ready[0]!.id, ready[0]!.pos);
         } });
     }
-    if (!choices.length) {
+    const recap = this.actions.takeSharedRecap?.() ?? [];
+    if (recap.length) {
+      const section = document.createElement('section');
+      section.id = 'decision-recap';
+      const heading = document.createElement('h3');
+      heading.textContent = this.state.turn === 1 ? 'Before your first turn' : 'Since your last turn';
+      section.append(heading);
+      for (const entry of recap.slice().reverse()) {
+        const details = document.createElement('details'), title = document.createElement('summary'), body = document.createElement('p');
+        title.textContent = entry.title;
+        body.textContent = entry.body;
+        details.append(title,body);
+        section.append(details);
+      }
+      document.getElementById('decision-list')!.before(section);
+      this.decisions.addEventListener('close', () => section.remove(), {once:true});
+    }
+    if (!choices.length && !document.getElementById('decision-recap')) {
       if (this.decisions.open) this.decisions.close();
       else if (endTurn) this.actions.onEndTurn();
       return;
@@ -476,23 +495,19 @@ export class HudController {
       else if (ev.type === 'RESEARCH_INSIGHT' && ev.civId === this.human.id)
         this.showToast(TECHS_BY_ID[ev.techId]!.name + ' insight · ' + ev.amount + ' science saved');
       else if (ev.type === 'RANGED_ATTACK_RESOLVED') {
-        const atk = before.units[ev.attackerId];
-        const def = ev.defenderId ? before.units[ev.defenderId] : undefined;
-        if (atk?.ownerCivId === this.human.id || (def?.ownerCivId ?? ev.siteOwnerId) === this.human.id) {
-          const atkName = atk ? UNITS_BY_ID[atk.typeId]!.name : 'Archers';
-          const defName = def ? UNITS_BY_ID[def.typeId]!.name : 'Garrison';
+        const sides = playerCombatants(before, ev, this.human.id);
+        if (sides) {
+          const atkName = (sides.attacking ? 'Your ' : 'Enemy ') + sides.attacker;
+          const defName = (sides.attacking ? 'enemy ' : 'your ') + sides.defender;
           const outcome = ev.damage
             ? `${atkName} hit ${defName} for −${ev.damage} HP${ev.defenderHpAfter ? ` (${ev.defenderHpAfter} left)` : ev.siteOwnerId ? ' · Ready for occupation' : ' · Defeated'}`
             : `${atkName} missed ${defName}`;
           this.showToast(outcome + ' · ' + combatGround(ev.terrain).summary, 5500);
         }
       } else if (ev.type === 'COMBAT_RESOLVED' && !ev.capturedCityId) {
-        const atk = before.units[ev.attackerId];
-        const def = ev.defenderId ? before.units[ev.defenderId] : undefined;
-        const attacking = atk?.ownerCivId === this.human.id;
-        if (!attacking && (def?.ownerCivId ?? ev.siteOwnerId) !== this.human.id) continue;
-        const atkName = atk ? UNITS_BY_ID[atk.typeId]!.name : 'Attacker';
-        const defName = def ? UNITS_BY_ID[def.typeId]!.name : 'Garrison';
+        const sides = playerCombatants(before, ev, this.human.id);
+        if (!sides) continue;
+        const {attacking, attacker: atkName, defender: defName} = sides;
         const survivor = ev.attackerWon
           ? this.state.units[ev.attackerId]
           : ev.defenderId
@@ -508,7 +523,8 @@ export class HudController {
             : ev.attackerWon
               ? `${defName} was defeated by ${atkName}${hp}`
               : `${defName} repelled ${atkName}${hp}`;
-        this.showToast(result + ' · ' + combatGround(ev.terrain).summary, 5500);
+        const subject = ev.withdrew && !attacking ? 'Enemy ' : 'Your ';
+        this.showToast(subject + result + ' · ' + combatGround(ev.terrain).summary, 5500);
       } else if (ev.type === 'UNIT_PURCHASED' && this.state.units[ev.unitId]?.ownerCivId === this.human.id) {
         const name = UNITS_BY_ID[this.state.units[ev.unitId]!.typeId]!.name;
         this.cities.showPurchase(ev.cityId, name + ' purchased for ' + ev.costGold + ' gold.');

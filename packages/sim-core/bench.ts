@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
-import { CIV_LIST, CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import {
   applyCommand,
   atWar,
@@ -62,8 +62,9 @@ const games = Number(values.games),
   civCount = Number(values.civs);
 if (values.rotate && civCount !== 6)
   throw new Error('--rotate permutes all six civilizations; pass --civs 6 or drop --rotate');
-const width = values.size ? Number(values.size) : 44;
-const height = values.size ? Number(values.size) : 28;
+const size = values.size === 'Standard' ? CAMPAIGN_MAP_SIZES.Standard : Number(values.size);
+const width = values.size ? size : 44;
+const height = values.size ? size : 28;
 const difficulty = values.difficulty as Difficulty;
 const worldType = values.world as WorldType;
 const playerCiv = values.player;
@@ -108,7 +109,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   if (bestGov && bestGov.id !== civ().governmentId) {
     issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: bestGov.id });
   }
-  if (canLaunch(civ()) && !state.conquestOnly) {
+  if (canLaunch(state, civ())) {
     issue({ type: 'LAUNCH_SPACESHIP', civId });
   }
   if (!civ().activeTechId) {
@@ -256,7 +257,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
             ? 'trade'
             : 'balanced';
     if (wantFocus !== liveCity.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus: wantFocus });
-    // Human rush-buy for core infrastructure (economist banks gold for 15,000g World Bank once reserve >= 4,000g).
+    // Human rush-buy for core infrastructure (economist banks gold for the World Bank once reserve >= 4,000g).
     const savingBank = style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
     if (cityThreat && style !== 'rusher') {
       const guarded = Object.values(state.units).some(

@@ -109,7 +109,9 @@ for unit in units:
             art = image.crop(bounds)
             frames.append((f"{kind}_{action}_{facing}.png", bounds, art))
             if facing == "se" and action == "idle":
-                art.save(out / "portraits" / (kind + ".webp"), lossless=True)
+                # The standalone HUD portrait needs a clear edge even when a spear
+                # or a wing extends to the boundary of the packed formation.
+                ImageOps.expand(art, border=2).save(out / "portraits" / (kind + ".webp"), lossless=True, method=6)
 
 # Trim the transparent margins for storage, retaining a common origin for all animation frames.
 atlas_width = 2048
