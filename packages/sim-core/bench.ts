@@ -206,10 +206,22 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
         issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id });
     }
     const alreadyFighting = rivals.some(r => atWar(state, civId, r.id));
-    const combat = Object.values(state.units).filter(u => u.ownerCivId === civId && UNITS_BY_ID[u.typeId]!.attack > 0);
-    if (!alreadyFighting && combat.length >= 5) {
-      // Strike the nearest remaining objective from the current front.
+    if (!alreadyFighting) {
       const bases = Object.values(state.cities).filter(c => c.ownerCivId === civId);
+      const ready = Object.values(state.units).filter(u => {
+        const type = UNITS_BY_ID[u.typeId]!;
+        return u.ownerCivId === civId && type.domain === 'land' && type.attack > 0 &&
+          !u.transportId && !u.resting && u.hp * 2 >= u.maxHp;
+      });
+      // The tactical mover reserves a city's strongest defender. Count only troops it can send.
+      const guards = new Set<string>();
+      const defense = (u: typeof ready[number]) => UNITS_BY_ID[u.typeId]!.defense * (u.isArmy ? 3 : 1);
+      for (const base of bases) {
+        const guard = ready.filter(u => u.pos.x === base.pos.x && u.pos.y === base.pos.y)
+          .sort((a, b) => defense(b) - defense(a) || a.id.localeCompare(b.id))[0];
+        if (guard) guards.add(guard.id);
+      }
+      const field = ready.filter(u => !guards.has(u.id));
       const distance = (city: typeof capitals[number]) => Math.min(...bases.map(base =>
         chebyshevDistance(base.pos, city.pos, state.map.width)));
       const objective = capitals.filter(city => {
@@ -218,7 +230,23 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
         return pair.met && pair.status === 'peace' &&
           !hasActiveTruce(pair, state.turn) && (pair.friendshipUntil ?? 0) <= state.turn;
       }).sort((a, b) => distance(a) - distance(b))[0];
-      if (objective) issue({ type: 'DECLARE_WAR', civId, targetCivId: objective.ownerCivId });
+      if (objective && bases.length && field.length >= 5) {
+        const front = bases.sort((a, b) => chebyshevDistance(a.pos, objective.pos, state.map.width) -
+          chebyshevDistance(b.pos, objective.pos, state.map.width))[0]!;
+        const distanceToFront = (u: typeof ready[number]) => Math.min(
+          chebyshevDistance(u.pos, front.pos, state.map.width),
+          chebyshevDistance(u.pos, objective.pos, state.map.width),
+        );
+        // Use the same three-unit, three-tile muster as an AI operation. A ranged shot cannot occupy a city.
+        const staged = field.filter(u => distanceToFront(u) <= 3);
+        if (staged.length >= 3 && staged.some(u => !UNITS_BY_ID[u.typeId]!.rangedShot)) {
+          issue({ type: 'DECLARE_WAR', civId, targetCivId: objective.ownerCivId });
+        } else {
+          const reserves = field.filter(u => distanceToFront(u) > 3 && !u.march)
+            .sort((a, b) => distanceToFront(a) - distanceToFront(b)).slice(0, 5);
+          if (reserves.length) issue({ type: 'RALLY_UNITS', unitIds: reserves.map(u => u.id), target: front.pos });
+        }
+      }
     }
   }
 
