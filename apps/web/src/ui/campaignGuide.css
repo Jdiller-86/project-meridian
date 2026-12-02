@@ -40,7 +40,7 @@
   .hud-side > #campaign-guide #guide-copy { display: contents; }
   .hud-side > #campaign-guide #guide-text { grid-area: 2 / 1 / auto / span 2; }
   .hud-side > #campaign-guide #guide-skip { grid-area: 1 / 2; }
-  .hud-side:has(> #campaign-guide:not([hidden])) > :is(#btn-history, #combat-preview, #turn-alerts) { grid-column: 2; }
+  .hud-side:has(> #campaign-guide:not([hidden])) > :is(#btn-history, #btn-diplomacy-inbox, #combat-preview, #turn-alerts) { grid-column: 2; }
   .hud-side > #btn-history { justify-self: end; }
   .hud-side > #combat-preview { min-width: 0; }
 }

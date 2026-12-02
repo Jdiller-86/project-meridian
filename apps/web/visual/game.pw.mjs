@@ -157,6 +157,55 @@ for (const width of [390, 1280]) {
   });
 }
 
+for (const width of [390, 1280]) {
+  test('the map opens the active court’s incoming proposals and clears the last notice at ' + width, async ({page}, info) => {
+    await page.setViewportSize({width, height:844});
+    await page.goto('/');
+    await page.evaluate(async () => {
+      await (await import('/visual/scenes.js')).prepareScene('embassies');
+      const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+      const state = await loadGameState('autosave');
+      const proposal = (id, fromCivId, toCivId) => ({
+        id, fromCivId, toCivId, kind:'friendship', expiresTurn:state.turn + 1,
+      });
+      state.pendingOffers = [
+        proposal('from-egypt', 'civ_egypt', 'civ_rome'),
+        proposal('from-greece', 'civ_greece', 'civ_rome'),
+        proposal('for-egypt', 'civ_rome', 'civ_egypt'),
+        {...proposal('expired', 'civ_england', 'civ_rome'), expiresTurn:state.turn - 1},
+      ];
+      await saveGameState('autosave', state);
+    });
+    await page.reload();
+    await enterCampaign(page);
+
+    const notice = page.locator('#btn-diplomacy-inbox');
+    const inbox = page.locator('#dip-inbox');
+    if (width === 390) await expect(page.locator('#btn-diplomacy')).toBeHidden();
+    await expect(notice.locator('strong')).toBeVisible();
+    await expect(notice.locator('strong')).toHaveText('2');
+    await expect(notice).toHaveAccessibleName('Diplomacy inbox, 2 incoming proposals');
+    await expect(notice).toBeInViewport({ratio:1});
+    await page.screenshot({path:info.outputPath('diplomacy-inbox.png')});
+    await notice.click();
+    await expect(page.locator('#dip-inbox-title')).toBeFocused();
+    await expect(inbox.locator('.dip-offer-card')).toHaveCount(2);
+    await inbox.locator('.dip-offer-card').filter({hasText:'Egypt'}).getByRole('button', {name:'Decline'}).click();
+    await page.locator('#dip-close').click();
+
+    await expect(notice.locator('strong')).toHaveText('1');
+    await expect(notice).toHaveAccessibleName('Diplomacy inbox, 1 incoming proposal');
+    await notice.click();
+    await expect(inbox.locator('.dip-offer-card')).toHaveCount(1);
+    await expect(inbox).toContainText('Greece');
+    await inbox.getByRole('button', {name:'Accept'}).click();
+    await page.getByRole('button', {name:'Acknowledge'}).click();
+    await expect(inbox).toBeHidden();
+    await page.locator('#dip-close').click();
+    await expect(notice).toBeHidden();
+  });
+}
+
 test('reopening a saved court separates an old exchange from an expired agreement', async ({page}) => {
   await page.goto('/');
   await page.evaluate(async () => {
