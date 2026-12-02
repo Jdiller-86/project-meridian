@@ -81,7 +81,16 @@ it('recovers a reachable United Nations and redirects a blocked cultural campaig
     ownerCivId:egypt.id, pos:{...home.pos}}));
   for (const u of troops) state.units[u.id] = u;
   expect(chooseVictoryPath(state, egypt)).toBe('cultural');
-  expect(selectOperationTarget(state, egypt, 'cultural', troops)?.targetCityId).toBe(host.id);
+  const operation = selectOperationTarget(state, egypt, 'cultural', troops);
+  expect(operation?.targetCityId).toBe(host.id);
+
+  const staged = structuredClone(state);
+  staged.diplomacy[pairKey(egypt.id, rome.id)] = {met:true, status:'peace', contested:0, deals:[], denouncedUntil:staged.turn + 1};
+  staged.civs[staged.activeCivIndex]!.aiOperation = {...operation!, phase:'attacking'};
+  staged.units.escort_1!.pos = {x:(host.pos.x - 2 + staged.map.width) % staged.map.width, y:host.pos.y};
+  expect(runAiTurn(staged).events).toContainEqual(expect.objectContaining({
+    type:'DIPLOMACY_CHANGED', action:'DECLARE_WAR', targetCivId:rome.id, motive:'united-nations',
+  }));
 
   state.diplomacy[pairKey(egypt.id, rome.id)]!.status = 'alliance';
   egypt.unlockedTechs.push('rocketry', 'computers', 'space_flight');

@@ -18,7 +18,7 @@ is close to winning. Each factor is shown in the returned `factors` map:
 
 | Factor | What it measures |
 | --- | --- |
-| Military balance | Leaders weigh their own forces against enemy troops they can see. They estimate reserves from charted cities and their own force per city. Until they locate a rival city, they assume parity unless they see a stronger army. Known allies contribute 60% of their estimated strength. |
+| Military balance | Leaders add visible enemy troops to an estimate of the forces that could guard charted cities and their unscouted approaches. They use the quality of their own land units to estimate a defender. Until they locate a rival city, they assume parity unless they see a stronger army. Known allies contribute 60% of their estimated strength. |
 | Distance | Distance from an own city to the nearest rival city located through scouting or diplomacy. |
 | Opinion | The leader's relationship score, excluding denunciations (a warning is not a cause). |
 | Lost cities | +3 for every city this civ founded that the target now holds (revanchism). |

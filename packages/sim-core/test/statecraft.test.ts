@@ -337,6 +337,17 @@ describe('the AI war planner', () => {
     rival.unlockedTechs.push('combustion');
     expect(warDesire(state, rival, human).factors.Spoils).toBeGreaterThan(scouted.factors.Spoils!);
   });
+
+  it('recognizes its own buildup against a charted city behind the fog', () => {
+    const { state, human, rival } = court();
+    rival.exploredBitset.fill(-1);
+    rival.visibleBitset.fill(0);
+    state.cities.city_rome_1!.seenBy = [rival.id];
+    arm(state, rival.id, 4, 'warrior');
+    const before = warDesire(state, rival, human);
+    arm(state, rival.id, 12, 'warrior');
+    expect(warDesire(state, rival, human).powerRatio).toBeGreaterThan(before.powerRatio!);
+  });
   it('reports a real motive when an ally pulls ahead and leaves player decisions unattributed', () => {
     const {state, human, rival} = court();
     state.diplomacy[pairKey(human.id, rival.id)]!.status = 'alliance';

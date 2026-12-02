@@ -191,8 +191,9 @@ export class TechTreeModal {
     if (!this.dialog.open || state === this.renderedState) return;
     this.renderedState = state;
     const touch = matchMedia('(any-pointer: coarse)').matches;
-    const width = Math.min(touch ? 284 : 268, this.scroll.clientWidth - 2 * margin),
-      height = touch ? 236 : 194;
+    const width = Math.min(touch ? 284 : 268, this.scroll.clientWidth - 2 * margin);
+    // Narrow columns need another touch-sized row for discoveries with several unlocks.
+    const height = touch ? (width < 268 ? 284 : 236) : 194;
     const civ = state.civs.find((c) => c.isHuman)!;
     const available = new Set(getAvailableTechs(state, civ.id).map((t) => t.id));
     const recommendations = researchRecommendations(state, civ.id);
