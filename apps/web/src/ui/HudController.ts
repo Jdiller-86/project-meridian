@@ -1,3 +1,4 @@
+import './hudLayout.css';
 import { recentReports, renderTurnReport } from './turnReport.js';
 import { campaignDate } from './campaignYear.js';
 import { CityOverview } from './CityOverview.js';

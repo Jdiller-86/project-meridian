@@ -182,9 +182,14 @@ test('a resumed legacy guide follows unit selection, move mode, and an optional 
   await page.keyboard.down('ArrowRight');
   try {
     await expect.poll(async () => (await hint.boundingBox()).x).toBeLessThan(initial.x - 12);
+    await expect(hint.getByRole('button',{name:'Locate tile'})).toBeVisible();
   } finally {
     await page.keyboard.up('ArrowRight');
   }
+  await hint.getByRole('button',{name:'Locate tile'}).click();
+  await expect.poll(() => hint.evaluate(el =>
+    Math.abs(el.getBoundingClientRect().left + parseFloat(el.style.getPropertyValue('--guide-pointer')) - innerWidth/2)
+  )).toBeLessThan(3);
   // Follow the callout to the center of its actual 128 × 64 map diamond.
   const center = await hint.evaluate(el => {
     const box = el.getBoundingClientRect();

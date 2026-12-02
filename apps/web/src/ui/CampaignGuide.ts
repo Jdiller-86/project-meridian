@@ -212,8 +212,9 @@ export class CampaignGuide {
 
   private context(dialog?: string) {
     const state = this.state(), opening = this.firstCampaign && state.turn <= 3;
-    const milestone = opening && this.seen.has('capital') && state.turn >= 2
-      ? state.turn === 2 ? 'results' : 'next' : undefined;
+    const settled = opening && state.turn >= 2 && Object.values(state.cities).some(city =>
+      city.ownerCivId === state.civs[state.activeCivIndex]?.id && city.isCapital);
+    const milestone = settled ? (state.turn === 2 ? 'results' : 'next') : undefined;
     const step = milestone && !this.seen.has(milestone) ? milestone : undefined;
     switch (dialog) {
       case 'turn-decisions': return tip(step ?? 'orders','#decision-list button','#decision-list');
@@ -300,6 +301,7 @@ export class CampaignGuide {
     // Only a map briefing needs a locator. Inline hints already sit beside their controls.
     const briefing = !!this.current && !dialog && !hint?.before && !this.located.has(this.current);
     if (briefing) {
+      this.locate.textContent = 'Show me';
       if (!this.locate.isConnected) this.panel.append(this.locate);
     } else this.locate.remove();
     if (!hint || !this.current) { this.panel.hidden = true; return; }
@@ -377,8 +379,14 @@ export class CampaignGuide {
   trackTile() {
     if (this.current !== 'destination' || !this.located.has('destination')) return;
     const tile = this.tileBounds();
-    this.place(tile && tile.top >= 0 && tile.bottom <= innerHeight && tile.left >= 0 && tile.right <= innerWidth
-      ? tile : this.marked[0]!.getBoundingClientRect());
+    const visible = tile && tile.top >= 0 && tile.bottom <= innerHeight && tile.left >= 0 && tile.right <= innerWidth;
+    if (tile && !visible) {
+      if (!this.locate.isConnected) {
+        this.locate.textContent = 'Locate tile';
+        this.panel.append(this.locate);
+      }
+    } else this.locate.remove();
+    this.place(visible ? tile : this.marked[0]!.getBoundingClientRect());
   }
 
   private place(box: DOMRect) {

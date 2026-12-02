@@ -20,7 +20,7 @@ export function rivalDeadlines(state: GameState, viewer: Civilization): RivalDea
     if (rival.arrivalTurn !== undefined && original?.ownerCivId === rival.id) {
       rows.push({
         path: 'tech', title: name + ' · Ship arrives on turn ' + rival.arrivalTurn, turn: rival.arrivalTurn,
-        rule: 'Capture the launching civilization’s original capital before arrival to stop the flight.',
+        rule: 'Capture the launcher’s original capital before arrival.',
         location: knowsCity(viewer, original, state.map.width) ? {name: original.name, pos: original.pos} : undefined,
       });
     }
@@ -33,8 +33,7 @@ export function rivalDeadlines(state: GameState, viewer: Civilization): RivalDea
     rows.push({
       path: 'economic', title: name + (funded ? ' · World Bank due on turn ' + due : ' · World Bank funding interrupted'),
       turn: funded ? due : undefined,
-      rule: 'Capture the capital building the World Bank before it opens, or disrupt the treasury. The builder must keep at least ' +
-        ECONOMIC_TARGET.toLocaleString('en-US') + ' gold to finish.',
+      rule: 'Capture the builder’s capital or cut its treasury below ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold before it opens.',
       location: knowsCity(viewer, bank, state.map.width) ? {name: bank.name, pos: bank.pos} : undefined,
     });
   }

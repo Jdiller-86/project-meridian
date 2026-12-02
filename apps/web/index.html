@@ -168,7 +168,7 @@
             <button type="button" id="btn-resources" class="icon-control" aria-pressed="true" aria-keyshortcuts="Q" aria-label="Resource icons (Q)" data-tip="Resource icons (Q)"><img src="/assets/ui/resources/toggle.webp" alt="" />Resources</button>
             <button type="button" id="btn-effects" class="icon-control" aria-pressed="true" aria-label="Ambient map effects" data-tip="Ambient map effects"><img src="/assets/ui/controls/frames/ctrl_fx.png" alt="" />Effects</button>
           </div>
-          <details class="minimap-frame hud-card"><summary>Minimap</summary>
+          <details class="minimap-frame hud-card"><summary aria-label="Minimap"><span class="minimap-name">Minimap</span><span class="minimap-short" aria-hidden="true">Map</span><strong id="hud-zoom">1.00x</strong></summary>
             <canvas id="minimap" width="396" height="202" tabindex="0" aria-label="Campaign minimap. Click or drag to pan, or use the arrow keys."></canvas>
           </details>
         </div>
@@ -181,11 +181,7 @@
                 <span id="unit-status"></span>
               </div>
               <span id="unit-stats"></span>
-              <div class="unit-location">
-                <button id="btn-open-city" type="button" class="hud-btn" aria-haspopup="dialog" aria-controls="city-modal" hidden></button>
-                <span id="unit-position"></span>
-                <button id="stack-trigger" type="button" popovertarget="stack-roster" hidden></button>
-              </div>
+              <span id="unit-position"></span>
             </div>
           </div>
           <p id="unit-field-note" hidden></p>
@@ -196,10 +192,11 @@
           </section>
           <div class="unit-actions">
             <button id="btn-found-city" aria-describedby="unit-field-note" class="hud-btn hud-btn-primary hidden"><img class="medal" src="/assets/ui/actions/frames/found_city.png" alt="" />Found City</button>
-            <span id="transport-orders"></span>
             <button id="btn-move" class="hud-btn" aria-pressed="false">Move</button>
-            <button id="btn-rally" data-tip="Select units from across your empire, then choose a shared destination." class="hud-btn" type="button" aria-haspopup="dialog"><img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Rally units</button>
             <button id="btn-attack" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/ui/tactical/frames/path_dest_attack.png" alt="" /><span>Attack</span></button>
+            <button id="btn-fortify" data-tip="Use this unit’s remaining moves to defend its tile. It will be harder to defeat while fortified." class="hud-btn"><img class="medal" src="/assets/ui/actions/frames/fortify.png" alt="" />Fortify</button>
+            <span id="transport-orders"></span>
+            <button id="btn-rally" data-tip="Select units from across your empire, then choose a shared destination." class="hud-btn" type="button" aria-haspopup="dialog"><img class="medal" src="/assets/ui/actions/frames/move_stack.png" alt="" />Rally units</button>
             <button id="btn-auto-explore" type="button" class="hud-btn" aria-pressed="false" hidden><img class="medal" src="/assets/city-ledger/survey.webp" alt="" />Auto-explore</button>
             <button id="btn-cancel-route" class="hud-btn" hidden>Cancel route</button>
             <button id="btn-form-army" class="hud-btn hud-btn-gold hidden"><img class="medal" src="/assets/ui/actions/frames/form_army.png" alt="" />Form Army (3x)</button>
@@ -208,7 +205,10 @@
               <small id="upgrade-note"></small>
             </span>
             <button id="btn-rest" class="hud-btn" hidden><img class="medal" src="/assets/ui/actions/frames/rest.png" alt="" /><span>Rest</span></button>
-            <button id="btn-fortify" data-tip="Use this unit’s remaining moves to defend its tile. It will be harder to defeat while fortified." class="hud-btn"><img class="medal" src="/assets/ui/actions/frames/fortify.png" alt="" />Fortify</button>
+          </div>
+          <div class="unit-location">
+            <button id="btn-open-city" type="button" class="hud-btn" aria-haspopup="dialog" aria-controls="city-modal" hidden></button>
+            <button id="stack-trigger" type="button" popovertarget="stack-roster" hidden></button>
           </div>
         </section>
 
@@ -222,7 +222,6 @@
           <span>Tap or click to select</span>
           <span>Drag to pan</span>
           <span>Wheel or pinch to zoom</span>
-          <strong id="hud-zoom">1.00x</strong>
         </div>
         <button id="btn-end-turn" data-tip="Finish your turn so cities can build and research can advance. If a decision needs your attention, you’ll see it first." class="end-turn"><img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" /><span>End Turn</span></button>
       </footer>
@@ -270,38 +269,51 @@
     <dialog id="settings" class="folio" aria-labelledby="settings-title">
       <form method="dialog" class="folio-body">
         <header class="folio-header"><h2 id="settings-title">Settings</h2><button class="hud-btn icon-control" aria-label="Close settings"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
-        <fieldset><legend>Sound</legend>
-          <label for="music-volume">Music volume <output for="music-volume">55%</output></label>
-          <input id="music-volume" type="range" min="0" max="100" value="55" />
-          <label for="effects-volume">Sound effects volume <output for="effects-volume">100%</output></label>
-          <input id="effects-volume" type="range" min="0" max="100" value="100" />
-        </fieldset>
-        <fieldset><legend>Map</legend>
-          <label><input type="checkbox" id="settings-canvas" aria-describedby="renderer-help" /> Compatibility renderer</label>
-          <small id="renderer-help">Use simpler graphics with still water if the map appears blank or distorted.</small>
-          <button type="button" class="hud-btn" id="settings-switch-renderer" hidden>Save and switch renderer</button>
-          <small id="renderer-status" role="status"></small>
-          <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
-          <label><input type="checkbox" id="settings-fast-turns" aria-describedby="fast-turns-note" /> Fast rival turns</label>
-          <small id="fast-turns-note" hidden>Your device’s reduced motion setting enables fast rival turns.</small>
-          <label><input type="checkbox" id="settings-grid" checked /> Tile grid</label>
-          <label><input type="checkbox" id="settings-yields" /> Tile yields</label>
-          <label><input type="checkbox" id="settings-resources" checked /> Resource icons</label>
-        </fieldset>
-        <fieldset hidden><legend>Campaign reports</legend>
-          <label><input type="checkbox" id="settings-reports" /> Share solo campaign progress for game balancing</label>
-          <small>Private reports track civilizations, economy, research, combat totals and outcomes for 90 days.</small>
-        </fieldset>
-        <button type="button" class="hud-btn" id="settings-guide" hidden>Guided tutorial</button>
-        <button type="button" class="hud-btn" id="settings-tour" hidden>Replay map tour</button>
+        <div class="settings-fields">
+          <fieldset class="settings-sound"><legend>Sound</legend>
+            <label for="music-volume">Music volume <output for="music-volume">55%</output></label>
+            <input id="music-volume" type="range" min="0" max="100" value="55" />
+            <label for="effects-volume">Sound effects volume <output for="effects-volume">100%</output></label>
+            <input id="effects-volume" type="range" min="0" max="100" value="100" />
+          </fieldset>
+          <fieldset class="settings-map"><legend>Map</legend>
+            <label><input type="checkbox" id="settings-canvas" aria-describedby="renderer-help" /> Compatibility renderer</label>
+            <small id="renderer-help">Use simpler graphics with still water if the map appears blank or distorted.</small>
+            <button type="button" class="hud-btn" id="settings-switch-renderer" hidden>Save and switch renderer</button>
+            <small id="renderer-status" role="status"></small>
+            <label><input type="checkbox" id="settings-fast-turns" aria-describedby="fast-turns-note" /> Fast rival turns</label>
+            <small id="fast-turns-note" hidden>Your device’s reduced motion setting enables fast rival turns.</small>
+            <div class="map-options">
+              <label><input type="checkbox" id="settings-effects" checked /> Ambient animation</label>
+              <label><input type="checkbox" id="settings-grid" checked /> Tile grid</label>
+              <label><input type="checkbox" id="settings-yields" /> Tile yields</label>
+              <label><input type="checkbox" id="settings-resources" checked /> Resource icons</label>
+            </div>
+          </fieldset>
+          <fieldset hidden><legend>Campaign reports</legend>
+            <label><input type="checkbox" id="settings-reports" /> Share solo campaign progress for game balancing</label>
+            <small>Private reports track civilizations, economy, research, combat totals and outcomes for 90 days.</small>
+          </fieldset>
+          <fieldset class="settings-tutorial"><legend>Tutorial</legend>
+            <button type="button" class="hud-btn" id="settings-guide" hidden>Guided tutorial</button>
+            <button type="button" class="hud-btn" id="settings-tour" hidden>Replay map tour</button>
+          </fieldset>
+        </div>
       </form>
     </dialog>
     <dialog id="campaign-setup" class="folio" aria-labelledby="setup-title">
       <form class="folio-body">
         <header class="modal-header"><h2 id="setup-title">New campaign</h2><button type="button" class="hud-btn icon-control" data-close aria-label="Close campaign setup" data-tip="Close campaign setup"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <div class="setup-columns">
+          <div class="setup-field setup-nation"><label class="setup-label" data-dropdown="setup-player">Civilization</label><cartography-dropdown id="setup-player"></cartography-dropdown></div>
+          <div class="setup-reference">
+            <section class="setup-preview" aria-label="Civilization traits" aria-live="polite">
+              <header><img class="civ-portrait" alt="" width="88" height="88"/><div><h3 class="civ-name"></h3><p class="civ-leader"></p></div></header>
+              <h4 class="civ-trait"></h4><p class="civ-description"></p><dl></dl>
+            </section>
+            <figure class="setup-chart"><img class="world-plate" src="/assets/worlds/continents.webp" loading="lazy" decoding="async" alt="" width="528" height="180"/><figcaption id="world-help"></figcaption></figure>
+          </div>
           <section class="setup-fields" aria-label="Campaign settings">
-            <div class="setup-field"><label class="setup-label" data-dropdown="setup-player">Civilization</label><cartography-dropdown id="setup-player"></cartography-dropdown></div>
             <div><div class="setup-field"><label class="setup-label" data-dropdown="setup-difficulty">Difficulty</label><cartography-dropdown id="setup-difficulty"></cartography-dropdown></div><p id="difficulty-help"></p></div>
             <details class="setup-advanced">
               <summary>Map &amp; starting options</summary>
@@ -312,12 +324,6 @@
               <label>Map seed <span class="seed-row"><input id="campaign-seed" name="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random" inputmode="numeric"/><button data-roll type="button" class="hud-btn">Roll seed</button></span></label>
             </details>
           </section>
-          <div class="setup-reference">
-          <figure class="setup-chart"><img class="world-plate" src="/assets/worlds/continents.webp" loading="lazy" decoding="async" alt="" width="528" height="180"/><figcaption id="world-help"></figcaption></figure>
-          <section class="setup-preview" aria-label="Civilization traits" aria-live="polite">
-            <header><img class="civ-portrait" alt="" width="88" height="88"/><div><h3 class="civ-name"></h3><p class="civ-leader"></p></div></header>
-            <h4 class="civ-trait"></h4><p class="civ-description"></p><dl></dl>
-          </section></div>
         </div>
         <footer><label class="setup-tutorial"><input type="checkbox" id="setup-tutorial"/> Include guided tutorial</label><span id="setup-hint" role="status"></span><button class="hud-btn hud-btn-primary" type="submit">Start campaign</button></footer>
       </form>
@@ -472,12 +478,14 @@
     </dialog>
     <dialog id="event-notice" class="folio" role="alertdialog" aria-labelledby="event-kind event-title" aria-describedby="event-body event-rewards">
       <form method="dialog" class="folio-body">
-        <small hidden></small>
-        <span id="event-kind" hidden></span>
-        <h2 id="event-title" tabindex="-1"></h2>
-        <div class="event-art"></div>
-        <p id="event-body"></p>
-        <div id="event-rewards" hidden><strong></strong><ul></ul></div>
+        <div class="event-pages">
+          <small hidden></small>
+          <span id="event-kind" hidden></span>
+          <h2 id="event-title" tabindex="-1"></h2>
+          <div class="event-art"></div>
+          <p id="event-body"></p>
+          <div id="event-rewards" hidden><strong></strong><ul></ul></div>
+        </div>
         <button class="hud-btn hud-btn-primary" type="submit">Acknowledge</button>
       </form>
     </dialog>
@@ -506,8 +514,10 @@
     </dialog>
     <dialog id="government-choice" class="folio" aria-labelledby="government-title" aria-describedby="government-context">
       <div class="folio-body">
-        <header><h2 id="government-title" tabindex="-1">Choose a government</h2><p id="government-context"></p></header>
-        <div class="government-options"></div>
+        <div class="government-pages">
+          <header><h2 id="government-title" tabindex="-1">Choose a government</h2><p id="government-context"></p></header>
+          <div class="government-options"></div>
+        </div>
         <footer><button type="button" class="hud-btn" id="government-later">Decide later</button><small>You can change governments in the Technology Tree.</small></footer>
       </div>
     </dialog>
@@ -525,9 +535,14 @@
         <header class="modal-header"><h2 id="codex-title">Meridian Codex</h2><button class="hud-btn icon-control" data-close aria-label="Close Codex" data-tip="Close Codex"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <div class="codex-layout">
           <aside class="codex-sidebar">
-            <div class="codex-search"><input type="search" placeholder="Search all entries" aria-label="Search all Codex entries" /><button type="button" id="codex-clear" aria-label="Clear search" hidden><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></div>
-            <nav class="codex-tabs" aria-label="Codex categories"></nav>
-            <nav class="codex-index" aria-label="Codex entries"></nav>
+            <div class="codex-lookup">
+              <div class="codex-search"><input type="search" placeholder="Search all entries" aria-label="Search all Codex entries" /><button type="button" id="codex-clear" aria-label="Clear search" hidden><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></div>
+              <button id="codex-browse" class="hud-btn" type="button" aria-expanded="false" aria-controls="codex-catalog">Browse index</button>
+            </div>
+            <div id="codex-catalog">
+              <nav class="codex-tabs" aria-label="Codex categories"></nav>
+              <nav class="codex-index" aria-label="Codex entries"></nav>
+            </div>
           </aside>
           <article tabindex="0" aria-label="Selected entry"></article>
         </div>
@@ -535,8 +550,8 @@
     </dialog>
 
     <dialog id="city-overview" class="folio" aria-labelledby="overview-title">
+      <header class="modal-header"><img src="/assets/city-ledger/buildings.webp" class="overview-seal" alt="" /><div><h2 id="overview-title">City overview</h2><p id="overview-position"></p></div><button type="button" class="hud-btn icon-control" data-close aria-label="Close city overview"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
       <div class="folio-body">
-        <header class="modal-header"><img src="/assets/city-ledger/buildings.webp" class="overview-seal" alt="" /><div><h2 id="overview-title">City overview</h2><p id="overview-position"></p></div><button type="button" class="hud-btn icon-control" data-close aria-label="Close city overview"><img src="/assets/ui/controls/frames/ctrl_close.png" alt="" /></button></header>
         <p id="overview-order"></p>
         <div id="overview-columns" aria-hidden="true"><span>City</span><span>Production</span><span>Growth, trade &amp; territory</span></div>
         <ol id="overview-cities" aria-label="Your cities"></ol>

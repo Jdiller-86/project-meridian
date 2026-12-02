@@ -153,7 +153,9 @@
 }
 @media (max-height: 470px) { .victory-masthead { padding-block: 3px; } .victory-masthead > img { width: 40px; } #victory-heading { font-size: 1.5rem; } }
 
-#rival-races { margin-block: 12px; padding: 10px 14px; background: var(--surface-paper); border-block: 1px solid var(--border-rule); }
-#rival-races ul { list-style: none; }
-#rival-races li { margin-top: 7px; }
-#rival-races button { margin-top: 5px; min-height: 44px; }
+#rival-races { margin: 0 0 12px; padding: 10px 14px; background: var(--surface-paper); border-block: 1px solid var(--border-rule); }
+#rival-races h3 { margin: 0; }
+#rival-races ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap: .6rem 1.5rem; margin: 6px 0 0; padding: 0; list-style: none; }
+#rival-races li { min-width: 0; }
+#rival-races p { margin: 2px 0; }
+#rival-races button { margin-top: 3px; min-height: 44px; }

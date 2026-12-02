@@ -63,8 +63,13 @@ for (const width of [390, 1280]) {
     await expect(article.getByRole('heading', { name: 'Settler', exact: true })).toBeVisible();
     await article.getByRole('link', { name: 'Founding and growing cities' }).click();
     await expect(article.getByRole('heading', { name: 'Found a city' })).toBeVisible();
-    await expect(codex.getByRole('button', { name: 'Game mechanics', exact: true })).toHaveAttribute('aria-pressed', 'true');
     expect(await article.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (width === 390) {
+      await expect(article).toBeFocused();
+      await codex.getByRole('button', {name:'Browse index'}).click();
+      await expect(codex.locator('.codex-index')).toBeInViewport();
+    }
+    await expect(codex.getByRole('button', { name: 'Game mechanics', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     await expect(codex).toBeHidden();
   });
@@ -153,9 +158,11 @@ test('title opens the Codex, cancels setup, and distinguishes manual saves from 
   await expect(load).toBeFocused();
   await page.keyboard.press('Enter');
   await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
+  await page.locator('#hud:not([inert])').waitFor();
   await expect(page.locator('#hud-turn')).toBeVisible();
   await expect(page.locator('#hud-turn')).toHaveText('1');
   await page.reload();
+  await page.locator('#start-continue').waitFor();
   await enterCampaign(page);
   await expect(page.locator('#hud-turn')).toHaveText('1');
 });

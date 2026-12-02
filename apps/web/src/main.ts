@@ -315,7 +315,7 @@ async function bootstrap(): Promise<void> {
     const opening = openingHistory(fresh);
     await saveCurrent(guide.progress);
     const id = newSlot('campaign');
-    await saveGameState(id, fresh, opening);
+    await saveGameState(id, fresh, opening, guided ? 'welcome' : undefined);
     campaignId = id;
     history = opening;
     selectedUnitId = foundingSettler(fresh)?.id ?? null;
@@ -507,7 +507,7 @@ async function bootstrap(): Promise<void> {
   document.getElementById('btn-main-menu')!.onclick = returnToMainMenu;
   document.getElementById('endgame-main-menu')!.onclick = returnToMainMenu;
 
-  guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => mapView.locateGuideTile(), () => {
+  guide = new CampaignGuide(() => state, () => selectedUnitId, show => mapView?.setGuideDestination(show), () => mapView?.guideTileBounds(), () => mapView.locateGuideTile(guide.firstCampaign && state.turn <= 3), () => {
       if (shared) return;
       void storageAction(async () => {
         await saveCurrent(guide.progress);

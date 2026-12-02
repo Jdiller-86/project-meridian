@@ -21,6 +21,7 @@ for (const width of [390, 1280]) {
     await expect(tutorial).toBeChecked();
     await tutorial.uncheck();
     await start.click();
+    await page.locator('#hud:not([inert])').waitFor();
     await expect(page.locator('#guide-invitation')).toBeHidden();
     await expect(page.locator('#unit-field-note')).toContainText('Found City');
     await expect(page.locator('#unit-name')).toHaveText('Settler');
@@ -32,6 +33,17 @@ for (const width of [390, 1280]) {
     await expect(orders).toContainText('Athens');
     await orders.getByRole('button', {name: /Choose research/}).click();
     const pottery = page.locator('[data-tech="pottery"]');
+    const views = page.locator('#tech-modal .era-nav');
+    const lockedDiscovery = page.locator('[data-tech="monarchy"]');
+    await expect(lockedDiscovery).toBeHidden();
+    const medieval = views.getByRole('button', {name:/Medieval/});
+    await medieval.focus();
+    await page.keyboard.press('Enter');
+    await expect(lockedDiscovery).toBeVisible();
+    await expect(medieval).toHaveAttribute('aria-pressed', 'true');
+    await views.getByRole('button', {name:/Available/}).click();
+    await expect(lockedDiscovery).toBeHidden();
+    expect(await page.locator('.tree-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await expect(page.locator('.tech-purpose')).toHaveCount(37);
     expect(await page.locator('.tech-card').evaluateAll(cards =>
       cards.filter(c => c.scrollHeight > c.clientHeight + 1).map(c => c.dataset.tech))).toEqual([]);
@@ -281,6 +293,7 @@ test('Rome earns its first government through research and can defer the choice 
   await expect(orders).toBeVisible();
   await page.reload();
   await page.locator('#start-continue').click();
+  await page.locator('#hud:not([inert])').waitFor();
   await expect(orders).toBeVisible();
   await expect(picker).toBeHidden();
   await orders.getByRole('button',{name:/Choose research/}).click();

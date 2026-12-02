@@ -45,8 +45,18 @@ for (const [width, height] of [
     for (let i = 0; i < 2; i++) {
       const frame = await page.locator('.minimap-frame').boundingBox();
       const rail = await layers.boundingBox();
-      expect(Math.abs(rail.y + rail.height - frame.y)).toBeLessThan(1);
-      expect(Math.abs(rail.x - frame.x) + Math.abs(rail.width - frame.width)).toBeLessThan(1);
+      if (width <= 700) {
+        expect(Math.abs(rail.x + rail.width - frame.x)).toBeLessThan(2);
+        expect(Math.abs(rail.y + rail.height - frame.y - frame.height)).toBeLessThan(2);
+        if (await page.locator('.minimap-frame').evaluate(el => el.open)) {
+          const chart = await page.locator('#minimap').boundingBox();
+          expect(Math.abs(chart.x - rail.x)).toBeLessThan(2);
+          expect(Math.abs(chart.width - rail.width - frame.width)).toBeLessThan(2);
+        }
+      } else {
+        expect(Math.abs(rail.y + rail.height - frame.y)).toBeLessThan(1);
+        expect(Math.abs(rail.x - frame.x) + Math.abs(rail.width - frame.width)).toBeLessThan(1);
+      }
       expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(24);
       for (const button of await layers.getByRole('button').all()) {
         const box = await button.boundingBox();

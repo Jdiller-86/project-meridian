@@ -284,6 +284,7 @@ export class CityScreen {
         costAndTime += duration ? ' · About ' + duration + (head ? ' of work' : ' to finish') : ' · No production income';
       }
       const priceLabel = el('small', costAndTime);
+      priceLabel.className = 'project-estimate';
       priceLabel.id = 'production-cost-' + def.id;
       payoff.parentElement!.append(priceLabel);
       btn.setAttribute('aria-describedby', payoff.id + ' ' + priceLabel.id);

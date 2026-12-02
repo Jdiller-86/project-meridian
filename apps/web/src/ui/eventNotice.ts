@@ -61,7 +61,7 @@ export function showNotices(notices: EventNotice[]): Promise<void> {
       }
       return figure;
     }));
-    dialog.querySelector('.folio-body')!.scrollTop = 0;
+    dialog.querySelector('.event-pages')!.scrollTop = 0;
     heading.focus({ preventScroll: true });
   }
   const done = new Promise<void>(resolve => {

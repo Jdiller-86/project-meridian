@@ -102,6 +102,7 @@ export class VictoryPanel {
   private showRaces(races: RivalDeadline[]) {
     const section = document.getElementById('rival-races')!;
     section.hidden = !races.length;
+    document.getElementById('victory-overview')!.hidden = races.length > 0;
     section.querySelector('ul')!.replaceChildren(...races.map(race => {
       const row = element('li'), target = race.location;
       row.append(element('strong', race.title), element('p', race.rule));

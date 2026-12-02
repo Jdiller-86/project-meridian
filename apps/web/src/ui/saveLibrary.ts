@@ -36,10 +36,10 @@ export function openSaveLibrary(mode: 'save' | 'load', campaignId?: string, curr
     finally { body.inert = false; }
   }
 
-  function button(text: string, action: () => void) {
+  function button(text: string, action: () => void, className = 'hud-btn') {
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = 'hud-btn';
+    el.className = className;
     el.textContent = text;
     el.onclick = action;
     return el;
@@ -94,13 +94,13 @@ export function openSaveLibrary(mode: 'save' | 'load', campaignId?: string, curr
         link.download = (info.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 80) || 'campaign') + '.meridian.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-      }, 'Could not export this save.')));
+      }, 'Could not export this save.'), 'save-tool'));
       if (info.id !== campaignId) actions.append(button('Delete', () => confirm('Confirm delete', async () => {
         await deleteSave(info);
         await refresh();
         message.textContent = 'Save deleted.';
         close.focus();
-      })));
+      }), 'save-tool'));
       row.append(details, actions);
       list.append(row);
     }

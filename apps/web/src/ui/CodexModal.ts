@@ -13,6 +13,8 @@ export class CodexModal {
   private readonly tabs = this.dialog.querySelector<HTMLElement>('.codex-tabs')!;
   private readonly list = this.dialog.querySelector<HTMLElement>('.codex-index')!;
   private readonly article = this.dialog.querySelector<HTMLElement>('article')!;
+  private readonly browse = this.dialog.querySelector<HTMLButtonElement>('#codex-browse')!;
+  private readonly compact = matchMedia('(max-width: 650px)');
   private category: Category = 'mechanics';
   private key = 'mechanics/turns';
 
@@ -39,12 +41,19 @@ export class CodexModal {
       };
       this.tabs.append(button);
     }
+    this.browse.onclick = () => {
+      const opening = this.browse.getAttribute('aria-expanded') === 'false';
+      this.setBrowsing(opening);
+      if (opening) this.list.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'});
+      else this.article.focus();
+    };
     document.getElementById('codex-clear')!.onclick = () => {
       this.search.value = '';
       this.refresh();
       this.search.focus();
     };
     this.search.oninput = () => {
+      this.setBrowsing(true);
       this.key = '';
       this.refresh();
     };
@@ -67,6 +76,11 @@ export class CodexModal {
     bindCodexLinks(key => this.open(key));
   }
 
+  private setBrowsing(open: boolean) {
+    this.browse.setAttribute('aria-expanded', String(open));
+    this.browse.textContent = open ? 'Read entry' : 'Browse index';
+  }
+
   open(key?: string): void {
     if (key) {
       this.key = key;
@@ -83,8 +97,9 @@ export class CodexModal {
         origin.focus({ preventScroll: true });
       }, { once: true });
     }
+    this.setBrowsing(!key && Boolean(this.search.value.trim()));
     this.refresh();
-    if (!key) this.search.focus();
+    if (!key && (!this.compact.matches || this.search.value.trim())) this.search.focus();
     else this.article.focus({ preventScroll: true });
   }
 
@@ -121,9 +136,14 @@ export class CodexModal {
         this.list.querySelector('[aria-current="true"]')?.setAttribute('aria-current', 'false');
         b.setAttribute('aria-current', 'true');
         this.renderArticle();
+        if (this.compact.matches) {
+          this.setBrowsing(false);
+          this.article.focus();
+        }
       };
       this.list.append(b);
     }
+    this.browse.disabled = !items.length;
     if (!items.length) this.list.append(element('p', 'No matching entries.'));
     else
       this.list
