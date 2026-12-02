@@ -82,10 +82,12 @@ honest balanced play by at most 0.3 win rate. Each cell reports `humanRelations`
 wars on and by the player, tribute demands and payments, turns of refused peace,
 treaties signed and bought, wars from defensive pacts, and cities lost and taken.
 
-Current human suite (10 games per cell, 20 for the Prince conquest cell): every
-cell passes. Prince economist 0.1, scholar 0.1, balanced 0.1, rusher 0.2,
-exploiter 0.1. A peaceful Prince player sees 1.8 to 4.2 AI wars per game and signs
-at least as many peace treaties.
+The scholar researches Rocketry in time to build Apollo while researching
+Computers and can spend its treasury on peace. The conquest proxy researches
+siege weapons, fights for scouted original capitals and seeks peace after it
+has taken a rival's last objective. On Prince the four-civ conquest proxy won
+2/20 games. The economist, scholar, balanced and exploiter proxies each won
+1/10 on six-civ Continents.
 
 ## Map suite
 
@@ -103,10 +105,9 @@ average AI turn stays under 10 ms. Path dominance is measured against resolved
 games, so unresolved games cannot hide a one-path map. The 20-game probes are a
 floor for map health, not a substitute for the 50-game standard gate.
 
-The current rotated probe passes all three: Pangaea 16/20 (10 economic, 2 tech,
-4 cultural), Archipelago 20/20 (14 economic, 4 tech, 2 cultural), and Frontier
-18/20 (7 cultural, 7 economic, 3 domination, 1 tech). Pangaea is the tightest
-path share at 62.5%, against the 70% cap.
+The rotated probe resolved 16/20 Pangaea games, 18/20 Archipelago games and
+18/20 Frontier games. Pangaea split its wins across all four paths. Economic
+victory led on Archipelago (9/18) and domination led on Frontier (9/18).
 
 ## Human-seat gate
 
