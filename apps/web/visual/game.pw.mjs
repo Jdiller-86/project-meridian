@@ -65,6 +65,7 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
     5,
   );
   await page.locator('#btn-rush-buy').click();
+  await page.getByRole('button', { name: /Confirm rush/ }).click();
   await expect(page.locator('#city-active-prod')).toContainText('No active production');
   await page.locator('#city-build-list [data-city-action^=add-]').first().click();
   await expect(page.locator('#city-active-prod')).toContainText('Producing');
@@ -75,12 +76,12 @@ test('city production, loyalty, diplomacy and trade controls', async ({ page }) 
   await page.getByRole('button', { name: 'Use counteroffer' }).click();
   await page.getByRole('button', { name: 'Propose deal' }).click();
   await expect(page.locator('#dip-content')).toContainText('Importing Silk');
-  await expect(page.locator('#dip-deals')).toContainText('5 gold paid · 15 turns left');
+  await expect(page.locator('#dip-deals')).toContainText('12 gold paid · 15 turns left');
   await page.getByRole('button', { name: 'Offer alliance' }).click();
   await page.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#dip-status')).toHaveText('Allied');
   await page.getByRole('button', { name: 'Declare war', exact: true }).click();
-  await expect(page.locator('#dip-war-terms')).toContainText('breaks your alliance');
+  await expect(page.locator('#dip-war-terms')).toContainText('betrays your alliance');
   await page.getByRole('button', { name: 'Stay at peace' }).click();
   await expect(page.locator('#dip-status')).toHaveText('Allied');
   await page.getByRole('button', { name: 'Declare war', exact: true }).click();
@@ -119,12 +120,12 @@ for (const width of [390, 1280]) {
     await price.fill('61');
     await expect(screen.getByRole('button', { name: 'Propose deal' })).toBeDisabled();
     await expect(screen.locator('#dip-offer')).toContainText('available gold');
-    await price.fill('12');
+    await price.fill('40');
     await screen.getByRole('button', { name: 'Use counteroffer' }).click();
     await expect(screen.locator('#dip-exchanges')).toBeHidden();
     const agreed = await price.inputValue();
     expect(Number(agreed)).toBeGreaterThan(0);
-    expect(Number(agreed)).toBeLessThan(12);
+    expect(Number(agreed)).toBeLessThan(40);
     await screen.getByRole('button', { name: 'Propose deal' }).click();
     await expect(screen.locator('#dip-receipt')).toBeInViewport();
     await expect(screen.locator('#dip-receipt')).toContainText('Greece accepted the deal.');
@@ -206,6 +207,7 @@ test('diplomacy shows exploration guidance before first contact', async ({ page 
 });
 
 for (const width of [390,1280]) test('envoys, charts and treaty city maps at ' + width, async ({page}, info) => {
+  test.setTimeout(120_000); // A long court session: about 36s on an idle machine.
   await page.setViewportSize({width,height:844});
   await start(page,'embassies');
   if (!(await page.locator('#btn-diplomacy').isVisible())) await page.locator('#btn-actions').click();
@@ -349,6 +351,7 @@ for (const width of [390, 1280]) {
     await open();
     await expect(queue).toHaveCount(2);
     await city.locator('#btn-rush-buy').click();
+    await city.getByRole('button', { name: /Confirm rush/ }).click();
     await expect(city.locator('#city-active-prod')).toContainText('Temple');
     await expect(queue).toHaveCount(1);
   });
@@ -437,7 +440,7 @@ test('a wounded unit can rest, pass orders and wake without recovering spent mov
   await start(page, 'rest');
   await page.getByRole('button', { name: /Army ready to merge/ }).click();
   await expect(page.locator('#unit-stats')).toContainText('HP 1/6');
-  await page.getByRole('button', { name: 'Rest (+3 HP)', exact: true }).click();
+  await page.getByRole('button', { name: 'Rest (+4 HP)', exact: true }).click();
   await expect(page.locator('#unit-name')).toHaveText('Galley');
   await expect(page.locator('#btn-rest')).toBeHidden();
   // The camera follows the galley after the warrior rests.
@@ -446,7 +449,7 @@ test('a wounded unit can rest, pass orders and wake without recovering spent mov
   await page.mouse.click(720 - 64 + 31, 450 - 32 - 5);
   await page.getByRole('button', { name: '3 units here' }).click();
   await page.locator('#stack-tabs button').filter({ hasText: 'Resting' }).click();
-  await expect(page.locator('#unit-status')).toHaveText('Resting · +3 HP/turn');
+  await expect(page.locator('#unit-status')).toHaveText('Resting · +4 HP/turn');
   await expect(page.locator('#btn-fortify')).toBeHidden();
   await page.getByRole('button', { name: 'Wake', exact: true }).click();
   await expect(page.locator('#unit-status')).toHaveText('Out of moves');
@@ -457,6 +460,15 @@ test('a wounded unit can rest, pass orders and wake without recovering spent mov
 test('group orders are contextual, cancellable and move all ready units just once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await start(page, 'orders');
+  // One unit per tile: a group move takes one combat unit, so the warrior escorts two settlers.
+  await page.evaluate(async () => {
+    const { loadGameState, saveGameState } = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    for (const id of ['test-unit-1', 'test-unit-2']) state.units[id].typeId = 'settler';
+    await saveGameState('autosave', state);
+  });
+  await page.reload();
+  await enterCampaign(page);
   const roster = page.locator('#stack-roster');
   const startGroup = async () => {
     await page.getByRole('button', { name: '3 units here' }).click();
@@ -464,7 +476,8 @@ test('group orders are contextual, cancellable and move all ready units just onc
     await expect(roster).toBeHidden();
     await expect(page.locator('#unit-position')).toContainText('destination for 3 units');
   };
-  await page.getByRole('button', { name: /Army ready to merge/ }).click();
+  await page.locator('#btn-next-unit').click();
+  await expect(page.locator('#unit-name')).toHaveText('Warrior');
   await expect(roster).toBeHidden();
   const origin = await page.locator('#unit-position').innerText();
   const [x, y] = origin.match(/\d+/g).map(Number);
@@ -478,7 +491,7 @@ test('group orders are contextual, cancellable and move all ready units just onc
   await expect(page.locator('#unit-name')).toHaveText('Galley');
   await expect(page.locator('#stack-trigger')).toHaveText('Cargo · 0/2');
   await expect(page.locator('#btn-move')).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('button', { name: /Army ready to merge/ }).click();
+  await page.mouse.click(720 - 128, 450); // The camera now centres on the galley, one tile east.
   await expect(page.locator('#unit-position')).toHaveText(`Tile (${x}, ${y + 1})`);
   await page.getByRole('button', { name: '3 units here' }).click();
   await expect(roster.getByRole('button', { name: /Out of moves/ })).toHaveCount(3);
@@ -504,7 +517,7 @@ test('a researched replacement can be bought on home ground and is explained abr
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-next-unit').click();
-  const upgrade = page.getByRole('button', { name: 'Upgrade to Rifleman · 15 gold' });
+  const upgrade = page.getByRole('button', { name: 'Upgrade to Rifleman · 45 gold' });
   await expect(upgrade).toBeDisabled();
   await expect(page.locator('#upgrade-note')).toHaveText('Return to your territory');
   await expect(page.locator('#upgrade-note')).toHaveCSS('color', await page.locator('#unit-stats').evaluate(el => getComputedStyle(el).color));
@@ -514,7 +527,7 @@ test('a researched replacement can be bought on home ground and is explained abr
   await upgrade.click();
   await expect(page.locator('#hud-toast')).toHaveText('Musketman upgraded to Rifleman');
   await page.locator('#btn-history').click();
-  await expect(page.locator('#event-history')).toContainText('Refitted as Rifleman for 15 gold.');
+  await expect(page.locator('#event-history')).toContainText('Refitted as Rifleman for 45 gold.');
 });
 
 test('a scout can start and stop auto-exploration from its unit bar', async ({ page }) => {
@@ -739,7 +752,8 @@ for (const touch of [false, true]) test.describe(touch ? 'touch city selection' 
     const selected = () => roster.evaluateAll(buttons => buttons.findIndex(b => b.getAttribute('aria-pressed') === 'true'));
     const first = await selected();
     expect(first).toBeGreaterThanOrEqual(0);
-    await point(31,-45); // The Garrison plaque sits above the soldier.
+    // The Garrison plaque sits above the soldier; its left end stays clear of the turn alerts on phones.
+    await point(-30,-55);
     await expect(city).toBeHidden();
     await expect(page.locator('#hud-feature')).toContainText('Select garrison');
     expect(await selected()).toBe((first + 1) % 3);
@@ -800,6 +814,7 @@ test('newly founded city opens from its map tile', async ({ page }) => {
 });
 
 test('every illustrated Codex entry opens with decodable artwork', async ({ page }) => {
+  test.setTimeout(240_000); // Decodes the artwork of every entry, more than 160 of them.
   await page.goto('/');
   await enterCampaign(page);
   await page.locator('#btn-codex').click();
@@ -904,7 +919,7 @@ test('council orders change the campaign once and show their outcome', async ({ 
   expect(await selectedStyle()).toEqual(selected);
 
   await order.click();
-  await expect(page.locator('#hud-gold')).toContainText('460');
+  await expect(page.locator('#hud-gold')).toContainText('453');
   await expect(order).toContainText('Offer alliance');
   await order.click();
   await expect(dialog.locator('#advice-message')).toContainText('alliance');
@@ -919,6 +934,7 @@ test('invalid seed, populated search and tooltips use game controls', async ({ p
   await page.locator('#start-new').click();
   const seed = page.locator('#campaign-seed');
   await chooseCivilization(page);
+  await page.getByText('Map & starting options').click();
   await seed.fill('-1');
   await page.getByRole('button', { name: 'Start campaign' }).click();
   await expect(page.locator('#campaign-seed-error')).toBeVisible();

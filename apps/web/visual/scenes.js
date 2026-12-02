@@ -420,6 +420,8 @@ export async function prepareScene(scene) {
         other.resources = i === 0 ? {silk: 2} : {};
         state.diplomacy[pairKey(human.id, other.id)] = {
           met: true, contested: i === 1 ? 8 : 0, status: i === 2 ? 'war' : 'peace',
+          // Courts refuse peace talks for the first turns of a war; this one has run long enough.
+          ...(i === 2 ? {pastWarTurn: state.turn - 10} : {}),
           deals: i === 0 ? [{seller: other.id, buyer: human.id, resource: 'silk', gold: 8, expires: state.turn + 6}] : [],
         };
       }
