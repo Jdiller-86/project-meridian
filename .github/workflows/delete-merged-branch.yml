@@ -1,0 +1,29 @@
+name: Delete merged source branch
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  delete:
+    if: >-
+      github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - name: Delete the merged branch if its tip still matches
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          MERGED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          ref="refs/heads/$BRANCH"
+          remote=$(git ls-remote --refs origin "$ref")
+          if [[ "${remote%%$'\t'*}" == "$MERGED_HEAD" ]]; then
+            git push --force-with-lease="$ref:$MERGED_HEAD" origin ":$ref"
+          fi
