@@ -20,6 +20,7 @@ export class DiplomacyScreen {
   private readonly dialog = byId<HTMLDialogElement>('diplomacy');
   private selected = '';
   private lastState?: GameState;
+  private openedFromInbox = false;
 
   constructor(private readonly state: () => GameState, private readonly history: () => HistoryEntry[], private readonly dispatch: (cmd: GameCommand) => SimEvent[] | undefined,
     private readonly locate: (pos: GridCoord) => void) {
@@ -28,7 +29,10 @@ export class DiplomacyScreen {
     this.dialog.onclose = () => {
       const toggle = byId('btn-diplomacy');
       toggle.setAttribute('aria-expanded', 'false');
-      (toggle.getClientRects().length ? toggle : byId('btn-actions')).focus();
+      const inbox = byId('btn-diplomacy-inbox');
+      if (this.openedFromInbox && inbox.getClientRects().length) inbox.focus();
+      else (toggle.getClientRects().length ? toggle : byId('btn-actions')).focus();
+      this.openedFromInbox = false;
     };
     byId('dip-view-record').onclick = () => {
       byId('dip-response').hidden = true;
@@ -44,6 +48,29 @@ export class DiplomacyScreen {
       this.reviewWar(true);
       byId('dip-cancel').focus();
     };
+  }
+
+  private get incomingOffers() {
+    const state = this.state();
+    const recipient = state.civs[state.activeCivIndex];
+    if (!state.pendingOffers?.length || state.winner || !recipient?.isHuman || isEliminated(state, recipient)) return [];
+    return state.pendingOffers.filter(offer =>
+      offer.toCivId === recipient.id && offer.expiresTurn >= state.turn && relation(state, recipient.id, offer.fromCivId).met);
+  }
+
+  get actionableOffers() {
+    const state = this.state();
+    return this.incomingOffers.filter(offer => !offerBlock(state, offer));
+  }
+
+  openInbox() {
+    const first = this.actionableOffers[0];
+    if (!first) return;
+    this.open(first.fromCivId);
+    this.openedFromInbox = true;
+    const heading = byId('dip-inbox-title');
+    heading.scrollIntoView({block: 'center'});
+    heading.focus({preventScroll: true});
   }
 
   open(id = this.selected) {
@@ -74,14 +101,18 @@ export class DiplomacyScreen {
   }
 
   private issue(cmd: GameCommand, message: string, focusId: string) {
+    const sender = cmd.type === 'RESPOND_DIPLOMACY_OFFER'
+      ? this.incomingOffers.find(offer => offer.id === cmd.offerId)?.fromCivId : undefined;
     const events = this.dispatch(cmd);
     const rejection = events?.find(e => e.type === 'COMMAND_REJECTED');
     const completed = events?.some(e => e.type === 'DIPLOMACY_CHANGED' || e.type === 'DIPLOMACY_OFFER_RESOLVED');
+    const sent = events?.some(e => e.type === 'DIPLOMACY_OFFER_RECEIVED');
+    if (completed && sender && sender !== this.selected) this.showCourt(sender);
     const response = byId('dip-response');
     response.hidden = false;
-    response.dataset.result = completed ? 'signed' : 'unissued';
+    response.dataset.result = sent ? 'sent' : completed ? 'signed' : 'unissued';
     byId('dip-view-record').hidden = !completed;
-    byId('dip-receipt').textContent = completed ? message : rejection ? 'Order declined. ' + rejection.reason : 'Wait for your turn to issue this order.';
+    byId('dip-receipt').textContent = completed || sent ? message : rejection ? 'Order declined. ' + rejection.reason : 'Wait for your turn to issue this order.';
     const next = byId<HTMLButtonElement>(focusId);
     (next.disabled || !next.getClientRects().length ? byId('dip-close') : next).focus({ preventScroll: true });
   }
@@ -100,6 +131,10 @@ export class DiplomacyScreen {
     byId('dip-content').hidden = !rival;
     byId('dip-empty').hidden = !!rival;
     byId('dip-date').textContent = eras[human.era - 1] + ' · Turn ' + state.turn;
+    const incoming = this.incomingOffers;
+    const inbox = byId('dip-inbox'), list = byId('dip-inbox-list');
+    inbox.hidden = incoming.length === 0;
+    if (!incoming.length) list.replaceChildren();
     if (!rival) {
       this.selected = '';
       byId('dip-contacts').replaceChildren();
@@ -107,11 +142,7 @@ export class DiplomacyScreen {
       return;
     }
     this.selected = rival.id;
-    const incoming = (state.pendingOffers ?? []).filter((o) => o.toCivId === human.id);
-    const inbox = byId('dip-inbox');
-    inbox.hidden = incoming.length === 0;
     if (incoming.length) {
-      const list = byId('dip-inbox-list');
       list.replaceChildren(
         ...incoming.map((offer) => {
           const sender = state.civs.find((c) => c.id === offer.fromCivId);
@@ -129,20 +160,21 @@ export class DiplomacyScreen {
                   : offer.kind === 'tribute'
                     ? `${senderName} demands ${offer.terms!.request.gold} gold in tribute. Refusing will be remembered and may lead to war.`
                   : `${senderName} proposes a trade: they offer ${describeSide(offer.terms!.offer)} for ${describeSide(offer.terms!.request)}.`;
-          text.textContent = summary;
+          text.textContent = summary + ' Respond by the end of turn ' + offer.expiresTurn + '.';
           const btns = document.createElement('div');
           btns.className = 'dip-buttons';
           const acceptBtn = document.createElement('button');
           acceptBtn.type = 'button';
           acceptBtn.className = 'hud-btn hud-btn-primary';
           acceptBtn.textContent = 'Accept';
-          const lapsed = offerBlock(state, offer);
-          if (lapsed) { acceptBtn.disabled = true; acceptBtn.title = lapsed; text.textContent = summary + ' ' + lapsed; }
+          const blocked = offerBlock(state, offer) ?? (offer.kind === 'tribute' && offer.terms!.request.gold > human.gold
+            ? 'You cannot pay this tribute now.' : undefined);
+          if (blocked) { acceptBtn.disabled = true; acceptBtn.title = blocked; text.append(' ' + blocked); }
           acceptBtn.onclick = () =>
             this.issue(
               { type: 'RESPOND_DIPLOMACY_OFFER', civId: human.id, offerId: offer.id, accept: true },
               `Accepted ${senderName}’s ${offer.kind} proposal.`,
-              'dip-close',
+              'dip-receipt',
             );
           const declineBtn = document.createElement('button');
           declineBtn.type = 'button';
@@ -152,7 +184,7 @@ export class DiplomacyScreen {
             this.issue(
               { type: 'RESPOND_DIPLOMACY_OFFER', civId: human.id, offerId: offer.id, accept: false },
               `Declined ${senderName}’s ${offer.kind} proposal.`,
-              'dip-close',
+              'dip-receipt',
             );
           btns.append(acceptBtn, declineBtn);
           row.append(text, btns);

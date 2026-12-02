@@ -212,7 +212,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const demand = event.offer.kind === 'tribute';
         notices.push({
           title: demand ? rival.name + ' demands ' + event.offer.terms!.request.gold + ' gold' : rival.name + ' sent a ' + kindLabel + ' proposal',
-          body: demand ? rival.leader + ' expects tribute. Answer in Diplomacy before turn ' + event.offer.expiresTurn + '; a refusal makes war more likely.'
+          body: demand ? rival.leader + ' expects tribute. Respond in Diplomacy by the end of turn ' + event.offer.expiresTurn + '. Refusal makes war more likely.'
             : rival.leader + ' awaits your response in Diplomacy (expires turn ' + event.offer.expiresTurn + ').',
           ...(demand && { urgent: true }),
           pictures: [portrait(rival)],

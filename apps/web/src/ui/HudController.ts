@@ -89,6 +89,7 @@ export class HudController {
   private readonly turnEl = document.getElementById('hud-turn')!;
   private readonly goldEl = document.getElementById('hud-gold')!;
   private readonly scienceEl = document.getElementById('hud-science')!;
+  private readonly inboxBtn = document.querySelector<HTMLButtonElement>('#btn-diplomacy-inbox')!;
   private readonly techBtn = document.getElementById('btn-tech')!;
   private readonly nextUnitBtn = document.getElementById('btn-next-unit')!;
   private readonly endTurnBtn = document.getElementById('btn-end-turn')!;
@@ -157,6 +158,10 @@ export class HudController {
     document.getElementById('btn-diplomacy')!.onclick = () => {
       this.victory.close();
       this.diplomacy.open();
+    };
+    this.inboxBtn.onclick = () => {
+      this.victory.close();
+      this.diplomacy.openInbox();
     };
     this.cities = new CityScreen(actions.dispatch, () => this.state,(home,target)=>{
       this.deferredPrompt=false;
@@ -621,13 +626,18 @@ export class HudController {
   private render(): void {
     this.diplomacy.render();
     const human = this.human;
-    const pendingOffers = (this.state.pendingOffers ?? []).filter((o) => o.toCivId === human.id).length;
+    const pendingOffers = this.diplomacy.actionableOffers.length;
+    this.inboxBtn.hidden = pendingOffers === 0;
+    const noun = pendingOffers === 1 ? 'proposal' : 'proposals';
+    this.inboxBtn.querySelector('strong')!.textContent = String(pendingOffers);
+    this.inboxBtn.querySelector('span')!.textContent = 'diplomatic ' + noun;
+    this.inboxBtn.setAttribute('aria-label', `Diplomacy inbox, ${pendingOffers} incoming ${noun}`);
     const dipBtn = document.getElementById('btn-diplomacy');
     if (dipBtn) {
       dipBtn.dataset.pending = pendingOffers > 0 ? String(pendingOffers) : '';
       dipBtn.setAttribute(
         'aria-label',
-        pendingOffers > 0 ? `Diplomacy (${pendingOffers} incoming ${pendingOffers === 1 ? 'proposal' : 'proposals'})` : 'Diplomacy',
+        pendingOffers > 0 ? `Diplomacy (${pendingOffers} incoming ${noun})` : 'Diplomacy',
       );
     }
     this.turnEl.textContent = String(this.state.turn);

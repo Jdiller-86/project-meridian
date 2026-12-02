@@ -130,6 +130,7 @@
         </div>
       </section>
       <aside class="hud-side" tabindex="0" aria-label="Combat and turn alerts">
+        <button id="btn-diplomacy-inbox" type="button" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" hidden><img src="/assets/ui/chrome/sealed-dispatch.webp" alt="" width="27" height="24" /><strong></strong><span></span></button>
         <button id="btn-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img src="/assets/events/chronicle.webp" alt="" />Event history</button>
         <section id="loyalty-key" hidden aria-label="Map influence survey"><strong id="loyalty-map-title"></strong>
           <ul id="loyalty-map-claims"></ul><button class="hud-btn" id="loyalty-return">City report</button>
@@ -399,7 +400,7 @@
         <div id="dip-content">
           <nav id="dip-contacts" aria-label="Foreign courts"></nav>
           <div class="dip-audience">
-            <section id="dip-inbox" hidden aria-labelledby="dip-inbox-title"><h4 id="dip-inbox-title">Incoming proposals</h4><div id="dip-inbox-list"></div></section>
+            <section id="dip-inbox" hidden aria-labelledby="dip-inbox-title"><h4 id="dip-inbox-title" tabindex="-1">Incoming proposals</h4><div id="dip-inbox-list"></div></section>
             <div class="dip-intro">
               <img id="dip-portrait" alt="" width="164" height="164" />
               <div><p id="dip-nation"></p><h3 id="dip-leader"></h3><p id="dip-style"></p><strong id="dip-status"></strong><p id="dip-trait"><b></b> <span></span></p></div>
