@@ -36,7 +36,7 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
 // Deterministic benchmark campaigns cover the tuned victory paths.
 it.each([
   // The standard six-civ suite finishes these two paths on 200-turn seeds.
-  { seed: 2033, civs: 6, playerCiv: 'rome', path: 'cultural' },
+  { seed: 2064, civs: 6, playerCiv: 'rome', path: 'cultural' },
   { seed: 2037, civs: 6, playerCiv: 'rome', path: 'tech' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–200 turns',

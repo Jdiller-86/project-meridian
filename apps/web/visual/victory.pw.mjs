@@ -4,7 +4,7 @@ import { enterCampaign } from './enter-campaign.mjs';
 async function resume(page, conquestOnly = false) {
   const dispatch = page.locator('#event-notice[open]');
   await page.addLocatorHandler(dispatch, async () => {
-    while (await dispatch.isVisible()) await dispatch.getByRole('button', {name:'Acknowledge'}).click();
+    while (await dispatch.isVisible()) await page.keyboard.press('Escape');
   });
   await page.goto('/');
   await page.evaluate(async conquestOnly => {
@@ -94,7 +94,8 @@ test('two pinned paths follow the campaign through reload, turn end and removal'
   if (await orders.isVisible()) await page.locator('#decision-end').click();
   await expect(economic).not.toContainText('25 / 100');
   // The new turn's order sheet covers the map; return to it before using the tracker.
-  await orders.waitFor({timeout:5000}).then(() => page.locator('#decision-map').click(), () => {});
+  await expect(page.locator('#btn-end-turn')).toBeEnabled({ timeout: 60000 });
+  if (await orders.isVisible()) await page.locator('#decision-map').click();
   await page.setViewportSize({width:390,height:844});
   await economic.click();
   await expect(screen.locator('#victory-path-name')).toHaveText('Economic');

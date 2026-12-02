@@ -29,7 +29,7 @@ Review findings and the follow-up plan are in
 | Rejected AI commands / invariant violations | 0 |
 
 The source of truth is `AI_OUTCOME_TARGETS` in
-`packages/sim-core/src/simulation/outcomeTargets.ts`. The current 50-game run resolves
+`packages/sim-core/src/simulation/outcomeTargets.ts`. The v1.88.1 50-game reference run resolved
 49/50 games (98%). Economic victories accounted for 21 wins, cultural for 19,
 spaceflight for six and domination for three. The median victory turn was 166.
 
@@ -43,7 +43,7 @@ player opening in its designated seat.
 corepack pnpm sim-bench --games 50 --rotate
 ```
 
-The rotated suite records wins by civilization and seat. It resolved 45/50
+The rotated suite records wins by civilization and seat. The v1.88.1 reference resolved 45/50
 games (90%) at a median of turn 167. Economic victories accounted for 20 wins,
 cultural for 11, spaceflight for eight and domination for six. America won 16
 games, Egypt 11, Greece six, England and Mongolia five apiece, and Rome two.
@@ -52,7 +52,7 @@ Domination is deliberately rare on a six-civ standard map. The AI evaluates its
 original-capital share, stages multi-unit operations, builds siege weapons and scores
 the capital objective when it commits to conquest, but it still has to win the war in
 front of it. The standard gate therefore does not make the whole suite hostage to a
-rare conquest seed (3/50 in the current run). Conquest gets a deterministic integration test instead:
+rare conquest seed (3/50 in v1.88.1). Conquest gets a deterministic integration test instead:
 
 `packages/sim-core/test/domination.test.ts` runs a six-civ campaign on seed 2062 and
 requires the AI to finish by taking all six original capitals, while
@@ -63,7 +63,7 @@ The four-civ human-rusher cell is the player-facing half of the same check.
 
 The outcome gates say whether games finish and how the paths are spread. They
 do not say whether the AI is any good. These targets measure the AI itself and
-are enforced on 50-game AI-only runs (`AI_BEHAVIOR_TARGETS` and
+are enforced on 50-game AI-only runs. The table records v1.88.1 (`AI_BEHAVIOR_TARGETS` and
 `evaluateBehaviorTargets` in `outcomeTargets.ts`):
 
 | Measure | Target | Standard | Rotated |
@@ -86,7 +86,7 @@ treaties signed and bought, wars from defensive pacts, and cities lost and taken
 The scholar researches Rocketry in time to build Apollo while researching
 Computers and can spend its treasury on peace. The conquest proxy researches
 siege weapons, fights for scouted original capitals and seeks peace after it
-has taken a rival's last objective. On Prince the four-civ conquest proxy won
+has taken a rival's last objective. In v1.88.1 the four-civ Prince conquest proxy won
 2/20 games. The economist, scholar, balanced and exploiter proxies each won
 1/10 on six-civ Continents.
 
@@ -106,7 +106,7 @@ average AI turn stays under 10 ms. Path dominance is measured against resolved
 games, so unresolved games cannot hide a one-path map. The 20-game probes are a
 floor for map health, not a substitute for the 50-game standard gate.
 
-The rotated probe resolved 16/20 Pangaea games, 18/20 Archipelago games and
+The v1.88.1 rotated probe resolved 16/20 Pangaea games, 18/20 Archipelago games and
 18/20 Frontier games. Pangaea split its wins across all four paths. Economic
 victory led on Archipelago (9/18) and domination led on Frontier (9/18).
 
@@ -141,8 +141,7 @@ the map, turn order, diplomacy and the number of AI competitors.
 
 The last steps of the slow paths are intentionally back-loaded: four modules plus a
 five-turn flight, 12,500 gold plus five World Bank turns, 15 cultural milestones plus
-the United Nations. A 150-turn cutoff measures mostly pre-victory positions. At 150
-the previous suite produced 3/50 wins; at 200 it produces 45/50.
+the United Nations. A 150-turn cutoff measures mostly pre-victory positions. An earlier reference batch produced 3/50 wins by turn 150 and 45/50 by turn 200.
 
 Domination now requires all **original capitals**, not every ordinary town. This keeps
 the objective legible and achievable without turning a six-civ game into a city-sweep.
