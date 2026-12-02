@@ -4,6 +4,7 @@ import { TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/content';
 import {
   applyCommand,
   computeEffectiveStrength,
+  checkVictory,
   getTileIndex,
   pairKey,
   relation,
@@ -216,6 +217,26 @@ describe('campaign victories through commands', () => {
     const final = issue(resumed, {type:'END_TURN', civId:rome}).nextState;
     expect(final.winner).toEqual({civId:rome, victoryType:'domination'});
     expect(applyCommand(final, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
+  });
+  it('requires the original capital to launch and restores an invalid legacy flight to the launch pad', () => {
+    const state = setup(), player = state.civs[0]!, rival = state.civs[1]!;
+    const home = state.cities[capital]!;
+    state.cities.second = { ...home, id: 'second', pos: { x: home.pos.x, y: home.pos.y + 1 } };
+    home.ownerCivId = rival.id;
+    home.isCapital = false;
+    player.unlockedTechs.push('space_flight');
+    player.spaceshipModules = [...MODULES];
+    const launch = { type: 'LAUNCH_SPACESHIP', civId: player.id } as const;
+    expect(applyCommand(state, launch).events[0]).toMatchObject({
+      type: 'COMMAND_REJECTED', reason: expect.stringContaining('original capital'),
+    });
+    player.arrivalTurn = state.turn;
+    expect(checkVictory(state, player)).toEqual([]);
+    const restored = restoreGameState(state);
+    expect(restored.civs[0]!.arrivalTurn).toBeUndefined();
+    expect(restored.civs[0]!.spaceshipModules).toEqual(MODULES);
+    restored.cities[capital]!.ownerCivId = player.id;
+    expect(issue(restored, launch).nextState.civs[0]!.arrivalTurn).toBe(restored.turn + 5);
   });
   it('builds Apollo and four unique modules, alerts rivals on launch and wins after five turns', () => {
     let s = setup();

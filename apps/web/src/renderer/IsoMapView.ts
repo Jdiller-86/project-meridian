@@ -632,17 +632,9 @@ export class IsoMapView {
         };
         this.activeTweens.set(ev.unitId, tween);
       } else if (ev.type === 'COMBAT_RESOLVED' || ev.type === 'RANGED_ATTACK_RESOLVED') {
-        if (
-          !this.isDragging &&
-          !this.camera.keys.size &&
-          getTileVisibility(
-            this.state.civs.find((c) => c.isHuman)!,
-            ev.target.x,
-            ev.target.y,
-            this.state.map.width,
-          ) === 'VISIBLE'
-        )
-          this.panToTile(ev.target.x, ev.target.y);
+        // The HUD still reports a lost scout when its defeat removes our sight of this tile.
+        if (getTileVisibility(this.state.civs.find(c => c.isHuman)!, ev.target.x, ev.target.y, this.state.map.width) !== 'VISIBLE') continue;
+        if (!this.isDragging && !this.camera.keys.size) this.panToTile(ev.target.x, ev.target.y);
         if (!animate) continue;
         const attacker = previous.units[ev.attackerId];
         if (attacker) {
@@ -2443,11 +2435,12 @@ export class IsoMapView {
           const showName = active || ((rallied || garrison) && stack.length === 1);
           const identity = [rallied && (stack.length === 1 ? 'Rally' : 'Rally · ' + rallied + '/' + stack.length), garrison && 'Garrison', showName && unitName, labelled.isArmy && 'Army', embarked && 'Coastal passage',
             stack.length > 1 && `${stack.length} units`].filter(Boolean).join(' · ');
-          const health = `HP ${labelled.hp}/${labelled.maxHp}`;
+          const health = active || foreign || labelled.hp < labelled.maxHp ? `HP ${labelled.hp}/${labelled.maxHp}` : '';
           const status = labelled.ownerCivId === humanCiv.id ? unitStatus(labelled) : '';
+          const statusText = active || status !== 'Ready' ? status : '';
           const badgeText = foreign
             ? [stack.length > 1 ? stack.length + ' units' : unitName + (labelled.isArmy ? ' Army' : ''), health].join(' · ')
-            : [identity, [health, status].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+            : [identity || unitName, [health, statusText].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
           let uBadge = this.unitBadges.get(unitKey);
           if (!uBadge) {
             uBadge = new Container();

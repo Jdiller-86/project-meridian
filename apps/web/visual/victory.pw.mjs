@@ -3,7 +3,9 @@ import { enterCampaign } from './enter-campaign.mjs';
 
 async function resume(page, conquestOnly = false) {
   const dispatch = page.locator('#event-notice[open]');
-  await page.addLocatorHandler(dispatch, () => dispatch.getByRole('button', {name:'Acknowledge'}).click());
+  await page.addLocatorHandler(dispatch, async () => {
+    while (await dispatch.isVisible()) await page.keyboard.press('Escape');
+  });
   await page.goto('/');
   await page.evaluate(async conquestOnly => {
     await (await import('/visual/scenes.js')).prepareScene('foreign-standards');
@@ -18,7 +20,7 @@ async function resume(page, conquestOnly = false) {
     await saveGameState('autosave', state);
   }, conquestOnly);
   await page.reload();
-  await page.locator('#start-continue').click();
+  await enterCampaign(page);
   await page.locator('#btn-victory').click();
 }
 
@@ -55,6 +57,10 @@ test('continued conquest has one path and a fixed close control on a small scree
   const screen = page.locator('#victory-screen');
   await expect(screen.locator('#victory-paths button:visible')).toHaveCount(1);
   await expect(screen.locator('#victory-path-name')).toHaveText('Domination');
+  for (const selector of ['#victory-objective', '#victory-goal', '[data-path=domination] > span']) {
+    await expect(screen.locator(selector)).toContainText('every city, including ordinary towns');
+  }
+  await expect(screen.locator('#victory-rule')).toContainText('founding settler');
   const scroll = screen.locator('.victory-scroll');
   expect(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -88,7 +94,8 @@ test('two pinned paths follow the campaign through reload, turn end and removal'
   if (await orders.isVisible()) await page.locator('#decision-end').click();
   await expect(economic).not.toContainText('25 / 100');
   // The new turn's order sheet covers the map; return to it before using the tracker.
-  await orders.waitFor({timeout:5000}).then(() => page.locator('#decision-map').click(), () => {});
+  await expect(page.locator('#btn-end-turn')).toBeEnabled({ timeout: 60000 });
+  if (await orders.isVisible()) await page.locator('#decision-map').click();
   await page.setViewportSize({width:390,height:844});
   await economic.click();
   await expect(screen.locator('#victory-path-name')).toHaveText('Economic');

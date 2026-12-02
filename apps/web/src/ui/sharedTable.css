@@ -20,3 +20,8 @@
 .table-roster small { display:block; color:#615039; }
 .shared-seat { display:block; justify-self:end; font:600 .88rem var(--font-body); }
 .table-handoff::after { content:''; position:fixed; inset:0; background:#f0e2bf url('/assets/title/chart.webp') center / cover; z-index:2147483647; }
+
+#decision-recap { margin:8px 0; }
+#decision-recap h3 { margin:0 0 4px; font-family:var(--font-display); }
+#decision-recap summary { padding:4px 0; cursor:pointer; font-weight:600; }
+#decision-recap details p { margin:0 0 6px 1em; }

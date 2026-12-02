@@ -34,6 +34,8 @@ import {
 } from './schemas.js';
 
 export * from './schemas.js';
+
+export const CAMPAIGN_MAP_SIZES = { Quick: 28, Standard: 36, Large: 44 } as const;
 const scenarioPoint = z.object({x:z.number().int().min(0).max(23), y:z.number().int().min(0).max(23)});
 export const SCENARIOS = z.array(z.object({
   id: z.enum(['granaries', 'soundings', 'standards', 'shrines', 'riders', 'compact', 'cipher', 'exchange', 'railway', 'flight']), name: z.string(), player: z.string(), rival: z.string(),

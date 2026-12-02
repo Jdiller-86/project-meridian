@@ -31,6 +31,7 @@ jobs:
         run: |
           mkdir -p sim-logs
           set -o pipefail
+          pnpm sim-bench --games 50 --size Standard | tee sim-logs/playable-standard.json
           pnpm sim-bench --games 50 | tee sim-logs/standard.json
           pnpm sim-bench --games 50 --rotate | tee sim-logs/rotated.json
           pnpm sim-bench-maps | tee sim-logs/maps.json

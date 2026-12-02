@@ -1,5 +1,5 @@
 import { CartographyDropdown } from './CartographyDropdown.js';
-import { CIV_LIST, CIVS_BY_ID, DIFFICULTIES } from '@meridian/content';
+import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, DIFFICULTIES } from '@meridian/content';
 import type { CampaignOptions, Difficulty, StartingForces, WorldType } from '@meridian/sim-core';
 import { eraBonus, eras } from './codexEntries.js';
 
@@ -12,7 +12,6 @@ export interface CampaignSettings extends CampaignOptions {
   seed: number;
   guided: boolean;
 }
-const sizes = { Quick: [28, 28], Standard: [36, 36], Large: [44, 44] } as const;
 const worlds: Record<WorldType, string> = {
   Continents: 'Two large continents separated by open ocean.',
   Pangaea: 'One great landmass shared by all civilizations.',
@@ -40,7 +39,7 @@ export class NewGameModal {
     );
     const size = form.querySelector<CartographyDropdown>('#setup-size')!.configure(
       'Map size',
-      Object.entries(sizes).map(([name, [w, h]]) => [name, name + ' · ' + w + ' × ' + h]),
+      Object.entries(CAMPAIGN_MAP_SIZES).map(([name, side]) => [name, name + ' · ' + side + ' × ' + side]),
       'Standard',
     );
     const world = form.querySelector<CartographyDropdown>('#setup-world')!.configure(
@@ -91,11 +90,11 @@ export class NewGameModal {
       e.preventDefault();
       if (!form.reportValidity()) return;
       if (!this.player.value) { this.player.trigger.focus(); return; }
-      const [width, height] = sizes[size.value as keyof typeof sizes];
+      const side = CAMPAIGN_MAP_SIZES[size.value as keyof typeof CAMPAIGN_MAP_SIZES];
       this.dialog.close();
       this.start?.({
         guided: form.querySelector<HTMLInputElement>('#setup-tutorial')!.checked,
-        player: this.player.value, width, height, opponents: Number(opponents.value),
+        player: this.player.value, width: side, height: side, opponents: Number(opponents.value),
         startingForces: forces.value as StartingForces, worldType: world.value as WorldType,
         difficulty: difficulty.value as Difficulty, seed: seed.value === '' ? rollSeed() : seed.valueAsNumber,
       });

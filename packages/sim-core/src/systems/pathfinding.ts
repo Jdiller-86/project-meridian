@@ -2,7 +2,7 @@ import { CARAVANS, TERRAIN_BY_ID, UNITS_BY_ID, type UnitDef } from '@meridian/co
 import { railLink } from './caravans.js';
 import { atWar, relation } from './diplomacy.js';
 import { canShootUnit, canShootTarget, selectBestDefender, siteDefense } from './combat.js';
-import { getTileVisibility } from './visibility.js';
+import { getTileVisibility, hasBit } from './visibility.js';
 import { isCoastEmbarked, maxMoves } from './units.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
@@ -441,7 +441,9 @@ export function surpriseWarTarget(state: GameState, unit: Unit, pos: GridCoord):
       (!type.rangedShot || defender || site?.hp)) return owner;
 }
 
-export function getReachableTiles(state: GameState, unitId: string, group?: readonly Unit[]): Map<string, ReachableTile> {
+export function getReachableTiles(
+  state: GameState, unitId: string, group?: readonly Unit[], observer?: Civilization,
+): Map<string, ReachableTile> {
   const result = new Map<string, ReachableTile>();
   const unit = state.units[unitId];
   if (!unit || unit.transportId || unit.resting || unit.movesLeft <= 0) return result;
@@ -454,7 +456,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
   const terrainCost = terrainCostFor(state, group ?? [unit], unlockedTechs);
 
   const { width, height, tiles } = state.map;
-  const foreign = foreignOccupants(state, unit.ownerCivId);
+  const foreign = foreignOccupants(state, unit.ownerCivId, observer);
   const start = { x: wrapX(unit.pos.x, width), y: unit.pos.y };
   const key = (c: GridCoord) => `${c.x},${c.y}`;
 
@@ -552,6 +554,7 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
 
     for (const neighbor of getNeighbors8(fromCoord, width, height)) {
       const nIdx = getTileIndex(neighbor.x, neighbor.y, width);
+      if (observer && !hasBit(observer.visibleBitset, nIdx)) continue;
       const nKey = key(neighbor);
       const nTile = tiles[nIdx]!;
       const crossing = crossesShore(unitDef, from, nTile);
@@ -617,13 +620,16 @@ export function getReachableTiles(state: GameState, unitId: string, group?: read
     for (let y = Math.max(0, start.y - range); y <= Math.min(height - 1, start.y + range); y++) {
       for (let dx = -range; dx <= range; dx++) {
         const x = wrapX(start.x + dx, width);
-        const tile = tiles[getTileIndex(x, y, width)]!;
+        const index = getTileIndex(x, y, width);
+        if (observer && !hasBit(observer.visibleBitset, index)) continue;
+        const tile = tiles[index]!;
         const site = siteDefense(state, tile);
         if (site && site.hp > 0 && canShootTarget(state, unit, tile, site.owner))
           result.set(key(tile), {coord:{x,y}, cost:1, isAttackTarget:true, shot:true});
       }
     }
     for (const enemy of Object.values(state.units)) {
+      if (observer && !hasBit(observer.visibleBitset, getTileIndex(enemy.pos.x, enemy.pos.y, width))) continue;
       if (canShootUnit(state, unit, enemy)) result.set(key(enemy.pos), {coord:enemy.pos, cost:1, isAttackTarget:true, shot:true});
     }
   }

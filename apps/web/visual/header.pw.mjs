@@ -30,6 +30,11 @@ for (const [width, height] of [
     }
     expect(bounds.y).toBeGreaterThanOrEqual(top.y + top.height);
     const history = await page.locator('#btn-history').boundingBox();
+    if (width <= 700) {
+      const alerts = await page.getByRole('navigation', {name: 'Turn alerts'}).boundingBox();
+      expect(Math.abs(alerts.y - history.y)).toBeLessThan(2);
+      expect(alerts.y + alerts.height).toBeLessThanOrEqual(bounds.y);
+    }
     await page.mouse.click(history.x + history.width / 2, history.y + history.height / 2);
     await expect(page.locator('#event-history')).toBeVisible();
     await page.keyboard.press('Escape');

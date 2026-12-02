@@ -132,10 +132,13 @@
   #pinned-victories { grid-area: 2/1; display:flex; width:auto; max-width:100%; overflow-x:auto; max-height:none; }
   #pinned-victories button { flex:0 0 auto; width:min(232px,62vw); }
   #hud:has(#pinned-victories:not([hidden])) #tile-readout { grid-row:3; }
-  #hud:has(#pinned-victories:not([hidden])) :is(.hud-side,#hud-toast,#ai-status:not(:empty)) { grid-row:4; }
+  #hud:has(#pinned-victories:not([hidden])) :where(.hud-side,#hud-toast,#ai-status:not(:empty)) { grid-row:4; }
   #hud:has(#pinned-victories:not([hidden])) .hud-bottom { grid-row:5; }
 }
 @media (max-width: 700px) {
+  #hud:has(#pinned-victories:not([hidden])) { grid-template-rows: auto auto auto minmax(0,1fr) auto; }
+  #hud:has(#pinned-victories:not([hidden])) .hud-side { grid-row: 3; }
+  #hud:has(#pinned-victories:not([hidden])) #tile-readout { grid-row: 4; }
   #victory-tracks { grid-template-columns: 1fr; gap: 24px; }
   #victory-paths { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; margin-bottom: 10px; }
   #victory-paths button { padding: 5px; column-gap: 3px; }

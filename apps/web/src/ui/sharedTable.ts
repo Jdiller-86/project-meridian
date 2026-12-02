@@ -10,10 +10,11 @@ interface Table { id:string; token?:string; nations:string[] }
 interface LocalMatch extends Match { revision:number }
 interface Status {
   revision:number; seat:number; active:number; phase:'lobby'|'playing'|'finished'; turn:number;
-  nations:string[]; code:string; state?:GameState; history?:HistoryEntry[];
+  nations:string[]; code:string; state?:GameState; history?:HistoryEntry[]; recapCount?:number;
 }
 export interface SharedSession {
   id:string;
+  takeRecap:() => HistoryEntry[];
   label:string; showRoster:() => void; record:(order:PlayerCommand) => void; finish:() => Promise<void>;
 }
 type Launch = {state:GameState; history:HistoryEntry[]; shared:SharedSession};
@@ -70,7 +71,7 @@ async function localStatus(table:Table, includeState:boolean): Promise<Status> {
   const seat = ended ? (winnerSeat >= 0 && winnerSeat < table.nations.length ? winnerSeat : 0) : game.state.activeCivIndex;
   return {code:table.id,seat,active:seat,revision:game.revision,nations:table.nations,turn:game.state.turn,
     phase:ended ? 'finished':'playing',
-    ...(includeState ? {state:seatPerspective(game.state,seat),history:game.journals[seat]}:{})};
+    ...(includeState ? {state:seatPerspective(game.state,seat),history:game.journals[seat],recapCount:game.recapCounts?.[seat]}:{})};
 }
 
 export function bindSharedTable(enter:(game:Launch)=>void) {
@@ -119,6 +120,8 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
   function launch(table:Table,s:Status) {
     let state=s.state!;
     let history=[...(s.history ?? [])];
+    const recapKey=table.id+'.recap.'+s.seat;
+    let recap=s.recapCount ? history.slice(-s.recapCount) : [];
     const draftKey=table.id+'.draft.'+s.seat;
     const draft=readJson<{revision?:number; orders?:PlayerCommand[]} | null>(draftKey, null);
     let orders:PlayerCommand[] = draft?.revision === s.revision && Array.isArray(draft.orders) ? draft.orders : [];
@@ -137,6 +140,13 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
     }
     const shared:SharedSession={
       id:table.id,
+      takeRecap() {
+        if (!recap.length || readJson<number>(recapKey,-1) === s.revision) return [];
+        const entries = recap;
+        recap = [];
+        try { save(recapKey,s.revision); } catch { /* Keep the recap available once in this session. */ }
+        return entries;
+      },
       label:(table.token ? 'Room '+table.id : 'Hot seat')+' · '+name(s.nations[s.seat]!),
       showRoster() {
         heading('Campaign table',table.token ? 'Room '+table.id : 'Hot seat',s.nations[s.seat]);
@@ -207,7 +217,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
             name(s.nations[s.active]!)+' is taking turn '+s.turn+'. You can return later using this browser.');
           if (ready) button(s.phase==='finished' ? 'View outcome' : 'Open my map',async () => {
             const play=table.token ? await request(table.id+'/play',table.token) : await localStatus(table,true);
-            if (!play.state) return visit(table);
+            if (!play.state || play.seat !== s.seat || play.revision !== s.revision) return visit(table);
             launch(table,play);
           },true);
         }
@@ -299,7 +309,7 @@ export function bindSharedTable(enter:(game:Launch)=>void) {
         button('Forget campaign',async()=>{
           save('seats',tables().filter(row=>row.id!==t.id));
           await deleteCompressedJson(t.id).catch(() => undefined);
-          for (const key of [t.id,...Array.from({length:6},(_,i)=>t.id+'.draft.'+i)]) localStorage.removeItem(prefix+key);
+          for (const key of [t.id,...Array.from({length:6},(_,i)=>[t.id+'.draft.'+i,t.id+'.recap.'+i]).flat()]) localStorage.removeItem(prefix+key);
           home();
         });
       });

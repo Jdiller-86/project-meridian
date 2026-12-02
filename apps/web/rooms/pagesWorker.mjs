@@ -99,7 +99,7 @@ function summary(room, seat, includeState) {
     active: state?.activeCivIndex ?? 0,
     turn: state?.turn ?? 1,
     phase: !state ? 'lobby' : finished ? 'finished' : 'playing',
-    ...(ready && includeState ? { state: seatPerspective(state, seat), history: room.journals[seat] } : {}),
+    ...(ready && includeState ? { state: seatPerspective(state, seat), history: room.journals[seat], recapCount: room.recapCounts?.[seat] } : {}),
   };
 }
 
@@ -107,17 +107,18 @@ async function readRoom(db, code) {
   const row = await db.prepare('SELECT data, updated_at FROM rooms WHERE code = ?').bind(code).first();
   if (!row) fail(404, 'Room not found. Check the six-character code.');
   if (Date.now() - row.updated_at > roomTtl) {
-    await db.prepare('DELETE FROM rooms WHERE code = ?').bind(code).run();
+    await db.prepare('DELETE FROM rooms WHERE code = ? AND updated_at = ?').bind(code, row.updated_at).run();
     fail(404, 'Room expired.');
   }
-  return JSON.parse(row.data);
+  return row;
 }
 
-async function writeRoom(db, room) {
-  await db
-    .prepare('INSERT INTO rooms (code, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
-    .bind(room.code, JSON.stringify(room), Date.now())
-    .run();
+// A timestamp already exists on every stored room. Advance it even for writes in the same millisecond.
+async function updateRoom(db, room, previousUpdate) {
+  const updated = Math.max(Date.now(), previousUpdate + 1);
+  const result = await db.prepare('UPDATE rooms SET data = ?, updated_at = ? WHERE code = ? AND updated_at = ?')
+    .bind(JSON.stringify(room), updated, room.code, previousUpdate).run();
+  return result.meta.changes === 1;
 }
 
 async function storeCampaignReport(db, key, body) {
@@ -209,67 +210,61 @@ export default {
         await db.prepare('DELETE FROM rooms WHERE updated_at < ?').bind(Date.now() - roomTtl).run();
         const active = await db.prepare('SELECT COUNT(*) AS n FROM rooms').first();
         if ((active?.n ?? 0) >= 96) fail(503, 'All campaign tables are occupied. Try again later.');
-        let newCode;
         for (let attempt = 0; attempt < 16; attempt++) {
           const candidate = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
-          const exists = await db.prepare('SELECT 1 FROM rooms WHERE code = ?').bind(candidate).first();
-          if (!exists) {
-            newCode = candidate;
-            break;
-          }
+          const room = { code: candidate, seats: [key], nations: [body.nation], revision: 0, state: null };
+          const result = await db.prepare('INSERT INTO rooms (code, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(code) DO NOTHING')
+            .bind(candidate, JSON.stringify(room), Date.now()).run();
+          if (result.meta.changes === 1) return reply(201, summary(room, 0, false));
         }
-        if (!newCode) fail(503, 'Could not allocate room code. Try again.');
-        const room = { code: newCode, seats: [key], nations: [body.nation], revision: 0, state: null };
-        await writeRoom(db, room);
-        return reply(201, summary(room, 0, false));
+        fail(503, 'Could not allocate room code. Try again.');
       }
 
-      const room = await readRoom(db, code);
-      let seat = room.seats.indexOf(key);
-      if (action === 'seats') {
-        if (room.state || room.seats.length >= 6) fail(409, 'This room is full or already playing.');
-        return reply(200, { code, nations: room.nations });
-      }
-      if (!action && !isPost) {
-        if (seat < 0) fail(403, 'This seat belongs to another browser.');
-        return reply(200, summary(room, seat, false));
-      }
-      if (action === 'join' && seat < 0) {
-        if (room.state || room.seats.length >= 6) fail(409, 'This room is full or already playing.');
-        if (!nations.includes(body.nation) || room.nations.includes(body.nation)) {
-          fail(400, 'This civilization is already seated. Choose another.');
+      const receipt = action === 'turn' ? await digest(JSON.stringify([body.revision, body.orders])) : null;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const snapshot = await readRoom(db, code);
+        const room = JSON.parse(snapshot.data);
+        let seat = room.seats.indexOf(key);
+        if (action === 'seats') {
+          if (room.state || room.seats.length >= 6) fail(409, 'This room is full or already playing.');
+          return reply(200, { code, nations: room.nations });
         }
-        seat = room.seats.length;
-        room.seats.push(key);
-        room.nations.push(body.nation);
-        await writeRoom(db, room);
-      }
-      if (seat < 0) fail(403, 'This seat belongs to another browser.');
-      if (action === 'start') {
-        if (seat !== 0 || room.seats.length < 2) fail(403, 'The host can start once another player joins.');
-        if (!room.state) {
-          Object.assign(room, startMatch(randomInt(0x7fffffff), room.nations));
-          await writeRoom(db, room);
+        if (action === 'join' && seat < 0) {
+          if (room.state || room.seats.length >= 6) fail(409, 'This room is full or already playing.');
+          if (!nations.includes(body.nation) || room.nations.includes(body.nation)) {
+            fail(400, 'This civilization is already seated. Choose another.');
+          }
+          seat = room.seats.length;
+          room.seats.push(key);
+          room.nations.push(body.nation);
+        } else {
+          if (seat < 0) fail(403, 'This seat belongs to another browser.');
+          if (action === 'start') {
+            if (seat !== 0 || room.seats.length < 2) fail(403, 'The host can start once another player joins.');
+            if (room.state) return reply(200, summary(room, seat, false));
+            Object.assign(room, startMatch(randomInt(0x7fffffff), room.nations));
+          } else if (action === 'turn') {
+            if (room.receipts?.[seat] === receipt) return reply(200, summary(room, seat, false));
+            if (!room.state || body.revision !== room.revision || room.state.activeCivIndex !== seat || room.state.winner) {
+              fail(409, 'The table has moved on. Reopen your seat to see the current turn.');
+            }
+            const orders = ordersSchema.safeParse(body.orders);
+            if (!orders.success) fail(400, 'Invalid field orders. Reload to review your turn.');
+            try {
+              Object.assign(room, submitTurn(room, seat, orders.data));
+            } catch {
+              fail(400, 'These orders could not be accepted. Reopen the turn and review them.');
+            }
+            room.revision++;
+            (room.receipts ??= [])[seat] = receipt;
+          } else {
+            return reply(200, summary(room, seat, action === 'play'));
+          }
         }
+        if (await updateRoom(db, room, snapshot.updated_at)) return reply(200, summary(room, seat, false));
+        // A different seat just wrote. Validate this same request against the new roster or turn.
       }
-      if (action === 'turn') {
-        const receipt = await digest(JSON.stringify([body.revision, body.orders]));
-        if (room.receipts?.[seat] === receipt) return reply(200, summary(room, seat, false));
-        if (!room.state || body.revision !== room.revision || room.state.activeCivIndex !== seat || room.state.winner) {
-          fail(409, 'The table has moved on. Reopen your seat to see the current turn.');
-        }
-        const orders = ordersSchema.safeParse(body.orders);
-        if (!orders.success) fail(400, 'Invalid field orders. Reload to review your turn.');
-        try {
-          Object.assign(room, submitTurn(room, seat, orders.data));
-        } catch {
-          fail(400, 'These orders could not be accepted. Reopen the turn and review them.');
-        }
-        room.revision++;
-        (room.receipts ??= [])[seat] = receipt;
-        await writeRoom(db, room);
-      }
-      return reply(200, summary(room, seat, action === 'play'));
+      fail(409, 'The table is busy. Try again.');
     } catch (e) {
       return reply(e.status || 500, { error: e.status ? e.message : 'The room could not be saved. Please try again.' });
     }

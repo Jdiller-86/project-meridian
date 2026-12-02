@@ -61,7 +61,7 @@ function summary(room,seat,includeState) {
   const ready = !!state && (state.activeCivIndex === seat || finished);
   return {code:room.code,seat,nations:room.nations,revision:room.revision,active:state?.activeCivIndex ?? 0,
     turn:state?.turn ?? 1, phase:!state ? 'lobby' : finished ? 'finished' : 'playing',
-    ...(ready && includeState ? {state:seatPerspective(state,seat),history:room.journals[seat]} : {})};
+    ...(ready && includeState ? {state:seatPerspective(state,seat),history:room.journals[seat],recapCount:room.recapCounts?.[seat]} : {})};
 }
 const server = createServer(async (req,res) => {
   function reply(status, data) {

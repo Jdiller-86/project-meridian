@@ -177,12 +177,32 @@ export function canContinueConquest(state: GameState) {
     state.civs.every(c => c.templateId === 'barbarians' || victoryProgress(state, c).domination < 1);
 }
 
-export function canLaunch(civ: Civilization) {
-  return (
-    civ.arrivalTurn === undefined &&
-    civ.unlockedTechs.includes('space_flight') &&
-    MODULES.every((id) => civ.spaceshipModules.includes(id))
-  );
+export function ownsOriginalCapital(state: GameState, civ: Civilization) {
+  return state.cities['city_' + civ.templateId + '_1']?.ownerCivId === civ.id;
+}
+
+// Older saves could launch from a replacement capital. Keep the modules for relaunch after recapture.
+export function restoreSavedFlights(state: GameState): GameState {
+  const invalid = (civ: Civilization) => civ.arrivalTurn !== undefined && !ownsOriginalCapital(state, civ);
+  if (state.winner || !state.civs.some(invalid)) return state;
+  return { ...state, civs: state.civs.map(civ => {
+    if (!invalid(civ)) return civ;
+    const restored = { ...civ };
+    delete restored.arrivalTurn;
+    return restored;
+  }) };
+}
+
+export function spaceshipLaunchBlock(state: GameState, civ: Civilization): string | undefined {
+  if (state.conquestOnly) return 'Conquest-only campaigns disable spaceship launch';
+  if (civ.arrivalTurn !== undefined) return 'Your spaceship is already in flight';
+  if (!civ.unlockedTechs.includes('space_flight')) return 'Research Space Flight first';
+  if (!MODULES.every(id => civ.spaceshipModules.includes(id))) return 'Finish all four modules first';
+  if (!ownsOriginalCapital(state, civ)) return 'Recover your original capital to launch the spaceship';
+}
+
+export function canLaunch(state: GameState, civ: Civilization) {
+  return spaceshipLaunchBlock(state, civ) === undefined;
 }
 
 export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
@@ -196,7 +216,7 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
   } else if (progress.domination === 1) victoryType = 'domination';
   else if (state.conquestOnly) return [];
   else if (progress.capitalShare === 1) victoryType = 'domination';
-  else if (civ.arrivalTurn !== undefined && state.turn >= civ.arrivalTurn) victoryType = 'tech';
+  else if (civ.arrivalTurn !== undefined && state.turn >= civ.arrivalTurn && ownsOriginalCapital(state, civ)) victoryType = 'tech';
   else if (
     progress.economic === 1 &&
     owned.some((c) => c.isCapital && c.wonders?.includes('world_bank'))

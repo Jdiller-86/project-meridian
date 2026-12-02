@@ -3,13 +3,14 @@
 The simulation suite is the game's balance harness. Victory conditions are measured
 as a distribution, not as a promise that every seed finishes.
 
-## Standard player-seat gate
+## Playable Standard and reference outcomes
 
 ```sh
+corepack pnpm sim-bench --size Standard
 corepack pnpm sim-bench
 ```
 
-Defaults: 50 games, 200 turns, six civilizations, 44x28, Prince. No proxy issues
+Both gates run 50 games for up to 200 turns with six civilizations on Prince. The Standard preset uses the same 36×36 dimensions as New Campaign. The default command retains the historical 44×28 Continents reference. No proxy issues
 commands. With no proxy the player slot gets the same AI start as every rival
 (start policy `ai`, see `bench/startPolicy.ts`; runs report `startPolicy`), so
 the standard gate is a pure AI mirror. A proxy run gives that slot the normal
@@ -27,10 +28,21 @@ Review findings and the follow-up plan are in
 | Average AI turn | at most 10 ms |
 | Rejected AI commands / invariant violations | 0 |
 
-The source of truth is `AI_OUTCOME_TARGETS` in
-`packages/sim-core/src/simulation/outcomeTargets.ts`. The current 50-game run resolves
-49/50 games (98%). Economic victories accounted for 21 wins, cultural for 19,
-spaceflight for six and domination for three. The median victory turn was 166.
+The victory and behaviour thresholds live in
+`packages/sim-core/src/simulation/outcomeTargets.ts`. With the audited scouting and
+launch rules, the v1.88.2 comparison on seeds 2026–2075 produced these results.
+
+| Six-civilization Prince Continents | Resolved by T200 | Median winning turn | Economic | Cultural | Spaceflight | Domination |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Playable Standard, 36×36 | 44/50 | 167 | 18 | 19 | 1 | 6 |
+| Reference, 44×28 | 44/50 | 170 | 15 | 15 | 4 | 10 |
+| Rotated reference, 44×28 | 44/50 | 169 | 19 | 11 | 6 | 8 |
+
+Each run had zero rejected orders and zero invariant violations. On the playable
+preset, America's 2%, 1.5% and 1.75% treasury rates yielded 20, 10 and 13
+American economic wins respectively. The 1.5% trial resolved 39 of 50 rotated
+reference campaigns, below the 40-game floor. At 1.75% all three sets passed
+their outcome and behaviour gates. The 12,500-gold victory target stays in effect.
 
 `--rotate` shifts the full roster one starting position per game. Over six
 games every civilization plays each position once. The designated player seat
@@ -42,36 +54,28 @@ player opening in its designated seat.
 corepack pnpm sim-bench --games 50 --rotate
 ```
 
-The rotated suite records wins by civilization and seat. It resolved 45/50
-games (90%) at a median of turn 167. Economic victories accounted for 20 wins,
-cultural for 11, spaceflight for eight and domination for six. America won 16
-games, Egypt 11, Greece six, England and Mongolia five apiece, and Rome two.
+The rotated suite records wins by civilization and seat. America won 17 games,
+Egypt and Mongolia eight each, Greece six, England four and Rome one.
 
-Domination is deliberately rare on a six-civ standard map. The AI evaluates its
-original-capital share, stages multi-unit operations, builds siege weapons and scores
-the capital objective when it commits to conquest, but it still has to win the war in
-front of it. The standard gate therefore does not make the whole suite hostage to a
-rare conquest seed (3/50 in the current run). Conquest gets a deterministic integration test instead:
-
-`packages/sim-core/test/domination.test.ts` runs a six-civ campaign on seed 2062 and
-requires the AI to finish by taking all six original capitals, while
-`packages/sim-core/test/operations.test.ts` covers overseas `naval_invasion` planning.
+The conquest planner scores original capitals, stages multi-unit operations and
+builds siege weapons. `packages/sim-core/test/domination.test.ts` exercises an
+entire six-civilization conquest on seed 2062, and
+`packages/sim-core/test/operations.test.ts` covers overseas invasion planning.
 The four-civ human-rusher cell is the player-facing half of the same check.
 
 ## AI behaviour targets
 
 The outcome gates say whether games finish and how the paths are spread. They
 do not say whether the AI is any good. These targets measure the AI itself and
-are enforced on 50-game AI-only runs (`AI_BEHAVIOR_TARGETS` and
-`evaluateBehaviorTargets` in `outcomeTargets.ts`):
+are enforced by `evaluateBehaviorTargets` in 50-game AI-only runs. The two columns below use the 44×28 reference map.
 
 | Measure | Target | Standard | Rotated |
 | --- | --- | --- | --- |
-| Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 36% (America) |
+| Share of resolved games won by one civilization (rotated runs only) | at most 40% | — | 39% (America) |
 | Civilizations with at least one win | at least 4 | 6 | 6 |
-| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 5 | 2 |
-| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.24 | 1.52 |
-| AI war declarations per game (rivals use force, not only building) | at least 2 | 13.6 | 13.2 |
+| Civilizations winning by two or more paths (adaptive, not scripted) | at least 2 | 2 | 3 |
+| Civilizations eliminated per game (contested, not an extinction event) | at most 2 | 1.76 | 1.82 |
+| AI war declarations per game (rivals use force, not only building) | at least 2 | 13.3 | 13.7 |
 
 The human suite adds targets for how rivals treat a real player
 (`HUMAN_RELATION_TARGETS`, checked on the peaceful Prince cells): a peaceful
@@ -84,10 +88,12 @@ treaties signed and bought, wars from defensive pacts, and cities lost and taken
 
 The scholar researches Rocketry in time to build Apollo while researching
 Computers and can spend its treasury on peace. The conquest proxy researches
-siege weapons, fights for scouted original capitals and seeks peace after it
-has taken a rival's last objective. On Prince the four-civ conquest proxy won
-2/20 games. The economist, scholar, balanced and exploiter proxies each won
-1/10 on six-civ Continents.
+siege weapons and stages a field force at a friendly city near its scouted
+objective. It leaves a city defender behind and includes a unit that can occupy
+the capital. It seeks peace after taking a rival's last objective. On Frontier
+it won 6/10 four-civilization Settler games and 4/20 four-civilization Prince
+games. On six-civilization Prince Continents the economist won 2/10, and the
+scholar, balanced and exploiter proxies each won 1/10.
 
 ## Map suite
 
@@ -105,9 +111,9 @@ average AI turn stays under 10 ms. Path dominance is measured against resolved
 games, so unresolved games cannot hide a one-path map. The 20-game probes are a
 floor for map health, not a substitute for the 50-game standard gate.
 
-The rotated probe resolved 16/20 Pangaea games, 18/20 Archipelago games and
-18/20 Frontier games. Pangaea split its wins across all four paths. Economic
-victory led on Archipelago (9/18) and domination led on Frontier (9/18).
+The v1.88.2 probe resolved 17/20 Pangaea games, 20/20 Archipelago games and
+18/20 Frontier games. Pangaea and Frontier produced all four victories. Economic
+victory led on Archipelago (10/20) and domination led on Frontier (8/18).
 
 ## Human-seat gate
 
@@ -139,9 +145,8 @@ the map, turn order, diplomacy and the number of AI competitors.
 ## Why 200 turns
 
 The last steps of the slow paths are intentionally back-loaded: four modules plus a
-five-turn flight, 15,000 gold plus five World Bank turns, 15 cultural milestones plus
-the United Nations. A 150-turn cutoff measures mostly pre-victory positions. At 150
-the previous suite produced 3/50 wins; at 200 it produces 45/50.
+five-turn flight, 12,500 gold plus five World Bank turns, 15 cultural milestones plus
+the United Nations. A 150-turn cutoff measures mostly pre-victory positions. An earlier reference batch produced 3/50 wins by turn 150 and 45/50 by turn 200.
 
 Domination now requires all **original capitals**, not every ordinary town. This keeps
 the objective legible and achievable without turning a six-civ game into a city-sweep.

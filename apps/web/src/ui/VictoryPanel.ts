@@ -13,7 +13,7 @@ import {
 } from '@meridian/sim-core';
 
 import { campaignDate } from './campaignYear.js';
-import { paths, pathStatus, type Path } from './victoryPaths.js';
+import { campaignPath, paths, pathStatus, type Path } from './victoryPaths.js';
 import { EndgameReport } from './endgameReport.js';
 import { VictoryTracking } from './victoryTracking.js';
 import './victoryScreen.css';
@@ -58,7 +58,7 @@ export class VictoryPanel {
     this.toggle.onclick = () => {
       if (this.state().scenarioId) { orders(); return; }
       const state = this.state(), human = state.civs.find(c => c.isHuman)!;
-      const path = state.conquestOnly ? 'domination' : canLaunch(human) || human.arrivalTurn !== undefined ? 'tech' :
+      const path = state.conquestOnly ? 'domination' : canLaunch(state, human) || human.arrivalTurn !== undefined ? 'tech' :
         this.lastViewer === this.campaignKey() + '/' + human.id ? this.path :
         this.tracking.firstPin() ?? this.openingPath(state, human.id);
       this.open(path, this.toggle);
@@ -133,8 +133,9 @@ export class VictoryPanel {
       button.hidden = !!state.conquestOnly && key !== 'domination';
       button.setAttribute('aria-pressed', String(this.path === key));
       button.querySelector('small')!.textContent = pathStatus(state, human, key).metric;
+      button.querySelector('span')!.textContent = campaignPath(state, key).objective;
     }
-    const path = paths[this.path], report = pathStatus(state, human, this.path);
+    const path = campaignPath(state, this.path), report = pathStatus(state, human, this.path);
     document.getElementById('victory-objective')!.textContent = path.objective;
     const box = document.getElementById('victory-program')!;
     box.hidden = this.path === 'domination' || (this.path === 'tech' && human.unlockedTechs.includes('space_flight')) ||
@@ -200,6 +201,6 @@ export class VictoryPanel {
       row.append(portrait, text);
       return row;
     }));
-    this.launch.hidden = this.path !== 'tech' || !canLaunch(human);
+    this.launch.hidden = this.path !== 'tech' || !canLaunch(state, human);
   }
 }

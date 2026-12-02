@@ -28,9 +28,9 @@
 
 - **Grid Geometry:** Classic **2:1 isometric diamond square grid** (8-directional movement: orthogonal + diagonal, matching classic Civ III / Civ Rev 2 feel).
 - **Map Sizes:**
-  - **Duel / Quick:** `32 x 22` squares (4 civilizations, ~90–120 turns).
-  - **Standard (Default):** `44 x 28` squares (6 civilizations, ~120–200 turns).
-  - **Large:** `56 x 36` squares (8 civilizations, ~150–200 turns).
+  - **Duel / Quick:** `28 x 28` squares.
+  - **Standard (Default):** `36 x 36` squares (6 civilizations by default, ~120–200 turns).
+  - **Large:** `44 x 44` squares.
 - **Horizontal Wrap:** East-West cylindrical wrapping (`x` wraps modulo `width`); North-South polar caps are impassable ice/tundra borders.
 - **Visibility States:** `UNEXPLORED` (parchment/ink cloud fog), `EXPLORED` (muted sepia tint showing last known terrain/cities), `VISIBLE` (full color + live unit animations).
 
@@ -152,7 +152,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | Barbarian camps convert into friendly cities | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |
 | **England** | `+1` Move for all Naval units | `+1` Defense for Archers | Half-cost Navigation (also when entering Medieval) | `+1` Naval Combat Support | `+2` Gold from Coastal tiles |
-| **America** | Starts with a Great Person; faster Settlers | `+2%` Gold interest/turn | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
+| **America** | Starts with a Great Person; faster Settlers | `+1.75%` Gold interest/turn | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
 
 ---
 
@@ -161,7 +161,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 All four victory clocks are visible in a top-right **Victory Progress** drawer for every civilization:
 
 1. **Domination Victory:** End your turn controlling **every original capital on the map**. Ordinary towns do not block victory. A surviving rival still seeking its first settlement keeps the campaign in play.
-2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch once Space Flight is researched. Launching starts a 5-turn arrival countdown; if the original capital falls during the flight, the launch is scrubbed.
+2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch from your original capital once Space Flight is researched. Launching starts a 5-turn arrival countdown; if the original capital falls during the flight, the launch is scrubbed.
 3. **Economic Victory:** Amass **12,500 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
 4. **Cultural Victory:** Accumulate **15 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
 

@@ -4,6 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+const referenceArt = JSON.parse(await readFile(new URL('./reference-art.json', import.meta.url), 'utf8'));
 const files = [];
 const music = [];
 for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
@@ -11,9 +12,9 @@ for (const entry of await readdir(dist, { recursive: true, withFileTypes: true }
   const fullPath = join(entry.parentPath, entry.name);
   const path = relative(dist, fullPath).split(sep).join('/');
   // The map loads packed sheets. The interface uses individual unit portraits.
-  if (path.endsWith('.gif') ||
+  if (path.endsWith('.gif') || referenceArt.some(prefix => path.startsWith(prefix)) ||
       /^assets\/(terrain_connected|ambient)\/[^/]+\/frames\//.test(path) ||
-      (/^assets\/units\/[^/]+\/frames\//.test(path) && !/\/idle_(ne|se)\.png$/.test(path))) {
+      (/^assets\/units\/[^/]+\/frames\//.test(path) && !path.endsWith('/idle_se.png'))) {
     await unlink(fullPath);
     continue;
   }
@@ -21,12 +22,11 @@ for (const entry of await readdir(dist, { recursive: true, withFileTypes: true }
     music.push(path);
     continue;
   }
-  // Keep alternate atlas formats and historical art available online for reference.
-  if (path !== 'sw.js' && !/^assets\/(terrain|terrain_suite|cities\/ancient_city)\//.test(path) &&
-      !/^assets\/ui\/(actions|codex|controls|eras|icons|techs)\/atlas\.(json|png)$/.test(path) &&
+  // Alternate exports used by art tooling do not need offline storage.
+  if (path !== 'sw.js' && !/^assets\/(terrain|terrain_suite)\//.test(path) &&
       !/^assets\/landmarks\/atlas\./.test(path) &&
-      !path.startsWith('assets/ui/tactical/frames/') && !path.startsWith('assets/terrain_connected/roads/atlas.') &&
-      !/^assets\/terrain_connected\/(ground|features|fog_cartography)\//.test(path)) files.push(path);
+      !path.startsWith('assets/ui/tactical/frames/') &&
+      !path.startsWith('assets/terrain_connected/features/')) files.push(path);
 }
 files.sort();
 const hash = createHash('sha256');

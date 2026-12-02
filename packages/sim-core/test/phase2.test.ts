@@ -8,7 +8,9 @@ import {
   chebyshevDistance,
   computeCityYields,
   getAvailableBuilds,
+  hasBit,
   getNeighbors8,
+  getReachableTiles,
   getTileIndex,
   getTileMoveCost,
   pairKey,
@@ -336,7 +338,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     for (const t of s.map.tiles) Object.assign(t, { terrain: 'tundra', resource: null });
     tile(3, 10).terrain = 'grassland';
     tile(3, 10).resource = 'wheat';
-    setBit(s.civs[0]!.exploredBitset, getTileIndex(3, 10, s.map.width));
+    s.civs[0]!.exploredBitset.fill(-1);
     const picked = settleSite(s, rome.pos, rome.ownerCivId)!;
     expect(Math.max(Math.abs(picked.x - 3), Math.abs(picked.y - 10))).toBeLessThanOrEqual(1);
   });
@@ -345,17 +347,64 @@ describe('Six-civ utility turns and diplomacy', () => {
     const civ = s.civs[0]!;
     const site = () => settleSite(s, rome.pos, civ.id);
     const deposit = tile(3, 10);
-    civ.exploredBitset.fill(0);
+    const i = getTileIndex(deposit.x, deposit.y, s.map.width);
+    civ.visibleBitset.fill(0);
+    civ.exploredBitset.fill(-1);
+    civ.exploredBitset[i >>> 5]! &= ~(1 << (i % 32));
     const baseline = site();
     deposit.resource = 'oil';
     civ.unlockedTechs.push('combustion');
     expect(site()).toEqual(baseline);
     civ.unlockedTechs.pop();
-    setBit(civ.exploredBitset, getTileIndex(deposit.x, deposit.y, s.map.width));
-    expect(site()).toEqual(baseline);
+    setBit(civ.exploredBitset, i);
+    const scouted = site();
+    deposit.resource = null;
+    expect(site()).toEqual(scouted);
+    deposit.resource = 'oil';
     civ.unlockedTechs.push('combustion');
-    expect(site()).not.toEqual(baseline);
+    expect(site()).not.toEqual(scouted);
     expect(chebyshevDistance(site()!, deposit, s.map.width)).toBeLessThanOrEqual(1);
+  });
+  it('scouts the frontier without reading hidden terrain, camps, cities or units', () => {
+    const { s, rome, egypt, tile } = fixture();
+    const civ = s.civs[0]!;
+    s.units = {};
+    civ.exploredBitset.fill(0);
+    civ.visibleBitset.fill(0);
+    recomputeVisibility(s, civ.id);
+    const site = () => settleSite(s, rome.pos, civ.id);
+    const frontier = site()!;
+    const i = getTileIndex(frontier.x, frontier.y, s.map.width);
+    expect(hasBit(civ.exploredBitset, i)).toBe(false);
+    const hidden = tile(frontier.x, frontier.y);
+    hidden.terrain = 'mountain';
+    hidden.hasBarbarianCamp = true;
+    hidden.ownerCivId = egypt.ownerCivId;
+    s.cities.secret = { ...egypt, id: 'secret', pos: frontier, seenBy: [] };
+    s.units.secret = { ...established(2).units.unit_egypt_warrior_1!, id: 'secret', pos: frontier };
+    expect(site()).toEqual(frontier);
+    setBit(civ.exploredBitset, i);
+    expect(site()).not.toEqual(frontier); // The mountain is now charted.
+    hidden.terrain = 'plains';
+    expect(site()).toEqual(frontier); // The foreign unit, camp and border are still out of sight.
+    s.cities.secret.seenBy = [civ.id];
+    expect(site()).not.toEqual(frontier); // A remembered city still blocks the site.
+    s.cities.secret.seenBy = [];
+    setBit(civ.visibleBitset, i);
+    expect(site()).not.toEqual(frontier);
+  });
+  it('keeps a fast settler’s immediate route inside its current sight', () => {
+    const { s, rome } = fixture();
+    const civ = s.civs[0]!;
+    const settler = s.units.unit_rome_settler_1!;
+    s.units = { [settler.id]: settler };
+    settler.pos = rome.pos;
+    settler.movesLeft = 3;
+    recomputeVisibility(s, civ.id);
+    const target = getTileIndex(3, 10, s.map.width);
+    expect(hasBit(civ.visibleBitset, target)).toBe(false);
+    expect(getReachableTiles(s, settler.id).has('3,10')).toBe(true);
+    expect(getReachableTiles(s, settler.id, undefined, civ).has('3,10')).toBe(false);
   });
   it('emergency-buys a defender when a city is threatened by wartime enemies', () => {
     const { s, rome, egypt } = fixture();

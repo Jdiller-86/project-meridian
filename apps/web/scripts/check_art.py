@@ -7,7 +7,7 @@ the numeric rails in DESIGN.md and docs/audit/art-acceptance-protocol.md:
   - Isolated floating specks (tiny opaque islands disconnected from the main figure)
   - Edge clipping on transparent sprites (opaque foreground touching canvas border)
   - Dark-ink density ceiling (<= 12.0% near-black pixels on non-mask art)
-  - Exact duplicate files across asset directories
+  - Exact duplicate files across gameplay assets
   - Optional --proof <png> 4-panel visual inspection sheet (parchment, #FF00FF
     magenta, 1:1 anchor side-by-side, and play-size + grayscale silhouette)
 
@@ -21,7 +21,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
+import struct
 import sys
 from collections import defaultdict, deque
 from pathlib import Path
@@ -37,8 +39,9 @@ SHADER_MASK_PATHS = {
     "assets/ui/chrome/city-seal-ribbon.png",
 }
 
-# Intentionally dark slate-pine HUD chrome surfaces (exempt from dark_ink ceiling, still checked for halo/specks/clipping).
-DARK_CHROME_EXEMPT_PATHS = {
+# Dark pine surfaces and the narrow territory ink stroke are deliberate materials.
+# They still receive the normal cutout checks.
+DARK_SURFACES = {
     "assets/ui/chrome/topbar_wood.png",
     "assets/ui/chrome/topbar_strip.png",
     "assets/ui/chrome/topbar_left.png",
@@ -46,7 +49,14 @@ DARK_CHROME_EXEMPT_PATHS = {
     "assets/ui/frames/dark_panel.png",
     "assets/ui/chrome/city-seal.png",
     "assets/ui/chrome/unit-marker.png",
+    "assets/ui/folio/embassy.webp",
+    "assets/ui/folio/pine.webp",
+    "assets/ui/tactical/territory-rule.png",
 }
+
+# These historical sheets and their frames are kept for reference. The game uses
+# the era city atlas, procedural ground/fog, and the earth road texture instead.
+REFERENCE_PREFIXES = tuple(json.loads(Path(__file__).with_name("reference-art.json").read_text()))
 
 # Transparent assets that intentionally tile or bleed to canvas edges.
 EDGE_BLEED_ALLOW_PREFIXES = (
@@ -155,7 +165,7 @@ def inspect_image(path: Path, rel_posix: str) -> dict:
         w, h = im.size
         has_alpha = im.mode in ("RGBA", "LA") or ("transparency" in im.info)
         rgba = im.convert("RGBA")
-        pixels = list(rgba.getdata())
+        pixels = struct.iter_unpack("4B", rgba.tobytes())
 
     fg_count = 0
     sat_sum = 0.0
@@ -201,13 +211,14 @@ def inspect_image(path: Path, rel_posix: str) -> dict:
     rules = TIER_RULES[tier]
     issues = []
     if rel_posix not in SHADER_MASK_PATHS:
-        if halo_pct > rules["max_halo_pct"]:
+        # The unit ring supplies alpha for Pixi's civilization tint.
+        if halo_pct > rules["max_halo_pct"] and rel_posix != "assets/ui/tactical/frames/unit_ring_wash.png":
             issues.append(f"halo={halo_pct:.1f}% (> {rules['max_halo_pct']}%)")
         if floating_specks > 0:
             issues.append(f"floating_specks={floating_specks}")
         if clipped:
             issues.append("edge_clipped")
-        if dark_ink_pct > rules["max_dark_ink_pct"] and rel_posix not in DARK_CHROME_EXEMPT_PATHS:
+        if dark_ink_pct > rules["max_dark_ink_pct"] and rel_posix not in DARK_SURFACES:
             issues.append(f"dark_ink={dark_ink_pct:.1f}% (> {rules['max_dark_ink_pct']}%)")
 
     return {
@@ -288,6 +299,7 @@ def main() -> int:
     parser.add_argument("--anchor", default="", help="Optional anchor image path for --proof comparison")
     parser.add_argument("--proof", default="", help="Optional output PNG path for 4-panel visual proof sheet (single file)")
     parser.add_argument("--strict", action="store_true", help="Exit with code 1 if any violations are found")
+    parser.add_argument("--include-reference", action="store_true", help="Include retired reference art in the release checks")
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
@@ -308,32 +320,42 @@ def main() -> int:
 
     hashes: dict[str, list[str]] = defaultdict(list)
     flagged = []
+    reference_count = 0
+    reference_flags = 0
     last_res = None
     for p in files:
         try:
             rel = p.relative_to(root).as_posix()
         except ValueError:
             rel = p.name
-        digest = hashlib.sha256(p.read_bytes()).hexdigest()
-        hashes[digest].append(rel)
         res = inspect_image(p, rel)
+        reference = rel.startswith(REFERENCE_PREFIXES)
+        if reference and not args.path and not args.include_reference:
+            reference_count += 1
+            reference_flags += bool(res["issues"])
+            continue
+        hashes[hashlib.sha256(p.read_bytes()).hexdigest()].append(rel)
         last_res = res
         if res["issues"]:
             flagged.append(res)
 
     if args.proof and len(files) == 1 and last_res is not None:
-        default_anchor = root / ("assets/units/warrior/frames/idle_se.png" if last_res["tier"] == "tier2_map" else "assets/title/chart.webp")
+        default_anchor = root / {
+            "tier1_folio": "assets/title/chart.webp",
+            "tier2_map": "assets/units/warrior/frames/idle_se.png",
+            "tier3_ui": "assets/ui/actions/frames/end_turn.png",
+        }[last_res["tier"]]
         anchor = Path(args.anchor).resolve() if args.anchor else default_anchor
         generate_proof_sheet(files[0], anchor, last_res, Path(args.proof).resolve())
 
     dupes = [paths for paths in hashes.values() if len(paths) > 1]
 
     print(f"Art check scanned {len(files)} images under {target}")
+    if reference_count:
+        print(f"Historical reference images: {reference_count}, {reference_flags} flagged (use --include-reference for details)")
     print(f"Flagged assets: {len(flagged)} | Exact duplicate groups: {len(dupes)}")
-    for item in flagged[:40]:
+    for item in flagged:
         print(f"  [WARN] {item['rel']} ({item['tier']}, {item['dims']}): {', '.join(item['issues'])}")
-    if len(flagged) > 40:
-        print(f"  ... and {len(flagged) - 40} more flagged assets")
     for group in dupes:
         print(f"  [DUPE] {' == '.join(group)}")
 
