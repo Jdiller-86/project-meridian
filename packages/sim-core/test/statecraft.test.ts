@@ -6,12 +6,14 @@ import {
   assessTribute,
   computeEffectiveStrength,
   createInitialGameState,
+  declarationMotive,
   ensureCapital,
   pairKey,
   relation,
   relationshipFactors,
   resolveCombat,
   restoreGameState,
+  runAiTurn,
   siteDefense,
   temperament,
   warDesire,
@@ -137,9 +139,10 @@ describe('tribute', () => {
     const { state, human, rival } = court();
     human.gold = 100;
     state.activeCivIndex = 1;
-    const proposed = applyCommand(state, { type: 'PROPOSE_DIPLOMACY', civId: rival.id, recipientCivId: human.id, kind: 'tribute',
+    const proposed = applyCommand(state, { type: 'PROPOSE_DIPLOMACY', civId: rival.id, recipientCivId: human.id, kind: 'tribute', motive:'tribute-leverage',
       terms: { offer: { gold: 0, resources: [] }, request: { gold: 30, resources: [] } } });
     const offer = proposed.nextState.pendingOffers![0]!;
+    expect(restoreGameState(proposed.nextState).pendingOffers![0]!.motive).toBe('tribute-leverage');
     proposed.nextState.activeCivIndex = 0;
     const answered = applyCommand(proposed.nextState, { type: 'RESPOND_DIPLOMACY_OFFER', civId: human.id, offerId: offer.id, accept: true });
     expect(answered.events[0]).toMatchObject({ type: 'TRIBUTE_RESOLVED', paid: true, gold: 30 });
@@ -304,6 +307,7 @@ describe('the AI war planner', () => {
   it('wants war with a weak, near, resented neighbour and not during friendship', () => {
     const { state, human, rival } = court();
     arm(state, rival.id, 10);
+    rival.visibleBitset.fill(-1); // Both the weak garrison and its reinforcements are observed.
     state.turn = 60;
     const keen = warDesire(state, rival, human);
     expect(keen.factors['Military balance']).toBeGreaterThan(0);
@@ -311,6 +315,42 @@ describe('the AI war planner', () => {
     expect(warDesire(state, rival, human).score).toBeLessThan(keen.score);
     state.diplomacy[pairKey(human.id, rival.id)]!.friendshipUntil = state.turn + 5;
     expect(warDesire(state, rival, human).score).toBe(-Infinity);
+  });
+
+  it('prices defenses and resources only when scouted and revealed', () => {
+    const {state, human, rival} = court();
+    state.turn = 100;
+    rival.visibleBitset.fill(0);
+    rival.exploredBitset.fill(0);
+    const host = state.cities.city_rome_1!;
+    const deposit = state.map.tiles[host.pos.y * state.map.width + host.pos.x]!;
+    const baseline = warDesire(state, rival, human);
+    arm(state, human.id, 20, 'pikeman');
+    host.buildings.push('city_walls');
+    host.wonders = ['apollo_program'];
+    deposit.ownerCivId = human.id;
+    deposit.resource = 'oil';
+    expect(warDesire(state, rival, human)).toEqual(baseline);
+    rival.visibleBitset.fill(-1);
+    const scouted = warDesire(state, rival, human);
+    expect(scouted.factors['Military balance']).toBeLessThan(baseline.factors['Military balance']!);
+    rival.unlockedTechs.push('combustion');
+    expect(warDesire(state, rival, human).factors.Spoils).toBeGreaterThan(scouted.factors.Spoils!);
+  });
+  it('reports a real motive when an ally pulls ahead and leaves player decisions unattributed', () => {
+    const {state, human, rival} = court();
+    state.diplomacy[pairKey(human.id, rival.id)]!.status = 'alliance';
+    human.culturalMilestones = BALANCE.culture.milestoneTarget;
+    state.activeCivIndex = 1;
+    expect(runAiTurn(state).events).toContainEqual(expect.objectContaining({
+      type:'DIPLOMACY_CHANGED', action:'CANCEL_ALLIANCE', civId:rival.id, targetCivId:human.id, motive:'victory-threat',
+    }));
+    state.sharedSeats = 2;
+    const shared = applyCommand(state, {type:'CANCEL_ALLIANCE', civId:rival.id, targetCivId:human.id, motive:'victory-threat'});
+    expect(shared.events[0]).toMatchObject({type:'DIPLOMACY_CHANGED'});
+    expect(shared.events[0]).not.toHaveProperty('motive');
+    expect(declarationMotive({score:12, threshold:10, factors:{'Lost cities':6, 'Military balance':2}})).toBe('lost-cities');
+    expect(declarationMotive({score:-Infinity, threshold:Infinity, factors:{}})).toBeUndefined();
   });
 
   it('remembers cities it lost', () => {

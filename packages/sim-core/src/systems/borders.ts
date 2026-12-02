@@ -13,6 +13,13 @@ import type { City, GameState, Tile } from '../state/types.js';
 import { atWar, pairKey, relation } from './diplomacy.js';
 import { ensureCapital } from './victory.js';
 
+export function foundingSiteBlock(tile: Tile, civId: string, cities: City[], width: number) {
+  if (tile.terrain === 'ocean' || tile.terrain === 'coast' || tile.terrain === 'mountain')
+    return 'Cannot found city on water or mountain';
+  if (tile.ownerCivId && tile.ownerCivId !== civId) return 'Foreign territory';
+  if (cities.some(city => chebyshevDistance(city.pos, tile, width) <= 2)) return 'Too close to an existing city';
+}
+
 export const ROAD_DIRECTIONS = [
   [1, 0],
   [1, 1],

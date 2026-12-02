@@ -198,7 +198,10 @@ export interface DiplomaticMemory {
   until: number;
 }
 export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade' | 'tribute';
+export type DiplomaticMotive = 'lost-cities' | 'victory-threat' | 'military-balance' | 'nearby-frontier' |
+  'hostile-relations' | 'other-war' | 'territorial-prize' | 'tribute-leverage';
 export interface DiplomaticOffer {
+  motive?: DiplomaticMotive;
   id: string;
   fromCivId: CivId;
   toCivId: CivId;

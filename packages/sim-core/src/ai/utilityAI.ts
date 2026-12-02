@@ -23,8 +23,8 @@ import type { City, Civilization, GameState, GridCoord, Unit } from '../state/ty
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, coalitionPower, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
-import { warDesire } from './warPlanning.js';
+import { assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
+import { declarationMotive, warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
@@ -528,7 +528,7 @@ export function runAiTurn(
         Object.values(state.cities).some(
           (c) =>
             c.ownerCivId === other.id &&
-            (c.wonders?.includes('apollo_program') || c.productionQueue[0]?.id === 'world_bank'),
+            ((isVisible(state, c.pos) && c.wonders?.includes('apollo_program')) || c.productionQueue[0]?.id === 'world_bank'),
         );
       const combatReady = own().filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0).length;
       const war = warDesire(state, state.civs[state.activeCivIndex]!, other, plan);
@@ -537,13 +537,14 @@ export function runAiTurn(
       if (pair.status === 'alliance' && (score < 0 || leadsUs)) {
         // An alliance only holds while both courts value it, and no court
         // shields an ally that is about to win the game out from under it.
-        issue({ type: 'CANCEL_ALLIANCE', civId, targetCivId: other.id });
+        issue({ type: 'CANCEL_ALLIANCE', civId, targetCivId: other.id, motive: leadsUs ? 'victory-threat' : 'hostile-relations' });
       } else if (combatReady >= 3 && war.score >= war.threshold - (victoryThreat ? 1 : 0)) {
+        const motive = declarationMotive(war);
         // Aggressive leaders strike; others first denounce so the world sees it coming.
-        if (style === 'Aggressive' || war.score >= war.threshold + 4) issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
-        else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id });
+        if (style === 'Aggressive' || war.score >= war.threshold + 4) issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id, motive });
+        else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id, motive });
         else if (state.turn >= pair.denouncedUntil! - TRADE_DURATION + 3)
-          issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id });
+          issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id, motive });
       }
       else if (pair.status === 'war') {
         const mine = assessPeace(state, civId, other.id);
@@ -565,14 +566,14 @@ export function runAiTurn(
       else if (pair.status === 'peace' && (style === 'Aggressive' || plan === 'domination') &&
         state.turn >= BALANCE.tribute.minimumTurn && score <= 1 && war.score > war.threshold - 4 &&
         ((state.civs[state.activeCivIndex]!.lastTributeDemand ?? -Infinity) + BALANCE.tribute.cooldownTurns <= state.turn) &&
-        (coalitionPower(state, civId, other.id) + 1) / (coalitionPower(state, other.id, civId) + 1) >= BALANCE.tribute.powerRatio &&
+        (war.powerRatio ?? 0) >= BALANCE.tribute.powerRatio &&
         tributeAmount(state, other) >= 20) {
         // Strong, hostile neighbours extort the weak before they invade them.
         const gold = tributeAmount(state, other);
         if (!isPlayerSeat(state, other)) issue({ type: 'DEMAND_TRIBUTE', civId, targetCivId: other.id, gold });
         else if ((pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
           !state.pendingOffers?.some(o => o.fromCivId === civId && o.toCivId === other.id))
-          issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'tribute',
+          issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'tribute', motive: 'tribute-leverage',
             terms: { offer: { gold: 0, resources: [] }, request: { gold, resources: [] } } });
       }
       else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && canFund(DELEGATION_COST, 35) && score > 0 &&

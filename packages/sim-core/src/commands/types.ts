@@ -6,6 +6,7 @@ import type {
   CivId,
   DiplomaticOffer,
   DiplomaticOfferKind,
+  DiplomaticMotive,
   GameState,
   GridCoord,
   ResourceId,
@@ -57,7 +58,7 @@ export type PlayerCommand =
   | { type: 'DEFER_GOVERNMENT'; civId: CivId; techId: TechId }
   | { type: 'ACKNOWLEDGE_ERA'; civId: CivId; techId: TechId }
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
-  | { type: 'DECLARE_WAR' | 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId }
+  | { type: 'DECLARE_WAR' | 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive }
   /** Gold, when given, is paid to the other court as the price of peace. */
   | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number }
   | { type: 'DEMAND_TRIBUTE'; civId: CivId; targetCivId: CivId; gold: number }
@@ -70,7 +71,7 @@ export type PlayerCommand =
       gold: number;
       buy: boolean;
     }
-  | { type: 'PROPOSE_DIPLOMACY'; civId: CivId; recipientCivId: CivId; kind: DiplomaticOfferKind; terms?: DealTerms }
+  | { type: 'PROPOSE_DIPLOMACY'; civId: CivId; recipientCivId: CivId; kind: DiplomaticOfferKind; terms?: DealTerms; motive?: DiplomaticMotive }
   | { type: 'RESPOND_DIPLOMACY_OFFER'; civId: CivId; offerId: string; accept: boolean }
   | { type: 'END_TURN'; civId: CivId };
 
@@ -148,7 +149,7 @@ export type SimEvent =
   | { type: 'BORDERS_CHANGED' }
   | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }
   | { type: 'CITY_FLIPPED'; cityId: CityId; from: CivId; to: CivId }
-  | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId; terms?: DealTerms }
+  | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId; terms?: DealTerms; motive?: DiplomaticMotive }
   | { type: 'DIPLOMACY_OFFER_RECEIVED'; offer: DiplomaticOffer }
   | { type: 'DIPLOMACY_OFFER_RESOLVED'; offerId: string; fromCivId: CivId; toCivId: CivId; kind: DiplomaticOfferKind; accepted: boolean }
   | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }

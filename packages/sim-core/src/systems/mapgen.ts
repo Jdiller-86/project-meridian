@@ -70,6 +70,20 @@ function regionalField(width: number, height: number, spacing: number, rng: { rn
   };
 }
 
+/** Ordinary solo games draw their unnamed courts separately from the terrain RNG. */
+export function createSoloCampaign(
+  seed: number, width: number, height: number, civCount: number,
+  player: string, difficulty: Difficulty, options: CampaignOptions,
+): GameState {
+  const rivals = CIV_LIST.map(civ => civ.id).filter(id => id !== player);
+  const rng = { rngState: seed | 0 };
+  for (let i = rivals.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRandom(rng) * (i + 1));
+    [rivals[i], rivals[j]] = [rivals[j]!, rivals[i]!];
+  }
+  return createInitialGameState(seed, width, height, civCount, player, difficulty, options, [], rivals.slice(0, civCount - 1));
+}
+
 export function createInitialGameState(
   seed: number,
   width = DEFAULT_WIDTH,
@@ -800,6 +814,7 @@ export function restoreGameState(saved: GameState): GameState {
           !owners.has(o.fromCivId) ||
           !owners.has(o.toCivId) ||
           o.fromCivId === o.toCivId ||
+          (o.motive !== undefined && (o.kind !== 'tribute' || o.motive !== 'tribute-leverage')) ||
           !['peace', 'friendship', 'alliance', 'trade', 'tribute'].includes(o.kind) ||
           !Number.isSafeInteger(o.expiresTurn) ||
           (o.kind === 'trade' &&

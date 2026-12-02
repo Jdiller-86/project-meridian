@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import {
   applyCommand,
   chooseVictoryPath,
+  pairKey,
+  selectOperationTarget,
   restoreGameState,
   runAiTurn,
   victoryPathScores,
@@ -57,6 +59,39 @@ it('targets domination from original capitals and ignores ordinary towns', () =>
   if (ordinary) ordinary.ownerCivId = 'civ_barbarians';
   expect(victoryPathScores(state, rome).domination).toBeGreaterThan(0.9);
   expect(chooseVictoryPath(state, rome)).toBe('domination');
+});
+
+it('recovers a reachable United Nations and redirects a blocked cultural campaign into ship production', () => {
+  const state = game();
+  state.turn = 150;
+  const egypt = civ(state, 'egypt'), rome = civ(state, 'rome');
+  state.activeCivIndex = state.civs.indexOf(egypt);
+  const home = ownedCity(state, egypt.id), host = ownedCity(state, rome.id);
+  host.pos = {x:(home.pos.x + 5) % state.map.width, y:home.pos.y};
+  host.wonders = ['united_nations'];
+  state.diplomacy[pairKey(egypt.id, rome.id)] = {met:true, status:'war', contested:0, deals:[]};
+  for (let dx = 0; dx <= 5; dx++)
+    state.map.tiles[home.pos.y * state.map.width + (home.pos.x + dx) % state.map.width]!.terrain = 'plains';
+  egypt.exploredBitset.fill(-1);
+  egypt.visibleBitset.fill(-1);
+  egypt.aiVictoryPath = 'cultural';
+  egypt.culturalMilestones = 15;
+  const unit = state.units.unit_egypt_warrior_1!;
+  const troops = [1, 2, 3, 4].map(i => ({...unit, id:'escort_' + i, typeId:'swordsman',
+    ownerCivId:egypt.id, pos:{...home.pos}}));
+  for (const u of troops) state.units[u.id] = u;
+  expect(chooseVictoryPath(state, egypt)).toBe('cultural');
+  expect(selectOperationTarget(state, egypt, 'cultural', troops)?.targetCityId).toBe(host.id);
+
+  state.diplomacy[pairKey(egypt.id, rome.id)]!.status = 'alliance';
+  egypt.unlockedTechs.push('rocketry', 'computers', 'space_flight');
+  home.wonders = ['apollo_program'];
+  egypt.spaceshipModules = ['fuel', 'propulsion', 'habitat'];
+  expect(chooseVictoryPath(state, egypt)).toBe('tech');
+  const result = runAiTurn(state);
+  expect(result.events).toContainEqual({type:'AI_VICTORY_PATH_SET', civId:egypt.id, path:'tech'});
+  expect(result.nextState.cities[home.id]!.productionQueue.some(item => item.id === 'life_support') ||
+    result.nextState.civs[state.activeCivIndex]!.spaceshipModules.includes('life_support')).toBe(true);
 });
 
 it('keeps a committed path while it is close to the leader, then switches when it falls behind', () => {
