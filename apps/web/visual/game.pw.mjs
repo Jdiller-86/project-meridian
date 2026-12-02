@@ -207,6 +207,7 @@ test('diplomacy shows exploration guidance before first contact', async ({ page 
 });
 
 for (const width of [390,1280]) test('envoys, charts and treaty city maps at ' + width, async ({page}, info) => {
+  test.setTimeout(120_000); // A long court session: about 36s on an idle machine.
   await page.setViewportSize({width,height:844});
   await start(page,'embassies');
   if (!(await page.locator('#btn-diplomacy').isVisible())) await page.locator('#btn-actions').click();
