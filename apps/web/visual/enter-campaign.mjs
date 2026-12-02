@@ -15,6 +15,9 @@ export async function enterCampaign(page) {
       await page.locator('#start-new').click();
       fresh = true;
       await chooseCivilization(page);
+      // Forces, world type and seed sit in a collapsed "Map & starting options" section.
+      const advanced = page.locator('#campaign-setup details.setup-advanced');
+      if (!(await advanced.evaluate(el => el.open))) await advanced.locator('summary').click();
       await page.getByRole('combobox', {name: 'Starting forces'}).click();
       await page.getByRole('option', {name: 'Established empire'}).click();
       await page.getByRole('combobox', {name: 'World type'}).click();
