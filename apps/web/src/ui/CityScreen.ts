@@ -1,4 +1,5 @@
 import { orderName, productionForecast, productionRate, turnsToFinish, type CityPage } from './cityPlanning.js';
+import { supplyPartner } from './productionSupply.js';
 import { programReward, projectArt } from './cityPrograms.js';
 import { insightNote } from './insightNote.js';
 import { BUILDINGS_BY_ID, CARAVANS, CIVS_BY_ID, EARTHWORKS_TECH, IMPROVEMENTS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
@@ -6,7 +7,7 @@ import {
   improvementRecommendations, productionRecommendations, productionGoldPrice, cityWorkforce, computeCityYields, foodToGrow, getAvailableBuilds,
   caravanFleet, caravanDestinations, caravanReturns, caravanService, railwayQuote, freightPowered, terraformPlots, tileYields, depositCopies,
   getProductionItemCost, growthPlots, isProductionAvailable, type City, type Civilization, type GameCommand, type GameState,
-  greatPersonThreshold,
+  greatPersonThreshold, type ResourceId,
 } from '@meridian/sim-core';
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { cityOutlook, renderLoyalty } from './loyaltySurvey.js';
@@ -83,7 +84,9 @@ export class CityScreen {
   }
 
   constructor(private readonly dispatch: (cmd: GameCommand) => unknown, private readonly state: () => GameState,
-    private readonly surveyMap:(home:City,target:City)=>void) {
+    private readonly surveyMap:(home:City,target:City)=>void,
+    private readonly locateDeposit:(pos:{x:number;y:number})=>void,
+    private readonly negotiateSupply:(partner:string,resource:ResourceId)=>void) {
     id('btn-close-city').onclick = () => this.dialog.close();
     id('city-earthworks').onclick = () => {
       this.earthworks = !this.earthworks;
@@ -127,10 +130,11 @@ export class CityScreen {
 
   reviewProduction(cityId: string, itemId: string) {
     this.open(cityId);
-    const order = this.dialog.querySelector<HTMLButtonElement>('[data-city-action="add-' + CSS.escape(itemId) + '"]');
-    if (!order) return;
-    order.scrollIntoView({ block: 'center' });
-    if (!order.disabled) order.focus({ preventScroll: true });
+    const id = CSS.escape(itemId);
+    const target = this.dialog.querySelector<HTMLElement>('[data-queued-project="' + id + '"]') ??
+      this.dialog.querySelector<HTMLButtonElement>('[data-city-action="add-' + id + '"]');
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
   }
 
   render() {
@@ -213,7 +217,7 @@ export class CityScreen {
       const project = el('div');
       project.className = 'current-project';
       const caption = el('div');
-      caption.append(el('small', 'Producing'), el('h4', orderName(head)));
+      caption.append(el('small', forecast.missing ? 'Current order' : 'Producing'), el('h4', orderName(head)));
       project.append(image(head.kind === 'unit' ? unitPortrait(head.id) : projectArt(head.id)), caption);
       current.append(project,
         progress('City production', city.productionProgress, cost),
@@ -227,12 +231,29 @@ export class CityScreen {
       rush.dataset.tip = !ready ? 'Production requirements must be met before you can rush this order.' :
         civ.gold < price ? 'You need ' + (price - civ.gold) + ' more gold to finish ' + orderName(head) + ' immediately.' :
         'Finish ' + orderName(head) + ' immediately. Your treasury will have ' + (civ.gold - price) + ' gold left.';
-      id('city-rush-note').textContent = !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
+      id('city-rush-note').textContent = forecast.missing ?
+        (forecast.missing.some(d=>d.location) ? 'Clear the deposit for the next supply check, or arrange an import. ' :
+          'Connect a deposit or arrange an import. ') + 'This order resumes when supply returns. To switch work, move another order to the front.' :
+        !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
         fixed ? 'Moving the World Bank out of first place resets its construction time.' :
         mustBuild ? 'This project must be built over time.' : '';
+      if (forecast.missing) {
+        const choices = el('div');
+        choices.className = 'supply-actions';
+        for (const {resource,name,location} of forecast.missing) {
+          if (location) choices.append(action('Show ' + name + ' deposit','Show occupied ' + name + ' deposit on the map',
+            'locate-' + resource, () => { this.dialog.close(); this.locateDeposit(location); }));
+          const partner = supplyPartner(state,civ.id,resource);
+          if (partner) choices.append(action('Negotiate for ' + name,'Negotiate for ' + name + ' with ' + CIVS_BY_ID[partner.templateId]!.name,
+            'import-' + resource, () => { this.dialog.close(); this.negotiateSupply(partner.id,resource); }));
+        }
+        if (choices.childElementCount) current.append(choices);
+      }
     }
     id('city-queue').replaceChildren(...city.productionQueue.map((order, index, queue) => {
       const item = el('li');
+      item.dataset.queuedProject = order.id;
+      item.tabIndex = -1;
       item.append(el('span', String(index + 1).padStart(2, '0')), el('strong', orderName(order)));
       for (const op of ['earlier', 'later', 'remove'] as const) {
         const label = op === 'remove' ? 'Remove ' + orderName(order) : 'Move ' + orderName(order) + ' ' + op;

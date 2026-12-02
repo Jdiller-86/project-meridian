@@ -1,8 +1,9 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { CULTURAL_TARGET, greatPersonThreshold, isEliminated, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
+import { assessPeace, CULTURAL_TARGET, getTileVisibility, greatPersonThreshold, isEliminated, isPlayerSeat, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
 import { diplomaticMotive } from './diplomaticMotive.js';
 import { combatGround } from './combatGround.js';
+import type { Path } from './victoryPaths.js';
 
 type Illustration = { src: string; caption?: string; key?: string };
 export interface EventNotice {
@@ -38,9 +39,10 @@ export function wartimeSummary(state: GameState): EventNotice[] {
 export function majorEvents(before: GameState, state: GameState, events: SimEvent[]) {
   const human = state.civs.find(civ => civ.isHuman)!;
   const player = human.id;
-  const notices: (EventNotice & { civIds: string[]; diplomatic?: true; dispatchFrom?: string })[] = [];
-  const report = (title: string, body: string, src: string, urgent = false, civIds = [player], journalOnlyBetweenTurns = false) =>
-    notices.push({ title, body, pictures: [{ src }], urgent, civIds, journalOnlyBetweenTurns });
+  type VictoryNews = { historyOnly?:true; victoryPath?:Path; coversStages?:string[] };
+  const notices: (EventNotice & VictoryNews & { civIds: string[]; diplomatic?: true; dispatchFrom?: string })[] = [];
+  const report = (title: string, body: string, src: string, urgent = false, civIds = [player], journalOnlyBetweenTurns = false, news:VictoryNews = {}) =>
+    notices.push({ title, body, pictures: [{ src }], urgent, civIds, journalOnlyBetweenTurns, ...news });
   const rivals = state.civs.filter(civ => civ.id !== player && civ.templateId !== 'barbarians');
   for (const civ of rivals) {
     if (!relation(before, player, civ.id).met && relation(state, player, civ.id).met) {
@@ -52,6 +54,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
   const discoveries = events.filter(e => e.type === 'TECH_UNLOCKED' && e.civId === player);
   const people = events.filter(e => e.type === 'GREAT_PERSON').filter(e => e.civId === player);
   const earned = people.reduce((total, e) => total + (e.count ?? 1), 0);
+  const stages = events.flatMap(e => e.type === 'VICTORY_STAGES_EARNED' && e.civId === player ? e.stageIds : []);
   for (const event of events) {
     switch (event.type) {
       case 'ERA_ADVANCED': {
@@ -92,7 +95,9 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           report(earned === 1 ? 'A Great Person emerges' : earned + ' Great People emerge',
             'Culture from your cities inspired ' + (earned === 1 ? 'a Great Person, awarding a cultural milestone automatically (not a map unit).' : earned + ' Great People, awarding ' + earned + ' cultural milestones automatically (not map units).') +
             (state.conquestOnly ? '' : ' You have ' + human.culturalMilestones + ' milestones. Cultural victory requires ' +
-              CULTURAL_TARGET + ' and control of the United Nations. Next Great Person at ' + nextThreshold + ' empire culture.'), '/assets/events/great-person.webp');
+              CULTURAL_TARGET + ' and control of the United Nations. Next Great Person at ' + nextThreshold + ' empire culture.'), '/assets/events/great-person.webp',
+              false,[player],false,{historyOnly:true,coversStages:['first_milestone','five_milestones','twelve_milestones'],
+                ...(stages.includes('twelve_milestones') && {victoryPath:'cultural'})});
         }
         break;
       case 'DIPLOMACY_CHANGED': {
@@ -141,7 +146,19 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const city = state.cities[id];
         const previousOwner = event.type === 'CITY_FLIPPED' ? event.from : before.cities[id]?.ownerCivId;
         const wasYours = previousOwner === player;
-        if (!city || (!wasYours && city.ownerCivId !== player)) break;
+        if (!city) break;
+        const hasUN = !state.scenarioId && !state.conquestOnly && city.wonders?.includes('united_nations');
+        if (!wasYours && city.ownerCivId !== player) {
+          const newCourt = state.civs.find(c=>c.id === city.ownerCivId && c.templateId !== 'barbarians');
+          if (hasUN && previousOwner && previousOwner !== city.ownerCivId && newCourt &&
+              getTileVisibility(human,city.pos.x,city.pos.y,state.map.width) === 'VISIBLE' &&
+              relation(state,player,city.ownerCivId).met) {
+            const owner = CIVS_BY_ID[newCourt.templateId]!.name;
+            report(owner + ' took the United Nations',owner + ' now controls the United Nations in ' + city.name + '.',
+              '/assets/city-ledger/projects/united_nations.webp',false,[city.ownerCivId],false,{historyOnly:true,victoryPath:'cultural'});
+          }
+          break;
+        }
         const peaceful = event.type === 'CITY_FLIPPED';
         const title = city.name + (wasYours ? ' lost' : peaceful ? ' joins your civilization' : ' captured');
         const standing = state.conquestOnly
@@ -157,8 +174,10 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
             })();
         report(title, city.name + (peaceful ? ' has pledged allegiance to ' : ' is now under the control of ') +
           (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.' +
-          (event.type === 'COMBAT_RESOLVED' ? ' ' + combatGround(event.terrain).summary : '') + standing, '/assets/events/city-allegiance.webp', wasYours,
-          [previousOwner ?? player, city.ownerCivId]);
+          (event.type === 'COMBAT_RESOLVED' ? ' ' + combatGround(event.terrain).summary : '') + standing +
+          (hasUN ? ' Control of the United Nations changed with the city.' : ''), '/assets/events/city-allegiance.webp', wasYours,
+          [previousOwner ?? player, city.ownerCivId],false,hasUN ?
+            {victoryPath:'cultural',coversStages:city.ownerCivId === player ? ['international'] : []} : {});
         break;
       }
       case 'CITY_FOUNDED':
@@ -199,7 +218,19 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const project = BUILDINGS_BY_ID[event.id];
         if (!city || !project || (project.kind !== 'wonder' && !(project.kind === 'module' && city.ownerCivId === player))) break;
         const builder = city.ownerCivId === player ? city.name : relation(state, player, city.ownerCivId).met ? nation(state, city.ownerCivId).name : 'A distant civilization';
-        report(project.name + ' completed', builder + ' completed ' + project.name + '.', '/assets/city-ledger/projects/' + project.id + '.webp', false, [city.ownerCivId], city.ownerCivId !== player);
+        const own = city.ownerCivId === player;
+        const was = before.civs.find(c=>c.id === player)!;
+        const firstModule = project.kind === 'module' && own && !was.spaceshipModules.length && !was.victoryStages?.includes('first_module') &&
+          !notices.some(n=>n.coversStages?.includes('first_module'));
+        const path = project.id === 'united_nations' ? 'cultural' : project.id === 'world_bank' ? 'economic' :
+          project.id === 'apollo_program' || firstModule ? 'tech' : undefined;
+        report(project.name + ' completed', builder + ' completed ' + project.name + '.', '/assets/city-ledger/projects/' + project.id + '.webp',
+          false, [city.ownerCivId], !own, {
+            ...(path && {victoryPath:path}), ...((path || project.kind === 'module') && {historyOnly:true}),
+            ...(own && project.id === 'apollo_program' && {coversStages:['apollo']}),
+            ...(own && project.id === 'united_nations' && {coversStages:['international']}),
+            ...(firstModule && {coversStages:['first_module']}),
+          });
         break;
       }
       case 'DIPLOMACY_OFFER_RECEIVED': {
@@ -269,17 +300,42 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         break;
       }
       case 'SPACESHIP_LOST': {
-        if (event.civId !== player && !relation(state, player, event.civId).met) break;
-        const who = event.civId === player ? 'Your' : nation(state, event.civId).name + '’s';
-        report(who + ' spaceship is lost', (event.byCivId === player ? 'Your forces' : nation(state, event.byCivId)?.name ?? 'An enemy') +
+        const known = event.civId === player || relation(state,player,event.civId).met;
+        // Every court could already see the launched ship's deadline.
+        if (!known && before.civs.find(c=>c.id === event.civId)?.arrivalTurn === undefined) break;
+        const who = event.civId === player ? 'Your' : known ? nation(state,event.civId).name + '’s' : 'A distant civilization’s';
+        const knowsAttacker = event.byCivId === player || (known && relation(state,player,event.byCivId).met);
+        const attacker = event.byCivId === player ? 'Your forces' : knowsAttacker
+          ? nation(state,event.byCivId)?.name ?? 'An enemy' : 'An unidentified force';
+        report(who + ' spaceship is lost', attacker +
           ' took the capital while the ship was in flight. The launch is scrubbed and every module must be built again.',
-          '/assets/events/defeat.webp', event.civId === player, [event.civId, event.byCivId]);
+          '/assets/events/defeat.webp', event.civId === player, knowsAttacker ? [event.civId,event.byCivId] : [event.civId],
+          false,{historyOnly:true,victoryPath:'tech'});
         break;
       }
       case 'CAPITAL_MOVED': {
         if (event.civId !== player) break;
-        const city = state.cities[event.cityId]!;
-        report('The palace moves to ' + city.name, city.name + ' is your new capital. It cannot lose loyalty and anchors your court.', '/assets/events/city-allegiance.webp');
+        const city = state.cities[event.cityId];
+        if (!city?.isCapital || city.ownerCivId !== player) break;
+        const original = state.cities['city_' + human.templateId + '_1'];
+        const displaced = original && original.ownerCivId !== player;
+        const rebuilding = displaced ? ' Open ' + city.name + ' in Cities to reinforce your new capital.' : '';
+        const launch = displaced && !state.scenarioId && !state.conquestOnly &&
+          (human.unlockedTechs.includes('rocketry') || human.spaceshipModules.length)
+          ? ' Recover ' + original.name + ' to launch a spaceship.' : '';
+        let peace = '';
+        if (displaced && relation(state, player, original.ownerCivId).status === 'war') {
+          const rival = state.civs.find(c => c.id === original.ownerCivId)!;
+          if (rival.templateId !== 'barbarians' && !isPlayerSeat(state,rival)) {
+            const terms = assessPeace(state, rival.id, player);
+            if (terms.accept || (terms.price > 0 && terms.price <= human.gold)) {
+              const price = terms.accept ? 'without payment' : 'for ' + terms.price + ' gold';
+              peace = ' ' + nation(state,rival.id).name + ' will currently sign peace ' + price + ' in Diplomacy.';
+            }
+          }
+        }
+        report('The palace moves to ' + city.name, city.name + ' is your capital. Its loyalty is secure.' + rebuilding + peace + launch,
+          '/assets/events/city-allegiance.webp');
         break;
       }
       case 'GLOBAL_ALERT': {
@@ -287,7 +343,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const space = event.project === 'spaceship';
         report(who + (space ? ' launched a spaceship' : ' began the World Bank'),
           (space ? 'The ship is due to arrive on turn ' : 'The bank is due to open on turn ') + event.turn + '.',
-          art('icons', 'victory'), event.civId !== player, [event.civId]);
+          art('icons', 'victory'), event.civId !== player, [event.civId],false,{historyOnly:true,victoryPath:space ? 'tech' : 'economic'});
         break;
       }
     }

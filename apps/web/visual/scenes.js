@@ -1,5 +1,5 @@
 import {
-  applyCommand, MODULES, CULTURAL_TARGET,
+  applyCommand, runAiTurn, MODULES, CULTURAL_TARGET,
   createInitialGameState,
   getTileIndex,
   gridToIso,
@@ -280,6 +280,17 @@ export async function roadSurfaceScene() {
   };
 }
 
+// Play every seat through the simulation so counsel reflects an actual midgame economy and wars.
+export async function prepareCouncilCampaign() {
+  let state = createInitialGameState(2026, 24, 20, 3, 'rome', 'Prince', {worldType:'Frontier', startingForces:'Established'});
+  const humanId = state.civs.find(c => c.isHuman).id;
+  while (!state.winner && (state.turn < 40 || state.civs[state.activeCivIndex].id !== humanId)) {
+    state = runAiTurn(state).nextState;
+  }
+  await saveGameState('autosave', state);
+  return state.turn;
+}
+
 // These saves live only in the audit browser's isolated IndexedDB.
 export async function prepareScene(scene) {
   let state = createInitialGameState(2026, 44, 28, 6, ['foreign-standards', 'war-dispatch'].includes(scene) ? 'greece' : 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
@@ -288,6 +299,31 @@ export async function prepareScene(scene) {
   human.activeTechId = 'pottery';
   home.productionQueue = [{ kind: 'unit', id: 'warrior' }];
   const rival = state.civs.find((c) => !c.isHuman && c.templateId !== 'barbarians');
+  if (scene === 'supply-interruption') {
+    state.turn = 65;
+    const merchant = state.civs.find(c => c !== human && c !== rival && c.templateId !== 'barbarians');
+    for (const civ of [human,merchant]) civ.unlockedTechs.push('iron_working');
+    human.gold = 300;
+    human.unlockedTechs.push('pottery');
+    home.productionQueue = [{kind:'unit',id:'swordsman'}, {kind:'building',id:'granary'}];
+    home.productionProgress = 12;
+    for (const tile of state.map.tiles) if (tile.resource === 'iron') tile.resource = null;
+    const deposit = state.map.tiles.find(t => t.ownerCityId === home.id &&
+      (t.x !== home.pos.x || t.y !== home.pos.y) && ['grassland','hills','plains'].includes(t.terrain));
+    Object.assign(deposit,{resource:'iron',terrain:'hills'});
+    const soldier = Object.values(state.units).find(u => u.ownerCivId === rival.id && u.typeId === 'warrior');
+    soldier.pos = {x:deposit.x,y:deposit.y};
+    const sellerHome = Object.values(state.cities).find(c => c.ownerCivId === merchant.id);
+    const source = state.map.tiles[getTileIndex(sellerHome.pos.x,sellerHome.pos.y,state.map.width)];
+    Object.assign(source,{resource:'iron',terrain:'hills',improvement:'mine'});
+    for (const other of [rival,merchant]) state.diplomacy[pairKey(human.id,other.id)] = {
+      met:true, status:other === rival ? 'war' : 'peace', deals:[], contested:0,
+    };
+    rebuildBorders(state);
+    for (const civ of state.civs) recomputeVisibility(state,civ.id);
+    setBit(human.visibleBitset,getTileIndex(deposit.x,deposit.y,state.map.width));
+    setBit(human.exploredBitset,getTileIndex(deposit.x,deposit.y,state.map.width));
+  }
   if (scene === 'city-growth') home.foodProgress = foodToGrow(home.population);
   if (scene === 'seam-orders') {
     home.pos = { x: 0, y: 14 };

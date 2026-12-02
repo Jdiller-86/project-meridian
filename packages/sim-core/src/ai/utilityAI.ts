@@ -1,7 +1,7 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
-import { culturalObjective, updateOperation } from './operations.js';
+import { culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
@@ -28,10 +28,11 @@ import { declarationMotive, warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
+  computeCityYields,
   getProductionItemCost,
   getAvailableBuilds,
   growthPlots,
-  productionGoldPrice,
+  affordableDefender,
   terraformPlots,
   isProductionAvailable,
   getAvailableTechs,
@@ -348,6 +349,33 @@ export function productionOrder(
   }
   return choose(candidates);
 }
+/** A fast workshop can finish its current ship part and Life Support before a slower city finishes Life Support alone. */
+function lifeSupportOrder(state: GameState, civ: Civilization): PlayerCommand | undefined {
+  if (!civ.unlockedTechs.includes('space_flight') || civ.spaceshipModules.includes('life_support')) return;
+  const cities = Object.values(state.cities).filter(city => city.ownerCivId === civ.id);
+  if (!cities.some(city => city.wonders?.includes('apollo_program')) ||
+      cities.some(city => city.productionQueue.some(order => order.id === 'life_support'))) return;
+
+  const danger = buildThreatMap(state, civ.id);
+  const partCost = getProductionItemCost('wonder', 'life_support', civ);
+  let best: PlayerCommand | undefined;
+  let bestTurns = Infinity;
+  for (const city of cities) {
+    if (danger[getTileIndex(city.pos.x, city.pos.y, state.map.width)]) continue;
+    const current = city.productionQueue[0];
+    const finishingPart = current?.kind === 'wonder' && BUILDINGS_BY_ID[current.id]?.kind === 'module';
+    if (current?.kind === 'wonder' && (!finishingPart || city.productionQueue.length > 1)) continue;
+    const rate = computeCityYields(state, city).prod;
+    if (!rate) continue;
+    const work = partCost + (finishingPart ? getProductionItemCost('wonder', current.id, civ) : 0) - city.productionProgress;
+    const turns = Math.max(finishingPart ? 2 : 1, Math.ceil(work / rate));
+    if (turns >= bestTurns) continue;
+    bestTurns = turns;
+    best = {type: finishingPart ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: 'life_support'};
+  }
+  return best;
+}
+
 function moveToward(
   s: GameState, u: Unit, target: GridCoord,
   knownReachable?: ReturnType<typeof getReachableTiles>, knownPath?: GridCoord[],
@@ -614,6 +642,7 @@ export function runAiTurn(
         }
       }
     }
+    if (plan === 'tech') issue(lifeSupportOrder(state, state.civs[state.activeCivIndex]!));
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
       if (!savingForBank && civ.unlockedTechs.includes(EARTHWORKS_TECH.id)) {
@@ -666,15 +695,8 @@ export function runAiTurn(
         .filter((u) => same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)
         .reduce((n, u) => n + (UNITS_BY_ID[u.typeId]!.defense ?? 0) * (u.isArmy ? 2.25 : 1), 0);
       if (cityThreat > cityGarrison && (!savingForBank || cityGarrison === 0)) {
-        const emergency = available.units
-          .filter((u) => u.attack > 0 && u.domain === 'land' && !u.canFoundCity)
-          .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
-        if (emergency) {
-          const buyPrice = productionGoldPrice(currentCiv, { kind: 'unit', id: emergency.id }, 0);
-          if (canFund(buyPrice)) {
-            issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
-          }
-        }
+        const emergency = affordableDefender(currentCiv, available.units, canFund);
+        if (emergency) issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
       }
       const focus =
         project?.kind === 'wonder' || project?.kind === 'project' || cityThreat > 0
@@ -782,11 +804,14 @@ export function runAiTurn(
         );
       if (underThreat) issue({ type: 'WAKE_UNIT', unitId: sleeper.id });
     }
+    const threatenedUN = threatenedCities.find(city => city.wonders?.includes('united_nations'));
     const siege = (u: Unit) => threatenedCities.some((c) => same(c.pos, u.pos));
     const reserved = new Set<string>();
     // Reserve the strongest combat defender in every owned city so offensives never leave cities empty.
     const cityGuards = new Set<string>();
     const ownCities = Object.values(state.cities).filter((c) => c.ownerCivId === civId);
+    const launchPadId = state.civs[state.activeCivIndex]!.arrivalTurn !== undefined ? 'city_' + civ.templateId + '_1' : undefined;
+    const victorySites = ownCities.filter(city => city.id === launchPadId || city.id === threatenedUN?.id);
     const atWarNow = state.civs.some(
       (c) => c.id !== civId && c.templateId !== 'barbarians' && !isEliminated(state, c) && atWar(state, civId, c.id),
     );
@@ -798,8 +823,8 @@ export function runAiTurn(
             UNITS_BY_ID[b.typeId]!.defense * (b.isArmy ? 3 : 1) -
               UNITS_BY_ID[a.typeId]!.defense * (a.isArmy ? 3 : 1) || a.id.localeCompare(b.id),
         );
-      if (defenders[0]) cityGuards.add(defenders[0].id);
-      if ((city.loyaltyLoss ?? 0) > 0 && defenders[1]) cityGuards.add(defenders[1].id);
+      const keep = victorySites.includes(city) ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : 1;
+      for (const defender of defenders.slice(0, keep)) cityGuards.add(defender.id);
     }
     for (const anchor of own()) {
       if (
@@ -858,9 +883,7 @@ export function runAiTurn(
       }
     }
     for (const city of ownCities) {
-      // Guard the launch pad while the ship is in flight.
-      const launchPad = state.civs[state.activeCivIndex]!.arrivalTurn !== undefined && city.id === 'city_' + civ.templateId + '_1';
-      const neededGuards = launchPad ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
+      const neededGuards = victorySites.includes(city) ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
       if (neededGuards === 0) continue;
       const currentGuards = own().filter(
         (u) => !u.transportId && same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0,
@@ -1095,6 +1118,15 @@ export function runAiTurn(
         .sort((a, b) => distance(state, a.pos, settler.pos) - distance(state, b.pos, settler.pos))[0];
       if (escort) escortTargetByUnit.set(escort.id, settler.pos);
     }
+    const fieldTroops = spareAttackers.filter(u => !escortTargetByUnit.has(u.id) &&
+      !threatenedCities.some(city => distance(state, u.pos, city.pos) <= 4));
+    // Keep three troops for a land assault. Troops staging for war or invading by sea stay together.
+    const canDetach = !activeOp || (activeOp.kind === 'assault' && activeOp.phase === 'attacking' && fieldTroops.length > 3);
+    const blockade = !options?.tacticalOnly && canDetach
+      ? selectResourceBlockade(state, state.civs[state.activeCivIndex]!, fieldTroops, threatMap, activeOp?.targetCivId)
+      : undefined;
+    const hasOtherDefender = (guard: Unit) => own().some(other =>
+      other.id !== guard.id && !other.transportId && same(other.pos, guard.pos) && UNITS_BY_ID[other.typeId]!.attack > 0);
     const orderedUnits = own().sort(
       (a, b) => tacticalActionOrder(a) - tacticalActionOrder(b) || a.id.localeCompare(b.id),
     );
@@ -1143,6 +1175,11 @@ export function runAiTurn(
         continue;
       }
       const unitDef = UNITS_BY_ID[liveU.typeId]!;
+      // The original guard can sortie with cover. Its last replacement must then hold the city.
+      if (unitDef.attack > 0 && !cityGuards.has(liveU.id) &&
+          ownCities.some(city => same(city.pos, liveU.pos)) && !hasOtherDefender(liveU)) {
+        cityGuards.add(liveU.id);
+      }
       // Tactical retreat: pull heavily wounded land units out of enemy threat range toward friendly territory.
       const retreatThreshold = Math.floor(liveU.maxHp * (liveU.veteranTier > 0 ? 0.55 : 0.4));
       if (
@@ -1212,12 +1249,10 @@ export function runAiTurn(
           const cur = state.units[u.id];
           if (!cur || !cur.movesLeft || (cur.attacksUsed ?? 0) >= maxAttacks) break;
           const atkMap = currentReach();
-          const isSoleGuard =
-            cityGuards.has(cur.id) &&
-            own().filter((other) => !other.transportId && same(other.pos, cur.pos) && UNITS_BY_ID[other.typeId]!.attack > 0)
-              .length <= 1;
+          const mustHold = cityGuards.has(cur.id) &&
+            (victorySites.some(city => same(cur.pos, city.pos)) || !hasOtherDefender(cur));
           const attacks = [...atkMap.values()]
-            .filter((t) => t.isAttackTarget && isVisible(state, t.coord) && (!isSoleGuard || t.shot) && (!shotsOnly || t.shot))
+            .filter((t) => t.isAttackTarget && isVisible(state, t.coord) && (!mustHold || t.shot) && (!shotsOnly || t.shot))
             .map((t) => {
               const preview = previewCombat(state, cur.id, t.coord);
               const defender = preview?.defenderId ? state.units[preview.defenderId] : undefined;
@@ -1470,6 +1505,19 @@ export function runAiTurn(
           continue;
         }
       }
+      // A spare regiment can hold an exposed supply while the other troops keep their roles.
+      if (blockade?.unitId === curUnit.id) {
+        if (same(curUnit.pos, blockade.target)) {
+          if (!curUnit.fortified) issue({ type: 'FORTIFY_UNIT', unitId: curUnit.id });
+          continue;
+        }
+        const observer = state.civs[state.activeCivIndex]!;
+        const march = moveToward(state, curUnit, blockade.target, getReachableTiles(state, curUnit.id, undefined, observer), blockade.path);
+        if (march) {
+          issue(march);
+          continue;
+        }
+      }
       // Staging phase: rally spare land attackers near the operation staging point before declaring war.
       if (
         activeOp?.phase === 'staging' &&
@@ -1614,8 +1662,7 @@ export function runAiTurn(
               ),
           ).length;
           const strategic =
-            tile.resource &&
-            RESOURCES_BY_ID[tile.resource]!.category === 'strategic' &&
+            visibleStrategicDeposit(state, state.civs[state.activeCivIndex]!, tile) &&
             tile.connectedResource &&
             tile.ownerCivId &&
             atWar(state, civId, tile.ownerCivId);

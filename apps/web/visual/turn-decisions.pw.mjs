@@ -177,7 +177,7 @@ test('completed research and the last build prompt again on return from AI turns
   await expect(report).toContainText('Technology completed');
   await expect(report.getByRole('listitem')).toHaveText('Granary');
   await report.getByRole('listitem').locator('img').evaluate(img => img.decode());
-  await expect(report).toContainText('1 of 2');
+  await expect(report.locator('small')).toBeHidden();
   await page.keyboard.press('F1');
   await expect(page.locator('#codex-modal')).toBeHidden();
   const reward = report.getByRole('list').getByRole('link', { name: 'Granary', exact: true });
@@ -189,14 +189,11 @@ test('completed research and the last build prompt again on return from AI turns
   await report.getByRole('heading').getByRole('link', { name: 'Pottery' }).click();
   await expect(page.locator('#codex-modal article h3')).toHaveText('Pottery');
   await page.getByRole('button', {name: 'Close Codex'}).click();
-  await expect(report).toContainText('1 of 2');
+  await expect(report.getByRole('heading')).toHaveText('Pottery discovered');
   await expect(orders).toBeHidden();
   await report.getByRole('button', { name: 'Acknowledge' }).click();
-  await expect(report.getByRole('heading')).toHaveText('A Great Person emerges');
-  await expect(report.getByRole('heading')).toBeFocused();
-  await expect(report).toContainText('2 of 2');
-  await report.locator('img').evaluate(image => image.decode());
-  await page.keyboard.press('Escape');
+  await expect(orders).toBeVisible();
+  await expect(report).toBeHidden();
   await expect(orders).toContainText('Turn 2');
   await expect(orders).toContainText('Choose research');
   await expect(orders).toContainText('Choose production');

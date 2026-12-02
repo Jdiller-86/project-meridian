@@ -4,6 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import {
+  affordableDefender,
   applyCommand,
   atWar,
   buildThreatMap,
@@ -295,12 +296,8 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     if (immediateThreat && style !== 'rusher') {
       const defense = garrisonStrength(state, liveCity);
       if (immediateThreat > defense) {
-        const def = getAvailableBuilds(state, liveCity).units
-          .filter((u) => u.attack > 0 && u.domain === 'land')
-          .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
-        if (def && civ().gold >= productionGoldPrice(civ(), { kind: 'unit', id: def.id }, 0)) {
-          issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: def.id });
-        }
+        const defender = affordableDefender(civ(), getAvailableBuilds(state, liveCity).units);
+        if (defender) issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: defender.id });
       }
     }
     const rushList =

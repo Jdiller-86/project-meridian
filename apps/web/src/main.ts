@@ -91,7 +91,7 @@ async function bootstrap(): Promise<void> {
   const shared=campaign.shared;
   let { state, history, campaignId } = campaign;
   if (!shared) recordCampaign(campaignId,state,history);
-  const refreshHistory = bindEventHistory(() => history, () => state);
+  const refreshHistory = bindEventHistory(() => history, () => state, () => hud.openVictoryCounsel());
   sound.setCampaign(state.civs.find(c => c.isHuman)!, campaign.isNew ? 'start' : 'load');
   const hudRoot = document.getElementById('hud')!;
   const openingUnit = (position: GameState, tutorial?: string) => foundingSettler(position)?.id ??

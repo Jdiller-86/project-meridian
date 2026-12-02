@@ -3,6 +3,27 @@
 The simulation suite is the game's balance harness. Victory conditions are measured
 as a distribution, not as a promise that every seed finishes.
 
+## Strategic council release · v1.90.0
+
+The council and strategic-supply update was checked on 310 seeded campaigns. Each suite kept its existing thresholds. AI-only campaigns used seeds 2026–2075. Times were measured on GitHub’s Ubuntu runners.
+
+| Prince Continents | Resolved by T200 | Median winning turn | Economic | Cultural | Spaceflight | Domination | Average AI turn |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Playable Standard, 36×36 | 47/50 | 160 | 21 | 18 | 1 | 7 | 4.21 ms |
+| Reference, 44×28 | 42/50 | 163 | 14 | 21 | 4 | 3 | 4.37 ms |
+| Rotated reference, 44×28 | 45/50 | 165 | 18 | 18 | 8 | 1 | 3.52 ms |
+
+With rotating starts, 18 of 20 Pangaea games, 18 of 20 Archipelago games and 19 of 20 Frontier games finished. All nine automated player profiles passed, with zero rejected orders across the five suites. The results below count wins by the simulated player.
+
+| Difficulty | Economic | Science | Balanced cultural | Conquest | Exploiter |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Settler | 10/10 | 7/10 | 10/10 | 7/10 | — |
+| Prince | 1/10 | 1/10 | 1/10 | 3/20 | 1/10 |
+
+On Standard seed 2028, Roman forces reached Athens on the turn the Greek ship was due. The Roman attack killed a defender. The remaining garrison held and the ship arrived on turn 160. Spaceflight accounted for one of the 47 resolved Standard campaigns, so this result establishes a viable route on the default map while leaving room to improve its frequency.
+
+The simulated player and rival courts now consider lower-cost defenders when their preferred unit would exceed their spending limit. On the previous build, using the corrected simulated buyer against the original rivals retained one science and one cultural win in ten Prince campaigns each. The turn-80 Roman save in the README gives new players a frontier decision to try. Observed human playtests are still needed to measure whether first-time players recognize and act on the advice.
+
 ## Playable Standard and reference outcomes
 
 ```sh
@@ -30,7 +51,7 @@ Review findings and the follow-up plan are in
 
 The victory and behaviour thresholds live in
 `packages/sim-core/src/simulation/outcomeTargets.ts`. The campaign strategy
-update produced these results on seeds 2026–2075 in GitHub Actions.
+update in v1.89.0 produced these results on seeds 2026–2075 in GitHub Actions.
 
 | Six-civilization Prince Continents | Resolved by T200 | Median winning turn | Economic | Cultural | Spaceflight | Domination | Average AI turn |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

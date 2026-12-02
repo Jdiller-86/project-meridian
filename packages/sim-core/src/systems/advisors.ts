@@ -1,5 +1,6 @@
+import { buildThreatMap } from '../ai/tacticalMap.js';
 import { availableInsight } from './researchInsights.js';
-import { isPlayerSeat } from './treasury.js';
+import { ECONOMIC_TARGET, isPlayerSeat } from './treasury.js';
 import { isEliminated } from './victory.js';
 import {
   BUILDINGS_BY_ID,
@@ -14,6 +15,7 @@ import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
 import { assessDeal, assessPeace, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, peaceBlock, relation } from './diplomacy.js';
 import {
+  affordableDefender,
   cityWorkforce,
   growthPlots,
   tileYields,
@@ -245,11 +247,16 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
 
   const visibleHostiles = units.filter(
     (u) =>
-      !u.transportId &&
+      !u.transportId && UNITS_BY_ID[u.typeId]!.attack > 0 &&
       atWar(state, human.id, u.ownerCivId) &&
       getTileVisibility(human, u.pos.x, u.pos.y, state.map.width) === 'VISIBLE',
   );
-  const threatened = cities.find((c) =>
+  const danger = buildThreatMap(state, human.id);
+  const soldiers = units.filter(u => u.ownerCivId === human.id && !u.transportId &&
+    UNITS_BY_ID[u.typeId]!.domain === 'land' && UNITS_BY_ID[u.typeId]!.attack > 0);
+  const exposed = cities.find(city => danger[getTileIndex(city.pos.x, city.pos.y, state.map.width)]! > 0 &&
+    !soldiers.some(u => u.pos.x === city.pos.x && u.pos.y === city.pos.y));
+  const threatened = exposed ?? cities.find((c) =>
     visibleHostiles.some((u) => chebyshevDistance(c.pos, u.pos, state.map.width) <= 2),
   );
   const ready = units.find(
@@ -258,7 +265,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
   const military: Advice = threatened
     ? {
         heading: 'Watch the approaches',
-        message: `My scouts place hostile troops within two squares of ${threatened.name}. Review the garrison before the turn ends.`,
+        message: `Our scouts report a threat to ${threatened.name}. Review its garrison before the turn ends.`,
         action: { label: 'Inspect ' + threatened.name, destination: { cityId: threatened.id } },
       }
     : ready
@@ -342,13 +349,6 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
     };
   }
 
-  const soldiers = units.filter(
-    (u) =>
-      u.ownerCivId === human.id &&
-      !u.transportId &&
-      UNITS_BY_ID[u.typeId]!.domain === 'land' &&
-      UNITS_BY_ID[u.typeId]!.attack > 0,
-  );
   const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
     chebyshevDistance(a, b, state.map.width);
   const post =
@@ -391,22 +391,34 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
         'Garrison ' + post.name,
         { type: 'MOVE_UNIT', unitId: reinforcement.id, path: [{ ...post.pos }] },
       );
-    } else if (threatened && !post.productionQueue.length) {
-      const defender = getAvailableBuilds(state, post)
-        .units.filter((u) => u.domain === 'land' && u.attack > 0)
-        .sort((a, b) => b.defense - a.defense || a.cost - b.cost)[0];
-      if (defender)
-        propose(
+    } else if (threatened) {
+      const {units} = getAvailableBuilds(state, post);
+      const purchase = post === exposed ? affordableDefender(human, units) : undefined;
+      if (purchase) {
+        const gold = productionGoldPrice(human, { kind: 'unit', id: purchase.id }, 0);
+        const fundingAtRisk = human.gold >= ECONOMIC_TARGET && human.gold - gold < ECONOMIC_TARGET &&
+          cities.some(c => c.productionQueue[0]?.id === 'world_bank');
+        const consequence = fundingAtRisk ? 'That would put the World Bank below its funding requirement.' :
+          post.productionQueue.length ? 'The workshop keeps its current order.' : 'The unit can defend the city this turn.';
+        propose(military,
+          `Recruit a ${purchase.name} in ${post.name} immediately for ${gold} gold. ${consequence}`,
+          `Recruit ${purchase.name} · ${gold} gold`,
+          { type: 'BUY_UNIT', cityId: post.id, unitTypeId: purchase.id });
+      } else if (!post.productionQueue.length) {
+        const defender = units.filter(unit => unit.domain === 'land' && unit.attack > 0)
+          .sort((a,b) => b.defense - a.defense || a.cost - b.cost)[0];
+        if (defender) propose(
           military,
           `The workshops stand idle. Commission a ${defender.name} for the defense of ${post.name}.`,
           'Train ' + defender.name,
           { type: 'SET_PRODUCTION', cityId: post.id, kind: 'unit', id: defender.id },
         );
+      }
     }
   }
 
-  // A garrison that already occupies the threatened town can prepare in place.
-  if (!military.order && ready && UNITS_BY_ID[ready.typeId]!.attack > 0) {
+  // In quiet turns a ready garrison can prepare in place.
+  if (!threatened && !military.order && ready && UNITS_BY_ID[ready.typeId]!.attack > 0) {
     const garrison = cities.find((c) => distance(ready.pos, c.pos) === 0);
     if (garrison)
       propose(

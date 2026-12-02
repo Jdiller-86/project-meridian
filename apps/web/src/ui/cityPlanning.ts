@@ -1,10 +1,11 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  ECONOMIC_TARGET, availableResource, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
+  ECONOMIC_TARGET, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
   getProductionItemCost, growthPlots, isProductionAvailable, productionBlock, railwayQuote,
-  type City, type Civilization, type GameState, type ResourceId,
+  type City, type Civilization, type GameState,
 } from '@meridian/sim-core';
 import { cityOutlook } from './loyaltySurvey.js';
+import { missingSupply, supplyDetails } from './productionSupply.js';
 
 type Order = City['productionQueue'][number];
 export type CityPage = 'production' | 'citizens' | 'improvements' | 'loyalty' | 'trade';
@@ -42,9 +43,12 @@ export function productionForecast(state: GameState, city: City, civ: Civilizati
         ? 'Treasury is ' + (ECONOMIC_TARGET - civ.gold) + ' gold below the World Bank requirement.' : 'Unavailable.';
       return {label:name, detail:reason + ' This order leaves the queue next turn.', turns:null, needsOrder:true};
     }
-    const missing = unit?.requiredResources.filter(id => availableResource(state,civ.id,id as ResourceId) < 1) ?? [];
+    const missing = missingSupply(state,civ.id,item).map(id => supplyDetails(state,civ,id));
+    if (missing.length) {
+      const reason = ['Paused. Needs ' + missing.map(d=>d.name).join(', ') + '.', ...missing.map(d=>d.cause)].filter(Boolean).join(' ');
+      return {label:name, detail:reason, turns:null, needsOrder:true, missing};
+    }
     const reason = unit?.canFoundCity && city.population < 2 ? 'Needs population 2.' :
-      missing.length ? 'Needs ' + missing.map(id => RESOURCES_BY_ID[id]!.name).join(', ') + '.' :
       unit?.domain === 'naval' ? 'Needs a clear launch tile.' : 'Requirements are no longer met.';
     return {label:name, detail:'Paused. ' + reason, turns:null, needsOrder:true};
   }

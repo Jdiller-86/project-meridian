@@ -1,3 +1,4 @@
+import { victoryAdvice } from './victoryAdvice.js';
 import { openScenarioAtlas } from './scenarioAtlas.js';
 import { programReward } from './cityPrograms.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, scenarioById } from '@meridian/content';
@@ -45,6 +46,7 @@ export class VictoryPanel {
     private readonly campaignKey: () => string,
     private readonly locate: (pos: GridCoord) => void,
     private readonly reviewProduction: (cityId: string, itemId: string) => void,
+    consultCouncil: () => void,
   ) {
     this.tracking = new VictoryTracking(campaignKey, (path, source) => this.open(path, source));
     const nav = document.getElementById('victory-paths')!;
@@ -64,6 +66,10 @@ export class VictoryPanel {
         this.lastViewer === this.campaignKey() + '/' + human.id ? this.path :
         this.tracking.firstPin() ?? this.openingPath(state, human.id);
       this.open(path, this.toggle);
+    };
+    document.getElementById('victory-counsel')!.onclick = () => {
+      this.close();
+      consultCouncil();
     };
     document.getElementById('victory-close')!.onclick = () => this.close();
     this.screen.addEventListener('close', () => {
@@ -121,10 +127,11 @@ export class VictoryPanel {
     }));
   }
 
-  private open(path: Path, source: HTMLElement) {
+  open(path: Path, source: HTMLElement) {
     this.lastViewer = this.campaignKey() + '/' + this.state().civs.find(c => c.isHuman)!.id;
     this.opener = source;
     this.path = path;
+    document.getElementById('victory-counsel')!.hidden = document.querySelector<HTMLDialogElement>('#advisor-council')!.open || !victoryAdvice(this.state());
     this.screen.showModal();
     this.render();
     this.screen.querySelector('.victory-scroll')!.scrollTop = 0;

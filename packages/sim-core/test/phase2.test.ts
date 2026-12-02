@@ -488,6 +488,40 @@ describe('Six-civ utility turns and diplomacy', () => {
     const afterRecall = runAiTurn(s).nextState;
     expect(afterRecall.units.nearby?.pos).toEqual(rome.pos);
   });
+  it('hands city defense to the remaining troop after a stacked defender attacks', () => {
+    const { s, rome, egypt } = fixture();
+    s.diplomacy[pairKey(rome.ownerCivId, egypt.ownerCivId)] = { status: 'war', met: true, contested: 0, deals: [] };
+    const warrior = s.units.unit_rome_warrior_1!;
+    const infantry = { ...warrior, typeId: 'infantry', pos: rome.pos, movesLeft: 1, fortified: false };
+    const raider = { ...warrior, ownerCivId: egypt.ownerCivId, hp: 1 };
+    s.units = {
+      first: { ...infantry, id: 'first' },
+      second: { ...infantry, id: 'second' },
+      east: { ...raider, id: 'east', pos: { x: 1, y: 10 } },
+      south: { ...raider, id: 'south', pos: { x: 0, y: 11 } },
+    };
+    recomputeVisibility(s, rome.ownerCivId);
+    const result = runAiTurn(s, undefined, { tacticalOnly: true });
+    const attacks = result.events.filter(e => e.type === 'COMBAT_RESOLVED');
+    expect(attacks.map(e => e.attackerId)).toEqual(['first']);
+    expect(result.nextState.units.second).toMatchObject({ pos: rome.pos, fortified: true });
+
+    rome.wonders = ['united_nations'];
+    s.units.reinforcement = { ...infantry, id: 'reinforcement', pos: { x: 0, y: 9 } };
+    const council = runAiTurn(s, undefined, { tacticalOnly: true });
+    for (const id of ['first', 'second', 'reinforcement']) {
+      expect(council.nextState.units[id]?.pos).toEqual(rome.pos);
+    }
+
+    s.units = {
+      bow: { ...infantry, id: 'bow', typeId: 'archer' },
+      east: { ...raider, id: 'east', pos: { x: 2, y: 10 } },
+    };
+    recomputeVisibility(s, rome.ownerCivId);
+    const volley = runAiTurn(s, undefined, { tacticalOnly: true });
+    expect(volley.events).toContainEqual(expect.objectContaining({ type: 'RANGED_ATTACK_RESOLVED', attackerId: 'bow' }));
+    expect(volley.nextState.units.bow?.pos).toEqual(rome.pos);
+  });
   it('wakes resting units under threat, re-queues after rush-buy, offers peace when losing, and preserves last transport', () => {
     // 1. Resting unit wakes up when a wartime enemy approaches within 2 tiles.
     const { s, rome, egypt } = fixture();

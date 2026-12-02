@@ -1,6 +1,8 @@
 import { TECHS_BY_ID } from '@meridian/content';
 import { computeCityYields, computeEmpireIncome, researchCost, type GameState } from '@meridian/sim-core';
 import { inTurns, productionForecast, turnsToFinish } from './cityPlanning.js';
+import { victoryAdvice } from './victoryAdvice.js';
+import { paths } from './victoryPaths.js';
 import type { HistoryEntry } from './eventHistory.js';
 
 export function recentReports(history: HistoryEntry[], turn: number) {
@@ -24,7 +26,7 @@ export function upcomingProjects(state: GameState) {
 }
 
 // Called with the viewing seat's journal, including on shared tables and after loading a save.
-export function renderTurnReport(state: GameState, recent: HistoryEntry[]) {
+export function renderTurnReport(state: GameState, recent: HistoryEntry[], openCounsel: () => void) {
   const fragment = document.createDocumentFragment();
   const add = (label: string, lines: {title: string; body: string}[]) => {
     if (!lines.length) return;
@@ -43,12 +45,26 @@ export function renderTurnReport(state: GameState, recent: HistoryEntry[]) {
     }
     fragment.append(heading, list);
   };
+  const entries = [...recent].reverse();
+  const developments = entries.filter(entry => entry.victoryPath);
+  add('Victory developments', developments);
+  const viewer = state.civs.find(c=>c.isHuman)!;
+  if (developments.some(entry => entry.civIds?.includes(viewer.id))) {
+    const advice = victoryAdvice(state);
+    if (advice) {
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'counsel-link';
+      link.textContent = 'Ask the High Council about ' + paths[advice.primary.path].name;
+      link.onclick = openCounsel;
+      fragment.append(link);
+    }
+  }
   add('Coming up at current output', upcomingProjects(state).map(({label, turns}) => ({
     title: label, body: inTurns(turns),
   })));
-  const entries = [...recent].reverse();
-  add('Foreign affairs', entries.filter(entry => entry.diplomatic));
-  add('Campaign news', entries.filter(entry => !entry.diplomatic));
+  add('Foreign affairs', entries.filter(entry => !entry.victoryPath && entry.diplomatic));
+  add('Campaign news', entries.filter(entry => !entry.victoryPath && !entry.diplomatic));
   if (!recent.length) {
     const quiet = document.createElement('p');
     quiet.textContent = 'No new events since last turn.';

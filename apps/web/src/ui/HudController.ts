@@ -35,6 +35,7 @@ import {
   unitUpgrade,
   unitUpgradeRoster,
   isEliminated,
+  knowsCity,
   canDisembark,
   getNeighbors8,
   computeEmpireIncome,
@@ -149,6 +150,7 @@ export class HudController {
     () => this.actions.campaignKey(),
     pos => this.actions.onSelectUnit(null, pos),
     (cityId, itemId) => this.cities.reviewProduction(cityId, itemId),
+    () => this.council.open(true),
   );
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),
@@ -169,6 +171,12 @@ export class HudController {
       this.victory.close();
       this.diplomacy.openInbox();
     };
+    const showMap = (pos: GridCoord) => {
+      this.deferredPrompt = false;
+      if (this.decisions.open) this.decisions.close();
+      actions.onSelectUnit(null,pos);
+      document.querySelector<HTMLElement>('#app canvas')?.focus({preventScroll:true});
+    };
     this.cities = new CityScreen(actions.dispatch, () => this.state,(home,target)=>{
       this.deferredPrompt=false;
       if (this.decisions.open) this.decisions.close();
@@ -187,7 +195,7 @@ export class HudController {
       back.onclick=()=>{this.closeSurvey();this.cities.open(home.id,'loyalty');};
       document.getElementById('loyalty-done')!.onclick=()=>{this.closeSurvey();document.querySelector<HTMLElement>('#app canvas')?.focus();};
       back.focus({preventScroll:true});
-    });
+    }, showMap, (partner,resource) => this.diplomacy.openTradeFor(partner,resource));
     this.cityOverview = new CityOverview(() => this.state, (cityId,page) => {
       this.actions.onSelectUnit(null,this.state.cities[cityId]!.pos);
       this.closeSurvey();
@@ -214,7 +222,17 @@ export class HudController {
         const unit = this.state.units[destination.unitId];
         if (unit) this.actions.onSelectUnit(unit.id, unit.pos);
       }
-    });
+    }, (path, source) => {
+      this.victory.open(path,source);
+      document.getElementById('victory-path-name')!.focus();
+    }, action => {
+      if (action.kind === 'research') this.techTree.review(this.state,action.techId);
+      else if (action.kind === 'production') this.cities.reviewProduction(action.cityId,action.itemId);
+      else {
+        const city = this.state.cities[action.cityId];
+        if (city && knowsCity(this.human,city,this.state.map.width)) showMap(city.pos);
+      }
+    }, actions.history, actions.campaignKey);
     document.getElementById('decision-map')!.onclick = () => this.decisions.close();
     document.getElementById('decision-end')!.onclick = () => {
       this.decisions.close();
@@ -297,7 +315,7 @@ export class HudController {
         } });
     }
     const recap = this.actions.takeSharedRecap?.() ?? [];
-    if (recap.length) {
+    if (recap.length && (choices.length || recap.some(entry => !entry.passiveRecap))) {
       const section = document.createElement('section');
       section.id = 'decision-recap';
       const heading = document.createElement('h3');
@@ -326,7 +344,13 @@ export class HudController {
       const entries = recentReports(this.actions.history(), this.state.turn);
       report.querySelector('summary')!.textContent = 'Turn report · ' + entries.length + (entries.length === 1 ? ' event' : ' events');
       report.ontoggle = () => {
-        if (report.open) report.querySelector('div')!.replaceChildren(renderTurnReport(this.state, entries));
+        if (report.open) {
+          this.council.updateNews(true);
+          report.querySelector('div')!.replaceChildren(renderTurnReport(this.state, entries, () => {
+            this.decisions.close();
+            this.openVictoryCounsel();
+          }));
+        }
       };
     }
     this.reviewingEndTurn = endTurn;
@@ -344,6 +368,10 @@ export class HudController {
     }));
     if (!this.decisions.open) this.decisions.showModal();
     list.querySelector('button')?.focus();
+  }
+
+  openVictoryCounsel() {
+    this.council.open(true);
   }
 
   private alertsState?: GameState;
