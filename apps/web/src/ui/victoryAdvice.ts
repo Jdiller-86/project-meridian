@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  canLaunch, cityWorkforce, computeCityYields, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getProductionItemCost, hasBit,
+  buildThreatMap, canLaunch, cityWorkforce, computeCityYields, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getProductionItemCost, getTileIndex, hasBit,
   isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, productionBlock, relation, victoryStageReport,
   type City, type Civilization, type GameState, type ProductionOrder,
 } from '@meridian/sim-core';
@@ -172,6 +172,9 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
     has('temple') ? 'Your Temple can host Festivals of Arts to attract Great People.' : effects.templeCulture ? 'Your civilization’s Temples produce extra culture.' :
     knows('democracy') ? 'Democracy has unlocked the United Nations.' : 'City culture attracts Great People who earn cultural milestones.';
   consider('cultural',cultureLevel,cultureReason,() => {
+    if (holdsUN && buildThreatMap(state,civ.id)[getTileIndex(unitedNations.pos.x,unitedNations.pos.y,state.map.width)]! > 0)
+      return {nextStep:'Reinforce ' + unitedNations.name + '. Enemy forces are within striking distance of the United Nations.',
+        action:{kind:'map',cityId:unitedNations.id}};
     if (holdsUN && milestones >= CULTURAL_TARGET) return {nextStep:'Hold the United Nations through the end of your turn.'};
     if (!holdsUN && (knows('democracy') || milestones >= CULTURAL_TARGET)) {
       if (unitedNations) return knowsCity(civ,unitedNations,state.map.width)

@@ -506,6 +506,13 @@ describe('Six-civ utility turns and diplomacy', () => {
     expect(attacks.map(e => e.attackerId)).toEqual(['first']);
     expect(result.nextState.units.second).toMatchObject({ pos: rome.pos, fortified: true });
 
+    rome.wonders = ['united_nations'];
+    s.units.reinforcement = { ...infantry, id: 'reinforcement', pos: { x: 0, y: 9 } };
+    const council = runAiTurn(s, undefined, { tacticalOnly: true });
+    for (const id of ['first', 'second', 'reinforcement']) {
+      expect(council.nextState.units[id]?.pos).toEqual(rome.pos);
+    }
+
     s.units = {
       bow: { ...infantry, id: 'bow', typeId: 'archer' },
       east: { ...raider, id: 'east', pos: { x: 2, y: 10 } },

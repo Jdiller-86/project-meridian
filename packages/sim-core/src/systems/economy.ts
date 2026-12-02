@@ -94,6 +94,14 @@ export function productionGoldPrice(civ: Civilization, order: City['productionQu
   return calculateRushBuyCost(getProductionItemCost(order.kind, order.id, civ), progress, discount);
 }
 
+export function affordableDefender(civ: Civilization, availableUnits: readonly UnitDef[],
+  canPay: (price: number) => boolean = price => price <= civ.gold) {
+  return availableUnits
+    .filter(unit => unit.domain === 'land' && unit.attack > 0 && !unit.canFoundCity)
+    .sort((a, b) => b.defense - a.defense || b.attack - a.attack)
+    .find(unit => canPay(productionGoldPrice(civ, { kind: 'unit', id: unit.id }, 0)));
+}
+
 export function tileYields(
   tile: Tile,
   civ: Civilization,

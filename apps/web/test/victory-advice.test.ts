@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TECHS_BY_ID } from '@meridian/content';
-import { computeCityYields, createInitialGameState, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, seatPerspective } from '@meridian/sim-core';
+import { computeCityYields, createInitialGameState, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getTileIndex, pairKey, seatPerspective, setBit } from '@meridian/sim-core';
 import { victoryAdvice } from '../src/ui/victoryAdvice.js';
 
 const empire = () => createInitialGameState(8,36,28,3,'rome','Prince',{worldType:'Frontier',startingForces:'Established'});
@@ -89,6 +89,20 @@ describe('victory advice', () => {
     const view=seatPerspective(state,1), before=victoryAdvice(view);
     view.civs[0]!.gold=ECONOMIC_TARGET;
     expect(victoryAdvice(view)).toEqual(before);
+
+    const home=state.cities.city_rome_1!;
+    foreign.wonders=[];
+    home.wonders=['united_nations'];
+    player.culturalMilestones=11;
+    player.visibleBitset.fill(0);
+    const quiet=victoryAdvice(state)!.primary;
+    const raider=Object.values(state.units).find(u=>u.ownerCivId===rival.id && u.typeId==='warrior')!;
+    raider.pos={x:(home.pos.x+1)%state.map.width,y:home.pos.y};
+    state.diplomacy[pairKey(player.id,rival.id)]={met:true,status:'war',contested:0,deals:[]};
+    expect(victoryAdvice(state)?.primary).toEqual(quiet);
+    setBit(player.visibleBitset,getTileIndex(raider.pos.x,raider.pos.y,state.map.width));
+    expect(victoryAdvice(state)?.primary).toMatchObject({path:'cultural',nextStep:expect.stringContaining('Reinforce '+home.name),
+      action:{kind:'map',cityId:home.id}});
   });
 
   it('calls for securing the last original capital and names it only after scouting', () => {

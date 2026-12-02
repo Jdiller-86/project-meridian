@@ -145,7 +145,11 @@ it('assigns a path on an AI turn and uses path-specific research goals', () => {
   const active = result.nextState.civs.find((c) => c.id === event.civId)!;
   expect(active.aiVictoryPath).toBe(event.path);
   const fresh = civ(state, 'greece');
-  expect(victoryTechGoal('tech', fresh)).toBe('space_flight');
+  expect(victoryTechGoal('tech', fresh)).toBe('university');
+  const scholar = { ...fresh, unlockedTechs: [...fresh.unlockedTechs, 'university'] };
+  expect(victoryTechGoal('tech', scholar)).toBe('rocketry');
+  scholar.unlockedTechs.push('rocketry');
+  expect(victoryTechGoal('tech', scholar)).toBe('space_flight');
   expect(victoryTechGoal('cultural', fresh)).toBe('democracy');
   expect(victoryTechGoal('economic', fresh)).toBe('currency');
   expect(victoryTechGoal('domination', fresh)).toBe('bronze_working');

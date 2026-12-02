@@ -82,9 +82,16 @@ can target the scouted host city if it has a field force, a route and freedom
 to attack under its current treaties. Otherwise it chooses among its remaining
 victories and directs research and production toward that goal.
 
-After Space Flight, a science contender compares when each safe workshop can
+A science contender researches University to improve its science output, then
+Rocketry so it can build Apollo while researching the later ship technologies.
+After Space Flight, it compares when each safe workshop can
 finish Life Support. A city can queue it behind a nearly completed ship part
 when that gets the ship ready sooner than starting immediately in a slower city.
+
+When enemy forces approach the United Nations, the host court recalls nearby
+defenders and holds up to three of them in the city. Ranged defenders can fire
+from the garrison. A threatened city that needs an immediate recruit considers
+the strongest defender it can afford under its existing treasury policy.
 
 ## Alliances, tribute and memory
 

@@ -3,6 +3,9 @@
 The simulation suite is the game's balance harness. Victory conditions are measured
 as a distribution, not as a promise that every seed finishes.
 
+The v1.90.0 release notes report the strategic council and supply update against
+the same campaign seeds and thresholds. [Read the release results](https://github.com/Jdiller-86/project-meridian/releases/tag/v1.90.0)
+
 ## Playable Standard and reference outcomes
 
 ```sh
@@ -30,7 +33,7 @@ Review findings and the follow-up plan are in
 
 The victory and behaviour thresholds live in
 `packages/sim-core/src/simulation/outcomeTargets.ts`. The campaign strategy
-update produced these results on seeds 2026–2075 in GitHub Actions.
+update in v1.89.0 produced these results on seeds 2026–2075 in GitHub Actions.
 
 | Six-civilization Prince Continents | Resolved by T200 | Median winning turn | Economic | Cultural | Spaceflight | Domination | Average AI turn |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

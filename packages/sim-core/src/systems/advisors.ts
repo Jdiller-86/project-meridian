@@ -15,6 +15,7 @@ import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { City, GameState } from '../state/types.js';
 import { assessDeal, assessPeace, atWar, availableResource, canOfferAlliance, courtActionBlock, DELEGATION_COST, peaceBlock, relation } from './diplomacy.js';
 import {
+  affordableDefender,
   cityWorkforce,
   growthPlots,
   tileYields,
@@ -391,14 +392,10 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
         { type: 'MOVE_UNIT', unitId: reinforcement.id, path: [{ ...post.pos }] },
       );
     } else if (threatened) {
-      const defenders = getAvailableBuilds(state, post)
-        .units.filter((u) => u.domain === 'land' && u.attack > 0)
-        .sort((a, b) => b.defense - a.defense || a.cost - b.cost);
-      const price = (id: string) => productionGoldPrice(human, { kind: 'unit', id }, 0);
-      const purchase = post === exposed ? defenders.find(unit => price(unit.id) <= human.gold) : undefined;
-      const defender = defenders[0];
+      const {units} = getAvailableBuilds(state, post);
+      const purchase = post === exposed ? affordableDefender(human, units) : undefined;
       if (purchase) {
-        const gold = price(purchase.id);
+        const gold = productionGoldPrice(human, { kind: 'unit', id: purchase.id }, 0);
         const fundingAtRisk = human.gold >= ECONOMIC_TARGET && human.gold - gold < ECONOMIC_TARGET &&
           cities.some(c => c.productionQueue[0]?.id === 'world_bank');
         const consequence = fundingAtRisk ? 'That would put the World Bank below its funding requirement.' :
@@ -407,13 +404,16 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
           `Recruit a ${purchase.name} in ${post.name} immediately for ${gold} gold. ${consequence}`,
           `Recruit ${purchase.name} · ${gold} gold`,
           { type: 'BUY_UNIT', cityId: post.id, unitTypeId: purchase.id });
-      } else if (defender && !post.productionQueue.length)
-        propose(
+      } else if (!post.productionQueue.length) {
+        const defender = units.filter(unit => unit.domain === 'land' && unit.attack > 0)
+          .sort((a,b) => b.defense - a.defense || a.cost - b.cost)[0];
+        if (defender) propose(
           military,
           `The workshops stand idle. Commission a ${defender.name} for the defense of ${post.name}.`,
           'Train ' + defender.name,
           { type: 'SET_PRODUCTION', cityId: post.id, kind: 'unit', id: defender.id },
         );
+      }
     }
   }
 

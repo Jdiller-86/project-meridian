@@ -32,7 +32,7 @@ import {
   getProductionItemCost,
   getAvailableBuilds,
   growthPlots,
-  productionGoldPrice,
+  affordableDefender,
   terraformPlots,
   isProductionAvailable,
   getAvailableTechs,
@@ -695,15 +695,8 @@ export function runAiTurn(
         .filter((u) => same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)
         .reduce((n, u) => n + (UNITS_BY_ID[u.typeId]!.defense ?? 0) * (u.isArmy ? 2.25 : 1), 0);
       if (cityThreat > cityGarrison && (!savingForBank || cityGarrison === 0)) {
-        const emergency = available.units
-          .filter((u) => u.attack > 0 && u.domain === 'land' && !u.canFoundCity)
-          .sort((a, b) => b.defense - a.defense || b.attack - a.attack)[0];
-        if (emergency) {
-          const buyPrice = productionGoldPrice(currentCiv, { kind: 'unit', id: emergency.id }, 0);
-          if (canFund(buyPrice)) {
-            issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
-          }
-        }
+        const emergency = affordableDefender(currentCiv, available.units, canFund);
+        if (emergency) issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
       }
       const focus =
         project?.kind === 'wonder' || project?.kind === 'project' || cityThreat > 0
@@ -811,6 +804,7 @@ export function runAiTurn(
         );
       if (underThreat) issue({ type: 'WAKE_UNIT', unitId: sleeper.id });
     }
+    const threatenedUN = threatenedCities.find(city => city.wonders?.includes('united_nations'));
     const siege = (u: Unit) => threatenedCities.some((c) => same(c.pos, u.pos));
     const reserved = new Set<string>();
     // Reserve the strongest combat defender in every owned city so offensives never leave cities empty.
@@ -827,8 +821,8 @@ export function runAiTurn(
             UNITS_BY_ID[b.typeId]!.defense * (b.isArmy ? 3 : 1) -
               UNITS_BY_ID[a.typeId]!.defense * (a.isArmy ? 3 : 1) || a.id.localeCompare(b.id),
         );
-      if (defenders[0]) cityGuards.add(defenders[0].id);
-      if ((city.loyaltyLoss ?? 0) > 0 && defenders[1]) cityGuards.add(defenders[1].id);
+      const keep = city.id === threatenedUN?.id ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : 1;
+      for (const defender of defenders.slice(0, keep)) cityGuards.add(defender.id);
     }
     for (const anchor of own()) {
       if (
@@ -889,7 +883,7 @@ export function runAiTurn(
     for (const city of ownCities) {
       // Guard the launch pad while the ship is in flight.
       const launchPad = state.civs[state.activeCivIndex]!.arrivalTurn !== undefined && city.id === 'city_' + civ.templateId + '_1';
-      const neededGuards = launchPad ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
+      const neededGuards = launchPad || city.id === threatenedUN?.id ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
       if (neededGuards === 0) continue;
       const currentGuards = own().filter(
         (u) => !u.transportId && same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0,
@@ -1255,9 +1249,10 @@ export function runAiTurn(
           const cur = state.units[u.id];
           if (!cur || !cur.movesLeft || (cur.attacksUsed ?? 0) >= maxAttacks) break;
           const atkMap = currentReach();
-          const isSoleGuard = cityGuards.has(cur.id) && !hasOtherDefender(cur);
+          const mustHold = cityGuards.has(cur.id) &&
+            ((threatenedUN && same(cur.pos, threatenedUN.pos)) || !hasOtherDefender(cur));
           const attacks = [...atkMap.values()]
-            .filter((t) => t.isAttackTarget && isVisible(state, t.coord) && (!isSoleGuard || t.shot) && (!shotsOnly || t.shot))
+            .filter((t) => t.isAttackTarget && isVisible(state, t.coord) && (!mustHold || t.shot) && (!shotsOnly || t.shot))
             .map((t) => {
               const preview = previewCombat(state, cur.id, t.coord);
               const defender = preview?.defenderId ? state.units[preview.defenderId] : undefined;
