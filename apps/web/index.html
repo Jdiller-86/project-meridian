@@ -81,7 +81,7 @@
         <button id="btn-actions" class="hud-btn" popovertarget="header-actions">Menu</button>
         <div id="header-actions" class="topbar-group" role="group" aria-label="Game actions">
           <div class="header-reference">
-            <button id="btn-advisors" data-tip="Review field orders and the High Council’s advice on winning the campaign." class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors</button>
+            <button id="btn-advisors" data-tip="Review field orders and the High Council’s advice on winning the campaign." class="hud-btn" aria-haspopup="dialog" aria-controls="advisor-council"><img class="medal council-seal" src="/assets/advisors/seal.webp" alt="" />Advisors<span id="advisor-news-mark" aria-hidden="true" hidden>!</span></button>
             <button id="btn-victory" data-tip="See the ways to win. Pin one to track your progress while you play." class="hud-btn" aria-controls="victory-screen" aria-haspopup="dialog"><img class="medal" src="/assets/ui/icons/frames/victory.png" alt="" />Victory</button>
             <button id="btn-diplomacy" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" aria-expanded="false"><img class="medal" src="/assets/ui/icons/frames/diplomacy.png" alt="" />Diplomacy</button>
             <button id="btn-codex" class="hud-btn" data-tip="Look up units, technologies, and game rules in the Codex (F1 or ?)." aria-keyshortcuts="F1 ?"><img class="medal" src="/assets/ui/codex/frames/codex_button.png" alt="" />Codex</button>
@@ -460,6 +460,7 @@
         </article>
         <p id="advice-receipt" role="status"></p>
         <footer class="council-orders"><button id="advice-order" class="hud-btn hud-btn-gold" hidden></button><button id="advice-action" class="hud-btn"></button><button id="advice-next" class="hud-btn hud-btn-primary">Next speaker</button></footer>
+        <p id="council-news" tabindex="-1" hidden></p>
         <details id="council-victory" hidden>
           <summary><img src="/assets/ui/icons/frames/victory.png" alt="" width="26" height="26" /><strong>Victory counsel</strong><span id="counsel-favored"></span></summary>
           <p id="counsel-reason"></p>

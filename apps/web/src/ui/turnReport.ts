@@ -5,8 +5,6 @@ import { victoryAdvice } from './victoryAdvice.js';
 import { paths } from './victoryPaths.js';
 import type { HistoryEntry } from './eventHistory.js';
 
-export const victoryStageTitle = 'Victory path goals reached';
-
 export function recentReports(history: HistoryEntry[], turn: number) {
   return history.filter(entry => entry.turn >= turn - 1 && entry.turn <= turn);
 }
@@ -47,13 +45,11 @@ export function renderTurnReport(state: GameState, recent: HistoryEntry[], openC
     }
     fragment.append(heading, list);
   };
-  add('Coming up at current output', upcomingProjects(state).map(({label, turns}) => ({
-    title: label, body: inTurns(turns),
-  })));
   const entries = [...recent].reverse();
-  add('Foreign affairs', entries.filter(entry => entry.diplomatic));
-  add('Campaign news', entries.filter(entry => !entry.diplomatic));
-  if (recent.some(entry => entry.title === victoryStageTitle)) {
+  const developments = entries.filter(entry => entry.victoryPath);
+  add('Victory developments', developments);
+  const viewer = state.civs.find(c=>c.isHuman)!;
+  if (developments.some(entry => entry.civIds?.includes(viewer.id))) {
     const advice = victoryAdvice(state);
     if (advice) {
       const link = document.createElement('button');
@@ -64,6 +60,11 @@ export function renderTurnReport(state: GameState, recent: HistoryEntry[], openC
       fragment.append(link);
     }
   }
+  add('Coming up at current output', upcomingProjects(state).map(({label, turns}) => ({
+    title: label, body: inTurns(turns),
+  })));
+  add('Foreign affairs', entries.filter(entry => !entry.victoryPath && entry.diplomatic));
+  add('Campaign news', entries.filter(entry => !entry.victoryPath && !entry.diplomatic));
   if (!recent.length) {
     const quiet = document.createElement('p');
     quiet.textContent = 'No new events since last turn.';

@@ -232,7 +232,7 @@ export class HudController {
         const city = this.state.cities[action.cityId];
         if (city && knowsCity(this.human,city,this.state.map.width)) showMap(city.pos);
       }
-    });
+    }, actions.history, actions.campaignKey);
     document.getElementById('decision-map')!.onclick = () => this.decisions.close();
     document.getElementById('decision-end')!.onclick = () => {
       this.decisions.close();
@@ -315,7 +315,7 @@ export class HudController {
         } });
     }
     const recap = this.actions.takeSharedRecap?.() ?? [];
-    if (recap.length) {
+    if (recap.length && (choices.length || recap.some(entry => !entry.passiveRecap))) {
       const section = document.createElement('section');
       section.id = 'decision-recap';
       const heading = document.createElement('h3');
@@ -344,10 +344,13 @@ export class HudController {
       const entries = recentReports(this.actions.history(), this.state.turn);
       report.querySelector('summary')!.textContent = 'Turn report · ' + entries.length + (entries.length === 1 ? ' event' : ' events');
       report.ontoggle = () => {
-        if (report.open) report.querySelector('div')!.replaceChildren(renderTurnReport(this.state, entries, () => {
-          this.decisions.close();
-          this.openVictoryCounsel();
-        }));
+        if (report.open) {
+          this.council.updateNews(true);
+          report.querySelector('div')!.replaceChildren(renderTurnReport(this.state, entries, () => {
+            this.decisions.close();
+            this.openVictoryCounsel();
+          }));
+        }
       };
     }
     this.reviewingEndTurn = endTurn;

@@ -67,6 +67,8 @@ Once you have a city, open **Cities** on the map to find idle workshops, stalled
 
 Choose **Advisors → Victory counsel** to see which path fits your empire, why it fits, and what you can do this turn. Select the suggested discovery or city project to review it before giving an order. If an enemy cuts a strategic supply, open the affected city’s Workshop to see how to restore production.
 
+When your empire reaches a major milestone, look for a small mark on **Advisors** or, on a phone, **Turn report**. You can keep giving orders. Open either to read what happened. A rival’s spaceship arrival or World Bank deadline stays on the map while you can still intervene.
+
 To try the council in a running campaign, download the turn-80 Rome save and choose **Load game → Import file**. Read the turn report and decide which city needs your attention before ending the turn. [Download the campaign](https://github.com/Jdiller-86/project-meridian/raw/refs/tags/v1.90.0/docs/verification/strategic-council/rome-antium-frontier-turn-80.meridian.json)
 
 ---

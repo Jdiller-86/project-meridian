@@ -9,7 +9,16 @@ async function toolbar(page, id) {
 test('the mobile chronicle retains discoveries and routine reports in their own save slot', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('discovery'));
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('discovery');
+    const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    state.civs.find(c => c.isHuman).gold = 5100;
+    const rival = state.civs.find(c => !c.isHuman && c.templateId !== 'barbarians');
+    rival.unlockedTechs.push('space_flight');
+    rival.spaceshipModules = ['fuel','propulsion','habitat','life_support'];
+    await saveGameState('autosave',state);
+  });
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-history').click();
@@ -22,9 +31,13 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await page.locator('#btn-end-turn').click();
   await page.locator('#decision-end').click();
   const report = page.getByRole('alertdialog');
+  await expect(report.getByRole('heading')).toHaveText('Pottery discovered');
   await report.getByRole('button', { name: 'Acknowledge' }).click();
-  await report.getByRole('button', { name: 'Acknowledge' }).click();
+  await expect(page.locator('#turn-decisions')).toBeVisible();
+  await expect(report).toBeHidden();
   await page.locator('#decision-map').click();
+  await expect(page.getByRole('button',{name:/Ship arrives on turn 6/})).toBeVisible();
+  await expect(page.locator('#btn-history')).toHaveAccessibleDescription(/Save 5,000 gold/);
   await page.reload();
   await page.locator('#start-continue').click();
   const summary = page.locator('#decision-report');
@@ -33,8 +46,11 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await page.locator('#decision-map').click();
   await page.getByRole('button', {name:'Turn report', exact:true}).click();
   const latest = journal.getByRole('tabpanel', {name:'Turn report'});
+  await expect(latest.getByRole('heading').first()).toHaveText('Victory developments');
   await expect(latest.getByRole('heading', {name:'Campaign news'})).toBeVisible();
   await expect(latest).toContainText('Warrior trained');
+  await expect(latest).toContainText('launched a spaceship');
+  await expect(latest.getByText('Save 5,000 gold',{exact:true})).toHaveCount(1);
   expect(await latest.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await journal.screenshot({path:info.outputPath('turn-report-phone.png')});
   await journal.getByRole('tab', {name:'All events'}).click();
@@ -140,6 +156,23 @@ test('a newly earned victory goal leads from the turn report to voluntary counci
   await page.locator('#start-continue').click();
   const orders = page.locator('#turn-decisions');
   if (await orders.isVisible()) await page.locator('#decision-map').click();
+  const marker = page.locator('#advisor-news-mark');
+  await expect(page.locator('#btn-history #advisor-news-mark')).toBeVisible();
+  await expect(page.locator('#btn-history')).toHaveAccessibleDescription(/Save 5,000 gold/);
+  await page.setViewportSize({width:1280,height:900});
+  const advisors = page.getByRole('button',{name:'Advisors',exact:true});
+  await expect(advisors.locator('#advisor-news-mark')).toBeVisible();
+  await expect(advisors).toHaveAccessibleDescription(/Save 5,000 gold/);
+  await advisors.click();
+  await expect(page.locator('#council-victory > summary')).toBeFocused();
+  await expect(page.locator('#council-news')).toContainText('Save 5,000 gold');
+  await page.getByRole('button',{name:'Close High Council'}).click();
+  await expect(marker).toBeHidden();
+  await page.reload();
+  await page.locator('#start-continue').click();
+  if (await orders.isVisible()) await page.locator('#decision-map').click();
+  await expect(marker).toBeHidden();
+  await page.setViewportSize({width:390,height:844});
   const history = page.locator('#event-history');
   await page.locator('#btn-history').click();
   await history.getByRole('tab',{name:'Turn report'}).click();

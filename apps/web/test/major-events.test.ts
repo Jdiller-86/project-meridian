@@ -1,8 +1,68 @@
 import { expect, it } from 'vitest';
-import { createInitialGameState, pairKey, seatPerspective, type SimEvent } from '@meridian/sim-core';
+import { createInitialGameState, getTileIndex, pairKey, seatPerspective, setBit, type SimEvent } from '@meridian/sim-core';
 import { majorEvents } from '../src/ui/majorEvents.js';
 
 import { campaignEvents, restoreHistory } from '../src/ui/eventHistory.js';
+
+it('quietly records routine progress and preserves the path only for significant goals earned by this seat', () => {
+  const {before,state,human,rival} = campaign();
+  const batch: SimEvent[] = [
+    {type:'GREAT_PERSON',civId:human.id},
+    {type:'VICTORY_STAGES_EARNED',civId:human.id,stageIds:['first_milestone','large_reserve','first_reserve']},
+    {type:'VICTORY_STAGES_EARNED',civId:rival.id,stageIds:['rival_capital']},
+  ];
+  const {notices,records} = campaignEvents(before,state,batch);
+  expect(notices).toEqual([]);
+  expect(records.every(row=>row.passiveRecap)).toBe(true);
+  expect(records.filter(row=>row.victoryPath)).toMatchObject([{victoryPath:'economic',victoryStage:true,body:'Save 5,000 gold',civIds:[human.id]}]);
+  expect(records.find(row=>row.body === 'Save 100 gold')?.victoryPath).toBeUndefined();
+  expect(records.some(row=>row.body === 'Earn a cultural milestone')).toBe(false);
+  expect(restoreHistory(records,state)).toEqual(records);
+  const seat = state.civs.findIndex(c=>c.id === rival.id);
+  expect(campaignEvents(seatPerspective(before,seat),seatPerspective(state,seat),batch).records)
+    .toMatchObject([{victoryPath:'domination',civIds:[rival.id]}]);
+});
+
+it('records one quiet spacecraft milestone per project and never names an unmet attacker', () => {
+  const {before,state,human,rival,home} = campaign();
+  const {records,notices} = campaignEvents(before,state,[
+    {type:'PRODUCTION_COMPLETED',kind:'project',id:'fuel',cityId:home.id},
+    {type:'PRODUCTION_COMPLETED',kind:'project',id:'propulsion',cityId:home.id},
+    {type:'VICTORY_STAGES_EARNED',civId:human.id,stageIds:['first_module']},
+    {type:'GLOBAL_ALERT',civId:rival.id,project:'world_bank',turn:50},
+  ]);
+  expect(notices).toEqual([]);
+  expect(records).toHaveLength(3);
+  expect(records.map(e=>e.victoryPath)).toEqual(['tech',undefined,'economic']);
+  const stranger = state.civs.find(c=>c !== human && c !== rival && c.templateId !== 'barbarians')!;
+  state.diplomacy[pairKey(human.id,rival.id)] = {met:true,status:'peace',deals:[],contested:0};
+  before.diplomacy[pairKey(human.id,rival.id)] = state.diplomacy[pairKey(human.id,rival.id)]!;
+  delete state.diplomacy[pairKey(human.id,stranger.id)];
+  const loss = campaignEvents(before,state,[{type:'SPACESHIP_LOST',civId:rival.id,byCivId:stranger.id}]);
+  expect(loss.notices).toEqual([]);
+  expect(loss.records[0]).toMatchObject({victoryPath:'tech',civIds:[rival.id],body:expect.stringContaining('An unidentified force')});
+  delete state.diplomacy[pairKey(human.id,rival.id)];
+  before.civs.find(c=>c.id === rival.id)!.arrivalTurn = 50;
+  expect(campaignEvents(before,state,[{type:'SPACESHIP_LOST',civId:rival.id,byCivId:stranger.id}]).records)
+    .toMatchObject([{title:'A distant civilization’s spaceship is lost',civIds:[],victoryPath:'tech'}]);
+});
+
+it('reports a rival takeover of the United Nations only after the viewing seat witnesses it', () => {
+  const {before,state,human,rival} = campaign();
+  const city = Object.values(state.cities).find(c=>c.ownerCivId === rival.id)!;
+  const successor = state.civs.find(c=>c !== human && c !== rival && c.templateId !== 'barbarians')!;
+  city.wonders = ['united_nations'];
+  city.ownerCivId = successor.id;
+  state.diplomacy[pairKey(human.id,successor.id)] = {met:true,status:'peace',deals:[],contested:0};
+  before.diplomacy[pairKey(human.id,successor.id)] = state.diplomacy[pairKey(human.id,successor.id)]!;
+  const change: SimEvent = {type:'CITY_FLIPPED',cityId:city.id,from:rival.id,to:successor.id};
+  human.visibleBitset.fill(0);
+  expect(campaignEvents(before,state,[change]).records).toEqual([]);
+  setBit(human.visibleBitset,getTileIndex(city.pos.x,city.pos.y,state.map.width));
+  const {records,notices} = campaignEvents(before,state,[change]);
+  expect(notices).toEqual([]);
+  expect(records).toMatchObject([{victoryPath:'cultural',passiveRecap:true,civIds:[successor.id]}]);
+});
 
 it('dates a discovery on an automatic march to the incoming turn', () => {
   const {before, state, human} = campaign();

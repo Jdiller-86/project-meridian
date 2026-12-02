@@ -10,6 +10,7 @@ import {
 import { BUILDINGS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { victoryAdvice, type VictoryRecommendation } from './victoryAdvice.js';
 import { paths, type Path } from './victoryPaths.js';
+import type { HistoryEntry } from './eventHistory.js';
 import './councilVictory.css';
 import { eras } from './codexEntries.js';
 
@@ -31,12 +32,22 @@ export class AdvisorCouncil {
   private readonly counsel = document.querySelector<HTMLDetailsElement>('#council-victory')!;
   private readonly alternative = document.querySelector<HTMLDetailsElement>('#counsel-alternative')!;
 
+  private readonly entry = document.getElementById('btn-advisors')!;
+  private readonly entryTip = this.entry.dataset.tip!;
+  private readonly report = document.getElementById('btn-history')!;
+  private readonly mark = document.getElementById('advisor-news-mark')!;
+  private readonly news = document.getElementById('council-news')!;
+  private readonly compact = matchMedia('(max-width: 1129px)');
+  private readonly receipts = new Map<string,string>();
+
   constructor(
     private readonly issue: (command: PlayerCommand) => SimEvent[] | undefined,
     private readonly state: () => GameState,
     private readonly visit: (destination: AdvisorDestination) => void,
     private readonly showPlan: (path: Path, source: HTMLButtonElement) => void,
     private readonly review: (action: CounselAction) => void,
+    private readonly history: () => HistoryEntry[],
+    private readonly campaignKey: () => string,
   ) {
     const nav = this.dialog.querySelector('nav')!;
     for (const office of seats) {
@@ -62,7 +73,10 @@ export class AdvisorCouncil {
       this.office = upcoming;
       this.refresh();
     };
-    document.getElementById('btn-advisors')!.onclick = () => this.open();
+    this.entry.onclick = () => this.open();
+    this.compact.addEventListener('change', () => this.updateNews());
+    this.report.addEventListener('click', () => this.updateNews(true));
+    this.counsel.ontoggle = () => { if (this.dialog.open && this.counsel.open) this.updateNews(true); };
     this.dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () =>
       this.dialog.close();
     this.dialog.onclick = (e) => {
@@ -76,10 +90,63 @@ export class AdvisorCouncil {
     this.alternative.open = false;
     this.dialog.showModal();
     this.refresh();
-    if (showCounsel && !this.counsel.hidden) {
-      this.counsel.open = true;
-      this.counsel.querySelector('summary')!.focus();
-    } else this.dialog.querySelector<HTMLButtonElement>('#council-offices [aria-pressed=true]')!.focus();
+    if (showCounsel || !this.mark.hidden) {
+      this.updateNews(true);
+      if (!this.counsel.hidden) {
+        this.counsel.open = true;
+        this.counsel.querySelector('summary')!.focus();
+        return;
+      }
+      if (!this.news.hidden) { this.news.focus(); return; }
+    }
+    this.dialog.querySelector<HTMLButtonElement>('#council-offices [aria-pressed=true]')!.focus();
+  }
+
+  updateNews(read = this.dialog.open && this.counsel.open) {
+    const state = this.state();
+    const seat = state.civs.find(c => c.isHuman)!.id;
+    let event: HistoryEntry | undefined;
+    if (!state.scenarioId && !state.winner) {
+      const records = this.history();
+      for (let index = records.length - 1; index >= 0; index--) {
+        const row = records[index]!;
+        if (row.turn < state.turn - 1) break;
+        if (row.turn <= state.turn && row.victoryPath && row.civIds?.includes(seat)) {
+          event = row;
+          break;
+        }
+      }
+    }
+    const message = event ? (event.victoryStage ? 'Victory goal reached · ' + event.body : event.title) : '';
+    const key = 'meridian.council-read.' + this.campaignKey() + '.' + seat;
+    const signature = event && JSON.stringify([event.turn,event.victoryPath,event.title,event.body]);
+    if (signature && !this.receipts.has(key)) {
+      let previous = '';
+      try { previous = localStorage.getItem(key) ?? ''; } catch { /* In-memory play. */ }
+      this.receipts.set(key,previous);
+    }
+    if (read && signature && this.receipts.get(key) !== signature) {
+      this.receipts.set(key,signature);
+      try { localStorage.setItem(key,signature); } catch { /* Acknowledged for this session. */ }
+    }
+    this.news.hidden = !event;
+    if (this.news.textContent !== message) this.news.textContent = message;
+    const summary = this.counsel.querySelector('summary')!;
+    if (event) summary.setAttribute('aria-describedby',this.news.id);
+    else summary.removeAttribute('aria-describedby');
+    this.mark.hidden = !signature || signature === this.receipts.get(key);
+    const target = this.compact.matches ? this.report : this.entry;
+    if (this.mark.parentElement !== target) target.append(this.mark);
+    for (const button of [this.entry,this.report]) {
+      if (button === target && !this.mark.hidden) {
+        button.setAttribute('aria-description',message);
+        button.dataset.tip = message;
+      } else {
+        button.removeAttribute('aria-description');
+        if (button === this.entry) button.dataset.tip = this.entryTip;
+        else delete button.dataset.tip;
+      }
+    }
   }
 
   private renderCounsel(state: GameState) {
@@ -130,6 +197,7 @@ export class AdvisorCouncil {
   }
 
   refresh() {
+    this.updateNews();
     if (!this.dialog.open) return;
     const receipt = this.dialog.querySelector<HTMLElement>('#advice-receipt')!;
     receipt.textContent = '';

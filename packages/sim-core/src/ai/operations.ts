@@ -17,11 +17,11 @@ export function visibleStrategicDeposit(state: GameState, observer: Civilization
 
 /** A lone field detachment can cut a known supply without assembling a siege.
  * Assign at most one regiment, and reassess the position from sight every turn. */
-export function selectResourceBlockade(state: GameState, civ: Civilization, troops: Unit[], threat: Int16Array) {
+export function selectResourceBlockade(state: GameState, civ: Civilization, troops: Unit[], threat: Int16Array, campaignRival?: string) {
   if (!troops.length) return;
   const enemies = new Set(state.civs.filter(other => {
     const pair = relation(state, civ.id, other.id);
-    return other.templateId !== 'barbarians' && pair.met && pair.status === 'war';
+    return (!campaignRival || campaignRival === other.id) && other.templateId !== 'barbarians' && pair.met && pair.status === 'war';
   }).map(other => other.id));
   if (!enemies.size) return;
   const deposits = state.map.tiles.filter(tile => tile.ownerCivId && enemies.has(tile.ownerCivId) &&

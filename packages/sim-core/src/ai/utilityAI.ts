@@ -810,6 +810,8 @@ export function runAiTurn(
     // Reserve the strongest combat defender in every owned city so offensives never leave cities empty.
     const cityGuards = new Set<string>();
     const ownCities = Object.values(state.cities).filter((c) => c.ownerCivId === civId);
+    const launchPadId = state.civs[state.activeCivIndex]!.arrivalTurn !== undefined ? 'city_' + civ.templateId + '_1' : undefined;
+    const victorySites = ownCities.filter(city => city.id === launchPadId || city.id === threatenedUN?.id);
     const atWarNow = state.civs.some(
       (c) => c.id !== civId && c.templateId !== 'barbarians' && !isEliminated(state, c) && atWar(state, civId, c.id),
     );
@@ -821,7 +823,7 @@ export function runAiTurn(
             UNITS_BY_ID[b.typeId]!.defense * (b.isArmy ? 3 : 1) -
               UNITS_BY_ID[a.typeId]!.defense * (a.isArmy ? 3 : 1) || a.id.localeCompare(b.id),
         );
-      const keep = city.id === threatenedUN?.id ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : 1;
+      const keep = victorySites.includes(city) ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : 1;
       for (const defender of defenders.slice(0, keep)) cityGuards.add(defender.id);
     }
     for (const anchor of own()) {
@@ -881,9 +883,7 @@ export function runAiTurn(
       }
     }
     for (const city of ownCities) {
-      // Guard the launch pad while the ship is in flight.
-      const launchPad = state.civs[state.activeCivIndex]!.arrivalTurn !== undefined && city.id === 'city_' + civ.templateId + '_1';
-      const neededGuards = launchPad || city.id === threatenedUN?.id ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
+      const neededGuards = victorySites.includes(city) ? 3 : (city.loyaltyLoss ?? 0) > 0 ? 2 : atWarNow ? 1 : 0;
       if (neededGuards === 0) continue;
       const currentGuards = own().filter(
         (u) => !u.transportId && same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0,
@@ -1123,7 +1123,7 @@ export function runAiTurn(
     // Keep three troops for a land assault. Troops staging for war or invading by sea stay together.
     const canDetach = !activeOp || (activeOp.kind === 'assault' && activeOp.phase === 'attacking' && fieldTroops.length > 3);
     const blockade = !options?.tacticalOnly && canDetach
-      ? selectResourceBlockade(state, state.civs[state.activeCivIndex]!, fieldTroops, threatMap)
+      ? selectResourceBlockade(state, state.civs[state.activeCivIndex]!, fieldTroops, threatMap, activeOp?.targetCivId)
       : undefined;
     const hasOtherDefender = (guard: Unit) => own().some(other =>
       other.id !== guard.id && !other.transportId && same(other.pos, guard.pos) && UNITS_BY_ID[other.typeId]!.attack > 0);
@@ -1250,7 +1250,7 @@ export function runAiTurn(
           if (!cur || !cur.movesLeft || (cur.attacksUsed ?? 0) >= maxAttacks) break;
           const atkMap = currentReach();
           const mustHold = cityGuards.has(cur.id) &&
-            ((threatenedUN && same(cur.pos, threatenedUN.pos)) || !hasOtherDefender(cur));
+            (victorySites.some(city => same(cur.pos, city.pos)) || !hasOtherDefender(cur));
           const attacks = [...atkMap.values()]
             .filter((t) => t.isAttackTarget && isVisible(state, t.coord) && (!mustHold || t.shot) && (!shotsOnly || t.shot))
             .map((t) => {

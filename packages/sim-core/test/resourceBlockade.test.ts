@@ -70,8 +70,10 @@ it('marches a spare regiment to enemy iron, cuts its supply and holds without le
 
 it('uses only revealed, visible supply and stands down for a visible alternative or peace', () => {
   const { state, rome, egypt, iron } = frontier();
-  const select = () => selectResourceBlockade(state, rome, [state.units.patrol!], buildThreatMap(state, rome.id));
+  const select = (campaignRival?: string) => selectResourceBlockade(state, rome, [state.units.patrol!], buildThreatMap(state, rome.id), campaignRival);
   expect(select()?.target).toBe(iron);
+  expect(select(egypt.id)?.target).toBe(iron);
+  expect(select('civ_greece')).toBeUndefined();
   rome.unlockedTechs = rome.unlockedTechs.filter(t => t !== 'iron_working');
   expect(select()).toBeUndefined();
   rome.unlockedTechs.push('iron_working');
