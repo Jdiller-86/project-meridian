@@ -1432,7 +1432,7 @@ export class IsoMapView {
       const badge = this.visibleUnits.find(entry => entry.garrison && hits(entry.badge));
       if (badge?.garrison) return { city: badge.garrison, troop: true };
       const city = this.cityBannerAt(x, y);
-      if (city?.ownerCivId === owner) return { city, troop: false, banner: true };
+      if (city?.ownerCivId === owner) return { city, troop: false };
       // The garrison stands to the right of the buildings. Keep the city center easy to hit.
       const figure = this.visibleUnits.find(entry => entry.garrison &&
         Math.abs(x - entry.sprite.x) <= 14 && hits(entry.sprite));
@@ -1447,7 +1447,8 @@ export class IsoMapView {
   private handleTileClick(screenX: number, screenY: number, tileOnly = false): void {
     const target = this.cityTarget(screenX, screenY, tileOnly);
     if (target && !target.troop) {
-      if (!target.banner && this.reachable.has(target.city.pos.x + ',' + target.city.pos.y)) this.issueOrderTo(target.city.pos);
+      // Match the hover label: a reachable city is a destination, otherwise its ledger opens.
+      if (this.reachable.has(target.city.pos.x + ',' + target.city.pos.y)) this.issueOrderTo(target.city.pos);
       else this.callbacks.onOpenCity?.(target.city.id);
       return;
     }
