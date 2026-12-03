@@ -188,6 +188,7 @@ for (const width of [390, 1440]) {
     await endTurn(page);
     const choose = page.getByRole('button', {name:'Rome · Choose improvement',exact:true});
     await expect(choose).toBeVisible({timeout: 30000});
+    await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
     await page.reload();
     await page.locator('#start-continue').click();
     await choose.click();

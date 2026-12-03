@@ -80,8 +80,9 @@ function credibleSiege(state: GameState, aggressor: string, city: City) {
   // enough attacks to take the site before the defender can reinforce it.
   const tile = state.map.tiles[getTileIndex(city.pos.x,city.pos.y,state.map.width)]!;
   const militia = (siteDefense(state,tile)?.hp ?? 0) > 0 ? 1 : 0;
-  const assaults = attackers.reduce((sum,u) => sum + (UNITS_BY_ID[u.typeId]!.attacksPerTurn ?? 1),0);
-  return assaults >= defenders.length + militia && attackers.some(u => (previewCombat(state,u.id,city.pos)?.winProbability ?? 0) >= 50);
+  const assaults = attackers.filter(u => (previewCombat(state,u.id,city.pos)?.winProbability ?? 0) >= 50)
+    .reduce((sum,u) => sum + (UNITS_BY_ID[u.typeId]!.attacksPerTurn ?? 1),0);
+  return assaults >= Math.max(1, defenders.length + militia);
 }
 
 /** Both direct peace and a pending signature use current ownership, field forces and deliverable domestic supply. */
