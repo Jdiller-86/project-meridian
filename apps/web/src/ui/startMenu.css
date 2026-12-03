@@ -68,17 +68,10 @@
   text-shadow: 0 1px 2px #142421;
 }
 #campaign-choices .start-order { color: #fff1d0; }
-#campaign-choices :is(#start-new,#start-manual) {
+#campaign-choices :is(#start-new,#start-manual,#start-shared,#start-scenarios,#start-settings) {
   min-height: 44px; padding-block: 3px; border: 5px solid transparent;
   border-image: var(--folio-vellum) 12 24 fill / 5px 9px; background: transparent;
   color: #342b20; font-size: clamp(1rem, 1.3vw, 1.15rem); text-shadow: none;
-}
-#campaign-choices :is(#start-shared,#start-scenarios,#start-settings) {
-  min-height: 44px; padding-block: 3px; background: none; color: #293830;
-  text-shadow: none; font-size: clamp(.97rem, 1.2vw, 1.1rem);
-}
-#campaign-choices :is(#start-shared,#start-scenarios,#start-settings):hover {
-  text-decoration: underline; text-underline-offset: .25em;
 }
 .start-order:hover { filter: brightness(1.1); }
 .start-link {
