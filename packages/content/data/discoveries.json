@@ -1,5 +1,8 @@
 {
-  "camp": [{ "kind": "gold", "amount": 25 }],
+  "camp": [
+    { "kind": "gold", "amount": 25 },
+    { "kind": "science", "amount": 12 }
+  ],
   "village": [
     { "kind": "gold", "amount": 25 },
     { "kind": "science", "amount": 12 },

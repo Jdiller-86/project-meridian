@@ -42,7 +42,7 @@ export function stirBarbarians(state: GameState, barbarians: Civilization): SimE
     });
     if (sites.length) {
       const site = sites[Math.floor(nextRandom(state) * sites.length)]!;
-      state.map.tiles = tiles.map(t => t === site ? { ...t, hasBarbarianCamp: true } : t);
+      state.map.tiles = tiles.map(t => t === site ? { ...t, hasBarbarianCamp: true, campSpawnTurn: state.turn } : t);
       spawn(site.x, site.y);
       events.push({ type: 'BARBARIANS_APPEARED', pos: { x: site.x, y: site.y } });
     }

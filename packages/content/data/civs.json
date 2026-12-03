@@ -171,7 +171,7 @@
     "color": "#288061",
     "alwaysOnTrait": {
       "name": "Steppe conquest",
-      "description": "Captured barbarian camps become cities"
+      "description": "Collect gold when you occupy a camp. If it is at least three tiles from every city, it also has a 60% chance to join Mongolia."
     },
     "eraBonuses": {
       "ancient": "+1 Move for Horsemen",

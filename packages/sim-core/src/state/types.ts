@@ -54,6 +54,8 @@ export interface Tile {
   hasRuins: boolean;
   hasVillage?: boolean;
   hasBarbarianCamp?: boolean;
+  /** Wilderness camps incorporate their birth turn in their fixed reward roll. */
+  campSpawnTurn?: number;
   siteDefenseHp?: number; // Full strength until first damaged, including older saves.
 }
 
@@ -134,6 +136,8 @@ export interface AiOperation {
 }
 
 export interface Civilization {
+  /** A non-Mongol court keeps its one camp settlement even if the city is later lost. */
+  campSettlementUsed?: boolean;
   spyReadyTurn?: number;
   pendingEraTech?: TechId;
   victoryStages?: string[];
