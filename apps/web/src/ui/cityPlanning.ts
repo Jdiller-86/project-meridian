@@ -30,10 +30,13 @@ export function productionForecast(state: GameState, city: City, civ: Civilizati
     if (unit?.upgradesTo && available.units.some(u => u.id === unit.upgradesTo))
       return {label:name, detail:'Changes to ' + UNITS_BY_ID[unit.upgradesTo]!.name + ' next turn.', turns:null, needsOrder:false};
     const blocked = productionBlock(state,city,item);
-    if (blocked === 'unavailable') {
-      const reason = item.id === 'world_bank' && civ.gold < ECONOMIC_TARGET
-        ? 'Treasury is ' + (ECONOMIC_TARGET - civ.gold) + ' gold below the World Bank requirement.' : 'Unavailable.';
-      return {label:name, detail:reason + ' This order leaves the queue next turn.', turns:null, needsOrder:true};
+    if (blocked === 'unavailable')
+      return {label:name, detail:'Unavailable. This order leaves the queue next turn.', turns:null, needsOrder:true};
+    if (item.id === 'world_bank') {
+      const shortfall = (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US');
+      const remaining = BUILDINGS_BY_ID.world_bank!.cost - (city.bankTurns ?? 0);
+      return {label:name, detail:'Paused. Save ' + shortfall + ' more gold to resume the final ' +
+        remaining + (remaining === 1 ? ' turn.' : ' turns.'), turns:null, needsOrder:false};
     }
     const missing = missingSupply(state,civ.id,item).map(id => supplyDetails(state,civ,id));
     if (missing.length) {

@@ -33,7 +33,7 @@ export function rivalDeadlines(state: GameState, viewer: Civilization, includeVi
     rows.push({
       path: 'economic', title: name + (funded ? ' · World Bank due on turn ' + due : ' · World Bank funding interrupted'),
       turn: funded ? due : undefined,
-      rule: 'Capture the builder’s capital or cut its treasury below ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold before it opens.',
+      rule: 'Capture the builder’s capital or delay the opening by cutting its treasury below ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold.',
       location: knowsCity(viewer, bank, state.map.width) ? {name: bank.name, pos: bank.pos} : undefined,
     });
   }

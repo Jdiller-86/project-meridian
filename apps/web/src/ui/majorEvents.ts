@@ -373,7 +373,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const who = event.civId === player ? 'You' : relation(state, player, event.civId).met ? nation(state, event.civId).name : 'A distant civilization';
         const space = event.project === 'spaceship';
         report(who + (space ? ' launched a spaceship' : ' began the World Bank'),
-          (space ? 'The ship is due to arrive on turn ' : 'The bank is due to open on turn ') + event.turn + '.',
+          (space ? 'The ship is due to arrive on turn ' : 'If funding holds, the bank is due to open on turn ') + event.turn + '.',
           art('icons', 'victory'), event.civId !== player, [event.civId],false,{historyOnly:true,victoryPath:space ? 'tech' : 'economic'});
         break;
       }

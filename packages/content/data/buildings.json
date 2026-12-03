@@ -271,7 +271,7 @@
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},
-    "description": "Maintain 12,500 gold and complete five turns of construction in your capital."
+    "description": "Complete five funded turns in your capital. If the treasury falls below the victory target, construction pauses until funding returns."
   },
   {
     "id": "apollo_program",

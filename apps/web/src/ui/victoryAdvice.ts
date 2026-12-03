@@ -14,7 +14,7 @@ export interface VictoryAdvice { primary:VictoryRecommendation; alternative?:Vic
 
 const number = (value:number) => value.toLocaleString('en-US');
 
-export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
+export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdvice | undefined {
   const civ = state.civs.find(c => c.isHuman);
   if (!civ || state.winner || state.scenarioId || isEliminated(state,civ)) return;
   const cities = Object.values(state.cities);
@@ -50,21 +50,39 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
   function workshop(id:string, cities:City[] = owned): Step | undefined {
     const kind = BUILDINGS_BY_ID[id]!.kind;
     const project: ProductionOrder = {kind:kind === 'module' ? 'wonder' : kind,id};
-    const eligible = cities.filter(city => {
-      if (!builds.has(city.id)) builds.set(city.id,getAvailableBuilds(state,city));
-      return isProductionAvailable(builds.get(city.id)!,project);
-    });
-    if (!eligible.length) return;
-    const active = eligible.find(city => city.productionQueue.some(item => item.id === id));
-    const host = active ?? eligible.map(city => ({
-      city, turns:workshopTurns(state,city,civ!,[...city.productionQueue,project],builds.get(city.id)!),
-    })).filter(option => Number.isFinite(option.turns))
-      .sort((a,b) => a.turns-b.turns || a.city.id.localeCompare(b.city.id))[0]?.city;
-    if (!host) return {nextStep:'Resolve the stalled production in ' + eligible[0]!.name + ' before queueing ' + projectName(id) + '.'};
+    function rankSites(world:GameState, cities:City[]) {
+      return cities.flatMap(city => {
+        const available = (world === state && builds.get(city.id)) || getAvailableBuilds(world,city);
+        if (world === state) builds.set(city.id,available);
+        if (!isProductionAvailable(available,project)) return [];
+        const position = city.productionQueue.findIndex(item => item.id === id);
+        const queue = position < 0 ? [...city.productionQueue,project] : city.productionQueue.slice(0,position+1);
+        return [{city, position, turns:workshopTurns(world,city,civ!,queue,available)}];
+      }).sort((a,b) => a.turns-b.turns || a.city.id.localeCompare(b.city.id));
+    }
+    const sites = rankSites(state,cities);
+    const best = sites.find(site => site.position >= 0) ?? sites[0];
+    if (!best) return;
+    const host = best.city, active = best.position >= 0;
+    if (!active && !Number.isFinite(best.turns))
+      return {nextStep:'Resolve the stalled production in ' + host.name + ' before queueing ' + projectName(id) + '.'};
     // An existing project leads back to its queue even when a unique wonder is already reserved.
     const action = {kind:'production' as const,cityId:host.id,itemId:id};
-    const verb = !active ? 'Queue ' : active.productionQueue[0]?.id === id ? 'Finish ' : 'Review the queued ';
-    const nextStep = verb + projectName(id) + ' in ' + host.name + '.';
+    const verb = !active ? 'Queue ' : best.position === 0 ? 'Finish ' : 'Review the queued ';
+    let nextStep = verb + projectName(id) + ' in ' + host.name + '.';
+    if (kind === 'module' || id === 'apollo_program') {
+      nextStep += Number.isFinite(best.turns) ? ' About ' + best.turns + (best.turns === 1 ? ' turn' : ' turns') + ' at current output.'
+        : ' Production is paused.';
+      // A queued ship project is reserved empire-wide. Compare other cities as if the player removed it.
+      if (active && best.turns > 1) {
+        const unreserved = {...state, cities:{...state.cities,[host.id]:{...host,
+          productionQueue:host.productionQueue.filter(order => order.id !== id)}}};
+        const faster = rankSites(unreserved,owned.filter(city => city.id !== host.id))[0];
+        if (faster && Number.isFinite(faster.turns) && faster.turns + 1 < best.turns) nextStep += ' If you remove it from ' + host.name + ', ' +
+          faster.city.name + ' could finish it in ' + faster.turns + (faster.turns === 1 ? ' turn' : ' turns') +
+          ' with its current queue.';
+      }
+    }
     if (kind !== 'module' && kind !== 'wonder') return {nextStep,action};
     const available = builds.get(host.id)!;
     const queue = host.productionQueue;
@@ -100,6 +118,7 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
   type Candidate = {path:Path; level:number; evidence:number; reason:string; step:()=>Step};
   const candidates:Candidate[] = [];
   function consider(path:Path, level:number, reason:string, step:()=>Step) {
+    if (selectedPath && path !== selectedPath) return;
     const evidence = stages[path].filter(stage => stage.earned || (stage.metric !== 'cityShare' && stage.value >= stage.target)).length;
     candidates.push({path,level,evidence,reason,step});
   }
@@ -132,7 +151,7 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
 
   const banking = knows('banking'), economics = knows('economics');
   if ((!bank || bank.id === capital?.id) && (capital || !owned.length)) {
-    const underway = capital?.productionQueue[0]?.id === 'world_bank' && funded;
+    const underway = capital?.productionQueue[0]?.id === 'world_bank';
     const reserveStage = stages.economic.find(s => s.id === 'large_reserve')!;
     const coast = effects.coastGold && (owned.length ? owned.some(city => cityWorkforce(state,city).plots.some(p => p.tile.terrain === 'coast')) :
       state.map.tiles.some((tile,index) => tile.terrain === 'coast' && hasBit(civ.visibleBitset,index)));
@@ -140,14 +159,15 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
       civ.gold >= reserveStage.target || (reserveStage.earned && civ.gold >= reserveStage.target / 2) ? 4 :
       banking || has('bank') ? 3 : has('market') || effects.interest ? 2 : coast ? 1 : 0;
     const treasury = number(civ.gold) + ' of ' + number(ECONOMIC_TARGET) + ' gold';
-    const bankReason = underway ? 'Your capital is building the World Bank with the treasury funded.' :
+    const bankReason = underway ? (funded ? 'Your capital is building the World Bank with the treasury funded.' :
+      'Your World Bank is paused. Its completed construction turns are saved.') :
       bank ? 'The World Bank already stands in your capital.' : bankLevel >= 4 ? 'Your treasury holds ' + treasury + '.' :
       banking ? 'Banking earns interest on your treasury of ' + number(civ.gold) + ' gold.' :
       has('market') ? 'Your Market can host Trade Fairs to grow the treasury.' :
       effects.interest ? 'Your treasury earns interest from the start of the campaign.' :
       coast ? 'Your civilization earns extra gold from worked coastal tiles.' : 'Your treasury holds ' + treasury + '.';
     consider('economic',bankLevel,bankReason,() => {
-      if (bank) return {nextStep:pathStatus(state,civ,'economic').action};
+      if (bank || underway) return {nextStep:pathStatus(state,civ,'economic').action};
       if (funded && economics && capital) return workshop('world_bank',[capital]) ?? {nextStep:pathStatus(state,civ,'economic').action};
       if (!economics && (bankLevel >= 4 || !knows('currency'))) return research(bankLevel >= 4 ? 'economics' : 'currency');
       return workshop(has(venue('trade_fair')) ? 'trade_fair' : 'market') ??

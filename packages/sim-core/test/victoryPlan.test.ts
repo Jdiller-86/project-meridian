@@ -204,12 +204,12 @@ it('locks AI victory path to domination in conquestOnly and isolates queuedElsew
   ).toBe(true);
 });
 
-it('queues Life Support behind a nearly finished module in the faster workshop', () => {
+it.each(['life_support', 'propulsion'])('queues %s behind a nearly finished module in the faster workshop', part => {
   const state = game();
   const active = state.civs[state.activeCivIndex]!;
   active.aiVictoryPath = 'tech';
   active.unlockedTechs.push('rocketry', 'computers', 'space_flight');
-  active.spaceshipModules = ['propulsion', 'habitat'];
+  active.spaceshipModules = ['propulsion', 'habitat', 'life_support'].filter(id => id !== part);
   const capital = ownedCity(state, active.id);
   capital.wonders = ['apollo_program'];
   capital.buildings.push('factory', 'power_plant');
@@ -225,6 +225,6 @@ it('queues Life Support behind a nearly finished module in the faster workshop',
 
   const result = runAiTurn(state);
   expect(result.events.some(event => event.type === 'COMMAND_REJECTED')).toBe(false);
-  expect(result.nextState.cities[capital.id]!.productionQueue[0]?.id).toBe('life_support');
-  expect(result.nextState.cities[town.id]!.productionQueue.some(order => order.id === 'life_support')).toBe(false);
+  expect(result.nextState.cities[capital.id]!.productionQueue[0]?.id).toBe(part);
+  expect(result.nextState.cities[town.id]!.productionQueue.some(order => order.id === part)).toBe(false);
 });

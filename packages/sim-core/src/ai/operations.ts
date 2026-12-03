@@ -5,7 +5,7 @@ import { atWar, civPower, hasActiveTruce, relation } from '../systems/diplomacy.
 import { knownPower, warDesire } from './warPlanning.js';
 import { computeEffectiveStrength, siteDefense } from '../systems/combat.js';
 import { findPath, routeTurns } from '../systems/pathfinding.js';
-import { CULTURAL_TARGET, isEliminated, originalCapitalIds } from '../systems/victory.js';
+import { CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, originalCapitalIds } from '../systems/victory.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
 
 const dist = (s: GameState, a: GridCoord, b: GridCoord) => chebyshevDistance(a, b, s.map.width);
@@ -90,7 +90,7 @@ function interventionWindow(state: GameState, observer: Civilization, city: City
   if (owner.arrivalTurn !== undefined && city.id === 'city_' + owner.templateId + '_1') {
     return owner.arrivalTurn - state.turn + Number(state.civs.findIndex(c => c.id === observer.id) < state.civs.findIndex(c => c.id === owner.id));
   }
-  if (hasBit(observer.visibleBitset,city.pos.y * state.map.width + city.pos.x) && city.productionQueue[0]?.id === 'world_bank')
+  if (owner.gold >= ECONOMIC_TARGET && hasBit(observer.visibleBitset,city.pos.y * state.map.width + city.pos.x) && city.productionQueue[0]?.id === 'world_bank')
     return BUILDINGS_BY_ID.world_bank!.cost - (city.bankTurns ?? 0);
 }
 

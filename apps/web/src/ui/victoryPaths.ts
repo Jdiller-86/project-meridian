@@ -13,7 +13,7 @@ export const paths = {
     rule: 'Build the Apollo Program, then the four ship modules as their technologies arrive (Rocketry, Computers, Space Flight), and launch from your original capital. Defend it until arrival.' },
   economic: { name: 'Economic', image: '/assets/city-ledger/projects/world_bank.webp',
     objective: 'Amass ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold and hold the World Bank in your capital.',
-    rule: 'Economics unlocks the World Bank. Keep your gold at or above the target throughout its ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns of construction.' },
+    rule: 'Economics unlocks the World Bank. Each turn at or above the gold target completes one of its ' + BUILDINGS_BY_ID.world_bank!.cost + ' construction turns. If funds dip, construction pauses until they recover.' },
   cultural: { name: 'Cultural', image: '/assets/city-ledger/projects/united_nations.webp',
     objective: 'Earn ' + CULTURAL_TARGET + ' milestones and hold the United Nations.',
     rule: 'Your cities’ culture fills an empire-wide pool that automatically attracts Great People (+1 milestone each — not a unit on the map). Wonders and cities gained through loyalty also earn milestones. Build or capture the United Nations to secure the wonder.' },
@@ -123,7 +123,8 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path, view
       'Found your capital to begin building an economy.') :
       elsewhere ? 'The World Bank already stands outside your capital. Pursue another victory path.' :
       !bank && !knows('economics') ? 'Research Economics to unlock the World Bank.' :
-      !rich ? 'Save another ' + (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US') + ' gold.' :
+      !rich ? 'Save another ' + (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US') +
+        (building ? ' gold to resume construction. Completed turns are saved.' : ' gold.') :
       bank ? end : building ? 'Keep your treasury at or above the required minimum while construction finishes.' :
       'Queue the World Bank in ' + capital.name + ' and keep your treasury at the target for ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns.';
     return { metric: funds, action, standing: funds + (bank && knownCapital ? ' · World Bank in ' + capital.name : ' · World Bank ' + bankStatus.toLowerCase()),

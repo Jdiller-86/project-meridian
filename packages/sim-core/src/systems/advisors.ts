@@ -398,7 +398,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
         const gold = productionGoldPrice(human, { kind: 'unit', id: purchase.id }, 0);
         const fundingAtRisk = human.gold >= ECONOMIC_TARGET && human.gold - gold < ECONOMIC_TARGET &&
           cities.some(c => c.productionQueue[0]?.id === 'world_bank');
-        const consequence = fundingAtRisk ? 'That would put the World Bank below its funding requirement.' :
+        const consequence = fundingAtRisk ? 'That would pause the World Bank until the treasury recovers.' :
           post.productionQueue.length ? 'The workshop keeps its current order.' : 'The unit can defend the city this turn.';
         propose(military,
           `Recruit a ${purchase.name} in ${post.name} immediately for ${gold} gold. ${consequence}`,

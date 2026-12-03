@@ -1,4 +1,4 @@
-import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
+import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
 import { canIntervene, culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
@@ -32,12 +32,14 @@ import {
   computeCityYields,
   getProductionItemCost,
   getAvailableBuilds,
+  productionBlock,
   growthPlots,
   affordableDefender,
   terraformPlots,
   isProductionAvailable,
   getAvailableTechs,
   computeEmpireIncome,
+  workshopTurns,
 } from '../systems/economy.js';
 import { armyCandidates, canDisembark, canEmbark, findPath, getReachableTiles, getTileMoveCost, reachablePath } from '../systems/pathfinding.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
@@ -347,29 +349,30 @@ export function productionOrder(
   }
   return choose(candidates);
 }
-/** A fast workshop can finish its current ship part and Life Support before a slower city finishes Life Support alone. */
-function lifeSupportOrder(state: GameState, civ: Civilization): PlayerCommand | undefined {
-  if (!civ.unlockedTechs.includes('space_flight') || civ.spaceshipModules.includes('life_support')) return;
+function spaceProjectOrder(state: GameState, civ: Civilization, id: string): PlayerCommand | undefined {
+  const unlock = BUILDINGS_BY_ID[id]!.unlockTech;
+  if ((unlock && !civ.unlockedTechs.includes(unlock)) || civ.spaceshipModules.includes(id)) return;
   const cities = Object.values(state.cities).filter(city => city.ownerCivId === civ.id);
-  if (!cities.some(city => city.wonders?.includes('apollo_program')) ||
-      cities.some(city => city.productionQueue.some(order => order.id === 'life_support'))) return;
+  const hasApollo = cities.some(city => city.wonders?.includes('apollo_program'));
+  if (id === 'apollo_program' ? hasApollo : !hasApollo) return;
+  if (cities.some(city => city.productionQueue.some(order => order.id === id))) return;
 
   const danger = buildThreatMap(state, civ.id);
-  const partCost = getProductionItemCost('wonder', 'life_support', civ);
+  const project = {kind:'wonder' as const, id};
   let best: PlayerCommand | undefined;
   let bestTurns = Infinity;
   for (const city of cities) {
     if (danger[getTileIndex(city.pos.x, city.pos.y, state.map.width)]) continue;
-    const current = city.productionQueue[0];
-    const finishingPart = current?.kind === 'wonder' && BUILDINGS_BY_ID[current.id]?.kind === 'module';
-    if (current?.kind === 'wonder' && (!finishingPart || city.productionQueue.length > 1)) continue;
-    const rate = computeCityYields(state, city).prod;
-    if (!rate) continue;
-    const work = partCost + (finishingPart ? getProductionItemCost('wonder', current.id, civ) : 0) - city.productionProgress;
-    const turns = Math.max(finishingPart ? 2 : 1, Math.ceil(work / rate));
-    if (turns >= bestTurns) continue;
-    bestTurns = turns;
-    best = {type: finishingPart ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: 'life_support'};
+    const builds = getAvailableBuilds(state,city);
+    if (!isProductionAvailable(builds,project)) continue;
+    // A busy workshop can finish its committed wonder and a part before a slow city finishes the part alone.
+    const append = city.productionQueue[0]?.kind === 'wonder';
+    const queue = append ? [...city.productionQueue,project] : [project];
+    const turns = workshopTurns(state, city, civ, queue, builds);
+    if (turns < bestTurns) {
+      bestTurns = turns;
+      best = {type:append ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId:city.id, ...project};
+    }
   }
   return best;
 }
@@ -662,7 +665,9 @@ export function runAiTurn(
         }
       }
     }
-    if (plan === 'tech') issue(lifeSupportOrder(state, state.civs[state.activeCivIndex]!));
+    if (plan === 'tech' && civ.unlockedTechs.includes('rocketry')) {
+      for (const id of ['apollo_program', ...MODULES]) issue(spaceProjectOrder(state, state.civs[state.activeCivIndex]!, id));
+    }
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
       if (!savingForBank && civ.unlockedTechs.includes(EARTHWORKS_TECH.id)) {
@@ -790,7 +795,9 @@ export function runAiTurn(
         (freshProject?.kind !== 'wonder' || (priority.id === 'world_bank' && freshProject.id !== 'world_bank'))
       )
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
-      else if (!freshEligible) issue(productionOrder(state, freshCity, plan));
+      else if (!freshEligible &&
+        !(plan === 'economic' && freshProject?.id === 'world_bank' && productionBlock(state, freshCity, freshProject) === 'waiting'))
+        issue(productionOrder(state, freshCity, plan));
     }
     }
     for (const order of unitUpgradeRoster(state, civId)) {

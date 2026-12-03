@@ -357,6 +357,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
 export function getAvailableBuilds(
   state: GameState,
   city: City,
+  treasury?: number,
 ): {
   units: UnitDef[];
   buildings: BuildingDef[];
@@ -391,7 +392,7 @@ export function getAvailableBuilds(
       const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
       return built < capacity && (built + queued < capacity || city.productionQueue.some(p => p.id === b.id));
     }
-    if (b.id === 'world_bank' && (!city.isCapital || (civ?.gold ?? 0) < ECONOMIC_TARGET))
+    if (b.id === 'world_bank' && (!city.isCapital || (treasury ?? civ?.gold ?? 0) < ECONOMIC_TARGET))
       return false;
     if (
       b.kind === 'module' &&
@@ -421,6 +422,9 @@ export function isProductionAvailable(builds: ReturnType<typeof getAvailableBuil
  */
 export function productionBlock(state: GameState, city: City, item: City['productionQueue'][number]): 'waiting' | 'unavailable' | null {
   if (isProductionAvailable(getAvailableBuilds(state, city), item)) return null;
+  // An already commissioned Bank can regain its funding. A lost capital or wonder race cannot.
+  if (item.id === 'world_bank' && city.productionQueue.some(order => order.id === item.id) &&
+      isProductionAvailable(getAvailableBuilds(state, city, ECONOMIC_TARGET), item)) return 'waiting';
   if (item.kind !== 'unit') return 'unavailable';
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
   const def = UNITS_BY_ID[item.id];
@@ -657,9 +661,11 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
       available = activeItem && isProductionAvailable(getAvailableBuilds(state, city), activeItem);
     }
     if (activeItem && !available) {
-      // Waiting on growth or a free launch tile: keep stockpiling up to the cost.
-      const cost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
-      city.productionProgress = Math.min(cost, city.productionProgress + yields.prod);
+      // Units can stockpile production. The Bank counts only funded turns.
+      if (activeItem.id !== 'world_bank') {
+        const cost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
+        city.productionProgress = Math.min(cost, city.productionProgress + yields.prod);
+      }
     } else if (activeItem?.id === 'world_bank') {
       city.bankTurns = (city.bankTurns ?? 0) + 1;
       city.productionProgress = city.bankTurns;

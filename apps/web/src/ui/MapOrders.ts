@@ -237,7 +237,7 @@ export class MapOrders {
     const builds = getAvailableBuilds(state, city);
     const forecast = productionForecast(state, city, civ, computeCityYields(state, city).prod, builds);
     const head = city.productionQueue[0];
-    const replace = !!head && forecast.needsOrder && !isProductionAvailable(builds, head);
+    const replace = !!head && (forecast.needsOrder || head.id === 'world_bank') && !isProductionAvailable(builds, head);
     const enqueue = !!head && !replace;
     const current = orderSection('current', 'Current production');
     this.body.append(current);

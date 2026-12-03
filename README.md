@@ -20,7 +20,7 @@ Project Meridian is a streamlined, classic-feeling 4X strategy game painted in a
 
 - **Domination** — Conquer or flip every original capital. Ordinary towns do not block victory.
 - **Spaceflight** — Build the Apollo Program and four spaceship modules as late-era research unlocks them, launch from your original capital with Space Flight, and hold it until the ship arrives.
-- **Economic** — Amass 12,500 gold and construct the World Bank in your capital.
+- **Economic** — Amass 10,000 gold and construct the World Bank in your capital.
 - **Cultural** — Earn 15 cultural milestones through wonders and Great People, and hold the United Nations.
 
 Play solo across eight difficulty levels and 10 handcrafted scenarios, or play with 2–6 friends via local **Hot Seat** or **Private Online Rooms**.
