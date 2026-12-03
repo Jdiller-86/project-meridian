@@ -152,7 +152,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | Barbarian camps convert into friendly cities | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |
 | **England** | `+1` Move for all Naval units | `+1` Defense for Archers | Half-cost Navigation (also when entering Medieval) | `+1` Naval Combat Support | `+2` Gold from Coastal tiles |
-| **America** | Starts with a Great Person; faster Settlers | `+1.7%` Gold interest/turn | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
+| **America** | Starts with a Great Person; faster Settlers | `+1.75%` Gold interest/turn (up to 150 Gold) | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
 
 ---
 

@@ -8,6 +8,7 @@
   },
   "economy": {
     "bankruptcySalesPerTurn": 1,
+    "interestCap": 150,
     "starvation": true,
     "victoryGold": 12500,
     "starvationGraceTurns": 5

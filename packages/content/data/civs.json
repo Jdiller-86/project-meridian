@@ -280,7 +280,7 @@
       "description": "Starts with a Great Person and trains Settlers faster"
     },
     "eraBonuses": {
-      "ancient": "+1.7% treasury interest per turn (up to 240g)",
+      "ancient": "+1.75% treasury interest per turn (up to 150g)",
       "medieval": "+1 Food on Plains",
       "industrial": "+50% factory production",
       "modern": "25% cheaper unit rush buys"
@@ -319,7 +319,7 @@
     "effects": {
       "startingGreatPeople": 1,
       "settlerProduction": 0.5,
-      "interest": 0.017,
+      "interest": 0.0175,
       "medievalPlainsFood": 1,
       "factoryOutput": 0.5,
       "unitRushDiscount": 0.25

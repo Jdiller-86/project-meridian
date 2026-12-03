@@ -552,8 +552,7 @@ export function computeEmpireIncome(
   const baseInterest = CIVS_BY_ID[civ.templateId]?.effects.interest ?? 0;
   const bankingInterest = civ.unlockedTechs.includes('banking') ? 0.01 : 0;
   const interestRate = Math.max(baseInterest, bankingInterest);
-  const interestCap = baseInterest > 0 ? 240 : 150;
-  let gold = Math.min(interestCap, Math.floor(civ.gold * interestRate));
+  let gold = Math.min(BALANCE.economy.interestCap, Math.floor(civ.gold * interestRate));
   let science = 0;
   for (const city of yields) {
     gold += city.gold;
