@@ -3,7 +3,10 @@ import { getTileIndex, pairKey, setBit, spyPreview } from '@meridian/sim-core';
 import { startMatch, submitTurn } from '../src/sharedMatch.js';
 
 it.each([false,true])('delivers the right intelligence report to each seat (Courthouse %s)', defended => {
-  const match = startMatch(2026, ['rome','greece','egypt']);
+  const nations = ['rome','greece','egypt'];
+  let match = startMatch(2026, nations);
+  for (const [seat,nation] of nations.entries())
+    match = submitTurn(match, seat, [{type:'FOUND_CITY',settlerId:'unit_' + nation + '_settler_1'}]);
   const state = match.state, [actor,rival] = state.civs;
   const city = Object.values(state.cities).find(c => c.ownerCivId === rival!.id)!;
   const order = { type: 'SPY_MISSION' as const, civId: actor!.id, rivalId: rival!.id, cityId: city.id, mission: 'payroll' as const };

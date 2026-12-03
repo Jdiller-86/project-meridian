@@ -149,11 +149,13 @@ test('a full shared order sheet leaves the unit unchanged and explains the remed
   await page.evaluate(async () => {
     // Hot-seat matches are kept compressed in IndexedDB; their order drafts stay in localStorage.
     const {loadCompressedJson, saveCompressedJson} = await import('/src/storage/saveStore.ts');
+    const {applyCommand} = await import('/visual/scenes.js');
     const [{id}] = JSON.parse(localStorage.getItem('meridian.table.seats'));
     const key = 'meridian.table.' + id, game = await loadCompressedJson(id);
+    const settler = Object.values(game.state.units).find(u => u.ownerCivId === game.state.civs[0].id);
+    game.state = applyCommand(game.state,{type:'FOUND_CITY',settlerId:settler.id}).nextState;
     const civ = game.state.civs[0], city = Object.values(game.state.cities).find(c => c.ownerCivId === civ.id);
-    const unit = Object.values(game.state.units).find(u => u.ownerCivId === civ.id);
-    Object.assign(unit,{typeId:'scout',pos:city.pos,movesLeft:2});
+    game.state.units.scout = {...settler,id:'scout',typeId:'scout',pos:city.pos,movesLeft:2};
     Object.assign(civ,{gold:50,era:2,pendingEraTech:'feudalism'});
     civ.unlockedTechs.push('feudalism','mathematics');
     await saveCompressedJson(id, game);

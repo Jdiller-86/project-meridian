@@ -48,7 +48,7 @@ try {
   await page.locator('#start-new').click();
   await chooseCivilization(page);
   await page.getByRole('combobox', {name:'Starting forces'}).click();
-  await page.getByRole('option', {name:'Established empire'}).click();
+  await page.getByRole('option', {name:'Established capital'}).click();
   await page.locator('#campaign-seed').fill('2026');
   await page.getByRole('button', {name:'Start campaign', exact:true}).click();
   const orders = page.locator('#turn-decisions');

@@ -1,14 +1,14 @@
 import { runAiTurn } from '../ai/utilityAI.js';
 import { applyCommand } from '../commands/applyCommand.js';
 import type { CommandResult, PlayerCommand } from '../commands/types.js';
-import type { GameState } from '../state/types.js';
+import { DEFAULT_STARTING_FORCES, type GameState } from '../state/types.js';
 import { createInitialGameState } from './mapgen.js';
 import { isEliminated, restoreSavedFlights } from './victory.js';
 
 export function sharedCampaign(seed: number, nations: string[]) {
   if (nations.length < 2 || nations.length > 6) throw new Error('Choose two to six players.');
   const state = createInitialGameState(seed, 36, 36, 6, nations[0], 'Prince',
-    {worldType:'Frontier', startingForces:'Established'}, nations.slice(1));
+    {worldType:'Frontier', startingForces:DEFAULT_STARTING_FORCES}, nations.slice(1));
   return {...state, sharedSeats:nations.length};
 }
 

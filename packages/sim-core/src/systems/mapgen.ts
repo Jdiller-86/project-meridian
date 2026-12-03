@@ -37,7 +37,7 @@ import type {
   Tile,
   Unit,
 } from '../state/types.js';
-import { WORLD_TYPES, STARTING_FORCES } from '../state/types.js';
+import { DEFAULT_STARTING_FORCES, WORLD_TYPES, STARTING_FORCES } from '../state/types.js';
 import { hasBit, recomputeVisibility, setBit } from './visibility.js';
 
 const DEFAULT_WIDTH = 32;
@@ -92,7 +92,7 @@ export function createInitialGameState(
   civCount = width >= 44 ? 6 : 2,
   player = 'rome',
   difficulty: Difficulty = 'Prince',
-  options: CampaignOptions = { worldType: 'Continents', startingForces: 'Escorted' },
+  options: CampaignOptions = { worldType: 'Continents', startingForces: DEFAULT_STARTING_FORCES },
   otherPlayers: string[] = [],
   aiRivals: string[] = [],
   playerSeat = 0,

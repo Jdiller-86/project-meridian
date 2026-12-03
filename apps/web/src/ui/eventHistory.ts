@@ -35,7 +35,7 @@ export function openingHistory(state: GameState): HistoryEntry[] {
     return [{turn:state.turn,civIds:[human.id],title:s.name,body:s.brief}];
   }
   const capital = Object.values(state.cities).find(city => city.isCapital && city.ownerCivId === human.id);
-  if (!capital) return [{ turn: state.turn, civIds: [human.id], title: 'The first settlers', body: 'Your settlers set out to found a capital.' }];
+  if (!capital) return [{ turn: state.turn, civIds: [human.id], title: 'The first Settler', body: 'Your Settler sets out to found a capital.' }];
   return [{ turn: state.turn, civIds: [human.id], title: capital.name + ' founded', body: capital.name + ' became your capital.' }];
 }
 
@@ -240,7 +240,7 @@ export function restoreHistory(raw: unknown, state: GameState): HistoryEntry[] {
         return [{turn, title, body, civIds: [human, civ.id]}];
     }
     const personal = / (founded|grew|trained|adopted|discovered|researched|built|lost|captured|joins your civilization|Era begins|Great People emerge)$/.test(title) ||
-      ['The first settlers','A Great Person emerges','An army takes the field','Victory','Defeat','Battle won','Battle lost',
+      ['The first settlers','The first Settler','A Great Person emerges','An army takes the field','Victory','Defeat','Battle won','Battle lost',
         'Cavalry withdrew','Barbarian camp cleared','Ancient ruins explored','Village visited'].includes(title) || body.startsWith('Built in ');
     return [{turn, title, body, civIds: personal ? [human] : []}];
   });

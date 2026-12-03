@@ -224,7 +224,8 @@ export interface DiplomaticOffer {
 export type { Difficulty, VictoryPath } from '@meridian/content';
 export const WORLD_TYPES = ['Continents', 'Pangaea', 'Archipelago', 'Frontier'] as const;
 export type WorldType = typeof WORLD_TYPES[number];
-export const STARTING_FORCES = ['Escorted', 'Settler', 'Established'] as const;
+export const DEFAULT_STARTING_FORCES = 'Settler';
+export const STARTING_FORCES = [DEFAULT_STARTING_FORCES, 'Escorted', 'Established'] as const;
 export type StartingForces = typeof STARTING_FORCES[number];
 export interface CampaignOptions {
   worldType: WorldType;

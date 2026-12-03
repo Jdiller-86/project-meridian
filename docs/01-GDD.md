@@ -92,7 +92,7 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 | Unit | Era | Unlock Tech | Atk | Def | Move | Cost | Req. Resource | Role / Special |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Settler** | Ancient | None | 0 | 1 | 2 | 40 | None | Founds a new city (consumes unit; requires Pop >= 2) |
-| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Starting escort and early defender |
+| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Early defender and escort for settlers |
 | **Scout** | Ancient | None | 0 | 1 | 3 | 12 | None | Frontier exploration, +1 sight on all terrain |
 | **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Fires up to 2 tiles for 2 HP on hit, without moving or taking return damage. Early city garrison (`+5%` city defense). |
 | **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider with mounted withdrawal at 1 HP |
