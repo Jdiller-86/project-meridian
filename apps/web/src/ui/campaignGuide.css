@@ -83,8 +83,8 @@ dialog #campaign-guide .guide-illustration { display: none; }
   background: #392d1e; border-right: 1px solid #b79b68; border-bottom: 1px solid #b79b68; }
 #campaign-guide.on-map[data-side=above]::after { bottom: -6px; transform: translateX(-50%) rotate(45deg); }
 #campaign-guide.on-map[data-side=below]::after { top: -6px; transform: translateX(-50%) rotate(225deg); }
-[data-guide-target]:where(:not(.end-turn)), .end-turn[data-guide-target] span { outline: 2px solid #3d6453 !important; outline-offset: 1px; box-shadow: 0 0 0 5px #ffe2a2 !important; }
-[data-guide-target]:focus-visible:where(:not(.end-turn)), .end-turn[data-guide-target]:focus-visible span { outline: 3px dashed #69411a !important; }
+[data-guide-target] { outline: 2px solid #3d6453 !important; outline-offset: 1px; box-shadow: 0 0 0 5px #ffe2a2 !important; }
+[data-guide-target]:focus-visible { outline: 3px dashed #69411a !important; }
 #city-territory [data-guide-target] { filter: brightness(1.18); }
 
 #guide-reading .codex-ref { color: #ffe3a1; }

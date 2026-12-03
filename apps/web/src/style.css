@@ -531,45 +531,6 @@ body,
   padding: 7px;
   border-width: 20px;
 }
-.end-turn {
-  position: absolute;
-  bottom: 16px;
-  right: 20px;
-  width: 96px;
-  height: 96px;
-  pointer-events: auto;
-  background: transparent;
-  border: 0;
-  cursor: var(--cursor-action);
-  display: grid;
-  place-items: center;
-}
-.end-turn img {
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 2px 2px #24180966);
-}
-.end-turn span {
-  position: absolute;
-  bottom: -3px;
-  color: #2b190c;
-  background: #e1bf78;
-  border: 1px solid #b28a50;
-  border-radius: 5px;
-  padding: 4px 8px;
-  font: 700 1rem/1.2 var(--font-display);
-  white-space: nowrap;
-}
-.end-turn:enabled:hover {
-  filter: brightness(1.08);
-}
-.end-turn:disabled {
-  cursor: wait;
-  filter: saturate(0.55);
-}
-.end-turn:focus-visible {
-  outline: none;
-}
 @media (prefers-reduced-motion: reduce) {
   .hud-btn, .start-order, .city-sections button, #council-offices button, #turn-alerts button {
     transition-duration: 0s !important;
@@ -1134,12 +1095,6 @@ body,
   .topbar-group {
     flex-wrap: wrap;
   }
-  .end-turn {
-    width: 76px;
-    height: 76px;
-    right: 22px;
-    bottom: 13px;
-  }
   .folio {
     border-width: 11px;
   }
@@ -1507,18 +1462,12 @@ cartography-dropdown { display: inline-block; min-width: 0; }
 }
 #hud button:is(.hud-btn-primary, .hud-btn-gold, [aria-pressed=true]):not(.icon-control),
 dialog .hud-btn:is(.hud-btn-primary, .hud-btn-gold, [aria-pressed=true]),
-#update-dispatch .hud-btn-gold,
-#hud .end-turn span {
+#update-dispatch .hud-btn-gold {
   border-inline: 7px solid transparent; background-clip: padding-box;
   border-image: var(--gold-art) 32 108 fill / 6px 12px; color: #2b190c;
   padding-inline: 7px;
 }
-#hud .end-turn.hud-btn-ready:enabled span {
-  border-image: var(--folio-pine) 12 24 fill / 5px 9px;
-  background-color: var(--surface-pine);
-  color: var(--ink-ivory);
-}
-#hud button:not(:disabled):where(:not(.end-turn)):hover, dialog button:not(:disabled):hover {
+#hud button:not(:disabled):where(:not(.turn-control button)):hover, dialog button:not(:disabled):hover {
   filter: brightness(1.08) drop-shadow(0 0 3px #d79b4e99);
 }
 button:not(:disabled):active { translate: 0 1px; }
@@ -1575,7 +1524,6 @@ input::-webkit-search-cancel-button { appearance: none; margin: 0; }
 .minimap-frame[open] summary::before { transform: rotate(135deg); }
 
 @media (min-width: 701px) and (max-width: 1080px) {
-  .hud-bottom { padding-right: 116px; }
   .unit-bar { max-width: 100%; min-width: 0; }
 }
 @media (max-width: 650px), (max-height: 480px) {
@@ -1703,7 +1651,7 @@ input[aria-invalid=true] { outline: 2px solid #913d2c; outline-offset: 1px; }
   border: 0; background: transparent; cursor: var(--cursor-action);
 }
 #codex-clear img { width: 24px; height: 24px; }
-#hud :focus-visible:where(:not(.end-turn)), #hud .end-turn:focus-visible span, dialog :focus-visible {
+#hud :focus-visible, dialog :focus-visible {
   outline: 2px solid #73481c; outline-offset: 1px;
   box-shadow: 0 0 0 4px #ffdf9b;
 }
@@ -1711,7 +1659,7 @@ input[aria-invalid=true] { outline: 2px solid #913d2c; outline-offset: 1px; }
   .turn-counter img { width: 17px; height: 21px; }
 }
 @media (forced-colors: active) {
-  #hud :focus-visible, #hud .end-turn:focus-visible span, dialog :focus-visible { outline-color: Highlight; }
+  #hud :focus-visible, dialog :focus-visible { outline-color: Highlight; }
 }
 
 #save-library { width: min(620px, 96vw); }
