@@ -93,8 +93,11 @@ try {
   await visible('document.querySelector("#codex-modal").open');
   await js('document.querySelector("#codex-modal [data-close]").click()');
   await click('btn-tech');
+  await visible('!document.querySelector("#map-orders").hidden && !!document.querySelector(".current-discovery progress") && !document.querySelector("#tech-modal").open');
+  await js('document.querySelector("[data-map-order=tree]").click()');
   await visible('document.querySelector("#tech-modal").open');
   await js('document.querySelector("#tech-modal [data-close]").click()');
+  await js('document.querySelector("[data-map-order=close]").click()');
   await click('btn-history');
   await visible('document.querySelector("#event-history").open && document.querySelector(".chronicle-pages").textContent.includes("Rome founded")');
   await js('document.querySelector("#event-history button").click()');

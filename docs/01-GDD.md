@@ -148,7 +148,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 | Civilization | Always-On Identity | Ancient | Medieval | Industrial | Modern |
 | --- | --- | --- | --- | --- | --- |
 | **Rome** | `+1` Culture in Capital | Free Writing | `+1` Attack for Legions/Armies | `+1` Prod in cities with Factories | Half-price Wonders |
-| **Egypt** | Starts with 1 random Ancient Wonder | `+1` Food on Desert/River | `+1` Trade on Plains | `+2` Culture per Temple/Cathedral | `+50%` Wonder culture output |
+| **Egypt** | Starts with 1 random Ancient Wonder | `+1` Food on Desert/River | `+1` Trade on Plains | `+2` Culture per Temple | `+20%` empire culture output |
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | Barbarian camps convert into friendly cities | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |
 | **England** | `+1` Move for all Naval units | `+1` Defense for Archers | Half-cost Navigation (also when entering Medieval) | `+1` Naval Combat Support | `+2` Gold from Coastal tiles |
