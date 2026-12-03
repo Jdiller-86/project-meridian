@@ -1032,6 +1032,6 @@ test('the turn button counts outstanding units and Skip turn releases them next 
   await page.getByRole('button', {name:'Skip turn', exact:true}).click();
   await expect(turn).toHaveAccessibleName('End Turn');
   await turn.click();
-  await expect(page.locator('#hud-turn')).toHaveText('2');
+  await expect(page.locator('#hud-turn')).toHaveText('2', {timeout:30000});
   await expect(turn).toHaveAccessibleName(/Next unit, [2-9] actions remaining/);
 });

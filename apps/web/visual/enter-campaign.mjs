@@ -56,6 +56,8 @@ export async function enterCampaign(page) {
 }
 
 export async function endTurn(page) {
+  await page.locator('#hud:not([inert]):visible').waitFor();
+  await page.locator('#btn-end-turn:enabled').waitFor();
   const review = page.locator('#btn-review-orders');
   if (await review.isVisible()) {
     await review.click();

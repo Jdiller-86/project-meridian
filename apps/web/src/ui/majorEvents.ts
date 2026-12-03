@@ -274,8 +274,8 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           body: demand ? [diplomaticMotive(event.offer.motive), 'Respond in Diplomacy by the end of turn ' + event.offer.expiresTurn + '. Refusal will be remembered.'].filter(Boolean).join(' ')
             : rival.leader + (event.offer.settleAim && event.offer.aim ? ' proposes peace over ' + aimName(state,event.offer.aim) + '. Review the terms in Diplomacy' : ' awaits your response in Diplomacy') +
               ' (expires turn ' + event.offer.expiresTurn + ').',
-          urgent: !event.offer.settleAim,
-          ...(event.offer.settleAim && {historyOnly:true}),
+          urgent: demand,
+          historyOnly: !demand,
           pictures: [portrait(rival)],
           civIds: [player, event.offer.fromCivId],
           diplomatic: true,

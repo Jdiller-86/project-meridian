@@ -59,3 +59,7 @@ The ranges below span every individual pose and facing. Formation ranges include
 | Tank | 103.4–110.0 | 14.6–19.1% | 128.7–137.2 | Pass |
 | Artillery | 132.5–143.7 | 3.5–7.7% | 140.0–140.9 | Pass |
 | Aircraft | 127.7–141.6 | 7.4–12.6% | 136.9–139.8 | Pass |
+
+## Civilization colors
+
+The map renderer picks out the existing pigments of uniforms, shields, sails and vehicle panels. The catapult flies its civilization’s color on its pennants. Horse coats, weapon outlines and silhouettes retain the original drawing. At wide zoom the map also shows an ownership marker. The six-color study uses grassland for land units and coast for ships. A pixel comparison of 432 individual and formation frames found identical alpha before and after coloring. [Map-scale color study](../verification/unit-art/civilization-colors.webp)
