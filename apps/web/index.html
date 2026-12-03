@@ -224,11 +224,11 @@
           <span>Wheel or pinch to zoom</span>
         </div>
         <div class="turn-control" role="group" aria-label="Turn actions">
-          <button id="btn-review-orders" class="hud-btn" aria-haspopup="dialog" aria-controls="turn-decisions" aria-label="Review remaining orders" data-tip="Review orders, optional decisions or end the turn early.">Orders<small id="turn-order-count" hidden></small></button>
           <button id="btn-end-turn" class="end-turn" type="button">
-            <img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" />
+            <i class="turn-emblem" aria-hidden="true"><img src="/assets/ui/actions/frames/end_turn.png" alt="" /></i>
             <span><strong>End Turn</strong><small></small></span>
           </button>
+          <button id="btn-review-orders" type="button" aria-haspopup="dialog" aria-controls="turn-decisions" aria-label="Review remaining orders" data-tip="Review orders, optional decisions or end the turn early."><small id="turn-order-count" hidden></small>Orders</button>
         </div>
       </footer>
     </div>
