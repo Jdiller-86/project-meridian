@@ -314,3 +314,11 @@
   #chronicle-tabs { flex-wrap: wrap; }
   #event-history .chronicle-pages { width: 100%; max-width: 72ch; align-self: center; }
 }
+
+.dip-peace-review { margin:.65rem 0 .2rem; border-top:1px solid #ac9267; }
+.dip-peace-review summary { padding:.45rem 0; color:#344c3b; cursor:var(--cursor-action); font-weight:650; }
+.dip-peace-terms { padding:0 0 .45rem .65rem; border-left:2px solid #ab9164; }
+.dip-peace-terms p { margin:.3rem 0; }
+.dip-peace-terms .dip-buttons { margin-top:.55rem; }
+.dip-offer-card > .dip-peace-review { flex:1 0 100%; }
+#dip-aim-terms .dip-aim-map { margin:.2rem 0; }

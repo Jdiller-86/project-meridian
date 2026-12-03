@@ -13,6 +13,7 @@ import type {
   TechId,
   TerrainType,
   UnitId,
+  WarAim,
 } from '../state/types.js';
 
 export interface DealSide {
@@ -43,7 +44,7 @@ export type PlayerCommand =
   | { type: 'CANCEL_MOVE'; unitId: UnitId }
   | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord; surpriseWarOn?: CivId }
   | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
-  | { type: 'REST_UNIT' | 'WAKE_UNIT'; unitId: UnitId }
+  | { type: 'REST_UNIT' | 'WAKE_UNIT' | 'SKIP_UNIT_TURN'; unitId: UnitId }
   | { type: 'FORTIFY_UNIT'; unitId: UnitId }
   | { type: 'FOUND_CITY'; settlerId: UnitId; name?: string }
   | { type: 'SET_PRODUCTION'; cityId: CityId; kind: City['productionQueue'][number]['kind']; id: string }
@@ -58,9 +59,10 @@ export type PlayerCommand =
   | { type: 'DEFER_GOVERNMENT'; civId: CivId; techId: TechId }
   | { type: 'ACKNOWLEDGE_ERA'; civId: CivId; techId: TechId }
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
-  | { type: 'DECLARE_WAR' | 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive }
+  | { type: 'DECLARE_WAR'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive; aim?: WarAim }
+  | { type: 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive }
   /** Gold, when given, is paid to the other court as the price of peace. */
-  | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number }
+  | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number; settleAim?: true }
   | { type: 'DEMAND_TRIBUTE'; civId: CivId; targetCivId: CivId; gold: number }
   | ({ type: 'TRADE_DEAL'; civId: CivId; targetCivId: CivId } & DealTerms)
   | {
@@ -71,7 +73,7 @@ export type PlayerCommand =
       gold: number;
       buy: boolean;
     }
-  | { type: 'PROPOSE_DIPLOMACY'; civId: CivId; recipientCivId: CivId; kind: DiplomaticOfferKind; terms?: DealTerms; motive?: DiplomaticMotive }
+  | { type: 'PROPOSE_DIPLOMACY'; civId: CivId; recipientCivId: CivId; kind: DiplomaticOfferKind; terms?: DealTerms; motive?: DiplomaticMotive; settleAim?: true }
   | { type: 'RESPOND_DIPLOMACY_OFFER'; civId: CivId; offerId: string; accept: boolean }
   | { type: 'END_TURN'; civId: CivId };
 
@@ -117,6 +119,7 @@ export type SimEvent =
       goldLooted?: number;
     }
   | { type: 'ARMY_FORMED'; armyId: UnitId; consumedUnitIds: UnitId[]; tile: GridCoord }
+  | { type: 'UNIT_SKIPPED'; unitId: UnitId }
   | { type: 'UNIT_REST_CHANGED'; unitId: UnitId; resting: boolean }
   | { type: 'UNIT_UPGRADED'; unitId: UnitId; fromTypeId: string; toTypeId: string; costGold: number }
   | { type: 'UNIT_FORTIFIED'; unitId: UnitId }
@@ -149,7 +152,7 @@ export type SimEvent =
   | { type: 'BORDERS_CHANGED' }
   | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }
   | { type: 'CITY_FLIPPED'; cityId: CityId; from: CivId; to: CivId }
-  | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId; terms?: DealTerms; motive?: DiplomaticMotive }
+  | { type: 'DIPLOMACY_CHANGED'; action: Extract<PlayerCommand, { targetCivId: CivId }>['type']; civId: CivId; targetCivId: CivId; terms?: DealTerms; motive?: DiplomaticMotive; aim?: WarAim; settleAim?: true }
   | { type: 'DIPLOMACY_OFFER_RECEIVED'; offer: DiplomaticOffer }
   | { type: 'DIPLOMACY_OFFER_RESOLVED'; offerId: string; fromCivId: CivId; toCivId: CivId; kind: DiplomaticOfferKind; accepted: boolean }
   | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }

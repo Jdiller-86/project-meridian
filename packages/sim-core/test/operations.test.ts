@@ -68,6 +68,20 @@ describe('Operational planning layer (Phase 3)', () => {
     const op = selectOperationTarget(state, rome, 'domination', attackers);
     expect(op).not.toBeNull();
     expect(op!.targetCityId).toBe('city_egypt_1');
+
+    // A public launch makes the capital urgent only while a force can arrive and overcome its known guard.
+    egypt.arrivalTurn = state.turn;
+    expect(selectOperationTarget(state,rome,'domination',attackers)?.targetCityId).not.toBe(egyptCap.id);
+    egypt.arrivalTurn = state.turn + 8;
+    expect(selectOperationTarget(state,rome,'domination',attackers)?.targetCityId).toBe(egyptCap.id);
+    const guard = {...base,id:'guard',typeId:'infantry',ownerCivId:egypt.id,pos:egyptCap.pos,isArmy:true};
+    state.units.guard = guard;
+    state.units.reserve = {...guard,id:'reserve'};
+    const index = getTileIndex(egyptCap.pos.x,egyptCap.pos.y,state.map.width);
+    rome.visibleBitset[index >>> 5]! |= 1 << (index % 32);
+    expect(selectOperationTarget(state,rome,'domination',attackers)?.targetCityId).not.toBe(egyptCap.id);
+    rome.visibleBitset[index >>> 5]! &= ~(1 << (index % 32));
+    expect(selectOperationTarget(state,rome,'domination',attackers)?.targetCityId).toBe(egyptCap.id);
   });
 
   it('persists aiOperation via SET_AI_OPERATION, survives restoreGameState, and aborts when target falls', () => {

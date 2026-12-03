@@ -1,3 +1,4 @@
+import { endTurn } from './enter-campaign.mjs';
 import {expect, test} from '@playwright/test';
 
 async function openCampaign(page, era) {
@@ -46,8 +47,7 @@ async function capture(dialog, info, name) {
 
 test('entering the Industrial Era opens an actionable roster, remembers purchases and leaves a map reminder', async ({page},info) => {
   await openCampaign(page,3);
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   const dialog = page.getByRole('dialog',{name:'The Industrial Era'});
   await expect(dialog).toBeVisible({timeout:20000});
   await expect(dialog.locator('#campaign-guide[data-lesson=upgrades]')).toBeVisible();
@@ -71,7 +71,7 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   expect(persisted.units.home.typeId).toBe('musketman');
   expect(persisted.civs[0].gold).toBe(before - 85);
   await dialog.getByRole('button',{name:'Continue',exact:true}).click();
-  await page.locator('#turn-decisions').getByRole('button',{name:'Back to map'}).click();
+  await expect(page.locator('#turn-decisions')).toBeHidden();
   await page.getByRole('button',{name:'Review unit upgrades'}).click();
   const review = page.getByRole('dialog',{name:'Review your forces'});
   await expect(review.getByRole('button',{name:'Continue',exact:true})).toHaveCount(0);
@@ -81,7 +81,7 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#hud:not([hidden])').waitFor();
-  await expect(page.locator('#turn-decisions')).toBeVisible();
+  await expect(page.locator('#btn-review-orders')).toBeVisible();
   await expect(page.locator('#era-dispatch')).toBeHidden();
   const saved = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
   expect(saved.units.home.typeId).toBe('musketman');

@@ -158,6 +158,9 @@ export class AdvisorCouncil {
     document.getElementById('counsel-favored')!.textContent = name;
     document.getElementById('counsel-reason')!.textContent = primary.reason;
     document.getElementById('counsel-next')!.textContent = primary.nextStep;
+    const tradeoff = document.getElementById('counsel-tradeoff')!;
+    tradeoff.textContent = primary.tradeoff ?? '';
+    tradeoff.hidden = !primary.tradeoff;
     const plan = document.querySelector<HTMLButtonElement>('#counsel-plan')!;
     plan.textContent = 'View ' + name + ' plan';
     plan.onclick = () => this.showPlan(primary.path,plan);
@@ -166,7 +169,7 @@ export class AdvisorCouncil {
     if (alternative) {
       const other = paths[alternative.path].name;
       this.alternative.querySelector('summary')!.textContent = 'Consider ' + other + ' instead';
-      this.alternative.querySelector('p')!.textContent = alternative.reason + ' ' + alternative.nextStep;
+      this.alternative.querySelector('p')!.textContent = [alternative.reason,alternative.nextStep,alternative.tradeoff].filter(Boolean).join(' ');
       this.reviewButton(this.alternative.querySelector<HTMLButtonElement>('#counsel-alternative-map')!,
         alternative.action?.kind === 'map' ? alternative.action : undefined,state);
       const link = this.alternative.querySelector<HTMLButtonElement>('.counsel-link')!;
@@ -188,11 +191,15 @@ export class AdvisorCouncil {
       button.textContent = 'Show ' + state.cities[action.cityId]!.name + ' on map';
       button.onclick = () => { this.dialog.close(); this.review(action); };
     } else {
-      button.setAttribute('aria-haspopup','dialog');
-      button.setAttribute('aria-controls',action.kind === 'research' ? 'tech-modal' : 'city-modal');
+      if (action.kind === 'research') button.removeAttribute('aria-haspopup');
+      else button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-controls',action.kind === 'research' ? 'map-orders' : 'city-modal');
       button.textContent = action.kind === 'research' ? 'Review ' + TECHS_BY_ID[action.techId]!.name + ' research' :
         'Review ' + (BUILDINGS_BY_ID[action.itemId] ?? UNITS_BY_ID[action.itemId])!.name + ' in ' + state.cities[action.cityId]!.name;
-      button.onclick = () => this.review(action);
+      button.onclick = () => {
+        if (action.kind === 'research') this.dialog.close();
+        this.review(action);
+      };
     }
   }
 

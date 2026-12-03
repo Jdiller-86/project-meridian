@@ -65,6 +65,7 @@ export interface Unit {
   hp: number;
   maxHp: number;
   movesLeft: number;
+  skippedMoves?: number;
   isArmy: boolean;
   veteranTier: 0 | 1 | 2;
   winsCount: number;
@@ -170,6 +171,7 @@ export interface TradeDeal {
   gold: number;
   expires: number;
 }
+export type WarAim = {kind: 'resource'; resource: ResourceId} | {kind: 'city'; cityId: CityId};
 export interface Relation {
   status: 'war' | 'peace' | 'alliance';
   met: boolean;
@@ -177,6 +179,7 @@ export interface Relation {
   pastWarTurn?: number;
   /** Who declared the current or most recent war. */
   aggressor?: CivId;
+  warAim?: WarAim;
   /** Points each side has earned in the current war (kills, captures). */
   warScore?: Record<CivId, number>;
   /** Timed grievances and favours one court holds against the other, keyed by the court that remembers. */
@@ -201,6 +204,8 @@ export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade' 
 export type DiplomaticMotive = 'lost-cities' | 'victory-threat' | 'military-balance' | 'nearby-frontier' |
   'hostile-relations' | 'other-war' | 'territorial-prize' | 'tribute-leverage' | 'united-nations' | 'intercept-launch';
 export interface DiplomaticOffer {
+  settleAim?: true;
+  aim?: WarAim;
   motive?: DiplomaticMotive;
   id: string;
   fromCivId: CivId;

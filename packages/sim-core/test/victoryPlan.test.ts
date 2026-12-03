@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   applyCommand,
   chooseVictoryPath,
+  ECONOMIC_TARGET,
   getProductionItemCost,
   pairKey,
   selectOperationTarget,
@@ -46,6 +47,23 @@ it('selects the path the civ is closest to, not just its personality', () => {
   england.gold = 15_000;
   england.unlockedTechs.push('economics');
   expect(chooseVictoryPath(state, england)).toBe('economic');
+});
+
+it('switches between two real finishes when research or workshop time changes the race', () => {
+  const state = game(), greek = civ(state,'greece'), home = ownedCity(state,greek.id);
+  greek.unlockedTechs.push('banking','economics','rocketry','computers');
+  greek.gold = ECONOMIC_TARGET - 800;
+  greek.spaceshipModules = ['fuel','propulsion','habitat'];
+  greek.aiVictoryPath = 'tech';
+  home.wonders = ['apollo_program'];
+  home.productionQueue = [];
+  home.productionProgress = getProductionItemCost('wonder','life_support',greek) - 1;
+  expect(chooseVictoryPath(state,greek)).toBe('economic');
+  greek.unlockedTechs.push('space_flight');
+  expect(chooseVictoryPath(state,greek)).toBe('tech');
+  home.productionQueue = [{kind:'wonder',id:'life_support'}];
+  home.productionProgress = 0;
+  expect(chooseVictoryPath(state,greek)).toBe('economic');
 });
 
 it('targets domination from original capitals and ignores ordinary towns', () => {

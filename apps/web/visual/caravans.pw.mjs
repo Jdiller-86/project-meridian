@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterCampaign } from './enter-campaign.mjs';
+import { endTurn, enterCampaign } from './enter-campaign.mjs';
 
 for (const width of [390, 1280]) {
   test('outfit, dispatch and recall a caravan at ' + width, async ({page}, testInfo) => {
@@ -53,8 +53,7 @@ for (const width of [390, 1280]) {
       await city.locator('[data-section=production]').click();
       await city.locator('[data-city-action=add-warrior]').click();
       await city.locator('#btn-close-city').click();
-      await page.locator('#btn-end-turn').click();
-      await page.getByRole('button', {name:'End turn anyway'}).click();
+      await endTurn(page);
       await expect.poll(async () => {
         const report = page.getByRole('button', {name:'Acknowledge'});
         if (await report.isVisible()) await report.click();

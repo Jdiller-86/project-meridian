@@ -2,7 +2,20 @@ import { expect, it } from 'vitest';
 import { createInitialGameState, getTileIndex, pairKey, seatPerspective, setBit, type SimEvent } from '@meridian/sim-core';
 import { majorEvents } from '../src/ui/majorEvents.js';
 
-import { campaignEvents, restoreHistory } from '../src/ui/eventHistory.js';
+import { campaignEvents, campaignTurningPoints, restoreHistory } from '../src/ui/eventHistory.js';
+
+it('links the latest observed treaty, resumption and deadline in turn order', () => {
+  const {state,human,rival} = campaign();
+  const entries = restoreHistory([
+    {turn:4,title:'Trade agreement signed',body:'An earlier bargain.',civIds:[human.id,rival.id]},
+    {turn:8,title:'Peace with Egypt',body:'Hostilities have ended.',civIds:[human.id,rival.id]},
+    {turn:9,title:'Rome resumed Swordsman',body:'Iron is available again. The existing order can continue.',civIds:[human.id]},
+    {turn:10,title:'Thebes resumed Swordsman',body:'Iron is available again. The existing order can continue.',civIds:[rival.id]},
+    {turn:20,title:'A distant civilization began the World Bank',body:'The bank is due to open on turn 24.',civIds:[]},
+  ],state);
+  expect(campaignTurningPoints(entries,human.id)).toEqual([entries[1],entries[2],entries[4]]);
+  expect(campaignTurningPoints([],human.id)).toEqual([]);
+});
 
 it('quietly records routine progress and preserves the path only for significant goals earned by this seat', () => {
   const {before,state,human,rival} = campaign();
@@ -253,4 +266,23 @@ it('keeps diplomatic dispatches private to involved seats and the original reaso
   expect(campaignEvents(seatPerspective(before, outsider), seatPerspective(state, outsider), [declaration]).records).toEqual([]);
   const legacy = campaignEvents(before, state, [{...declaration, motive:undefined}]);
   expect(legacy.notices[0]?.body).not.toContain('recover cities');
+});
+
+it('quietly records an expired or changed peace proposal for its signatories', () => {
+  const {before,state,human,rival} = campaign();
+  const key = pairKey(human.id,rival.id);
+  state.diplomacy[key] = {status:'war',met:true,contested:0,deals:[],aggressor:rival.id,warAim:{kind:'resource',resource:'iron'}};
+  before.diplomacy[key] = structuredClone(state.diplomacy[key]);
+  const offer = {id:'offer',kind:'peace',settleAim:true,aim:{kind:'resource',resource:'iron'},fromCivId:rival.id,
+    toCivId:human.id,expiresTurn:state.turn} as const;
+  before.pendingOffers = [offer];
+  state.turn++;
+  const expired = campaignEvents(before,state,[]);
+  expect(expired.notices).toEqual([]);
+  expect(expired.records).toMatchObject([{title:'Peace proposal lapsed',body:expect.stringContaining('response deadline passed'),civIds:[human.id,rival.id]}]);
+  const outside = state.civs.findIndex(c => c.id !== human.id && c.id !== rival.id);
+  expect(campaignEvents(seatPerspective(before,outside),seatPerspective(state,outside),[]).records).toEqual([]);
+  state.turn--;
+  delete state.diplomacy[key].warAim;
+  expect(campaignEvents(before,state,[]).records[0]?.body).toContain('stated aim behind this proposal has changed');
 });

@@ -1,7 +1,8 @@
+import { aimPeaceBlock, PEACE_TRUCE_TURNS, sameWarAim, settleWarAim, warAimOptions } from './warAims.js';
 import { victoryProgress, isEliminated } from './victory.js';
 import { BALANCE, ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
-import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId } from '../state/types.js';
+import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId, WarAim } from '../state/types.js';
 import { getTileIndex } from '../grid/iso.js';
 import { canFundAiExpense, isPlayerSeat } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
@@ -335,7 +336,13 @@ export function offerBlock(state: GameState, offer: import('../state/types.js').
   if (!from || !to || isEliminated(state, from) || isEliminated(state, to)) return 'That court is gone.';
   const pair = relation(state, offer.fromCivId, offer.toCivId);
   switch (offer.kind) {
-    case 'peace': return pair.status === 'war' ? undefined : 'You are no longer at war.';
+    case 'peace':
+      if (pair.status !== 'war') return 'You are no longer at war.';
+      if (offer.settleAim) {
+        if (!sameWarAim(offer.aim,pair.warAim)) return 'The stated aim behind this proposal has changed.';
+        return aimPeaceBlock(state,offer.fromCivId,offer.toCivId);
+      }
+      return;
     case 'friendship':
       return pair.status !== 'peace' ? 'Friendship needs peace without an alliance.' :
         (pair.denouncedUntil ?? 0) > state.turn ? 'A denunciation is in force.' :
@@ -362,6 +369,7 @@ function honorDefensivePacts(state: GameState, aggressor: string, victim: string
     pair.treaty = false;
     pair.pastWarTurn = state.turn;
     pair.aggressor = aggressor;
+    delete pair.warAim;
     pair.warScore = {};
     pair.deals = [];
     delete pair.truceUntil;
@@ -513,7 +521,7 @@ export function peaceBlock(state: GameState, civId: string, targetCivId: string,
   const rival = state.civs.find(c => c.id === targetCivId);
   if (!source || !rival || isPlayerSeat(state, rival)) return;
   if (!Number.isSafeInteger(gold) || gold < 0) return 'Enter a whole amount of gold.';
-  if (gold > source.gold) return 'Your treasury cannot pay ' + gold + ' gold.';
+  if (gold > 0 && gold > source.gold) return 'Your treasury cannot pay ' + gold + ' gold.';
   const verdict = assessPeace(state, targetCivId, civId);
   if (verdict.accept) return;
   if (verdict.price > 0 && gold >= verdict.price) return;
@@ -547,6 +555,7 @@ export function resolveDiplomacy(
   }
   const wasSharing = sharesCityLocations(pair, state.turn);
   let signedTerms: DealTerms | undefined;
+  let reportedAim: WarAim | undefined;
   if (cmd.type === 'CANCEL_ALLIANCE') {
     if (pair.status !== 'alliance') return reject('You are not allied.');
     pair.status = 'peace';
@@ -576,6 +585,8 @@ export function resolveDiplomacy(
   } else if (cmd.type === 'DECLARE_WAR') {
     if (pair.status === 'war') return reject('Already at war');
     if (!surpriseAttack && (pair.friendshipUntil ?? 0) > state.turn) return reject('Your friendship prevents war until turn ' + pair.friendshipUntil + '.');
+    if (cmd.aim && !warAimOptions(state,civId,targetCivId).some(aim => sameWarAim(aim,cmd.aim)))
+      return reject('Choose a known strategic resource or an ordinary city of the other court.');
     const brokeTruce = hasActiveTruce(pair, state.turn) || pair.status === 'alliance';
     if (pair.status === 'alliance' || (pair.friendshipUntil ?? 0) > state.turn)
       remember(state, targetCivId, civId, 'betrayed', -BALANCE.memory.betrayalPenalty, BALANCE.memory.declaredWarTurns);
@@ -602,6 +613,8 @@ export function resolveDiplomacy(
     pair.treaty = false;
     pair.pastWarTurn = state.turn;
     pair.aggressor = civId;
+    if (cmd.aim) pair.warAim = reportedAim = {...cmd.aim};
+    else delete pair.warAim;
     pair.warScore = {};
     pair.deals = [];
     delete pair.delegations;
@@ -615,7 +628,12 @@ export function resolveDiplomacy(
     }
   } else if (cmd.type === 'OFFER_PEACE') {
     const gold = cmd.gold ?? 0;
-    if (!acceptedBilateral) {
+    if (cmd.settleAim) {
+      if (gold !== 0) return reject('Choose either gold or the stated aim.');
+      const blocked = aimPeaceBlock(state,civId,targetCivId);
+      if (blocked) return reject(blocked);
+      reportedAim = pair.warAim;
+    } else if (!acceptedBilateral) {
       const blocked = peaceBlock(state, civId, targetCivId, gold);
       if (blocked) return reject(blocked);
       if (gold > 0) {
@@ -627,8 +645,15 @@ export function resolveDiplomacy(
     }
     pair.status = 'peace';
     delete pair.warScore;
-    pair.truceUntil = state.turn + 10;
+    pair.truceUntil = state.turn + PEACE_TRUCE_TURNS;
     delete pair.treaty;
+    delete pair.warAim;
+    if (reportedAim) {
+      const claimant = pair.aggressor!;
+      followUps.push(...settleWarAim(state,claimant,claimant === civId ? targetCivId : civId,reportedAim));
+    }
+    if (state.pendingOffers?.length) state.pendingOffers = state.pendingOffers.filter(o => o.kind !== 'peace' ||
+      !((o.fromCivId === civId && o.toCivId === targetCivId) || (o.fromCivId === targetCivId && o.toCivId === civId)));
   } else if (cmd.type === 'OFFER_ALLIANCE') {
     if (!canOfferAlliance(pair, state.turn))
       return reject('Requires friendship or an active supply agreement, and no current denunciation.');
@@ -683,5 +708,6 @@ export function resolveDiplomacy(
     recomputeVisibility(state, civId);
     recomputeVisibility(state, targetCivId);
   }
-  return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId, ...(signedTerms && {terms:signedTerms}) };
+  return { type: 'DIPLOMACY_CHANGED', action: cmd.type, civId, targetCivId, ...(signedTerms && {terms:signedTerms}),
+    ...(reportedAim && {aim:reportedAim}), ...(cmd.type === 'OFFER_PEACE' && cmd.settleAim && {settleAim:true}) };
 }

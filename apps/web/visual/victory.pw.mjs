@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterCampaign } from './enter-campaign.mjs';
+import { endTurn, enterCampaign } from './enter-campaign.mjs';
 
 async function resume(page, conquestOnly = false) {
   const dispatch = page.locator('#event-notice[open]');
@@ -89,9 +89,8 @@ test('two pinned paths follow the campaign through reload, turn end and removal'
   await enterCampaign(page);
   const economic = tracker.locator('[data-tracked-path=economic]');
   await expect(economic).toContainText('25 / 100');
-  await page.locator('#btn-end-turn').click();
+  await endTurn(page);
   const orders = page.locator('#turn-decisions[open]');
-  if (await orders.isVisible()) await page.locator('#decision-end').click();
   await expect(economic).not.toContainText('25 / 100');
   // The new turn's order sheet covers the map; return to it before using the tracker.
   await expect(page.locator('#btn-end-turn')).toBeEnabled({ timeout: 60000 });

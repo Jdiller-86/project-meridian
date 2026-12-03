@@ -1,9 +1,9 @@
+import { endTurn } from './enter-campaign.mjs';
 import {test,expect} from '@playwright/test';
 
 async function pass(page) {
-  await page.getByRole('button',{name:'Back to map'}).click();
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  if (await page.locator('#turn-decisions').isVisible()) await page.getByRole('button',{name:'Back to map'}).click();
+  await endTurn(page);
   await expect(page.locator('#shared-table')).toBeVisible({timeout:30000});
   await expect(page.locator('#hud')).toBeHidden();
 }
@@ -20,7 +20,9 @@ test('hot seat covers each map, keeps orders on reload and fills unused seats wi
   await page.getByRole('button',{name:'Start hot seat'}).click();
   await expect(page.locator('#table-title')).toHaveText('Pass to Rome');
   await page.getByRole('button',{name:'Open my map'}).click();
+  if (!await page.locator('#turn-decisions').isVisible()) await page.locator('#btn-review-orders').click();
   await page.getByRole('button',{name:/Choose production/}).click();
+  await page.locator('[data-map-order=catalogue]').click();
   await page.locator('#city-build-list [data-city-action^=add-]').first().click();
   await expect(page.locator('#city-active-prod')).toContainText('Producing');
   await page.reload();
@@ -45,7 +47,7 @@ test('hot seat covers each map, keeps orders on reload and fills unused seats wi
   await page.locator('#start-shared').click();
   await page.getByRole('button',{name:'Rome & Egypt'}).click();
   await page.getByRole('button',{name:'Open my map'}).click();
-  await expect(page.locator('#turn-decisions')).toBeVisible({timeout:30000});
+  await expect(page.locator('#btn-review-orders')).toBeVisible({timeout:30000});
   await expect(recap).toHaveCount(0);
 });
 
@@ -57,13 +59,12 @@ test('hot-seat victory pins stay with the player who chose them', async ({page})
   await page.getByRole('button',{name:'Start hot seat'}).click();
   const open = page.getByRole('button',{name:'Open my map'});
   await open.click();
-  await page.getByRole('button',{name:'Back to map'}).click();
+  if (await page.locator('#turn-decisions').isVisible()) await page.getByRole('button',{name:'Back to map'}).click();
   await page.locator('#btn-victory').click();
   await page.locator('#victory-paths [data-path=economic]').click();
   await page.locator('#victory-pin').click();
   await page.locator('#victory-close').click();
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   await expect(page.locator('#table-title')).toHaveText('Pass to Egypt');
   await open.click();
   await expect(page.locator('.shared-seat')).toContainText('Egypt');
@@ -71,7 +72,7 @@ test('hot-seat victory pins stay with the player who chose them', async ({page})
   await pass(page);
   await expect(page.locator('#table-title')).toHaveText('Pass to Rome');
   await open.click();
-  await page.getByRole('button',{name:'Back to map'}).click();
+  if (await page.locator('#turn-decisions').isVisible()) await page.getByRole('button',{name:'Back to map'}).click();
   await expect(page.locator('#pinned-victories [data-tracked-path=economic]')).toBeVisible();
 });
 

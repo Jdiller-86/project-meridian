@@ -1,6 +1,6 @@
 import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
-import { TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/content';
 import {
   applyCommand,
   computeEffectiveStrength,
@@ -291,7 +291,7 @@ describe('campaign victories through commands', () => {
       kind: 'wonder',
       id: 'united_nations',
     }).nextState;
-    s.cities[capital]!.productionProgress = 200;
+    s.cities[capital]!.productionProgress = BUILDINGS_BY_ID.united_nations!.cost;
     s = endRound(s);
     expect(s.civs[0]!.culturalMilestones).toBe(14);
     expect(s.winner).toBeNull();

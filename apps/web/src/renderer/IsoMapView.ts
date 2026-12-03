@@ -1,3 +1,5 @@
+import { unitPigment } from './unitPigment.js';
+import { rivalDeadlines } from '../ui/rivalDeadlines.js';
 import { unitArtId } from '../ui/unitArt.js';
 import { prefersCanvasMap } from './mapRendererPreference.js';
 import { visibleRoadLinks } from './tradeRoutes.js';
@@ -179,11 +181,13 @@ export interface IsoMapCallbacks {
   onCombat?: (readout: CombatReadout | null, inspecting?: boolean) => void;
   onMoveModeChange?: (mode: MoveMode, hasTargets: boolean) => void;
   onViewport?: (v: MapViewport) => void;
-  onZoomChange?: (zoom: number) => void;
+  onZoomChange?: (zoom: number, strategic: boolean) => void;
   onSelectUnit?: (unitId: string | null) => void;
   onRallySelect?: (unitIds: string[]) => void;
   onRally?: (target: GridCoord) => void;
   onCancelRally?: () => void;
+  onNextUnit?: () => void;
+  onFinishTurn?: () => void;
   onOpenCity?: (cityId: string) => void;
   onMoveUnit?: (unitId: string, path: GridCoord[], moveStack?: boolean, queue?: boolean) => void;
   onAttackTile?: (attackerId: string, target: GridCoord, surpriseWarOn?: string) => void;
@@ -280,6 +284,7 @@ export class IsoMapView {
   private readonly activeTweens = new Map<string, MarchTween>();
 
   private readonly camera = new CameraMotion();
+  private strategic = false;
   private windowKey = '';
   private hoverPoint?: ScreenPoint;
   private get zoom() {
@@ -438,9 +443,10 @@ export class IsoMapView {
       if (moved) {
         this.world.position.set(this.camera.x, this.camera.y);
         this.world.scale.set(this.zoom);
-        if (oldZoom !== this.zoom) this.callbacks.onZoomChange?.(this.zoom);
       }
-      if (this.dirty || moved) {
+      const changedScale = this.strategic !== this.camera.strategic;
+      if (oldZoom !== this.zoom || changedScale) this.callbacks.onZoomChange?.(this.zoom, this.camera.strategic);
+      if (this.dirty || moved || changedScale) {
         if (this.rallyTarget) this.positionRallyMarker(this.rallyTarget);
         this.renderVisibleWindow(this.dirty);
         this.dirty = false;
@@ -734,6 +740,16 @@ export class IsoMapView {
     return nearestColumn(x, center / this.zoom - .5, this.state.map.width);
   }
 
+  inspectTile(pos: GridCoord) {
+    const {targetX, targetY, targetZoom} = this.camera;
+    this.panToTile(pos.x, pos.y);
+    return () => {
+      this.camera.stop();
+      this.camera.targetZoom = targetZoom;
+      this.camera.glide(targetX, targetY);
+    };
+  }
+
   panToTile(gx: number, gy: number) {
     this.clearHover();
     this.hoverPoint = undefined;
@@ -869,13 +885,15 @@ export class IsoMapView {
   }
 
   private unitFrame(unit: Unit, pose: 'idle' | 'move' | 'attack', dir: FacingDir): Texture {
-    if (isCoastEmbarked(this.state, unit)) return shipWaterline(this.siteTextures.trading_barge!);
+    const color = this.civColor(unit.ownerCivId);
+    if (isCoastEmbarked(this.state, unit)) return shipWaterline(unitPigment(this.siteTextures.trading_barge!, 'trading_barge', color));
     const model = unitArtId(unit.typeId);
     const sheet = this.unitSheets[model] ?? this.unitSheets['warrior']!;
     const frame = pose + '_' + dir + '.png';
     const painting = (unit.isArmy && this.armySheet.textures[model + '_' + frame])
       || sheet.textures[frame] || sheet.textures['idle_' + dir + '.png'] || sheet.textures['idle_se.png']!;
-    return UNITS_BY_ID[unit.typeId]?.domain === 'naval' ? shipWaterline(painting) : painting;
+    const painted = unitPigment(painting, model, color);
+    return UNITS_BY_ID[unit.typeId]?.domain === 'naval' ? shipWaterline(painted) : painted;
   }
 
   private updateAmbientAndTweens(): void {
@@ -1209,7 +1227,7 @@ export class IsoMapView {
         if (e.shiftKey) {
           const wx = (p.x - this.world.x) / this.zoom, wy = (p.y - this.world.y) / this.zoom;
           const hit = this.visibleUnits.find(({unit, badge, sprite}) => unit.ownerCivId === this.humanId &&
-            [badge,sprite].some(obj => obj.getLocalBounds().containsPoint((wx-obj.x)/obj.scale.x,(wy-obj.y)/obj.scale.y)));
+            [badge,sprite].some(obj => obj.visible && obj.getLocalBounds().containsPoint((wx-obj.x)/obj.scale.x,(wy-obj.y)/obj.scale.y)));
           const tile = hit?.unit.pos ?? this.rallyTile(p.x,p.y);
           if (tile) this.callbacks.onRallySelect?.(Object.values(this.state.units).filter(u => u.ownerCivId === this.humanId &&
             u.pos.x === tile.x && u.pos.y === tile.y).map(u => u.id));
@@ -1297,6 +1315,16 @@ export class IsoMapView {
         e.preventDefault();
         return;
       }
+      if (!e.repeat && e.shiftKey && e.key === 'Enter') {
+        e.preventDefault();
+        this.callbacks.onFinishTurn?.();
+        return;
+      }
+      if (!e.repeat && !e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        this.callbacks.onNextUnit?.();
+        return;
+      }
       if (canvas === document.activeElement && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         const x = this.app.screen.width / 2,
@@ -1321,17 +1349,8 @@ export class IsoMapView {
         this.toggleMoveMode();
         return;
       }
-      if (!e.repeat && e.shiftKey && e.key === 'Enter') {
-        const endTurn = document.getElementById('btn-end-turn') as HTMLButtonElement | null;
-        if (endTurn && !endTurn.disabled) {
-          e.preventDefault();
-          endTurn.click();
-        }
-        return;
-      }
       if (!e.repeat && !e.shiftKey) {
         const shortcutId = {
-          n: 'btn-next-unit',
           f: 'btn-fortify',
           r: 'btn-rest',
           b: 'btn-found',
@@ -1373,7 +1392,7 @@ export class IsoMapView {
 
     // A nameplate or painted figure can extend over a neighboring diamond.
     // Resolve the same tile for the forecast and for an order at that point.
-    const label = this.visibleUnits.find(({badge}) => badge.getLocalBounds().containsPoint(
+    const label = this.visibleUnits.find(({badge}) => badge.visible && badge.getLocalBounds().containsPoint(
       (wx - badge.x) / badge.scale.x, (wy - badge.y) / badge.scale.y));
     const city = !label && this.cityBannerAt(wx, wy);
     if (city) return {x: nearestColumn(city.pos.x, picked.x, this.state.map.width), y: city.pos.y};
@@ -1430,7 +1449,7 @@ export class IsoMapView {
     const tile = isoToGrid(x, y);
     const owner = this.humanId;
     if (!tileOnly) {
-      const hits = (item: Container) => item.getLocalBounds().containsPoint(
+      const hits = (item: Container) => item.visible && item.getLocalBounds().containsPoint(
         (x - item.x) / item.scale.x, (y - item.y) / item.scale.y);
       const badge = this.visibleUnits.find(entry => entry.garrison && hits(entry.badge));
       if (badge?.garrison) return { city: badge.garrison, troop: true };
@@ -1448,6 +1467,14 @@ export class IsoMapView {
   }
 
   private handleTileClick(screenX: number, screenY: number, tileOnly = false): void {
+    if (this.strategic && !tileOnly) {
+      const city = this.cityBannerAt((screenX - this.world.x) / this.zoom, (screenY - this.world.y) / this.zoom);
+      if (city) {
+        this.panToTile(city.pos.x, city.pos.y);
+        if (city.ownerCivId === this.humanId) this.callbacks.onOpenCity?.(city.id);
+        return;
+      }
+    }
     const target = this.cityTarget(screenX, screenY, tileOnly);
     if (target && !target.troop) {
       // Match the hover label: a reachable city is a destination, otherwise its ledger opens.
@@ -1750,6 +1777,12 @@ export class IsoMapView {
       width: w / this.zoom,
       height: h / this.zoom,
     });
+    if (this.strategic !== this.camera.strategic) {
+      this.strategic = this.camera.strategic;
+      force = true;
+    }
+    const scale = this.strategic ? 'strategic' : 'local';
+    if (this.app.canvas.dataset.mapScale !== scale) this.app.canvas.dataset.mapScale = scale;
     const corners = [
       isoToGrid((0 - this.world.x) / this.zoom, (0 - this.world.y) / this.zoom),
       isoToGrid((w - this.world.x) / this.zoom, (0 - this.world.y) / this.zoom),
@@ -1791,6 +1824,14 @@ export class IsoMapView {
     const humanCiv = this.state.civs.find((c) => c.isHuman) ?? this.state.civs[0]!;
     const selected = this.selectedUnitId ? this.state.units[this.selectedUnitId] : undefined;
     const markedId = selected?.transportId ?? selected?.id;
+    const raceLabels = new Map<string, string>();
+    if (this.strategic) for (const race of rivalDeadlines(this.state, humanCiv, true)) {
+      if (!race.location || race.turn === undefined) continue;
+      const { x, y } = race.location.pos;
+      const key = x + ',' + y;
+      const label = (race.path === 'tech' ? 'Ship' : 'Bank') + ' · T' + race.turn;
+      raceLabels.set(key, [raceLabels.get(key), label].filter(Boolean).join(' / '));
+    }
     const survey=this.state.cities[this.loyaltyCityId];
     this.loyaltyOverlay.draw(this.state,survey && knowsCity(humanCiv,survey,this.state.map.width) ? survey : undefined,
       survey ? nearestColumn(survey.pos.x,(minGx+maxGx)/2,this.state.map.width) : 0);
@@ -2050,7 +2091,7 @@ export class IsoMapView {
             .lineTo(sx, sy + TILE_H)
             .lineTo(sx - TILE_W / 2, sy + TILE_H / 2)
             .closePath()
-            .fill({ color: borderColor, alpha: 0.12 });
+            .fill({ color: borderColor, alpha: this.strategic ? 0.22 : 0.12 });
 
           for (const [dx, dy, , x1, y1, x2, y2] of tileEdges) {
             const ny = gy + dy;
@@ -2240,7 +2281,8 @@ export class IsoMapView {
           } else if (vis === 'VISIBLE' && city.loyalty < 100) {
             loss = city.loyaltyLoss ?? 0;
           }
-          const sig = `${city.ownerCivId}:${city.loyalty}:${loss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
+          const deadline = raceLabels.get(coordKey);
+          const sig = `${this.strategic}:${deadline ?? ''}:${city.ownerCivId}:${city.loyalty}:${loss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
           let banner = this.cityBanners.get(key);
           if (banner && this.cityBannerSig.get(key) !== sig) {
             this.world.removeChild(banner);
@@ -2251,11 +2293,11 @@ export class IsoMapView {
           if (!banner) {
             this.cityBannerSig.set(key, sig);
             banner = new Container();
-            if (loss) {
+            if (deadline || (loss && !this.strategic)) {
               const turns = Math.ceil(city.loyalty / loss);
               const warning = new Text({
                 resolution: this.textResolution,
-                text: 'Loyalty falling · ' + turns + (turns === 1 ? ' turn' : ' turns'),
+                text: deadline || 'Loyalty falling · ' + turns + (turns === 1 ? ' turn' : ' turns'),
                 style: {
                   fontSize: 11,
                   fill: 0xffe2a9,
@@ -2341,7 +2383,7 @@ export class IsoMapView {
                 )
               : 1;
             const pct = Math.min(1, city.productionProgress / Math.max(1, cost));
-            if (activeItem) {
+            if (activeItem && !this.strategic) {
               for (const [texture, width] of [
                 [this.chrome[1]!, 70],
                 [this.chrome[2]!, 70 * pct],
@@ -2361,7 +2403,7 @@ export class IsoMapView {
           // Let a close zoom reveal the drawing without enlarging the nameplate over it.
           banner.label = city.id;
           banner.visible = city.id !== this.loyaltyCityId;
-          const labelScale = Math.min(1, 1.25 / this.zoom);
+          const labelScale = this.strategic ? Math.max(1, .84 / this.zoom) : Math.min(1, 1.25 / this.zoom);
           banner.scale.set(labelScale);
           banner.position.set(sx, sy + TILE_H / 2 + (small ? 22 : 25) + 16 * labelScale);
           banner.zIndex = 20000;
@@ -2431,7 +2473,6 @@ export class IsoMapView {
           const faceWest = embarked && dir.endsWith('w');
           setUnitFrame(unitShadow, tex, height, faceWest);
           setUnitFrame(unitSprite, tex, height, faceWest);
-          unitSprite.tint = topUnit.ownerCivId === 'civ_barbarians' ? 0xff9b9b : 0xffffff;
           if (!this.activeTweens.has(topUnit.id)) {
             unitSprite.position.set(footX, footY);
             unitShadow.position.set(footX + 1.8, footY + 1.5);
@@ -2473,12 +2514,15 @@ export class IsoMapView {
             this.unitLabels.addChild(uBadge);
           }
           const [plate, label, heading, swatch] = uBadge.children as [NineSliceSprite, Text, Text, Graphics];
-          label.text = badgeText;
+          const concentration = stack.length > 1 || labelled.isArmy;
+          uBadge.visible = !this.strategic || active || concentration || !!rallied;
+          label.text = this.strategic && !active && !rallied && concentration
+            ? (foreign ? allegiance.name + ' · ' : '') + (stack.length > 1 ? stack.length + ' units' : 'Army') : badgeText;
           label.tint = rallied || active || stackReady ? 0xffdf78 : foreign ? 0xfff4da : 0xc8bea6;
           label.y = -4;
-          heading.visible = swatch.visible = foreign;
+          heading.visible = swatch.visible = foreign && (!this.strategic || active);
           let titleWidth = 0, titleHeight = 0;
-          if (foreign) {
+          if (heading.visible) {
             heading.text = allegiance.name + ' · ' + allegiance.stance;
             heading.tint = allegiance.treaty === 'war' ? 0xffb4a2 : 0xfff4da;
             heading.position.set(5, label.y - label.height);
@@ -2543,6 +2587,7 @@ export class IsoMapView {
     this.visibleUnits.sort((a, b) => b.badge.zIndex - a.badge.zIndex || b.footY - a.footY);
     for (const entry of this.visibleUnits) {
       const { footX, footY, sprite, badge, height } = entry;
+      if (!badge.visible) continue;
       badge.scale.set(1 / this.zoom);
       const left = footX - badge.width / 2, right = footX + badge.width / 2;
       const inkTop = sprite.texture.trim?.y ?? sprite.texture.orig.height * .04;

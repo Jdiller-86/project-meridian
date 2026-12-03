@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterCampaign } from './enter-campaign.mjs';
+import { endTurn, enterCampaign } from './enter-campaign.mjs';
 
 for (const renderer of ['webgl', 'canvas']) {
   test(`terrain stays inside surveyed tiles while panning and zooming with ${renderer}`, async ({ page }) => {
@@ -44,8 +44,7 @@ test('animated compatibility map paints consecutive frames and Settings switches
   });
   expect(paintedFrames).toHaveLength(8);
   expect(Math.min(...paintedFrames)).toBeGreaterThan(500);
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
   const back = page.getByRole('button', {name:'Back to map'});

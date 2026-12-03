@@ -2,6 +2,7 @@ import { recordScenarioWin } from './scenarioAtlas.js';
 import { scenarioById, BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
 import { scenarioProgress, canContinueConquest, computeEmpireIncome, isEliminated, sampleCampaign,
   type CampaignSample, type Civilization, type GameState } from '@meridian/sim-core';
+import { campaignTurningPoints, type HistoryEntry } from './eventHistory.js';
 import { campaignDate } from './campaignYear.js';
 import { paths, pathStatus, type Path } from './victoryPaths.js';
 import './endgameReport.css';
@@ -101,7 +102,7 @@ export class EndgameReport {
   private category: Category = 'Empire';
   private metric: keyof NationSample = 'population';
   private key = '';
-  render(state: GameState, human: Civilization, campaign: string) {
+  render(state: GameState, human: Civilization, campaign: string, history: HistoryEntry[]) {
     const winner = state.civs.find(c => c.id === state.winner?.civId);
     const scenario = state.scenarioId ? scenarioById(state.scenarioId) : undefined;
     const path = state.winner?.victoryType === 'scenario' ? undefined : state.winner?.victoryType, turn = state.victoryTurn ?? state.turn;
@@ -133,6 +134,16 @@ export class EndgameReport {
       img.alt = step.done?'Met':'Outstanding'; li.append(img,el('span',step.label),el('strong',step.status)); return li;
     }));
     const owned = Object.values(state.cities).filter(c => c.ownerCivId === human.id);
+    const turningPoints = campaignTurningPoints(history,human.id);
+    const turns = byId('result-turns');
+    turns.hidden = !turningPoints.length;
+    turns.querySelector('ol')!.replaceChildren(...turningPoints.map(entry => {
+      const item = el('li'), link = el('a','Turn ' + entry.turn + ' · ' + entry.title);
+      link.href = '#chronicle-turn-' + entry.turn;
+      link.setAttribute('aria-haspopup','dialog');
+      item.append(link,el('p',entry.body));
+      return item;
+    }));
     const conquest = byId('endgame-conquest');
     conquest.hidden = !canContinueConquest(state);
     conquest.textContent = (path === 'domination' && winner && !pathStatus(state,winner,path).steps.every(s => s.done)

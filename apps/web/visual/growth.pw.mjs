@@ -1,3 +1,4 @@
+import { endTurn } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 test('a spice farm previews its supply and the spare can be traded from the court', async ({page}, info) => {
@@ -20,7 +21,7 @@ test('a spice farm previews its supply and the spare can be traded from the cour
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.getByRole('button', {name:/Choose a tile improvement.*Rome/}).click();
+  await page.getByRole('button', {name:'Rome · Choose improvement',exact:true}).click();
   const row = page.locator('[data-city-action="preview-' + coord + '"]');
   await expect(row).toContainText('+1 Spices');
   await row.click();
@@ -31,7 +32,6 @@ test('a spice farm previews its supply and the spare can be traded from the cour
   await preview.getByRole('button', {name:'Build Farm'}).click();
   await expect(page.locator('#growth-result')).toContainText('Spices supply · 1 → 2 copies');
   await page.locator('#btn-close-city').click();
-  await page.getByRole('button', {name:'Back to map'}).click();
   if (!await page.locator('#btn-diplomacy').isVisible()) await page.locator('#btn-actions').click();
   await page.locator('#btn-diplomacy').click();
   const spices = page.locator('#dip-give .dip-good').filter({hasText:'Spices'});
@@ -105,7 +105,9 @@ for (const width of [390, 1280]) {
     });
     await page.reload();
     await page.locator('#start-continue').click();
+    await page.locator('#btn-review-orders').click();
     await page.getByRole('button', {name:/Choose production.*Rome/}).click();
+    await page.locator('[data-map-order=catalogue]').click();
     const city = page.locator('#city-modal');
     await city.getByRole('button', {name:/^Improvements/}).click();
     await city.getByRole('button', {name:'Survey earthworks'}).click();
@@ -153,7 +155,9 @@ test('a city keeps its remaining improvement when it runs out of eligible land',
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.getByRole('button', {name:/Choose production.*Rome/}).click();
+  await page.locator('#btn-review-orders').click();
+    await page.getByRole('button', {name:/Choose production.*Rome/}).click();
+    await page.locator('[data-map-order=catalogue]').click();
   const city = page.locator('#city-modal');
   await city.getByRole('button', {name:/^Improvements/}).click();
   await expect(city.getByRole('button', {name:'Earthworks · requires Industrialization'})).toBeDisabled();
@@ -181,10 +185,10 @@ for (const width of [390, 1440]) {
     });
     await page.reload();
     await page.locator('#start-continue').click();
-    await page.locator('#btn-end-turn').click();
-    await page.locator('#decision-end').click();
-    const choose = page.getByRole('button', {name: /Choose a tile improvement.*Rome/});
+    await endTurn(page);
+    const choose = page.getByRole('button', {name:'Rome · Choose improvement',exact:true});
     await expect(choose).toBeVisible({timeout: 30000});
+    await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
     await page.reload();
     await page.locator('#start-continue').click();
     await choose.click();

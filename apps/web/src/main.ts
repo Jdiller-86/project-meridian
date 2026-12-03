@@ -91,7 +91,7 @@ async function bootstrap(): Promise<void> {
   const shared=campaign.shared;
   let { state, history, campaignId } = campaign;
   if (!shared) recordCampaign(campaignId,state,history);
-  const refreshHistory = bindEventHistory(() => history, () => state, () => hud.openVictoryCounsel());
+  const refreshHistory = bindEventHistory(() => history, () => state, () => hud.openVictoryCounsel(), id => hud.openCityModal(id));
   sound.setCampaign(state.civs.find(c => c.isHuman)!, campaign.isNew ? 'start' : 'load');
   const hudRoot = document.getElementById('hud')!;
   const openingUnit = (position: GameState, tutorial?: string) => foundingSettler(position)?.id ??
@@ -114,7 +114,7 @@ async function bootstrap(): Promise<void> {
   }
 
   const syncAll = (nextState: GameState, events: SimEvent[] = [], musicChange: 'start' | 'load' | 'update' = 'update') => {
-    if (musicChange !== 'update') rally.close();
+    if (musicChange !== 'update') { hud.mapOrders.close(false); rally.close(); }
     sound.play(events);
     state = nextState;
     if (!shared && (musicChange !== 'update' || events.some(e => e.type === 'VICTORY' ||
@@ -156,26 +156,19 @@ async function bootstrap(): Promise<void> {
     const boarding = res.events.find(e => e.type === 'CARGO_CHANGED' && e.embarked);
     if (boarding?.type === 'CARGO_CHANGED' && current?.id === boarding.unitId) {
       selectedUnitId = boarding.shipId;
-    } else if (finished || (guide.firstCampaign && state.turn <= 3 && cmd.type === 'FOUND_CITY' && res.events.some(e => e.type === 'CITY_FOUNDED'))) {
+    } else if (finished) {
       selectedUnitId = nextReadyUnit(res.nextState, current?.id ?? null, Object.keys(state.units))?.id ?? null;
     }
     const { records, notices } = campaignEvents(state, res.nextState, res.events);
     history.push(...records);
-    const previousCities = state.cities;
+    const founded = cmd.type === 'FOUND_CITY' && res.events.find(e => e.type === 'CITY_FOUNDED');
+    if (founded) selectedUnitId = null;
     syncAll(res.nextState, res.events);
     void showNotices(notices);
     if (guide.firstCampaign && !shared && !busy && state.turn <= 3 && res.events.length &&
         !res.events.some(event => event.type === 'COMMAND_REJECTED'))
       void saveCurrent(guide.progress).catch(() => hud.showToast('Could not save this order. Use Save to try again.'));
-    if (previousCities !== state.cities) {
-      const player = state.civs.find(c => c.isHuman)!;
-      const needsProduction = Object.values(state.cities).some(city => {
-        const before = previousCities[city.id];
-        return city.ownerCivId === player.id && !city.productionQueue.length &&
-          (before?.ownerCivId !== player.id || before.productionQueue.length > 0);
-      });
-      if (needsProduction) hud.promptDecisions();
-    }
+    if (founded) hud.openCityModal(founded.cityId);
     if (finished && selectedUnitId && cmd.type !== 'RALLY_UNITS') {
       const { x, y } = state.units[selectedUnitId]!.pos;
       mapView.panToTile(x, y);
@@ -335,6 +328,7 @@ async function bootstrap(): Promise<void> {
 
   const selectUnit = (unitId: string | null, centerPos?: GridCoord) => {
     rally.close();
+    if (unitId) hud.mapOrders.close(false);
     if (unitId && unitId !== selectedUnitId) sound.tap();
     selectedUnitId = unitId;
     mapView.setSelectedUnit(unitId);
@@ -343,6 +337,7 @@ async function bootstrap(): Promise<void> {
     guide?.resetInspection();
   };
   hud = new HudController(state, {
+    locate: pos => mapView.inspectTile(pos),
     history: () => history,
     onReviewUpgrades: async () => {
       if (busy) return;
@@ -513,11 +508,6 @@ async function bootstrap(): Promise<void> {
         await saveCurrent(guide.progress);
       }, 'Could not save tutorial preferences. Use Save to try again.');
     }, () => resumeGuide('tour:overview|' + (guide.progress ?? '')));
-  document.getElementById('turn-decisions')!.addEventListener('close', () => {
-    if (!guide.firstCampaign || state.turn !== 1 || selectedUnitId) return;
-    const escort = nextReadyUnit(state,null);
-    if (escort) selectUnit(escort.id,escort.pos);
-  });
   const minimap = new Minimap((pos) => mapView.panToTile(pos.x, pos.y));
   const { IsoMapView: MapRenderer } = await import('./renderer/IsoMapView.js');
   mapView = await MapRenderer.create(container, state, {
@@ -528,7 +518,9 @@ async function bootstrap(): Promise<void> {
     onHover: (info) => hud.updateHover(info),
     onCombat: (readout, inspecting) => hud.updateCombat(readout, inspecting),
     onMoveModeChange: (active, hasTargets) => { hud.updateMoveMode(active, hasTargets); guide.resetInspection(); },
-    onZoomChange: (zoom) => hud.updateZoom(zoom),
+    onZoomChange: (zoom, strategic) => hud.updateZoom(zoom, strategic),
+    onNextUnit: () => hud.cycleUnit(),
+    onFinishTurn: () => hud.finishTurn(),
     onSelectUnit: selectUnit,
     onOpenCity: (cityId) => hud.openCityModal(cityId),
     onBoardShip: (unitId, shipId) => { dispatch({type:'EMBARK', unitId, shipId}); },

@@ -1,5 +1,6 @@
 import { CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
-import type { Civilization, Relation } from '@meridian/sim-core';
+import { aimName, aimTerms } from './warTerms.js';
+import type { Civilization, GameState, Relation } from '@meridian/sim-core';
 import type { HistoryEntry } from './eventHistory.js';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -22,7 +23,8 @@ function exchange(entry: HistoryEntry) {
   return [turn,title,body];
 }
 
-export function renderCourtRecord(pair: Relation, turn: number, player: Civilization, rival: Civilization, history: HistoryEntry[]) {
+export function renderCourtRecord(pair: Relation, state: GameState, player: Civilization, rival: Civilization, history: HistoryEntry[]) {
+  const turn = state.turn;
   const nation = CIVS_BY_ID[rival.templateId]!.name;
   const rows: HTMLElement[] = [];
   function add(name: string, detail: string) {
@@ -38,6 +40,10 @@ export function renderCourtRecord(pair: Relation, turn: number, player: Civiliza
   }
   if (pair.status === 'alliance') add('Alliance', 'Defensive pact: if either court is attacked, the other joins the war. Both courts share city locations.');
   if (pair.status === 'war') {
+    if (pair.warAim && pair.aggressor) {
+      const beneficiary = pair.aggressor === player.id ? CIVS_BY_ID[player.templateId]!.name : nation;
+      add('Stated war aim · ' + aimName(state,pair.warAim), aimTerms(state,pair.warAim,beneficiary,true));
+    }
     const ours = pair.warScore?.[player.id] ?? 0, theirs = pair.warScore?.[rival.id] ?? 0;
     add('War score', 'You ' + ours + ' · ' + nation + ' ' + theirs + (pair.aggressor === player.id ? ' · You declared this war' :
       pair.aggressor === rival.id ? ' · ' + nation + ' declared this war' : '') + '. Battles won and cities taken weigh in peace talks.');

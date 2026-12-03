@@ -49,7 +49,7 @@ export function cultureOutput(state: GameState, city: City): number {
     (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
     (city.wonders?.length ?? 0) +
     buildingBonus(city.buildings, 'culturePerTurn');
-  return civ.era === 4 && effects?.wonderCultureMultiplier ? Math.ceil(base * 1.2) : base;
+  return civ.era === 4 ? Math.round(base * (1 + (effects?.modernCulture ?? 0))) : base;
 }
 
 /** Copies supplied by this deposit while connected. Bonus resources only affect tile yields. */
@@ -65,56 +65,62 @@ export function blocksDeposit(state: GameState, owner: string, unit: Unit) {
 }
 
 // Supply can reach an owned resource from any friendly city without paving the land.
+export function* connectedDeposits(state: GameState, civId: string, cities: City[], allUnits: Unit[], truceWith?: string) {
+  const {width, height, tiles} = state.map;
+  const civ = state.civs.find(c => c.id === civId)!;
+  const blockaded = new Set<number>();
+  for (const u of allUnits) {
+    if (u.ownerCivId !== truceWith && blocksDeposit(state, civId, u)) {
+      blockaded.add(getTileIndex(u.pos.x, u.pos.y, width));
+    }
+  }
+  const targets = new Set<number>();
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i]!;
+    if (t.ownerCivId !== civId || !t.resource || blockaded.has(i)) continue;
+    const def = RESOURCES_BY_ID[t.resource]!;
+    if (
+      def.category !== 'bonus' &&
+      (!def.revealTech || civ.unlockedTechs.includes(def.revealTech))
+    )
+      targets.add(i);
+  }
+  if (!targets.size) return;
+  const queue = cities
+    .filter((c) => c.ownerCivId === civId)
+    .map((c) => getTileIndex(c.pos.x, c.pos.y, width));
+  const seen = new Set(queue);
+  for (let head = 0; head < queue.length && targets.size; head++) {
+    const i = queue[head]!,
+      t = tiles[i]!;
+    if (targets.delete(i)) {
+      yield t;
+    }
+    if (TERRAIN_BY_ID[t.terrain]?.domain !== 'land') continue;
+    for (const [dx, dy] of ROAD_DIRECTIONS) {
+      const y = t.y + dy;
+      if (y < 0 || y >= height) continue;
+      const n = getTileIndex(t.x + dx, y, width),
+        next = tiles[n]!;
+      if (
+        seen.has(n) ||
+        (next.ownerCivId && next.ownerCivId !== civId) ||
+        (TERRAIN_BY_ID[next.terrain]?.domain !== 'land' && !targets.has(n))
+      )
+        continue;
+      seen.add(n);
+      queue.push(n);
+    }
+  }
+}
 function connectResources(state: GameState, cities: City[]): void {
-  const { width, height, tiles } = state.map;
   const allUnits = Object.values(state.units);
   for (const civ of state.civs) {
     civ.resources = {};
-    const blockaded = new Set<number>();
-    for (const u of allUnits) {
-      if (blocksDeposit(state, civ.id, u)) {
-        blockaded.add(getTileIndex(u.pos.x, u.pos.y, width));
-      }
-    }
-    const targets = new Set<number>();
-    for (let i = 0; i < tiles.length; i++) {
-      const t = tiles[i]!;
-      if (t.ownerCivId !== civ.id || !t.resource || blockaded.has(i)) continue;
-      const def = RESOURCES_BY_ID[t.resource]!;
-      if (
-        def.category !== 'bonus' &&
-        (!def.revealTech || civ.unlockedTechs.includes(def.revealTech))
-      )
-        targets.add(i);
-    }
-    if (!targets.size) continue;
-    const queue = cities
-      .filter((c) => c.ownerCivId === civ.id)
-      .map((c) => getTileIndex(c.pos.x, c.pos.y, width));
-    const seen = new Set(queue);
-    for (let head = 0; head < queue.length && targets.size; head++) {
-      const i = queue[head]!,
-        t = tiles[i]!;
-      if (targets.delete(i)) {
-        t.connectedResource = true;
-        const id = t.resource!;
-        civ.resources[id] = (civ.resources[id] ?? 0) + depositCopies(t);
-      }
-      if (TERRAIN_BY_ID[t.terrain]?.domain !== 'land') continue;
-      for (const [dx, dy] of ROAD_DIRECTIONS) {
-        const y = t.y + dy;
-        if (y < 0 || y >= height) continue;
-        const n = getTileIndex(t.x + dx, y, width),
-          next = tiles[n]!;
-        if (
-          seen.has(n) ||
-          (next.ownerCivId && next.ownerCivId !== civ.id) ||
-          (TERRAIN_BY_ID[next.terrain]?.domain !== 'land' && !targets.has(n))
-        )
-          continue;
-        seen.add(n);
-        queue.push(n);
-      }
+    for (const tile of connectedDeposits(state, civ.id, cities, allUnits)) {
+      tile.connectedResource = true;
+      const resource = tile.resource!;
+      civ.resources[resource] = (civ.resources[resource] ?? 0) + depositCopies(tile);
     }
   }
   // An export ends if its source is lost. Allocate older commitments first.

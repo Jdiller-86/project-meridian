@@ -107,7 +107,7 @@
       "riverDesertFood": 1,
       "medievalPlainsTrade": 1,
       "templeCulture": 2,
-      "wonderCultureMultiplier": 0.5
+      "modernCulture": 0.2
     }
   },
   {
@@ -280,7 +280,7 @@
       "description": "Starts with a Great Person and trains Settlers faster"
     },
     "eraBonuses": {
-      "ancient": "+1.75% treasury interest per turn (up to 240g)",
+      "ancient": "+1.75% treasury interest per turn (up to 150g)",
       "medieval": "+1 Food on Plains",
       "industrial": "+50% factory production",
       "modern": "25% cheaper unit rush buys"

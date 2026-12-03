@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterCampaign } from './enter-campaign.mjs';
+import { endTurn, enterCampaign } from './enter-campaign.mjs';
 import { readFileSync } from 'node:fs';
 
 const civilizations = JSON.parse(readFileSync(new URL('../../../packages/content/data/civs.json', import.meta.url), 'utf8'));
@@ -134,8 +134,7 @@ test('title opens the Codex, cancels setup, and distinguishes manual saves from 
   await page.locator('#btn-save').click();
   await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();
   await expect(page.locator('#hud-toast')).toHaveText('Game saved');
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
   await page.locator('#btn-main-menu').click();
@@ -178,8 +177,7 @@ test('a new campaign retries autosave after an interrupted first write', async (
     };
   });
   await enterCampaign(page);
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
   await page.reload();

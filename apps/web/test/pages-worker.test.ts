@@ -184,5 +184,39 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
     const hostState = ((await hostPlay.json()) as { state: GameState }).state;
     expect(relation(hostState, hostCiv!.id, guestCiv!.id).friendshipUntil).toBeGreaterThan(hostState.turn);
     expect(hostState.pendingOffers ?? []).toHaveLength(0);
+
+    // A named, captured town is recognized by both seats across separate requests.
+    const row = db.sqlite.prepare('SELECT data FROM rooms WHERE code = ?').get(code)!;
+    const occupied = JSON.parse(String(row.data)) as {state:GameState; revision:number};
+    const board = occupied.state;
+    const town = structuredClone(Object.values(board.cities).find(c => c.ownerCivId === hostCiv!.id)!);
+    town.id = 'occupied_town';
+    town.isCapital = false;
+    const free = board.map.tiles.find(t => t.ownerCivId === hostCiv!.id && t.terrain !== 'coast' && t.terrain !== 'ocean' &&
+      !Object.values(board.cities).some(c => c.pos.x === t.x && c.pos.y === t.y))!;
+    town.pos = {x:free.x,y:free.y};
+    board.cities[town.id] = town;
+    board.diplomacy[pairKey(hostCiv!.id,guestCiv!.id)] = {
+      status:'war', met:true, contested:0, deals:[], aggressor:hostCiv!.id,
+      warAim:{kind:'city',cityId:town.id},
+    };
+    db.sqlite.prepare('UPDATE rooms SET data = ? WHERE code = ?').run(JSON.stringify(occupied),code);
+    const treaty = await post('/rooms/v1/' + code + '/turn', hostToken, {
+      revision:occupied.revision, orders:[{type:'PROPOSE_DIPLOMACY', civId:hostCiv!.id,
+        recipientCivId:guestCiv!.id,kind:'peace',settleAim:true}],
+    });
+    expect(treaty.status).toBe(200);
+    const guestSnapshot = await worker.fetch(new Request('https://project-meridian-11s.pages.dev/rooms/v1/' + code + '/play', {
+      headers:{authorization:'Bearer ' + guestToken},
+    }),env);
+    const pending = (await guestSnapshot.json() as {state:GameState}).state.pendingOffers?.find(o => o.settleAim);
+    expect(pending?.aim).toEqual({kind:'city',cityId:town.id});
+    const signed = await post('/rooms/v1/' + code + '/turn',guestToken,{
+      revision:occupied.revision + 1,orders:[{type:'RESPOND_DIPLOMACY_OFFER',civId:guestCiv!.id,offerId:pending!.id,accept:true}],
+    });
+    expect(signed.status).toBe(200);
+    const saved = JSON.parse(String(db.sqlite.prepare('SELECT data FROM rooms WHERE code = ?').get(code)!.data)).state as GameState;
+    expect(relation(saved,hostCiv!.id,guestCiv!.id).status).toBe('peace');
+    expect(saved.cities[town.id]?.ownerCivId).toBe(hostCiv!.id);
   });
 });

@@ -24,6 +24,10 @@ export class CameraMotion {
   targetY = 0;
   targetZoom = 1;
   private minimumZoom = 0.45;
+  private requestedWideView = false;
+  get strategic() {
+    return this.zoom <= .72 || (this.requestedWideView && this.zoom <= this.minimumZoom * 1.05);
+  }
   private gliding = false;
   private rate = 12;
   private vx = 0;
@@ -80,6 +84,8 @@ export class CameraMotion {
   zoomBetween(from: Point, to: Point, factor: number, pinch: boolean) {
     this.gliding = false;
     const next = this.boundedZoom(this.targetZoom * factor);
+    if (factor < 1 && next <= this.minimumZoom * 1.05) this.requestedWideView = true;
+    else if (factor > 1 && next > this.minimumZoom * 1.05) this.requestedWideView = false;
     // A pinch accumulates both moving finger positions. A wheel event anchors
     // to the map point actually displayed under the cursor at event time.
     const ratio = next / (pinch ? this.targetZoom : this.zoom);

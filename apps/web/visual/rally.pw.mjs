@@ -7,7 +7,7 @@ test('rallies dispersed military units from the roster and the map', async ({pag
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('unit-cycle'));
   await page.reload();
   await enterCampaign(page);
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   await expect(page.locator('#unit-name')).toHaveText('Horseman');
   await page.locator('#btn-rally').click();
   await expect(page.locator('#rally-count')).toHaveText('1 selected');
@@ -46,8 +46,7 @@ test('the roster and destination controls fit a small touch screen', async ({pag
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('unit-cycle'));
   await page.reload();
   await enterCampaign(page);
-  await page.locator('#btn-actions').click();
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   await page.locator('#btn-rally').click();
   await page.locator('#rally-military').click();
   await expect(page.locator('#rally-pick')).toBeInViewport();

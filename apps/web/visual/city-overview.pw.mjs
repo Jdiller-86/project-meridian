@@ -18,6 +18,7 @@ test('an occupied iron deposit pauses a saved workshop order until the player sw
   async function openWorkshop() {
     await page.getByRole('button',{name:'Cities (1)',exact:true}).click();
     await overview.getByRole('button',{name:'Swordsman in Rome'}).click();
+    await page.locator('[data-map-order=catalogue]').click();
   }
   await openWorkshop();
   const work = workshop.locator('#city-active-prod');
@@ -97,8 +98,9 @@ test('city overview orders the player’s cities, opens the right control, and r
   await overview.screenshot({path:info.outputPath('city-overview-phone.png')});
   await overview.getByRole('button',{name:'Choose production in Antium'}).click();
   const ledger = page.locator('#city-modal');
+  await expect(page.locator('#map-orders-title')).toHaveText('Antium orders');
+  await page.locator('[data-map-order=catalogue]').click();
   await expect(ledger.locator('#city-name')).toHaveText('Antium');
-  await expect(ledger.locator('[data-section=production]')).toBeFocused();
   await ledger.locator('[data-city-action=add-warrior]').click();
   await ledger.getByRole('button',{name:'All cities'}).click();
   await expect(overview.getByRole('button',{name:'Warrior in Antium'})).toBeVisible();

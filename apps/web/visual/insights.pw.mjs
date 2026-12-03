@@ -21,9 +21,11 @@ test('the workshop previews a research saving and the tree credits the completed
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:844});
     await page.locator('#btn-tech').click();
+    await page.getByRole('button',{name:'View full tech tree'}).click();
     await expect(study).toContainText('Build a Temple for 25% off.');
     expect(await study.evaluate(card => card.scrollHeight - card.clientHeight)).toBeLessThanOrEqual(1);
     await page.keyboard.press('Escape');
+    await page.locator('[data-map-order=close]').click();
   }
   await page.getByRole('button',{name:/Rome · Loyalty/}).click();
   await page.locator('#city-modal [data-section=production]').click();
@@ -35,6 +37,7 @@ test('the workshop previews a research saving and the tree credits the completed
   await page.locator('#btn-close-city').click();
   await page.addLocatorHandler(page.locator('#turn-decisions[open]'), () => page.locator('#decision-map').click(), {noWaitAfter:true});
   await page.locator('#btn-tech').click();
+  await page.getByRole('button',{name:'View full tech tree'}).click();
   await expect(study).toContainText(`${cost - saved} science · ${saved} saved by insight`);
   await expect(study).not.toContainText('Build a Temple for 25% off.');
 });

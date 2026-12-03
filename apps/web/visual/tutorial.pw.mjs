@@ -70,12 +70,12 @@ test('a founder learns on the map and can choose production before research on a
   await page.screenshot({path:info.outputPath('founding-hint.png')});
   await found.click();
   await expect(panel).toBeHidden();
-  await page.getByRole('button',{name:'Acknowledge'}).click();
   const orders = page.locator('#turn-decisions');
-  await expect(orders.locator('#guide-heading')).toHaveText('Choose your next order');
-  await expect(orders.locator('#campaign-guide + #decision-list')).toBeVisible();
-  await expect(locate).toBeHidden();
-  await orders.getByRole('button',{name:/Choose production/}).click();
+  const mapOrders = page.locator('#map-orders');
+  await expect(orders).toBeHidden();
+  await expect(mapOrders).toContainText('Rome orders');
+  await expect(mapOrders.locator('.map-order-choice').first()).toBeVisible();
+  await mapOrders.getByRole('button',{name:'Full production catalogue'}).click();
   await expect(heading).toHaveText('Give the workshop an order');
   const city = page.locator('#city-modal');
   await expect(city.locator('#campaign-guide + #city-build-list')).toBeVisible();
@@ -93,7 +93,11 @@ test('a founder learns on the map and can choose production before research on a
   await city.getByRole('button',{name:'Holdings',exact:true}).click();
   await expect(heading).toHaveText('Read your city survey');
   await page.keyboard.press('Escape');
+  await expect(mapOrders).toBeVisible();
+  await page.locator('#btn-review-orders').click();
+  await expect(orders.locator('#guide-heading')).toHaveText('Choose your next order');
   await orders.getByRole('button',{name:/Choose research/}).click();
+  await mapOrders.getByRole('button',{name:'View full tech tree'}).click();
   await expect(heading).toHaveText('Choose a discovery');
   await expect(panel.locator('#guide-text')).toContainText('Choose Start research');
   // Codex terms are cross-linked everywhere since v1.74.0; the guide adds no other links.
@@ -105,8 +109,9 @@ test('a founder learns on the map and can choose production before research on a
   await expect(pottery).toHaveAttribute('data-guide-target','');
   await pottery.click();
   await expect(orders).toBeHidden();
-  await page.locator('#btn-end-turn').click();
-  if (await orders.isVisible()) await page.locator('#decision-end').click();
+  await mapOrders.getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('#btn-review-orders').click();
+  await page.locator('#decision-end').click();
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(heading).not.toHaveText('Check the odds');
   await expect(page.locator('#diplomacy')).toBeHidden();
@@ -144,6 +149,8 @@ test('an established empire gets its own opening advice and can skip the tutoria
   await page.screenshot({path:info.outputPath('welcome-victories.png')});
   await welcome.getByRole('button',{name:'Skip tutorial'}).click();
   await expect(page.locator('#hud:not([inert])')).toBeVisible();
+  await expect(page.locator('#turn-decisions')).toBeHidden();
+  await page.locator('#btn-review-orders').click();
   await expect(page.locator('#turn-decisions')).toBeVisible();
   await expect(page.locator('#campaign-guide')).toBeHidden();
 });
@@ -246,6 +253,7 @@ test('growth teaches the actual plot and build controls when a city can improve 
   });
   await page.reload();
   await page.locator('#start-continue').click();
+  await page.locator('#btn-review-orders').click();
   await page.getByRole('button',{name:/Choose a tile improvement/}).click();
   const panel = page.locator('#campaign-guide');
   await expect(panel).toContainText('Improve a tile');
@@ -320,16 +328,26 @@ for (const phone of [false,true]) {
         await expect(guide).toBeVisible();
       }
       await act(found);
-      await act(page.getByRole('button',{name:'Acknowledge'}));
-      await act(orders.getByRole('button',{name:/Choose production/}));
-      const scout = page.getByRole('button',{name:'Queue Scout',exact:true});
-      await expect(scout).toHaveAccessibleDescription(/Find city sites.*About \d+ turns?/);
-      await act(scout);
-      await act(page.locator('#btn-close-city'));
-      await act(orders.getByRole('button',{name:/Choose research/}));
-      const pottery = page.locator('[data-tech=pottery] .tech-choice');
-      await expect(pottery).toHaveAccessibleDescription(/Grow a small town faster.*About \d+ turns?/);
-      await act(pottery);
+      const sheet = page.locator('#map-orders');
+      await expect(orders).toBeHidden();
+      const project = sheet.locator('.map-order-choice').first();
+      const projectName = await project.locator('strong').innerText();
+      await expect(project).toHaveAccessibleName(/Start .+ About \d+ turns?\. /);
+      await act(project);
+      await expect(sheet.locator('[role=status]')).toContainText('Started ' + projectName);
+      await act(sheet.locator('[data-map-order=close]'));
+      await act(page.locator('#btn-tech'));
+      const discovery = sheet.locator('.map-order-choice').first();
+      const techName = await discovery.locator('strong').innerText();
+      const techId = (await discovery.getAttribute('data-map-order')).slice('pick-'.length);
+      await expect(discovery).toHaveAccessibleName(/Research .+ About \d+ turns?\. /);
+      await act(discovery);
+      await expect(sheet.locator('[role=status]')).toContainText('Started researching ' + techName);
+      await act(sheet.locator('[data-map-order=close]'));
+      await expect(guide).toContainText('Next unit');
+      const next = page.locator('#btn-end-turn');
+      await expect(next).toContainText(/Next unit/i);
+      await act(next);
       await expect(guide).toHaveAttribute('data-lesson','units');
       await expect(page.locator('#unit-name')).toHaveText('Warrior');
       if (!phone) {
@@ -338,7 +356,7 @@ for (const phone of [false,true]) {
           const {listSaves,loadCampaign} = await import('/src/storage/saveStore.ts');
           const campaign = await loadCampaign((await listSaves())[0].id);
           return campaign?.state.civs.find(c => c.isHuman)?.activeTechId;
-        })).toBe('pottery');
+        })).toBe(techId);
         await page.reload();
         await act(page.locator('#start-continue'));
         await expect(guide).toHaveAttribute('data-lesson','units');
@@ -355,9 +373,10 @@ for (const phone of [false,true]) {
       await expect(guide).toHaveAttribute('data-lesson','turn');
       await act(page.locator('#btn-end-turn'));
       await expect(page.locator('#hud-turn')).toHaveText('2');
-      await expect(guide).toContainText(/Rome has [1-9]\d*\/\d+ production toward Scout.*Pottery has [1-9]\d*\/\d+ science/);
+      await expect(guide).toContainText('production toward ' + projectName);
+      await expect(guide).toContainText(techName + ' has ');
       await page.screenshot({path:info.outputPath('first-results.png')});
-      await act(page.locator('#btn-end-turn'));
+      await act(page.locator('#btn-review-orders'));
       await act(page.locator('#decision-end'));
       await expect(page.locator('#hud-turn')).toHaveText('3');
       await expect(guide).toHaveAttribute('data-lesson','next');

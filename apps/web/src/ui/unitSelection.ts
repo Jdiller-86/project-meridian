@@ -30,6 +30,7 @@ export function unitStatus(unit: Unit) {
   if (unit.autoExplore) return 'Auto-exploring';
   if (unit.march) return 'Marching';
   if (unit.fortified) return 'Fortified';
+  if (unit.skippedMoves) return 'Skipped this turn';
   return unit.movesLeft > 0 ? 'Ready' : 'Out of moves';
 }
 

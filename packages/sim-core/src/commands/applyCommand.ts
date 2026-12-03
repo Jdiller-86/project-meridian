@@ -1,5 +1,6 @@
 import { createUnit, isCoastEmbarked, unitUpgrade } from '../systems/units.js';
 import { sampleCampaign, ARRIVAL_TURNS, canContinueConquest, spaceshipLaunchBlock, isEliminated, removeDefeatedForces } from '../systems/victory.js';
+import { aimPeaceBlock } from '../systems/warAims.js';
 import { depositCopies, foundingSiteBlock, rebuildBorders } from '../systems/borders.js';
 import { isPlayerSeat } from '../systems/treasury.js';
 import { caravanDestinations, caravanFleet, railwayQuote, closeHostileRoutes } from '../systems/caravans.js';
@@ -77,7 +78,9 @@ function cloneState(state: GameState, cmd: GameCommand): GameState {
     }));
     return { ...state, civs };
   }
-  const changesTerritory = ['END_TURN', 'FOUND_CITY', 'ATTACK_TILE', 'TERRAFORM_TILE'].includes(cmd.type);
+  const changesTerritory = ['END_TURN', 'FOUND_CITY', 'ATTACK_TILE', 'TERRAFORM_TILE'].includes(cmd.type) ||
+    (cmd.type === 'OFFER_PEACE' && cmd.settleAim) ||
+    (cmd.type === 'RESPOND_DIPLOMACY_OFFER' && cmd.accept && state.pendingOffers?.some(o => o.id === cmd.offerId && o.settleAim));
   const tiles = changesTerritory ? state.map.tiles.map((t) => ({ ...t })) : state.map.tiles.slice();
   const units: GameState['units'] = {};
   for (const unit of Object.values(state.units))
@@ -174,6 +177,8 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         : 'attackerId' in cmd
           ? cmd.attackerId
           : undefined;
+  if (unitId && state.units[unitId]?.skippedMoves)
+    return reject(state, cmd.type, 'This unit skipped its turn');
   if (unitId && state.units[unitId]?.transportId && cmd.type !== 'DISEMBARK')
     return reject(state, cmd.type, 'Disembark first');
   if (unitId && (cmd.type === 'ATTACK_TILE' || cmd.type === 'FORTIFY_UNIT') &&
@@ -236,6 +241,11 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         return reject(state, cmd.type, 'A matching proposal is already pending');
       if (cmd.kind === 'peace' && pair.status !== 'war')
         return reject(state, cmd.type, 'Already at peace');
+      if (cmd.settleAim) {
+        if (cmd.kind !== 'peace' || cmd.terms) return reject(state,cmd.type,'Choose a single peace settlement.');
+        const blocked = aimPeaceBlock(nextState,cmd.civId,cmd.recipientCivId);
+        if (blocked) return reject(state,cmd.type,blocked);
+      }
       if (cmd.kind === 'friendship') {
         const proposer = nextState.civs.find((c) => c.id === cmd.civId);
         if (proposer && isPlayerSeat(nextState, proposer)) {
@@ -287,6 +297,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         fromCivId: cmd.civId,
         toCivId: cmd.recipientCivId,
         kind: cmd.kind,
+        ...(cmd.settleAim && {settleAim:true as const,aim:{...pair.warAim!}}),
         ...(cmd.kind === 'tribute' && cmd.motive === 'tribute-leverage' && !isPlayerSeat(nextState, active) && {motive:cmd.motive}),
         ...(clonedTerms && { terms: clonedTerms }),
         expiresTurn: state.turn + (recipientIdx > proposerIdx ? 1 : 2),
@@ -326,12 +337,17 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
           ],
         };
       }
+      if (offer.settleAim) {
+        if (offer.expiresTurn < state.turn) return reject(state,cmd.type,'This peace proposal expired.');
+        const blocked = offerBlock(nextState,offer);
+        if (blocked) return reject(state,cmd.type,blocked);
+      }
       if (offer.kind === 'trade' && !offer.terms) {
         return reject(state, cmd.type, 'Trade proposal terms missing');
       }
       const action =
         offer.kind === 'peace'
-          ? ({ type: 'OFFER_PEACE', civId: offer.fromCivId, targetCivId: offer.toCivId } as const)
+          ? ({ type: 'OFFER_PEACE', civId: offer.fromCivId, targetCivId: offer.toCivId, ...(offer.settleAim && {settleAim:true as const}) } as const)
           : offer.kind === 'friendship'
             ? ({ type: 'DECLARE_FRIENDSHIP', civId: offer.fromCivId, targetCivId: offer.toCivId } as const)
             : offer.kind === 'alliance'
@@ -343,14 +359,15 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
                   offer: offer.terms!.offer,
                   request: offer.terms!.request,
                 } as const);
-      const dipEvent = resolveDiplomacy(nextState, action, false, true);
+      const followUps: SimEvent[] = [];
+      const dipEvent = resolveDiplomacy(nextState, action, false, true, followUps);
       if (dipEvent.type === 'COMMAND_REJECTED') {
         return reject(state, cmd.type, dipEvent.reason);
       }
       return {
         nextState,
         events: [
-          dipEvent,
+          dipEvent, ...followUps,
           {
             type: 'DIPLOMACY_OFFER_RESOLVED',
             offerId: offer.id,
@@ -611,6 +628,14 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       };
     }
 
+    case 'SKIP_UNIT_TURN': {
+      const unit = nextState.units[cmd.unitId];
+      if (!unit || unit.movesLeft <= 0 || unit.fortified || unit.autoExplore || unit.march)
+        return reject(state, cmd.type, 'Only units awaiting orders can skip this turn.');
+      unit.skippedMoves = unit.movesLeft;
+      unit.movesLeft = 0;
+      return {nextState, events:[{type:'UNIT_SKIPPED', unitId:unit.id}]};
+    }
     case 'REST_UNIT':
     case 'WAKE_UNIT': {
       const unit = nextState.units[cmd.unitId];

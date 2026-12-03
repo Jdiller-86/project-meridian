@@ -1,7 +1,7 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
-import { culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
+import { canIntervene, culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
@@ -24,6 +24,7 @@ import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
 import { assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
+import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/warAims.js';
 import { declarationMotive, warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
@@ -419,6 +420,10 @@ export function runAiTurn(
   const events: SimEvent[] = [];
   const issue = (cmd: GameCommand | undefined) => {
     if (!cmd) return;
+    if (cmd.type === 'DECLARE_WAR') {
+      const aim = strategicWarAim(state,cmd.civId,cmd.targetCivId,cmd.motive);
+      if (aim) cmd = {...cmd,aim};
+    }
     const result = applyCommand(state, cmd);
     state = result.nextState;
     events.push(...result.events);
@@ -568,6 +573,12 @@ export function runAiTurn(
         issue({ type: 'CANCEL_ALLIANCE', civId, targetCivId: other.id, motive: leadsUs ? 'victory-threat' : 'hostile-relations' });
       } else if (combatReady >= 3 && war.score >= war.threshold - (victoryThreat ? 1 : 0)) {
         const motive = declarationMotive(war);
+        if (motive === 'victory-threat') {
+          const original = state.cities['city_' + other.templateId + '_1'];
+          const site = other.arrivalTurn !== undefined ? original : Object.values(state.cities).find(city =>
+            city.ownerCivId === other.id && isVisible(state,city.pos) && city.productionQueue[0]?.id === 'world_bank');
+          if (site && !canIntervene(state,civ,site,other,own())) continue;
+        }
         // Aggressive leaders strike; others first denounce so the world sees it coming.
         if (style === 'Aggressive' || war.score >= war.threshold + 4) issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id, motive });
         else if ((pair.denouncedUntil ?? 0) <= state.turn) issue({ type: 'DENOUNCE', civId, targetCivId: other.id, motive });
@@ -576,18 +587,30 @@ export function runAiTurn(
       }
       else if (pair.status === 'war') {
         const mine = assessPeace(state, civId, other.id);
-        if (mine.accept) {
+        const aim = pair.warAim;
+        const claimant = pair.aggressor;
+        // An achieved aim gives a winning court a reason to stop. A losing defender can offer it to save its remaining position.
+        const enforceable = aim && claimant && (aim.kind === 'city'
+          ? state.cities[aim.cityId]?.ownerCivId !== claimant || mine.accept
+          : occupiesAimedSupply(state,claimant,claimant === civId ? other.id : civId,aim.resource));
+        const settleAim = enforceable && (claimant === civId || mine.accept) && !aimPeaceBlock(state,civId,other.id);
+        if (mine.accept || settleAim) {
           if (!isPlayerSeat(state, other)) {
+            if (settleAim && claimant === civId) {
+              issue({type:'OFFER_PEACE',civId,targetCivId:other.id,settleAim:true});
+              continue;
+            }
             const theirs = assessPeace(state, other.id, civId);
             const me = state.civs[state.activeCivIndex]!;
             // Buy peace when the war is going badly enough to be worth the price.
             const gold = theirs.accept ? 0 : theirs.price > 0 && mine.desire >= 3 && canFund(theirs.price) ? theirs.price : -1;
-            if (gold >= 0 && gold <= me.gold) issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id, ...(gold > 0 && { gold }) });
+            if (gold === 0 || (gold > 0 && gold <= me.gold)) issue({ type: 'OFFER_PEACE', civId, targetCivId: other.id, ...(gold > 0 && { gold }) });
+            else if (settleAim) issue({type:'OFFER_PEACE',civId,targetCivId:other.id,settleAim:true});
           } else if (
             (pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn &&
             !state.pendingOffers?.some((o) => o.fromCivId === civId && o.toCivId === other.id && o.kind === 'peace')
           ) {
-            issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'peace' });
+            issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'peace', ...(settleAim && {settleAim:true}) });
           }
         }
       }

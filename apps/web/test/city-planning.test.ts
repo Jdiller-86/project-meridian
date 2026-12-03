@@ -20,7 +20,7 @@ it('records the viewing seat’s interrupted order and names an occupier only wh
   player!.visibleBitset.fill(0);
   setBit(player!.exploredBitset,tileIndex);
   const obscured = supplyChanges(before,state,player!);
-  expect(obscured).toEqual([{title:home.name+' paused Legion / Swordsman',body:'Needs Iron. Review the order in the city workshop.'}]);
+  expect(obscured).toEqual([{cityId:home.id,title:home.name+' paused Legion / Swordsman',body:'Needs Iron. Review the order in the city workshop.'}]);
   expect(supplyChanges(before,state,rival!)).toEqual([]);
   const imported = structuredClone(state);
   imported.diplomacy[pairKey(player!.id,rival!.id)]!.deals.push({buyer:player!.id,seller:rival!.id,resource:'iron',expires:state.turn+1});

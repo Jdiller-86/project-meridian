@@ -1586,7 +1586,6 @@ input::-webkit-search-cancel-button { appearance: none; margin: 0; }
 .hud-topbar > .header-reference { display: flex; gap: 5px; margin-left: auto; }
 #btn-actions { display: none; }
 @media (min-width: 1380px) and (max-width: 1519px) {
-  .hud-topbar:has(#btn-next-unit:not(.hidden)) .wordmark { display: none; }
 }
 @media (max-width: 1379px) {
   .hud-topbar { display: flex; flex-wrap: nowrap; padding: 8px 16px; gap: 6px; }

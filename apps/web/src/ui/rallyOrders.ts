@@ -1,5 +1,5 @@
 import { UNITS_BY_ID } from '@meridian/content';
-import { knowsCity, type GameState, type GridCoord, type SimEvent } from '@meridian/sim-core';
+import { canRally, knowsCity, type GameState, type GridCoord, type SimEvent } from '@meridian/sim-core';
 import { unitPortrait } from './unitArt.js';
 import { unitStatus } from './unitSelection.js';
 import './rallyOrders.css';
@@ -29,7 +29,7 @@ export function bindRallyOrders(getState: () => GameState, current: () => string
     const rows = units.map(unit => {
       const def = UNITS_BY_ID[unit.typeId]!, row = document.createElement('button');
       row.type = 'button'; row.className = 'rally-row'; row.dataset.unit = unit.id;
-      row.disabled = !!unit.transportId || !!unit.resting;
+      row.disabled = !canRally(unit);
       const portrait = document.createElement('img'); portrait.src = unitPortrait(unit.typeId,unit.isArmy); portrait.alt = '';
       const name = document.createElement('strong'), info = document.createElement('small'), copy = document.createElement('span');
       name.textContent = def.name + (unit.isArmy ? ' Army' : '');
@@ -52,7 +52,7 @@ export function bindRallyOrders(getState: () => GameState, current: () => string
     }
     button('rally-military').onclick = () => {
       selected.clear();
-      for (const u of units) if (!u.transportId && !u.resting && UNITS_BY_ID[u.typeId]!.attack > 0) selected.add(u.id);
+      for (const u of units) if (canRally(u) && UNITS_BY_ID[u.typeId]!.attack > 0) selected.add(u.id);
       refresh();
     };
     button('rally-clear').onclick = () => { selected.clear(); refresh(); };
@@ -64,7 +64,7 @@ export function bindRallyOrders(getState: () => GameState, current: () => string
     if (!available()) return;
     selected.clear();
     const id = current(), unit = id && getState().units[id];
-    if (unit && !unit.resting && !unit.transportId) selected.add(unit.id);
+    if (unit && canRally(unit)) selected.add(unit.id);
     showRoster();
   };
   dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = close;
@@ -86,13 +86,13 @@ export function bindRallyOrders(getState: () => GameState, current: () => string
     if (!available()) return;
     const units = ids.filter(id => {
       const u = getState().units[id];
-      return u && !u.resting && !u.transportId;
+      return u && canRally(u);
     });
     if (!units.length) return;
     if (!picking) {
       selected.clear();
       const id = current(), u = id && getState().units[id];
-      if (u && !u.resting && !u.transportId && !units.includes(u.id)) selected.add(u.id);
+      if (u && canRally(u) && !units.includes(u.id)) selected.add(u.id);
     }
     const remove = units.every(id => selected.has(id));
     for (const id of units) { if (remove) selected.delete(id); else selected.add(id); }

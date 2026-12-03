@@ -13,6 +13,7 @@ import { supplyChanges } from './productionSupply.js';
 import { paths, type Path } from './victoryPaths.js';
 
 export interface HistoryEntry {
+  cityId?: string;
   turn: number;
   title: string;
   body: string;
@@ -52,7 +53,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
   });
   const human = state.civs.find(c => c.isHuman)!;
   const record = (title: string, body: string, civIds = [human.id], diplomatic?: true) => entries.push({turn, title, body, civIds, ...(diplomatic && {diplomatic})});
-  for (const change of supplyChanges(before,state,human)) record(change.title,change.body);
+  for (const change of supplyChanges(before,state,human)) entries.push({turn, ...change, civIds:[human.id]});
   for (const event of events) {
     if (event.type === 'CIV_ELIMINATED' && event.civId === human.id) {
       record('Defeat', 'Your civilization was eliminated.');
@@ -188,6 +189,18 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
   return { notices: state.winner || isEliminated(state, human) ? [] : reports.filter(report=>!report.historyOnly), records: entries };
 }
 
+/** Select one recorded decision of each kind, from the chronicle this seat actually saw. */
+export function campaignTurningPoints(history: HistoryEntry[], civId: string) {
+  const selected = new Map<string, HistoryEntry>();
+  for (const entry of history) {
+    const own = entry.civIds?.includes(civId);
+    if (/ (launched a spaceship|began the World Bank)$/.test(entry.title)) selected.set('deadline',entry);
+    else if (own && entry.title.includes(' resumed ') && entry.body.endsWith('The existing order can continue.')) selected.set('production',entry);
+    else if (own && (entry.title === 'Trade agreement signed' || /^Peace with /.test(entry.title))) selected.set('treaty',entry);
+  }
+  return [...selected.values()].sort((a,b) => a.turn - b.turn);
+}
+
 function chronicleCivs(state: GameState) {
   const human = state.civs.find(c => c.isHuman)!;
   return [human, ...state.civs.filter(c => c !== human && c.templateId !== 'barbarians' && relation(state, human.id, c.id).met)];
@@ -205,6 +218,7 @@ export function restoreHistory(raw: unknown, state: GameState): HistoryEntry[] {
     if (Array.isArray(entry.civIds)) {
       const civIds = civs.filter(c => entry.civIds.includes(c.id)).map(c => c.id);
       return [{turn, title, body, ...(entry.diplomatic === true && {diplomatic:true as const}),
+        ...(typeof entry.cityId === 'string' && Object.hasOwn(state.cities,entry.cityId) && {cityId:entry.cityId}),
         ...(typeof entry.victoryPath === 'string' && Object.hasOwn(paths,entry.victoryPath) && {victoryPath:entry.victoryPath as Path}),
         ...(entry.victoryStage === true && {victoryStage:true as const}),
         ...(entry.passiveRecap === true && {passiveRecap:true as const}),
@@ -232,7 +246,7 @@ export function restoreHistory(raw: unknown, state: GameState): HistoryEntry[] {
   });
 }
 
-export function bindEventHistory(read: () => HistoryEntry[], game: () => GameState, openCounsel: () => void) {
+export function bindEventHistory(read: () => HistoryEntry[], game: () => GameState, openCounsel: () => void, openCity: (id:string) => void) {
   const dialog = document.querySelector<HTMLDialogElement>('#event-history')!;
   const scroll = dialog.querySelector<HTMLElement>('.chronicle-pages')!;
   const tabs = document.getElementById('chronicle-tabs')!;
@@ -243,7 +257,7 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
       scroll.replaceChildren(renderTurnReport(game(), recentReports(read(), game().turn), () => {
         dialog.close();
         openCounsel();
-      }));
+      }, id => { dialog.close(); openCity(id); }));
       return;
     }
     const entries = selected === 'all' ? read() : read().filter(e => e.civIds?.includes(selected));
@@ -255,6 +269,8 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
       if (entry.turn !== turn || !group) {
         turn = entry.turn;
         const heading = document.createElement('h3');
+        heading.id = 'chronicle-turn-' + turn;
+        heading.tabIndex = -1;
         heading.textContent = 'Turn ' + turn + ' · ' + campaignDate(game(),turn);
         group = document.createElement('ol');
         fragment.append(heading, group);
@@ -331,6 +347,15 @@ export function bindEventHistory(read: () => HistoryEntry[], game: () => GameSta
   const currentTab = () => game().turn > 1 && !game().winner ? 'report' : 'all';
   button.onclick = () => open(currentTab());
   document.getElementById('endgame-history')!.onclick = () => open('all');
+  document.getElementById('result-turns')!.onclick = event => {
+    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#chronicle-turn-"]');
+    if (!link) return;
+    event.preventDefault();
+    open('all');
+    const heading = document.getElementById(link.hash.slice(1));
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'start'});
+  };
   dialog.querySelector<HTMLButtonElement>('header button')!.onclick = () => dialog.close();
   const refresh = () => {
     button.querySelector('span')!.textContent = currentTab() === 'report' ? 'Turn report' : 'Event history';

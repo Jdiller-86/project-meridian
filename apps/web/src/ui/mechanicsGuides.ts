@@ -22,7 +22,7 @@ export const mechanicsGuides: Guide[] = [
       ['Ask the High Council', 'Open Advisors and choose an office. Read its recommended order and the reason for it. Follow the proposal to its controls or leave it for later. The advisor portraits beside research, production and improvement choices explain the alternatives.'],
       ['Major events', 'Discoveries, declarations of war and other milestones pause play. Select Acknowledge or press Escape to read the next report and return to your orders. Open Event history beside the map to revisit reports by turn.'],
       ['Save and resume', 'Continue reopens your latest campaign. Use Save game to keep a named position. Load game lets you export a save or import a campaign file on another device. If the map is blank or distorted, open Settings and choose Compatibility renderer. You can also change sound levels and tutorial hints there.'],
-      ['Before you end the turn', 'Choose research for your scholars and production for each idle city. Back to map lets you return to these choices later. End Turn shows any outstanding orders, including units that can still move. You can review them or end the turn anyway.'],
+      ['Before you end the turn', 'Choose research for your scholars and production for each idle city. Back to map lets you return to these choices later. The turn button points to an open decision or the next unit and counts the remaining actions. Skip turn lets one unit stay in place until its next turn. Use the arrow beside the turn button to review your orders or end early.'],
     ],
     related: ['mechanics/movement', 'mechanics/growth', 'mechanics/research', 'mechanics/victory'],
   },
@@ -139,7 +139,7 @@ export const mechanicsGuides: Guide[] = [
   },
   {
     id: 'research', name: 'Research and eras', illustration: ['icons', 'science'],
-    introduction: 'Open the technology tree from the header. View details opens a discovery’s Codex entry. Choose Start research to begin, or Switch research to redirect your science to another available discovery.',
+    introduction: 'Open Research in the header to see your current discovery, its progress and the discoveries you can choose. Switching keeps your accumulated science. Choose View full tech tree to explore prerequisites, future discoveries and governments.',
     sections: [
       ['Plan a discovery', 'Select the small advisor portraits in the corner of an available technology to read why the council recommends it. Follow the lines back from a locked technology to find its prerequisites. Open its Codex entry to see what it unlocks. Population contributes science every turn, and buildings such as the Library increase output.'],
       ['Read a locked card', 'The tree shows future discoveries from the start. A locked card lets you read ahead. Start research appears on discoveries you can pursue now. For example, an early Galley can sail along the coast. Alphabet and Writing open Celestial Navigation, which teaches its crew to cross deep ocean.'],

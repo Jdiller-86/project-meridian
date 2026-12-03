@@ -1,45 +1,18 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  buildThreatMap, canLaunch, cityWorkforce, computeCityYields, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getProductionItemCost, getTileIndex, hasBit,
-  isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, productionBlock, relation, victoryStageReport,
+  buildThreatMap, canLaunch, cityWorkforce, workshopTurns, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getTileIndex, hasBit,
+  isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, relation, victoryStageReport,
   type City, type Civilization, type GameState, type ProductionOrder,
 } from '@meridian/sim-core';
-import { productionRate, turnsToFinish } from './cityPlanning.js';
+import { orderName } from './cityPlanning.js';
 import { nextVictoryResearch, pathStatus, type Path } from './victoryPaths.js';
 
 type AdviceAction = {kind:'production'; cityId:string; itemId:string} | {kind:'research'; techId:string} | {kind:'map'; cityId:string};
-type Step = {nextStep:string; action?:AdviceAction};
+type Step = {nextStep:string; action?:AdviceAction; tradeoff?:string};
 export interface VictoryRecommendation extends Step { path:Path; reason:string }
 export interface VictoryAdvice { primary:VictoryRecommendation; alternative?:VictoryRecommendation }
 
 const number = (value:number) => value.toLocaleString('en-US');
-
-// Keep today's workshop output fixed and count the orders that will run before the proposed project.
-function workshopTurns(state: GameState, city: City, civ: Civilization, project: ProductionOrder,
-  available: ReturnType<typeof getAvailableBuilds>) {
-  const output = computeCityYields(state,city).prod;
-  let progress = city.productionProgress;
-  let turns = 0;
-  for (let item of [...city.productionQueue, project]) {
-    if (!isProductionAvailable(available,item)) {
-      const upgrade = item.kind === 'unit' && UNITS_BY_ID[item.id]?.upgradesTo;
-      if (upgrade && available.units.some(u => u.id === upgrade)) item = {kind:'unit',id:upgrade};
-      else if (productionBlock(state,city,item) === 'waiting') return Infinity;
-      else {
-        if (item.id === 'world_bank') progress = 0;
-        continue;
-      }
-    }
-    const cost = getProductionItemCost(item.kind,item.id,civ);
-    const rate = productionRate(civ,item.id,output);
-    if (item.id === 'world_bank') progress = item === city.productionQueue[0] ? city.bankTurns ?? 0 : 0;
-    const duration = turnsToFinish(cost,progress,rate);
-    if (duration === null) return Infinity;
-    turns += duration;
-    progress = Math.min(Math.floor(cost / 2), Math.max(0, progress + duration * rate - cost));
-  }
-  return turns;
-}
 
 export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
   const civ = state.civs.find(c => c.isHuman);
@@ -84,14 +57,35 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
     if (!eligible.length) return;
     const active = eligible.find(city => city.productionQueue.some(item => item.id === id));
     const host = active ?? eligible.map(city => ({
-      city, turns:workshopTurns(state,city,civ!,project,builds.get(city.id)!),
+      city, turns:workshopTurns(state,city,civ!,[...city.productionQueue,project],builds.get(city.id)!),
     })).filter(option => Number.isFinite(option.turns))
       .sort((a,b) => a.turns-b.turns || a.city.id.localeCompare(b.city.id))[0]?.city;
     if (!host) return {nextStep:'Resolve the stalled production in ' + eligible[0]!.name + ' before queueing ' + projectName(id) + '.'};
     // An existing project leads back to its queue even when a unique wonder is already reserved.
     const action = {kind:'production' as const,cityId:host.id,itemId:id};
     const verb = !active ? 'Queue ' : active.productionQueue[0]?.id === id ? 'Finish ' : 'Review the queued ';
-    return {nextStep:verb + projectName(id) + ' in ' + host.name + '.',action};
+    const nextStep = verb + projectName(id) + ' in ' + host.name + '.';
+    if (kind !== 'module' && kind !== 'wonder') return {nextStep,action};
+    const available = builds.get(host.id)!;
+    const queue = host.productionQueue;
+    const queuedDefender = queue.find(order => order.kind === 'unit' && available.units.some(unit =>
+      unit.id === order.id && unit.domain === 'land' && unit.attack > 0));
+    const unit = queuedDefender ?? available.units.filter(u => u.domain === 'land' && u.attack > 0)
+      .sort((a,b) => b.defense - a.defense || a.cost - b.cost).map(u => ({kind:'unit' as const,id:u.id}))[0];
+    if (!unit) return {nextStep,action};
+    // Keep all work ahead of the first competing order. Both choices use the same stockpile and output.
+    const first = queue.findIndex(order => order.id === project.id || order === queuedDefender);
+    const prefix = first < 0 ? queue : queue.slice(0,first);
+    const finish = (...orders:ProductionOrder[]) =>
+      state.turn - 1 + workshopTurns(state,host,civ!,[...prefix,...orders],available);
+    const projectFirst = finish(project), defenderAfter = finish(project,unit);
+    const defenderFirst = finish(unit), projectAfter = finish(unit,project);
+    if (![projectFirst,defenderAfter,defenderFirst,projectAfter].every(Number.isFinite)) return {nextStep,action};
+    const defender = orderName(unit), name = projectName(id);
+    const tradeoff = 'At current output, ' + name + ' first finishes on turn ' + projectFirst + ' and ' +
+      defender + ' on turn ' + defenderAfter + '. Train ' + defender + ' first for turn ' + defenderFirst +
+      ', and ' + name + ' finishes on turn ' + projectAfter + '.';
+    return {nextStep,action,tradeoff};
   }
   function research(target:string): Step {
     const id = nextVictoryResearch(civ!,target);
@@ -153,7 +147,7 @@ export function victoryAdvice(state: GameState): VictoryAdvice | undefined {
       effects.interest ? 'Your treasury earns interest from the start of the campaign.' :
       coast ? 'Your civilization earns extra gold from worked coastal tiles.' : 'Your treasury holds ' + treasury + '.';
     consider('economic',bankLevel,bankReason,() => {
-      if (bank || underway) return {nextStep:pathStatus(state,civ,'economic').action};
+      if (bank) return {nextStep:pathStatus(state,civ,'economic').action};
       if (funded && economics && capital) return workshop('world_bank',[capital]) ?? {nextStep:pathStatus(state,civ,'economic').action};
       if (!economics && (bankLevel >= 4 || !knows('currency'))) return research(bankLevel >= 4 ? 'economics' : 'currency');
       return workshop(has(venue('trade_fair')) ? 'trade_fair' : 'market') ??

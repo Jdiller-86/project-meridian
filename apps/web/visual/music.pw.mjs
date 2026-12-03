@@ -85,7 +85,7 @@ test('title and era recordings play, advance, and respect the saved sound prefer
     // The outgoing civilization ambience can also belong to the incoming era during the fade.
     await music.evaluate(a => { window.scoreLoaded = new Promise(resolve => a.addEventListener('loadedmetadata', resolve, {once:true})); });
     await page.locator('#save-list [data-kind=manual]').first().getByRole('button', {name:'Load', exact:true}).click();
-    await page.locator('#decision-map').click();
+    if (await page.locator('#turn-decisions').isVisible()) await page.locator('#decision-map').click();
     await page.evaluate(async () => { await window.scoreLoaded; });
     await expect.poll(() => music.evaluate((audio, tracks) => tracks.some(t => audio.currentSrc.endsWith(t + '.mp3')) && !audio.paused, tracks)).toBe(true);
     const initial = await music.evaluate(a => a.currentSrc.split('/').pop().replace('.mp3', ''));

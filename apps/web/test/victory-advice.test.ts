@@ -42,6 +42,10 @@ describe('victory advice', () => {
     athens.productionProgress=60;
     expect(victoryAdvice(state)?.primary.action).toEqual({kind:'production',cityId:athens.id,itemId:'life_support'});
 
+    athens.productionQueue.push({kind:'unit',id:'warrior'});
+    expect(victoryAdvice(state)?.primary.tradeoff).toBe('At current output, Life Support first finishes on turn 8 and Warrior on turn 9. Train Warrior first for turn 3, and Life Support finishes on turn 9.');
+    athens.productionQueue.pop();
+
     // With iron cut off, the order ahead of the ship can no longer finish on current supplies.
     for (const tile of state.map.tiles) if (tile.resource==='iron') tile.resource=null;
     athens.productionQueue.push({kind:'unit',id:'swordsman'});

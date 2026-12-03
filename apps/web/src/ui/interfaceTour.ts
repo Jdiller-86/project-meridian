@@ -12,7 +12,7 @@ const sections = [
   { id: 'history', title: 'Event history', targets: '#btn-history',
     text: 'Open the chronicle to reread a battle result, discovery, or city report. Reports are grouped by turn and year.' },
   { id: 'turn', title: 'End Turn', targets: '#btn-end-turn',
-    text: 'Choose End Turn when you are ready. If a decision is still open, you can review it before the other civilizations take their turns.' },
+    text: 'This button shows the next decision and how many actions remain. Choose Next unit to find troops awaiting orders. Once the list is clear, choose End Turn. The arrow lets you review or end early.' },
 ];
 
 export async function showInterfaceTour(start: string, save: (progress: string) => Promise<void>) {

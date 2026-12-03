@@ -1,4 +1,4 @@
-import { chooseCivilization, enterCampaign, openSetupOptions } from './enter-campaign.mjs';
+import { endTurn, chooseCivilization, enterCampaign, openSetupOptions } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 async function start(page, scene) {
@@ -527,7 +527,7 @@ test('group orders are contextual, cancellable and move all ready units just onc
     await expect(roster).toBeHidden();
     await expect(page.locator('#unit-position')).toContainText('destination for 3 units');
   };
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   await expect(page.locator('#unit-name')).toHaveText('Warrior');
   await expect(roster).toBeHidden();
   const origin = await page.locator('#unit-position').innerText();
@@ -567,12 +567,12 @@ test('a researched replacement can be bought on home ground and is explained abr
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   const upgrade = page.getByRole('button', { name: 'Upgrade to Rifleman · 45 gold' });
   await expect(upgrade).toBeDisabled();
   await expect(page.locator('#upgrade-note')).toHaveText('Return to your territory');
   await expect(page.locator('#upgrade-note')).toHaveCSS('color', await page.locator('#unit-stats').evaluate(el => getComputedStyle(el).color));
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   await expect(upgrade).toBeEnabled();
   await expect(page.locator('#upgrade-note')).toHaveText('Attack 4 → 6 · Defense 5 → 7. Uses remaining movement.');
   await upgrade.click();
@@ -608,7 +608,7 @@ test('a scout can start and stop auto-exploration from its unit bar', async ({ p
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   const toggle = page.getByRole('button', { name: 'Auto-explore', exact: true });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
@@ -639,7 +639,7 @@ test('a Rifleman can select and climb a peak using the map movement order', asyn
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   await page.locator('#btn-move').click();
   await page.mouse.move(784,482);
   await expect(page.locator('#app canvas')).toHaveAttribute('aria-description','This turn');
@@ -668,7 +668,7 @@ test('Move previews arrival by turn and carries a distant order into the next tu
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   await page.locator('#btn-move').click();
   const map = page.locator('#app canvas');
   await page.mouse.move(784,482);
@@ -680,7 +680,7 @@ test('Move previews arrival by turn and carries a distant order into the next tu
   await page.mouse.click(848,514);
   await expect(page.locator('#unit-status')).toHaveText('Marching to (23, 14)');
   await expect(page.locator('#btn-cancel-route')).toBeVisible();
-  await page.locator('#btn-end-turn').click();
+  await endTurn(page);
   await expect(async () => {
     const acknowledge = page.getByRole('button', {name:'Acknowledge'});
     if (await acknowledge.isVisible()) await acknowledge.click();
@@ -693,7 +693,7 @@ test('Move previews arrival by turn and carries a distant order into the next tu
 test('the last movement point passes orders and the camera to the next ready unit', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await start(page, 'unit-cycle');
-  await page.locator('#btn-next-unit').click();
+  await page.keyboard.press('n');
   await expect(page.locator('#unit-name')).toHaveText('Horseman');
   await expect(page.locator('#unit-status')).toHaveText('Ready for orders');
   await page.mouse.move(720, 450);
@@ -708,7 +708,6 @@ test('the last movement point passes orders and the camera to the next ready uni
   await expect(page.locator('#hud-coord')).toHaveText('(25, 15)');
   await page.locator('#btn-fortify').click();
   await expect(page.locator('#unit-bar')).toBeHidden();
-  await expect(page.locator('#btn-next-unit')).toBeHidden();
   await expect(page.locator('#btn-end-turn')).toHaveClass(/hud-btn-ready/);
   await expect(page.locator('#hud-turn')).toHaveText('1');
   await page.mouse.click(720, 450);
@@ -850,18 +849,15 @@ for (const mode of ['select', 'Move']) test(mode + ' sends a unit to the clicked
 test('newly founded city opens from its map tile', async ({ page }) => {
   await start(page, 'orders');
   for (let i = 0; i < 5; i++) {
-    if (!(await page.locator('#btn-next-unit').isVisible()))
-      await page.locator('#btn-actions').click();
-    await page.locator('#btn-next-unit').click();
+    await page.keyboard.press('n');
     if (await page.locator('#btn-found-city').isVisible()) break;
   }
   await page.locator('#btn-found-city').click();
-  await page.getByRole('button', { name: 'Acknowledge' }).click();
-  await expect(page.locator('#turn-decisions')).toContainText('Veii');
-  await page.locator('#decision-map').click();
+  await expect(page.locator('#map-orders-title')).toContainText('Veii');
+  await page.locator('[data-map-order=close]').click();
   await page.locator('#app canvas').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#city-modal')).toContainText('Veii');
+  await expect(page.locator('#map-orders-title')).toContainText('Veii');
 });
 
 test('every illustrated Codex entry opens with decodable artwork', async ({ page }) => {
@@ -928,7 +924,7 @@ for (const width of [390, 1280]) {
     }
     await expect(page.locator('#advisor-council')).toBeHidden();
     for (const [seat, selector] of [
-      ['Science', '#tech-modal'],
+      ['Science', '#map-orders'],
       ['Foreign', '#diplomacy'],
       ['Attitude', '#city-modal'],
       ['Military', '#unit-name'],
@@ -1023,4 +1019,19 @@ test('a conquered civilization disappears from victory and diplomacy in a resume
   await page.locator('#btn-diplomacy').click();
   await expect(page.locator('#dip-content')).toContainText('Egypt');
   await expect(page.locator('[data-court="civ_rome"]')).toHaveCount(0);
+});
+
+test('the turn button counts outstanding units and Skip turn releases them next turn', async ({ page }) => {
+  await page.setViewportSize({width:390, height:844});
+  await start(page, 'unit-cycle');
+  const turn = page.locator('#btn-end-turn');
+  await expect(turn).toHaveAccessibleName('Next unit, 2 actions remaining');
+  await turn.click();
+  await page.getByRole('button', {name:'Skip turn', exact:true}).click();
+  await expect(turn).toHaveAccessibleName('Next unit, 1 action remaining');
+  await page.getByRole('button', {name:'Skip turn', exact:true}).click();
+  await expect(turn).toHaveAccessibleName('End Turn');
+  await turn.click();
+  await expect(page.locator('#hud-turn')).toHaveText('2', {timeout:30000});
+  await expect(turn).toHaveAccessibleName(/Next unit, [2-9] actions remaining/);
 });
