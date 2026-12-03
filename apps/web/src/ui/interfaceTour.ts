@@ -11,8 +11,8 @@ const sections = [
     text: 'Advisors suggest what to do next. Victory tracks your goals, Diplomacy opens talks with other leaders, and the Codex explains the rules.' },
   { id: 'history', title: 'Event history', targets: '#btn-history',
     text: 'Open the chronicle to reread a battle result, discovery, or city report. Reports are grouped by turn and year.' },
-  { id: 'turn', title: 'End Turn', targets: '#btn-end-turn',
-    text: 'This button shows the next decision and how many actions remain. Choose Next unit to find troops awaiting orders. Once the list is clear, choose End Turn. The arrow lets you review or end early.' },
+  { id: 'turn', title: 'Your next action', targets: '#btn-end-turn',
+    text: 'Follow the picture and label to the city, discovery or unit that needs you. When your orders are complete, the hourglass lets you end the turn. Select Orders to review the list or end early.' },
 ];
 
 export async function showInterfaceTour(start: string, save: (progress: string) => Promise<void>) {

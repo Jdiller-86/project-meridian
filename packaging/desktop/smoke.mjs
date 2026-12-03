@@ -106,7 +106,7 @@ try {
   await js('document.querySelector("#save-name").value = "Smoke checkpoint"');
   await js('document.querySelector("#new-save").requestSubmit()');
   await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
-  await visible('document.querySelector("#btn-end-turn").textContent.includes("Next unit")');
+  await visible('document.querySelector("#btn-end-turn").textContent.includes("Give orders")');
   await click('btn-end-turn');
   await click('btn-skip-unit');
   await visible('document.querySelector("#btn-end-turn span").textContent === "End Turn"');

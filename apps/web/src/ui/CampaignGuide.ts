@@ -331,7 +331,7 @@ export class CampaignGuide {
     if (opening && this.current === 'units') {
       title = 'Explore with your escort';
       copy = this.selected() ? 'Choose Move, then a nearby blue tile to explore the land around your capital.' :
-        'Choose Next unit beside the map to select your escort.';
+        'Choose Give orders in the bottom right to select your escort.';
     }
     if (opening && this.current === 'destination')
       copy = 'Choose Show me to locate a reachable tile. Select that tile to send your unit there.';
