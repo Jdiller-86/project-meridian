@@ -218,15 +218,18 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const { site, reward, pos } = event;
         const entry = entries.get('sites/' + site)!;
         const title = { camp: 'Barbarian camp cleared', village: 'Village visited', ruins: 'Ancient ruins explored' }[site];
-        const finding = site === 'camp' ? 'Your expedition secured the camp treasury' : site === 'village'
+        const finding = site === 'camp'
+          ? reward.kind === 'settlement' ? 'The camp joined your civilization' :
+            reward.kind === 'gold' ? 'Your expedition secured the camp treasury' : 'Your expedition recovered research notes'
+          : site === 'village'
           ? (reward.kind === 'gold' ? 'The villagers shared their trading profits' : 'The village elders shared their knowledge')
           : (reward.kind === 'gold' ? 'Your explorers uncovered a cache of coins' : 'Your explorers recovered a collection of ancient writings');
-        const city = events.find(e => e.type === 'CITY_FOUNDED' && e.pos.x === pos.x && e.pos.y === pos.y);
         let body = finding + ' at (' + pos.x + ',\u00a0' + pos.y + ').';
-        if (city?.type === 'CITY_FOUNDED') body += ' The camp has become the city of ' + city.name + '.';
         if (reward.kind === 'science' && !state.civs.find(c => c.id === player)!.activeTechId)
           body += ' The science is saved for your next research choice.';
-        const item = reward.kind === 'insight'
+        const item = reward.kind === 'settlement'
+          ? { key: 'mechanics/growth', name: 'New city · ' + reward.name, image: art('actions', 'found_city') }
+          : reward.kind === 'insight'
           ? { key: 'techs/' + reward.techId, name: TECHS_BY_ID[reward.techId]!.name + ' insight · ' + reward.amount + ' science saved', image: art('techs', reward.techId) }
           : { key: reward.kind === 'gold' ? 'mechanics/treasury' : 'mechanics/research',
             name: '+' + reward.amount + ' ' + reward.kind, image: art('icons', reward.kind) };

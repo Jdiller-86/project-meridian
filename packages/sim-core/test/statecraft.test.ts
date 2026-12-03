@@ -393,8 +393,7 @@ describe('barbarians keep coming', () => {
     const camp = events.find(e => e.type === 'BARBARIANS_APPEARED');
     expect(camp).toBeTruthy();
     const index = camp!.type === 'BARBARIANS_APPEARED' ? camp!.pos.y * state.map.width + camp!.pos.x : -1;
-    expect(state.map.tiles[index]!.hasBarbarianCamp).toBe(true);
-    expect(state.map.tiles[index]!.ownerCivId).toBeNull();
+    expect(state.map.tiles[index]).toMatchObject({ hasBarbarianCamp: true, ownerCivId: null, campSpawnTurn: state.turn });
     for (const civ of state.civs.filter(c => c.templateId !== 'barbarians'))
       expect(((civ.visibleBitset[index >> 5] ?? 0) >>> (index & 31)) & 1).toBe(0);
     expect(Object.values(state.units).some(u => u.ownerCivId === barbarians.id && u.pos.x === camp!.pos.x && u.pos.y === camp!.pos.y)).toBe(true);

@@ -82,7 +82,8 @@ export const DISCOVERIES = z.record(z.enum(['camp', 'village', 'ruins']), z.arra
   z.object({ kind: z.literal('gold'), amount: z.number().int().positive() }),
   z.object({ kind: z.literal('science'), amount: z.number().int().positive() }),
   z.object({ kind: z.literal('insight'), percent: z.number().int().min(1).max(99) }),
-])).min(1).refine(pool => pool.some(reward => reward.kind === 'gold'))).parse(discoveriesJson);
+])).min(1).refine(pool => pool.some(reward => reward.kind === 'gold')))
+  .refine(pools => pools.camp.some(reward => reward.kind === 'science')).parse(discoveriesJson);
 
 export type Difficulty = keyof typeof difficulties;
 const handicap = z.object({
@@ -114,7 +115,7 @@ const turns = z.number().int().nonnegative();
 export const BALANCE = z.object({
   combat: z.object({
     armyMultiplier: z.number().min(1), veteranWins: points, eliteWins: points,
-    veteranBonus: share, eliteBonus: share, campOccupationHealthShare: share,
+    veteranBonus: share, eliteBonus: share,
   }).strict(),
   economy: z.object({
     bankruptcySalesPerTurn: points, interestCap: points, starvation: z.boolean(), starvationGraceTurns: turns,
@@ -135,9 +136,10 @@ export const BALANCE = z.object({
     minimumTurn: points, powerRatio: z.number().min(1), goldPercent: percent, maximumGold: points, cooldownTurns: points,
   }).strict(),
   barbarians: z.object({
+    campResearchChance: share, campSettlementChance: share, mongolSettlementChance: share,
     spawnFromTurn: points, spawnInterval: points, lastSpawnEra: z.number().int().min(1).max(4), campsPerCivs: points,
     raiderInterval: points, raidersPerCamp: points, minimumCityDistance: points,
-  }).strict(),
+  }).strict().refine(rules => rules.campResearchChance + Math.max(rules.campSettlementChance, rules.mongolSettlementChance) <= 1),
 }).strict().parse(balanceJson);
 
 export const HEALING = z.object({

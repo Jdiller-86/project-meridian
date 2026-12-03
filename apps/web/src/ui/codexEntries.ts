@@ -3,6 +3,7 @@ import { unitPortrait } from './unitArt.js';
 import { mechanicsGuides } from './mechanicsGuides.js';
 import {
   type CivDef,
+  BALANCE,
   BUILDING_LIST,
   CIV_LIST,
   TECHS_BY_ID,
@@ -73,10 +74,10 @@ function add(entry: CodexEntry) {
 for (const [id, name, image, description] of [
   ['village', 'Village', '/assets/events/village.webp', 'Enter a friendly village to receive a gift from its people.'],
   ['ruins', 'Ancient ruins', '/assets/landmarks/frames/ancient_ruins.png', 'Enter the ruins to recover a cache or learn from surviving records.'],
-  ['camp', 'Barbarian camp', '/assets/landmarks/frames/barbarian_camp.png', `Barbarian warriors patrol near their camp and attack nearby units. Even when they leave, guards with ${SITE_DEFENSES.camp.strength} defense and ${SITE_DEFENSES.camp.hp} HP protect the treasury. Soften the guards with an Archer, then send a melee unit to occupy the camp and claim its gold. Mongolia also founds a city if the occupying unit has at least half its HP left and the camp is at least three tiles from every city. Below half HP, the unit collects the gold alone. New camps appear in unwatched wilderness until the Modern era, and their raiders sack towns without holding them.`],
+  ['camp', 'Barbarian camp', '/assets/landmarks/frames/barbarian_camp.png', `Barbarian warriors patrol near their camp and attack nearby units. Even when they leave, guards with ${SITE_DEFENSES.camp.strength} defense and ${SITE_DEFENSES.camp.hp} HP hold the camp. Defeat the guards and occupy it with a land unit. Mongolia has a ${Math.round(BALANCE.barbarians.mongolSettlementChance * 100)}% chance to gain a city. Other civilizations have a ${Math.round(BALANCE.barbarians.campSettlementChance * 100)}% chance until their first camp joins them. A new city must be at least three tiles from every existing city. Each camp also has a ${Math.round(BALANCE.barbarians.campResearchChance * 100)}% chance to grant science. Otherwise the camp yields gold. A blocked settlement or a science reward after the last discovery also pays gold. New camps appear in unwatched wilderness until the Modern era, and their raiders sack towns without holding them.`],
 ] as const) {
   add({ key: 'sites/' + id, name, image, description, category: 'terrain', kind: 'Exploration site',
-    facts: [['Possible rewards', DISCOVERIES[id].map(r => r.kind === 'insight' ? r.percent + '% off one available discovery' : r.amount + ' ' + r.kind).join(' · ')],
+    facts: [['Possible rewards', DISCOVERIES[id].map(r => r.kind === 'insight' ? r.percent + '% off one available discovery' : r.amount + ' ' + r.kind).concat(id === 'camp' ? ['New city'] : []).join(' · ')],
       ['Claimed by', 'The first civilization to enter. Each site gives one reward.']],
     links: [group('Field guide', id === 'camp' ? ['mechanics/combat', 'mechanics/movement'] : ['mechanics/movement', 'mechanics/research'])],
   });

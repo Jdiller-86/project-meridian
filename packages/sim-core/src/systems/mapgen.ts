@@ -612,6 +612,7 @@ export function restoreGameState(saved: GameState): GameState {
         (CIVS_BY_ID[c.templateId] || c.templateId === 'barbarians') &&
         [1, 2, 3, 4].includes(c.era) &&
         typeof c.isHuman === 'boolean' &&
+        (c.campSettlementUsed === undefined || typeof c.campSettlementUsed === 'boolean') &&
         (c.victoryStages === undefined || (Array.isArray(c.victoryStages) &&
           c.victoryStages.every(id => VICTORY_STAGE_IDS.has(id)) && new Set(c.victoryStages).size === c.victoryStages.length)) &&
         (c.aiVictoryPath === undefined || ['domination', 'tech', 'cultural', 'economic'].includes(c.aiVictoryPath)) &&
@@ -657,6 +658,8 @@ export function restoreGameState(saved: GameState): GameState {
         t.x === i % saved.map.width &&
         t.y === Math.floor(i / saved.map.width) &&
         TERRAIN_BY_ID[t.terrain] &&
+        (t.campSpawnTurn === undefined || (t.hasBarbarianCamp && Number.isSafeInteger(t.campSpawnTurn) &&
+          t.campSpawnTurn >= 0 && t.campSpawnTurn <= saved.turn)) &&
         (t.siteDefenseHp === undefined || (Number.isSafeInteger(t.siteDefenseHp) && t.siteDefenseHp >= 0 &&
           t.siteDefenseHp <= SITE_DEFENSES[t.hasBarbarianCamp ? 'camp' : 'city'].hp)) &&
         (t.hasVillage === undefined || typeof t.hasVillage === 'boolean') &&

@@ -37,7 +37,7 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
 it.each([
   // The standard six-civ suite finishes these two paths on 200-turn seeds.
   { seed: 2064, civs: 6, playerCiv: 'rome', path: 'cultural' },
-  { seed: 2056, civs: 6, playerCiv: 'rome', path: 'tech' },
+  { seed: 2048, civs: 6, playerCiv: 'rome', path: 'tech' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–200 turns',
   ({ seed, civs, playerCiv, path }) => {

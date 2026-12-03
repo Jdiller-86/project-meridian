@@ -35,6 +35,7 @@ import {
   type Texture,
 } from 'pixi.js';
 import {
+  BALANCE,
   CIVS_BY_ID,
   IMPROVEMENTS_BY_ID,
   RESOURCES_BY_ID,
@@ -45,6 +46,8 @@ import {
 import {
   TILE_H,
   TILE_W,
+  campSettlementChance,
+  getAvailableTechs,
   caravanTile,
   caravanService,
   ROAD_DIRECTIONS,
@@ -802,6 +805,16 @@ export class IsoMapView {
     this.callbacks.onCombat?.(this.pinnedCombat);
   }
 
+  private campRewardHint() {
+    const civ = this.state.civs.find(c => c.isHuman)!;
+    const cityChance = campSettlementChance(civ);
+    const options = [];
+    if (cityChance) options.push(Math.round(cityChance * 100) + '% chance of a city (3+ tiles from every city)');
+    if (getAvailableTechs(this.state, civ.id).length)
+      options.push(Math.round(BALANCE.barbarians.campResearchChance * 100) + '% chance of science');
+    return options.length ? 'On occupation, ' + options.join(', ') + ', otherwise gold.' : 'On occupation, collect gold.';
+  }
+
   private combatReadout(unitId: string, target: GridCoord, inRange: boolean): CombatReadout | null {
     const odds = previewCombat(this.state, unitId, target);
     if (!odds) return null;
@@ -819,6 +832,9 @@ export class IsoMapView {
             ? 'Outside bow range' : 'Attack unavailable this turn';
     }
     if (surprise && this.moveMode === 'attack') context = 'Attacking starts a war with ' + owner?.name + '.';
+    if (!defender && !odds.shot && UNITS_BY_ID[this.state.units[unitId]!.typeId]?.domain === 'land' &&
+        this.state.map.tiles[getTileIndex(target.x, target.y, this.state.map.width)]?.hasBarbarianCamp)
+      context += ' · ' + this.campRewardHint();
     return {odds, target, context, inRange, ...(surprise && {surpriseWarOn:surprise})};
   }
 
@@ -1614,9 +1630,7 @@ export class IsoMapView {
       else details.push(type?.crossesMountains ? 'Climbing ends movement for the turn' : 'Riflemen and Infantry can climb');
     }
     const defense = visible ? siteDefense(this.state, tile) : null;
-    if (tile.hasBarbarianCamp) details.push(CIVS_BY_ID[human.templateId]!.effects.convertCamps
-      ? 'Barbarian camp · Occupy for gold. Also found a city with at least half HP left, at least 3 tiles from every city.'
-      : 'Barbarian camp · Capture to claim gold');
+    if (tile.hasBarbarianCamp) details.push('Barbarian camp · ' + this.campRewardHint());
     if (defense) details.push(defense.name + ' · Base defense ' + defense.base.strength + ' · ' + defense.hp + '/' + defense.base.hp + ' HP');
     if (tile.hasRuins) details.push('Ancient ruins · Move a unit here to investigate');
     if (tile.hasVillage) details.push('Village · Move a unit here to receive a gift');

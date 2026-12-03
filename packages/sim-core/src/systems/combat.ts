@@ -1,4 +1,4 @@
-import { minimumCampGarrisonHp, visitSite } from './discoveries.js';
+import { visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
 import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, POSITION_DEFENSE, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
 import type { CombatTerrain, SimEvent } from '../commands/types.js';
@@ -21,8 +21,6 @@ export interface CombatPreview {
   attackerName: string;
   defenderName: string;
   siteOwnerId?: string;
-  /** Chance to defeat the guards with enough health to garrison a settlement, if there is space. */
-  healthyOccupationChance?: number;
   attackerHp: number;
   defenderHp: number;
   attackerEffective: number;
@@ -325,10 +323,6 @@ export function previewCombat(
     attackerModifiers: atkCalc.modifiers,
     defenderModifiers: defCalc.modifiers,
     winProbability: winProb,
-    ...(!defender && tile.hasBarbarianCamp && !atkDef.rangedShot && atkDef.domain === 'land' &&
-      CIVS_BY_ID[state.civs.find(c => c.id === attacker.ownerCivId)!.templateId]?.effects.convertCamps && {
-        healthyOccupationChance: computeExactWinProbability(attacker.hp - minimumCampGarrisonHp(attacker) + 1, hp, pAtkHits) * 100,
-      }),
     ...(atkDef.rangedShot && {shot: {hitProbability: pAtkHits * 100, damage: Math.min(hp, atkDef.rangedShot.damage)}}),
   };
 }
@@ -501,7 +495,7 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
       u.ownerCivId !== attacker.ownerCivId && u.pos.x === tile.x && u.pos.y === tile.y)) {
       if (site && site.owner !== attacker.ownerCivId) delete tile.siteDefenseHp;
       capturedCityId = occupyTile(state, attacker, tile, events);
-      events.push(...visitSite(state, attacker, tile));
+      events.push(...visitSite(state, attacker.ownerCivId, tile));
       for (const e of events) if (e.type === 'SITE_DISCOVERED' && e.site === 'camp' && e.reward.kind === 'gold')
         goldLooted += e.reward.amount;
     }

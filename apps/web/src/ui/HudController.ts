@@ -50,12 +50,6 @@ import {
 } from '@meridian/sim-core';
 import type { CombatReadout, HoverInfo, MoveMode } from '../renderer/IsoMapView.js';
 
-function combatPercent(chance: number) {
-  if (chance > 0 && chance < 1) return '<1%';
-  if (chance > 99 && chance < 100) return '>99%';
-  return Math.round(chance) + '%';
-}
-
 function medal(set: string, id: string, label = ''): HTMLImageElement {
   const image = document.createElement('img');
   image.className = 'medal';
@@ -551,15 +545,9 @@ export class HudController {
     const chance = odds.shot?.hitProbability ?? odds.winProbability;
     document.getElementById('combat-chance-label')!.textContent = odds.shot ? 'Chance to hit' : 'Chance to win';
     const shotLine = document.getElementById('combat-shot')!;
-    shotLine.hidden = !odds.shot && odds.healthyOccupationChance === undefined;
+    shotLine.hidden = !odds.shot;
     if (odds.shot) shotLine.textContent = 'On hit: −' + odds.shot.damage + ' HP' +
       (odds.shot.damage === odds.defenderHp ? (odds.siteOwnerId ? ' · Opens site to capture' : ' · Lethal') : '') + ' · No retaliation';
-    else if (odds.healthyOccupationChance !== undefined) {
-      shotLine.textContent = odds.healthyOccupationChance === 0
-        ? 'Victory earns gold. This unit is too wounded to found a city.'
-        : 'Victory earns gold. ' + combatPercent(odds.healthyOccupationChance) +
-          ' chance to win with at least half HP. That founds a city if the nearest city is 3+ tiles away.';
-    }
     this.fireButton.hidden = !odds.shot || !readout.inRange;
     this.fireButton.textContent = readout.surpriseWarOn ? 'Review surprise attack' : 'Fire shot';
     this.fireButton.onclick = this.fireButton.hidden ? null : () => {
@@ -567,7 +555,7 @@ export class HudController {
         this.actions.dispatch({type:'ATTACK_TILE', attackerId:odds.attackerId, target:readout.target,
           ...(readout.surpriseWarOn && {surpriseWarOn:readout.surpriseWarOn})});
     };
-    this.combatWinEl.textContent = combatPercent(chance);
+    this.combatWinEl.textContent = chance > 0 && chance < 1 ? '<1%' : chance > 99 && chance < 100 ? '>99%' : `${Math.round(chance)}%`;
     this.combatContext.textContent = context;
     this.combatContext.hidden = !context;
     this.combatAtkName.textContent = odds.attackerName;

@@ -1,7 +1,6 @@
 {
   "combat": {
     "armyMultiplier": 2.0,
-    "campOccupationHealthShare": 0.5,
     "veteranWins": 2,
     "eliteWins": 5,
     "veteranBonus": 0.25,
@@ -52,6 +51,9 @@
     "cooldownTurns": 20
   },
   "barbarians": {
+    "campResearchChance": 0.10,
+    "campSettlementChance": 0.01,
+    "mongolSettlementChance": 0.60,
     "spawnFromTurn": 20,
     "spawnInterval": 10,
     "lastSpawnEra": 3,

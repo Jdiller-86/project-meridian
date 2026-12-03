@@ -450,7 +450,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       return {
         nextState,
         events: [{ type: 'CARGO_CHANGED', shipId: ship.id, unitId: unit.id, embarked: false },
-          ...visitSite(nextState, unit, tiles[getTileIndex(target.x, target.y, width)]!)],
+          ...visitSite(nextState, unit.ownerCivId, tiles[getTileIndex(target.x, target.y, width)]!)],
       };
     }
     case 'RALLY_UNITS': {

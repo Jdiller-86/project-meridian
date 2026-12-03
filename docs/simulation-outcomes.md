@@ -83,7 +83,7 @@ Egypt 12, Greece eight, England three, and Rome and Mongolia two each.
 
 The conquest planner scores original capitals, stages multi-unit operations and
 builds siege weapons. `packages/sim-core/test/domination.test.ts` exercises an
-entire six-civilization conquest on seed 2062, and
+entire six-civilization conquest on the playable Standard map with seed 2040, and
 `packages/sim-core/test/operations.test.ts` covers overseas invasion planning.
 The four-civ human-rusher cell is the player-facing half of the same check.
 

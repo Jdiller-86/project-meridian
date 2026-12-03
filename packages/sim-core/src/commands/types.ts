@@ -147,7 +147,8 @@ export type SimEvent =
   | { type: 'GOVERNMENT_ADOPTED'; civId: CivId; governmentId: string }
   | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }
   | { type: 'SITE_DISCOVERED'; civId: CivId; pos: GridCoord; site: 'camp' | 'village' | 'ruins';
-      reward: { kind: 'gold' | 'science'; amount: number } | { kind: 'insight'; techId: TechId; amount: number } }
+      reward: { kind: 'gold' | 'science'; amount: number } | { kind: 'insight'; techId: TechId; amount: number } |
+        { kind: 'settlement'; cityId: CityId; name: string } }
   | { type: 'FOG_UPDATED'; civId: CivId }
   | { type: 'BORDERS_CHANGED' }
   | { type: 'LOYALTY_CHANGED'; cityId: CityId; loyalty: number; loss: number }
