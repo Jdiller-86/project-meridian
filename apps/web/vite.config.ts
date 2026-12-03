@@ -22,5 +22,11 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        // The rules engine changes less often than the interface, so browsers can keep it cached.
+        manualChunks: id => /[\\/]packages[\\/](sim-core|content)[\\/]|[\\/]node_modules[\\/](\.pnpm[\\/])?zod/.test(id) ? 'engine' : undefined,
+      },
+    },
   },
 });

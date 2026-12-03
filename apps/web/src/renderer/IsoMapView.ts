@@ -7,7 +7,7 @@ import { LoyaltyOverlay } from './LoyaltyOverlay.js';
 import { cityOutlook } from '../ui/loyaltySurvey.js';
 import { unitAllegiance } from '../ui/unitAllegiance.js';
 import { awaitsOrders, oceanResearch, unitStatus } from '../ui/unitSelection.js';
-import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
+import { RiverArt, roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
@@ -307,6 +307,8 @@ export class IsoMapView {
 
   private readonly callbacks: IsoMapCallbacks;
 
+  private readonly riverArt = new RiverArt();
+
   private constructor(
     app: Application,
     state: GameState,
@@ -370,7 +372,7 @@ export class IsoMapView {
     this.atmosphere.cloudLayer.mask = this.cloudMask;
     this.sea.clip.updateLocalTransform();
     this.roadWaterMask.setFromMatrix(this.sea.clip.localTransform);
-    this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.roadArt, this.atmosphere);
+    this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.riverArt, this.roadArt, this.atmosphere);
     if (app.renderer.name === 'canvas') this.roadWaterMask.visible = false;
     else this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
@@ -1644,6 +1646,7 @@ export class IsoMapView {
     }
     const resource = this.revealedResource(tile);
     if (resource) details.push(resource.name + ' · ' + resource.category + ' resource' + (tile.connectedResource ? ' · Connected ×' + depositCopies(tile) : ''));
+    if (tile.hasRiver) details.push('River · +1 trade with a road after Engineering');
     if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/6 move along track' : 'Road / 1/2 move');
     if (tile.ownerCivId) {
       const owner = this.state.civs.find(c => c.id === tile.ownerCivId);
@@ -1858,6 +1861,7 @@ export class IsoMapView {
     const activeTileKeys = new Set<string>();
     const markedRows = new Set<string>();
     this.roadArt.clear();
+    this.riverArt.clear();
     const { tiles, width, height } = this.state.map;
     const knownTile = (x: number, y: number) => {
       if (y < 0 || y >= height ||
@@ -2007,6 +2011,7 @@ export class IsoMapView {
         const variant = this.variants[gy * width + gx]!;
         const resource = this.revealedResource(tile);
         const links = visibleRoadLinks(tile, knownTile);
+        if (tile.hasRiver) this.riverArt.draw(gx, gy, sx, sy + TILE_H / 2, tile.riverEdges, vis === 'EXPLORED');
         const sites: string[] = [];
         if (!city) {
           if (tile.hasRuins) sites.push(ruinFrames[tileArtHash(gx, gy, this.state.seed) % ruinFrames.length]!);

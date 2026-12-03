@@ -567,7 +567,7 @@ test('a researched replacement can be bought on home ground and is explained abr
     await saveGameState('autosave', state);
   });
   await page.reload();
-  await page.locator('#start-continue').click();
+  await enterCampaign(page);
   await page.keyboard.press('n');
   const upgrade = page.getByRole('button', { name: 'Upgrade to Rifleman · 45 gold' });
   await expect(upgrade).toBeDisabled();
@@ -608,7 +608,7 @@ test('a scout can start and stop auto-exploration from its unit bar', async ({ p
     await saveGameState('autosave', state);
   });
   await page.reload();
-  await page.locator('#start-continue').click();
+  await enterCampaign(page);
   await page.keyboard.press('n');
   const toggle = page.getByRole('button', { name: 'Auto-explore', exact: true });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -639,7 +639,7 @@ test('a Rifleman can select and climb a peak using the map movement order', asyn
     await saveGameState('autosave',state);
   });
   await page.reload();
-  await page.locator('#start-continue').click();
+  await enterCampaign(page);
   await page.keyboard.press('n');
   await page.locator('#btn-move').click();
   await page.mouse.move(784,482);
@@ -668,7 +668,7 @@ test('Move previews arrival by turn and carries a distant order into the next tu
     await saveGameState('autosave',state);
   });
   await page.reload();
-  await page.locator('#start-continue').click();
+  await enterCampaign(page);
   await page.keyboard.press('n');
   await page.locator('#btn-move').click();
   const map = page.locator('#app canvas');
@@ -771,7 +771,7 @@ for (const ending of ['defeat', 'victory']) {
 }
 
 for (const [scene,title,steps] of [
-  ['domination-ending','Domination',2], ['spaceflight-ending','Spaceflight',4], ['cultural-ending','Cultural',2],
+  ['domination-ending','Domination',2], ['spaceflight-ending','Spaceflight',5], ['cultural-ending','Cultural',2],
 ]) test('campaign ending: '+title+' requirements at the winning turn', async ({page}) => {
   await start(page,scene);
   await expect(page.locator('#endgame-title')).toHaveText(title+' victory');
@@ -790,12 +790,14 @@ for (const touch of [false, true]) test.describe(touch ? 'touch city selection' 
     await start(page, 'orders');
     const point = (dx,dy) => touch ? page.touchscreen.tap(width/2+dx,height/2+dy) :
       page.mouse.click(width/2+dx,height/2+dy);
-    const city = page.locator('#city-modal');
+    // Selecting a city opens its compact orders beside the map.
+    const city = page.locator('#map-orders');
+    const close = () => page.locator('[data-map-order=close]').click();
     for (const dy of [0,40]) { // Buildings, then the name ribbon below the diamond.
       await point(0,dy);
       await expect(city).toBeVisible();
-      await expect(page.locator('#city-name')).toHaveText('Rome');
-      await city.getByRole('button',{name:'Close city'}).click();
+      await expect(page.locator('#map-orders-title')).toHaveText('Rome orders');
+      await close();
     }
     await point(31,-5);
     await expect(page.locator('#stack-trigger')).toHaveText('3 units here');
@@ -811,7 +813,7 @@ for (const touch of [false, true]) test.describe(touch ? 'touch city selection' 
     await page.screenshot({path:info.outputPath('garrison.png')});
     await page.locator('.unit-location').getByRole('button', {name:'Open Rome'}).click();
     await expect(city).toBeVisible();
-    await city.getByRole('button',{name:'Close city'}).click();
+    await close();
     await page.getByLabel('World map', {exact:true}).focus();
     await page.keyboard.press('Enter');
     await expect(city).toBeVisible();
@@ -837,11 +839,11 @@ for (const mode of ['select', 'Move']) test(mode + ' sends a unit to the clicked
   await page.mouse.move(720,490);
   if (mode === 'select') await expect(page.locator('#hud-feature')).toContainText('Move to Rome');
   await page.mouse.click(720,490);
-  await expect(page.locator('#city-modal')).toBeHidden();
-  // Once the order is complete, the city's ribbon opens its ledger and the new garrison is selectable.
+  await expect(page.locator('#map-orders')).toBeHidden();
+  // Once the order is complete, the city's ribbon opens its orders and the new garrison is selectable.
   await page.mouse.click(720,490);
-  await expect(page.locator('#city-name')).toHaveText('Rome');
-  await page.getByRole('button',{name:'Close city'}).click();
+  await expect(page.locator('#map-orders-title')).toHaveText('Rome orders');
+  await page.locator('[data-map-order=close]').click();
   await page.mouse.click(751,445);
   await expect(page.locator('#unit-position')).toHaveText('Tile (0, 14)');
   if (mode === 'select') await expect(page.locator('#stack-trigger')).toHaveText('2 units here');

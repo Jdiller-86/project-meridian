@@ -230,7 +230,7 @@
       "ancient": "+1 Defense for Archers",
       "medieval": "Half-cost Navigation, +2 Trade on Coast",
       "industrial": "+1 naval support",
-      "modern": "+2 coastal trade (stacks with Banks)"
+      "modern": "Coastal trade multiplies with Banks"
     },
     "startingTechs": [],
     "cityNames": [

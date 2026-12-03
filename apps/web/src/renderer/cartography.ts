@@ -1,6 +1,7 @@
 import { Container, Graphics, GraphicsPath, Matrix, type Texture } from 'pixi.js';
 import {
   getTileIndex,
+  RIVER_EDGES,
   ROAD_DIRECTIONS,
   TILE_H,
   TILE_W,
@@ -218,5 +219,51 @@ export class RoadArt extends Container {
     });
     this.ruts.stroke({ width: .58, color: 0x846440, alpha: .47, cap: 'round' });
     return arms.length;
+  }
+}
+
+// Edge midpoints for the four grid directions that rivers follow (N, E, S, W).
+const riverExits = RIVER_EDGES.map(([dx, dy, bit]) => ({
+  bit, x: (dx - dy) * TILE_W / 4, y: (dx + dy) * TILE_H / 4,
+}));
+
+// Rivers are inked beneath the roads: a dark bank line, a watercolor channel and a glint.
+export class RiverArt extends Container {
+  private readonly banks = this.addChild(new Graphics());
+  private readonly water = this.addChild(new Graphics());
+  private readonly glints = this.addChild(new Graphics());
+
+  constructor() {
+    super();
+    this.zIndex = -400_001;
+    this.eventMode = 'none';
+  }
+
+  clear() {
+    this.banks.clear();
+    this.water.clear();
+    this.glints.clear();
+  }
+
+  draw(gx: number, gy: number, cx: number, cy: number, edges: number, explored: boolean) {
+    const arms = riverExits.filter(e => edges & e.bit);
+    if (!arms.length) return;
+    // Meander the confluence a little off center, the same way on every wrapped copy.
+    const grain = tileArtHash(gx, gy, 0x5249);
+    const hubX = cx + ((grain & 15) / 15 - .5) * 7, hubY = cy + ((grain >>> 4 & 15) / 15 - .5) * 3.5;
+    const path = new GraphicsPath();
+    for (const e of arms) {
+      // Leave the edge along the line between tile centers so the next tile's arm meets it smoothly.
+      const sway = ((grain >>> 8 & 7) - 3.5) * 1.6;
+      const nx = -e.y / Math.hypot(e.x, e.y), ny = e.x / Math.hypot(e.x, e.y);
+      path.moveTo(cx + e.x, cy + e.y).bezierCurveTo(
+        cx + .62 * e.x, cy + .62 * e.y,
+        hubX + .3 * e.x + sway * nx, hubY + .3 * e.y + sway * ny,
+        hubX, hubY,
+      );
+    }
+    this.banks.path(path).stroke({ width: 7.4, color: explored ? 0x6f7466 : 0x4f6466, alpha: .55, cap: 'round', join: 'round' });
+    this.water.path(path).stroke({ width: 5, color: explored ? 0xa9ab98 : 0x7fa6ad, alpha: .95, cap: 'round', join: 'round' });
+    this.glints.path(path).stroke({ width: .8, color: 0xe4ecdf, alpha: explored ? .25 : .5, cap: 'round' });
   }
 }

@@ -1,4 +1,4 @@
-import { endTurn } from './enter-campaign.mjs';
+import { endTurn, enterCampaign } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 test('a spice farm previews its supply and the spare can be traded from the court', async ({page}, info) => {
@@ -104,9 +104,9 @@ for (const width of [390, 1280]) {
       return {x:tile.x, y:tile.y};
     });
     await page.reload();
-    await page.locator('#start-continue').click();
+    await enterCampaign(page);
     await page.locator('#btn-review-orders').click();
-    await page.getByRole('button', {name:/Choose production.*Rome/}).click();
+    await page.locator('#turn-decisions').getByRole('button', {name:/Choose production.*Rome/}).click();
     await page.locator('[data-map-order=catalogue]').click();
     const city = page.locator('#city-modal');
     await city.getByRole('button', {name:/^Improvements/}).click();
@@ -131,7 +131,8 @@ for (const width of [390, 1280]) {
     await expect(preview.getByRole('button', {name:/Spend 200 gold/})).toBeDisabled();
     await expect(preview).toContainText('Needs 200 more gold');
     await page.keyboard.press('Escape');
-    await page.getByRole('button', {name:'Back to map'}).click();
+    // Closing the city returns to the map, or to the Orders list if it is still open.
+    if (await page.locator('#turn-decisions').isVisible()) await page.locator('#decision-map').click();
     await page.locator('#btn-history').click();
     await expect(page.locator('#event-history')).toContainText('Earthworks completed');
   });
@@ -156,7 +157,7 @@ test('a city keeps its remaining improvement when it runs out of eligible land',
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-review-orders').click();
-    await page.getByRole('button', {name:/Choose production.*Rome/}).click();
+    await page.locator('#turn-decisions').getByRole('button', {name:/Choose production.*Rome/}).click();
     await page.locator('[data-map-order=catalogue]').click();
   const city = page.locator('#city-modal');
   await city.getByRole('button', {name:/^Improvements/}).click();

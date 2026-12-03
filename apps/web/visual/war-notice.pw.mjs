@@ -14,7 +14,8 @@ test('incoming war and denunciation interrupt the AI replay, and a fresh war can
   await page.getByRole('button', { name: 'Acknowledge' }).click();
   const opponents = [];
   for (let i = 0; i < 2; i++) {
-    await expect(notice.getByRole('heading')).toHaveText(/^(Rome declared war on you|Egypt denounced you)$/);
+    // Each hostile court either declares at once or denounces first, depending on how angry it is.
+    await expect(notice.getByRole('heading')).toHaveText(/^(Rome declared war on you|Egypt (declared war on|denounced) you)$/);
     const enemy = (await notice.locator('h2').innerText()).split(' ')[0];
     opponents.push(enemy);
     await expect(notice.locator('img')).toHaveAttribute('src', '/assets/diplomacy/' + enemy.toLowerCase() + '.webp');
