@@ -195,7 +195,8 @@ for (const width of [390, 1280]) {
 
     await expect(notice.locator('strong')).toHaveText('1');
     await expect(notice).toHaveAccessibleName('Diplomacy inbox, 1 incoming proposal');
-    await notice.click();
+    await page.locator('#btn-review-orders').click();
+    await page.getByRole('button', {name:/Open diplomacy inbox.*1 proposal waiting/}).click();
     await expect(inbox.locator('.dip-offer-card')).toHaveCount(1);
     await expect(inbox).toContainText('Greece');
     await inbox.getByRole('button', {name:'Accept'}).click();
@@ -1025,13 +1026,15 @@ test('the turn button counts outstanding units and Skip turn releases them next 
   await page.setViewportSize({width:390, height:844});
   await start(page, 'unit-cycle');
   const turn = page.locator('#btn-end-turn');
-  await expect(turn).toHaveAccessibleName('Next unit, 2 actions remaining');
+  await expect(turn).toHaveAccessibleName(/Give orders, (Horseman|Settler), 2 actions remaining/);
+  const target = await turn.locator('small').innerText();
   await turn.click();
+  await expect(page.locator('#unit-name')).toHaveText(target);
   await page.getByRole('button', {name:'Skip turn', exact:true}).click();
-  await expect(turn).toHaveAccessibleName('Next unit, 1 action remaining');
+  await expect(turn).toHaveAccessibleName(/Give orders, (Horseman|Settler), 1 action remaining/);
   await page.getByRole('button', {name:'Skip turn', exact:true}).click();
   await expect(turn).toHaveAccessibleName('End Turn');
   await turn.click();
   await expect(page.locator('#hud-turn')).toHaveText('2', {timeout:30000});
-  await expect(turn).toHaveAccessibleName(/Next unit, [2-9] actions remaining/);
+  await expect(turn).toHaveAccessibleName(/Give orders, .+, [2-9] actions remaining/);
 });

@@ -28,7 +28,7 @@ test('a founder learns on the map and can choose production before research on a
   await expect(welcome.getByRole('button',{name:'Play tutorial'})).toBeInViewport();
   await page.getByRole('button', {name:'Play tutorial', exact:true}).click();
   const tour = page.locator('#interface-tour');
-  const titles = ['Your empire at a glance', 'The world map', 'The selected unit', 'Minimap and map layers', 'Advice and reference', 'Event history', 'End Turn'];
+  const titles = ['Your empire at a glance', 'The world map', 'The selected unit', 'Minimap and map layers', 'Advice and reference', 'Event history', 'Your next action'];
   for (const [i, title] of titles.entries()) {
     await expect(tour.getByRole('heading')).toHaveText(title);
     await expect(tour.locator('#tour-position')).toContainText((i + 1) + ' of 7');
@@ -344,9 +344,9 @@ for (const phone of [false,true]) {
       await act(discovery);
       await expect(sheet.locator('[role=status]')).toContainText('Started researching ' + techName);
       await act(sheet.locator('[data-map-order=close]'));
-      await expect(guide).toContainText('Next unit');
+      await expect(guide).toContainText('Give orders');
       const next = page.locator('#btn-end-turn');
-      await expect(next).toContainText(/Next unit/i);
+      await expect(next).toContainText(/Give orders/i);
       await act(next);
       await expect(guide).toHaveAttribute('data-lesson','units');
       await expect(page.locator('#unit-name')).toHaveText('Warrior');
