@@ -23,6 +23,8 @@ function clearCamp(state: GameState, civ: Civilization, tile: Tile, index: numbe
   const rngState = state.seed ^ 0x43414d50 ^ Math.imul(index, 0x9e3779b1) ^ Math.imul(tile.campSpawnTurn ?? 0, 0x85ebca6b);
   const roll = nextRandom({ rngState });
   const pos = { x: tile.x, y: tile.y };
+  const bounty = DISCOVERIES.camp.find(r => r.kind === 'gold')!;
+  civ.gold += bounty.amount;
   const researchChance = BALANCE.barbarians.campResearchChance;
   if (roll >= researchChance && roll < researchChance + campSettlementChance(civ) &&
     Object.values(state.cities).every(city => chebyshevDistance(city.pos, pos, state.map.width) > 2)) {
@@ -41,15 +43,18 @@ function clearCamp(state: GameState, civ: Civilization, tile: Tile, index: numbe
     const closedRoutes = closeHostileRoutes(state);
     for (const owner of state.civs) recomputeVisibility(state, owner.id);
     return [
-      { type: 'SITE_DISCOVERED', site: 'camp', civId: civ.id, pos, reward: { kind: 'settlement', cityId: id, name } },
+      { type: 'SITE_DISCOVERED', site: 'camp', civId: civ.id, pos, goldBounty: bounty.amount,
+        reward: { kind: 'settlement', cityId: id, name } },
       ...closedRoutes, { type: 'CITY_FOUNDED', cityId: id, pos, name }, { type: 'BORDERS_CHANGED' },
     ];
   }
   const research = roll < researchChance && getAvailableTechs(state, civ.id).length > 0;
-  const gift = research ? DISCOVERIES.camp.find(r => r.kind === 'science')! : DISCOVERIES.camp.find(r => r.kind === 'gold')!;
-  if (gift.kind === 'science') civ.techProgress += gift.amount;
-  else civ.gold += gift.amount;
-  return [{ type: 'SITE_DISCOVERED', site: 'camp', civId: civ.id, pos, reward: { ...gift } }];
+  if (research) {
+    const gift = DISCOVERIES.camp.find(r => r.kind === 'science')!;
+    civ.techProgress += gift.amount;
+    return [{ type: 'SITE_DISCOVERED', site: 'camp', civId: civ.id, pos, goldBounty: bounty.amount, reward: { ...gift } }];
+  }
+  return [{ type: 'SITE_DISCOVERED', site: 'camp', civId: civ.id, pos, reward: { ...bounty } }];
 }
 
 export function visitSite(state: GameState, civId: CivId, tile: Tile): SimEvent[] {

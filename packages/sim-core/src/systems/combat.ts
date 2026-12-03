@@ -496,8 +496,8 @@ export function resolveCombat(state: GameState, attackerId: string, target: Grid
       if (site && site.owner !== attacker.ownerCivId) delete tile.siteDefenseHp;
       capturedCityId = occupyTile(state, attacker, tile, events);
       events.push(...visitSite(state, attacker.ownerCivId, tile));
-      for (const e of events) if (e.type === 'SITE_DISCOVERED' && e.site === 'camp' && e.reward.kind === 'gold')
-        goldLooted += e.reward.amount;
+      for (const e of events) if (e.type === 'SITE_DISCOVERED' && e.site === 'camp')
+        goldLooted += e.reward.kind === 'gold' ? e.reward.amount : (e.goldBounty ?? 0);
     }
   } else {
     recordDamage();

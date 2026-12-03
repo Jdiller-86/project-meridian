@@ -146,7 +146,7 @@ export type SimEvent =
   | { type: 'GOVERNMENT_DEFERRED'; civId: CivId; techId: TechId }
   | { type: 'GOVERNMENT_ADOPTED'; civId: CivId; governmentId: string }
   | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }
-  | { type: 'SITE_DISCOVERED'; civId: CivId; pos: GridCoord; site: 'camp' | 'village' | 'ruins';
+  | { type: 'SITE_DISCOVERED'; civId: CivId; pos: GridCoord; site: 'camp' | 'village' | 'ruins'; goldBounty?: number;
       reward: { kind: 'gold' | 'science'; amount: number } | { kind: 'insight'; techId: TechId; amount: number } |
         { kind: 'settlement'; cityId: CityId; name: string } }
   | { type: 'FOG_UPDATED'; civId: CivId }

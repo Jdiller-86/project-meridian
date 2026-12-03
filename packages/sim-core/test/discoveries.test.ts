@@ -97,9 +97,10 @@ describe('one-time expedition rewards', () => {
     const city = Object.values(result.nextState.cities).find(c => c.pos.x === target.x && c.pos.y === target.y)!;
     expect(city).toMatchObject({ ownerCivId: civ.id, pos: target });
     expect(result.events.filter(e => e.type === 'SITE_DISCOVERED')).toEqual([{ type: 'SITE_DISCOVERED', site: 'camp',
-      reward: { kind: 'settlement', cityId: city.id, name: city.name }, civId: civ.id, pos: target }]);
+      reward: { kind: 'settlement', cityId: city.id, name: city.name }, goldBounty: 25, civId: civ.id, pos: target }]);
     expect(result.events).toContainEqual({ type: 'CITY_FOUNDED', cityId: city.id, name: city.name, pos: target });
-    expect(result.nextState.civs[0]).toMatchObject({ gold: civ.gold, techProgress: civ.techProgress });
+    expect(result.events.find(e => e.type === 'COMBAT_RESOLVED')?.goldLooted).toBe(25);
+    expect(result.nextState.civs[0]).toMatchObject({ gold: civ.gold + 25, techProgress: civ.techProgress });
     expect(tile.hasBarbarianCamp).toBe(true);
   });
 
@@ -122,22 +123,26 @@ describe('one-time expedition rewards', () => {
       Object.assign(tile, { hasBarbarianCamp: true, siteDefenseHp: 0, campSpawnTurn: birthTurn });
       if (exhausted) civ.unlockedTechs = TECH_LIST.map(t => t.id);
       const result = applyCommand(restoreGameState(JSON.parse(JSON.stringify(state))), attack);
-      expect(result.events.filter(e => e.type === 'SITE_DISCOVERED').map(e => e.reward))
+      const discoveries = result.events.filter(e => e.type === 'SITE_DISCOVERED');
+      expect(discoveries.map(e => e.reward))
         .toEqual([{ kind, amount: kind === 'science' ? 12 : 25 }]);
+      expect(discoveries[0]?.goldBounty).toBe(kind === 'science' ? 25 : undefined);
+      expect(result.events.find(e => e.type === 'COMBAT_RESOLVED')?.goldLooted).toBe(25);
       expect(result.nextState.civs[0]).toMatchObject({
-        gold: civ.gold + (kind === 'gold' ? 25 : 0), techProgress: civ.techProgress + (kind === 'science' ? 12 : 0),
+        gold: civ.gold + 25, techProgress: civ.techProgress + (kind === 'science' ? 12 : 0),
       });
       expect(Object.keys(result.nextState.cities)).toEqual(Object.keys(state.cities));
       expect(result.nextState.map.tiles[getTileIndex(tile.x, tile.y, state.map.width)]!.campSpawnTurn).toBeUndefined();
     });
 
   it.each([[2, 'gold'], [3, 'settlement']] as const)('respects town spacing at distance %i across the map seam', (distance, kind) => {
-    const { state, tile, capital, attack } = expedition('mongolia');
+    const { state, civ, tile, capital, attack } = expedition('mongolia');
     Object.assign(tile, { hasBarbarianCamp: true, siteDefenseHp: 0 });
     capital.pos = { x: state.map.width + tile.x - distance, y: tile.y };
     const result = applyCommand(state, attack);
     const reward = result.events.find(e => e.type === 'SITE_DISCOVERED')?.reward;
     expect(reward?.kind).toBe(kind);
+    expect(result.nextState.civs[0]!.gold).toBe(civ.gold + 25);
     if (kind === 'gold') expect(reward).toEqual({ kind: 'gold', amount: 25 });
   });
 
@@ -161,6 +166,7 @@ describe('one-time expedition rewards', () => {
         { terrain: 'plains', hasBarbarianCamp: true, siteDefenseHp: 0 });
       const second = applyCommand(resumed, { ...attack, target });
       expect(second.events.find(e => e.type === 'SITE_DISCOVERED')?.reward.kind).toBe(nextKind);
+      expect(second.nextState.civs[0]!.gold).toBe(resumed.civs[0]!.gold + 25);
       const newTowns = second.events.filter(e => e.type === 'CITY_FOUNDED');
       expect(newTowns).toHaveLength(nextKind === 'gold' ? 0 : 1);
     });

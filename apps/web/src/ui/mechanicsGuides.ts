@@ -35,7 +35,7 @@ export const mechanicsGuides: Guide[] = [
       ['Cross a mountain range', 'Rifling unlocks Riflemen, the first troops that can climb. Modern Infantry keep this ability. Entering each peak ends movement, even along a railroad. Use a separate order for climbers if the rest of a group must go around. Archers can fire at troops on a peak, and aircraft can fly over the range.'],
       ['Auto-explore with a scout', 'Select a Scout and turn on Auto-explore to chart new ground each turn. It stops when an enemy threatens it or no safe land route leads to a new view. Select the scout again to switch it off or give it a destination.'],
       ['Scout from a hill', 'Most units see two tiles in each direction, or three from hills. Scouts see three tiles on ordinary ground and four from hills. Explored terrain stays on your map when the unit leaves, but you need current sight to track enemy units.'],
-      ['Visit a site', 'Look for a survey pennant beside a village or ancient ruins. Enter the tile to collect gold, science, or an insight that reduces the cost of a specific technology or civic. Occupying a barbarian camp can yield gold, science or a new city. Your expedition report records the gift in Event history.'],
+      ['Visit a site', 'Look for a survey pennant beside a village or ancient ruins. Enter the tile to collect gold, science, or an insight that reduces the cost of a specific technology or civic. Occupying a barbarian camp pays gold and can also yield science or a new city. Your expedition report records the gift in Event history.'],
     ],
     related: ['units/scout', 'terrain/hills', 'terrain/forest', 'mechanics/roads', 'mechanics/groups'],
   },

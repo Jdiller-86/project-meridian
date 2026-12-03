@@ -37,6 +37,7 @@ import {
 import {
   BALANCE,
   CIVS_BY_ID,
+  DISCOVERIES,
   IMPROVEMENTS_BY_ID,
   RESOURCES_BY_ID,
   TERRAIN_BY_ID,
@@ -812,7 +813,9 @@ export class IsoMapView {
     if (cityChance) options.push(Math.round(cityChance * 100) + '% chance of a city (3+ tiles from every city)');
     if (getAvailableTechs(this.state, civ.id).length)
       options.push(Math.round(BALANCE.barbarians.campResearchChance * 100) + '% chance of science');
-    return options.length ? 'On occupation, ' + options.join(', ') + ', otherwise gold.' : 'On occupation, collect gold.';
+    const bounty = DISCOVERIES.camp.find(reward => reward.kind === 'gold')!.amount;
+    return 'On occupation, collect ' + bounty + ' gold.' +
+      (options.length ? ' You also have a ' + options.join(' or a ') + '.' : '');
   }
 
   private combatReadout(unitId: string, target: GridCoord, inRange: boolean): CombatReadout | null {

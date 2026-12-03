@@ -233,8 +233,12 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           ? { key: 'techs/' + reward.techId, name: TECHS_BY_ID[reward.techId]!.name + ' insight · ' + reward.amount + ' science saved', image: art('techs', reward.techId) }
           : { key: reward.kind === 'gold' ? 'mechanics/treasury' : 'mechanics/research',
             name: '+' + reward.amount + ' ' + reward.kind, image: art('icons', reward.kind) };
+        const items = [item];
+        if (event.goldBounty) items.unshift({
+          key: 'mechanics/treasury', name: '+' + event.goldBounty + ' gold', image: art('icons', 'gold'),
+        });
         notices.push({ title, body, civIds: [player], reveal: 'Expedition report', pictures: [{ src: entry.image, key: entry.key }],
-          rewards: { label: 'Reward', items: [item] } });
+          rewards: { label: 'Reward', items } });
         break;
       }
       case 'PRODUCTION_COMPLETED': {
