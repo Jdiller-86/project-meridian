@@ -25,3 +25,4 @@ export * from './ai/operations.js';
 export * from './ai/warPlanning.js';
 export * from './simulation/outcomeTargets.js';
 export { aimPeaceBlock, PEACE_TRUCE_TURNS, previewAimPeace, warAimOptions } from './systems/warAims.js';
+export { canRally } from './systems/rally.js';

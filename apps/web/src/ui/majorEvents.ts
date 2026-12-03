@@ -275,7 +275,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
             : rival.leader + (event.offer.settleAim && event.offer.aim ? ' proposes peace over ' + aimName(state,event.offer.aim) + '. Review the terms in Diplomacy' : ' awaits your response in Diplomacy') +
               ' (expires turn ' + event.offer.expiresTurn + ').',
           urgent: demand,
-          historyOnly: !demand,
+          ...(!demand && {historyOnly:true}),
           pictures: [portrait(rival)],
           civIds: [player, event.offer.fromCivId],
           diplomatic: true,

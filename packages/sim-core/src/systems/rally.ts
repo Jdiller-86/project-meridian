@@ -1,9 +1,13 @@
-import type { GameState, GridCoord } from '../state/types.js';
+import type { GameState, GridCoord, Unit } from '../state/types.js';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { findPath, friendlyCombatAt, hasCityAt, isCombatUnit } from './pathfinding.js';
 import { getTileVisibility, knowsCity } from './visibility.js';
 import { moveAlongPath } from './march.js';
+
+export function canRally(unit: Unit) {
+  return !unit.transportId && !unit.resting && !unit.skippedMoves;
+}
 
 // Plan from the player's chart. An order to a foreign city stages outside it.
 export function rallyUnits(state: GameState, ids: string[], target: GridCoord): SimEvent[] {
@@ -25,7 +29,7 @@ export function rallyUnits(state: GameState, ids: string[], target: GridCoord): 
   const claimed = new Set<number>();
   for (const id of ids) {
     const unit = state.units[id]!;
-    if (unit.transportId || unit.resting) { result.blocked.push(id); continue; }
+    if (!canRally(unit)) { result.blocked.push(id); continue; }
     const fieldCombat = isCombatUnit(unit.typeId) && !hasCityAt(state, target.x, target.y);
     const exclude = new Set([unit.id]);
     const targetTaken = fieldCombat && (claimed.has(index(target)) || !!friendlyCombatAt(state, civ.id, target.x, target.y, exclude));
