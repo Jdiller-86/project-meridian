@@ -101,9 +101,11 @@ export class MapOrders {
       this.open({kind:'city', cityId, civId:civ.id}, opener);
   }
 
-  openResearch(opener?: HTMLElement) {
+  openResearch(opener?: HTMLElement, focusTech?: string) {
     const civ = this.getState().civs.find(c => c.isHuman);
-    if (civ) this.open({kind:'research', civId:civ.id}, opener);
+    if (!civ) return;
+    this.open({kind:'research', civId:civ.id}, opener);
+    if (focusTech) this.body.querySelector<HTMLElement>('[data-map-order="pick-' + CSS.escape(focusTech) + '"]')?.focus();
   }
 
   private open(view: NonNullable<MapOrders['view']>, opener?: HTMLElement) {
@@ -166,8 +168,8 @@ export class MapOrders {
         }));
       } else this.cityOrders(state, civ, city);
     } else {
-      this.title.textContent = 'Research orders';
-      this.more.textContent = 'Full technology tree';
+      this.title.textContent = 'Research';
+      this.more.textContent = 'View full tech tree';
       this.more.dataset.mapOrder = 'tree';
       this.researchOrders(state, civ);
     }
@@ -243,7 +245,22 @@ export class MapOrders {
     const {science} = computeEmpireIncome(state, civ);
     const time = (id: string) => estimate(turnsToFinish(researchCost(civ, TECHS_BY_ID[id]!, state), civ.techProgress, science),
       'Waiting for science');
-    if (civ.activeTechId) this.body.append(element('p', 'Researching ' + TECHS_BY_ID[civ.activeTechId]!.name + ' · ' + time(civ.activeTechId)));
+    if (civ.activeTechId) {
+      const tech = TECHS_BY_ID[civ.activeTechId]!;
+      const cost = researchCost(civ, tech, state);
+      const current = element('section');
+      current.className = 'current-discovery';
+      const icon = element('img');
+      icon.src = art('techs', tech.id);
+      icon.alt = '';
+      const meter = element('progress');
+      meter.max = cost;
+      meter.value = civ.techProgress;
+      meter.setAttribute('aria-label', tech.name + ' research progress');
+      current.append(icon, element('h3', tech.name), element('small', time(tech.id)), meter,
+        element('span', civ.techProgress + ' / ' + cost + ' science · +' + science + ' per turn'));
+      this.body.append(current);
+    }
     const advice = victoryAdvice(state);
     const route = [advice?.primary, advice?.alternative].find(r => r?.action?.kind === 'research' && r.action.techId !== civ.activeTechId);
     const strategic = route?.action?.kind === 'research' ? route.action.techId : undefined;
@@ -251,12 +268,13 @@ export class MapOrders {
     const office = (id: string) => recs.find(p => p.office === id)?.techId;
     const available = new Set(techs.map(t => t.id));
     const ids = [...new Set([strategic, office('military'), office('attitude') ?? office('trade'), office('science'),
-      ...recs.map(r => r.techId), ...available])].filter((id): id is string => !!id && available.has(id) && id !== civ.activeTechId).slice(0, 3);
+      ...recs.map(r => r.techId), ...available])].filter((id): id is string => !!id && available.has(id) && id !== civ.activeTechId);
     if (!ids.length) {
       if (!civ.activeTechId) this.body.append(element('p', 'No discoveries are available.'));
       return;
     }
     this.body.append(element('h3', civ.activeTechId ? 'Switch research' : 'Choose a discovery'));
+    if (civ.activeTechId && civ.techProgress > 0) this.body.append(element('p', 'Switching keeps your accumulated science.'));
     for (const id of ids) {
       const tech = TECHS_BY_ID[id]!;
       const why = id === strategic && route ? paths[route.path].name + ' victory. ' + tech.purpose : tech.purpose;

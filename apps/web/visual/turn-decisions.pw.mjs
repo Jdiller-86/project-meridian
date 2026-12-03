@@ -33,11 +33,15 @@ for (const width of [390, 1280]) {
     const orders = page.locator('#turn-decisions');
     await expect(orders).toContainText('Athens');
     await orders.getByRole('button', {name: /Choose research/}).click();
-    await page.locator('[data-map-order=tree]').click();
+    const side = page.locator('#map-orders');
+    await expect(side.getByRole('heading', {name:'Research',exact:true})).toBeVisible();
+    await expect(page.locator('#tech-modal')).toBeHidden();
+    await page.screenshot({path:info.outputPath('research-panel.png')});
+    await side.getByRole('button', {name:'View full tech tree'}).click();
     const pottery = page.locator('[data-tech="pottery"]');
     const views = page.locator('#tech-modal .era-nav');
     const lockedDiscovery = page.locator('[data-tech="monarchy"]');
-    await expect(lockedDiscovery).toBeHidden();
+    await expect(lockedDiscovery).toBeVisible();
     const medieval = views.getByRole('button', {name:/Medieval/});
     await medieval.focus();
     await page.keyboard.press('Enter');
@@ -109,6 +113,7 @@ test("Rome's starting Writing leaves ocean research locked until Alphabet", asyn
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-tech').click();
+  await page.getByRole('button', {name:'View full tech tree'}).click();
   const card = page.locator('[data-tech="celestial_navigation"]');
   await expect(card.locator('.tech-status')).toHaveText('Locked · Requires Alphabet');
   await expect(card.locator('.tech-choice')).toHaveCount(0);
@@ -129,6 +134,7 @@ test('a resumed Ancient empire can research Navigation after Mathematics and Cel
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#btn-tech').click();
+  await page.getByRole('button', {name:'View full tech tree'}).click();
   await page.locator('[data-tech="celestial_navigation"]').getByRole('link',{name:'Deep ocean travel',exact:true}).click();
   await expect(page.locator('#codex-modal article')).toContainText('load them before sailing');
   await page.keyboard.press('Escape');
@@ -152,6 +158,8 @@ test.describe('touch research controls', () => {
     await page.locator('#start-continue').tap();
     const current = page.locator('#btn-tech');
     await current.tap();
+    await expect(page.getByRole('progressbar', {name:'Pottery research progress'})).toBeVisible();
+    await page.getByRole('button', {name:'View full tech tree'}).tap();
     const card = page.locator('[data-tech="bronze_working"]');
     await card.getByRole('link', {name: 'Bronze Working View details'}).tap();
     await expect(page.locator('#codex-modal article h3')).toHaveText('Bronze Working');
@@ -281,6 +289,7 @@ test('Rome earns its first government through research and can defer the choice 
   const orders = page.locator('#turn-decisions');
   if (await orders.isVisible()) await orders.getByRole('button',{name:'Back to map'}).click();
   await page.locator('#btn-tech').click();
+  await page.getByRole('button', {name:'View full tech tree'}).click();
   const governments = page.locator('#tree-government');
   await governments.locator('summary').click();
   await expect(governments.locator('summary')).toContainText('Local rule');

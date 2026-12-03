@@ -220,7 +220,10 @@ export class HudController {
       this.cityOverview.open();
     };
     this.council = new AdvisorCouncil(actions.dispatch, () => this.state, destination => {
-      if (destination === 'research') this.techTree.open(this.state);
+      if (destination === 'research') {
+        this.victory.close();
+        this.mapOrders.openResearch(this.techBtn);
+      }
       else if (destination === 'diplomacy') {
         this.victory.close();
         this.diplomacy.open();
@@ -239,7 +242,10 @@ export class HudController {
       this.victory.open(path,source);
       document.getElementById('victory-path-name')!.focus();
     }, action => {
-      if (action.kind === 'research') this.techTree.review(this.state,action.techId);
+      if (action.kind === 'research') {
+        this.victory.close();
+        this.mapOrders.openResearch(this.techBtn, action.techId);
+      }
       else if (action.kind === 'production') this.cities.reviewProduction(action.cityId,action.itemId);
       else {
         const city = this.state.cities[action.cityId];
@@ -666,7 +672,7 @@ export class HudController {
     document.getElementById('endgame-load')!.onclick = () => this.actions.onLoad();
     document.getElementById('btn-load')!.addEventListener('click', () => this.actions.onLoad());
 
-    this.techBtn.addEventListener('click', () => this.human.activeTechId ? this.techTree.open(this.state) : this.mapOrders.openResearch());
+    this.techBtn.addEventListener('click', () => this.mapOrders.openResearch(this.techBtn));
 
 
     const placeRoster = () => {

@@ -38,6 +38,7 @@ test('hover help previews the next queue position and preserves Codex navigation
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
   await page.locator('#btn-tech').click();
+  await page.getByRole('button', {name:'View full tech tree'}).click();
   const details = page.locator('[data-tech=pottery] [data-codex="techs/pottery"]').first();
   await details.hover();
   await expect(tip).toBeVisible();
@@ -53,7 +54,8 @@ test.describe('touch hover help', () => {
     await page.goto('/');
     await enterCampaign(page);
     await page.locator('#btn-tech').tap();
-    await expect(page.locator('#tech-modal')).toBeVisible();
+    await expect(page.getByRole('progressbar', {name:'Pottery research progress'})).toBeVisible();
+    await expect(page.locator('#tech-modal')).toBeHidden();
     await expect(page.getByRole('tooltip')).toBeHidden();
   });
 });

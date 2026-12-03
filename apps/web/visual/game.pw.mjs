@@ -924,7 +924,7 @@ for (const width of [390, 1280]) {
     }
     await expect(page.locator('#advisor-council')).toBeHidden();
     for (const [seat, selector] of [
-      ['Science', '#tech-modal'],
+      ['Science', '#map-orders'],
       ['Foreign', '#diplomacy'],
       ['Attitude', '#city-modal'],
       ['Military', '#unit-name'],

@@ -97,7 +97,7 @@ test('a founder learns on the map and can choose production before research on a
   await page.locator('#btn-review-orders').click();
   await expect(orders.locator('#guide-heading')).toHaveText('Choose your next order');
   await orders.getByRole('button',{name:/Choose research/}).click();
-  await mapOrders.getByRole('button',{name:'Full technology tree'}).click();
+  await mapOrders.getByRole('button',{name:'View full tech tree'}).click();
   await expect(heading).toHaveText('Choose a discovery');
   await expect(panel.locator('#guide-text')).toContainText('Choose Start research');
   // Codex terms are cross-linked everywhere since v1.74.0; the guide adds no other links.

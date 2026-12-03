@@ -170,7 +170,7 @@ export class TechTreeModal {
 
   open(state: GameState, prompted = false) {
     this.prompted = prompted;
-    this.filterAvailable = prompted;
+    this.filterAvailable = false;
     this.renderedState = undefined;
     this.dialog.querySelector<HTMLDetailsElement>('#tree-government')!.open = false;
     this.dialog.showModal();
@@ -187,12 +187,7 @@ export class TechTreeModal {
       });
     this.syncActiveEra();
   }
-  review(state: GameState, techId: string) {
-    this.open(state,true);
-    const card = this.board.querySelector<HTMLElement>('[data-tech="' + CSS.escape(techId) + '"]');
-    const target = card?.querySelector<HTMLElement>('.tech-choice') ?? card?.querySelector<HTMLElement>('.tech-face');
-    target?.focus();
-  }
+
 
   render(state: GameState) {
     if (!this.dialog.open || state === this.renderedState) return;
@@ -225,7 +220,6 @@ export class TechTreeModal {
       }));
       return section;
     }));
-    this.dialog.querySelector('#tree-title')!.textContent = this.prompted ? 'Choose research' : 'Technology Tree';
     const { science: scienceGain } = computeEmpireIncome(state, civ);
     const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-tech]')
       ?.dataset.tech;

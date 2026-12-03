@@ -191,11 +191,15 @@ export class AdvisorCouncil {
       button.textContent = 'Show ' + state.cities[action.cityId]!.name + ' on map';
       button.onclick = () => { this.dialog.close(); this.review(action); };
     } else {
-      button.setAttribute('aria-haspopup','dialog');
-      button.setAttribute('aria-controls',action.kind === 'research' ? 'tech-modal' : 'city-modal');
+      if (action.kind === 'research') button.removeAttribute('aria-haspopup');
+      else button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-controls',action.kind === 'research' ? 'map-orders' : 'city-modal');
       button.textContent = action.kind === 'research' ? 'Review ' + TECHS_BY_ID[action.techId]!.name + ' research' :
         'Review ' + (BUILDINGS_BY_ID[action.itemId] ?? UNITS_BY_ID[action.itemId])!.name + ' in ' + state.cities[action.cityId]!.name;
-      button.onclick = () => this.review(action);
+      button.onclick = () => {
+        if (action.kind === 'research') this.dialog.close();
+        this.review(action);
+      };
     }
   }
 
