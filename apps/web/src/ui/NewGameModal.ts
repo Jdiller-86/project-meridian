@@ -1,6 +1,6 @@
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, DIFFICULTIES } from '@meridian/content';
-import { DEFAULT_STARTING_FORCES, type CampaignOptions, type Difficulty, type WorldType } from '@meridian/sim-core';
+import { DEFAULT_STARTING_FORCES, type CampaignOptions, type Difficulty, type StartingForces, type WorldType } from '@meridian/sim-core';
 import { eraBonus, eras } from './codexEntries.js';
 
 export interface CampaignSettings extends CampaignOptions {
@@ -18,7 +18,8 @@ const worlds: Record<WorldType, string> = {
   Archipelago: 'Six main islands, with sea crossings between them.',
   Frontier: 'Broad stretches of land grow around the starting regions.',
 };
-const openings = {
+const openings: Record<StartingForces, string> = {
+  Escorted: 'Found your capital with the settler. Your warrior can explore or guard it from the first turn.',
   Settler: 'Begin with one settler. Choose where to found your capital.',
   Established: 'Begin with a capital, three warriors, and a settler.',
 };
@@ -53,7 +54,8 @@ export class NewGameModal {
       'World type', Object.keys(worlds).map(name => [name, name]), 'Continents',
     );
     const forces = form.querySelector<CartographyDropdown>('#setup-forces')!.configure(
-      'Starting forces', [[DEFAULT_STARTING_FORCES, 'Lone settler'], ['Established', 'Established capital']],
+      'Starting forces', [['Escorted', 'Settler and warrior'], ['Settler', 'Lone settler'], ['Established', 'Established capital']],
+      DEFAULT_STARTING_FORCES,
     );
     const opponents = form.querySelector<CartographyDropdown>('#setup-opponents')!.configure(
       'AI opponents',
@@ -76,7 +78,7 @@ export class NewGameModal {
           level.startingGold + ' extra starting gold' + opening + ', +' + level.yieldPercent +
           '% city production, science and gold, and +' + level.strengthPercent + '% unit strength.'
         : 'You and your rivals start on equal terms.';
-      form.querySelector('#forces-help')!.textContent = openings[forces.value as keyof typeof openings];
+      form.querySelector('#forces-help')!.textContent = openings[forces.value as StartingForces];
       form.querySelector('#world-help')!.textContent = worlds[world.value as WorldType];
       form.querySelector<HTMLImageElement>('.world-plate')!.src = '/assets/worlds/' + world.value.toLowerCase() + '.webp';
     };
@@ -102,7 +104,7 @@ export class NewGameModal {
       this.start?.({
         guided: form.querySelector<HTMLInputElement>('#setup-tutorial')!.checked,
         player: this.player.value, width: side, height: side, opponents: Number(opponents.value),
-        startingForces: forces.value as keyof typeof openings, worldType: world.value as WorldType,
+        startingForces: forces.value as StartingForces, worldType: world.value as WorldType,
         difficulty: difficulty.value as Difficulty, seed: seed.value === '' ? rollSeed() : seed.valueAsNumber,
       });
     };

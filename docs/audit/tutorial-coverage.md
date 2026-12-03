@@ -1,6 +1,6 @@
 # Tutorial coverage
 
-First campaign opens on the selected settler. Its survey describes the first citizen’s visible plot and its yields. After the player founds the capital and chooses production and research, the second turn shows production and research progress, and the third returns the choice of direction to the player. The optional map tour can also be replayed from Settings. Field notes appear beside the action they describe and can be dismissed individually. The Meridian Codex is searchable from the title screen and during play, including when tutorial hints are off.
+First campaign opens on the selected settler. Its survey describes the first citizen’s visible plot and its yields. After founding the capital and choosing production and research, the player can move their Warrior from the turn hub. The second turn shows production and research progress, and the third returns the choice of direction to the player. The optional map tour can also be replayed from Settings. Field notes appear beside the action they describe and can be dismissed individually. The Meridian Codex is searchable from the title screen and during play, including when tutorial hints are off.
 
 This inventory follows the player commands in `packages/sim-core/src/commands/types.ts`. The last column names the Codex article where a player can look up the rule. When changing an order, check its field note, its article and the labels on the control that issues it.
 
