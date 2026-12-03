@@ -115,6 +115,53 @@ for (const width of [390, 1280]) {
   });
 }
 
+for (const width of [390, 1280]) {
+  test('compact advisor picks match the full views and issue their orders at ' + width, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/');
+    await page.evaluate(async () => {
+      await (await import('/visual/scenes.js')).prepareScene('council');
+      const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
+      const state = await loadGameState('autosave');
+      state.cities.city_rome_1.productionQueue = [];
+      await saveGameState('autosave', state);
+    });
+    await page.reload();
+    await page.locator('#start-continue').click();
+    const side = page.locator('#map-orders');
+    for (const [fullView, advice, confirmation] of [
+      ['View full tech tree', '#research-advice', 'Started researching '],
+      ['Full production catalogue', '#production-advice', 'Started '],
+    ]) {
+      await page.locator('#btn-end-turn').click();
+      const recommendations = await side.locator('.research-seals').evaluateAll(seals => seals.map(s => s.getAttribute('aria-label')).sort());
+      const row = side.locator('.map-order-row').first();
+      const pick = row.locator('.map-order-choice');
+      const name = await pick.locator('strong').innerText();
+      const seal = row.locator('.research-seals');
+      const recommendation = await seal.getAttribute('aria-label');
+      await expect(seal).toContainText('Recommended');
+      await seal.click();
+      const compactAdvice = page.locator('#map-order-advice');
+      await expect(compactAdvice).toBeVisible();
+      const reasons = await compactAdvice.locator('dl').innerText();
+      expect(reasons).toContain('advisor');
+      await page.keyboard.press('Escape');
+      await expect(compactAdvice).toBeHidden();
+      await expect(side).toBeVisible();
+      await side.getByRole('button', {name:fullView}).click();
+      const full = page.locator('dialog[open]');
+      expect(await full.locator('.research-seals').evaluateAll(seals => seals.map(s => s.getAttribute('aria-label')).sort())).toEqual(recommendations);
+      await full.getByRole('button', {name:recommendation, exact:true}).click();
+      await expect(page.locator(advice + ' dl')).toHaveText(reasons, {useInnerText:true});
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await pick.click();
+      await expect(side.getByRole('status')).toContainText(confirmation + name);
+    }
+  });
+}
+
 test("Rome's starting Writing leaves ocean research locked until Alphabet", async ({page}, info) => {
   await page.goto('/');
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('discovery'));

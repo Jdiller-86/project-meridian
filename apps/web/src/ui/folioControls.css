@@ -90,7 +90,7 @@ button { appearance: none; }
   }
 }
 #turn-decisions #decision-list { gap: 4px; }
-dialog .advisor-advice { border: 8px solid transparent; border-image: url('/assets/ui/frames/parchment_panel.png') 72 fill / 8px; border-radius: 0; }
+.advisor-advice[popover] { border: 8px solid transparent; border-image: url('/assets/ui/frames/parchment_panel.png') 72 fill / 8px; border-radius: 0; }
 .folio .tech-card { border-radius: 0; background-image: linear-gradient(#faebcfc2,#faebcfc2), url('/assets/ui/folio/paper.webp'); }
 .folio .tech-card.locked { background-image: linear-gradient(#ddceb0ce,#ddceb0ce), url('/assets/ui/folio/paper.webp'); }
 #city-pages { background: linear-gradient(#f6eacfba,#f6eacfba), url('/assets/ui/folio/paper.webp'); }

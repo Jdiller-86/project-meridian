@@ -2,12 +2,13 @@ import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian
 import {
   computeCityYields, computeEmpireIncome, getAvailableBuilds, getAvailableTechs,
   isProductionAvailable, productionRecommendations, researchCost, researchRecommendations, workshopTurns,
-  type City, type Civilization, type GameCommand, type GameState, type GridCoord,
+  type AdvisorOffice, type City, type Civilization, type GameCommand, type GameState, type GridCoord,
   type ProductionOrder, type ResourceId, type SimEvent,
 } from '@meridian/sim-core';
 import { orderName, productionForecast, turnsToFinish } from './cityPlanning.js';
 import { projectArt } from './cityPrograms.js';
-import { art } from './codexEntries.js';
+import { advisorSeal } from './advisorSeal.js';
+import { art, techKey } from './codexEntries.js';
 import { supplyPartner } from './productionSupply.js';
 import { unitPortrait } from './unitArt.js';
 import { victoryAdvice } from './victoryAdvice.js';
@@ -56,6 +57,7 @@ function choice(id: string, name: string, image: string, purpose: string, timing
 
 export class MapOrders {
   private readonly panel = element('section');
+  private readonly advicePanel = document.getElementById('map-order-advice')!;
   private readonly title = element('h2');
   private readonly body = element('div');
   private readonly status = element('p');
@@ -84,7 +86,7 @@ export class MapOrders {
     });
     this.panel.append(header, this.status, this.body, this.more);
     this.panel.addEventListener('keydown', e => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !this.advicePanel.matches(':popover-open')) {
         e.preventDefault();
         e.stopPropagation();
         this.close();
@@ -125,6 +127,7 @@ export class MapOrders {
     if (!this.view) return;
     this.view = undefined;
     this.rendered = undefined;
+    this.advicePanel.hidePopover();
     this.panel.hidden = true;
     this.status.textContent = '';
     this.returnToMap();
@@ -156,6 +159,7 @@ export class MapOrders {
     this.rendered = state;
     const last = document.activeElement instanceof HTMLElement && this.body.contains(document.activeElement)
       ? document.activeElement.dataset.mapOrder : undefined;
+    this.advicePanel.hidePopover();
     this.body.replaceChildren();
     if (view.kind === 'city') {
       const city = state.cities[view.cityId]!;
@@ -187,6 +191,20 @@ export class MapOrders {
     this.refresh();
     const rejected = events?.find(e => e.type === 'COMMAND_REJECTED');
     this.status.textContent = rejected ? rejected.reason : events?.length ? success : 'The order could not be issued.';
+  }
+
+  private appendChoice(content: HTMLElement, name: string, entryKey: string, picks: {office: AdvisorOffice; reason: string}[]) {
+    if (!picks.length) {
+      this.body.append(content);
+      return;
+    }
+    const row = element('div');
+    row.className = 'map-order-row';
+    const seal = advisorSeal(name, picks, this.advicePanel, entryKey);
+    seal.dataset.mapOrder = 'advice-' + entryKey;
+    seal.append('Recommended');
+    row.append(content, seal);
+    this.body.append(row);
   }
 
   private cityOrders(state: GameState, civ: Civilization, city: City) {
@@ -224,7 +242,8 @@ export class MapOrders {
     const candidates = [office('military'), office('attitude') ?? builds.units.find(u => u.canFoundCity)?.id,
       strategic, office('science'), office('trade'), office('foreign'), ...legal];
     const queued = new Set(city.productionQueue.map(p => p.id));
-    const ids = [...new Set(candidates)].filter((id): id is string => !!id && legal.has(id) && !queued.has(id)).slice(0, 3);
+    const ids = [...new Set(candidates)].filter((id): id is string => !!id && legal.has(id) && !queued.has(id))
+      .filter((id, index) => index < 3 || recs.some(pick => pick.itemId === id));
     if (!ids.length && enqueue && builds.units[0]) ids.push(builds.units[0].id);
     if (!ids.length) return;
     this.body.append(element('h3', replace ? 'Replace ' + orderName(head!) : enqueue ? 'Add to queue' : 'Start production'));
@@ -236,15 +255,17 @@ export class MapOrders {
       const turns = workshopTurns(state, city, civ, enqueue ? [...city.productionQueue, order] : [order], builds);
       const why = unit?.role ?? building!.description;
       const payoff = id === strategic && route ? paths[route.path].name + ' victory. ' + why : why;
-      this.body.append(choice(id, name, unit ? unitPortrait(id) : projectArt(id), payoff,
+      const project = choice(id, name, unit ? unitPortrait(id) : projectArt(id), payoff,
         estimate(turns, enqueue ? 'Queue is waiting' : 'Waiting for production'), enqueue ? 'Queue' : 'Start', () =>
           this.issue({type: enqueue ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId:city.id, ...order},
-            (enqueue ? 'Queued ' : 'Started ') + name + ' in ' + city.name + '.')));
+            (enqueue ? 'Queued ' : 'Started ') + name + ' in ' + city.name + '.'));
+      this.appendChoice(project, name, (unit ? 'units/' : 'buildings/') + id, recs.filter(pick => pick.itemId === id));
     }
   }
 
   private researchOrders(state: GameState, civ: Civilization) {
     const techs = getAvailableTechs(state, civ.id);
+    const recs = researchRecommendations(state, civ.id);
     const {science} = computeEmpireIncome(state, civ);
     const time = (id: string) => estimate(turnsToFinish(researchCost(civ, TECHS_BY_ID[id]!, state), civ.techProgress, science),
       'Waiting for science');
@@ -264,12 +285,11 @@ export class MapOrders {
       name.tabIndex = -1;
       current.append(icon, name, element('small', time(tech.id)), meter,
         element('span', civ.techProgress + ' / ' + cost + ' science · +' + science + ' per turn'));
-      this.body.append(current);
+      this.appendChoice(current, tech.name, techKey(tech.id), recs.filter(pick => pick.techId === tech.id));
     }
     const advice = victoryAdvice(state);
     const route = [advice?.primary, advice?.alternative].find(r => r?.action?.kind === 'research' && r.action.techId !== civ.activeTechId);
     const strategic = route?.action?.kind === 'research' ? route.action.techId : undefined;
-    const recs = researchRecommendations(state, civ.id);
     const office = (id: string) => recs.find(p => p.office === id)?.techId;
     const available = new Set(techs.map(t => t.id));
     const ids = [...new Set([strategic, office('military'), office('attitude') ?? office('trade'), office('science'),
@@ -283,8 +303,9 @@ export class MapOrders {
     for (const id of ids) {
       const tech = TECHS_BY_ID[id]!;
       const why = id === strategic && route ? paths[route.path].name + ' victory. ' + tech.purpose : tech.purpose;
-      this.body.append(choice(id, tech.name, art('techs', id), why, time(id), 'Research', () =>
-        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.')));
+      const discovery = choice(id, tech.name, art('techs', id), why, time(id), 'Research', () =>
+        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.'));
+      this.appendChoice(discovery, tech.name, techKey(id), recs.filter(pick => pick.techId === id));
     }
   }
 }
