@@ -33,7 +33,7 @@ import {
   reachablePath,
   relation,
   runAiTurn,
-  spaceProjectOrder,
+  victoryProjectOrder,
   unitUpgradeRoster,
   validateDealTerms,
   DEFAULT_STARTING_FORCES,
@@ -184,6 +184,11 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   // 2. A human uses the diplomatic layer too. Delegations, alliances, and peace
   // offers keep peaceful archetypes focused on their victory condition.
   if (style !== 'rusher') {
+    const hasPartner = () => state.civs.some(other => {
+      if (other.id === civId || other.templateId === 'barbarians') return false;
+      const pair = relation(state, civId, other.id);
+      return pair.status === 'alliance' || (pair.friendshipUntil ?? 0) > state.turn;
+    });
     for (const rival of state.civs) {
       if (rival.id === civId || rival.templateId === 'barbarians' || isEliminated(state, rival)) continue;
       const pair = relation(state, civId, rival.id);
@@ -212,6 +217,8 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
         issue({ type: 'SEND_DELEGATION', civId, targetCivId: rival.id });
       if (canFormAlliance(state, civId, rival.id))
         issue({ type: 'OFFER_ALLIANCE', civId, targetCivId: rival.id });
+      else if (!exploit && !courtActionBlock(state, civId, rival.id, 'DECLARE_FRIENDSHIP') && !hasPartner())
+        issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: rival.id });
     }
   }
 
@@ -281,11 +288,10 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   const visibleHostiles = Object.values(state.units).filter(u =>
     !u.transportId && UNITS_BY_ID[u.typeId]!.attack > 0 && atWar(state, civId, u.ownerCivId) &&
     hasBit(civ().visibleBitset, getTileIndex(u.pos.x, u.pos.y, state.map.width)));
-  if (style === 'scholar') {
-    for (const id of ['apollo_program', ...MODULES]) {
-      const order = spaceProjectOrder(state, civ(), id);
-      if (order) issue(order);
-    }
+  const victoryProjects = style === 'scholar' ? ['apollo_program', ...MODULES] : style === 'balanced' ? ['united_nations'] : [];
+  for (const id of victoryProjects) {
+    const order = victoryProjectOrder(state, civ(), id);
+    if (order) issue(order);
   }
   const savingForBank = () => style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
   for (const city of myCities) {
@@ -391,25 +397,12 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       }
       continue;
     }
-    const queuedElsewhere = (id: string) =>
-      Object.values(state.cities).some(
-        (c) => c.ownerCivId === civId && c.id !== city.id && c.productionQueue[0]?.id === id,
-      );
     const curItem = freshCity.productionQueue[0];
-    const onVictoryBuild = curItem?.kind === 'wonder' &&
-      (curItem.id === 'world_bank' || curItem.id === 'apollo_program' || curItem.id === 'united_nations' ||
-        builds.buildings.some((b) => b.id === curItem.id && b.kind === 'module'));
-    if (!onVictoryBuild) {
+    if (style === 'economist') {
       const econWonder =
-        builds.buildings.find((w) => w.id === 'world_bank' && !queuedElsewhere(w.id)) ??
-        builds.buildings.find((w) => w.id === 'trading_company' && !queuedElsewhere(w.id));
-      if (econWonder && style === 'economist') {
-        issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: econWonder.id });
-        continue;
-      }
-      const unitedNations = builds.buildings.find((p) => p.id === 'united_nations' && !queuedElsewhere(p.id));
-      if (unitedNations && style === 'balanced') {
-        issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: unitedNations.id });
+        builds.buildings.find(w => w.id === 'world_bank') ?? builds.buildings.find(w => w.id === 'trading_company');
+      if (econWonder && curItem?.id !== 'world_bank') {
+        if (curItem?.id !== econWonder.id) issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: econWonder.id });
         continue;
       }
     }

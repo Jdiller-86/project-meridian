@@ -349,12 +349,14 @@ export function productionOrder(
   }
   return choose(candidates);
 }
-export function spaceProjectOrder(state: GameState, civ: Civilization, id: string): PlayerCommand | undefined {
-  const unlock = BUILDINGS_BY_ID[id]!.unlockTech;
-  if ((unlock && !civ.unlockedTechs.includes(unlock)) || civ.spaceshipModules.includes(id)) return;
-  const cities = Object.values(state.cities).filter(city => city.ownerCivId === civ.id);
-  const hasApollo = cities.some(city => city.wonders?.includes('apollo_program'));
-  if (id === 'apollo_program' ? hasApollo : !hasApollo) return;
+export function victoryProjectOrder(state: GameState, civ: Civilization, id: string): PlayerCommand | undefined {
+  const projectDef = BUILDINGS_BY_ID[id]!;
+  if (projectDef.unlockTech && !civ.unlockedTechs.includes(projectDef.unlockTech)) return;
+  const allCities = Object.values(state.cities);
+  const cities = allCities.filter(city => city.ownerCivId === civ.id);
+  if (projectDef.kind === 'module') {
+    if (civ.spaceshipModules.includes(id) || !cities.some(city => city.wonders?.includes('apollo_program'))) return;
+  } else if ((id === 'apollo_program' ? cities : allCities).some(city => city.wonders?.includes(id))) return;
   if (cities.some(city => city.productionQueue.some(order => order.id === id))) return;
 
   const danger = buildThreatMap(state, civ.id);
@@ -666,7 +668,7 @@ export function runAiTurn(
       }
     }
     if (plan === 'tech' && civ.unlockedTechs.includes('rocketry')) {
-      for (const id of ['apollo_program', ...MODULES]) issue(spaceProjectOrder(state, state.civs[state.activeCivIndex]!, id));
+      for (const id of ['apollo_program', ...MODULES]) issue(victoryProjectOrder(state, state.civs[state.activeCivIndex]!, id));
     }
     for (const city of Object.values(state.cities)) {
       if (city.ownerCivId !== civId) continue;
@@ -716,8 +718,8 @@ export function runAiTurn(
           return d <= 4;
         });
       const cityThreat = threats.reduce((n, u) => n + UNITS_BY_ID[u.typeId]!.attack * (u.isArmy ? 2.25 : 1), 0);
-      const cityGarrison = own()
-        .filter((u) => same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)
+      const cityGarrison = Object.values(state.units)
+        .filter(u => u.ownerCivId === civId && !u.transportId && same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)
         .reduce((n, u) => n + (UNITS_BY_ID[u.typeId]!.defense ?? 0) * (u.isArmy ? 2.25 : 1), 0);
       const emergency = cityThreat > cityGarrison && (!savingForBank || cityGarrison === 0)
         ? affordableDefender(currentCiv, available.units, canFund) : undefined;
