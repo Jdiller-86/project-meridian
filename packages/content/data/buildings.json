@@ -16,7 +16,7 @@
   },
   {
     "id": "arts_festival", "name": "Festival of Arts", "kind": "project", "era": 1, "unlockTech": null,
-    "cost": 26, "maintenance": 0, "effects": {}, "program": {"venue":"temple","yield":"culture","amount":60,"cooldownTurns":6},
+    "cost": 26, "maintenance": 0, "effects": {}, "program": {"venue":"temple","yield":"culture","amount":45,"cooldownTurns":6},
     "description": "Host artists at this city’s Temple. Their work grows local culture and counts toward your next Great Person. The Temple rests 6 turns before the next festival."
   },
   {
@@ -271,7 +271,7 @@
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},
-    "description": "Maintain 12,500 gold and complete five turns of construction in your capital."
+    "description": "Complete five funded turns in your capital. If the treasury falls below the victory target, construction pauses until funding returns."
   },
   {
     "id": "apollo_program",

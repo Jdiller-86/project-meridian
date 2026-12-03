@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { enterCampaign } from './enter-campaign.mjs';
 
 for (const [width, path, venue, project, reward] of [
-  [390,'cultural','temple','arts_festival','+60 culture'],
+  [390,'cultural','temple','arts_festival','+45 culture'],
   [1280,'economic','market','trade_fair','+72 gold'],
   [1280,'tech','library','symposium','+36 science'],
 ]) {

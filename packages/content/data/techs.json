@@ -475,7 +475,7 @@
       "trade": "The Trading Company and World Bank open new economic opportunities."
     },
     "purpose": "Pursue an economic victory once you can save gold and spare your capital.",
-    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 12,500 gold and five turns of construction in your capital."
+    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 11,000 gold and five funded turns of construction in your capital."
   },
   {
     "id": "steam_power",
@@ -683,7 +683,7 @@
       "military": "Aircraft will give us another way to defend our territory."
     },
     "purpose": "Reach a distant front across water or mountains when you have Oil.",
-    "description": "Train Aircraft with Oil. They ignore walls and can cross land and water, making them useful where terrain slows a ground offensive."
+    "description": "Train Aircraft with Oil. They ignore walls and can cross land and water, making them useful where terrain slows a ground offensive. Flight opens the way to Rocketry."
   },
   {
     "id": "mass_production",
@@ -769,7 +769,7 @@
       "trade": "Nuclear plants will power our industrial centers."
     },
     "purpose": "Give a major production city the capacity to tackle space projects.",
-    "description": "Build Nuclear Plants for a 100% city production modifier. Nuclear Power also leads to Rocketry and the Apollo Program."
+    "description": "Build a Nuclear Plant to double base production in a city. That extra output can help the city finish spaceship modules sooner."
   },
   {
     "id": "rocketry",
@@ -777,8 +777,7 @@
     "era": 4,
     "cost": 1220,
     "prerequisites": [
-      "flight",
-      "nuclear_power"
+      "flight"
     ],
     "unlocks": [
       "apollo_program",
@@ -794,7 +793,6 @@
     "era": 4,
     "cost": 1300,
     "prerequisites": [
-      "radio",
       "mass_production"
     ],
     "unlocks": [
@@ -802,7 +800,7 @@
       "habitat"
     ],
     "purpose": "Use Research Labs to speed up the final push toward Space Flight.",
-    "description": "Build Research Labs for 6 base science and a 100% city science modifier, and the Habitat spaceship module. Computers and Rocketry together open Space Flight."
+    "description": "Research Labs add 6 base science and increase city science by 50%. Once your empire completes the Apollo Program, any city can build the Habitat module. Computers and Rocketry together open Space Flight."
   },
   {
     "id": "space_flight",

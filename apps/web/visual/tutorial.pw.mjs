@@ -131,7 +131,7 @@ test('an established empire gets its own opening advice and can skip the tutoria
   await chooseCivilization(page);
   await openSetupOptions(page);
   await page.getByRole('combobox', {name:'Starting forces'}).click();
-  await page.getByRole('option', {name:'Established empire'}).click();
+  await page.getByRole('option', {name:'Established capital'}).click();
   const start = page.getByRole('button',{name:'Start campaign',exact:true});
   await page.getByRole('checkbox',{name:'Include guided tutorial'}).check();
   await start.click();
@@ -344,12 +344,9 @@ for (const phone of [false,true]) {
       await act(discovery);
       await expect(sheet.locator('[role=status]')).toContainText('Started researching ' + techName);
       await act(sheet.locator('[data-map-order=close]'));
-      await expect(guide).toContainText('Give orders');
       const next = page.locator('#btn-end-turn');
-      await expect(next).toContainText(/Give orders/i);
-      await act(next);
-      await expect(guide).toHaveAttribute('data-lesson','units');
-      await expect(page.locator('#unit-name')).toHaveText('Warrior');
+      await expect(guide).toHaveAttribute('data-lesson','turn');
+      await expect(next).toHaveAccessibleName('End Turn');
       if (!phone) {
         // Continue must retain both orders before the first turn has ended.
         await expect.poll(() => page.evaluate(async () => {
@@ -359,19 +356,10 @@ for (const phone of [false,true]) {
         })).toBe(techId);
         await page.reload();
         await act(page.locator('#start-continue'));
-        await expect(guide).toHaveAttribute('data-lesson','units');
-        await expect(page.locator('#unit-name')).toHaveText('Warrior');
+        await expect(guide).toHaveAttribute('data-lesson','turn');
+        await expect(next).toHaveAccessibleName('End Turn');
       }
-      await act(page.locator('#btn-move'));
-      await act(page.locator('#guide-locate'));
-      const map = page.locator('#app canvas');
-      await expect(map).toBeFocused();
-      if (phone) {
-        const box = await map.boundingBox();
-        await page.touchscreen.tap(box.x + box.width/2,box.y + box.height/2);
-      } else await page.keyboard.press('Enter');
-      await expect(guide).toHaveAttribute('data-lesson','turn');
-      await act(page.locator('#btn-end-turn'));
+      await act(next);
       await expect(page.locator('#hud-turn')).toHaveText('2');
       await expect(guide).toContainText('production toward ' + projectName);
       await expect(guide).toContainText(techName + ' has ');

@@ -20,9 +20,15 @@ test('material, shoreline and elevation agree at cell, page and world seams', as
     const terrain = (x, y) => terrains[(((x + width) % width) * 2 + y * 3) % terrains.length];
     function raster(x, y) {
       const neighbors = [];
+      let rivers = 0;
       for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) neighbors.push(terrain(x + dx, y + dy));
-      const texture = ground.tile(x, y, width, neighbors);
+        for (let dx = -1; dx <= 1; dx++) {
+          const biome = terrain(x + dx, y + dy);
+          neighbors.push(biome);
+          const edges = y + dy === 7 && biome !== 'coast' && biome !== 'ocean' ? 10 : 0;
+          rivers = rivers * 16 + edges;
+        }
+      const texture = ground.tile(x, y, width, neighbors, 0, rivers);
       return texture.source.resource
         .getContext('2d')
         .getImageData(texture.frame.x - 1, texture.frame.y - 1, size + 2, size + 2).data;

@@ -25,6 +25,7 @@ import { depositCopies, rebuildBorders } from './borders.js';
 import { pairKey, sharesCityLocations, updateContacts } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
+import { carveRivers } from './rivers.js';
 import type {
   CampaignOptions,
   City,
@@ -36,7 +37,7 @@ import type {
   Tile,
   Unit,
 } from '../state/types.js';
-import { WORLD_TYPES, STARTING_FORCES } from '../state/types.js';
+import { DEFAULT_STARTING_FORCES, WORLD_TYPES, STARTING_FORCES } from '../state/types.js';
 import { hasBit, recomputeVisibility, setBit } from './visibility.js';
 
 const DEFAULT_WIDTH = 32;
@@ -91,7 +92,7 @@ export function createInitialGameState(
   civCount = width >= 44 ? 6 : 2,
   player = 'rome',
   difficulty: Difficulty = 'Prince',
-  options: CampaignOptions = { worldType: 'Continents', startingForces: 'Escorted' },
+  options: CampaignOptions = { worldType: 'Continents', startingForces: DEFAULT_STARTING_FORCES },
   otherPlayers: string[] = [],
   aiRivals: string[] = [],
   playerSeat = 0,
@@ -369,6 +370,8 @@ export function createInitialGameState(
     });
     if (touchesLand) tile.terrain = 'coast';
   }
+  // Carve rivers once the terrain is final so every mouth still meets the sea.
+  carveRivers(tiles, width, height, seed);
   const barbarians = civilization('barbarians');
   barbarians.gold = 0;
   barbarians.activeTechId = null;

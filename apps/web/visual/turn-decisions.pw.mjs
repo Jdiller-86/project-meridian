@@ -10,7 +10,7 @@ for (const width of [390, 1280]) {
     await expect(start).toBeDisabled();
     await chooseCivilization(page, 'Greece');
     await openSetupOptions(page);
-    await expect(page.getByRole('combobox', {name: 'Starting forces'})).toHaveText('Settler and warrior');
+    await expect(page.getByRole('combobox', {name: 'Starting forces'})).toHaveText('Lone settler');
     await page.getByRole('combobox', {name: 'World type'}).click();
     await page.getByRole('option', {name: 'Archipelago'}).click();
     await page.getByRole('combobox', {name: 'Difficulty'}).click();
@@ -28,7 +28,7 @@ for (const width of [390, 1280]) {
     await page.screenshot({path:info.outputPath('opening-orders.png')});
     await expect(page.locator('#turn-decisions')).toBeHidden();
     const next = page.locator('#btn-end-turn');
-    await expect(next).toHaveAccessibleName('Settle capital, Settler, 2 actions remaining');
+    await expect(next).toHaveAccessibleName('Settle capital, Settler, 1 action remaining');
     await next.click();
     await expect(page.locator('#btn-found-city')).toBeFocused();
     await page.locator('#btn-found-city').click();
@@ -37,7 +37,7 @@ for (const width of [390, 1280]) {
     const orders = page.locator('#turn-decisions');
     await expect(orders).toContainText('Athens');
     await orders.getByRole('button', {name: 'Back to map'}).click();
-    await expect(next).toHaveAccessibleName('Choose research, 3 actions remaining');
+    await expect(next).toHaveAccessibleName('Choose research, 2 actions remaining');
     await next.click();
     const side = page.locator('#map-orders');
     await expect(side.getByRole('heading', {name:'Research',exact:true})).toBeVisible();
@@ -103,10 +103,10 @@ for (const width of [390, 1280]) {
     await page.locator('#btn-review-orders').click();
     await expect(orders).not.toContainText('Choose research');
     await expect(orders).toContainText('Choose production');
-    await expect(orders).toContainText('1 unit awaits orders');
+    await expect(orders.getByRole('button', {name:/Review units/})).toHaveCount(0);
     await expect(page.locator('#hud-turn')).toHaveText('1');
     await orders.getByRole('button', {name: 'Back to map'}).click();
-    await expect(next).toHaveAccessibleName('Choose production, Athens, 2 actions remaining');
+    await expect(next).toHaveAccessibleName('Choose production, Athens, 1 action remaining');
     await next.click();
     await page.locator('[data-map-order=catalogue]').click();
     const scout = page.getByRole('button', {name: 'Queue Scout', exact: true});
@@ -129,11 +129,11 @@ for (const width of [390, 1280]) {
     await page.reload();
     await page.locator('#start-continue').click();
     const side = page.locator('#map-orders');
+    await page.locator('#btn-end-turn').click();
     for (const [fullView, advice, confirmation] of [
       ['View full tech tree', '#research-advice', 'Started researching '],
       ['Full production catalogue', '#production-advice', 'Started '],
     ]) {
-      await page.locator('#btn-end-turn').click();
       const recommendations = await side.locator('.research-seals').evaluateAll(seals => seals.map(s => s.getAttribute('aria-label')).sort());
       const row = side.locator('.map-order-row').first();
       const pick = row.locator('.map-order-choice');
@@ -158,6 +158,10 @@ for (const width of [390, 1280]) {
       await page.keyboard.press('Escape');
       await pick.click();
       await expect(side.getByRole('status')).toContainText(confirmation + name);
+      if (advice === '#research-advice') {
+        await expect(page.locator('#map-orders-title')).toHaveText('Rome orders');
+        await expect(page.locator('#map-orders-title')).toBeFocused();
+      }
     }
   });
 }

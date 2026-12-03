@@ -92,7 +92,7 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 | Unit | Era | Unlock Tech | Atk | Def | Move | Cost | Req. Resource | Role / Special |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Settler** | Ancient | None | 0 | 1 | 2 | 40 | None | Founds a new city (consumes unit; requires Pop >= 2) |
-| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Starting escort and early defender |
+| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Early defender and escort for settlers |
 | **Scout** | Ancient | None | 0 | 1 | 3 | 12 | None | Frontier exploration, +1 sight on all terrain |
 | **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Fires up to 2 tiles for 2 HP on hit, without moving or taking return damage. Early city garrison (`+5%` city defense). |
 | **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider with mounted withdrawal at 1 HP |
@@ -164,7 +164,7 @@ All four victory clocks are visible in a top-right **Victory Progress** drawer f
 
 1. **Domination Victory:** End your turn controlling **every original capital on the map**. Ordinary towns do not block victory. A surviving rival still seeking its first settlement keeps the campaign in play.
 2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch from your original capital once Space Flight is researched. Launching starts a 5-turn arrival countdown; if the original capital falls during the flight, the launch is scrubbed.
-3. **Economic Victory:** Amass **12,500 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
+3. **Economic Victory:** Amass **11,000 Gold** and construct the **World Bank** in your capital. Rivals are alerted when construction begins. The Bank needs five funded turns. A treasury shortfall pauses construction, and replenishing the treasury resumes it. Replacing the order resets its progress.
 4. **Cultural Victory:** Accumulate **15 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
 
 ---

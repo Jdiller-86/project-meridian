@@ -139,7 +139,9 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           const pair = relation(state, player, event.civId === player ? event.targetCivId : event.civId);
           const body = friendly ? 'Both courts share city locations and pledge peace until turn ' + pair.friendshipUntil + '.' :
             'Opinion falls by 4. New pacts are blocked until turn ' + pair.denouncedUntil + '.';
-          notices.push({title, body:withMotive(body), diplomatic:true, journalOnlyBetweenTurns:friendly, pictures:[portrait(rival)], civIds:[event.civId, event.targetCivId]});
+          notices.push({title, body:withMotive(body), diplomatic:true, journalOnlyBetweenTurns:true,
+            historyOnly:event.civId !== player ? true : undefined,
+            pictures:[portrait(rival)], civIds:[event.civId, event.targetCivId]});
           break;
         }
         const war = event.action === 'DECLARE_WAR';
@@ -373,7 +375,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const who = event.civId === player ? 'You' : relation(state, player, event.civId).met ? nation(state, event.civId).name : 'A distant civilization';
         const space = event.project === 'spaceship';
         report(who + (space ? ' launched a spaceship' : ' began the World Bank'),
-          (space ? 'The ship is due to arrive on turn ' : 'The bank is due to open on turn ') + event.turn + '.',
+          (space ? 'The ship is due to arrive on turn ' : 'If funding holds, the bank is due to open on turn ') + event.turn + '.',
           art('icons', 'victory'), event.civId !== player, [event.civId],false,{historyOnly:true,victoryPath:space ? 'tech' : 'economic'});
         break;
       }

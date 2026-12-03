@@ -234,8 +234,8 @@ export class CityScreen {
       id('city-rush-note').textContent = forecast.missing ?
         (forecast.missing.some(d=>d.location) ? 'Clear the deposit for the next supply check, or arrange an import. ' :
           'Connect a deposit or arrange an import. ') + 'This order resumes when supply returns. To switch work, move another order to the front.' :
+        fixed && (ready || !forecast.needsOrder) ? 'Replacing or moving the World Bank out of first place resets its construction time.' :
         !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
-        fixed ? 'Moving the World Bank out of first place resets its construction time.' :
         mustBuild ? 'This project must be built over time.' : '';
       if (forecast.missing) {
         const choices = el('div');

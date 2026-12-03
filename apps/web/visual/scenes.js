@@ -280,6 +280,35 @@ export async function roadSurfaceScene() {
   };
 }
 
+// Compare the same surveyed landscape with and without its generated watercourses.
+export async function riverScene(seed = 2026) {
+  const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
+  const state = createInitialGameState(seed, 32, 22, 2, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
+  const player = state.civs.find(c => c.isHuman);
+  player.visibleBitset.fill(-1);
+  player.exploredBitset.fill(-1);
+  const rivers = state.map.tiles.filter(t => t.hasRiver);
+  const middle = rivers[Math.floor(rivers.length / 2)];
+  const view = await IsoMapView.create(document.getElementById('app'), state);
+  view.app.ticker.stop();
+  view.setEffects(false);
+  view.panToTile(middle.x, middle.y);
+  view.camera.tick(10, true);
+  view.world.position.set(view.camera.x, view.camera.y);
+  view.renderVisibleWindow(true);
+  view.app.render();
+  const read = () => view.app.renderer.extract.pixels({ target: view.app.stage, resolution: 1 }).pixels;
+  const on = read();
+  for (const tile of rivers) tile.hasRiver = false;
+  view.renderVisibleWindow(true);
+  view.app.render();
+  const off = read();
+  let ink = 0;
+  for (let i = 0; i < on.length; i += 4)
+    if ([0, 1, 2].some(k => Math.abs(on[i + k] - off[i + k]) > 8)) ink++;
+  return { rivers: rivers.length, ink };
+}
+
 // Play every seat through the simulation so counsel reflects an actual midgame economy and wars.
 export async function prepareCouncilCampaign() {
   let state = createInitialGameState(2026, 24, 20, 3, 'rome', 'Prince', {worldType:'Frontier', startingForces:'Established'});
@@ -371,7 +400,10 @@ export async function prepareScene(scene) {
       state.diplomacy[pairKey(human.id, other.id)] = {
         met: true, status: 'peace', treaty: !hostile, pastWarTurn: hostile ? state.turn - 10 : undefined,
         contested: 0, deals: [],
-        ...(hostile && { memories: { [other.id]: [{ kind: 'refused_tribute', change: -2, until: state.turn + 20 }] } }),
+        // Rome's grievance provokes war. Egypt remembers an honored pact and issues a warning first.
+        ...(hostile && { memories: { [other.id]: [other.templateId === 'rome'
+          ? { kind: 'refused_tribute', change: -2, until: state.turn + 20 }
+          : { kind: 'honored_pact', change: 3, until: state.turn + 20 }] } }),
       };
       if (!hostile) continue;
       const capital = Object.values(state.cities).find(c => c.ownerCivId === other.id);

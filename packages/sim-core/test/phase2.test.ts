@@ -406,7 +406,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     expect(getReachableTiles(s, settler.id).has('3,10')).toBe(true);
     expect(getReachableTiles(s, settler.id, undefined, civ).has('3,10')).toBe(false);
   });
-  it('emergency-buys a defender when a city is threatened by wartime enemies', () => {
+  it('buys a defender under threat and uses accumulated production when an empty capital is besieged and broke', () => {
     const { s, rome, egypt } = fixture();
     s.civs[0]!.gold = 200;
     s.units = {};
@@ -417,6 +417,17 @@ describe('Six-civ utility turns and diplomacy', () => {
     recomputeVisibility(s, rome.ownerCivId);
     const res = runAiTurn(s);
     expect(res.events.some((e) => e.type === 'UNIT_PURCHASED' && e.cityId === rome.id)).toBe(true);
+
+    s.civs[0]!.gold = 0;
+    s.civs[0]!.unlockedTechs.push('pottery');
+    rome.productionQueue = [{ kind: 'building', id: 'granary' }];
+    rome.productionProgress = UNITS_BY_ID.warrior!.cost;
+    raider.pos = { x: 1, y: 10 };
+    recomputeVisibility(s, rome.ownerCivId);
+    expect(runAiTurn(s).events).toContainEqual({ type: 'PRODUCTION_SET', cityId: rome.id, itemId: 'warrior' });
+    const guard = established(2).units.unit_rome_warrior_1!;
+    s.units[guard.id] = { ...guard, pos: rome.pos, resting: true };
+    expect(runAiTurn(s).events).not.toContainEqual({ type: 'PRODUCTION_SET', cityId: rome.id, itemId: 'warrior' });
   });
   it('phases out obsolete units when their trainable upgrade is available and applies war weariness', () => {
     const { s, rome, egypt, tile } = fixture();
