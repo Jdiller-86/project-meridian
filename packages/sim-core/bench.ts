@@ -14,6 +14,7 @@ import {
   chebyshevDistance,
   courtActionBlock,
   createInitialGameState,
+  foundingSiteBlock,
   getAvailableBuilds,
   getAvailableTechs,
   getTileIndex,
@@ -32,10 +33,11 @@ import {
   reachablePath,
   relation,
   runAiTurn,
-  settleSite,
+  spaceProjectOrder,
   unitUpgradeRoster,
   validateDealTerms,
   DEFAULT_STARTING_FORCES,
+  MODULES,
   type Difficulty,
   type GameState,
   type PlayerCommand,
@@ -108,6 +110,17 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   };
   const civ = () => state.civs[state.activeCivIndex]!;
 
+  // Founding opens the player's production panel before they end the turn.
+  if (state.turn === 1 && !Object.values(state.cities).some(city => city.ownerCivId === civId)) {
+    const founder = Object.values(state.units).find(unit => unit.ownerCivId === civId && UNITS_BY_ID[unit.typeId]?.canFoundCity);
+    if (founder) {
+      const tile = state.map.tiles[getTileIndex(founder.pos.x, founder.pos.y, state.map.width)]!;
+      if (!foundingSiteBlock(tile, civId, Object.values(state.cities), state.map.width)) {
+        issue({ type: 'FOUND_CITY', settlerId: founder.id });
+      }
+    }
+  }
+
   // 1. Government, spaceship launch, and tech beeline by archetype
   const govPriority = style === 'economist' ? 'gold' : style === 'scholar' ? 'science' : 'production';
   const bestGov = GOVERNMENTS.filter((g) => g.yieldType === govPriority && civ().unlockedTechs.includes(g.civic))
@@ -115,7 +128,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   if (bestGov && bestGov.id !== civ().governmentId) {
     issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: bestGov.id });
   }
-  if (canLaunch(state, civ())) {
+  if (style === 'scholar' && canLaunch(state, civ())) {
     issue({ type: 'LAUNCH_SPACESHIP', civId });
   }
   if (!civ().activeTechId) {
@@ -268,6 +281,13 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   const visibleHostiles = Object.values(state.units).filter(u =>
     !u.transportId && UNITS_BY_ID[u.typeId]!.attack > 0 && atWar(state, civId, u.ownerCivId) &&
     hasBit(civ().visibleBitset, getTileIndex(u.pos.x, u.pos.y, state.map.width)));
+  if (style === 'scholar') {
+    for (const id of ['apollo_program', ...MODULES]) {
+      const order = spaceProjectOrder(state, civ(), id);
+      if (order) issue(order);
+    }
+  }
+  const savingForBank = () => style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
   for (const city of myCities) {
     while (state.cities[city.id]?.pendingImprovements) {
       const plot = growthPlots(state, state.cities[city.id]!).sort(
@@ -292,7 +312,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
             : 'balanced';
     if (wantFocus !== liveCity.focus) issue({ type: 'SET_CITY_FOCUS', cityId: city.id, focus: wantFocus });
     // Human rush-buy for core infrastructure (economist banks gold for the World Bank once reserve >= 4,000g).
-    const savingBank = style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
+    const savingBank = savingForBank();
     const immediateThreat = danger[tileIndex]!;
     if (immediateThreat && style !== 'rusher') {
       const defense = garrisonStrength(state, liveCity);
@@ -387,16 +407,6 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: econWonder.id });
         continue;
       }
-      const spacePart =
-        builds.buildings.find((p) => p.kind === 'module' && !queuedElsewhere(p.id)) ??
-        builds.buildings.find((p) => p.id === 'apollo_program' && !queuedElsewhere(p.id));
-      if (spacePart && style !== 'economist') {
-        issue({
-          type: 'SET_PRODUCTION', cityId: city.id,
-          kind: spacePart.kind === 'module' ? 'wonder' : spacePart.kind, id: spacePart.id,
-        });
-        continue;
-      }
       const unitedNations = builds.buildings.find((p) => p.id === 'united_nations' && !queuedElsewhere(p.id));
       if (unitedNations && style === 'balanced') {
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: unitedNations.id });
@@ -455,9 +465,10 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     }
   }
   // Upgrade units under human treasury policy (tacticalOnly never spends caller gold).
-  const preserveGold = style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 8000;
-  if (!preserveGold) {
+  if (!savingForBank()) {
     for (const order of unitUpgradeRoster(state, civId)) {
+      if (style === 'economist' && !fighting && UNITS_BY_ID[order.unit.typeId]!.attack > 0 &&
+          !danger[getTileIndex(order.unit.pos.x, order.unit.pos.y, state.map.width)]) continue;
       if (!order.reason && civ().gold >= order.costGold + 60) {
         issue({ type: 'UPGRADE_UNIT', unitId: order.unit.id, targetTypeId: order.target.id });
       }

@@ -349,7 +349,7 @@ export function productionOrder(
   }
   return choose(candidates);
 }
-function spaceProjectOrder(state: GameState, civ: Civilization, id: string): PlayerCommand | undefined {
+export function spaceProjectOrder(state: GameState, civ: Civilization, id: string): PlayerCommand | undefined {
   const unlock = BUILDINGS_BY_ID[id]!.unlockTech;
   if ((unlock && !civ.unlockedTechs.includes(unlock)) || civ.spaceshipModules.includes(id)) return;
   const cities = Object.values(state.cities).filter(city => city.ownerCivId === civ.id);
@@ -706,7 +706,7 @@ export function runAiTurn(
         (n) => TERRAIN_BY_ID[tileAt(state, n).terrain]?.domain === 'naval',
       );
       // Emergency-buy a land defender if a wartime enemy can genuinely threaten this city (ignore offshore ships).
-      const cityThreat = Object.values(state.units)
+      const threats = Object.values(state.units)
         .filter((u) => {
           if (u.transportId || !atWar(state, civId, u.ownerCivId) || !isVisible(state, u.pos)) return false;
           const uDef = UNITS_BY_ID[u.typeId]!;
@@ -714,15 +714,14 @@ export function runAiTurn(
           const d = distance(state, city.pos, u.pos);
           if (uDef.domain === 'naval') return isCoastalCity && d <= 2;
           return d <= 4;
-        })
-        .reduce((n, u) => n + (UNITS_BY_ID[u.typeId]!.attack ?? 0) * (u.isArmy ? 2.25 : 1), 0);
+        });
+      const cityThreat = threats.reduce((n, u) => n + UNITS_BY_ID[u.typeId]!.attack * (u.isArmy ? 2.25 : 1), 0);
       const cityGarrison = own()
         .filter((u) => same(u.pos, city.pos) && UNITS_BY_ID[u.typeId]!.attack > 0)
         .reduce((n, u) => n + (UNITS_BY_ID[u.typeId]!.defense ?? 0) * (u.isArmy ? 2.25 : 1), 0);
-      if (cityThreat > cityGarrison && (!savingForBank || cityGarrison === 0)) {
-        const emergency = affordableDefender(currentCiv, available.units, canFund);
-        if (emergency) issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
-      }
+      const emergency = cityThreat > cityGarrison && (!savingForBank || cityGarrison === 0)
+        ? affordableDefender(currentCiv, available.units, canFund) : undefined;
+      if (emergency) issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
       const focus =
         project?.kind === 'wonder' || project?.kind === 'project' || cityThreat > 0
           ? 'production'
@@ -742,6 +741,17 @@ export function runAiTurn(
         )[0];
         if (!plot) break;
         issue({ type: 'IMPROVE_TILE', cityId: city.id, tile: { x: plot.tile.x, y: plot.tile.y } });
+      }
+      if (!emergency && city.isCapital && cityGarrison === 0 && project?.kind === 'building' && project.id !== 'city_walls' &&
+        threats.some(u => UNITS_BY_ID[u.typeId]!.domain === 'land' && distance(state, city.pos, u.pos) === 1)) {
+        // Ordinary construction carries over. Field a guard before the next assault if the workshop can finish one.
+        const ready = city.productionProgress + computeCityYields(state, state.cities[city.id]!).prod;
+        const guard = available.units.filter(u => u.domain === 'land' && u.attack > 0 && u.cost <= ready)
+          .sort((a, b) => b.defense - a.defense || a.cost - b.cost)[0];
+        if (guard) {
+          issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: guard.id });
+          continue;
+        }
       }
       if (
         !savingForBank &&
