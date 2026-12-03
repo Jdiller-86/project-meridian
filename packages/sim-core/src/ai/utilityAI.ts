@@ -590,8 +590,9 @@ export function runAiTurn(
         const aim = pair.warAim;
         const claimant = pair.aggressor;
         // An achieved aim gives a winning court a reason to stop. A losing defender can offer it to save its remaining position.
-        const enforceable = aim && claimant && (aim.kind === 'city' ||
-          occupiesAimedSupply(state,claimant,claimant === civId ? other.id : civId,aim.resource));
+        const enforceable = aim && claimant && (aim.kind === 'city'
+          ? state.cities[aim.cityId]?.ownerCivId !== claimant || mine.accept
+          : occupiesAimedSupply(state,claimant,claimant === civId ? other.id : civId,aim.resource));
         const settleAim = enforceable && (claimant === civId || mine.accept) && !aimPeaceBlock(state,civId,other.id);
         if (mine.accept || settleAim) {
           if (!isPlayerSeat(state, other)) {

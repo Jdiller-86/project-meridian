@@ -521,7 +521,7 @@ export function peaceBlock(state: GameState, civId: string, targetCivId: string,
   const rival = state.civs.find(c => c.id === targetCivId);
   if (!source || !rival || isPlayerSeat(state, rival)) return;
   if (!Number.isSafeInteger(gold) || gold < 0) return 'Enter a whole amount of gold.';
-  if (gold > source.gold) return 'Your treasury cannot pay ' + gold + ' gold.';
+  if (gold > 0 && gold > source.gold) return 'Your treasury cannot pay ' + gold + ' gold.';
   const verdict = assessPeace(state, targetCivId, civId);
   if (verdict.accept) return;
   if (verdict.price > 0 && gold >= verdict.price) return;

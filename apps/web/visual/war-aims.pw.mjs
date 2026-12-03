@@ -73,6 +73,8 @@ for (const incoming of [false,true]) {
       const city = state.cities[aim.cityId];
       const raider = Object.values(state.units).find(u=>u.id==='army_swordsman_158');
       raider.pos = {x:city.pos.x + 1,y:city.pos.y};
+      // A previous bombardment has suppressed the militia. The garrison still screens the city.
+      state.map.tiles[city.pos.y * state.map.width + city.pos.x].siteDefenseHp = 0;
       const guard = Object.values(state.units).find(u=>u.ownerCivId === 'civ_rome' && u.typeId === 'warrior');
       if (guard) guard.pos = {...city.pos};
       const pair = state.diplomacy['civ_mongolia/civ_rome'];

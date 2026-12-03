@@ -4,8 +4,8 @@ import type { City, Civilization, DiplomaticMotive, GameState, ResourceId, WarAi
 import { blocksDeposit, connectedDeposits, depositCopies, rebuildBorders } from './borders.js';
 import { closeHostileRoutes } from './caravans.js';
 import { findShipLaunch } from './pathfinding.js';
-import { previewCombat } from './combat.js';
-import { assessPeace, availableResource, relation, resolveDiplomacy, sharesCityLocations } from './diplomacy.js';
+import { previewCombat, siteDefense } from './combat.js';
+import { assessPeace, availableResource, peaceBlock, relation, resolveDiplomacy, sharesCityLocations } from './diplomacy.js';
 import { isCoastEmbarked } from './units.js';
 import { isPlayerSeat } from './treasury.js';
 import { isEliminated, originalCapitalIds } from './victory.js';
@@ -76,7 +76,12 @@ function credibleSiege(state: GameState, aggressor: string, city: City) {
     return u.ownerCivId === aggressor && !u.transportId && def.domain === 'land' && def.attack > 0 && !def.rangedShot &&
       !isCoastEmbarked(state,u) && chebyshevDistance(u.pos,city.pos,state.map.width) === 1;
   });
-  return attackers.length >= defenders.length && attackers.some(u => (previewCombat(state,u.id,city.pos)?.winProbability ?? 0) >= 50);
+  // Defeating the last garrison exposes the militia. A credible assault needs
+  // enough attacks to take the site before the defender can reinforce it.
+  const tile = state.map.tiles[getTileIndex(city.pos.x,city.pos.y,state.map.width)]!;
+  const militia = (siteDefense(state,tile)?.hp ?? 0) > 0 ? 1 : 0;
+  const assaults = attackers.reduce((sum,u) => sum + (UNITS_BY_ID[u.typeId]!.attacksPerTurn ?? 1),0);
+  return assaults >= defenders.length + militia && attackers.some(u => (previewCombat(state,u.id,city.pos)?.winProbability ?? 0) >= 50);
 }
 
 /** Both direct peace and a pending signature use current ownership, field forces and deliverable domestic supply. */
@@ -90,7 +95,8 @@ export function aimPeaceBlock(state: GameState, proposer: string, recipient: str
   if (aim.kind === 'city') {
     const city = state.cities[aim.cityId];
     if (!city || originalCapitalIds(state).includes(city.id)) return 'An original capital cannot be ceded.';
-    if (city.ownerCivId === claimant) return;
+    // Confirming an existing occupation offers the other court no new concession.
+    if (city.ownerCivId === claimant) return peaceBlock(state,proposer,recipient);
     if (city.ownerCivId !== defender) return 'Neither signatory holds the named city.';
     if (city.isCapital || !Object.values(state.cities).some(c => c.ownerCivId === defender && c.id !== city.id))
       return 'The court cannot cede its capital or its last city.';

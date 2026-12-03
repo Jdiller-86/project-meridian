@@ -78,6 +78,9 @@ it('requires credible ground pressure for cession, repatriates the garrison with
   const war = declare(state,from,to,{kind:'city',cityId:town.id});
   expect(aimPeaceBlock(war,from,to)).toMatch(/siege/);
   war.units.siege!.pos = {x:11,y:10};
+  war.units.siege!.typeId = 'rifleman';
+  expect(aimPeaceBlock(war,from,to)).toMatch(/siege/);
+  war.units.siege!.typeId = 'tank';
   expect(aimPeaceBlock(war,from,to)).toBeUndefined();
   const offer = applyCommand(war,{type:'PROPOSE_DIPLOMACY',civId:from,recipientCivId:to,kind:'peace',settleAim:true});
   const pending = offer.nextState.pendingOffers![0]!;
@@ -101,6 +104,16 @@ it('requires credible ground pressure for cession, repatriates the garrison with
   shared.cities[town.id]!.ownerCivId = from;
   shared.cities[town.id]!.productionProgress = 9;
   expect(applyCommand(shared,accept).nextState.cities[town.id]!.productionProgress).toBe(9);
+});
+
+it('requires the other court to agree when peace only confirms who holds a city', () => {
+  const {state,from,to,town} = frontier();
+  const war = declare(state,from,to,{kind:'city',cityId:town.id});
+  war.cities[town.id]!.ownerCivId = from;
+  war.units.guard!.typeId = 'tank';
+  const terms = {type:'OFFER_PEACE' as const,civId:from,targetCivId:to,settleAim:true};
+  expect(applyCommand(war,terms).events[0]?.type).toBe('COMMAND_REJECTED');
+  expect(relation(war,from,to).status).toBe('war');
 });
 
 it('offers the declared resource settlement to a player when its own field regiment holds the source', () => {
