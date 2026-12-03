@@ -30,7 +30,7 @@ import {
 } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
-import type { City, Civilization, GameState, Tile, Unit } from '../state/types.js';
+import type { City, Civilization, GameState, ProductionOrder, Tile, Unit } from '../state/types.js';
 import { recomputeVisibility } from './visibility.js';
 import { stirBarbarians } from './barbarians.js';
 
@@ -87,6 +87,43 @@ export function getProductionItemCost(
           ? (effects?.wonderDiscount ?? 0) * 0.5
           : 0;
   return Math.ceil((def?.cost ?? 9999) * (1 - (discount ?? 0)));
+}
+
+export function productionRate(civ: Civilization, id: string, output: number) {
+  if (id === 'world_bank') return 1;
+  return output * (id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
+}
+
+export function turnsToFinish(cost: number, progress: number, rate: number) {
+  if (progress + rate >= cost) return 1;
+  return rate > 0 ? Math.ceil((cost - progress) / rate) : null;
+}
+
+// Keep today's workshop output fixed and count the orders that will run before the proposed project.
+export function workshopTurns(state: GameState, city: City, civ: Civilization, orders: ProductionOrder[],
+  available = getAvailableBuilds(state,city)) {
+  const output = computeCityYields(state,city).prod;
+  let progress = city.productionQueue[0]?.id === 'world_bank' && orders[0]?.id !== 'world_bank' ? 0 : city.productionProgress;
+  let turns = 0;
+  for (let item of orders) {
+    if (!isProductionAvailable(available,item)) {
+      const upgrade = item.kind === 'unit' && UNITS_BY_ID[item.id]?.upgradesTo;
+      if (upgrade && available.units.some(u => u.id === upgrade)) item = {kind:'unit',id:upgrade};
+      else if (productionBlock(state,city,item) === 'waiting') return Infinity;
+      else {
+        if (item.id === 'world_bank') progress = 0;
+        continue;
+      }
+    }
+    const cost = getProductionItemCost(item.kind,item.id,civ);
+    const rate = productionRate(civ,item.id,output);
+    if (item.id === 'world_bank') progress = turns === 0 && city.productionQueue[0]?.id === item.id ? city.bankTurns ?? 0 : 0;
+    const duration = turnsToFinish(cost,progress,rate);
+    if (duration === null) return Infinity;
+    turns += duration;
+    progress = Math.min(Math.floor(cost / 2), Math.max(0, progress + duration * rate - cost));
+  }
+  return turns;
 }
 
 export function productionGoldPrice(civ: Civilization, order: City['productionQueue'][number], progress: number): number {

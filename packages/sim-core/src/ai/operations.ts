@@ -1,9 +1,10 @@
-import { RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
 import type { AiOperation, City, Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { atWar, civPower, hasActiveTruce, relation } from '../systems/diplomacy.js';
 import { knownPower, warDesire } from './warPlanning.js';
-import { findPath } from '../systems/pathfinding.js';
+import { siteDefense } from '../systems/combat.js';
+import { findPath, routeTurns } from '../systems/pathfinding.js';
 import { CULTURAL_TARGET, isEliminated, originalCapitalIds } from '../systems/victory.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
 
@@ -83,6 +84,45 @@ export function culturalObjective(state: GameState, civ: Civilization) {
   return { host, recoverable: !!(nearby || transport) };
 }
 
+/** A launched ship has a public arrival date. A bank's actual construction can be inspected in sight. */
+function interventionWindow(state: GameState, observer: Civilization, city: City, owner: Civilization) {
+  if (state.conquestOnly) return;
+  if (owner.arrivalTurn !== undefined && city.id === 'city_' + owner.templateId + '_1') {
+    return owner.arrivalTurn - state.turn + Number(state.civs.indexOf(observer) < state.civs.indexOf(owner));
+  }
+  if (hasBit(observer.visibleBitset,city.pos.y * state.map.width + city.pos.x) && city.productionQueue[0]?.id === 'world_bank')
+    return BUILDINGS_BY_ID.world_bank!.cost - (city.bankTurns ?? 0);
+}
+
+/** Compare the troops that can actually arrive with the defenders currently in sight. */
+export function canIntervene(state: GameState, civ: Civilization, city: City, owner: Civilization, troops: Unit[]) {
+  const window = interventionWindow(state,civ,city,owner);
+  if (window === undefined) return true;
+  if (window <= 0 || !knowsCity(civ,city,state.map.width)) return false;
+  const tile = state.map.tiles[city.pos.y * state.map.width + city.pos.x]!;
+  const visible = hasBit(civ.visibleBitset,tile.y * state.map.width + tile.x);
+  let resistance = 0;
+  if (visible) {
+    const militia = siteDefense(state,tile);
+    if (militia) resistance += militia.base.strength * militia.hp / militia.base.hp;
+    for (const guard of Object.values(state.units)) {
+      if (guard.ownerCivId !== owner.id || guard.transportId || dist(state,guard.pos,city.pos)) continue;
+      resistance += UNITS_BY_ID[guard.typeId]!.defense * (guard.isArmy ? BALANCE.combat.armyMultiplier : 1) * guard.hp / guard.maxHp;
+    }
+  }
+  let strength = 0, canCapture = false;
+  for (const unit of troops) {
+    const def = UNITS_BY_ID[unit.typeId]!;
+    if (unit.ownerCivId !== civ.id || unit.transportId || unit.resting || !def.attack || def.domain !== 'land') continue;
+    const path = findPath(state,unit.id,city.pos,civ);
+    if (!path?.path.length || (routeTurns(state,[unit],path.path).at(-1) ?? Infinity) > window) continue;
+    strength += def.attack * (unit.isArmy ? BALANCE.combat.armyMultiplier : 1) * unit.hp / unit.maxHp;
+    if (!def.rangedShot) canCapture = true;
+    if (canCapture && strength >= resistance) return true;
+  }
+  return false;
+}
+
 export function selectOperationTarget(
   state: GameState,
   civ: Civilization,
@@ -113,6 +153,7 @@ export function selectOperationTarget(
 
     const pair = relation(state, civ.id, owner.id);
     if (!pair.met) continue;
+    if (!canIntervene(state,civ,city,owner,spareAttackers)) continue;
     const fighting = pair.status === 'war';
     if (recovery?.recoverable && city.id !== recovery.host.id) continue;
     const recovering = recovery?.recoverable === true;
@@ -202,6 +243,7 @@ export function updateOperation(
       city.ownerCivId !== existing.targetCivId ||
       !targetCiv ||
       isEliminated(state, targetCiv) ||
+      !canIntervene(state,civ,city,targetCiv,spareAttackers) ||
       blockedPeace ||
       (existing.phase === 'staging' && (threatenedCitiesCount > 0 || spareAttackers.length < 2)) ||
       state.turn - existing.startedTurn > 25;

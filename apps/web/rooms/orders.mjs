@@ -4,6 +4,10 @@ const id = z.string().regex(/^[a-z][a-z0-9_-]{0,79}$/).refine(s =>
   !Object.hasOwn(Object.prototype,s) && s !== 'prototype');
 const coord = z.object({x:z.number().int().min(0).max(35),y:z.number().int().min(0).max(35)}).strict();
 const gold = z.number().int().nonnegative().max(10_000_000);
+const warAim = z.discriminatedUnion('kind', [
+  z.object({kind:z.literal('resource'),resource:id}).strict(),
+  z.object({kind:z.literal('city'),cityId:id}).strict(),
+]);
 const side = z.object({gold,resources:z.array(id).max(24),charts:z.boolean().optional()}).strict();
 const unit = {unitId:id}, city = {cityId:id}, civ = {civId:id}, rival = {...civ,targetCivId:id};
 const production = {...city,kind:z.enum(['unit','building','wonder','project']),id};
@@ -23,9 +27,9 @@ const fields = {
   SET_CITY_FOCUS:{...city,focus:z.enum(['food','balanced','production','trade'])},
   SELECT_TECH:{...civ,techId:id}, DEFER_GOVERNMENT:{...civ,techId:id}, ADOPT_GOVERNMENT:{...civ,governmentId:id},
   ACKNOWLEDGE_ERA:{...civ,techId:id},
-  DECLARE_WAR:rival, OFFER_PEACE:{...rival,gold:gold.optional()}, OFFER_ALLIANCE:rival, SEND_DELEGATION:rival, DECLARE_FRIENDSHIP:rival, DENOUNCE:rival,
+  DECLARE_WAR:{...rival,aim:warAim.optional()}, OFFER_PEACE:{...rival,gold:gold.optional(),settleAim:z.literal(true).optional()}, OFFER_ALLIANCE:rival, SEND_DELEGATION:rival, DECLARE_FRIENDSHIP:rival, DENOUNCE:rival,
   CANCEL_ALLIANCE:rival, DEMAND_TRIBUTE:{...rival,gold:gold.positive()},
-  PROPOSE_DIPLOMACY:{...civ,recipientCivId:id,kind:z.enum(['peace','friendship','alliance','trade','tribute']),terms:z.object({offer:side,request:side}).strict().optional()},
+  PROPOSE_DIPLOMACY:{...civ,recipientCivId:id,kind:z.enum(['peace','friendship','alliance','trade','tribute']),settleAim:z.literal(true).optional(),terms:z.object({offer:side,request:side}).strict().optional()},
   RESPOND_DIPLOMACY_OFFER:{...civ,offerId:id,accept:z.boolean()},
 };
 const deal = z.literal('TRADE_DEAL');

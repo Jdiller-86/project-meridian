@@ -573,6 +573,9 @@ export function restoreGameState(saved: GameState): GameState {
     !saved.cities
   )
     throw new Error('Unsupported or incomplete game save');
+  const validWarAim = (aim: import('../state/types.js').WarAim) => aim && (
+    aim.kind === 'city' ? typeof aim.cityId === 'string' && Object.hasOwn(saved.cities,aim.cityId) :
+    aim.kind === 'resource' && Object.hasOwn(RESOURCES_BY_ID,aim.resource) && RESOURCES_BY_ID[aim.resource]?.category === 'strategic');
   const mission = saved.scenarioId && scenarioById(saved.scenarioId);
   const owners = new Set(saved.civs.map((c) => c.id));
   const validActor = (actor: Unit | City) =>
@@ -745,10 +748,12 @@ export function restoreGameState(saved: GameState): GameState {
   if (saved.version === 2) {
     if (
       !saved.diplomacy ||
-      !Object.values(saved.diplomacy).every(
-        (pair) =>
+      !Object.entries(saved.diplomacy).every(
+        ([key,pair]) =>
           pair &&
           ['peace', 'war', 'alliance'].includes(pair.status) &&
+          (pair.warAim === undefined || (pair.status === 'war' && !!pair.aggressor && owners.has(pair.aggressor) &&
+            key.split('/').includes(pair.aggressor) && validWarAim(pair.warAim))) &&
           [pair.friendshipUntil, pair.denouncedUntil].every(t => t === undefined || (Number.isSafeInteger(t) && t >= 0)) &&
           (pair.warReactions === undefined || (Array.isArray(pair.warReactions) && pair.warReactions.every(r =>
             r && owners.has(r.aggressor) && owners.has(r.victim) && Number.isInteger(r.change) && r.change >= -4 && r.change <= 2 &&
@@ -814,6 +819,8 @@ export function restoreGameState(saved: GameState): GameState {
           !owners.has(o.fromCivId) ||
           !owners.has(o.toCivId) ||
           o.fromCivId === o.toCivId ||
+          ((o.settleAim !== undefined || o.aim !== undefined) &&
+            (o.kind !== 'peace' || o.settleAim !== true || !o.aim || !validWarAim(o.aim) || o.terms !== undefined)) ||
           (o.motive !== undefined && (o.kind !== 'tribute' || o.motive !== 'tribute-leverage')) ||
           !['peace', 'friendship', 'alliance', 'trade', 'tribute'].includes(o.kind) ||
           !Number.isSafeInteger(o.expiresTurn) ||

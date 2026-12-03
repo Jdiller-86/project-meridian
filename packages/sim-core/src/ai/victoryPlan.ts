@@ -1,11 +1,12 @@
-import { CIVS_BY_ID, RESOURCES_BY_ID, TECH_LIST, TERRAIN_BY_ID, type VictoryPath } from '@meridian/content';
+import { BUILDINGS_BY_ID, CIVS_BY_ID, RESOURCES_BY_ID, TECHS_BY_ID, TECH_LIST, TERRAIN_BY_ID, type VictoryPath } from '@meridian/content';
 import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
 import { knownPower, temperament } from './warPlanning.js';
 import type { Civilization, GameState } from '../state/types.js';
+import { computeCityYields, computeEmpireIncome, getProductionItemCost, greatPersonThreshold, researchCost, workshopTurns } from '../systems/economy.js';
 import { culturalObjective } from './operations.js';
 import { knowsCity } from '../systems/visibility.js';
 import { atWar, civPower, relation } from '../systems/diplomacy.js';
-import { CULTURAL_TARGET, ECONOMIC_TARGET, isEliminated, victoryProgress } from '../systems/victory.js';
+import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
 
 const PATH_ORDER: VictoryPath[] = ['domination', 'tech', 'cultural', 'economic'];
 
@@ -168,6 +169,72 @@ export function environment(state: GameState, civ: Civilization): Record<Victory
   return lean;
 }
 
+/** Compare finishing dates only when two peaceful victories are already within reach.
+ * Earlier openings still use the leader’s personality, holdings and commitment. */
+function closingRace(state: GameState, civ: Civilization): VictoryPath | undefined {
+  if (civ.arrivalTurn !== undefined) return 'tech';
+  if (Number(civ.spaceshipModules.length >= MODULES.length - 1) + Number(civ.gold >= ECONOMIC_TARGET * .9) +
+      Number(civ.culturalMilestones >= CULTURAL_TARGET - 3) < 2) return;
+  const cities = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
+  const capital = cities.find(c => c.isCapital);
+  const missing = MODULES.filter(id => !civ.spaceshipModules.includes(id));
+  const ship = missing.length <= 1 && ownsOriginalCapital(state,civ) &&
+    (!missing.length || cities.some(c => c.wonders?.includes('apollo_program')));
+  const bank = !!capital && civ.gold >= ECONOMIC_TARGET * 0.9;
+  const culture = civ.culturalMilestones >= CULTURAL_TARGET - 3 && cities.some(c => c.wonders?.includes('united_nations'));
+  if (Number(ship) + Number(bank) + Number(culture) < 2) return;
+
+  const yields = cities.map(c => computeCityYields(state,c));
+  const income = computeEmpireIncome(state,civ,yields);
+  const duration = (remaining:number, rate:number) => remaining <= 0 ? 0 : rate > 0 ? Math.ceil(remaining / rate) : Infinity;
+  const research = (id:string) => {
+    const needed = new Set<string>();
+    function visit(id:string) {
+      if (civ.unlockedTechs.includes(id) || needed.has(id)) return;
+      needed.add(id);
+      TECHS_BY_ID[id]!.prerequisites.forEach(visit);
+    }
+    visit(id);
+    const cost = [...needed].reduce((sum,t) => sum + researchCost(civ,TECHS_BY_ID[t]!,state),0);
+    return Math.max(needed.size,duration(cost - civ.techProgress,income.science));
+  };
+  const races: {path:VictoryPath; turns:number}[] = [];
+  if (bank && capital) {
+    const funds = duration(ECONOMIC_TARGET - civ.gold,income.gold);
+    const bankSteps = BUILDINGS_BY_ID.world_bank!.cost - (capital.bankTurns ?? 0);
+    races.push({path:'economic',turns:Math.max(funds,research('economics')) + bankSteps});
+  }
+  if (culture) {
+    const remaining = Math.max(0,CULTURAL_TARGET - civ.culturalMilestones);
+    let cost = 0;
+    for (let i=0; i<remaining; i++) cost += greatPersonThreshold(civ,i);
+    races.push({path:'cultural',turns:duration(cost - (civ.greatPersonCulture ?? 0),yields.reduce((sum,y) => sum + y.culture,0))});
+  }
+  if (ship) {
+    let assembly = 0;
+    const part = missing[0];
+    if (part) {
+      const project = {kind:'wonder' as const,id:part};
+      const queued = cities.find(c => c.productionQueue.some(item => item.id === part));
+      if (queued) assembly = workshopTurns(state,queued,civ,queued.productionQueue.slice(0,queued.productionQueue.findIndex(item => item.id === part)+1));
+      else {
+        const ready = research(BUILDINGS_BY_ID[part]!.unlockTech!);
+        const cost = getProductionItemCost('wonder',part,civ);
+        assembly = Math.min(...cities.map((city,i) => {
+          const queue = city.productionQueue;
+          const free = workshopTurns(state,city,civ,queue);
+          return Math.max(ready,free) + Math.max(1,duration(cost - (queue.length ? 0 : city.productionProgress),yields[i]!.prod));
+        }));
+      }
+    }
+    races.push({path:'tech',turns:Math.max(assembly,research('space_flight')) + ARRIVAL_TURNS});
+  }
+  const shortest = Math.min(...races.map(r => r.turns));
+  if (!Number.isFinite(shortest)) return;
+  return races.find(r => r.path === civ.aiVictoryPath && r.turns <= shortest + 1)?.path ??
+    races.find(r => r.turns === shortest)?.path;
+}
+
 /**
  * Choose a path from the current scores, but keep the committed path while it
  * remains within 0.12 of the leader. This is the difference between a dynamic
@@ -181,6 +248,11 @@ export function chooseVictoryPath(state: GameState, civ: Civilization): VictoryP
     (best, path) => (scores[path] > scores[best] ? path : best),
     PATH_ORDER[0]!,
   );
+  // Preserve a credible conquest finish. Otherwise compare actual remaining work where two endgames overlap.
+  if (leader !== 'domination') {
+    const finish = closingRace(state,civ);
+    if (finish) return finish;
+  }
   const committed = civ.aiVictoryPath;
   if (committed && scores[committed] >= scores[leader] - 0.12) return committed;
   return leader;
