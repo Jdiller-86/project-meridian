@@ -15,6 +15,7 @@ export { availableInsight } from './systems/researchInsights.js';
 export { isCoastEmbarked, maxMoves, unitUpgrade, unitUpgradeRoster } from './systems/units.js';
 export * from './systems/advisors.js';
 export * from './systems/borders.js';
+export { RIVER_EDGES } from './systems/rivers.js';
 export * from './systems/caravans.js';
 export * from './systems/diplomacy.js';
 export { isPlayerSeat } from './systems/treasury.js';

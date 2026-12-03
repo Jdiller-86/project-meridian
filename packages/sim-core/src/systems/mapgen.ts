@@ -25,6 +25,7 @@ import { depositCopies, rebuildBorders } from './borders.js';
 import { pairKey, sharesCityLocations, updateContacts } from './diplomacy.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
+import { carveRivers } from './rivers.js';
 import type {
   CampaignOptions,
   City,
@@ -369,6 +370,8 @@ export function createInitialGameState(
     });
     if (touchesLand) tile.terrain = 'coast';
   }
+  // Carve rivers once the terrain is final so every mouth still meets the sea.
+  carveRivers(tiles, width, height, seed);
   const barbarians = civilization('barbarians');
   barbarians.gold = 0;
   barbarians.activeTechId = null;
