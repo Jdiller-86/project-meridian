@@ -309,12 +309,12 @@ for (const [width, kind] of [[390, 'camp'], [1440, 'city']]) {
     await selectHomeGarrison(page);
     await page.getByRole('button',{name:'Shoot · 2 tiles'}).click();
     const panel = page.locator('#combat-preview');
-    await expect(panel.locator('#combat-def-name')).toContainText(kind === 'camp' ? 'Camp guards · 2 HP' : 'militia · 4 HP');
-    await expect(panel.locator('#combat-def-str')).toHaveText(kind === 'camp' ? '1' : '3.7');
+    await expect(panel.locator('#combat-def-name')).toContainText(kind === 'camp' ? 'Camp guards · 3 HP' : 'militia · 4 HP');
+    await expect(panel.locator('#combat-def-str')).toHaveText(kind === 'camp' ? '2' : '3.7');
     if (kind === 'city') await expect(panel.locator('#combat-ground-effect')).toHaveText('Defense +85% · Forest +20% · Palace +15% · City Walls +50%');
     await panel.screenshot({path:info.outputPath(kind + '-defense.png')});
     await panel.getByRole('button',{name:'Fire shot'}).click();
-    await expect(page.locator('#hud-toast')).toContainText(kind === 'camp' ? 'Ready for occupation' : /Archer hit .+ for −2 HP/);
+    await expect(page.locator('#hud-toast')).toContainText(kind === 'camp' ? /Archer hit .+ for −2 HP \(1 left\)/ : /Archer hit .+ for −2 HP/);
   });
 }
 

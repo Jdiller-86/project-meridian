@@ -1614,7 +1614,9 @@ export class IsoMapView {
       else details.push(type?.crossesMountains ? 'Climbing ends movement for the turn' : 'Riflemen and Infantry can climb');
     }
     const defense = visible ? siteDefense(this.state, tile) : null;
-    if (tile.hasBarbarianCamp) details.push('Barbarian camp · Capture to claim gold');
+    if (tile.hasBarbarianCamp) details.push(CIVS_BY_ID[human.templateId]!.effects.convertCamps
+      ? 'Barbarian camp · Capture for gold. Becomes a city if at least three tiles from every city.'
+      : 'Barbarian camp · Capture to claim gold');
     if (defense) details.push(defense.name + ' · Base defense ' + defense.base.strength + ' · ' + defense.hp + '/' + defense.base.hp + ' HP');
     if (tile.hasRuins) details.push('Ancient ruins · Move a unit here to investigate');
     if (tile.hasVillage) details.push('Village · Move a unit here to receive a gift');
