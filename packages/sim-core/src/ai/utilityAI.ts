@@ -177,21 +177,18 @@ export function productionOrder(
     coastalCities === 0
       ? 0
       : Math.min(4, Math.max(1, Math.ceil(coastalCities / 2)) + (personality.style === 'Maritime' ? 1 : 0));
-  const atWarNow = s.civs.some(
-    (c) => c.id !== civ.id && c.templateId !== 'barbarians' && !isEliminated(s, c) && atWar(s, civ.id, c.id),
-  );
+  const rivals = s.civs.filter(c => c.id !== civ.id && c.templateId !== 'barbarians');
+  const atWarNow = rivals.some(c => !isEliminated(s, c) && atWar(s, civ.id, c.id));
   const candidates: { cmd: PlayerCommand; score: number }[] = [];
   for (const unit of builds.units) {
     const settler = unit.canFoundCity;
     if (unit.canAutoExplore) {
       if (civ.era !== 1 || !city.isCapital || threat > 0 || own.some(u => UNITS_BY_ID[u.typeId]?.canAutoExplore)) continue;
-      const hasEscort = own.some(u => UNITS_BY_ID[u.typeId]!.attack > 0);
-      const seekingContact = s.civs.some(c => c.id !== civ.id && c.templateId !== 'barbarians' &&
-        !isEliminated(s, c) && !relation(s, civ.id, c.id).met);
-      if (hasEscort && seekingContact) candidates.push({
-        score: 2.5 * personality.expansion,
-        cmd: { type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: unit.id },
-      });
+      if (!ownCombat.length || !rivals.some(c => !isEliminated(s, c) && !relation(s, civ.id, c.id).met)) continue;
+      const cmd: PlayerCommand = { type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: unit.id };
+      // A lone capital keeps its first defender at home. Send a Scout to find its first neighbor.
+      if (cities.length === 1 && own.length === 1 && !atWarNow && rivals.every(c => !relation(s, civ.id, c.id).met)) return cmd;
+      candidates.push({cmd, score: 2.5 * personality.expansion});
       continue;
     }
     if (settler && !needSettler) continue;
