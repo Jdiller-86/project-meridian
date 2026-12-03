@@ -400,7 +400,10 @@ export async function prepareScene(scene) {
       state.diplomacy[pairKey(human.id, other.id)] = {
         met: true, status: 'peace', treaty: !hostile, pastWarTurn: hostile ? state.turn - 10 : undefined,
         contested: 0, deals: [],
-        ...(hostile && { memories: { [other.id]: [{ kind: 'refused_tribute', change: -2, until: state.turn + 20 }] } }),
+        // Rome's grievance provokes war. Egypt remembers an honored pact and issues a warning first.
+        ...(hostile && { memories: { [other.id]: [other.templateId === 'rome'
+          ? { kind: 'refused_tribute', change: -2, until: state.turn + 20 }
+          : { kind: 'honored_pact', change: 3, until: state.turn + 20 }] } }),
       };
       if (!hostile) continue;
       const capital = Object.values(state.cities).find(c => c.ownerCivId === other.id);

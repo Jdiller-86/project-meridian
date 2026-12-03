@@ -187,7 +187,7 @@ profile’s win rate.
 ## Why 200 turns
 
 The last steps of the slow paths are intentionally back-loaded: four modules plus a
-five-turn flight, 10,000 gold plus five funded World Bank turns, 15 cultural milestones plus
+five-turn flight, 11,000 gold plus five funded World Bank turns, 15 cultural milestones plus
 the United Nations. A 150-turn cutoff measures mostly pre-victory positions. An earlier reference batch produced 3/50 wins by turn 150 and 45/50 by turn 200.
 
 Domination now requires all **original capitals**, not every ordinary town. This keeps

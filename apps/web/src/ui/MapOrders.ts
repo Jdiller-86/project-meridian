@@ -90,7 +90,7 @@ export class MapOrders {
   private readonly body = element('div');
   private readonly status = element('p');
   private readonly more: HTMLButtonElement;
-  private view?: {kind:'city'; cityId:string; civId:string} | {kind:'research'; civId:string};
+  private view?: {kind:'city'; cityId:string; civId:string} | {kind:'research'; civId:string; afterStart?: () => void};
   private opener?: HTMLElement;
   private rendered?: GameState;
   private restoreMap?: () => void;
@@ -131,10 +131,10 @@ export class MapOrders {
       this.open({kind:'city', cityId, civId:civ.id}, opener);
   }
 
-  openResearch(opener?: HTMLElement, focusTech?: string) {
+  openResearch(opener?: HTMLElement, {focusTech, afterStart}: {focusTech?: string; afterStart?: () => void} = {}) {
     const civ = this.getState().civs.find(c => c.isHuman);
     if (!civ) return;
-    this.open({kind:'research', civId:civ.id}, opener);
+    this.open({kind:'research', civId:civ.id, afterStart}, opener);
     if (focusTech) {
       const target = focusTech === civ.activeTechId ? '.current-discovery h3' : '[data-map-order="pick-' + CSS.escape(focusTech) + '"]';
       this.body.querySelector<HTMLElement>(target)?.focus();
@@ -214,11 +214,12 @@ export class MapOrders {
       .focus({preventScroll:true});
   }
 
-  private issue(cmd: GameCommand, success: string) {
+  private issue(cmd: GameCommand, success: string, afterSuccess?: () => void) {
     const events = this.dispatch(cmd);
     if (!this.view) return;
     this.refresh();
     const rejected = events?.find(e => e.type === 'COMMAND_REJECTED');
+    if (events?.length && !rejected) afterSuccess?.();
     this.status.textContent = rejected ? rejected.reason : events?.length ? success : 'The order could not be issued.';
   }
 
@@ -332,11 +333,12 @@ export class MapOrders {
     this.body.append(choices);
     if (!ids.length) choices.append(element('p', civ.activeTechId ? 'No other discoveries are available.' : 'No discoveries are available.'));
     else if (civ.activeTechId && civ.techProgress > 0) choices.append(element('p', 'Switching keeps your accumulated science.'));
+    const afterStart = !civ.activeTechId && this.view?.kind === 'research' ? this.view.afterStart : undefined;
     for (const id of ids) {
       const tech = TECHS_BY_ID[id]!;
       const why = id === strategic && route ? paths[route.path].name + ' victory. ' + tech.purpose : tech.purpose;
       const discovery = choice(id, tech.name, art('techs', id), why, time(id), 'Research', () =>
-        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.'));
+        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.', afterStart));
       choices.append(this.withAdvice(discovery, tech.name, techKey(id), recs.filter(pick => pick.techId === id)));
     }
   }
