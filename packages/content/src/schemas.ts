@@ -176,7 +176,7 @@ export const CivDefSchema = z.object({
     factoryProduction: z.number().nonnegative().optional(),
     wonderDiscount: z.number().nonnegative().optional(),
     templeCulture: z.number().nonnegative().optional(),
-    wonderCultureMultiplier: z.number().nonnegative().optional(),
+    modernCulture: z.number().nonnegative().optional(),
     libraryDiscount: z.number().nonnegative().optional(),
     modernScience: z.number().nonnegative().optional(),
     conquestGoldMultiplier: z.number().nonnegative().optional(),

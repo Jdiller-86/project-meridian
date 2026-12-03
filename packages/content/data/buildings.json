@@ -256,7 +256,7 @@
     "name": "United Nations",
     "era": 3,
     "unlockTech": "democracy",
-    "cost": 220,
+    "cost": 200,
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},

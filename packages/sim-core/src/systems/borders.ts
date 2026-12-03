@@ -49,7 +49,7 @@ export function cultureOutput(state: GameState, city: City): number {
     (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
     (city.wonders?.length ?? 0) +
     buildingBonus(city.buildings, 'culturePerTurn');
-  return civ.era === 4 && effects?.wonderCultureMultiplier ? Math.ceil(base * 1.2) : base;
+  return civ.era === 4 ? Math.round(base * (1 + (effects?.modernCulture ?? 0))) : base;
 }
 
 /** Copies supplied by this deposit while connected. Bonus resources only affect tile yields. */
