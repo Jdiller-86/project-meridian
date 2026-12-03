@@ -96,7 +96,8 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
       env,
     );
     expect(play.status).toBe(200);
-    expect(((await play.json()) as { state?: unknown }).state).toBeTruthy();
+    const hostOpening = ((await play.json()) as { state: GameState }).state;
+    const hostSettler = Object.values(hostOpening.units).find(u => u.ownerCivId === 'civ_rome' && u.typeId === 'settler')!;
 
     // Shared-room order schema accepts bilateral diplomacy responses/proposals and rejects negative gold.
     expect(
@@ -137,7 +138,7 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
 
     const proposed = await post(`/rooms/v1/${code}/turn`, hostToken, {
       revision: 0,
-      orders: [{
+      orders: [{ type: 'FOUND_CITY', settlerId: hostSettler.id }, {
         type: 'PROPOSE_DIPLOMACY',
         civId: hostCiv!.id,
         recipientCivId: guestCiv!.id,
@@ -166,9 +167,11 @@ describe('Cloudflare Pages /rooms/v1 worker', () => {
     );
     expect(offer?.kind).toBe('friendship');
 
+    const guestSettler = Object.values(guestState.units).find(u => u.ownerCivId === guestCiv!.id && u.typeId === 'settler')!;
     const accepted = await post(`/rooms/v1/${code}/turn`, guestToken, {
       revision: 1,
-      orders: [{ type: 'RESPOND_DIPLOMACY_OFFER', civId: guestCiv!.id, offerId: offer!.id, accept: true }],
+      orders: [{ type: 'FOUND_CITY', settlerId: guestSettler.id },
+        { type: 'RESPOND_DIPLOMACY_OFFER', civId: guestCiv!.id, offerId: offer!.id, accept: true }],
     });
     expect(accepted.status).toBe(200);
 
