@@ -121,7 +121,7 @@ export class CampaignGuide {
     };
     const observer = new MutationObserver(() => this.schedule());
     for (const dialog of document.querySelectorAll('dialog')) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
-    for (const id of ['production-page','citizens-page','trade-page','loyalty-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions'])
+    for (const id of ['production-page','citizens-page','trade-page','loyalty-page','holdings-page','growth-preview','growth-plan','city-growth','turn-decisions','map-orders'])
       observer.observe(byId(id), {attributes:true, attributeFilter:['hidden','open']});
     observer.observe(byId('combat-preview'), {attributes:true, attributeFilter:['data-inspecting','class']});
     observer.observe(byId('hud'), {attributes:true, attributeFilter:['inert','aria-busy']});
@@ -204,7 +204,7 @@ export class CampaignGuide {
       if ('unitId' in e && state.units[e.unitId]?.ownerCivId === human.id) {
         if (e.type === 'UNIT_UPGRADED') this.seen.add('upgrades');
         if (e.type === 'UNIT_MOVED') this.seen.add('destination');
-        if (e.type === 'UNIT_MOVED' || e.type === 'UNIT_FORTIFIED' || e.type === 'UNIT_REST_CHANGED') this.seen.add('units');
+        if (e.type === 'UNIT_MOVED' || e.type === 'UNIT_FORTIFIED' || e.type === 'UNIT_REST_CHANGED' || e.type === 'UNIT_SKIPPED') this.seen.add('units');
       }
     }
     this.schedule();
@@ -250,6 +250,7 @@ export class CampaignGuide {
       case undefined: break;
       default: return;
     }
+    if (!byId('map-orders').hidden) return;
     const selected = this.selected();
     const unit = selected ? state.units[selected] : undefined;
     // Once opened, a field note must survive the pointer's journey off the map to Dismiss.
@@ -267,7 +268,10 @@ export class CampaignGuide {
     if (step === 'results') return tip(step,'#btn-tech',slot);
     if (step === 'next') return tip(step,awaitsOrders(unit) ? '#btn-move' : '#btn-end-turn',slot);
     if (awaitsOrders(unit)) return tip('units','#btn-move',slot);
-    if (!nextReadyUnit(state,null)) return tip('turn','#btn-end-turn',slot);
+    const ready = nextReadyUnit(state,null);
+    if (!ready) return tip('turn','#btn-end-turn',slot);
+    if (opening && !unit && state.civs.find(c => c.isHuman)?.activeTechId)
+      return tip('units','#btn-end-turn',slot);
     if (!unit && !this.seen.has('map') && (this.inspection === 'map' || !byId('tile-readout').hasAttribute('data-empty'))) {
       this.inspection = 'map';
       return tip('map','#tile-readout:not([data-empty])','#combat-preview');
@@ -326,7 +330,8 @@ export class CampaignGuide {
       copy = 'Compare what each project does and how long it takes. Choose Queue to start it.';
     if (opening && this.current === 'units') {
       title = 'Explore with your escort';
-      copy = 'Choose Move, then a nearby blue tile to explore the land around your capital.';
+      copy = this.selected() ? 'Choose Move, then a nearby blue tile to explore the land around your capital.' :
+        'Choose Next unit beside the map to select your escort.';
     }
     if (opening && this.current === 'destination')
       copy = 'Choose Show me to locate a reachable tile. Select that tile to send your unit there.';

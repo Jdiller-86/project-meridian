@@ -65,6 +65,7 @@ export interface Unit {
   hp: number;
   maxHp: number;
   movesLeft: number;
+  skippedMoves?: number;
   isArmy: boolean;
   veteranTier: 0 | 1 | 2;
   winsCount: number;

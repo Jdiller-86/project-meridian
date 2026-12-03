@@ -1,6 +1,7 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { assessPeace, CULTURAL_TARGET, getTileVisibility, greatPersonThreshold, isEliminated, isPlayerSeat, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
+import { assessPeace, CULTURAL_TARGET, getTileVisibility, greatPersonThreshold, isEliminated, isPlayerSeat, offerBlock, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
+import { aimName, aimTerms } from './warTerms.js';
 import { diplomaticMotive } from './diplomaticMotive.js';
 import { combatGround } from './combatGround.js';
 import type { Path } from './victoryPaths.js';
@@ -31,9 +32,16 @@ export function wartimeSummary(state: GameState): EventNotice[] {
   if (state.winner) return [];
   const player = state.civs.find(civ => civ.isHuman)!;
   if (isEliminated(state, player)) return [];
-  const rivals = wartimeOpponents(state, player.id).map(civ => nation(state, civ.id));
+  const opponents = wartimeOpponents(state,player.id);
+  const rivals = opponents.map(civ => nation(state,civ.id));
+  const aims = opponents.flatMap(civ => {
+    const pair = relation(state,player.id,civ.id);
+    if (!pair.warAim || !pair.aggressor) return [];
+    const prefix = opponents.length > 1 ? nation(state,civ.id).name + ' · ' : 'Stated war aim: ';
+    return [prefix + aimTerms(state,pair.warAim,nation(state,pair.aggressor).name,true)];
+  });
   return rivals.length ? [{ title: 'You are at war with ' + list.format(rivals.map(civ => civ.name)),
-    body: 'Your units and cities are open to attack.', pictures: rivals.map(portrait), urgent: true }] : [];
+    body: ['Your units and cities are open to attack.', ...aims].join(' '), pictures: rivals.map(portrait), urgent: true }] : [];
 }
 
 export function majorEvents(before: GameState, state: GameState, events: SimEvent[]) {
@@ -43,6 +51,17 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
   const notices: (EventNotice & VictoryNews & { civIds: string[]; diplomatic?: true; dispatchFrom?: string })[] = [];
   const report = (title: string, body: string, src: string, urgent = false, civIds = [player], journalOnlyBetweenTurns = false, news:VictoryNews = {}) =>
     notices.push({ title, body, pictures: [{ src }], urgent, civIds, journalOnlyBetweenTurns, ...news });
+  for (const offer of before.pendingOffers ?? []) {
+    if (!offer.settleAim || !offer.aim || ![offer.fromCivId,offer.toCivId].includes(player) ||
+        state.pendingOffers?.some(next => next.id === offer.id) ||
+        events.some(e => e.type === 'DIPLOMACY_OFFER_RESOLVED' && e.offerId === offer.id)) continue;
+    const other = offer.fromCivId === player ? offer.toCivId : offer.fromCivId;
+    if (relation(state,player,other).status !== 'war') continue;
+    const reason = offer.expiresTurn < state.turn ? 'The response deadline passed.' : offerBlock(state,offer);
+    if (reason) notices.push({title:'Peace proposal lapsed', body:aimName(before,offer.aim) + ' · ' + reason +
+      ' Open the court to review the current peace terms.', pictures:[portrait(nation(state,other))],
+      civIds:[player,other],diplomatic:true,historyOnly:true});
+  }
   const rivals = state.civs.filter(civ => civ.id !== player && civ.templateId !== 'barbarians');
   for (const civ of rivals) {
     if (!relation(before, player, civ.id).met && relation(state, player, civ.id).met) {
@@ -129,7 +148,10 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           : (alliance ? 'Alliance with ' : 'Peace with ') + rival.name;
         const body = war ? 'Your units and cities are open to attack. Trade agreements with ' + rival.name + ' have ended.'
           : alliance ? 'Your alliance shares every city location on the map.' : 'Hostilities have ended. Your peace treaty shares every city location.';
-        notices.push({ title, body:withMotive(body), diplomatic:true, pictures: [portrait(rival)], urgent: war,
+        const claimant = war ? event.civId : relation(before,event.civId,event.targetCivId).aggressor;
+        const terms = event.aim && claimant && (war || event.settleAim)
+          ? ' ' + (war ? 'Stated war aim: ' : 'Settlement: ') + aimTerms(state,event.aim,nation(state,claimant).name,war) : '';
+        notices.push({ title, body:withMotive(body + terms), diplomatic:true, pictures: [portrait(rival)], urgent: war,
           ...(war && event.targetCivId === player && {dispatchFrom:event.civId}), civIds: [event.civId, event.targetCivId] });
         break;
       }
@@ -185,7 +207,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           e.type === 'SITE_DISCOVERED' && e.site === 'camp' && e.pos.x === event.pos.x && e.pos.y === event.pos.y))
           report(event.name + ' founded', state.cities[event.cityId]!.isCapital ?
             'Choose what your capital will build and which discovery your people will research. Both advance as you end turns.' :
-            'Your settlers have established a new city.', art('actions', 'found_city'));
+            'Your settlers have established a new city.', art('actions', 'found_city'), false, [player], false, {historyOnly:true});
         break;
       case 'ARMY_FORMED':
         if (state.units[event.armyId]?.ownerCivId === player)
@@ -250,8 +272,10 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         notices.push({
           title: demand ? rival.name + ' demands ' + event.offer.terms!.request.gold + ' gold' : rival.name + ' sent a ' + kindLabel + ' proposal',
           body: demand ? [diplomaticMotive(event.offer.motive), 'Respond in Diplomacy by the end of turn ' + event.offer.expiresTurn + '. Refusal will be remembered.'].filter(Boolean).join(' ')
-            : rival.leader + ' awaits your response in Diplomacy (expires turn ' + event.offer.expiresTurn + ').',
-          urgent: true,
+            : rival.leader + (event.offer.settleAim && event.offer.aim ? ' proposes peace over ' + aimName(state,event.offer.aim) + '. Review the terms in Diplomacy' : ' awaits your response in Diplomacy') +
+              ' (expires turn ' + event.offer.expiresTurn + ').',
+          urgent: !event.offer.settleAim,
+          ...(event.offer.settleAim && {historyOnly:true}),
           pictures: [portrait(rival)],
           civIds: [player, event.offer.fromCivId],
           diplomatic: true,

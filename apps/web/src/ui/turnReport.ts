@@ -26,9 +26,9 @@ export function upcomingProjects(state: GameState) {
 }
 
 // Called with the viewing seat's journal, including on shared tables and after loading a save.
-export function renderTurnReport(state: GameState, recent: HistoryEntry[], openCounsel: () => void) {
+export function renderTurnReport(state: GameState, recent: HistoryEntry[], openCounsel: () => void, openCity: (id:string) => void) {
   const fragment = document.createDocumentFragment();
-  const add = (label: string, lines: {title: string; body: string}[]) => {
+  const add = (label: string, lines: {title: string; body: string; cityId?:string}[]) => {
     if (!lines.length) return;
     const heading = document.createElement('h3'), list = document.createElement('ol');
     heading.textContent = label;
@@ -40,6 +40,16 @@ export function renderTurnReport(state: GameState, recent: HistoryEntry[], openC
         const detail = document.createElement('p');
         detail.textContent = line.body;
         row.append(detail);
+      }
+      if (line.cityId) {
+        const city = state.cities[line.cityId];
+        if (city && city.ownerCivId === state.civs.find(c => c.isHuman)?.id) {
+          const button = document.createElement('button');
+          button.className = 'counsel-link';
+          button.textContent = 'Review ' + city.name;
+          button.onclick = () => openCity(city.id);
+          row.append(button);
+        }
       }
       list.append(row);
     }

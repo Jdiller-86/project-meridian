@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseCivilization, openSetupOptions } from './enter-campaign.mjs';
+import { endTurn, chooseCivilization, openSetupOptions } from './enter-campaign.mjs';
 
 for (const width of [390, 1280]) {
   test('players choose a civilization and inspect research advice at ' + width, async ({ page },info) => {
@@ -28,10 +28,12 @@ for (const width of [390, 1280]) {
     await page.screenshot({path:info.outputPath('opening-orders.png')});
     await expect(page.locator('#turn-decisions')).toBeHidden();
     await page.locator('#btn-found-city').click();
-    await page.getByRole('button', {name:'Acknowledge'}).click();
+    await expect(page.locator('#map-orders-title')).toContainText('Athens');
+    await page.locator('#btn-review-orders').click();
     const orders = page.locator('#turn-decisions');
     await expect(orders).toContainText('Athens');
     await orders.getByRole('button', {name: /Choose research/}).click();
+    await page.locator('[data-map-order=tree]').click();
     const pottery = page.locator('[data-tech="pottery"]');
     const views = page.locator('#tech-modal .era-nav');
     const lockedDiscovery = page.locator('[data-tech="monarchy"]');
@@ -87,14 +89,14 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#map-tooltip')).toBeHidden();
     await research.focus();
     await page.keyboard.press('Enter');
-    await expect(orders).not.toContainText('Choose research');
     await expect(page.locator('#btn-tech')).toContainText('Pottery');
-    await orders.getByRole('button', {name: 'Back to map'}).click();
-    await page.locator('#btn-end-turn').click();
+    await page.locator('#btn-review-orders').click();
+    await expect(orders).not.toContainText('Choose research');
     await expect(orders).toContainText('Choose production');
     await expect(orders).toContainText('1 unit awaits orders');
     await expect(page.locator('#hud-turn')).toHaveText('1');
     await orders.getByRole('button', {name: /Choose production/}).click();
+    await page.locator('[data-map-order=catalogue]').click();
     const scout = page.getByRole('button', {name: 'Queue Scout', exact: true});
     await expect(scout).toHaveAccessibleDescription(/Find city sites.*12 production · About \d+ turns? to finish/);
     await expect(page.locator('#production-cost-scout')).toBeVisible();
@@ -168,10 +170,9 @@ test('completed research and the last build prompt again on return from AI turns
   await page.reload();
   await page.locator('#start-continue').click();
   const orders = page.locator('#turn-decisions');
-  await page.locator('#btn-end-turn').click();
+  await endTurn(page);
   await expect(orders).not.toContainText('Choose research');
   await expect(orders).not.toContainText('Choose production');
-  await page.locator('#decision-end').click();
   const report = page.getByRole('alertdialog');
   await expect(report.getByRole('heading')).toHaveText('Pottery discovered');
   await expect(report).toContainText('Technology completed');
@@ -192,12 +193,14 @@ test('completed research and the last build prompt again on return from AI turns
   await expect(report.getByRole('heading')).toHaveText('Pottery discovered');
   await expect(orders).toBeHidden();
   await report.getByRole('button', { name: 'Acknowledge' }).click();
+  await page.locator('#btn-review-orders').click();
   await expect(orders).toBeVisible();
   await expect(report).toBeHidden();
   await expect(orders).toContainText('Turn 2');
   await expect(orders).toContainText('Choose research');
   await expect(orders).toContainText('Choose production');
   await orders.getByRole('button', {name: /Choose production/}).click();
+  await page.locator('[data-map-order=catalogue]').click();
   const completed = page.locator('#city-active-prod .city-entry');
   await expect(completed.locator('strong')).toHaveText('Warrior');
   await expect(completed).toContainText('Last completed · Turn 1');
@@ -206,7 +209,9 @@ test('completed research and the last build prompt again on return from AI turns
   await expect(page.locator('#city-active-prod h4')).toHaveText('Scout');
   await expect(completed.locator('strong')).toHaveText('Warrior');
   await page.keyboard.press('Escape');
+  await page.locator('#btn-review-orders').click();
   await orders.getByRole('button', {name: /Choose research/}).click();
+  await page.locator('[data-map-order=tree]').click();
   await expect(page.locator('[data-tech="pottery"]')).toHaveClass(/researched/);
 });
 
@@ -220,8 +225,7 @@ test('a civic completion offers three governments before research orders', async
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   const report = page.getByRole('alertdialog');
   await expect(report).toHaveAccessibleName('Civic completed Monarchy researched');
   await expect(report).not.toContainText('enters the Medieval Era');
@@ -243,8 +247,10 @@ test('a civic completion offers three governments before research orders', async
   await expect(page.locator('#turn-decisions')).toBeHidden();
   await page.screenshot({path:info.outputPath('medieval-government.png')});
   await council.getByRole('button',{name:'Adopt Merchant League'}).click();
+  await page.locator('#btn-review-orders').click();
   await expect(page.locator('#turn-decisions')).toContainText('Choose research');
   await page.locator('#turn-decisions').getByRole('button', {name: /Choose research/}).click();
+  await page.locator('[data-map-order=tree]').click();
   const government = page.locator('#tree-government');
   await government.locator('summary').click();
   await expect(government.locator('summary')).toContainText('Merchant League');
@@ -280,20 +286,22 @@ test('Rome earns its first government through research and can defer the choice 
   await expect(governments.locator('summary')).toContainText('Local rule');
   await expect(governments.getByRole('button',{name:/^Adopt /})).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   await page.getByRole('button',{name:'Acknowledge'}).click();
   const picker = page.getByRole('dialog',{name:'Choose a government'});
   await expect(picker).toContainText('Code of Laws');
   await expect(picker.getByRole('button',{name:/^Adopt /})).toHaveCount(3);
   await picker.getByRole('button',{name:'Decide later'}).click();
+  await page.locator('#btn-review-orders').click();
   await expect(orders).toBeVisible();
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#hud:not([inert])').waitFor();
+  await page.locator('#btn-review-orders').click();
   await expect(orders).toBeVisible();
   await expect(picker).toBeHidden();
   await orders.getByRole('button',{name:/Choose research/}).click();
+  await page.locator('[data-map-order=tree]').click();
   await governments.locator('summary').click();
   await expect(governments.getByRole('button',{name:/^Adopt /})).toHaveCount(3);
 });

@@ -3,7 +3,7 @@ import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
 import type { AiOperation, City, Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { atWar, civPower, hasActiveTruce, relation } from '../systems/diplomacy.js';
 import { knownPower, warDesire } from './warPlanning.js';
-import { siteDefense } from '../systems/combat.js';
+import { computeEffectiveStrength, siteDefense } from '../systems/combat.js';
 import { findPath, routeTurns } from '../systems/pathfinding.js';
 import { CULTURAL_TARGET, isEliminated, originalCapitalIds } from '../systems/victory.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
@@ -101,24 +101,27 @@ export function canIntervene(state: GameState, civ: Civilization, city: City, ow
   if (window <= 0 || !knowsCity(civ,city,state.map.width)) return false;
   const tile = state.map.tiles[city.pos.y * state.map.width + city.pos.x]!;
   const visible = hasBit(civ.visibleBitset,tile.y * state.map.width + tile.x);
-  let resistance = 0;
+  let resistance = 0, defenders = 1;
   if (visible) {
     const militia = siteDefense(state,tile);
     if (militia) resistance += militia.base.strength * militia.hp / militia.base.hp;
     for (const guard of Object.values(state.units)) {
       if (guard.ownerCivId !== owner.id || guard.transportId || dist(state,guard.pos,city.pos)) continue;
-      resistance += UNITS_BY_ID[guard.typeId]!.defense * (guard.isArmy ? BALANCE.combat.armyMultiplier : 1) * guard.hp / guard.maxHp;
+      defenders++;
+      resistance += computeEffectiveStrength(state,guard,false,tile).strength * guard.hp / guard.maxHp;
     }
   }
-  let strength = 0, canCapture = false;
+  let strength = 0, assaults = 0;
   for (const unit of troops) {
     const def = UNITS_BY_ID[unit.typeId]!;
     if (unit.ownerCivId !== civ.id || unit.transportId || unit.resting || !def.attack || def.domain !== 'land') continue;
     const path = findPath(state,unit.id,city.pos,civ);
-    if (!path?.path.length || (routeTurns(state,[unit],path.path).at(-1) ?? Infinity) > window) continue;
+    if (!path?.path.length) continue;
+    const arrival = routeTurns(state,[unit],path.path).at(-1) ?? Infinity;
+    if (arrival > window) continue;
     strength += def.attack * (unit.isArmy ? BALANCE.combat.armyMultiplier : 1) * unit.hp / unit.maxHp;
-    if (!def.rangedShot) canCapture = true;
-    if (canCapture && strength >= resistance) return true;
+    if (!def.rangedShot) assaults += (window - arrival + 1) * (def.attacksPerTurn ?? 1);
+    if (assaults >= defenders && strength >= resistance) return true;
   }
   return false;
 }
@@ -162,8 +165,7 @@ export function selectOperationTarget(
       if (state.turn < 14 || pair.status !== 'peace' || (pair.friendshipUntil ?? 0) > state.turn || hasActiveTruce(pair, state.turn))
         continue;
       const isVictoryThreat =
-        owner.arrivalTurn !== undefined ||
-        owner.spaceshipModules.length >= 3 ||
+        (city.id === 'city_' + owner.templateId + '_1' && (owner.arrivalTurn !== undefined || owner.spaceshipModules.length >= 3)) ||
         (visible && (!!city.wonders?.includes('apollo_program') || !!city.wonders?.includes('united_nations') ||
           city.productionQueue[0]?.id === 'world_bank'));
       // Prepare a war only against a rival the war planner is close to choosing;

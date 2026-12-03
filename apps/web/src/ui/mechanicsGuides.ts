@@ -22,7 +22,7 @@ export const mechanicsGuides: Guide[] = [
       ['Ask the High Council', 'Open Advisors and choose an office. Read its recommended order and the reason for it. Follow the proposal to its controls or leave it for later. The advisor portraits beside research, production and improvement choices explain the alternatives.'],
       ['Major events', 'Discoveries, declarations of war and other milestones pause play. Select Acknowledge or press Escape to read the next report and return to your orders. Open Event history beside the map to revisit reports by turn.'],
       ['Save and resume', 'Continue reopens your latest campaign. Use Save game to keep a named position. Load game lets you export a save or import a campaign file on another device. If the map is blank or distorted, open Settings and choose Compatibility renderer. You can also change sound levels and tutorial hints there.'],
-      ['Before you end the turn', 'Choose research for your scholars and production for each idle city. Back to map lets you return to these choices later. End Turn shows any outstanding orders, including units that can still move. You can review them or end the turn anyway.'],
+      ['Before you end the turn', 'Choose research for your scholars and production for each idle city. Back to map lets you return to these choices later. The turn button points to an open decision or the next unit and counts the remaining actions. Skip turn lets one unit stay in place until its next turn. Use the arrow beside the turn button to review your orders or end early.'],
     ],
     related: ['mechanics/movement', 'mechanics/growth', 'mechanics/research', 'mechanics/victory'],
   },

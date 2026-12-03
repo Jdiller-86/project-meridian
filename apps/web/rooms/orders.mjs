@@ -20,7 +20,7 @@ const fields = {
   MOVE_UNIT:{...unit,path:z.array(coord).min(1).max(1024),moveStack:z.boolean().optional(),queue:z.boolean().optional()},
   SET_AUTO_EXPLORE:{...unit,enabled:z.boolean()}, UPGRADE_UNIT:{...unit,targetTypeId:id},
   CANCEL_MOVE:unit, ATTACK_TILE:{attackerId:id,target:coord,surpriseWarOn:id.optional()}, FORM_ARMY:{tile:coord,unitTypeId:id},
-  REST_UNIT:unit, WAKE_UNIT:unit, FORTIFY_UNIT:unit, FOUND_CITY:{settlerId:id,name:z.string().trim().min(1).max(64).optional()},
+  SKIP_UNIT_TURN:unit, REST_UNIT:unit, WAKE_UNIT:unit, FORTIFY_UNIT:unit, FOUND_CITY:{settlerId:id,name:z.string().trim().min(1).max(64).optional()},
   SET_PRODUCTION:production, QUEUE_PRODUCTION:production,
   EDIT_QUEUE:{...city,index:z.number().int().nonnegative(),action:z.enum(['earlier','later','remove'])},
   TOGGLE_WORK_TILE:{...city,tile:coord}, IMPROVE_TILE:{...city,tile:coord}, RUSH_BUY:city, BUY_UNIT:{...city,unitTypeId:id},

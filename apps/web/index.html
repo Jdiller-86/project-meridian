@@ -90,7 +90,6 @@
             <button id="btn-settings" class="hud-btn icon-control" aria-haspopup="dialog" aria-label="Settings" data-label="Settings" data-tip="Settings"><img src="/assets/ui/icons/frames/production.png" alt="" /></button>
             <button id="btn-mute" class="hud-btn icon-control" aria-pressed="false" aria-label="Mute game sounds" data-label="Sound" data-tip="Mute game sounds"><img src="/assets/ui/controls/frames/ctrl_audio_on.png" alt="" /></button>
           </span>
-          <button id="btn-next-unit" class="hud-btn hidden">Next Unit</button>
           <button id="btn-save" class="hud-btn icon-control" aria-label="Save game" data-label="Save" data-tip="Save game"><img src="/assets/ui/controls/frames/ctrl_save.png" alt="" /></button>
           <button id="btn-load" class="hud-btn icon-control" aria-label="Load saved game" data-label="Load" data-tip="Load saved game"><img src="/assets/ui/controls/frames/ctrl_load.png" alt="" /></button>
           <button id="btn-main-menu" class="hud-btn icon-control" aria-label="Main menu" data-label="Main menu" data-tip="Save and return to main menu"><img src="/assets/ui/controls/frames/ctrl_menu.png" alt="" /></button>
@@ -204,6 +203,7 @@
               <button id="btn-upgrade" class="hud-btn" type="button" aria-describedby="upgrade-note"><img class="medal" alt="" /><span></span></button>
               <small id="upgrade-note"></small>
             </span>
+            <button id="btn-skip-unit" class="hud-btn" data-tip="Stay here for this turn. This unit will be ready again next turn." hidden>Skip turn</button>
             <button id="btn-rest" class="hud-btn" hidden><img class="medal" src="/assets/ui/actions/frames/rest.png" alt="" /><span>Rest</span></button>
           </div>
           <div class="unit-location">
@@ -223,7 +223,13 @@
           <span>Drag to pan</span>
           <span>Wheel or pinch to zoom</span>
         </div>
-        <button id="btn-end-turn" data-tip="Finish your turn so cities can build and research can advance. If a decision needs your attention, you’ll see it first." class="end-turn"><img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" /><span>End Turn</span></button>
+        <div class="turn-control" role="group" aria-label="Turn actions">
+          <button id="btn-review-orders" class="hud-btn" aria-haspopup="dialog" aria-controls="turn-decisions" aria-label="Review remaining orders" data-tip="Review remaining orders or end the turn early." hidden>▾</button>
+          <button id="btn-end-turn" class="end-turn" type="button">
+            <img class="medal" src="/assets/ui/actions/frames/end_turn.png" alt="" />
+            <small id="turn-order-count" hidden></small><span>End Turn</span>
+          </button>
+        </div>
       </footer>
     </div>
 
@@ -382,6 +388,7 @@
             </section>
             <section><h3 id="result-nations-label">Civilizations at the finish</h3><ul id="result-nations"></ul></section>
           </div>
+          <section id="result-turns" hidden><h3>Turning points</h3><ol></ol></section>
           <h3>Your empire at the finish</h3><div id="empire-stats"></div>
         </section>
         <section id="report-nations" hidden><h3>Compare civilizations</h3><div class="report-options" id="nation-metrics" role="group" aria-label="Statistics category"></div><div class="report-table-scroll" tabindex="0" aria-label="Civilization statistics"><table id="nation-table"></table></div></section>
@@ -434,7 +441,8 @@
             </details>
             <div class="dip-negotiations">
               <section aria-labelledby="dip-treaties"><h4 id="dip-treaties">Diplomatic actions</h4><div id="dip-envoys"></div><p id="dip-treaty-note"></p><div class="dip-buttons"><button id="dip-treaty-action" class="hud-btn" type="button"></button><button id="dip-war" class="dip-danger" type="button" aria-controls="dip-war-review">Declare war</button></div>
-                <div id="dip-war-review" hidden><p id="dip-war-terms"></p><div class="dip-buttons"><button id="dip-cancel" class="hud-btn" type="button">Stay at peace</button><button id="dip-confirm" class="dip-danger" type="button">Confirm war</button></div></div>
+                <div id="dip-settlement"></div>
+                <div id="dip-war-review" hidden><p id="dip-war-terms"></p><p id="dip-aim-terms" hidden></p><div class="dip-buttons"><button id="dip-cancel" class="hud-btn" type="button">Stay at peace</button><button id="dip-confirm" class="dip-danger" type="button">Confirm war</button><button id="dip-confirm-aim" class="dip-danger" type="button" hidden></button></div></div>
               </section>
               <section aria-labelledby="dip-trade-title"><h4 id="dip-trade-title">Negotiating table</h4><p id="dip-trade-note"></p>
                 <form id="dip-form">
@@ -465,6 +473,7 @@
           <summary><img src="/assets/ui/icons/frames/victory.png" alt="" width="26" height="26" /><strong>Victory counsel</strong><span id="counsel-favored"></span></summary>
           <p id="counsel-reason"></p>
           <p class="counsel-next"><strong>Next step</strong> <span id="counsel-next"></span></p>
+          <p id="counsel-tradeoff" hidden></p>
           <div class="counsel-actions"><button type="button" class="hud-btn" id="counsel-review" aria-haspopup="dialog" hidden></button><button type="button" class="counsel-link" id="counsel-plan" aria-controls="victory-screen" aria-haspopup="dialog"></button></div>
           <details id="counsel-alternative" hidden><summary></summary><p></p>
             <div class="counsel-actions"><button type="button" class="hud-btn" id="counsel-alternative-map" hidden></button><button type="button" class="counsel-link" aria-controls="victory-screen" aria-haspopup="dialog"></button></div>
@@ -504,7 +513,7 @@
       <div class="folio-body"><header class="modal-header"><h2 id="decision-title">Your orders</h2><span id="decision-turn"></span></header>
         <div id="decision-list"></div>
         <details id="decision-report" hidden><summary></summary><div></div></details>
-        <footer><button id="decision-map" class="hud-btn" type="button">Back to map</button><button id="decision-end" class="hud-btn" type="button" hidden>End turn anyway</button></footer>
+        <footer><button id="decision-map" class="hud-btn" type="button">Back to map</button><button id="decision-end" class="hud-btn" type="button">End turn now</button></footer>
       </div>
     </dialog>
     <dialog id="rally-roster" class="folio" aria-labelledby="rally-title">

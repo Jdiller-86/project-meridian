@@ -1,3 +1,4 @@
+import { endTurn } from './enter-campaign.mjs';
 import {expect,test} from '@playwright/test';
 import {enterCampaign} from './enter-campaign.mjs';
 
@@ -65,8 +66,7 @@ test('commissioning a paved route explains its price, resumes construction and o
   await page.addLocatorHandler(page.locator('#event-notice[open]'),()=>page.getByRole('button',{name:'Acknowledge',exact:true}).click(),{noWaitAfter:true});
   async function finishTurn(expectedStep) {
     await city.locator('#btn-close-city').click();
-    await page.locator('#btn-end-turn').click();
-    if (await page.locator('#decision-end').isVisible()) await page.locator('#decision-end').click();
+    await endTurn(page);
     await expect.poll(() => page.evaluate(async () =>
       (await (await import('/src/storage/saveStore.ts')).loadGameState('autosave')).cities.city_rome_1.tradeRoutes?.[0]?.step),
       {timeout:30000}).toBe(expectedStep);

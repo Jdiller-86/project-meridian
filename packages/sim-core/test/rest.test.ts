@@ -69,3 +69,16 @@ it('adds the same small bonus in the field, in friendly territory, and in a frie
     expect(healingPerTurn(state, unit, true)).toBe(base + HEALING.restBonusHp);
   }
 });
+
+it('skips only the selected unit until its next turn and preserves normal idle healing', () => {
+  const {state, unit} = campaign();
+  const order = {type:'SKIP_UNIT_TURN', unitId:unit.id} as const;
+  const skipped = applyCommand(state,order);
+  expect(skipped.events).toEqual([{type:'UNIT_SKIPPED',unitId:unit.id}]);
+  expect(skipped.nextState.units[unit.id]).toMatchObject({movesLeft:0, fortified:false, pos:unit.pos});
+  expect(applyCommand(skipped.nextState,order).events[0]?.type).toBe('COMMAND_REJECTED');
+  expect(applyCommand(skipped.nextState,{type:'FORTIFY_UNIT',unitId:unit.id}).events[0]?.type).toBe('COMMAND_REJECTED');
+  const saved = restoreGameState(JSON.parse(JSON.stringify(skipped.nextState)));
+  const end = {type:'END_TURN', civId:unit.ownerCivId} as const;
+  expect(applyCommand(saved,end).nextState.units[unit.id]).toEqual(applyCommand(state,end).nextState.units[unit.id]);
+});

@@ -10,12 +10,12 @@ export interface RivalDeadline {
 }
 
 /** Both final projects are announced to every court. Only charted capitals can be located. */
-export function rivalDeadlines(state: GameState, viewer: Civilization): RivalDeadline[] {
+export function rivalDeadlines(state: GameState, viewer: Civilization, includeViewer = false): RivalDeadline[] {
   if (state.scenarioId || state.conquestOnly || state.winner) return [];
   const rows: RivalDeadline[] = [];
   for (const [seat, rival] of state.civs.entries()) {
-    if (rival.id === viewer.id || rival.templateId === 'barbarians') continue;
-    const name = relation(state, viewer.id, rival.id).met ? CIVS_BY_ID[rival.templateId]!.name : 'A distant civilization';
+    if ((!includeViewer && rival.id === viewer.id) || rival.templateId === 'barbarians') continue;
+    const name = rival.id === viewer.id || relation(state, viewer.id, rival.id).met ? CIVS_BY_ID[rival.templateId]!.name : 'A distant civilization';
     const original = state.cities['city_' + rival.templateId + '_1'];
     if (rival.arrivalTurn !== undefined && original?.ownerCivId === rival.id) {
       rows.push({

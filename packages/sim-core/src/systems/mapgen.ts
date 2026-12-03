@@ -670,6 +670,7 @@ export function restoreGameState(saved: GameState): GameState {
         id === u.id &&
         UNITS_BY_ID[u.typeId] &&
         Number.isFinite(u.movesLeft) &&
+        (u.skippedMoves === undefined || (Number.isFinite(u.skippedMoves) && u.skippedMoves > 0 && u.movesLeft === 0)) &&
         (u.autoExplore === undefined || (u.autoExplore === true && UNITS_BY_ID[u.typeId]!.canAutoExplore &&
           !u.fortified && !u.resting && !u.transportId && !u.march)) &&
         (u.march === undefined || (u.march && !u.transportId && !u.resting && !u.fortified &&

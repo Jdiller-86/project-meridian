@@ -35,7 +35,7 @@ export function supplyPartner(state: GameState, civId: string, resource: Resourc
 }
 
 export function supplyChanges(before: GameState, state: GameState, civ: Civilization) {
-  const changes: {title:string; body:string}[] = [];
+  const changes: {title:string; body:string; cityId:string}[] = [];
   for (const city of Object.values(state.cities)) {
     const previous = before.cities[city.id], order = city.productionQueue[0];
     if (city.ownerCivId !== civ.id || previous?.ownerCivId !== civ.id || order?.kind !== 'unit' ||
@@ -56,11 +56,11 @@ export function supplyChanges(before: GameState, state: GameState, civ: Civiliza
         const note = 'Your ' + RESOURCES_BY_ID[deal.resource]!.name + ' import from ' + CIVS_BY_ID[supplier.templateId]!.name + ' ended.';
         if (!reasons.includes(note)) reasons.push(note);
       }
-      changes.push({title:city.name + ' paused ' + name, body:'Needs ' + details.map(d=>d.name).join(', ') + '. ' +
+      changes.push({cityId:city.id, title:city.name + ' paused ' + name, body:'Needs ' + details.map(d=>d.name).join(', ') + '. ' +
         reasons.concat('Review the order in the city workshop.').join(' ')});
     } else if (!missing.length && !block && productionBlock(before,previous,order) === 'waiting') {
       const resources = new Intl.ListFormat('en').format(prior.map(id=>RESOURCES_BY_ID[id]!.name));
-      changes.push({title:city.name + ' resumed ' + name, body:resources + (prior.length === 1 ? ' is' : ' are') +
+      changes.push({cityId:city.id, title:city.name + ' resumed ' + name, body:resources + (prior.length === 1 ? ' is' : ' are') +
         ' available again. The existing order can continue.'});
     }
   }

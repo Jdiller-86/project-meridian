@@ -1,3 +1,4 @@
+import { endTurn } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 test('incoming war and denunciation interrupt the AI replay, and a fresh war cannot be ended at once', async ({ page }) => {
@@ -7,7 +8,7 @@ test('incoming war and denunciation interrupt the AI replay, and a fresh war can
   await page.reload();
   await page.locator('#start-continue').click();
   await page.locator('#hud:not([hidden])').waitFor();
-  await page.locator('#btn-end-turn').click();
+  await endTurn(page);
   const notice = page.getByRole('alertdialog');
   await expect(notice.getByRole('heading')).toHaveText('Pottery discovered');
   await page.getByRole('button', { name: 'Acknowledge' }).click();
@@ -23,8 +24,7 @@ test('incoming war and denunciation interrupt the AI replay, and a fresh war can
     await notice.getByRole('button', { name: 'Acknowledge' }).click();
   }
   expect(opponents.sort()).toEqual(['Egypt', 'Rome']);
-  await expect(page.locator('#turn-decisions')).toBeVisible();
-  await page.locator('#decision-map').click();
+  await expect(page.locator('#turn-decisions')).toBeHidden();
   await page.getByRole('button', {name: 'At war with Rome', exact: true}).click();
   await expect(page.locator('#dip-nation')).toHaveText('Rome');
   // A court that has just declared war will not discuss peace yet; the screen says why.

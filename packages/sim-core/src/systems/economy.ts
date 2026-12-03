@@ -717,7 +717,8 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     if (unit.ownerCivId !== civId) continue;
     const def = UNITS_BY_ID[unit.typeId];
     const maxMove = def ? maxMoves(civ, def.id) : 1;
-    const wasIdle = unit.movesLeft === maxMove || unit.fortified;
+    const wasIdle = (unit.skippedMoves ?? unit.movesLeft) === maxMove || unit.fortified;
+    delete unit.skippedMoves;
     unit.attacksUsed = 0;
     unit.movesLeft = unit.transportId ? 0 : maxMove;
 

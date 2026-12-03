@@ -1,4 +1,7 @@
 import './hudLayout.css';
+import { missingSupply } from './productionSupply.js';
+import { orderName } from './cityPlanning.js';
+import { MapOrders } from './MapOrders.js';
 import { recentReports, renderTurnReport } from './turnReport.js';
 import { campaignDate } from './campaignYear.js';
 import { CityOverview } from './CityOverview.js';
@@ -67,6 +70,7 @@ function yieldMedal(id: string, label: string, value: string | number) {
 }
 
 export interface HudActions {
+  locate: (pos: GridCoord) => () => void;
   history: () => import('./eventHistory.js').HistoryEntry[];
   takeSharedRecap?: () => import('./eventHistory.js').HistoryEntry[];
   onReviewUpgrades: () => void;
@@ -85,6 +89,7 @@ export interface HudActions {
 export class HudController {
   private state: GameState;
   private selectedUnitId: string | null = null;
+  readonly mapOrders: MapOrders;
   private readonly cities: CityScreen;
   private readonly cityOverview: CityOverview;
   private readonly diplomacy: DiplomacyScreen;
@@ -97,7 +102,6 @@ export class HudController {
   private readonly scienceEl = document.getElementById('hud-science')!;
   private readonly inboxBtn = document.querySelector<HTMLButtonElement>('#btn-diplomacy-inbox')!;
   private readonly techBtn = document.getElementById('btn-tech')!;
-  private readonly nextUnitBtn = document.getElementById('btn-next-unit')!;
   private readonly endTurnBtn = document.getElementById('btn-end-turn')!;
   private readonly tileReadout = document.getElementById('tile-readout')!;
   private readonly coordEl = document.getElementById('hud-coord')!;
@@ -139,6 +143,7 @@ export class HudController {
   private readonly upgradeBtn = document.querySelector<HTMLButtonElement>('#btn-upgrade')!;
   private readonly autoExploreBtn = document.querySelector<HTMLButtonElement>('#btn-auto-explore')!;
   private readonly cancelRoute = document.getElementById('btn-cancel-route')!;
+  private readonly skipBtn = document.querySelector<HTMLButtonElement>('#btn-skip-unit')!;
   private readonly restBtn = document.querySelector<HTMLButtonElement>('#btn-rest')!;
   private readonly fortifyBtn = document.getElementById('btn-fortify')!;
 
@@ -151,6 +156,7 @@ export class HudController {
     pos => this.actions.onSelectUnit(null, pos),
     (cityId, itemId) => this.cities.reviewProduction(cityId, itemId),
     () => this.council.open(true),
+    () => this.actions.history(),
   );
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),
@@ -196,9 +202,16 @@ export class HudController {
       document.getElementById('loyalty-done')!.onclick=()=>{this.closeSurvey();document.querySelector<HTMLElement>('#app canvas')?.focus();};
       back.focus({preventScroll:true});
     }, showMap, (partner,resource) => this.diplomacy.openTradeFor(partner,resource));
+    this.mapOrders = new MapOrders(() => this.state, actions.dispatch, {
+      openWorkshop: cityId => this.cities.open(cityId, 'production'),
+      openTree: () => this.techTree.open(this.state, !this.human.activeTechId),
+      locate: actions.locate,
+      negotiate: (partner, resource) => this.diplomacy.openTradeFor(partner, resource),
+    });
     this.cityOverview = new CityOverview(() => this.state, (cityId,page) => {
       this.actions.onSelectUnit(null,this.state.cities[cityId]!.pos);
       this.closeSurvey();
+      if (page === 'production') { this.openCityModal(cityId); return; }
       this.cities.open(cityId,page);
       document.querySelector<HTMLButtonElement>('#city-modal [data-section="' + page + '"]')?.focus({preventScroll:true});
     });
@@ -234,13 +247,11 @@ export class HudController {
       }
     }, actions.history, actions.campaignKey);
     document.getElementById('decision-map')!.onclick = () => this.decisions.close();
-    document.getElementById('decision-end')!.onclick = () => {
-      this.decisions.close();
-      this.actions.onEndTurn();
-    };
+    document.getElementById('decision-end')!.onclick = () => { this.decisions.close(); this.finishTurn(); };
+
     document.addEventListener('close', event => {
       if (event.target === this.decisions || !(event.target instanceof HTMLDialogElement)) return;
-      if (this.decisions.open || this.deferredPrompt) this.promptDecisions(this.decisions.open && this.reviewingEndTurn);
+      if (this.decisions.open || this.deferredPrompt) this.promptDecisions(this.decisions.open || this.deferredPrompt);
     }, true);
     this.updateMoveMode(false);
     this.bindEvents();
@@ -256,6 +267,7 @@ export class HudController {
     if (state !== this.state || selectedUnitId !== this.selectedUnitId) this.roster.hidePopover();
     this.state = state;
     this.selectedUnitId = selectedUnitId;
+    this.mapOrders.refresh();
     this.render();
     this.renderAlerts();
     this.council.refresh();
@@ -269,7 +281,7 @@ export class HudController {
     key.hidden=true;this.actions.onLoyaltySurvey('');
   }
   private deferredPrompt = false;
-  private reviewingEndTurn = false;
+
 
   private pendingChoices() {
     const choices: { icon: string; label: string; detail: string; visit: () => void }[] = [];
@@ -278,7 +290,7 @@ export class HudController {
       if (count) choices.push({ icon: 'science', label: 'Choose research',
         detail: this.state.turn === 1 ? 'Choose a discovery for your cities to study each turn.' :
             count === 1 ? '1 technology available' : count + ' technologies available',
-        visit: () => this.techTree.open(this.state, this.decisions.open) });
+        visit: () => this.mapOrders.openResearch() });
     }
     for (const city of Object.values(this.state.cities)) {
       if (city.ownerCivId !== this.human.id) continue;
@@ -297,15 +309,18 @@ export class HudController {
     return choices;
   }
 
-  promptDecisions(endTurn = false) {
+  promptDecisions(review = false) {
     if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman || isEliminated(this.state, this.human)) return;
+    if (!review && !this.actions.takeSharedRecap) return;
     if (document.querySelector('dialog[open]:not(#turn-decisions)')) {
       this.deferredPrompt = true;
       return;
     }
     this.deferredPrompt = false;
+    const recap = this.actions.takeSharedRecap?.() ?? [];
+    if (!review && !recap.length) return;
     const choices = this.pendingChoices();
-    if (endTurn) {
+    if (review) {
       const ready = Object.values(this.state.units).filter(u => u.ownerCivId === this.human.id && awaitsOrders(u));
       if (ready.length) choices.push({ icon: 'movement', label: 'Review units',
         detail: ready.length + (ready.length === 1 ? ' unit awaits orders.' : ' units await orders.'),
@@ -314,7 +329,6 @@ export class HudController {
           this.actions.onSelectUnit(ready[0]!.id, ready[0]!.pos);
         } });
     }
-    const recap = this.actions.takeSharedRecap?.() ?? [];
     if (recap.length && (choices.length || recap.some(entry => !entry.passiveRecap))) {
       const section = document.createElement('section');
       section.id = 'decision-recap';
@@ -333,7 +347,6 @@ export class HudController {
     }
     if (!choices.length && !document.getElementById('decision-recap')) {
       if (this.decisions.open) this.decisions.close();
-      else if (endTurn) this.actions.onEndTurn();
       return;
     }
     const report = this.decisions.querySelector<HTMLDetailsElement>('#decision-report')!;
@@ -349,13 +362,12 @@ export class HudController {
           report.querySelector('div')!.replaceChildren(renderTurnReport(this.state, entries, () => {
             this.decisions.close();
             this.openVictoryCounsel();
-          }));
+          }, id => { this.decisions.close(); this.openCityModal(id); }));
         }
       };
     }
-    this.reviewingEndTurn = endTurn;
+
     document.getElementById('decision-turn')!.textContent = 'Turn ' + this.state.turn;
-    document.getElementById('decision-end')!.hidden = !endTurn;
     const list = document.getElementById('decision-list')!;
     list.replaceChildren(...choices.map(choice => {
       const button = document.createElement('button');
@@ -363,7 +375,7 @@ export class HudController {
       label.textContent = choice.label;
       detail.textContent = choice.detail;
       button.append(choice.icon === 'movement' ? medal('actions', 'move_stack') : medal('icons', choice.icon), label, detail);
-      button.onclick = choice.visit;
+      button.onclick = () => { this.decisions.close(); choice.visit(); };
       return button;
     }));
     if (!this.decisions.open) this.decisions.showModal();
@@ -419,6 +431,9 @@ export class HudController {
       add(choice.icon === 'science' ? 'Choose tech' : choice.detail +
         (choice.icon === 'food' ? ' · Choose improvement' : ' · City idle'), choice.visit);
     for (const city of cities) {
+      const order = city.productionQueue[0];
+      if (order && missingSupply(this.state, this.human.id, order).length)
+        add(city.name + ' · ' + orderName(order) + ' needs supply', () => this.openCityModal(city.id));
       const loss=cityOutlook(this.state,city).loss;
       if (loss || city.loyalty<100) add(city.name + (loss ? ' · Loyalty falling' : ' · Loyalty '+city.loyalty+'/100'), () => {
         this.actions.onSelectUnit(null,city.pos);this.cities.open(city.id,'loyalty');
@@ -451,7 +466,10 @@ export class HudController {
   }
   openCityModal(cityId: string): void {
     this.closeSurvey();
-    this.cities.open(cityId);
+    const city = this.state.cities[cityId];
+    if (!city || city.ownerCivId !== this.human.id) return;
+    this.actions.onSelectUnit(null, city.pos);
+    this.mapOrders.openCity(cityId);
   }
 
   updateHover(info: HoverInfo | null): void {
@@ -533,11 +551,13 @@ export class HudController {
         `Tile (${unit.pos.x}, ${unit.pos.y})`;
   }
 
-  updateZoom(zoom: number): void {
-    this.zoomEl.textContent = `${zoom.toFixed(2)}x`;
+  updateZoom(zoom: number, strategic: boolean): void {
+    this.zoomEl.textContent = `${strategic ? 'Strategic · ' : ''}${zoom.toFixed(2)}x`;
   }
 
   setBusy(busy: boolean) {
+    if (busy) this.mapOrders.close(false);
+    document.getElementById('btn-review-orders')!.toggleAttribute('disabled', busy);
     this.endTurnBtn.toggleAttribute('disabled', busy || Boolean(this.state.winner));
     for (const button of document.querySelectorAll<HTMLButtonElement>('#endgame button'))
       button.disabled = busy;
@@ -623,18 +643,30 @@ export class HudController {
     }
   }
 
+  cycleUnit() {
+    if (this.endTurnBtn.hasAttribute('disabled')) return false;
+    const unit = nextReadyUnit(this.state, this.selectedUnitId);
+    if (!unit) return false;
+    this.actions.onSelectUnit(unit.id, unit.pos);
+    return true;
+  }
+
+  finishTurn() {
+    if (!this.endTurnBtn.hasAttribute('disabled')) this.actions.onEndTurn();
+  }
+
   private bindEvents(): void {
-    this.endTurnBtn.addEventListener('click', () => this.promptDecisions(true));
+    this.endTurnBtn.addEventListener('click', () => {
+      const choice = this.pendingChoices()[0];
+      if (choice) choice.visit();
+      else if (!this.cycleUnit()) this.finishTurn();
+    });
+    document.getElementById('btn-review-orders')!.onclick = () => this.promptDecisions(true);
     document.getElementById('btn-save')!.addEventListener('click', () => this.actions.onSave());
     document.getElementById('endgame-load')!.onclick = () => this.actions.onLoad();
     document.getElementById('btn-load')!.addEventListener('click', () => this.actions.onLoad());
 
-    this.nextUnitBtn.addEventListener('click', () => {
-      const next = nextReadyUnit(this.state, this.selectedUnitId);
-      if (next) this.actions.onSelectUnit(next.id, next.pos);
-    });
-
-    this.techBtn.addEventListener('click', () => this.techTree.open(this.state));
+    this.techBtn.addEventListener('click', () => this.human.activeTechId ? this.techTree.open(this.state) : this.mapOrders.openResearch());
 
 
     const placeRoster = () => {
@@ -659,6 +691,9 @@ export class HudController {
     };
     this.cancelRoute.onclick = () => {
       if (this.selectedUnitId) this.actions.dispatch({type:'CANCEL_MOVE', unitId:this.selectedUnitId});
+    };
+    this.skipBtn.onclick = () => {
+      if (this.selectedUnitId) this.actions.dispatch({type:'SKIP_UNIT_TURN', unitId:this.selectedUnitId});
     };
     this.restBtn.addEventListener('click', () => {
       const unit = this.selectedUnitId && this.state.units[this.selectedUnitId];
@@ -738,14 +773,24 @@ export class HudController {
     const readyCount = Object.values(this.state.units).filter(
       (u) => u.ownerCivId === this.human.id && awaitsOrders(u),
     ).length;
-    const ready = nextReadyUnit(this.state, this.selectedUnitId);
-    this.nextUnitBtn.textContent = readyCount ? `Next unit (${readyCount})` : 'Next unit';
-    this.nextUnitBtn.dataset.tip = readyCount
-      ? `${readyCount} ${readyCount === 1 ? 'unit still awaits' : 'units still await'} orders. Click or press N to cycle.`
-      : '';
-    this.nextUnitBtn.classList.toggle('hidden', !ready);
-    this.nextUnitBtn.classList.toggle('hud-btn-gold', Boolean(ready));
-    this.endTurnBtn.classList.toggle('hud-btn-ready', !ready && this.state.civs[this.state.activeCivIndex]?.isHuman === true);
+    const choices = this.pendingChoices();
+    const count = choices.length + readyCount;
+    const active = this.state.civs[this.state.activeCivIndex]?.isHuman && !this.state.winner;
+    const next = active ? choices[0] : undefined;
+    const label = next ? ({science:'Research', production:'Production', food:'Improve tile'}[next.icon] ?? next.label) :
+      active && readyCount ? 'Next unit' : 'End Turn';
+    const badge = document.getElementById('turn-order-count')!;
+    badge.hidden = !active || !count;
+    badge.textContent = String(count);
+    this.endTurnBtn.querySelector('span')!.textContent = label;
+    const remaining = count + (count === 1 ? ' action remaining' : ' actions remaining');
+    const detail = next ? next.label + ' · ' + next.detail : label === 'Next unit' ? 'Select a unit awaiting orders' : 'Finish this turn';
+    this.endTurnBtn.setAttribute('aria-label', active && count ? label + ', ' + remaining : label);
+    this.endTurnBtn.dataset.tip = active && count ? detail + '. ' + remaining + '.' : detail + '.';
+    this.endTurnBtn.classList.toggle('hud-btn-ready', Boolean(active && !count));
+    const review = document.getElementById('btn-review-orders')!;
+    review.hidden = !active || !count;
+    review.setAttribute('aria-label', 'Review orders, ' + remaining);
 
     this.renderUnitBar();
     this.cities.render();
@@ -793,7 +838,7 @@ export class HudController {
     );
     const capacity = def?.cargoCapacity ?? 0;
     const note = document.getElementById('unit-field-note')!;
-    const site = def?.canFoundCity && !afloat && !unit.transportId && !unit.resting
+    const site = def?.canFoundCity && !afloat && !unit.transportId && !unit.resting && !unit.skippedMoves
       ? settlementSurvey(this.state, unit) : undefined;
     this.foundCityBtn.disabled = !!site?.blocked;
     let instruction = site?.description ?? '';
@@ -895,7 +940,7 @@ export class HudController {
           });
       }
     }
-    const unavailable = Boolean(unit.transportId || unit.resting);
+    const unavailable = Boolean(unit.transportId || unit.resting || unit.skippedMoves);
     this.autoExploreBtn.hidden = !def?.canAutoExplore || unavailable;
     this.autoExploreBtn.setAttribute('aria-pressed', String(!!unit.autoExplore));
     const exploreHint = unit.autoExplore ? 'Stop exploring and take control of this scout.'
@@ -909,6 +954,7 @@ export class HudController {
     this.attackBtn.dataset.tip = def?.rangedShot ? 'Choose a visible enemy within ' + def.rangedShot.range +
       ' tiles. Fire from this tile without taking return damage.' : 'Choose a red enemy target to attack this turn.';
     this.fortifyBtn.classList.toggle('hidden', unavailable || afloat);
+    this.skipBtn.hidden = !awaitsOrders(unit);
     this.restBtn.hidden = Boolean(unit.transportId) || unit.hp >= unit.maxHp;
     if (!this.restBtn.hidden) {
       const rate = healingPerTurn(this.state, unit, true);
@@ -921,7 +967,7 @@ export class HudController {
       if (unit.resting) this.unitStatusEl.textContent = `Resting · +${rate} HP/turn`;
     }
     const matchingCount = armyCandidates(this.state, unit.ownerCivId, unit.pos, unit.typeId).length;
-    this.formArmyBtn.classList.toggle('hidden', Boolean(unit.resting) || matchingCount < 3 || (def?.attack ?? 0) <= 0);
+    this.formArmyBtn.classList.toggle('hidden', unavailable || matchingCount < 3 || (def?.attack ?? 0) <= 0);
     this.formArmyBtn.dataset.tip = 'Merge 3 matching units on this tile or adjacent into an Army (' + BALANCE.combat.armyMultiplier + '× strength).';
     this.foundCityBtn.classList.toggle(
       'hidden',

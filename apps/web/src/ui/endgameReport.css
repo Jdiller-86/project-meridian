@@ -98,3 +98,8 @@
   #endgame .endgame-actions button { min-width:0; padding:3px; gap:3px; line-height:1.1; }
   #endgame .endgame-actions img { width:18px; height:18px; }
 }
+
+#result-turns ol { padding-inline-start: 1.3rem; }
+#result-turns li { margin-block: .4rem; }
+#result-turns a { color: var(--ink-primary); font-weight: 650; text-underline-offset: .15em; }
+#result-turns li p { margin-block: .15rem; }

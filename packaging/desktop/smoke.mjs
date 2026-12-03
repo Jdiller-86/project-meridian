@@ -80,16 +80,15 @@ try {
   await visible('!!document.querySelector("canvas") && !document.querySelector("#hud").inert');
   await visible('document.querySelector("#unit-name").textContent === "Settler"');
   await click('btn-found-city');
-  await visible('document.querySelector("#event-notice").open');
-  await js('document.querySelector("#event-notice button").click()');
-  await visible('document.querySelector("#turn-decisions").open');
-  await js('document.querySelector("#decision-list button").click()');
+  await visible('!document.querySelector("#map-orders").hidden');
+  await js('document.querySelector("[data-map-order^=pick-]").click()');
+  await visible('document.querySelector("#map-orders-status").textContent.length > 0');
+  await click('btn-tech');
+  await js('document.querySelector("[data-map-order=tree]").click()');
   await js('document.querySelector("[data-tech=pottery] .tech-choice").click()');
-  await visible('document.querySelector("#decision-list").textContent.includes("Choose production") && !document.querySelector("#decision-list").textContent.includes("Choose research")');
-  await js('document.querySelector("#decision-list button").click()');
-  await js('document.querySelector("[data-city-action=add-warrior]").click()');
-  await js('document.querySelector("#city-modal").close()');
-  await visible('!document.querySelector("#turn-decisions").open');
+  await visible('document.querySelector("#btn-tech").textContent.includes("Pottery")');
+  await js('if(document.querySelector("#tech-modal").open) document.querySelector("#tech-modal").close()');
+  await js('document.querySelector("[data-map-order=close]").click()');
   await click('btn-codex');
   await visible('document.querySelector("#codex-modal").open');
   await js('document.querySelector("#codex-modal [data-close]").click()');
@@ -104,8 +103,11 @@ try {
   await js('document.querySelector("#save-name").value = "Smoke checkpoint"');
   await js('document.querySelector("#new-save").requestSubmit()');
   await visible('document.querySelector("#hud-toast").textContent === "Game saved"');
+  await visible('document.querySelector("#btn-end-turn").textContent.includes("Next unit")');
   await click('btn-end-turn');
-  await js('if(document.querySelector("#turn-decisions").open) document.querySelector("#decision-end").click()');
+  await click('btn-skip-unit');
+  await visible('document.querySelector("#btn-end-turn span").textContent === "End Turn"');
+  await click('btn-end-turn');
   await until(async () => {
     await js('document.querySelector("#event-notice[open] button")?.click()');
     return js('Number(document.querySelector("#hud-turn").textContent) === 2 && !document.querySelector("#hud").hasAttribute("aria-busy")');

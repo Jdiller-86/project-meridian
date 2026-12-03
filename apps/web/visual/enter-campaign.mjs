@@ -38,13 +38,29 @@ export async function enterCampaign(page) {
   if (await report.isVisible()) await report.getByRole('button', {name: 'Acknowledge'}).click();
   const orders = page.locator('#turn-decisions');
   if (fresh) {
+    await page.locator('#btn-review-orders').click();
     await orders.getByRole('button', { name: /Choose research/ }).click();
+    await page.locator('[data-map-order="tree"]').click();
     await page.locator('[data-tech="pottery"] .tech-choice').click();
+    if (await page.locator('#tech-modal').isVisible()) await page.keyboard.press('Escape');
+    await page.locator('#btn-review-orders').click();
     await orders.getByRole('button', { name: /Choose production/ }).click();
+    await page.locator('[data-map-order="catalogue"]').click();
     await page.locator('[data-city-action="add-warrior"]').click();
     await page.keyboard.press('Escape');
+    await page.locator('[data-map-order="close"]').click();
     await orders.waitFor({ state: 'hidden' });
   } else if (await orders.isVisible()) {
     await orders.getByRole('button', { name: 'Back to map' }).click();
+  }
+}
+
+export async function endTurn(page) {
+  const review = page.locator('#btn-review-orders');
+  if (await review.isVisible()) {
+    await review.click();
+    await page.locator('#decision-end').click();
+  } else {
+    await page.locator('#btn-end-turn').click();
   }
 }

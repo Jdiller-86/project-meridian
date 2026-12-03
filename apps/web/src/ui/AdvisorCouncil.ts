@@ -158,6 +158,9 @@ export class AdvisorCouncil {
     document.getElementById('counsel-favored')!.textContent = name;
     document.getElementById('counsel-reason')!.textContent = primary.reason;
     document.getElementById('counsel-next')!.textContent = primary.nextStep;
+    const tradeoff = document.getElementById('counsel-tradeoff')!;
+    tradeoff.textContent = primary.tradeoff ?? '';
+    tradeoff.hidden = !primary.tradeoff;
     const plan = document.querySelector<HTMLButtonElement>('#counsel-plan')!;
     plan.textContent = 'View ' + name + ' plan';
     plan.onclick = () => this.showPlan(primary.path,plan);
@@ -166,7 +169,7 @@ export class AdvisorCouncil {
     if (alternative) {
       const other = paths[alternative.path].name;
       this.alternative.querySelector('summary')!.textContent = 'Consider ' + other + ' instead';
-      this.alternative.querySelector('p')!.textContent = alternative.reason + ' ' + alternative.nextStep;
+      this.alternative.querySelector('p')!.textContent = [alternative.reason,alternative.nextStep,alternative.tradeoff].filter(Boolean).join(' ');
       this.reviewButton(this.alternative.querySelector<HTMLButtonElement>('#counsel-alternative-map')!,
         alternative.action?.kind === 'map' ? alternative.action : undefined,state);
       const link = this.alternative.querySelector<HTMLButtonElement>('.counsel-link')!;

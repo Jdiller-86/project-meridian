@@ -1,11 +1,12 @@
 import { diplomaticMotive } from './diplomaticMotive.js';
+import { aimMapButton, aimName, aimTerms, peaceReview } from './warTerms.js';
 import { renderCourtRecord } from './courtRecord.js';
 import type { HistoryEntry } from './eventHistory.js';
 import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
 import { BALANCE, CIVS_BY_ID } from '@meridian/content';
 import {
-  assessPeace, assessTribute, canOfferAlliance, offerBlock, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION,
+  assessPeace, assessTribute, canOfferAlliance, offerBlock, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION, warAimOptions,
   type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
@@ -22,6 +23,7 @@ export class DiplomacyScreen {
   private selected = '';
   private lastState?: GameState;
   private openedFromInbox = false;
+  private locating = false;
 
   constructor(private readonly state: () => GameState, private readonly history: () => HistoryEntry[], private readonly dispatch: (cmd: GameCommand) => SimEvent[] | undefined,
     private readonly locate: (pos: GridCoord) => void) {
@@ -31,8 +33,10 @@ export class DiplomacyScreen {
       const toggle = byId('btn-diplomacy');
       toggle.setAttribute('aria-expanded', 'false');
       const inbox = byId('btn-diplomacy-inbox');
-      if (this.openedFromInbox && inbox.getClientRects().length) inbox.focus();
+      if (this.locating) document.querySelector<HTMLCanvasElement>('#app canvas')?.focus({preventScroll:true});
+      else if (this.openedFromInbox && inbox.getClientRects().length) inbox.focus();
       else (toggle.getClientRects().length ? toggle : byId('btn-actions')).focus();
+      this.locating = false;
       this.openedFromInbox = false;
     };
     byId('dip-view-record').onclick = () => {
@@ -132,6 +136,7 @@ export class DiplomacyScreen {
     if (!this.dialog.open || state === this.lastState) return;
     this.lastState = state;
     const human = state.civs.find(c => c.isHuman)!;
+    const locate = (pos: GridCoord) => { this.locating = true; this.dialog.close(); this.locate(pos); };
     const met = state.civs.filter(c => c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c) && relation(state, human.id, c.id).met);
     const rival = met.find(c => c.id === this.selected) ?? met[0];
     if (rival?.id !== this.selected) {
@@ -164,7 +169,9 @@ export class DiplomacyScreen {
           const text = document.createElement('p');
           const summary =
             offer.kind === 'peace'
-              ? `${senderName} proposes a Peace Treaty (10-turn truce).`
+              ? sender && offer.settleAim && offer.aim
+                ? senderName + ' proposes peace over ' + aimName(state,offer.aim) + '.'
+                : senderName + ' proposes a Peace Treaty (10-turn truce).'
               : offer.kind === 'alliance'
                 ? `${senderName} proposes a formal Alliance.`
                 : offer.kind === 'friendship'
@@ -198,8 +205,14 @@ export class DiplomacyScreen {
               `Declined ${senderName}’s ${offer.kind} proposal.`,
               'dip-receipt',
             );
-          btns.append(acceptBtn, declineBtn);
-          row.append(text, btns);
+          row.append(text);
+          if (offer.settleAim && offer.aim && sender) {
+            row.append(peaceReview(state,human,sender,offer.aim,'respond',blocked,locate,() => this.issue(
+              {type:'RESPOND_DIPLOMACY_OFFER',civId:human.id,offerId:offer.id,accept:true},
+              'Peace signed with ' + senderName + ' over ' + aimName(state,offer.aim!) + '.', 'dip-receipt')));
+          } else btns.append(acceptBtn);
+          btns.append(declineBtn);
+          row.append(btns);
           return row;
         }),
       );
@@ -300,7 +313,7 @@ export class DiplomacyScreen {
       button.type = 'button'; button.className = 'hud-btn';
       button.textContent = city.name + (city.isCapital ? ' · capital' : '');
       button.setAttribute('aria-label', 'Locate ' + city.name + ' on the map');
-      button.onclick = () => { this.dialog.close(); this.locate(city.pos); };
+      button.onclick = () => locate(city.pos);
       return button;
     }));
     renderEspionage(state, human, rival, this.dispatch);
@@ -391,6 +404,19 @@ export class DiplomacyScreen {
       allied ? 'Allied courts share every city location and defend each other: if either is attacked, the other joins the war.' :
       denounced ? 'An alliance must wait until turn ' + pair.denouncedUntil + '.' :
       friends || deals.length ? 'Your courts can now sign an alliance and keep sharing city maps.' : 'Declare friendship or sign a supply agreement to unlock an alliance.';
+    const settlement = byId('dip-settlement');
+    const statedAim = pair.warAim;
+    settlement.replaceChildren();
+    if (war && statedAim && pair.aggressor) {
+      settlement.append(peaceReview(state,human,rival,statedAim,rivalIsHuman ? 'propose' : 'sign',undefined,locate,() => {
+        const subject = aimName(state,statedAim);
+        if (rivalIsHuman) this.issue(
+          {type:'PROPOSE_DIPLOMACY',civId:human.id,recipientCivId:rival.id,kind:'peace',settleAim:true},
+          'Peace proposal over ' + subject + ' sent to ' + def.name + '. Awaiting their response.', 'dip-receipt');
+        else this.issue({...parties,type:'OFFER_PEACE',settleAim:true},
+          'Peace signed with ' + def.name + ' over ' + subject + '.', 'dip-receipt');
+      }));
+    }
     byId('dip-war').hidden = war;
     byId<HTMLButtonElement>('dip-war').disabled = friends;
     if (war || friends) this.reviewWar(false);
@@ -405,7 +431,21 @@ export class DiplomacyScreen {
       this.reviewWar(false);
       this.issue({ ...parties, type: 'DECLARE_WAR' }, 'War declared on ' + def.name + '.', 'dip-treaty-action');
     };
-    renderCourtRecord(pair,state.turn,human,rival,this.history());
+    const aim = !war && !friends ? warAimOptions(state,human.id,rival.id)[0] : undefined;
+    const aimText = byId('dip-aim-terms'), aimButton = byId<HTMLButtonElement>('dip-confirm-aim');
+    aimText.hidden = aimButton.hidden = !aim;
+    aimText.replaceChildren();
+    if (aim) {
+      aimText.textContent = 'Recommended war aim: ' + aimTerms(state,aim,CIVS_BY_ID[human.templateId]!.name,true);
+      const map = aimMapButton(state,human,rival.id,aim,locate);
+      if (map) aimText.append(' ',map);
+      aimButton.textContent = 'Declare war for ' + aimName(state,aim);
+      aimButton.onclick = () => {
+        this.reviewWar(false);
+        this.issue({...parties,type:'DECLARE_WAR',aim},'War declared on ' + def.name + ' for ' + aimName(state,aim) + '.', 'dip-treaty-action');
+      };
+    }
+    renderCourtRecord(pair,state,human,rival,this.history());
     renderDealTable(state, human, rival, war, terms => {
       if (rivalIsHuman) {
         this.issue(

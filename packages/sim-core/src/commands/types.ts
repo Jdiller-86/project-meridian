@@ -44,7 +44,7 @@ export type PlayerCommand =
   | { type: 'CANCEL_MOVE'; unitId: UnitId }
   | { type: 'ATTACK_TILE'; attackerId: UnitId; target: GridCoord; surpriseWarOn?: CivId }
   | { type: 'FORM_ARMY'; tile: GridCoord; unitTypeId: string }
-  | { type: 'REST_UNIT' | 'WAKE_UNIT'; unitId: UnitId }
+  | { type: 'REST_UNIT' | 'WAKE_UNIT' | 'SKIP_UNIT_TURN'; unitId: UnitId }
   | { type: 'FORTIFY_UNIT'; unitId: UnitId }
   | { type: 'FOUND_CITY'; settlerId: UnitId; name?: string }
   | { type: 'SET_PRODUCTION'; cityId: CityId; kind: City['productionQueue'][number]['kind']; id: string }
@@ -119,6 +119,7 @@ export type SimEvent =
       goldLooted?: number;
     }
   | { type: 'ARMY_FORMED'; armyId: UnitId; consumedUnitIds: UnitId[]; tile: GridCoord }
+  | { type: 'UNIT_SKIPPED'; unitId: UnitId }
   | { type: 'UNIT_REST_CHANGED'; unitId: UnitId; resting: boolean }
   | { type: 'UNIT_UPGRADED'; unitId: UnitId; fromTypeId: string; toTypeId: string; costGold: number }
   | { type: 'UNIT_FORTIFIED'; unitId: UnitId }

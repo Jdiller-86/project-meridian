@@ -1,6 +1,6 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BUILDINGS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  ECONOMIC_TARGET, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
+  ECONOMIC_TARGET, productionRate, turnsToFinish, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
   getProductionItemCost, growthPlots, isProductionAvailable, productionBlock, railwayQuote,
   type City, type Civilization, type GameState,
 } from '@meridian/sim-core';
@@ -14,15 +14,7 @@ export function orderName(order: Order) {
   return (order.kind === 'unit' ? UNITS_BY_ID[order.id] : BUILDINGS_BY_ID[order.id])!.name;
 }
 
-export function productionRate(civ: Civilization, id: string, output: number) {
-  if (id === 'world_bank') return 1;
-  return output * (id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
-}
-
-export function turnsToFinish(cost: number, progress: number, rate: number) {
-  if (progress + rate >= cost) return 1;
-  return rate > 0 ? Math.ceil((cost - progress) / rate) : null;
-}
+export { turnsToFinish, productionRate } from '@meridian/sim-core';
 
 export function inTurns(turns: number) {
   return 'In ' + turns + (turns === 1 ? ' turn' : ' turns');

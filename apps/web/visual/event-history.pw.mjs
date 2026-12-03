@@ -1,3 +1,4 @@
+import { endTurn } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
 async function toolbar(page, id) {
@@ -28,18 +29,17 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await toolbar(page, 'btn-save');
   await page.locator('#new-save').getByRole('button', {name:'Create save'}).click();
   await expect(page.locator('#hud-toast')).toHaveText('Game saved');
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   const report = page.getByRole('alertdialog');
   await expect(report.getByRole('heading')).toHaveText('Pottery discovered');
   await report.getByRole('button', { name: 'Acknowledge' }).click();
-  await expect(page.locator('#turn-decisions')).toBeVisible();
+  await expect(page.locator('#turn-decisions')).toBeHidden();
   await expect(report).toBeHidden();
-  await page.locator('#decision-map').click();
   await expect(page.getByRole('button',{name:/Ship arrives on turn 6/})).toBeVisible();
   await expect(page.locator('#btn-history')).toHaveAccessibleDescription(/Save 5,000 gold/);
   await page.reload();
   await page.locator('#start-continue').click();
+  await page.locator('#btn-review-orders').click();
   const summary = page.locator('#decision-report');
   await summary.locator('summary').click();
   await expect(summary).toContainText('Warrior trained');
@@ -74,9 +74,20 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
 
 test('a completed campaign can open and return from its history', async ({ page }) => {
   await page.goto('/');
-  await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('victory'));
+  await page.evaluate(async () => {
+    await (await import('/visual/scenes.js')).prepareScene('victory');
+    const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
+    const state = await loadGameState('autosave');
+    await saveGameState('autosave',state,[{turn:120,title:'Rome began the World Bank',
+      body:'The bank is due to open on turn 124.',civIds:[state.civs.find(c=>c.isHuman).id]}]);
+  });
   await page.reload();
   await page.locator('#start-continue').click();
+  const turningPoint = page.getByRole('link',{name:'Turn 120 · Rome began the World Bank'});
+  await turningPoint.click();
+  await expect(page.locator('#chronicle-turn-120')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(turningPoint).toBeFocused();
   await page.locator('#endgame-history').click();
   await expect(page.getByRole('dialog', { name: 'Event history' })).toBeVisible();
   await page.keyboard.press('Escape');

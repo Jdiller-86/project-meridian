@@ -177,6 +177,8 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         : 'attackerId' in cmd
           ? cmd.attackerId
           : undefined;
+  if (unitId && state.units[unitId]?.skippedMoves)
+    return reject(state, cmd.type, 'This unit skipped its turn');
   if (unitId && state.units[unitId]?.transportId && cmd.type !== 'DISEMBARK')
     return reject(state, cmd.type, 'Disembark first');
   if (unitId && (cmd.type === 'ATTACK_TILE' || cmd.type === 'FORTIFY_UNIT') &&
@@ -626,6 +628,14 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       };
     }
 
+    case 'SKIP_UNIT_TURN': {
+      const unit = nextState.units[cmd.unitId];
+      if (!unit || unit.movesLeft <= 0 || unit.fortified || unit.autoExplore || unit.march)
+        return reject(state, cmd.type, 'Only units awaiting orders can skip this turn.');
+      unit.skippedMoves = unit.movesLeft;
+      unit.movesLeft = 0;
+      return {nextState, events:[{type:'UNIT_SKIPPED', unitId:unit.id}]};
+    }
     case 'REST_UNIT':
     case 'WAKE_UNIT': {
       const unit = nextState.units[cmd.unitId];

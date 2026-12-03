@@ -120,6 +120,7 @@ export function armyCandidates(state: GameState, civId: string, tile: GridCoord,
       (u) =>
         u.ownerCivId === civId &&
         u.typeId === unitTypeId &&
+        !u.skippedMoves &&
         !u.resting &&
         !u.isArmy &&
         !u.transportId &&

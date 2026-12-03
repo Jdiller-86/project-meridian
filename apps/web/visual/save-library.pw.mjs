@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { chooseCivilization, enterCampaign } from './enter-campaign.mjs';
+import { endTurn, chooseCivilization, enterCampaign } from './enter-campaign.mjs';
 
 const library = page => page.getByRole('dialog', {name: /^(Save|Load) game$/});
 const row = (page, name) => library(page).getByRole('listitem').filter({has:page.getByText(name, {exact:true})});
@@ -19,8 +19,7 @@ test('two campaigns keep independent autosaves and named checkpoints', async ({p
   await page.goto('/');
   await enterCampaign(page);
   await saveAs(page, 'Before the crossing');
-  await page.locator('#btn-end-turn').click();
-  await page.locator('#decision-end').click();
+  await endTurn(page);
   await expect(page.locator('#hud-turn')).toHaveText('2');
   await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy','true');
   await saveAs(page, 'After the crossing');

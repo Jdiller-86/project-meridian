@@ -47,6 +47,7 @@ export class VictoryPanel {
     private readonly locate: (pos: GridCoord) => void,
     private readonly reviewProduction: (cityId: string, itemId: string) => void,
     consultCouncil: () => void,
+    private readonly history: () => import('./eventHistory.js').HistoryEntry[],
   ) {
     this.tracking = new VictoryTracking(campaignKey, (path, source) => this.open(path, source));
     const nav = document.getElementById('victory-paths')!;
@@ -143,7 +144,7 @@ export class VictoryPanel {
     const state = this.state(),
       human = state.civs.find((c) => c.isHuman)!;
     if (state.winner || isEliminated(state, human)) {
-      this.report.render(state,human,this.campaignKey());
+      this.report.render(state,human,this.campaignKey(),this.history());
       document.getElementById('continue-conquest')!.hidden = !canContinueConquest(state);
       this.close();
       if (!this.ending.open) {
