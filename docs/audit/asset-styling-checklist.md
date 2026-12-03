@@ -37,3 +37,17 @@ Across the shipped warrior and settler poses, rim brightness is 140–152 and da
 | Production yield | A single grey hammerhead and diagonal ochre handle remain distinct among tile yields on grassland and desert. The pale edge stays clean on magenta. |
 
 The revised exports passed the strict image checks. The three project cards and both opening portraits were also opened in the game’s Codex, and the hammer was checked with tile yields enabled. [Four-panel proofs](../verification/art-audit/project-and-portrait-proofs.webp)
+
+## High Council portraits · v2.0.2
+
+The sailing chart set the paper light, broken sepia contours and washed color. All five opaque 512 px squares use the same ivory margin. Each export passed its individual strict four-panel check. The visual review covered facial and hand anatomy, contact with props, grayscale silhouettes and small circular crops. The council checks opened all five offices on phone and desktop.
+
+| Office | Identifying shape and gesture |
+| --- | --- |
+| Military | A soft brick-red cap and square jaw rise above the shield. The captain braces it against her shoulder. |
+| Science | The naturalist bends a high forehead and round spectacles toward one fern. Clear paper separates the outer leaflets from the edge. |
+| Trade | A folded ochre headwrap balances the raised arm on the opposite side. The two loaded pans hang from the beam. |
+| Foreign | A sweep of plum collar leads up to the envoy's silver hair. The hand offers a plain letter with a red seal. |
+| Attitude | The listener tilts her head toward her cupped hand. The dark braid frames her cheek and a pale sleeve separates the hand from the shawl. |
+
+[Portrait study](../verification/diplomacy/advisor-portraits.jpg) · [Five four-panel proofs and 22 px circular crops](../verification/advisor-portraits/council-proofs.webp) · [Phone council](../verification/advisor-portraits/council-390.jpg) · [Desktop council](../verification/advisor-portraits/council-1280.jpg)
