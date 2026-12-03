@@ -558,7 +558,7 @@ export class HudController {
       shotLine.textContent = odds.healthyOccupationChance === 0
         ? 'Victory earns gold. This unit is too wounded to found a city.'
         : 'Victory earns gold. ' + combatPercent(odds.healthyOccupationChance) +
-          ' chance to win above half HP. That founds a city if the nearest city is 3+ tiles away.';
+          ' chance to win with at least half HP. That founds a city if the nearest city is 3+ tiles away.';
     }
     this.fireButton.hidden = !odds.shot || !readout.inRange;
     this.fireButton.textContent = readout.surpriseWarOn ? 'Review surprise attack' : 'Fire shot';

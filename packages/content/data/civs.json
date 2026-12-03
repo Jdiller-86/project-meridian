@@ -171,7 +171,7 @@
     "color": "#288061",
     "alwaysOnTrait": {
       "name": "Steppe conquest",
-      "description": "Claim gold from captured camps. Also gain a city if your occupying unit has more than half its HP and the camp is at least three tiles from every city."
+      "description": "Claim gold from captured camps. Also gain a city if your occupying unit has at least half its HP and the camp is at least three tiles from every city."
     },
     "eraBonuses": {
       "ancient": "+1 Move for Horsemen",

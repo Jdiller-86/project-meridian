@@ -1,4 +1,4 @@
-import { campOccupationHealthMargin, visitSite } from './discoveries.js';
+import { minimumCampGarrisonHp, visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
 import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, POSITION_DEFENSE, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
 import type { CombatTerrain, SimEvent } from '../commands/types.js';
@@ -21,7 +21,7 @@ export interface CombatPreview {
   attackerName: string;
   defenderName: string;
   siteOwnerId?: string;
-  /** Chance to defeat the guards above the health threshold, if the site has settlement space. */
+  /** Chance to defeat the guards with enough health to garrison a settlement, if there is space. */
   healthyOccupationChance?: number;
   attackerHp: number;
   defenderHp: number;
@@ -327,7 +327,7 @@ export function previewCombat(
     winProbability: winProb,
     ...(!defender && tile.hasBarbarianCamp && !atkDef.rangedShot && atkDef.domain === 'land' &&
       CIVS_BY_ID[state.civs.find(c => c.id === attacker.ownerCivId)!.templateId]?.effects.convertCamps && {
-        healthyOccupationChance: computeExactWinProbability(campOccupationHealthMargin(attacker), hp, pAtkHits) * 100,
+        healthyOccupationChance: computeExactWinProbability(attacker.hp - minimumCampGarrisonHp(attacker) + 1, hp, pAtkHits) * 100,
       }),
     ...(atkDef.rangedShot && {shot: {hitProbability: pAtkHits * 100, damage: Math.min(hp, atkDef.rangedShot.damage)}}),
   };

@@ -98,11 +98,11 @@ describe('one-time expedition rewards', () => {
     expect(tile.hasBarbarianCamp).toBe(true);
   });
 
-  it.each([[3, false], [4, true]] as const)('holds a Mongolian camp only above half health (%i HP)', (hp, settles) => {
+  it.each([[2, false], [3, true]] as const)('holds a Mongolian camp with at least half health (%i HP)', (hp, settles) => {
     const { state, civ, unit, tile, target } = expedition('mongolia');
     state.difficulty = 'Prince';
     tile.hasBarbarianCamp = true;
-    expect(previewCombat(state, unit.id, target)).toMatchObject({ winProbability: 93.75, healthyOccupationChance: 68.75 });
+    expect(previewCombat(state, unit.id, target)).toMatchObject({ winProbability: 93.75, healthyOccupationChance: 81.25 });
     // With the guards already defeated, the incoming unit occupies at its current health.
     tile.siteDefenseHp = 0;
     unit.hp = hp;
