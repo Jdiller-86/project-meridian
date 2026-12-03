@@ -1615,7 +1615,7 @@ export class IsoMapView {
     }
     const defense = visible ? siteDefense(this.state, tile) : null;
     if (tile.hasBarbarianCamp) details.push(CIVS_BY_ID[human.templateId]!.effects.convertCamps
-      ? 'Barbarian camp · Capture for gold. Becomes a city if at least three tiles from every city.'
+      ? 'Barbarian camp · Occupy for gold. Also found a city with more than half HP left, at least 3 tiles from every city.'
       : 'Barbarian camp · Capture to claim gold');
     if (defense) details.push(defense.name + ' · Base defense ' + defense.base.strength + ' · ' + defense.hp + '/' + defense.base.hp + ' HP');
     if (tile.hasRuins) details.push('Ancient ruins · Move a unit here to investigate');

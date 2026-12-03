@@ -114,7 +114,7 @@ const turns = z.number().int().nonnegative();
 export const BALANCE = z.object({
   combat: z.object({
     armyMultiplier: z.number().min(1), veteranWins: points, eliteWins: points,
-    veteranBonus: share, eliteBonus: share,
+    veteranBonus: share, eliteBonus: share, campOccupationHealthShare: share,
   }).strict(),
   economy: z.object({
     bankruptcySalesPerTurn: points, interestCap: points, starvation: z.boolean(), starvationGraceTurns: turns,

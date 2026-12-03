@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TECH_LIST, TECHS_BY_ID } from '@meridian/content';
-import { applyCommand, getTileIndex, researchCost, restoreGameState } from '../src/index.js';
+import { applyCommand, getTileIndex, previewCombat, researchCost, restoreGameState } from '../src/index.js';
 import { established } from './established.js';
 
 function expedition(player = 'rome') {
@@ -96,6 +96,21 @@ describe('one-time expedition rewards', () => {
     expect(result.events).toContainEqual({ type: 'SITE_DISCOVERED', site: 'camp', reward: { kind: 'gold', amount: 25 }, civId: civ.id, pos: target });
     expect(result.events.some(e => e.type === 'CITY_FOUNDED')).toBe(true);
     expect(tile.hasBarbarianCamp).toBe(true);
+  });
+
+  it.each([[3, false], [4, true]] as const)('holds a Mongolian camp only above half health (%i HP)', (hp, settles) => {
+    const { state, civ, unit, tile, target } = expedition('mongolia');
+    state.difficulty = 'Prince';
+    tile.hasBarbarianCamp = true;
+    expect(previewCombat(state, unit.id, target)).toMatchObject({ winProbability: 93.75, healthyOccupationChance: 68.75 });
+    // With the guards already defeated, the incoming unit occupies at its current health.
+    tile.siteDefenseHp = 0;
+    unit.hp = hp;
+    expect(previewCombat(state, unit.id, target)?.healthyOccupationChance).toBe(settles ? 100 : 0);
+    const { events, nextState } = applyCommand(state, { type: 'ATTACK_TILE', attackerId: unit.id, target });
+    expect(events.some(e => e.type === 'CITY_FOUNDED')).toBe(settles);
+    expect(nextState.civs.find(c => c.id === civ.id)!.gold).toBe(civ.gold + 25);
+    expect(nextState.map.tiles[getTileIndex(target.x, target.y, state.map.width)]!.hasBarbarianCamp).toBe(false);
   });
 
   it('collects a village once and stops the stack before a hostile camp', () => {

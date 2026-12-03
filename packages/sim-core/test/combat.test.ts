@@ -247,8 +247,8 @@ it.each(['camp', 'city'] as const)('previews, damages and occupies a %s with no 
   const odds = previewCombat(s, infantry.id, target)!;
   // A capital's militia fights with the palace guard.
   const palace = POSITION_DEFENSE.capitalPercent / 100;
-  expect(odds.defenderEffective).toBeCloseTo(kind === 'city' ? 2 * (1 + palace) : 2);
-  expect(odds.defenderHp).toBe(kind === 'city' ? 4 : 3);
+  expect(odds.defenderEffective).toBeCloseTo(kind === 'city' ? 2 * (1 + palace) : 1);
+  expect(odds.defenderHp).toBe(kind === 'city' ? 4 : 2);
   expect(odds.winProbability).toBeLessThan(100);
   if (kind === 'city') {
     city.buildings.push('city_walls');

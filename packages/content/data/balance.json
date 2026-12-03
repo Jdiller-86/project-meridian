@@ -1,6 +1,7 @@
 {
   "combat": {
     "armyMultiplier": 2.0,
+    "campOccupationHealthShare": 0.5,
     "veteranWins": 2,
     "eliteWins": 5,
     "veteranBonus": 0.25,

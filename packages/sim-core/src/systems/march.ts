@@ -122,7 +122,7 @@ export function moveAlongPath(state: GameState, movers: Unit[], path: GridCoord[
     }
     recomputeVisibility(state, civ.id);
     updateContacts(state);
-    events.push(...visitSite(state, civ.id, tile));
+    events.push(...visitSite(state, leader, tile));
   }
   if (!traversed.length && !continuing && (blocked || !queue)) return [];
   const rest = queue && !blocked ? path.slice(traversed.length).map(p => ({...p})) : [];
