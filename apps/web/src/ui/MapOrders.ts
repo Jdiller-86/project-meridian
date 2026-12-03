@@ -105,7 +105,10 @@ export class MapOrders {
     const civ = this.getState().civs.find(c => c.isHuman);
     if (!civ) return;
     this.open({kind:'research', civId:civ.id}, opener);
-    if (focusTech) this.body.querySelector<HTMLElement>('[data-map-order="pick-' + CSS.escape(focusTech) + '"]')?.focus();
+    if (focusTech) {
+      const target = focusTech === civ.activeTechId ? '.current-discovery h3' : '[data-map-order="pick-' + CSS.escape(focusTech) + '"]';
+      this.body.querySelector<HTMLElement>(target)?.focus();
+    }
   }
 
   private open(view: NonNullable<MapOrders['view']>, opener?: HTMLElement) {
@@ -257,7 +260,9 @@ export class MapOrders {
       meter.max = cost;
       meter.value = civ.techProgress;
       meter.setAttribute('aria-label', tech.name + ' research progress');
-      current.append(icon, element('h3', tech.name), element('small', time(tech.id)), meter,
+      const name = element('h3', tech.name);
+      name.tabIndex = -1;
+      current.append(icon, name, element('small', time(tech.id)), meter,
         element('span', civ.techProgress + ' / ' + cost + ' science · +' + science + ' per turn'));
       this.body.append(current);
     }

@@ -30,7 +30,7 @@ test('midgame victory counsel keeps military orders first and opens the advised 
   await page.keyboard.press('Enter');
   const panel = page.locator('#' + await review.getAttribute('aria-controls'));
   await expect(panel).toBeVisible();
-  await expect(panel.locator('[data-city-action^=add-]:focus, [data-queued-project]:focus, [data-map-order^=pick-]:focus')).toBeVisible();
+  await expect(panel.locator('[data-city-action^=add-]:focus, [data-queued-project]:focus, [data-map-order^=pick-]:focus, .current-discovery h3:focus')).toBeVisible();
   await page.keyboard.press('Escape');
   if (await council.isVisible()) await expect(review).toBeFocused();
   else {
