@@ -21,7 +21,7 @@ test('a spice farm previews its supply and the spare can be traded from the cour
   });
   await page.reload();
   await page.locator('#start-continue').click();
-  await page.getByRole('button', {name:/Choose a tile improvement.*Rome/}).click();
+  await page.getByRole('button', {name:'Rome · Choose improvement',exact:true}).click();
   const row = page.locator('[data-city-action="preview-' + coord + '"]');
   await expect(row).toContainText('+1 Spices');
   await row.click();
@@ -32,7 +32,6 @@ test('a spice farm previews its supply and the spare can be traded from the cour
   await preview.getByRole('button', {name:'Build Farm'}).click();
   await expect(page.locator('#growth-result')).toContainText('Spices supply · 1 → 2 copies');
   await page.locator('#btn-close-city').click();
-  await page.getByRole('button', {name:'Back to map'}).click();
   if (!await page.locator('#btn-diplomacy').isVisible()) await page.locator('#btn-actions').click();
   await page.locator('#btn-diplomacy').click();
   const spices = page.locator('#dip-give .dip-good').filter({hasText:'Spices'});
@@ -187,7 +186,7 @@ for (const width of [390, 1440]) {
     await page.reload();
     await page.locator('#start-continue').click();
     await endTurn(page);
-    const choose = page.getByRole('button', {name: /Choose a tile improvement.*Rome/});
+    const choose = page.getByRole('button', {name:'Rome · Choose improvement',exact:true});
     await expect(choose).toBeVisible({timeout: 30000});
     await page.reload();
     await page.locator('#start-continue').click();

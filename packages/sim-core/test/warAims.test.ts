@@ -111,7 +111,7 @@ it('requires the other court to agree when peace only confirms who holds a city'
   const war = declare(state,from,to,{kind:'city',cityId:town.id});
   war.cities[town.id]!.ownerCivId = from;
   war.units.guard!.typeId = 'tank';
-  const terms = {type:'OFFER_PEACE' as const,civId:from,targetCivId:to,settleAim:true};
+  const terms = {type:'OFFER_PEACE',civId:from,targetCivId:to,settleAim:true} as const;
   expect(applyCommand(war,terms).events[0]?.type).toBe('COMMAND_REJECTED');
   expect(relation(war,from,to).status).toBe('war');
 });

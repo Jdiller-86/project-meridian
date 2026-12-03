@@ -13,7 +13,7 @@ For a first-time playtest, record your screen size, what first alerted you to th
 
 * **Workshop.** The turn report’s **Review Veii** opens the city. Its Legion has 17 of 30 production. **Show Iron deposit** locates the Mongolian unit occupying the Roman mine at (5, 9). Moving the queued Archer ahead lets Veii keep working while the war continues.
 * **Treaty.** In **Diplomacy**, select **Mongolia** and **Review peace terms · Iron**. Signing commits one iron copy for ten turns and ends the blockade. The mine supplies two copies, so Rome has one available immediately. Veii keeps its 17 production and reaches 18 on turn 64.
-* **Relief.** From the starting position, fire with the Archer in Rome, then attack the occupier with the Roman Legion at (6, 9). In this seeded replay the Legion wins with four health left. Rome has both copies again at the next supply check and Veii reaches 18 production on turn 64. The war continues.
+* **Relief.** From the starting position, fire with the Archer in Rome, then attack the occupier with the Roman Legion at (6, 9). In this seeded replay the Legion wins with five health left. Rome has both copies again at the next supply check and Veii reaches 18 production on turn 64. The war continues.
 
 </details>
 
