@@ -88,7 +88,7 @@ export function culturalObjective(state: GameState, civ: Civilization) {
 function interventionWindow(state: GameState, observer: Civilization, city: City, owner: Civilization) {
   if (state.conquestOnly) return;
   if (owner.arrivalTurn !== undefined && city.id === 'city_' + owner.templateId + '_1') {
-    return owner.arrivalTurn - state.turn + Number(state.civs.indexOf(observer) < state.civs.indexOf(owner));
+    return owner.arrivalTurn - state.turn + Number(state.civs.findIndex(c => c.id === observer.id) < state.civs.findIndex(c => c.id === owner.id));
   }
   if (hasBit(observer.visibleBitset,city.pos.y * state.map.width + city.pos.x) && city.productionQueue[0]?.id === 'world_bank')
     return BUILDINGS_BY_ID.world_bank!.cost - (city.bankTurns ?? 0);

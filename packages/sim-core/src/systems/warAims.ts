@@ -1,14 +1,15 @@
-import { RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { chebyshevDistance, getTileIndex } from '../grid/iso.js';
-import type { City, Civilization, GameState, ResourceId, WarAim } from '../state/types.js';
+import type { City, Civilization, DiplomaticMotive, GameState, ResourceId, WarAim } from '../state/types.js';
 import { blocksDeposit, connectedDeposits, depositCopies, rebuildBorders } from './borders.js';
 import { closeHostileRoutes } from './caravans.js';
+import { findShipLaunch } from './pathfinding.js';
 import { previewCombat } from './combat.js';
-import { assessPeace, availableResource, relation, resolveDiplomacy } from './diplomacy.js';
+import { assessPeace, availableResource, relation, resolveDiplomacy, sharesCityLocations } from './diplomacy.js';
 import { isCoastEmbarked } from './units.js';
 import { isPlayerSeat } from './treasury.js';
 import { isEliminated, originalCapitalIds } from './victory.js';
-import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
+import { hasBit, recomputeVisibility } from './visibility.js';
 
 export const PEACE_TRUCE_TURNS = 10;
 
@@ -20,7 +21,8 @@ export function sameWarAim(a?: WarAim, b?: WarAim): boolean {
 export function warAimOptions(state: GameState, civId: string, targetId: string): WarAim[] {
   const observer = state.civs.find(c => c.id === civId);
   const target = state.civs.find(c => c.id === targetId);
-  if (!observer || !target || !relation(state,civId,targetId).met || isEliminated(state,target)) return [];
+  const pair = relation(state,civId,targetId);
+  if (!observer || !target || !pair.met || isEliminated(state,target)) return [];
   const resources = new Set<ResourceId>();
   for (const tile of state.map.tiles) {
     if (!tile.resource || tile.ownerCivId !== targetId || !hasBit(observer.visibleBitset, getTileIndex(tile.x,tile.y,state.map.width))) continue;
@@ -31,7 +33,9 @@ export function warAimOptions(state: GameState, civId: string, targetId: string)
   const capitals = new Set(originalCapitalIds(state));
   const cities = Object.values(state.cities).filter(c => c.ownerCivId === targetId);
   if (cities.length > 1) for (const city of cities) {
-    if (!city.isCapital && !capitals.has(city.id) && knowsCity(observer,city,state.map.width)) aims.push({kind:'city',cityId:city.id});
+    // Remembering a city's site does not reveal who has taken it behind the fog.
+    if (!city.isCapital && !capitals.has(city.id) && (sharesCityLocations(pair,state.turn) ||
+        hasBit(observer.visibleBitset,getTileIndex(city.pos.x,city.pos.y,state.map.width)))) aims.push({kind:'city',cityId:city.id});
   }
   const rank = (aim: WarAim) => aimPriority(state,observer,aim);
   return aims.sort((a,b) => rank(b) - rank(a));
@@ -46,9 +50,12 @@ function aimPriority(state: GameState, court: Civilization, aim: WarAim) {
 }
 
 /** The AI states a limited aim only for an operation, a lost town, or missing military supply. */
-export function strategicWarAim(state: GameState, observerId: string, targetId: string) {
+export function strategicWarAim(state: GameState, observerId: string, targetId: string, motive?: DiplomaticMotive) {
+  // Yielding an unrelated city or shipment cannot avert a rival's victory. Launch capitals cannot be ceded.
+  if (motive === 'intercept-launch' || motive === 'victory-threat') return;
   const aim = warAimOptions(state,observerId,targetId)[0];
   const court = state.civs.find(c => c.id === observerId)!;
+  if (motive === 'united-nations') return aim?.kind === 'city' && aim.cityId === court.aiOperation?.targetCityId ? aim : undefined;
   return aim && aimPriority(state,court,aim) > 0 ? aim : undefined;
 }
 
@@ -108,12 +115,10 @@ function cedeCity(state: GameState, city: City, claimant: string) {
   for (const u of Object.values(state.units)) {
     if (u.ownerCivId !== previous || u.transportId || u.pos.x !== city.pos.x || u.pos.y !== city.pos.y) continue;
     // Fleets use coastal waters. Land and air garrisons can stack in their own remaining city.
-    const destination = UNITS_BY_ID[u.typeId]!.domain === 'naval'
-      ? state.map.tiles.filter(t => TERRAIN_BY_ID[t.terrain]?.domain === 'naval' && (!t.ownerCivId || t.ownerCivId === previous) &&
-          !Object.values(state.units).some(other => !other.transportId && other.pos.x === t.x && other.pos.y === t.y))
-        .sort((a,b) => chebyshevDistance(city.pos,a,state.map.width) - chebyshevDistance(city.pos,b,state.map.width))[0]
+    const def = UNITS_BY_ID[u.typeId]!;
+    const pos = def.domain === 'naval'
+      ? findShipLaunch(state,city.pos,def,state.civs.find(c => c.id === previous)!,true) ?? refuge.pos
       : refuge.pos;
-    const pos = destination ?? refuge.pos;
     u.pos = {x:pos.x,y:pos.y};
     for (const id of u.cargoUnitIds) state.units[id]!.pos = {...u.pos};
     u.fortified = false;

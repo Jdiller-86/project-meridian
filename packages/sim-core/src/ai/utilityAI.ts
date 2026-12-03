@@ -421,7 +421,7 @@ export function runAiTurn(
   const issue = (cmd: GameCommand | undefined) => {
     if (!cmd) return;
     if (cmd.type === 'DECLARE_WAR') {
-      const aim = strategicWarAim(state,cmd.civId,cmd.targetCivId);
+      const aim = strategicWarAim(state,cmd.civId,cmd.targetCivId,cmd.motive);
       if (aim) cmd = {...cmd,aim};
     }
     const result = applyCommand(state, cmd);

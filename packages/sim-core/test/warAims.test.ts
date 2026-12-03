@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { aimPeaceBlock, applyCommand, availableResource, getTileIndex, pairKey, previewAimPeace, rebuildBorders,
   recomputeVisibility, relation, restoreGameState, runAiTurn, warAimOptions, type GameState, type WarAim } from '../src/index.js';
+import { strategicWarAim } from '../src/systems/warAims.js';
 import { createUnit } from '../src/systems/units.js';
 import { established } from './established.js';
 
@@ -32,6 +33,8 @@ it('offers observed strategic supply and ordinary towns, keeps the declared aim 
   const aims = warAimOptions(state,from,to);
   expect(aims).toContainEqual({kind:'city',cityId:town.id});
   expect(aims).toContainEqual({kind:'resource',resource:'iron'});
+  expect(strategicWarAim(state,from,to)).toEqual({kind:'resource',resource:'iron'});
+  expect(strategicWarAim(state,from,to,'intercept-launch')).toBeUndefined();
   expect(aims).not.toContainEqual({kind:'city',cityId:'city_egypt_1'});
   const aim = {kind:'city' as const,cityId:town.id};
   const war = declare(state,from,to,aim);
@@ -39,6 +42,10 @@ it('offers observed strategic supply and ordinary towns, keeps the declared aim 
   delete relation(war,from,to).warAim;
   expect(relation(restoreGameState(war),from,to).warAim).toBeUndefined();
   state.civs[0]!.visibleBitset.fill(0);
+  expect(warAimOptions(state,from,to)).not.toContainEqual(aim);
+  relation(state,from,to).friendshipUntil = state.turn + 3;
+  expect(warAimOptions(state,from,to)).toContainEqual(aim);
+  delete relation(state,from,to).friendshipUntil;
   const illegal = applyCommand(state,{type:'DECLARE_WAR',civId:from,targetCivId:to,aim:{kind:'resource',resource:'iron'}});
   expect(illegal.events[0]?.type).toBe('COMMAND_REJECTED');
   expect(illegal.nextState).toBe(state);
@@ -60,7 +67,6 @@ it('converts a lifted blockade into one domestic copy for ten turns and honours 
   expect(relation(peace.nextState,from,to).deals[0]).toMatchObject({seller:to,buyer:from,expires:war.turn+10});
   peace.nextState.turn += 10;
   expect(availableResource(peace.nextState,from,'iron')).toBe(0);
-  relation(war,to,'civ_barbarians');
   war.diplomacy[pairKey(to,'civ_greece')] = {status:'peace',met:true,contested:0,deals:[
     {seller:to,buyer:'civ_greece',resource:'iron',expires:war.turn+12,gold:0}]};
   expect(aimPeaceBlock(war,from,to)).toMatch(/cannot deliver/);
