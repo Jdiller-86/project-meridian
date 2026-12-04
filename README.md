@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme-header.png" alt="Project Meridian" width="768" />
+<img src="docs/readme-header.png?v=2.0.11" alt="Project Meridian" width="768" />
 
 Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory.
 
@@ -30,18 +30,18 @@ Play solo across eight difficulty levels and 10 handcrafted scenarios, or play w
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/readme-map.jpg" alt="World map and HUD" />
+      <img src="docs/readme-map.jpg?v=2.0.11" alt="World map and HUD" />
     </td>
     <td width="50%">
-      <img src="docs/readme-city.jpg" alt="City management screen" />
+      <img src="docs/readme-city.jpg?v=2.0.11" alt="City management screen" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/readme-tech.jpg" alt="Technology tree" />
+      <img src="docs/readme-tech.jpg?v=2.0.11" alt="Technology tree" />
     </td>
     <td width="50%">
-      <img src="docs/readme-victory.jpg" alt="Victory screen" />
+      <img src="docs/readme-victory.jpg?v=2.0.11" alt="Victory screen" />
     </td>
   </tr>
 </table>
