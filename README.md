@@ -29,7 +29,7 @@ Play solo across eight difficulty levels and 10 handcrafted scenarios, or play w
       <img src="docs/readme-map.jpg?v=2.0.11" alt="World map and HUD" />
     </td>
     <td width="50%">
-      <img src="docs/readme-city.jpg?v=2.0.11" alt="City management screen" />
+      <img src="docs/readme-city.jpg?v=2.0.12" alt="City management screen" />
     </td>
   </tr>
   <tr>
