@@ -17,8 +17,11 @@ describe('campaign settings', () => {
       expect(units.map(u => u.typeId).sort()).toEqual(['settler', 'warrior']);
       const settler = units.find(u => u.typeId === 'settler')!;
       const warrior = units.find(u => u.typeId === 'warrior')!;
-      expect(getNeighbors8(settler.pos, state.map.width, state.map.height)).toContainEqual(warrior.pos);
-      expect(['mountain', 'coast', 'ocean']).not.toContain(state.map.tiles[getTileIndex(warrior.pos.x, warrior.pos.y, state.map.width)]!.terrain);
+      const neighbors = getNeighbors8(settler.pos, state.map.width, state.map.height);
+      const terrainAt = (p: typeof warrior.pos) => state.map.tiles[getTileIndex(p.x, p.y, state.map.width)]!.terrain;
+      expect(neighbors).toContainEqual(warrior.pos);
+      expect(['mountain', 'coast', 'ocean']).not.toContain(terrainAt(warrior.pos));
+      if (neighbors.some(p => terrainAt(p) === 'hills')) expect(terrainAt(warrior.pos)).toBe('hills');
       expect(warrior.movesLeft).toBeGreaterThan(0);
     }
     const restored = restoreGameState(JSON.parse(JSON.stringify(state)));

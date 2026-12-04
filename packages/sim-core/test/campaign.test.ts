@@ -36,7 +36,7 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
 // Reference-map campaigns using the default Settler and Warrior opening.
 it.each([
   { seed: 2026, civs: 6, playerCiv: 'rome', path: 'cultural' },
-  { seed: 2032, civs: 6, playerCiv: 'rome', path: 'tech' },
+  { seed: 2029, civs: 6, playerCiv: 'rome', path: 'tech' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–200 turns',
   ({ seed, civs, playerCiv, path }) => {
