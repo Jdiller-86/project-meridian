@@ -514,6 +514,13 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   const aiRes = runAiTurn(state, undefined, { tacticalOnly: true });
   return { nextState: aiRes.nextState, events: [...events, ...aiRes.events], rejectedOrders };
 }
+/** 95% Wilson interval for a win rate, so a cell's sampling noise is visible beside its result. */
+function wilson(rate: number, n: number): [number, number] {
+  const z = 1.96, d = 1 + (z * z) / n;
+  const mid = (rate + (z * z) / (2 * n)) / d;
+  const half = (z * Math.sqrt((rate * (1 - rate)) / n + (z * z) / (4 * n * n))) / d;
+  return [+Math.max(0, mid - half).toFixed(2), +Math.min(1, mid + half).toFixed(2)];
+}
 function verify(state: GameState) {
   const ids = new Set(state.civs.map((c) => c.id));
   for (const c of state.civs) assert(Number.isFinite(c.gold) && c.gold >= 0);
@@ -818,10 +825,10 @@ if (suite === 'maps') {
   }[] = [
     { label: 'Settler 36x36 4c Continents', difficulty: 'Settler', civCount: 4, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.5, maxWin: 1.0, minTurn: 90, minEra: 3.0 },
     { label: 'Settler 36x36 4c Frontier  ', difficulty: 'Settler', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.33, maxWin: 1.0, minTurn: 90, minEra: 2.5 },
-    // On Prince the floor is one win in a ten-game cell. A six-game cell made
-    // the old 0.17 floor a single lucky seed; ten games is the smallest stable
-    // sample for an aggressive proxy that can also lose its capital.
-    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.5 },
+    // Prince is an even match. A player held to one path at computer-court strength
+    // should win at least its fair share of a six-court game (about one in six) on
+    // every path. Twenty games keep a true 25% rate above the floor.
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.15, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 20 },
     // A 10% floor needs 20 games: at a true 10-20% rate, a 10-game cell reads 0 too often to gate on.
     { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0, games: 20 },
     // Exploit ceiling: war/peace cycling, ignored upkeep and festival spam must
@@ -883,6 +890,7 @@ if (suite === 'maps') {
         profile: prof.label,
         archetype: arch,
         winRate: r.humanWinRate,
+        winInterval: wilson(r.humanWinRate, prof.games ?? perCell),
         earliestWin: r.earliestHumanWin,
         medianWin: r.medianHumanWin,
         medianAny: r.medianAnyWin,
