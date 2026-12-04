@@ -5,9 +5,7 @@
 Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory.
 
 <p>
-  <a href="https://project-meridian-11s.pages.dev"><img src="https://img.shields.io/badge/Play_in_Browser-Cloudflare_Pages-2f543b?style=for-the-badge" alt="Play in Browser" /></a>
-  &nbsp;
-  <a href="https://github.com/Jdiller-86/project-meridian/releases/latest"><img src="https://img.shields.io/badge/Desktop_Release-Download_Latest-9e7430?style=for-the-badge" alt="Desktop Release" /></a>
+  <a href="https://project-meridian-11s.pages.dev"><img src="docs/readme-play-button.png" alt="Play in Browser" width="260" /></a>
 </p>
 
 </div>
