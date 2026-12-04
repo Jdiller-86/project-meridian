@@ -61,7 +61,14 @@ for (const viewport of [{width:1440, height:900}, {width:390, height:844}]) {
     await page.mouse.move(centerX - 128, centerY);
     await expect(odds).toBeVisible();
     await expect(hint).toContainText('Check the odds');
-    expect(await history.boundingBox()).toEqual(historyPosition);
+    const moved = await history.boundingBox();
+    if (viewport.width > 650) expect(moved).toEqual(historyPosition);
+    else {
+      // On phones an open hint takes the left column and Event history moves beside it.
+      const lesson = await hint.boundingBox();
+      expect(moved.x >= lesson.x + lesson.width || moved.y >= lesson.y + lesson.height).toBe(true);
+      expect(moved.x + moved.width).toBeLessThanOrEqual(viewport.width);
+    }
     await page.screenshot({path:info.outputPath('combat-tutorial.png')});
     await history.click();
     const chronicle = page.getByRole('dialog', {name:'Event history'});
@@ -349,7 +356,7 @@ test('identical troops show their civilization and current treaty, including aft
   await expect(forces).toHaveText('Egypt · Warrior · At war');
 });
 
-test('the painted unit badges distinguish owners and stay legible across zoom levels', async ({ page }) => {
+test('the painted unit badges distinguish owners up close and give way to stack labels in the strategic view', async ({ page }) => {
   await page.goto('/');
   const read = await page.evaluate(async () => {
     const { prepareScene } = await import('/visual/scenes.js');
@@ -369,7 +376,7 @@ test('the painted unit badges distinguish owners and stay legible across zoom le
       view.app.render();
       return Object.fromEntries(view.visibleUnits.map(({ unit, badge }) => {
         const title = badge.children.find(child => child.text?.includes(' · At ') || child.text?.includes(' · Allied'));
-        return [unit.ownerCivId, { title: title?.text, height: title?.getBounds().height }];
+        return [unit.ownerCivId, { title: title?.text, height: title?.getBounds().height, visible: badge.visible }];
       }));
     };
     const near = collect(2), far = collect(.45);
@@ -385,13 +392,13 @@ test('the painted unit badges distinguish owners and stay legible across zoom le
     } }, [], null);
     return { near, far, allied, shared: collect(1) };
   });
-  for (const zoom of [read.near, read.far]) {
-    expect(zoom.civ_rome.title).toBe('Rome · At war');
-    expect(zoom.civ_egypt.title).toBe('Egypt · At peace');
-    expect(zoom.civ_barbarians).toBeUndefined();
-    expect(zoom.civ_rome.height).toBeGreaterThanOrEqual(14);
-  }
-  expect(read.near.civ_rome.height).toBeCloseTo(read.far.civ_rome.height, 1);
+  expect(read.near.civ_rome.title).toBe('Rome · At war');
+  expect(read.near.civ_egypt.title).toBe('Egypt · At peace');
+  expect(read.near.civ_barbarians).toBeUndefined();
+  expect(read.near.civ_rome.height).toBeGreaterThanOrEqual(14);
+  // Zoomed out, lone soldiers drop their badges; only stacks and Armies stay labelled.
+  expect(read.far.civ_rome.visible).toBe(false);
+  expect(read.far.civ_egypt.visible).toBe(false);
   expect(read.allied.civ_egypt.title).toBe('Egypt · Allied');
   expect(read.shared.civ_rome.title).toBe('Rome · At war');
   expect(read.shared.civ_barbarians.title).toBe('Barbarians · At war');

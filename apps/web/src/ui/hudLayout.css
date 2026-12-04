@@ -80,8 +80,9 @@
   #hud .minimap-frame .minimap-short { display: inline; }
   #hud .minimap-frame :is(.minimap-name,#hud-zoom) { display: none; }
   #hud .minimap-frame canvas {
-    position: absolute; right: 0; bottom: 47px;
-    width: min(276px,calc(100vw - 97px)); height: var(--overview-height);
+    /* Span the dock, which narrows beside the turn control, at the chart's own proportions. */
+    position: absolute; left: 0; bottom: 47px;
+    width: 100%; height: auto; aspect-ratio: 396 / 202;
     border: 3px solid #715c3c;
     background: #f3e1bd;
     box-sizing: border-box;
@@ -153,5 +154,8 @@
     position:absolute; bottom:46px; left:0; z-index:1;
   }
   #hud .minimap-dock:has([open]) { padding-top: calc(var(--overview-height) + 49px); }
-  #hud .minimap-dock:has([open]) canvas { bottom:94px; left:0; }
+  #hud .minimap-dock:has([open]) canvas {
+    bottom:94px; left:0; right:auto;
+    width:min(276px,calc(100vw - 97px)); height:var(--overview-height);
+  }
 }

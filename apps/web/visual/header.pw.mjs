@@ -44,8 +44,23 @@ for (const [width, height] of [
     const summary = page.locator('.minimap-frame summary');
     for (let i = 0; i < 2; i++) {
       const frame = await page.locator('.minimap-frame').boundingBox();
+      const open = await page.locator('.minimap-frame').evaluate(el => el.open);
+      if (width <= 385 && !open) {
+        // The narrowest dock keeps only the Map toggle until the overview is open.
+        await expect(layers).toBeHidden();
+        expect(Math.min(frame.width, frame.height)).toBeGreaterThanOrEqual(44);
+        await summary.click();
+        continue;
+      }
       const rail = await layers.boundingBox();
-      if (width <= 700) {
+      if (width <= 385) {
+        const chart = await page.locator('#minimap').boundingBox();
+        expect(Math.abs(rail.y + rail.height + 2 - frame.y)).toBeLessThan(2);
+        expect(Math.abs(rail.x - frame.x)).toBeLessThan(2);
+        expect(chart.y + chart.height).toBeLessThanOrEqual(rail.y + 1);
+        expect(chart.x).toBeGreaterThanOrEqual(0);
+        expect(chart.x + chart.width).toBeLessThanOrEqual(width);
+      } else if (width <= 700) {
         expect(Math.abs(rail.x + rail.width - frame.x)).toBeLessThan(2);
         expect(Math.abs(rail.y + rail.height - frame.y - frame.height)).toBeLessThan(2);
         if (await page.locator('.minimap-frame').evaluate(el => el.open)) {
@@ -132,7 +147,10 @@ for (const [width, height] of [
     const compact = await menu.isVisible();
     if (compact) await menu.click();
     const references = header.locator('.header-reference button');
-    await expect(references).toHaveText(['Advisors', 'Victory', 'Diplomacy', 'Codex']);
+    // An unread-counsel mark may follow the Advisors label; screen readers skip it.
+    await expect(references).toHaveText([/^Advisors!?$/, 'Victory', 'Diplomacy', 'Codex']);
+    for (const [i, name] of ['Advisors', 'Victory', 'Diplomacy', 'Codex'].entries())
+      await expect(references.nth(i)).toHaveAccessibleName(name);
     const rightEdges = await references.evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().right));
     expect(rightEdges.at(-1)).toBe(Math.max(...rightEdges));
     const clipped = await header.locator('button:visible').evaluateAll((buttons) =>

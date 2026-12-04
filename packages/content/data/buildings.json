@@ -249,7 +249,7 @@
     "effects": {
       "tradeMultiplier": 1
     },
-    "description": "Adds trade and a cultural milestone."
+    "description": "+100% trade in this city, added to Market and Bank bonuses. Counts as a cultural milestone."
   },
   {
     "id": "united_nations",

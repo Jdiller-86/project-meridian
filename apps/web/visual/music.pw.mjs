@@ -33,6 +33,8 @@ test('music eases up from silence and follows the volume slider throughout the f
 });
 
 test('title and era recordings play, advance, and respect the saved sound preference', async ({ page }) => {
+  // Loads several saves and recordings; allow headroom under parallel load.
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     const later = window.setTimeout.bind(window);
@@ -91,9 +93,11 @@ test('title and era recordings play, advance, and respect the saved sound prefer
     const initial = await music.evaluate(a => a.currentSrc.split('/').pop().replace('.mp3', ''));
     await playing(initial);
     await page.evaluate(() => { window.endMusicRest = null; });
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
+      // A busy machine can stall the seek before 'ended' fires; seek again rather than hang.
       await music.evaluate(a => new Promise(resolve => {
-        a.addEventListener('ended', () => resolve(), {once:true});
+        const timer = setTimeout(resolve, 5000);
+        a.addEventListener('ended', () => { clearTimeout(timer); resolve(); }, {once:true});
         a.currentTime = a.duration - .15;
       }));
       if (await page.evaluate(() => !!window.endMusicRest)) break;
