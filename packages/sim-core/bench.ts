@@ -618,6 +618,7 @@ function runBatch(cfg: {
     );
     const humanId = state.civs.find((c) => c.isHuman)?.id;
     const startTurn = state.turn;
+    let armyAt100: { player: number; rivals: number } | undefined;
     while (!state.winner && state.turn < startTurn + cfg.turns) {
       const active = state.civs[state.activeCivIndex]!,
         start = performance.now();
@@ -689,6 +690,12 @@ function runBatch(cfg: {
           }
         }
       }
+      if (!armyAt100 && state.turn >= 100) {
+        const combat = (id: string) => Object.values(state.units).filter((u) => u.ownerCivId === id && UNITS_BY_ID[u.typeId]!.attack > 0).length;
+        const seat = state.civs.find((c) => c.templateId === gamePlayer)!;
+        const rivals = state.civs.filter((c) => c !== seat && c.templateId !== 'barbarians' && !isEliminated(state, c));
+        armyAt100 = { player: combat(seat.id), rivals: +(rivals.reduce((n, c) => n + combat(c.id), 0) / Math.max(1, rivals.length)).toFixed(1) };
+      }
       verify(state);
     }
     const human = state.civs.find((c) => c.id === humanId) ?? state.civs.find((c) => c.templateId === gamePlayer);
@@ -700,7 +707,8 @@ function runBatch(cfg: {
         cities: cities.length, bestRivalCities: Math.max(0, ...rivals.map((r) => Object.values(state.cities).filter((c) => c.ownerCivId === r.id).length)),
         era: human.era, techs: human.unlockedTechs.length, bestRivalTechs: Math.max(0, ...rivals.map((r) => r.unlockedTechs.length)),
         modules: human.spaceshipModules.length, launched: human.arrivalTurn !== undefined, milestones: human.culturalMilestones,
-        gold: Math.round(human.gold), capital: state.cities['city_' + human.templateId + '_1']?.ownerCivId === human.id,
+        unitedNations: (() => { const host = Object.values(state.cities).find((c) => c.wonders?.includes('united_nations')); return host ? state.civs.find((c) => c.id === host.ownerCivId)?.templateId : null; })(),
+        armyAt100, gold: Math.round(human.gold), capital: state.cities['city_' + human.templateId + '_1']?.ownerCivId === human.id,
       });
     }
     if (!cfg.quiet && (game + 1) % 5 === 0) console.log(`Completed ${game + 1}/${cfg.games} matches`);
