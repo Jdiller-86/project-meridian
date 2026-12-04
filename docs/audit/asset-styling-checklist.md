@@ -51,3 +51,7 @@ The sailing chart set the paper light, broken sepia contours and washed color. A
 | Attitude | The listener tilts her head toward her cupped hand. The dark braid frames her cheek and a pale sleeve separates the hand from the shawl. |
 
 [Portrait study](../verification/diplomacy/advisor-portraits.jpg) · [Five four-panel proofs and 22 px circular crops](../verification/advisor-portraits/council-proofs.webp) · [Phone council](../verification/advisor-portraits/council-390.jpg) · [Desktop council](../verification/advisor-portraits/council-1280.jpg)
+
+## README header banner · v2.0.8
+
+Replaced the retired dark-green 3D-brass nameplate (`docs/readme-header.png`, previously `78.3%` dark ink) with a Tier 1 pen-and-watercolor folio cartouche anchored directly to `apps/web/public/assets/title/chart.webp`. The `1536×362` RGBA export pairs a hand-inked compass rose, red-sailed boat, and headland watchtower vignettes with live `Cinzel Variable` (`#2c3934`) lettering on warm ivory paper (`#F4EDDE`). It passed `check_art.py --strict` with `0` flags (`Ink=2.4%`, `Halo=0.0%`, zero specks, clean transparent border margin) and cleared the 4-panel proof inspection on parchment, `#FF00FF` magenta, 1:1 anchor comparison, and grayscale. [Four-panel proof](../verification/art-audit/readme-header-proof.webp)
