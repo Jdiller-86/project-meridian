@@ -206,3 +206,19 @@ the United Nations. A 150-turn cutoff measures mostly pre-victory positions. An 
 
 Domination now requires all **original capitals**, not every ordinary town. This keeps
 the objective legible and achievable without turning a six-civ game into a city-sweep.
+
+### Domination trials (win condition unchanged)
+
+All runs are 50 games on the reference map (ref), rotated seats (rot) and Standard size (std). "Capital captures" counts original capitals taken across 12 rotated probe games.
+
+| Trial | Change | Capital captures | Domination wins ref / rot / std | Gates |
+|---|---|---|---|---|
+| Phase 2 | (baseline) | 27 | 4 / 1 / 5 | Standard fails economic 51% |
+| A | siege units +100% vs cities (was +50%) | 31 | 5 / 1 / 5 | all pass; **kept** |
+| B | domination war plan +4 desire | – | no gain | reverted |
+| C | conquerors keep up to 4 siege units | 18 | 3 / 1 / 3 | ref and rot fail; reverted |
+| D | capturing a capital plunders 50% of the treasury | 27 | 4 / 0 / 6 | rot fails a behaviour gate; reverted |
+| E | a conqueror holding half the capitals wants war with any capital holder | 27 | 3 / 1 / 5 | pass, no gain; reverted |
+| F | conquerors may open wars from turn 45 (was 70) | 29 | 4 / 3 / 5 | ref resolves 76% (< 80%); reverted |
+
+Findings: captured capitals are almost never retaken (1 retake in 31 captures). Conquest is slow, not fragile. Capitals rarely fall before turn 100–140. Leading conquerors often finish holding 4–5 of 6 capitals, with the last ones overseas or held by a civ they are at peace with, while a builder path finishes first around turn 170.

@@ -180,7 +180,7 @@
     "domain": "land",
     "role": "Bring a Catapult when City Walls are blunting your attacks.",
     "special": "Escort it to a tile beside the city and choose Attack. Its siege bonus applies against a walled city. Keep it screened on the march.",
-    "cityAttackBonus": 0.5,
+    "cityAttackBonus": 1,
     "againstWallsOnly": true
   },
   {
@@ -235,7 +235,7 @@
     "role": "Break a stubborn city defense with Iron and Saltpeter.",
     "special": "Move it beside the target before attacking. Cannon ignore City Walls and gain a bonus against any city. Cover them with infantry between assaults.",
     "ignoresWalls": true,
-    "cityAttackBonus": 0.5
+    "cityAttackBonus": 1
   },
   {
     "id": "rifleman",
@@ -365,7 +365,7 @@
       "damage": 3
     },
     "ignoresWalls": true,
-    "cityAttackBonus": 0.5
+    "cityAttackBonus": 1
   },
   {
     "id": "aircraft",
