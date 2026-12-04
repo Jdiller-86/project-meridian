@@ -21,8 +21,6 @@ Project Meridian is a streamlined, classic-feeling 4X strategy game painted in a
 
 Play solo across eight difficulty levels and 10 handcrafted scenarios, or play with 2–6 friends via local **Hot Seat** or **Private Online Rooms**.
 
----
-
 ## Screenshots
 
 <table>
@@ -43,8 +41,6 @@ Play solo across eight difficulty levels and 10 handcrafted scenarios, or play w
     </td>
   </tr>
 </table>
-
----
 
 ## Play or Download
 
@@ -68,8 +64,6 @@ When your empire reaches a major milestone, look for a small mark on **Advisors*
 Play the [turn-63 Iron Blockade campaign](docs/verification/iron-blockade/README.md) to try a negotiated peace, relieve an occupied mine or change a city’s production.
 
 To try the council in a running campaign, download the turn-80 Rome save and choose **Load game → Import file**. Read the turn report and decide which city needs your attention before ending the turn. [Download the campaign](https://github.com/Jdiller-86/project-meridian/raw/refs/tags/v1.90.0/docs/verification/strategic-council/rome-antium-frontier-turn-80.meridian.json)
-
----
 
 ## Run from Source
 
