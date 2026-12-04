@@ -3,6 +3,20 @@
 The simulation suite is the game's balance harness. Victory conditions are measured
 as a distribution, not as a promise that every seed finishes.
 
+## Balance pass baseline · after v2.0.13
+
+**Player profiles at computer-court strength.** The old economist, scholar and balanced proxies settled four or five cities and kept one defender per city. On ten Prince maps the balanced proxy lost every city in six games, while the AI playing Rome from the same seat held 6 to 22 cities and won two. The three peaceful profiles now answer diplomacy as a player would and hand every other decision to the AI held to their victory path (`runAiTurn(state, undefined, { plan })`). The rusher and exploiter keep their scripts.
+
+**Prince target.** Prince is an even match, so a six-court game gives an equally skilled player about one win in six. The peaceful Prince cells now run 20 games each with a 15% floor. Each cell reports a 95% Wilson interval. Whether real players win more often than that depends on outplaying the AI and is checked in playtests.
+
+| Prince, 36×36, six courts, 20 games | Wins | 95% interval |
+| --- | ---: | --- |
+| Economist | 1 | 0.01–0.24 |
+| Scholar | 7 | 0.18–0.57 |
+| Balanced cultural | 1 | 0.01–0.24 |
+
+200 rotated reference games (44×28, seeds 2026–2225) resolved 186. Paths: cultural 72, economic 63, spaceflight 40, domination 11. Civilizations: Egypt 66 (35%), America 43, Greece 36, England 18, Mongolia 16, Rome 7. Seats 0–5 won 41, 31, 14, 33, 28 and 39. Every civilization rotates through every seat, so seat 2 winning half its share is a map-position effect.
+
 ## Strategic council release · v1.90.0
 
 The council and strategic-supply update was checked on 310 seeded campaigns. Each suite kept its existing thresholds. AI-only campaigns used seeds 2026–2075. Times were measured on GitHub’s Ubuntu runners.
