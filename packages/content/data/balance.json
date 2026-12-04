@@ -23,6 +23,7 @@
   },
   "peace": {
     "minimumWarTurns": 4,
+    "pileOnTurns": 4,
     "goldPerPoint": 12,
     "capitulateGrace": 0
   },

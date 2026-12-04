@@ -4,6 +4,7 @@ import {
   applyCommand,
   assessPeace,
   assessTribute,
+  checkVictory,
   computeEffectiveStrength,
   createInitialGameState,
   declarationMotive,
@@ -285,7 +286,7 @@ describe('the palace and the battlefield', () => {
 });
 
 describe('the space race has counterplay', () => {
-  it('destroys a ship in flight when its original capital falls', () => {
+  function grounded() {
     const { state, human, rival } = court();
     const capital = state.cities['city_' + rival.templateId + '_1']!;
     rival.spaceshipModules = ['fuel', 'propulsion', 'habitat', 'life_support'];
@@ -293,13 +294,26 @@ describe('the space race has counterplay', () => {
     state.diplomacy[pairKey(human.id, rival.id)]!.status = 'war';
     for (const u of Object.values(state.units)) if (u.pos.x === capital.pos.x && u.pos.y === capital.pos.y) delete state.units[u.id];
     state.map.tiles[capital.pos.y * state.map.width + capital.pos.x]!.siteDefenseHp = 0;
-    const attacker = createUnit('legion', human, 'swordsman', { x: (capital.pos.x + 1) % state.map.width, y: capital.pos.y });
-    state.units.legion = attacker;
+    state.units.legion = createUnit('legion', human, 'swordsman', { x: (capital.pos.x + 1) % state.map.width, y: capital.pos.y });
     const events = resolveCombat(state, 'legion', capital.pos);
+    return { state, human, rival, capital, events };
+  }
+
+  it('keeps a ship in orbit while an enemy holds the original capital', () => {
+    const { state, human, rival, capital, events } = grounded();
     expect(capital.ownerCivId).toBe(human.id);
-    expect(events).toContainEqual({ type: 'SPACESHIP_LOST', civId: rival.id, byCivId: human.id });
-    expect(rival.arrivalTurn).toBeUndefined();
-    expect(rival.spaceshipModules).toEqual([]);
+    expect(events).toContainEqual({ type: 'SPACESHIP_GROUNDED', civId: rival.id, byCivId: human.id });
+    expect(rival.arrivalTurn).toBe(state.turn + 3);
+    expect(rival.spaceshipModules).toHaveLength(4);
+    state.turn = rival.arrivalTurn!;
+    expect(checkVictory(state, rival)).toEqual([]);
+  });
+
+  it('lands the ship once its owner retakes the capital after arrival', () => {
+    const { state, rival, capital } = grounded();
+    state.turn = rival.arrivalTurn! + 2;
+    capital.ownerCivId = rival.id;
+    expect(checkVictory(state, rival)).toContainEqual({ type: 'VICTORY', civId: rival.id, victoryType: 'tech' });
   });
 });
 
@@ -315,6 +329,18 @@ describe('the AI war planner', () => {
     expect(warDesire(state, rival, human).score).toBeLessThan(keen.score);
     state.diplomacy[pairKey(human.id, rival.id)]!.friendshipUntil = state.turn + 5;
     expect(warDesire(state, rival, human).score).toBe(-Infinity);
+  });
+
+  it('holds back from a court another invader attacked in the last few turns', () => {
+    const { state, human, rival, third } = court();
+    state.turn = 80;
+    const war = state.diplomacy[pairKey(human.id, third.id)]!;
+    Object.assign(war, { status: 'war', aggressor: third.id, pastWarTurn: state.turn - 1 });
+    const fresh = warDesire(state, rival, human);
+    expect(fresh.factors['Target distracted']).toBe(-6);
+    state.turn = war.pastWarTurn! + BALANCE.peace.pileOnTurns;
+    expect(warDesire(state, rival, human).factors['Target distracted']).toBe(1.5);
+    expect(warDesire(state, rival, human).score).toBeGreaterThan(fresh.score);
   });
 
   it('prices defenses and resources only when scouted and revealed', () => {

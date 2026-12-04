@@ -125,7 +125,7 @@ export const BALANCE = z.object({
   warWeariness: z.object({ maxPenalty: turns, defenderGraceTurns: turns }).strict(),
   culture: z.object({ greatPersonStep: points, milestoneTarget: points }).strict(),
   loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive() }).strict(),
-  peace: z.object({ minimumWarTurns: turns, goldPerPoint: points, capitulateGrace: turns }).strict(),
+  peace: z.object({ minimumWarTurns: turns, pileOnTurns: turns, goldPerPoint: points, capitulateGrace: turns }).strict(),
   warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),
   memory: z.object({
     declaredWarTurns: points, declaredWarPenalty: points, capturedCityPenalty: points, capturedCityCap: points,

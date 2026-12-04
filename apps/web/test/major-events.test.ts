@@ -51,13 +51,13 @@ it('records one quiet spacecraft milestone per project and never names an unmet 
   state.diplomacy[pairKey(human.id,rival.id)] = {met:true,status:'peace',deals:[],contested:0};
   before.diplomacy[pairKey(human.id,rival.id)] = state.diplomacy[pairKey(human.id,rival.id)]!;
   delete state.diplomacy[pairKey(human.id,stranger.id)];
-  const loss = campaignEvents(before,state,[{type:'SPACESHIP_LOST',civId:rival.id,byCivId:stranger.id}]);
+  const loss = campaignEvents(before,state,[{type:'SPACESHIP_GROUNDED',civId:rival.id,byCivId:stranger.id}]);
   expect(loss.notices).toEqual([]);
   expect(loss.records[0]).toMatchObject({victoryPath:'tech',civIds:[rival.id],body:expect.stringContaining('An unidentified force')});
   delete state.diplomacy[pairKey(human.id,rival.id)];
   before.civs.find(c=>c.id === rival.id)!.arrivalTurn = 50;
-  expect(campaignEvents(before,state,[{type:'SPACESHIP_LOST',civId:rival.id,byCivId:stranger.id}]).records)
-    .toMatchObject([{title:'A distant civilization’s spaceship is lost',civIds:[],victoryPath:'tech'}]);
+  expect(campaignEvents(before,state,[{type:'SPACESHIP_GROUNDED',civId:rival.id,byCivId:stranger.id}]).records)
+    .toMatchObject([{title:'A distant civilization’s spaceship cannot land',civIds:[],victoryPath:'tech'}]);
 });
 
 it('reports a rival takeover of the United Nations only after the viewing seat witnesses it', () => {

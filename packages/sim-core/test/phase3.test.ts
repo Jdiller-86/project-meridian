@@ -219,7 +219,7 @@ describe('campaign victories through commands', () => {
     expect(final.winner).toEqual({civId:rome, victoryType:'domination'});
     expect(applyCommand(final, cmd).events[0]?.type).toBe('COMMAND_REJECTED');
   });
-  it('requires the original capital to launch and restores an invalid legacy flight to the launch pad', () => {
+  it('requires the original capital to launch and lands a saved flight once that capital is held', () => {
     const state = setup(), player = state.civs[0]!, rival = state.civs[1]!;
     const home = state.cities[capital]!;
     state.cities.second = { ...home, id: 'second', pos: { x: home.pos.x, y: home.pos.y + 1 } };
@@ -233,11 +233,12 @@ describe('campaign victories through commands', () => {
     });
     player.arrivalTurn = state.turn;
     expect(checkVictory(state, player)).toEqual([]);
+    // A saved flight stays in orbit while the capital is held by a rival, then lands once it is retaken.
     const restored = restoreGameState(state);
-    expect(restored.civs[0]!.arrivalTurn).toBeUndefined();
+    expect(restored.civs[0]!.arrivalTurn).toBe(state.turn);
     expect(restored.civs[0]!.spaceshipModules).toEqual(MODULES);
     restored.cities[capital]!.ownerCivId = player.id;
-    expect(issue(restored, launch).nextState.civs[0]!.arrivalTurn).toBe(restored.turn + 5);
+    expect(checkVictory(restored, restored.civs[0]!)).toContainEqual({ type: 'VICTORY', civId: player.id, victoryType: 'tech' });
   });
   it('builds Apollo and four unique modules, alerts rivals on launch and wins after five turns', () => {
     let s = setup();

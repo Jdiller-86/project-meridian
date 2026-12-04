@@ -134,7 +134,7 @@ them back:
 | Principle in the series | Meridian before | Meridian now |
 | --- | --- | --- |
 | A path progresses through the late game, not at one gate: Civ V ties each spaceship part to a different technology; Civ VI spreads space projects across eras; Civ VII scores milestones every age. | All four modules unlocked only with Space Flight, the last and dearest technology, so production could not overlap research. | Fuel and Propulsion with Rocketry (beside Apollo), Habitat with Computers, Life Support with Space Flight. Launch still needs Space Flight. |
-| Every path has counterplay to the end: in Civ IV and V, taking the capital destroys a ship in flight. | A launched ship always arrived. | Taking the launching civ's original capital scrubs the launch and its modules. The AI makes that capital its top target and the launcher garrisons it. |
+| Every path has counterplay to the end: in Civ IV and V, taking the capital destroys a ship in flight. | A launched ship always arrived. | Holding the launching civ's original capital keeps the ship from landing; it lands once its owner retakes the capital. The AI makes that capital its top target and the launcher garrisons it. |
 | Theft takes income, not savings: Civ VI's Siphon Funds steals what the targeted district earned during the mission; Civ Rev's economic race has no treasury theft. | Payroll interception took 20% of the whole treasury, punishing exactly the saving an economic victory needs. | It diverts four turns of the targeted city's gold income (capped by era). |
 | Conquerors want the prize: the series' AI fights on for capitals. | A court that had taken two cities grew content, conquerors included. | A conquest plan keeps fighting while the enemy's original capital stands. |
 
@@ -142,7 +142,7 @@ Second-order adjustments made with these: rivals now treat three modules (not
 two) as a runaway space race, since modules arrive earlier; victory-stage hints,
 Codex unlock lists, the Victory panel and mechanics guide describe the staged
 modules and the capital risk; tests pin the module techs, the capped income-based
-payroll and the scrubbed launch.
+payroll and the grounded launch.
 
 Measured effect (50-game standard and rotated gates, before the capital rule):
 tech wins rose from 5 to 6 with launches from turn 157, economic wins rose to

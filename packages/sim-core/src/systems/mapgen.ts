@@ -1,4 +1,4 @@
-import { restoreSavedFlights, sampleCampaign } from './victory.js';
+import { sampleCampaign } from './victory.js';
 import { createUnit } from './units.js';
 import { findShipLaunch } from './pathfinding.js';
 import { validMarchPath } from './march.js';
@@ -864,7 +864,7 @@ export function restoreGameState(saved: GameState): GameState {
   ) {
     throw new Error('Cannot restore game: invalid pendingOffers');
   }
-  const state = restoreSavedFlights(structuredClone(saved));
+  const state = structuredClone(saved);
   if (saved.version === 2 && !supplyUpdates.length && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return state;
   for (const {index, resource, total} of supplyUpdates) (state.civs[index]!.resources ??= {})[resource] = total;
   for (const civ of legacyNavigators) state.civs.find(c => c.id === civ.id)!.unlockedTechs.push('celestial_navigation');

@@ -332,7 +332,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           BUILDINGS_BY_ID[event.buildingId]!.name + '. Raise income or trim buildings to stop further sales.', '/assets/events/chronicle.webp', true);
         break;
       }
-      case 'SPACESHIP_LOST': {
+      case 'SPACESHIP_GROUNDED': {
         const known = event.civId === player || relation(state,player,event.civId).met;
         // Every court could already see the launched ship's deadline.
         if (!known && before.civs.find(c=>c.id === event.civId)?.arrivalTurn === undefined) break;
@@ -340,8 +340,8 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         const knowsAttacker = event.byCivId === player || (known && relation(state,player,event.byCivId).met);
         const attacker = event.byCivId === player ? 'Your forces' : knowsAttacker
           ? nation(state,event.byCivId)?.name ?? 'An enemy' : 'An unidentified force';
-        report(who + ' spaceship is lost', attacker +
-          ' took the capital while the ship was in flight. The launch is scrubbed and every module must be built again.',
+        report(who + ' spaceship cannot land', attacker +
+          ' took the capital while the ship was in flight. It stays in orbit and lands once its owner holds that capital again.',
           '/assets/events/defeat.webp', event.civId === player, knowsAttacker ? [event.civId,event.byCivId] : [event.civId],
           false,{historyOnly:true,victoryPath:'tech'});
         break;
