@@ -65,8 +65,8 @@ for (const count of [2,6]) {
     if (revision<count) {
       assert.equal(city,undefined);
       const units=Object.values(play.state.units).filter(u=>u.ownerCivId===civ.id);
-      assert.deepEqual(units.map(u=>u.typeId),['settler']);
-      orders.push({type:'FOUND_CITY',settlerId:units[0].id});
+      assert.deepEqual(units.map(u=>u.typeId).sort(),['settler','warrior']);
+      orders.push({type:'FOUND_CITY',settlerId:units.find(u=>u.typeId==='settler').id});
     } else {
       orders.push({type:'SET_CITY_FOCUS',cityId:city.id,focus:'production'});
     }

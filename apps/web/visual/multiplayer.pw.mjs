@@ -21,7 +21,7 @@ test('hot seat covers each map, keeps orders on reload and fills unused seats wi
   await expect(page.locator('#table-title')).toHaveText('Pass to Rome');
   await page.getByRole('button',{name:'Open my map'}).click();
   const next = page.locator('#btn-end-turn');
-  await expect(next).toHaveAccessibleName('Settle capital, Settler, 1 action remaining');
+  await expect(next).toHaveAccessibleName('Settle capital, Settler, 2 actions remaining');
   await next.click();
   await page.locator('#btn-found-city').click();
   await page.locator('[data-map-order=catalogue]').click();

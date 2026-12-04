@@ -14,21 +14,27 @@ describe('campaign settings', () => {
     expect(Object.keys(state.cities)).toHaveLength(0);
     for (const civ of state.civs.filter(c => c.templateId !== 'barbarians')) {
       const units = Object.values(state.units).filter(u => u.ownerCivId === civ.id);
-      expect(units.map(u => u.typeId)).toEqual(['settler']);
-      const { x, y } = units[0]!.pos;
-      expect(['mountain', 'coast', 'ocean']).not.toContain(state.map.tiles[getTileIndex(x, y, state.map.width)]!.terrain);
+      expect(units.map(u => u.typeId).sort()).toEqual(['settler', 'warrior']);
+      const settler = units.find(u => u.typeId === 'settler')!;
+      const warrior = units.find(u => u.typeId === 'warrior')!;
+      const neighbors = getNeighbors8(settler.pos, state.map.width, state.map.height);
+      const terrainAt = (p: typeof warrior.pos) => state.map.tiles[getTileIndex(p.x, p.y, state.map.width)]!.terrain;
+      expect(neighbors).toContainEqual(warrior.pos);
+      expect(['mountain', 'coast', 'ocean']).not.toContain(terrainAt(warrior.pos));
+      if (neighbors.some(p => terrainAt(p) === 'hills')) expect(terrainAt(warrior.pos)).toBe('hills');
+      expect(warrior.movesLeft).toBeGreaterThan(0);
     }
     const restored = restoreGameState(JSON.parse(JSON.stringify(state)));
     expect(restored).toEqual(createInitialGameState(0, 32, 22, 4, player, 'Emperor'));
     const result = applyCommand(restored, { type: 'END_TURN', civId: state.civs[0]!.id });
     expect(result.nextState.activeCivIndex).toBe(1);
   });
-  it('retains the Warrior when resuming an escorted campaign', () => {
+  it('retains a lone Settler when resuming a campaign started without an escort', () => {
     const legacy = createInitialGameState(7, 32, 22, 2, 'rome', 'Prince',
-      {worldType: 'Continents', startingForces: 'Escorted'});
+      {worldType: 'Continents', startingForces: 'Settler'});
     const restored = restoreGameState(JSON.parse(JSON.stringify(legacy)));
     expect(Object.values(restored.units).filter(u => u.ownerCivId === 'civ_rome').map(u => u.typeId))
-      .toEqual(['settler', 'warrior']);
+      .toEqual(['settler']);
   });
   it('keeps Prince as the default and grants the Chieftain treasury to the player', () => {
     expect(createInitialGameState(4).civs[0]!.gold).toBe(25);

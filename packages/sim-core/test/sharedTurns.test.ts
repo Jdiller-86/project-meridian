@@ -27,7 +27,7 @@ it('passes orders and private perspectives between two chosen nations and runs b
   const start = sharedCampaign(42,['egypt','greece']);
   expect(Object.keys(start.cities)).toHaveLength(0);
   for (const civ of start.civs.slice(0, 6)) {
-    expect(Object.values(start.units).filter(u => u.ownerCivId === civ.id).map(u => u.typeId)).toEqual(['settler']);
+    expect(Object.values(start.units).filter(u => u.ownerCivId === civ.id).map(u => u.typeId).sort()).toEqual(['settler', 'warrior']);
   }
   const cityId = 'city_egypt_1';
   expect(start.civs.slice(0,2).map(c => c.templateId)).toEqual(['egypt','greece']);

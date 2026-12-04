@@ -333,7 +333,6 @@ export function createInitialGameState(
       spawn('unit_' + def.id + '_settler_1', civ, 'settler', neighbors[1]!);
     } else {
       spawn('unit_' + def.id + '_settler_1', civ, 'settler', pos);
-      if (startingForces === 'Escorted') spawn('unit_' + def.id + '_warrior_1', civ, 'warrior', neighbors[0]!);
     }
     const luxury = RESOURCE_LIST.filter((r) => r.category === 'luxury')[i]!;
     const luxuryTile = ring.find(t => isPassableLand(t.terrain) && luxury.validTerrains.includes(t.terrain)) ?? ring[2]!;
@@ -356,6 +355,10 @@ export function createInitialGameState(
         ?? outerRing.find(t => !t.resource)!;
       if (!valid.includes(tile.terrain) || !isPassableLand(tile.terrain)) tile.terrain = valid[0]!;
       tile.resource = id;
+    }
+    if (startingForces === 'Escorted') {
+      const lookout = neighbors.find(p => tileAt(p).terrain === 'hills') ?? neighbors[0]!;
+      spawn('unit_' + def.id + '_warrior_1', civ, 'warrior', lookout);
     }
     // Reserve the founding site and its approaches while placing ruins and camps.
     for (const n of [pos, ...neighbors]) tileAt(n).ownerCivId = civ.id;

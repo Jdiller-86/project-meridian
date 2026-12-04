@@ -156,8 +156,10 @@ export class CampaignGuide {
 
   async welcome() {
     const dialog = byId('guide-invitation') as HTMLDialogElement;
-    byId('guide-first-turn').textContent = foundingSettler(this.state())
-      ? 'Select your settler and choose Found City to establish your capital. You can move to another plot first. Once settled, choose what the city will build and what your people will research.'
+    const state = this.state();
+    byId('guide-first-turn').textContent = foundingSettler(state)
+      ? 'Choose Found City to settle here, or move your settler to another plot. Then choose production and research.' +
+        (state.campaignOptions?.startingForces === 'Escorted' ? ' Your warrior can explore or guard the capital.' : '')
       : 'Your capital is already settled. Choose what it should build and pick a discovery to research. Send a warrior to explore, then choose End Turn when you’re ready.';
     dialog.querySelector('details[open]')?.removeAttribute('open');
     dialog.returnValue = '';
