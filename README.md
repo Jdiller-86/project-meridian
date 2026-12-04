@@ -2,7 +2,7 @@
 
 <img src="docs/readme-header.png" alt="Project Meridian" width="768" />
 
-Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory — in your browser or offline on desktop.
+Found cities, explore uncharted continents, research technologies across four eras, and lead your civilization to victory.
 
 <p>
   <a href="https://project-meridian-11s.pages.dev"><img src="https://img.shields.io/badge/Play_in_Browser-Cloudflare_Pages-2f543b?style=for-the-badge" alt="Play in Browser" /></a>
