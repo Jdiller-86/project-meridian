@@ -159,9 +159,8 @@ export function productionOrder(
   const wantsCulture = s.map.tiles.some(
     (t) =>
       t.resource &&
-      // Ownership changes under fog, so judge only tiles the court can see now.
-      hasBit(civ.visibleBitset, getTileIndex(t.x, t.y, s.map.width)) &&
       !t.ownerCivId &&
+      hasBit(civ.exploredBitset, getTileIndex(t.x, t.y, s.map.width)) &&
       RESOURCES_BY_ID[t.resource]!.category !== 'bonus' &&
       (!RESOURCES_BY_ID[t.resource]!.revealTech ||
         civ.unlockedTechs.includes(RESOURCES_BY_ID[t.resource]!.revealTech!)) &&
