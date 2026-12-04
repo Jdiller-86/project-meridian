@@ -33,6 +33,7 @@ import {
   reachablePath,
   relation,
   runAiTurn,
+  settleSite,
   victoryProjectOrder,
   unitUpgradeRoster,
   validateDealTerms,
@@ -89,6 +90,7 @@ assert(
 // How the AI treats the human seat, for decisions about play against real players.
 const humanRelations = { warsOnHuman: 0, humanWars: 0, tributeDemands: 0, tributePaid: 0, peaceRefusedTurns: 0,
   peaceSigned: 0, peaceBought: 0, pactWars: 0, citiesLost: 0, citiesTaken: 0 };
+const FOCUSED_PATHS: Partial<Record<ProxyStyle, VictoryPath>> = { economist: 'economic', scholar: 'tech', balanced: 'cultural' };
 function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'none'>) {
   // The exploiter plays the balanced game but leans on every known abuse:
   // war-then-peace cycling, ignoring upkeep and festival spam.
@@ -121,7 +123,11 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     }
   }
 
+  // A focused player commits to one victory path and otherwise runs its empire as
+  // competently as a computer court. Only the rusher and the exploiter follow scripts.
+  const focus = !exploit && style !== 'rusher' ? FOCUSED_PATHS[style] : undefined;
   // 1. Government, spaceship launch, and tech beeline by archetype
+  if (!focus) {
   const govPriority = style === 'economist' ? 'gold' : style === 'scholar' ? 'science' : 'production';
   const bestGov = GOVERNMENTS.filter((g) => g.yieldType === govPriority && civ().unlockedTechs.includes(g.civic))
     .sort((a, b) => b.era - a.era)[0];
@@ -159,6 +165,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       avail.filter((t) => onPath.has(t.id)).sort((a, b) => a.cost - b.cost)[0] ??
       avail.sort((a, b) => a.cost - b.cost)[0];
     if (pick) issue({ type: 'SELECT_TECH', civId, techId: pick.id });
+  }
   }
 
   // 2. Answer incoming AI proposals using an explicit human policy (no AI takeover).
@@ -220,6 +227,11 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       else if (!exploit && !courtActionBlock(state, civId, rival.id, 'DECLARE_FRIENDSHIP') && !hasPartner())
         issue({ type: 'DECLARE_FRIENDSHIP', civId, targetCivId: rival.id });
     }
+  }
+
+  if (focus) {
+    const aiRes = runAiTurn(state, undefined, { plan: focus });
+    return { nextState: aiRes.nextState, events: [...events, ...aiRes.events], rejectedOrders };
   }
 
   // 3. Rusher declares war on ONE met rival at a time once it has >= 5 combat units
@@ -413,15 +425,20 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     }
     if (freshCity.productionQueue.length && curItem?.kind !== 'project') continue;
     // Non-rusher archetypes: pick focused human-like build orders, then delegate unit micro to runAiTurn.
-    const wantCities = style === 'scholar' || style === 'economist' ? 5 : 4;
-    const minGarrisons = cityThreat ? Math.ceil(myCities.length * 2) : myCities.length + 1;
+    // A competent player expands as far as a computer court does: two cities plus one per era,
+    // one more for an Expansionist civilization, while open sites remain.
+    const wantCities = (CIVS_BY_ID[civ().templateId]!.personality.style === 'Expansionist' ? 3 : 2) + civ().era;
+    // and keeps two defenders per city, more while an enemy is near or a war is on.
+    const minGarrisons = cityThreat || fighting ? myCities.length * 2 + 2 : myCities.length * 2;
     const queuedSettlers = Object.values(state.cities).filter(
       (c) => c.ownerCivId === civId && c.productionQueue[0]?.id === 'settler',
     ).length;
     if (
       myCities.length + mySettlers.length + queuedSettlers < wantCities &&
       freshCity.population >= 2 &&
-      builds.units.some((u) => u.id === 'settler')
+      !cityThreat &&
+      builds.units.some((u) => u.id === 'settler') &&
+      settleSite(state, freshCity.pos, civId)
     ) {
       issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: 'settler' });
       continue;
@@ -555,6 +572,8 @@ function runBatch(cfg: {
   const victories: { seed: number; turn: number; path: VictoryPath; human: boolean; seat: number; civId: string; civ: string; templateId: string }[] = [];
   const victoryTypes: Record<string, number> = {};
   const outcomes: Record<string, number> = {};
+  // Where the human seat stood when each game ended, to see how far it got.
+  const humanEnd: Record<string, unknown>[] = [];
   for (let game = 0; game < cfg.games; game++) {
     const seats = CIV_LIST.map((civ) => civ.id);
     const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
@@ -664,6 +683,18 @@ function runBatch(cfg: {
       }
       verify(state);
     }
+    const human = state.civs.find((c) => c.id === humanId) ?? state.civs.find((c) => c.templateId === gamePlayer);
+    if (human) {
+      const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
+      const rivals = state.civs.filter((c) => c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c));
+      humanEnd.push({
+        seed: state.seed, turn: state.turn, winner: state.winner ? `${state.winner.victoryType}:${state.civs.find((c) => c.id === state.winner!.civId)?.templateId}` : null,
+        cities: cities.length, bestRivalCities: Math.max(0, ...rivals.map((r) => Object.values(state.cities).filter((c) => c.ownerCivId === r.id).length)),
+        era: human.era, techs: human.unlockedTechs.length, bestRivalTechs: Math.max(0, ...rivals.map((r) => r.unlockedTechs.length)),
+        modules: human.spaceshipModules.length, launched: human.arrivalTurn !== undefined, milestones: human.culturalMilestones,
+        gold: Math.round(human.gold), capital: state.cities['city_' + human.templateId + '_1']?.ownerCivId === human.id,
+      });
+    }
     if (!cfg.quiet && (game + 1) % 5 === 0) console.log(`Completed ${game + 1}/${cfg.games} matches`);
     const maxEra = Math.max(...state.civs.map((c) => c.era));
     eraSum += maxEra;
@@ -739,6 +770,7 @@ function runBatch(cfg: {
     eraMatches,
     victoryTypes,
     victories,
+    humanEnd,
     invariantViolations: 0,
   };
 }

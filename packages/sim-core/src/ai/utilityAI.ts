@@ -1,5 +1,6 @@
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
+import type { VictoryPath } from '@meridian/content';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
 import { canIntervene, culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
 import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
@@ -413,7 +414,7 @@ function moveToward(
 export function runAiTurn(
   initial: GameState,
   onCommand?: (result: CommandResult) => void,
-  options?: { tacticalOnly?: boolean },
+  options?: { tacticalOnly?: boolean; /** Hold one victory path, as a player committed to it would. */ plan?: VictoryPath },
 ): CommandResult {
   if (initial.winner) return { nextState: initial, events: [] };
   let state = initial;
@@ -466,7 +467,7 @@ export function runAiTurn(
       !options?.tacticalOnly &&
       canFundAiExpense(state, state.civs[state.activeCivIndex]!, cost, minimumGold);
     const style = leader.personality.style;
-    const plan = chooseVictoryPath(state, state.civs[state.activeCivIndex]!);
+    const plan = options?.plan ?? chooseVictoryPath(state, state.civs[state.activeCivIndex]!);
     const isLastTransportDowngrade = (unit: Unit, targetId: string) => {
       if ((UNITS_BY_ID[unit.typeId]?.cargoCapacity ?? 0) <= 0 || (UNITS_BY_ID[targetId]?.cargoCapacity ?? 0) > 0)
         return false;
