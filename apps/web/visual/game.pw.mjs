@@ -200,7 +200,7 @@ for (const width of [390, 1280]) {
     await expect(inbox.locator('.dip-offer-card')).toHaveCount(1);
     await expect(inbox).toContainText('Greece');
     await inbox.getByRole('button', {name:'Accept'}).click();
-    await page.getByRole('button', {name:'Acknowledge'}).click();
+    await expect(page.getByText('Accepted Greece’s friendship proposal.')).toBeVisible();
     await expect(inbox).toBeHidden();
     await page.locator('#dip-close').click();
     await expect(notice).toBeHidden();
