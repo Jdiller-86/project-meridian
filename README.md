@@ -8,8 +8,6 @@ Found cities, explore uncharted continents, research technologies across four er
   <a href="https://project-meridian-11s.pages.dev"><img src="docs/readme-play-button.png" alt="Play in Browser" width="260" /></a>
 </p>
 
-</div>
-
 ---
 
 ## What is Project Meridian?
