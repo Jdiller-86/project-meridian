@@ -252,7 +252,7 @@ export class HudController {
     }, action => {
       if (action.kind === 'research') {
         this.victory.close();
-        this.mapOrders.openResearch(this.techBtn, action.techId);
+        this.mapOrders.openResearch(this.techBtn, {focusTech: action.techId});
       }
       else if (action.kind === 'production') this.cities.reviewProduction(action.cityId,action.itemId);
       else {
@@ -297,14 +297,18 @@ export class HudController {
   private deferredPrompt = false;
 
 
-  private pendingChoices() {
+  private pendingChoices(fromTurnHub = false) {
+    const opener = fromTurnHub ? this.endTurnBtn : undefined;
     const choices: TurnChoice[] = [];
     if (!this.human.activeTechId && Object.values(this.state.cities).some(c => c.ownerCivId === this.human.id)) {
       const count = getAvailableTechs(this.state, this.human.id).length;
       if (count) choices.push({ icon: 'science', label: 'Choose research',
         detail: this.state.turn === 1 ? 'Choose a discovery for your cities to study each turn.' :
             count === 1 ? '1 technology available' : count + ' technologies available',
-        visit: () => this.mapOrders.openResearch() });
+        visit: () => this.mapOrders.openResearch(opener, {afterStart: fromTurnHub ? () => {
+          const next = this.pendingChoices(true)[0];
+          if (next?.icon === 'production') next.visit();
+        } : undefined}) });
     }
     for (const city of Object.values(this.state.cities)) {
       if (city.ownerCivId !== this.human.id) continue;
@@ -315,7 +319,7 @@ export class HudController {
         } });
       }
       if (city.productionQueue.length) continue;
-      choices.push({ icon: 'production', label: 'Choose production', detail: city.name, visit: () => this.openCityModal(city.id) });
+      choices.push({ icon: 'production', label: 'Choose production', detail: city.name, visit: () => this.openCityModal(city.id, opener) });
     }
     return choices;
   }
@@ -498,12 +502,12 @@ export class HudController {
         );
     }
   }
-  openCityModal(cityId: string): void {
+  openCityModal(cityId: string, opener?: HTMLElement): void {
     this.closeSurvey();
     const city = this.state.cities[cityId];
     if (!city || city.ownerCivId !== this.human.id) return;
     this.actions.onSelectUnit(null, city.pos);
-    this.mapOrders.openCity(cityId);
+    this.mapOrders.openCity(cityId, opener);
   }
 
   updateHover(info: HoverInfo | null): void {
@@ -807,7 +811,7 @@ export class HudController {
 
   private renderTurnAction() {
     const active = !this.busy && !this.state.winner && this.state.civs[this.state.activeCivIndex]?.isHuman;
-    const choices = active ? this.pendingChoices() : [];
+    const choices = active ? this.pendingChoices(true) : [];
     const ready = active ? Object.values(this.state.units).filter(u => u.ownerCivId === this.human.id && awaitsOrders(u)) : [];
     const count = choices.length + ready.length;
     const remaining = count + (count === 1 ? ' action remaining' : ' actions remaining');

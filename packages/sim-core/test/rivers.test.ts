@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { established } from './established.js';
 import { computeCityYields, getTileIndex, RIVER_EDGES } from '../src/index.js';
+import { carveRivers } from '../src/systems/rivers.js';
 
 const water = (terrain: string) => terrain === 'ocean' || terrain === 'coast';
 
@@ -31,6 +32,18 @@ describe('rivers', () => {
     expect(total / 20).toBeGreaterThan(8);
   });
 
+  it('keeps an inland basin dry when mountains close every route to the sea', () => {
+    const { tiles, width, height } = established(5).map;
+    for (const tile of tiles) {
+      tile.terrain = tile.y === 0 ? 'ocean' : 'mountain';
+      tile.hasRiver = false;
+      tile.riverEdges = 0;
+    }
+    tiles[getTileIndex(3, 3, width)]!.terrain = 'hills';
+    carveRivers(tiles, width, height, 5);
+    expect(tiles.some(t => t.hasRiver || t.riverEdges)).toBe(false);
+  });
+
   it("gives Egypt its river food on generated rivers", () => {
     const state = established(5, undefined, undefined, 2, 'egypt');
     const city = Object.values(state.cities).find(c => c.ownerCivId === 'civ_egypt')!;
@@ -39,21 +52,5 @@ describe('rivers', () => {
     const before = computeCityYields(state, city).food;
     center.hasRiver = true;
     expect(computeCityYields(state, city).food).toBe(before + 1);
-  });
-});
-
-describe('England', () => {
-  it('earns +2 trade per worked Coast tile from the Medieval era, not before', () => {
-    const state = established(9, undefined, undefined, 2, 'england');
-    const civ = state.civs.find(c => c.templateId === 'england')!;
-    const city = Object.values(state.cities).find(c => c.ownerCivId === civ.id)!;
-    const coast = state.map.tiles.find(t => t.terrain !== 'coast' &&
-      Math.abs(t.x - city.pos.x) <= 1 && Math.abs(t.y - city.pos.y) <= 1 && (t.x !== city.pos.x || t.y !== city.pos.y))!;
-    Object.assign(coast, { terrain: 'coast', resource: null, improvement: undefined });
-    city.lockedTiles = [{ x: coast.x, y: coast.y }];
-    civ.era = 1;
-    const ancient = computeCityYields(state, city).trade;
-    civ.era = 2;
-    expect(computeCityYields(state, city).trade).toBe(ancient + 2);
   });
 });

@@ -129,11 +129,11 @@ for (const width of [390, 1280]) {
     await page.reload();
     await page.locator('#start-continue').click();
     const side = page.locator('#map-orders');
+    await page.locator('#btn-end-turn').click();
     for (const [fullView, advice, confirmation] of [
       ['View full tech tree', '#research-advice', 'Started researching '],
       ['Full production catalogue', '#production-advice', 'Started '],
     ]) {
-      await page.locator('#btn-end-turn').click();
       const recommendations = await side.locator('.research-seals').evaluateAll(seals => seals.map(s => s.getAttribute('aria-label')).sort());
       const row = side.locator('.map-order-row').first();
       const pick = row.locator('.map-order-choice');
@@ -158,6 +158,10 @@ for (const width of [390, 1280]) {
       await page.keyboard.press('Escape');
       await pick.click();
       await expect(side.getByRole('status')).toContainText(confirmation + name);
+      if (advice === '#research-advice') {
+        await expect(page.locator('#map-orders-title')).toHaveText('Rome orders');
+        await expect(page.locator('#map-orders-title')).toBeFocused();
+      }
     }
   });
 }

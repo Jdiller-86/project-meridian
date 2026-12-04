@@ -4,6 +4,7 @@ import { BUILDINGS_BY_ID, TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/
 import {
   applyCommand,
   computeEffectiveStrength,
+  ECONOMIC_TARGET,
   checkVictory,
   getTileIndex,
   pairKey,
@@ -280,6 +281,32 @@ describe('campaign victories through commands', () => {
       expect(s.winner).toBeNull();
     }
     expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'economic' });
+  });
+  it('pauses a commissioned World Bank after a purchase and resumes its funded turns after a reload', () => {
+    let s = setup();
+    s.civs[0]!.unlockedTechs.push('banking', 'economics');
+    s.civs[0]!.gold = ECONOMIC_TARGET;
+    s = issue(s, {type:'SET_PRODUCTION', cityId:capital, kind:'wonder', id:'world_bank'}).nextState;
+    s = endRound(s);
+    expect(s.cities[capital]!.bankTurns).toBe(1);
+    // Recruiting for the defense leaves a shortfall larger than a turn's interest.
+    while (s.civs[0]!.gold > ECONOMIC_TARGET - 250)
+      s = issue(s, {type:'BUY_UNIT', cityId:capital, unitTypeId:'warrior'}).nextState;
+    s = endRound(s);
+    expect(s.civs[0]!.gold).toBeLessThan(ECONOMIC_TARGET);
+    expect(s.cities[capital]).toMatchObject({bankTurns:1, productionProgress:1, productionQueue:[{id:'world_bank'}]});
+    s = restoreGameState(s);
+    let funded = 1;
+    for (let i = 0; i < 12 && !s.winner; i++) {
+      s = endRound(s);
+      if (s.civs[0]!.gold >= ECONOMIC_TARGET) funded++;
+      if (funded < 5) {
+        expect(s.cities[capital]!.bankTurns).toBe(funded);
+        expect(s.winner).toBeNull();
+      }
+    }
+    expect(funded).toBe(5);
+    expect(s.winner).toEqual({civId:rome, victoryType:'economic'});
   });
   it('awards a wonder milestone and requires both the United Nations and 15 milestones', () => {
     let s = setup();

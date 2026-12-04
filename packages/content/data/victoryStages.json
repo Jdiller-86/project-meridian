@@ -8,7 +8,7 @@
   "tech": [
     {"id":"letters","label":"Discover Writing","metric":"writing","target":1,"hint":"Research Alphabet, then Writing. Libraries help your cities produce more science."},
     {"id":"scholars","label":"Discover University","metric":"university","target":1,"hint":"Research Writing and Currency to open University in the research tree."},
-    {"id":"rockets","label":"Discover Rocketry","metric":"rocketry","target":1,"hint":"Work toward Flight and Nuclear Power, then research Rocketry to unlock Apollo."},
+    {"id":"rockets","label":"Discover Rocketry","metric":"rocketry","target":1,"hint":"Research Flight, then Rocketry to unlock Apollo. Mass Production leads to Computers for the Habitat module."},
     {"id":"apollo","label":"Complete the Apollo Program","metric":"apollo","target":1,"hint":"Queue the Apollo Program in a productive city. Rocketry also unlocks Fuel and Propulsion; Computers and Space Flight add the rest."},
     {"id":"first_module","label":"Assemble one ship module","metric":"modules","target":1,"hint":"Once Apollo stands, queue an unlocked ship module in a city. Other cities can build the remaining modules while research continues."}
   ],

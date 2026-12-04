@@ -20,8 +20,10 @@ test('hot seat covers each map, keeps orders on reload and fills unused seats wi
   await page.getByRole('button',{name:'Start hot seat'}).click();
   await expect(page.locator('#table-title')).toHaveText('Pass to Rome');
   await page.getByRole('button',{name:'Open my map'}).click();
-  if (!await page.locator('#turn-decisions').isVisible()) await page.locator('#btn-review-orders').click();
-  await page.getByRole('button',{name:/Choose production/}).click();
+  const next = page.locator('#btn-end-turn');
+  await expect(next).toHaveAccessibleName('Settle capital, Settler, 2 actions remaining');
+  await next.click();
+  await page.locator('#btn-found-city').click();
   await page.locator('[data-map-order=catalogue]').click();
   await page.locator('#city-build-list [data-city-action^=add-]').first().click();
   await expect(page.locator('#city-active-prod')).toContainText('Producing');
@@ -97,6 +99,9 @@ test('two browsers join by code and pass a turn through the hosted service',asyn
     await a.screenshot({path:info.outputPath('private-room.png')});
     await start.click();
     await a.getByRole('button',{name:'Open my map'}).click();
+    await expect(a.locator('#unit-name')).toHaveText('Settler');
+    await a.locator('#btn-found-city').click();
+    await expect(a.locator('#map-orders-title')).toHaveText('Rome orders');
     await pass(a);
     await a.reload();
     await a.locator('#start-shared').click();
@@ -105,6 +110,7 @@ test('two browsers join by code and pass a turn through the hosted service',asyn
     await expect(a.locator('#hud')).toBeHidden();
     await b.getByRole('button',{name:'Open my map'}).click({timeout:20000});
     await expect(b.locator('.shared-seat')).toContainText('Greece');
+    await expect(b.locator('#unit-name')).toHaveText('Settler');
     await pass(b);
     await expect(a.getByRole('button',{name:'Open my map'})).toBeVisible({timeout:15000});
     await a.getByRole('button',{name:'Open my map'}).click();

@@ -13,7 +13,7 @@ it('keeps an era dispatch for the seat that earned it through handoff, reload an
   const start = sharedCampaign(42,['egypt','greece']);
   start.civs[0]!.activeTechId = 'chivalry';
   start.civs[0]!.techProgress = 1000;
-  const away = finishSharedTurn(start,0,[]);
+  const away = finishSharedTurn(start,0,[{type:'FOUND_CITY',settlerId:'unit_egypt_settler_1'}]);
   const order = {type:'ACKNOWLEDGE_ERA' as const,civId:start.civs[0]!.id,techId:'chivalry'};
   expect(away.civs[0]!.pendingEraTech).toBe('chivalry');
   expect(() => finishSharedTurn(away,1,[order])).toThrow();
@@ -25,15 +25,22 @@ it('keeps an era dispatch for the seat that earned it through handoff, reload an
 
 it('passes orders and private perspectives between two chosen nations and runs barbarians once per round', () => {
   const start = sharedCampaign(42,['egypt','greece']);
-  const city = Object.values(start.cities).find(c => c.ownerCivId === start.civs[0]!.id)!;
+  expect(Object.keys(start.cities)).toHaveLength(0);
+  for (const civ of start.civs.slice(0, 6)) {
+    expect(Object.values(start.units).filter(u => u.ownerCivId === civ.id).map(u => u.typeId).sort()).toEqual(['settler', 'warrior']);
+  }
+  const cityId = 'city_egypt_1';
   expect(start.civs.slice(0,2).map(c => c.templateId)).toEqual(['egypt','greece']);
   expect(start.civs.length).toBe(7);
   expect(start.civs[1]?.activeTechId).toBeNull();
-  const orders = [{type:'SET_CITY_FOCUS',cityId:city.id,focus:'food'}] as const;
+  const orders = [
+    {type:'FOUND_CITY',settlerId:'unit_egypt_settler_1'},
+    {type:'SET_CITY_FOCUS',cityId,focus:'food'},
+  ] as const;
   const second = finishSharedTurn(start,0,[...orders]);
   expect(second.civs.find(c => c.isHuman)?.templateId).toBe('greece');
-  expect(second.cities[city.id]?.focus).toBe('food');
-  expect(start.cities[city.id]?.focus).toBe('balanced');
+  expect(second.cities[cityId]?.focus).toBe('food');
+  expect(start.cities[cityId]).toBeUndefined();
   expect(() => finishSharedTurn(second,0,[])).toThrow();
   expect(() => finishSharedTurn(second,1,[...orders])).toThrow();
   const next = finishSharedTurn(second,1,[]);

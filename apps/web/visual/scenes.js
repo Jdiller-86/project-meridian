@@ -280,7 +280,7 @@ export async function roadSurfaceScene() {
   };
 }
 
-// Reveal a generated map around its longest river and report how much ink the river adds.
+// Compare the same surveyed landscape with and without its generated watercourses.
 export async function riverScene(seed = 2026) {
   const { IsoMapView } = await import('../src/renderer/IsoMapView.ts');
   const state = createInitialGameState(seed, 32, 22, 2, 'rome', 'Prince', {worldType: 'Frontier', startingForces: 'Established'});
@@ -299,11 +299,10 @@ export async function riverScene(seed = 2026) {
   view.app.render();
   const read = () => view.app.renderer.extract.pixels({ target: view.app.stage, resolution: 1 }).pixels;
   const on = read();
-  view.riverArt.visible = false;
+  for (const tile of rivers) tile.hasRiver = false;
+  view.renderVisibleWindow(true);
   view.app.render();
   const off = read();
-  view.riverArt.visible = true;
-  view.app.render();
   let ink = 0;
   for (let i = 0; i < on.length; i += 4)
     if ([0, 1, 2].some(k => Math.abs(on[i + k] - off[i + k]) > 8)) ink++;
@@ -401,7 +400,10 @@ export async function prepareScene(scene) {
       state.diplomacy[pairKey(human.id, other.id)] = {
         met: true, status: 'peace', treaty: !hostile, pastWarTurn: hostile ? state.turn - 10 : undefined,
         contested: 0, deals: [],
-        ...(hostile && { memories: { [other.id]: [{ kind: 'refused_tribute', change: -2, until: state.turn + 20 }] } }),
+        // Rome's grievance provokes war. Egypt remembers an honored pact and issues a warning first.
+        ...(hostile && { memories: { [other.id]: [other.templateId === 'rome'
+          ? { kind: 'refused_tribute', change: -2, until: state.turn + 20 }
+          : { kind: 'honored_pact', change: 3, until: state.turn + 20 }] } }),
       };
       if (!hostile) continue;
       const capital = Object.values(state.cities).find(c => c.ownerCivId === other.id);

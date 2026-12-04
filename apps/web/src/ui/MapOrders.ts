@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  computeCityYields, computeEmpireIncome, getAvailableBuilds, getAvailableTechs,
+  computeCityYields, computeEmpireIncome, getAvailableBuilds, getAvailableTechs, getProductionItemCost,
   isProductionAvailable, productionRecommendations, researchCost, researchRecommendations, workshopTurns,
   type AdvisorOffice, type City, type Civilization, type GameCommand, type GameState, type GridCoord,
   type ProductionOrder, type ResourceId, type SimEvent,
@@ -41,6 +41,34 @@ function estimate(turns: number | null, stalled: string) {
     'About ' + turns + (turns === 1 ? ' turn' : ' turns');
 }
 
+function orderSection(id: 'current' | 'choices', title: string) {
+  const section = element('section');
+  section.id = 'map-order-' + id;
+  const heading = element('h3', title);
+  heading.id = section.id + '-title';
+  section.setAttribute('aria-labelledby', heading.id);
+  section.append(heading);
+  return section;
+}
+
+function currentProject(name: string, image: string, timing: string, value: number, cost: number,
+  units: string, progressLabel: string) {
+  const project = element('div');
+  project.className = 'map-current-project';
+  const icon = element('img');
+  icon.src = image;
+  icon.alt = '';
+  const meter = element('progress');
+  meter.max = cost;
+  meter.value = value;
+  meter.setAttribute('aria-label', name + ' ' + progressLabel + ' progress');
+  const title = element('h4', name);
+  title.id = 'map-order-project-name';
+  project.append(icon, title, element('small', timing), meter,
+    element('span', Math.floor(value) + ' / ' + cost + ' ' + units));
+  return project;
+}
+
 function choice(id: string, name: string, image: string, purpose: string, timing: string, verb: string, run: () => void) {
   const b = button('pick-' + id, '', run);
   b.className = 'map-order-choice';
@@ -62,7 +90,7 @@ export class MapOrders {
   private readonly body = element('div');
   private readonly status = element('p');
   private readonly more: HTMLButtonElement;
-  private view?: {kind:'city'; cityId:string; civId:string} | {kind:'research'; civId:string};
+  private view?: {kind:'city'; cityId:string; civId:string} | {kind:'research'; civId:string; afterStart?: () => void};
   private opener?: HTMLElement;
   private rendered?: GameState;
   private restoreMap?: () => void;
@@ -103,10 +131,10 @@ export class MapOrders {
       this.open({kind:'city', cityId, civId:civ.id}, opener);
   }
 
-  openResearch(opener?: HTMLElement, focusTech?: string) {
+  openResearch(opener?: HTMLElement, {focusTech, afterStart}: {focusTech?: string; afterStart?: () => void} = {}) {
     const civ = this.getState().civs.find(c => c.isHuman);
     if (!civ) return;
-    this.open({kind:'research', civId:civ.id}, opener);
+    this.open({kind:'research', civId:civ.id, afterStart}, opener);
     if (focusTech) {
       const target = focusTech === civ.activeTechId ? '.current-discovery h3' : '[data-map-order="pick-' + CSS.escape(focusTech) + '"]';
       this.body.querySelector<HTMLElement>(target)?.focus();
@@ -120,6 +148,7 @@ export class MapOrders {
     this.view = view;
     this.panel.hidden = false;
     this.refresh();
+    this.body.scrollTop = 0;
     if (this.isOpen) this.title.focus({preventScroll:true});
   }
 
@@ -185,36 +214,46 @@ export class MapOrders {
       .focus({preventScroll:true});
   }
 
-  private issue(cmd: GameCommand, success: string) {
+  private issue(cmd: GameCommand, success: string, afterSuccess?: () => void) {
     const events = this.dispatch(cmd);
     if (!this.view) return;
     this.refresh();
     const rejected = events?.find(e => e.type === 'COMMAND_REJECTED');
+    if (events?.length && !rejected) afterSuccess?.();
     this.status.textContent = rejected ? rejected.reason : events?.length ? success : 'The order could not be issued.';
   }
 
-  private appendChoice(content: HTMLElement, name: string, entryKey: string, picks: {office: AdvisorOffice; reason: string}[]) {
-    if (!picks.length) {
-      this.body.append(content);
-      return;
-    }
+  private withAdvice(content: HTMLElement, name: string, entryKey: string, picks: {office: AdvisorOffice; reason: string}[]) {
+    if (!picks.length) return content;
     const row = element('div');
     row.className = 'map-order-row';
     const seal = advisorSeal(name, picks, this.advicePanel, entryKey);
     seal.dataset.mapOrder = 'advice-' + entryKey;
     seal.append('Recommended');
     row.append(content, seal);
-    this.body.append(row);
+    return row;
   }
 
   private cityOrders(state: GameState, civ: Civilization, city: City) {
     const builds = getAvailableBuilds(state, city);
     const forecast = productionForecast(state, city, civ, computeCityYields(state, city).prod, builds);
     const head = city.productionQueue[0];
-    const replace = !!head && forecast.needsOrder && !isProductionAvailable(builds, head);
+    const replace = !!head && (forecast.needsOrder || head.id === 'world_bank') && !isProductionAvailable(builds, head);
     const enqueue = !!head && !replace;
-    if (head) this.body.append(element('p', orderName(head) + ' · ' +
-      (forecast.detail || estimate(forecast.turns, 'Waiting for production'))));
+    const current = orderSection('current', 'Current production');
+    this.body.append(current);
+    if (head) {
+      const fixed = head.id === 'world_bank';
+      const progress = fixed ? city.bankTurns ?? 0 : city.productionProgress;
+      current.append(currentProject(orderName(head), head.kind === 'unit' ? unitPortrait(head.id) : projectArt(head.id),
+        forecast.detail || estimate(forecast.turns, 'Waiting for production'), progress,
+        getProductionItemCost(head.kind, head.id, civ), fixed ? 'turns' : 'production', 'production'));
+      const next = city.productionQueue[1];
+      if (next) {
+        const rest = city.productionQueue.length - 2;
+        current.append(element('p', 'Up next · ' + orderName(next) + (rest ? ' · ' + rest + ' more in queue' : '')));
+      }
+    } else current.append(element('p', 'Workshop idle'));
     if (forecast.missing?.length) {
       const remedies = element('div');
       remedies.className = 'map-order-remedies';
@@ -229,8 +268,8 @@ export class MapOrders {
         if (partner) remedies.append(button('negotiate-' + resource, 'Ask ' + CIVS_BY_ID[partner.templateId]!.name + ' for ' + name,
           () => this.actions.negotiate(partner.id, resource)));
       }
-      if (remedies.childElementCount) this.body.append(remedies);
-      else this.body.append(element('p', 'Connect a deposit or arrange an import to resume this order.'));
+      if (remedies.childElementCount) current.append(remedies);
+      else current.append(element('p', 'Connect a deposit or arrange an import to resume this order.'));
     }
 
     const recs = productionRecommendations(state, city, builds);
@@ -245,9 +284,10 @@ export class MapOrders {
     const ids = [...new Set(candidates)].filter((id): id is string => !!id && legal.has(id) && !queued.has(id))
       .filter((id, index) => index < 3 || recs.some(pick => pick.itemId === id));
     if (!ids.length && enqueue && builds.units[0]) ids.push(builds.units[0].id);
-    if (!ids.length) return;
-    this.body.append(element('h3', replace ? 'Replace ' + orderName(head!) : enqueue ? 'Add to queue' : 'Start production'));
-    if (replace && head?.id === 'world_bank') this.body.append(element('p', 'Replacing the World Bank resets its construction time.'));
+    const choices = orderSection('choices', replace ? 'Replace ' + orderName(head!) : enqueue ? 'Add to queue' : 'Choose production');
+    this.body.append(choices);
+    if (!ids.length) choices.append(element('p', 'No projects are available.'));
+    if (replace && head?.id === 'world_bank') choices.append(element('p', 'Replacing the World Bank resets its construction time.'));
     for (const id of ids) {
       const unit = UNITS_BY_ID[id], building = BUILDINGS_BY_ID[id];
       const order: ProductionOrder = {id, kind: unit ? 'unit' : building!.kind === 'module' ? 'wonder' : building!.kind};
@@ -259,7 +299,7 @@ export class MapOrders {
         estimate(turns, enqueue ? 'Queue is waiting' : 'Waiting for production'), enqueue ? 'Queue' : 'Start', () =>
           this.issue({type: enqueue ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId:city.id, ...order},
             (enqueue ? 'Queued ' : 'Started ') + name + ' in ' + city.name + '.'));
-      this.appendChoice(project, name, (unit ? 'units/' : 'buildings/') + id, recs.filter(pick => pick.itemId === id));
+      choices.append(this.withAdvice(project, name, (unit ? 'units/' : 'buildings/') + id, recs.filter(pick => pick.itemId === id)));
     }
   }
 
@@ -269,24 +309,19 @@ export class MapOrders {
     const {science} = computeEmpireIncome(state, civ);
     const time = (id: string) => estimate(turnsToFinish(researchCost(civ, TECHS_BY_ID[id]!, state), civ.techProgress, science),
       'Waiting for science');
+    const current = orderSection('current', 'Current research');
+    this.body.append(current);
     if (civ.activeTechId) {
       const tech = TECHS_BY_ID[civ.activeTechId]!;
-      const cost = researchCost(civ, tech, state);
-      const current = element('section');
       current.className = 'current-discovery';
-      const icon = element('img');
-      icon.src = art('techs', tech.id);
-      icon.alt = '';
-      const meter = element('progress');
-      meter.max = cost;
-      meter.value = civ.techProgress;
-      meter.setAttribute('aria-label', tech.name + ' research progress');
-      const name = element('h3', tech.name);
-      name.tabIndex = -1;
-      current.append(icon, name, element('small', time(tech.id)), meter,
-        element('span', civ.techProgress + ' / ' + cost + ' science · +' + science + ' per turn'));
-      this.appendChoice(current, tech.name, techKey(tech.id), recs.filter(pick => pick.techId === tech.id));
-    }
+      const heading = current.querySelector('h3')!;
+      heading.tabIndex = -1;
+      heading.dataset.mapOrder = 'current';
+      heading.setAttribute('aria-describedby', 'map-order-project-name');
+      const project = currentProject(tech.name, art('techs', tech.id), time(tech.id), civ.techProgress, researchCost(civ, tech, state),
+        'science · +' + science + ' per turn', 'research');
+      current.append(this.withAdvice(project, tech.name, techKey(tech.id), recs.filter(pick => pick.techId === tech.id)));
+    } else current.append(element('p', 'No discovery selected'));
     const advice = victoryAdvice(state);
     const route = [advice?.primary, advice?.alternative].find(r => r?.action?.kind === 'research' && r.action.techId !== civ.activeTechId);
     const strategic = route?.action?.kind === 'research' ? route.action.techId : undefined;
@@ -294,18 +329,17 @@ export class MapOrders {
     const available = new Set(techs.map(t => t.id));
     const ids = [...new Set([strategic, office('military'), office('attitude') ?? office('trade'), office('science'),
       ...recs.map(r => r.techId), ...available])].filter((id): id is string => !!id && available.has(id) && id !== civ.activeTechId);
-    if (!ids.length) {
-      if (!civ.activeTechId) this.body.append(element('p', 'No discoveries are available.'));
-      return;
-    }
-    this.body.append(element('h3', civ.activeTechId ? 'Switch research' : 'Choose a discovery'));
-    if (civ.activeTechId && civ.techProgress > 0) this.body.append(element('p', 'Switching keeps your accumulated science.'));
+    const choices = orderSection('choices', civ.activeTechId ? 'Switch research' : 'Choose a discovery');
+    this.body.append(choices);
+    if (!ids.length) choices.append(element('p', civ.activeTechId ? 'No other discoveries are available.' : 'No discoveries are available.'));
+    else if (civ.activeTechId && civ.techProgress > 0) choices.append(element('p', 'Switching keeps your accumulated science.'));
+    const afterStart = !civ.activeTechId && this.view?.kind === 'research' ? this.view.afterStart : undefined;
     for (const id of ids) {
       const tech = TECHS_BY_ID[id]!;
       const why = id === strategic && route ? paths[route.path].name + ' victory. ' + tech.purpose : tech.purpose;
       const discovery = choice(id, tech.name, art('techs', id), why, time(id), 'Research', () =>
-        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.'));
-      this.appendChoice(discovery, tech.name, techKey(id), recs.filter(pick => pick.techId === id));
+        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.', afterStart));
+      choices.append(this.withAdvice(discovery, tech.name, techKey(id), recs.filter(pick => pick.techId === id)));
     }
   }
 }

@@ -39,8 +39,8 @@ export function carveRivers(tiles: Tile[], width: number, height: number, seed: 
   const wanted = Math.max(2, Math.round(land / 50));
   const highGround = (tile: Tile) => tile.terrain === 'hills' ||
     RIVER_EDGES.some(([dx, dy]) => at(tile.x + dx, tile.y + dy)?.terrain === 'mountain');
-  const inland = tiles.filter(t => !isWater(t) && t.terrain !== 'mountain' &&
-    t.y >= 2 && t.y < height - 2 && distance[getTileIndex(t.x, t.y, width)]! >= 3);
+  const inland = tiles.filter((t, i) =>
+    t.y >= 2 && t.y < height - 2 && Number.isFinite(distance[i]) && distance[i]! >= 3);
   // Springs rise in the hills where there are any; otherwise from the deepest interior.
   const springs = inland.filter(highGround);
   const sources = springs.length >= wanted ? springs : inland;

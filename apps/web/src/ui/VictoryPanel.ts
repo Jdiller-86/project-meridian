@@ -186,9 +186,20 @@ export class VictoryPanel {
     const path = campaignPath(state, this.path), report = pathStatus(state, human, this.path);
     document.getElementById('victory-objective')!.textContent = path.objective;
     const box = document.getElementById('victory-program')!;
+    const ship = this.path === 'tech' && human.unlockedTechs.includes('rocketry')
+      ? victoryAdvice(state,'tech')?.primary : undefined;
+    const order = ship?.action;
     box.hidden = this.path === 'domination' || (this.path === 'tech' && human.unlockedTechs.includes('space_flight')) ||
       (this.path === 'economic' && human.gold >= ECONOMIC_TARGET) || (this.path === 'cultural' && human.culturalMilestones >= CULTURAL_TARGET);
-    if (!box.hidden && this.path !== 'domination') {
+    if (ship && order?.kind === 'production' &&
+        (order.itemId === 'apollo_program' || BUILDINGS_BY_ID[order.itemId]?.kind === 'module')) {
+      box.hidden = false;
+      box.querySelector('p')!.textContent = ship.nextStep;
+      const button = box.querySelector('button')!;
+      button.hidden = false;
+      button.textContent = 'Review ' + BUILDINGS_BY_ID[order.itemId]!.name + ' in ' + state.cities[order.cityId]!.name;
+      button.onclick = () => { this.close(); this.reviewProduction(order.cityId, order.itemId); };
+    } else if (!box.hidden && this.path !== 'domination') {
       const project = BUILDINGS_BY_ID[pathPrograms[this.path]]!;
       const venue = BUILDINGS_BY_ID[project.program!.venue]!;
       const cities = Object.values(state.cities).filter(c => c.ownerCivId === human.id);

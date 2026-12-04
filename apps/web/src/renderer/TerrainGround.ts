@@ -31,9 +31,25 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const wave = Float32Array.from({ length: 1024 }, (_, i) => Math.sin((i * Math.PI) / 512));
 const sin = (phase: number) => wave[Math.floor(phase) & 1023]!;
 
+// Distance to the channel in unprojected tile coordinates. Quarter-circle bends
+// share a tangent with the straight reaches on either side of a tile boundary.
+function channelDistance(edges: number, u: number, v: number) {
+  const dx = u - .5, dy = v - .5;
+  switch (edges) {
+    case 3: return Math.abs(Math.hypot(1 - u, v) - .5);
+    case 6: return Math.abs(Math.hypot(1 - u, 1 - v) - .5);
+    case 12: return Math.abs(Math.hypot(u, 1 - v) - .5);
+    case 9: return Math.abs(Math.hypot(u, v) - .5);
+  }
+  let distance = Math.hypot(dx, dy);
+  if (edges & (dy < 0 ? 1 : 4)) distance = Math.min(distance, Math.abs(dx));
+  if (edges & (dx < 0 ? 8 : 2)) distance = Math.min(distance, Math.abs(dy));
+  return distance;
+}
+
 export class TerrainGround {
   private readonly pages = new Map<string, { ctx: CanvasRenderingContext2D; texture: Texture }>();
-  private readonly cells = new Map<number, { signature: number; texture: Texture; wet?: true | ImageData }>();
+  private readonly cells = new Map<number, { signature: number; rivers: number; texture: Texture; wet?: true | ImageData }>();
   private constructor(private readonly pigments: Uint8ClampedArray) {}
 
   static async load() {
@@ -71,14 +87,22 @@ export class TerrainGround {
     return Boolean(wet);
   }
 
-  tile(x: number, y: number, width: number, neighbors: TerrainType[], unexplored = 0) {
+  tile(x: number, y: number, width: number, neighbors: TerrainType[], unexplored = 0, rivers = 0) {
     let signature = unexplored;
     for (let i = 0; i < neighbors.length; i++) signature = signature * 9 + biome[neighbors[i]!];
     const key = y * width + x;
     const cell = this.cells.get(key);
-    if (cell?.signature === signature) return cell.texture;
+    if (cell?.signature === signature && cell.rivers === rivers) return cell.texture;
 
     const types = neighbors.map((t) => biome[t]);
+    // Nine four-bit masks fit exactly in a JS number. At a mouth the simulation
+    // marks the land exit only; continue it into the receiving water's shoreline.
+    const exits = rivers ? types.map((_, i) => Math.floor(rivers / 16 ** (8 - i)) & 15) : [];
+    const channels = exits.map((edges, i) => {
+      if (types[i] !== biome.coast && types[i] !== biome.ocean) return edges;
+      return ((exits[i - 3]! & 4) ? 1 : 0) | ((exits[i + 3]! & 1) ? 4 : 0) |
+        ((i % 3 < 2 && (exits[i + 1]! & 8)) ? 2 : 0) | ((i % 3 > 0 && (exits[i - 1]! & 2)) ? 8 : 0);
+    });
 
     const woods = types.map(t => Number(t === biome.forest));
     const wooded = woods.some(Boolean);
@@ -200,6 +224,51 @@ export class TerrainGround {
           g += (245 - g) * foam;
           b += (219 - b) * foam;
         }
+        if (rivers && water < .76) {
+          // Warp the landscape coordinates before sampling the river, so both
+          // banks meander continuously over cell, atlas-page and world seams.
+          const rx = ax - .5 + .09 * sin(2048 * gx + 407 * gy);
+          const ry = ay - .5 + .09 * sin(2048 * gx - 338 * gy);
+          const col = Math.floor(rx), row = Math.floor(ry);
+          const k = 4 + row * 3 + col, edges = channels[k]!;
+          if (edges) {
+            const ru = rx - col, rv = ry - row;
+            const distance = channelDistance(edges, ru, rv);
+            const mouth = smooth(clamp((water - .18) / .48));
+            let radius = .085 + .018 * sin(3072 * gx - 220 * gy) + .065 * mouth;
+            if (!(edges & (edges - 1)) && !waterCorners[k]) {
+              radius *= clamp(.15 + 2 * Math.hypot(ru - .5, rv - .5));
+            }
+            const margin = radius - distance;
+            if (margin > -.045) {
+              // Expose a little broken silt and shaded earth along the waterline.
+              const fade = smooth(clamp((.76 - water) / .18));
+              const silt = smooth(clamp((margin + .045) / .035)) * fade;
+              const sand = texel + pigmentOffsets[2]!;
+              const bank = silt * (.32 + .14 * sin(3072 * gx + 433 * gy));
+              r += (this.pigments[sand]! - r) * bank;
+              g += (this.pigments[sand + 1]! - g) * bank;
+              b += (this.pigments[sand + 2]! - b) * bank;
+              const ink = .52 * silt * clamp(1 - Math.abs(margin + .005) / .019);
+              r += (83 - r) * ink;
+              g += (77 - g) * ink;
+              b += (57 - b) * ink;
+              // Reuse the sea's painted grain. Lighter shallows run into the
+              // coast wash, breaking the foam line where the channel enters.
+              const wash = smooth(clamp(margin / .022 + .5)) * fade;
+              const depth = (.65 - .49 * mouth) * smooth(clamp(margin / radius));
+              const shallow = texel + pigmentOffsets[4]!, deep = texel + pigmentOffsets[5]!;
+              r += (this.pigments[shallow]! * (1 - depth) + this.pigments[deep]! * depth - r) * wash;
+              g += (this.pigments[shallow + 1]! * (1 - depth) + this.pigments[deep + 1]! * depth - g) * wash;
+              b += (this.pigments[shallow + 2]! * (1 - depth) + this.pigments[deep + 2]! * depth - b) * wash;
+              // Quiet the turquoise inland with the chart's slate-blue pigment.
+              const slate = .26 * (1 - mouth) * wash;
+              r += (91 - r) * slate;
+              g += (112 - g) * slate;
+              b += (123 - b) * slate;
+            }
+          }
+        }
         const out = (j * stride + i) * 4;
         image.data[out] = r;
         image.data[out + 1] = g;
@@ -232,7 +301,7 @@ export class TerrainGround {
         source: page.texture.source,
         frame: new Rectangle(ox + 1, oy + 1, GROUND_SAMPLES, GROUND_SAMPLES),
       });
-    this.cells.set(key, { signature, texture, wet });
+    this.cells.set(key, { signature, rivers, texture, wet });
     return texture;
   }
 }

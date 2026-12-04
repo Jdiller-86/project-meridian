@@ -1,7 +1,7 @@
 import { endTurn } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
-test('incoming war and denunciation interrupt the AI replay, and a fresh war cannot be ended at once', async ({ page }) => {
+test('only incoming war interrupts the replay; denunciations are available in the turn report', async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('war-dispatch'));
@@ -12,20 +12,21 @@ test('incoming war and denunciation interrupt the AI replay, and a fresh war can
   const notice = page.getByRole('alertdialog');
   await expect(notice.getByRole('heading')).toHaveText('Pottery discovered');
   await page.getByRole('button', { name: 'Acknowledge' }).click();
-  const opponents = [];
-  for (let i = 0; i < 2; i++) {
-    // Each hostile court either declares at once or denounces first, depending on how angry it is.
-    await expect(notice.getByRole('heading')).toHaveText(/^(Rome declared war on you|Egypt (declared war on|denounced) you)$/);
-    const enemy = (await notice.locator('h2').innerText()).split(' ')[0];
-    opponents.push(enemy);
-    await expect(notice.locator('img')).toHaveAttribute('src', '/assets/diplomacy/' + enemy.toLowerCase() + '.webp');
-    await expect(notice.locator('h2')).toBeFocused();
-    await expect(page.locator('#hud')).toHaveAttribute('aria-busy', 'true');
-    await expect(page.locator('#turn-decisions')).toBeHidden();
-    await notice.getByRole('button', { name: 'Acknowledge' }).click();
-  }
-  expect(opponents.sort()).toEqual(['Egypt', 'Rome']);
+  await expect(notice.getByRole('heading')).toHaveText('Rome declared war on you');
+  await expect(notice.locator('img')).toHaveAttribute('src', '/assets/diplomacy/rome.webp');
+  await expect(notice.locator('h2')).toBeFocused();
+  await expect(page.locator('#hud')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('#turn-decisions')).toBeHidden();
+  await notice.getByRole('button', { name: 'Acknowledge' }).click();
+  await expect(page.locator('#hud')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(notice).toBeHidden();
+  await page.locator('#btn-review-orders').click();
+  const report = page.locator('#decision-report');
+  await report.locator('summary').click();
+  await expect(report.getByRole('heading', {name: 'Foreign affairs'})).toBeVisible();
+  await expect(report.getByText('Egypt denounced you', {exact:true})).toBeVisible();
+  await expect(report).toContainText('New pacts are blocked until turn');
+  await page.locator('#decision-map').click();
   await page.getByRole('button', {name: 'At war with Rome', exact: true}).click();
   await expect(page.locator('#dip-nation')).toHaveText('Rome');
   // A court that has just declared war will not discuss peace yet; the screen says why.

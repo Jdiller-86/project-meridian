@@ -33,11 +33,10 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
   throw new Error('No AI completed a commissioned line.');
 }, 60000);
 
-// Deterministic benchmark campaigns cover the tuned victory paths.
+// Reference-map campaigns using the default Settler and Warrior opening.
 it.each([
-  // The standard six-civ suite finishes these two paths on 200-turn seeds.
-  { seed: 2064, civs: 6, playerCiv: 'rome', path: 'cultural' },
-  { seed: 2048, civs: 6, playerCiv: 'rome', path: 'tech' },
+  { seed: 2026, civs: 6, playerCiv: 'rome', path: 'cultural' },
+  { seed: 2029, civs: 6, playerCiv: 'rome', path: 'tech' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–200 turns',
   ({ seed, civs, playerCiv, path }) => {

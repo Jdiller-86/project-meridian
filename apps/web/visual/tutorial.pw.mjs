@@ -131,7 +131,7 @@ test('an established empire gets its own opening advice and can skip the tutoria
   await chooseCivilization(page);
   await openSetupOptions(page);
   await page.getByRole('combobox', {name:'Starting forces'}).click();
-  await page.getByRole('option', {name:'Established empire'}).click();
+  await page.getByRole('option', {name:'Established capital'}).click();
   const start = page.getByRole('button',{name:'Start campaign',exact:true});
   await page.getByRole('checkbox',{name:'Include guided tutorial'}).check();
   await start.click();

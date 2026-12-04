@@ -7,7 +7,7 @@ import { LoyaltyOverlay } from './LoyaltyOverlay.js';
 import { cityOutlook } from '../ui/loyaltySurvey.js';
 import { unitAllegiance } from '../ui/unitAllegiance.js';
 import { awaitsOrders, oceanResearch, unitStatus } from '../ui/unitSelection.js';
-import { RiverArt, roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
+import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
 import { AmbientWorldLayer } from './AmbientWorldLayer.js';
@@ -52,6 +52,7 @@ import {
   caravanTile,
   caravanService,
   ROAD_DIRECTIONS,
+  RIVER_EDGES,
   tileYields,
   chebyshevDistance,
   canEmbark,
@@ -84,6 +85,18 @@ import {
 // The same tile appears one map width farther along the isometric x axis each lap.
 const nearestColumn = (x: number, near: number, width: number) => x + Math.round((near - x) / width) * width;
 const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
+// Place a hillside or stand of trees on the open side of a bend or fork.
+const riverBanks = Array.from({length: 16}, (_, edges) => {
+  let x = 0, y = 0;
+  for (const [dx, dy, bit] of RIVER_EDGES) {
+    if (!(edges & bit)) continue;
+    x -= dx - dy;
+    y -= dx + dy;
+  }
+  // Opposite exits form a straight reach; use a bank perpendicular to it.
+  if (x === 0 && y === 0) return { x: edges & 1 ? -16 : 16, y: -16 };
+  return { x: Math.sign(x) * (y ? 16 : 29), y: Math.sign(y) * 16 };
+});
 interface CityAtlas extends SpritesheetData {
   frames: Record<string, SpritesheetFrameData & { chimney: GridCoord; diamondWidth: number }>;
 }
@@ -307,8 +320,6 @@ export class IsoMapView {
 
   private readonly callbacks: IsoMapCallbacks;
 
-  private readonly riverArt = new RiverArt();
-
   private constructor(
     app: Application,
     state: GameState,
@@ -372,7 +383,7 @@ export class IsoMapView {
     this.atmosphere.cloudLayer.mask = this.cloudMask;
     this.sea.clip.updateLocalTransform();
     this.roadWaterMask.setFromMatrix(this.sea.clip.localTransform);
-    this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.riverArt, this.roadArt, this.atmosphere);
+    this.world.addChild(this.sea.clip, this.sea, this.roadWaterMask, this.roadArt, this.atmosphere);
     if (app.renderer.name === 'canvas') this.roadWaterMask.visible = false;
     else this.roadArt.setMask({ mask: this.roadWaterMask, inverse: true });
 
@@ -1861,7 +1872,6 @@ export class IsoMapView {
     const activeTileKeys = new Set<string>();
     const markedRows = new Set<string>();
     this.roadArt.clear();
-    this.riverArt.clear();
     const { tiles, width, height } = this.state.map;
     const knownTile = (x: number, y: number) => {
       if (y < 0 || y >= height ||
@@ -1975,9 +1985,10 @@ export class IsoMapView {
         const terrain = tile.terrain;
         const water = terrain === 'coast' || terrain === 'ocean';
         const neighbors: TerrainType[] = [];
-        let unexplored = 0;
+        let unexplored = 0, rivers = 0;
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) {
+            rivers *= 16;
             const nx = wrapX(gx + dx, width),
               ny = gy + dy;
             if (
@@ -1989,10 +2000,12 @@ export class IsoMapView {
                 unexplored |= 1 << neighbors.length;
               neighbors.push(terrain);
             } else {
-              neighbors.push(tiles[ny * width + nx]!.terrain);
+              const neighbor = tiles[ny * width + nx]!;
+              neighbors.push(neighbor.terrain);
+              if (neighbor.hasRiver) rivers += neighbor.riverEdges & 15;
             }
           }
-        const texture = this.ground.tile(gx, gy, width, neighbors, unexplored);
+        const texture = this.ground.tile(gx, gy, width, neighbors, unexplored, rivers);
         if (this.ground.paintWaterMask(waterMask, gx, gy, width, displayX - minGx, gy - minGy)) this.sea.hasWater = true;
         let tileSprite = this.tileSprites.get(key);
         if (!tileSprite) {
@@ -2011,7 +2024,6 @@ export class IsoMapView {
         const variant = this.variants[gy * width + gx]!;
         const resource = this.revealedResource(tile);
         const links = visibleRoadLinks(tile, knownTile);
-        if (tile.hasRiver) this.riverArt.draw(gx, gy, sx, sy + TILE_H / 2, tile.riverEdges, vis === 'EXPLORED');
         const sites: string[] = [];
         if (!city) {
           if (tile.hasRuins) sites.push(ruinFrames[tileArtHash(gx, gy, this.state.seed) % ruinFrames.length]!);
@@ -2024,7 +2036,7 @@ export class IsoMapView {
         }
         const shoulder = links && !city && (isRelief(terrain) || sites.length)
           ? roadShoulder(links, variant) : undefined;
-        const woodland = terrain === 'forest' && (!!shoulder || sites.length > 0);
+        const woodland = terrain === 'forest' && (!!shoulder || tile.hasRiver || sites.length > 0);
         // Work in tile-local coordinates so each wrapped copy uses the same clearing.
         const side = (tileArtHash(gx, gy, this.state.seed) & 1) ? 1 : -1;
         // Choose the near shoulder so the trees can recede behind the painting.
@@ -2068,6 +2080,11 @@ export class IsoMapView {
               const bank = branches >= 3 ? (i ? 1 : -1) : i ? .78 : -.44;
               offsetX = bank * shoulder.x;
               offsetY = bank * shoulder.y;
+            } else if (tile.hasRiver && !shoulder) {
+              const bank = riverBanks[tile.riverEdges & 15]!;
+              scale = .74;
+              offsetX = bank.x;
+              offsetY = bank.y;
             }
             relief.texture = art;
             relief.setSize(TILE_W * scale, TILE_H * scale);

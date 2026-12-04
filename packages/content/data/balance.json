@@ -10,7 +10,7 @@
     "bankruptcySalesPerTurn": 1,
     "interestCap": 150,
     "starvation": true,
-    "victoryGold": 12500,
+    "victoryGold": 11000,
     "starvationGraceTurns": 5
   },
   "warWeariness": {

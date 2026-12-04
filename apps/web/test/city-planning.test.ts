@@ -70,5 +70,5 @@ it('reports the simulated caravan payoff and fixed World Bank clock', () => {
   home.bankTurns = 2;
   expect(productionForecast(state,home,civ,99).turns).toBe(3);
   civ.gold = 0;
-  expect(productionForecast(state,home,civ,99)).toMatchObject({needsOrder:true,detail:expect.stringContaining('below the World Bank requirement')});
+  expect(productionForecast(state,home,civ,99)).toMatchObject({needsOrder:false,turns:null,detail:expect.stringContaining('resume the final 3 turns')});
 });

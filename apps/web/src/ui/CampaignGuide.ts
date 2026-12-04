@@ -10,7 +10,7 @@ const lessons = {
   capital: ['Found your capital', 'Found City settles this square. You can also move your settler first.'],
   relocate: ['Find open land', 'Choose Move and take the settler to another tile. Its site survey updates when it arrives.'],
   results: ['What your orders produced', ''],
-  next: ['Choose your next move', 'Keep exploring with a ready unit, or open your capital to review its queue and worked plots.'],
+  next: ['Choose your next move', 'Open your capital to review its queue and worked plots. When a unit is ready, you can send it out to explore.'],
   orders: ['Choose your next order', 'Pick any open order. You can return to the map and decide later.'],
   research: ['Choose a discovery', 'View details opens the Codex. Choose Start research to begin, or select an advisor portrait for advice.'],
   production: ['Give the workshop an order', 'Choose Queue beside a project. Buy beside a unit recruits it immediately for gold while the workshop keeps building. A Temple earns culture and an insight into Code of Laws.'],
@@ -27,7 +27,7 @@ const lessons = {
   espionage: ['Plan a spy mission', 'After Writing, choose a known city and compare the fee, odds and effect before committing. An attempt puts that city on alert. Friends and allies are protected.'],
   units: ['Give a field order', 'Only one military unit can occupy an open-field tile (cities can hold multiple garrisons, and civilians like Settlers can share a tile). Move onto an adjacent ready friendly unit to swap places, or choose Attack / Shoot for enemies.'],
   destination: ['Choose a destination', 'Blue tiles are reachable this turn; gold tiles swap places with an adjacent ready friendly unit. Choose a farther tile to queue a march.'],
-  turn: ['End your turn', 'Your units have finished their orders. End Turn lets your cities produce and the other civilizations act.'],
+  turn: ['End your turn', 'End Turn puts your cities to work and lets the other civilizations act.'],
   combat: ['Check the odds', 'Point to an enemy to see how its terrain affects each side. The odds stay here while a target is in range.'],
   diplomacy: ['Meet a foreign court', 'The Court record shows what this leader has agreed to. Open Relationship to see what shapes their opinion of you.'],
   council: ['Consult an advisor', 'Select a portrait to read that advisor’s proposal. You decide whether to issue the order.'],
@@ -156,8 +156,10 @@ export class CampaignGuide {
 
   async welcome() {
     const dialog = byId('guide-invitation') as HTMLDialogElement;
-    byId('guide-first-turn').textContent = foundingSettler(this.state())
-      ? 'Select your settler and choose Found City to establish your capital. You can move to another plot first. Once settled, choose what the city will build and what your people will research.'
+    const state = this.state();
+    byId('guide-first-turn').textContent = foundingSettler(state)
+      ? 'Choose Found City to settle here, or move your settler to another plot. Then choose production and research.' +
+        (state.campaignOptions?.startingForces === 'Escorted' ? ' Your warrior can explore or guard the capital.' : '')
       : 'Your capital is already settled. Choose what it should build and pick a discovery to research. Send a warrior to explore, then choose End Turn when you’re ready.';
     dialog.querySelector('details[open]')?.removeAttribute('open');
     dialog.returnValue = '';
@@ -269,7 +271,7 @@ export class CampaignGuide {
     if (step === 'next') return tip(step,awaitsOrders(unit) ? '#btn-move' : '#btn-end-turn',slot);
     if (awaitsOrders(unit)) return tip('units','#btn-move',slot);
     const ready = nextReadyUnit(state,null);
-    if (!ready) return tip('turn','#btn-end-turn',slot);
+    if (!ready) return tip(byId('turn-order-count').hidden ? 'turn' : 'orders','#btn-end-turn',slot);
     if (opening && !unit && state.civs.find(c => c.isHuman)?.activeTechId)
       return tip('units','#btn-end-turn',slot);
     if (!unit && !this.seen.has('map') && (this.inspection === 'map' || !byId('tile-readout').hasAttribute('data-empty'))) {
@@ -326,12 +328,14 @@ export class CampaignGuide {
     tour.hidden = !(opening && this.current === 'capital');
     if (opening && this.current === 'capital')
       copy = 'Settle here, or choose Move to survey another tile.';
+    if (this.current === 'orders' && !dialog)
+      copy = 'Select the action in the bottom right to open your next order.';
     if (opening && this.current === 'production')
       copy = 'Compare what each project does and how long it takes. Choose Queue to start it.';
     if (opening && this.current === 'units') {
-      title = 'Explore with your escort';
+      title = 'Explore with your unit';
       copy = this.selected() ? 'Choose Move, then a nearby blue tile to explore the land around your capital.' :
-        'Choose Give orders in the bottom right to select your escort.';
+        'Choose Give orders in the bottom right to select a ready unit.';
     }
     if (opening && this.current === 'destination')
       copy = 'Choose Show me to locate a reachable tile. Select that tile to send your unit there.';

@@ -52,6 +52,14 @@ describe('victory advice', () => {
     expect(victoryAdvice(state)?.primary.action).toEqual({kind:'production',cityId:argos.id,itemId:'life_support'});
     argos.productionQueue.push({kind:'unit',id:'swordsman'});
     expect(victoryAdvice(state)?.primary.nextStep).toContain('Resolve the stalled production');
+
+    player.spaceshipModules.push('habitat');
+    athens.productionQueue = [];
+    argos.productionQueue = [{kind:'wonder',id:'life_support'}];
+    const reserved = victoryAdvice(state,'tech')!.primary;
+    expect(reserved.action).toEqual({kind:'production',cityId:argos.id,itemId:'life_support'});
+    expect(reserved.nextStep).toContain('If you remove it from Argos, Athens could finish it in');
+    expect(argos.productionQueue).toEqual([{kind:'wonder',id:'life_support'}]);
   });
 
   it('uses an existing active research prerequisite and gives a competing route only when it has comparable groundwork', () => {

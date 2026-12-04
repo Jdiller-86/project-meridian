@@ -1,5 +1,5 @@
 import { openScenarioAtlas } from './scenarioAtlas.js';
-import { createScenarioGame, createSoloCampaign, type GameState } from '@meridian/sim-core';
+import { createScenarioGame, createSoloCampaign, DEFAULT_STARTING_FORCES, type GameState } from '@meridian/sim-core';
 import { listSaves, loadCampaign, newSlot, saveGameState, type CampaignSave, type SaveInfo } from '../storage/saveStore.js';
 import { openSaveLibrary } from './saveLibrary.js';
 import { openingHistory } from './eventHistory.js';
@@ -85,7 +85,7 @@ export async function chooseCampaign(setup: NewGameModal, codex: CodexModal, res
     };
     guidedStart.onclick = () => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-      return start(createSoloCampaign(seed, 36, 36, 4, 'rome', 'Settler', { worldType: 'Continents', startingForces: 'Escorted' }), 'first:');
+      return start(createSoloCampaign(seed, 36, 36, 4, 'rome', 'Settler', { worldType: 'Continents', startingForces: DEFAULT_STARTING_FORCES }), 'first:');
     };
     document.getElementById('start-scenarios')!.onclick = () => openScenarioAtlas({start:id => start(createScenarioGame(id))});
     document.getElementById('start-new')!.onclick = () => setup.open(s => start(createSoloCampaign(

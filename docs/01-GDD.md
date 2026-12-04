@@ -92,7 +92,7 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 | Unit | Era | Unlock Tech | Atk | Def | Move | Cost | Req. Resource | Role / Special |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Settler** | Ancient | None | 0 | 1 | 2 | 40 | None | Founds a new city (consumes unit; requires Pop >= 2) |
-| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Starting escort and early defender |
+| **Warrior** | Ancient | None | 1 | 1 | 1 | 15 | None | Early defender and escort for settlers |
 | **Scout** | Ancient | None | 0 | 1 | 3 | 12 | None | Frontier exploration, +1 sight on all terrain |
 | **Archer** | Ancient | Bronze Working | 1 | 2 | 1 | 20 | None | Fires up to 2 tiles for 2 HP on hit, without moving or taking return damage. Early city garrison (`+5%` city defense). |
 | **Horseman** | Ancient | Horseback Riding | 2 | 1 | 2 | 25 | Horses | Fast raider with mounted withdrawal at 1 HP |
@@ -152,7 +152,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | 60% chance for an eligible captured camp to join as a city | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |
 | **England** | `+1` Move for all Naval units | `+1` Defense for Archers | Half-cost Navigation (also when entering Medieval) | `+1` Naval Combat Support | `+2` Gold from Coastal tiles |
-| **America** | Starts with a Great Person; faster Settlers | `+1.75%` Gold interest/turn (up to 150 Gold) | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
+| **America** | Starts with a Great Person; faster Settlers | `+1.5%` Gold interest/turn (up to 150 Gold) | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
 
 Capturing a camp earns 25 gold. When at least three tiles from every city, it can become a one-population town. Mongolia can gain several towns this way. Every other civilization has a 1% chance per eligible camp until it gains one camp town that game. A separate possible outcome gives 12 science alongside the gold.
 
@@ -164,7 +164,7 @@ All four victory clocks are visible in a top-right **Victory Progress** drawer f
 
 1. **Domination Victory:** End your turn controlling **every original capital on the map**. Ordinary towns do not block victory. A surviving rival still seeking its first settlement keeps the campaign in play.
 2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch from your original capital once Space Flight is researched. Launching starts a 5-turn arrival countdown; if the original capital falls during the flight, the launch is scrubbed.
-3. **Economic Victory:** Amass **12,500 Gold** in the treasury and construct the **World Bank** Wonder (takes 5 turns in your capital; rivals are alerted).
+3. **Economic Victory:** Amass **11,000 Gold** and construct the **World Bank** in your capital. Rivals are alerted when construction begins. The Bank needs five funded turns. A treasury shortfall pauses construction, and replenishing the treasury resumes it. Replacing the order resets its progress.
 4. **Cultural Victory:** Accumulate **15 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
 
 ---

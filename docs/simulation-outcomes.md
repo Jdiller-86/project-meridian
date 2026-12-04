@@ -66,7 +66,7 @@ half its resolved games. Both reference runs produced all four paths.
 In the v1.88.2 playable comparison, America's 2%, 1.5% and 1.75% treasury rates yielded 20, 10 and 13
 American economic wins respectively. The 1.5% trial resolved 39 of 50 rotated
 reference campaigns, below the 40-game floor. At 1.75% all three sets passed
-their outcome and behaviour gates. The 12,500-gold victory target stays in effect.
+their outcome and behaviour gates. That release used a 12,500-gold victory target.
 
 `--rotate` shifts the full roster one starting position per game. Over six
 games every civilization plays each position once. The designated player seat
@@ -187,7 +187,7 @@ profile’s win rate.
 ## Why 200 turns
 
 The last steps of the slow paths are intentionally back-loaded: four modules plus a
-five-turn flight, 12,500 gold plus five World Bank turns, 15 cultural milestones plus
+five-turn flight, 11,000 gold plus five funded World Bank turns, 15 cultural milestones plus
 the United Nations. A 150-turn cutoff measures mostly pre-victory positions. An earlier reference batch produced 3/50 wins by turn 150 and 45/50 by turn 200.
 
 Domination now requires all **original capitals**, not every ordinary town. This keeps

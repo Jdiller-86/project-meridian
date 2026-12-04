@@ -59,8 +59,17 @@ for (const count of [2,6]) {
     const play=await call(code+'/play',seat);
     assert.equal(play.state.civs.find(c=>c.isHuman)?.templateId,civs[seat]);
     assert.equal(play.turn,1+Math.floor(revision/count));
-    const city=Object.values(play.state.cities).find(c=>c.ownerCivId===play.state.civs[seat].id);
-    const orders=[{type:'SET_CITY_FOCUS',cityId:city.id,focus:'production'}];
+    const civ=play.state.civs[seat];
+    const city=Object.values(play.state.cities).find(c=>c.ownerCivId===civ.id);
+    const orders=[];
+    if (revision<count) {
+      assert.equal(city,undefined);
+      const units=Object.values(play.state.units).filter(u=>u.ownerCivId===civ.id);
+      assert.deepEqual(units.map(u=>u.typeId).sort(),['settler','warrior']);
+      orders.push({type:'FOUND_CITY',settlerId:units.find(u=>u.typeId==='settler').id});
+    } else {
+      orders.push({type:'SET_CITY_FOCUS',cityId:city.id,focus:'production'});
+    }
     if (count === 2 && process.argv[3]) {
       const ack = {type:'ACKNOWLEDGE_ERA',civId:'civ_rome',techId:'currency'};
       if (revision === 1) await call(code+'/turn',seat,{revision,orders:[ack]},400);

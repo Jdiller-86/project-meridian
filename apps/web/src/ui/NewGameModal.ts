@@ -1,6 +1,6 @@
 import { CartographyDropdown } from './CartographyDropdown.js';
 import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, DIFFICULTIES } from '@meridian/content';
-import type { CampaignOptions, Difficulty, StartingForces, WorldType } from '@meridian/sim-core';
+import { DEFAULT_STARTING_FORCES, type CampaignOptions, type Difficulty, type StartingForces, type WorldType } from '@meridian/sim-core';
 import { eraBonus, eras } from './codexEntries.js';
 
 export interface CampaignSettings extends CampaignOptions {
@@ -19,7 +19,7 @@ const worlds: Record<WorldType, string> = {
   Frontier: 'Broad stretches of land grow around the starting regions.',
 };
 const openings: Record<StartingForces, string> = {
-  Escorted: 'Choose a capital site with your settler. Your warrior starts beside it, ready to explore or guard the approach.',
+  Escorted: 'Found your capital with the settler. Your warrior can explore or guard it from the first turn.',
   Settler: 'Begin with one settler. Choose where to found your capital.',
   Established: 'Begin with a capital, three warriors, and a settler.',
 };
@@ -54,7 +54,8 @@ export class NewGameModal {
       'World type', Object.keys(worlds).map(name => [name, name]), 'Continents',
     );
     const forces = form.querySelector<CartographyDropdown>('#setup-forces')!.configure(
-      'Starting forces', [['Escorted', 'Settler and warrior'], ['Settler', 'Lone settler'], ['Established', 'Established empire']],
+      'Starting forces', [['Escorted', 'Settler and warrior'], ['Settler', 'Lone settler'], ['Established', 'Established capital']],
+      DEFAULT_STARTING_FORCES,
     );
     const opponents = form.querySelector<CartographyDropdown>('#setup-opponents')!.configure(
       'AI opponents',
