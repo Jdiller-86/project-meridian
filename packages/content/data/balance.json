@@ -8,7 +8,7 @@
   },
   "economy": {
     "bankruptcySalesPerTurn": 1,
-    "interestCap": 150,
+    "interestBalanceCap": 6000,
     "starvation": true,
     "victoryGold": 11000,
     "starvationGraceTurns": 5
@@ -63,7 +63,7 @@
     "minimumCityDistance": 5
   },
   "culture": {
-    "greatPersonStep": 20,
+    "greatPersonStep": 35,
     "milestoneTarget": 15
   }
 }

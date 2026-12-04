@@ -65,7 +65,7 @@
       "ancient": "+1 Food on Desert/River",
       "medieval": "+1 Trade on Plains",
       "industrial": "+2 Culture per Temple",
-      "modern": "+20% empire culture output"
+      "modern": "+10% empire culture output"
     },
     "startingTechs": [],
     "cityNames": [
@@ -107,7 +107,7 @@
       "riverDesertFood": 1,
       "medievalPlainsTrade": 1,
       "templeCulture": 2,
-      "modernCulture": 0.2
+      "modernCulture": 0.1
     }
   },
   {

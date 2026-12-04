@@ -230,7 +230,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   }
 
   if (focus) {
-    const aiRes = runAiTurn(state, undefined, { plan: focus });
+    const aiRes = runAiTurn(state, undefined, { plan: focus, peaceful: true });
     return { nextState: aiRes.nextState, events: [...events, ...aiRes.events], rejectedOrders };
   }
 
@@ -584,7 +584,8 @@ function runBatch(cfg: {
   for (let game = 0; game < cfg.games; game++) {
     const seats = CIV_LIST.map((civ) => civ.id);
     const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
-    const gamePlayer = rotation?.player ?? cfg.playerCiv;
+    // 'each' gives the player seat to every civilization in turn, as players choose their own.
+    const gamePlayer = rotation?.player ?? (cfg.playerCiv === 'each' ? seats[game % seats.length]! : cfg.playerCiv);
     const aiRivals = rotation?.aiRivals ?? [];
     const otherPlayers: string[] = [];
     const startPolicy = startPolicyFor(cfg.proxy);
@@ -695,7 +696,7 @@ function runBatch(cfg: {
       const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
       const rivals = state.civs.filter((c) => c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c));
       humanEnd.push({
-        seed: state.seed, turn: state.turn, winner: state.winner ? `${state.winner.victoryType}:${state.civs.find((c) => c.id === state.winner!.civId)?.templateId}` : null,
+        seed: state.seed, civ: human.templateId, turn: state.turn, winner: state.winner ? `${state.winner.victoryType}:${state.civs.find((c) => c.id === state.winner!.civId)?.templateId}` : null,
         cities: cities.length, bestRivalCities: Math.max(0, ...rivals.map((r) => Object.values(state.cities).filter((c) => c.ownerCivId === r.id).length)),
         era: human.era, techs: human.unlockedTechs.length, bestRivalTechs: Math.max(0, ...rivals.map((r) => r.unlockedTechs.length)),
         modules: human.spaceshipModules.length, launched: human.arrivalTurn !== undefined, milestones: human.culturalMilestones,
@@ -822,18 +823,21 @@ if (suite === 'maps') {
     minEra: number;
     /** Games for this cell when a 10-game sample cannot resolve its floor. */
     games?: number;
+    /** The player's civilization, or 'each' to rotate through all six. Defaults to Rome. */
+    playerCiv?: string;
   }[] = [
     { label: 'Settler 36x36 4c Continents', difficulty: 'Settler', civCount: 4, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.5, maxWin: 1.0, minTurn: 90, minEra: 3.0 },
     { label: 'Settler 36x36 4c Frontier  ', difficulty: 'Settler', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.33, maxWin: 1.0, minTurn: 90, minEra: 2.5 },
     // Prince is an even match. A player held to one path at computer-court strength
     // should win at least its fair share of a six-court game (about one in six) on
-    // every path. Twenty games keep a true 25% rate above the floor.
-    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.15, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 20 },
+    // every path, whichever civilization they choose. Twenty-four games give each
+    // of the six civilizations four.
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.15, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
     // A 10% floor needs 20 games: at a true 10-20% rate, a 10-game cell reads 0 too often to gate on.
     { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0, games: 20 },
     // Exploit ceiling: war/peace cycling, ignored upkeep and festival spam must
     // not be a dominant strategy. No floor and no intended path.
-    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['exploiter'], minWin: 0, maxWin: 0.7, minTurn: 95, minEra: 3.5 },
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['exploiter'], minWin: 0, maxWin: 0.7, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
   ];
   let failed = 0;
   const rows: Record<string, unknown>[] = [];
@@ -850,7 +854,7 @@ if (suite === 'maps') {
         civCount: prof.civCount,
         difficulty: prof.difficulty,
         worldType: prof.worldType,
-        playerCiv: 'rome',
+        playerCiv: prof.playerCiv ?? 'rome',
         proxy: arch,
         quiet: true,
       });
@@ -891,6 +895,7 @@ if (suite === 'maps') {
         archetype: arch,
         winRate: r.humanWinRate,
         winInterval: wilson(r.humanWinRate, prof.games ?? perCell),
+        civWins: r.humanEnd.filter((h) => (h.winner as string | null)?.endsWith(':' + h.civ)).map((h) => h.civ),
         earliestWin: r.earliestHumanWin,
         medianWin: r.medianHumanWin,
         medianAny: r.medianAnyWin,

@@ -556,7 +556,8 @@ export function computeEmpireIncome(
   const baseInterest = CIVS_BY_ID[civ.templateId]?.effects.interest ?? 0;
   const bankingInterest = civ.unlockedTechs.includes('banking') ? 0.01 : 0;
   const interestRate = Math.max(baseInterest, bankingInterest);
-  let gold = Math.min(BALANCE.economy.interestCap, Math.floor(civ.gold * interestRate));
+  // Interest pays on the first part of the treasury only, so a hoard does not compound toward the gold victory.
+  let gold = Math.floor(Math.min(civ.gold, BALANCE.economy.interestBalanceCap) * interestRate);
   let science = 0;
   for (const city of yields) {
     gold += city.gold;
