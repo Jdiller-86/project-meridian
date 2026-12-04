@@ -152,7 +152,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | 60% chance for an eligible captured camp to join as a city | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |
 | **England** | `+1` Move for all Naval units | `+1` Defense for Archers | Half-cost Navigation (also when entering Medieval) | `+1` Naval Combat Support | `+2` Gold from Coastal tiles |
-| **America** | Starts with a Great Person; faster Settlers | `+1.5%` Gold interest/turn (up to 150 Gold) | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
+| **America** | Starts with a Great Person; faster Settlers | `+1.5%` Gold interest/turn on the first 4,000 Gold | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
 
 Capturing a camp earns 25 gold. When at least three tiles from every city, it can become a one-population town. Mongolia can gain several towns this way. Every other civilization has a 1% chance per eligible camp until it gains one camp town that game. A separate possible outcome gives 12 science alongside the gold.
 

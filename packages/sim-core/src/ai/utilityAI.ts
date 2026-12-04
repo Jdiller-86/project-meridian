@@ -414,7 +414,13 @@ function moveToward(
 export function runAiTurn(
   initial: GameState,
   onCommand?: (result: CommandResult) => void,
-  options?: { tacticalOnly?: boolean; /** Hold one victory path, as a player committed to it would. */ plan?: VictoryPath },
+  options?: {
+    tacticalOnly?: boolean;
+    /** Hold one victory path, as a player committed to it would. */
+    plan?: VictoryPath;
+    /** Never start a war; fight only those declared on this court. */
+    peaceful?: boolean;
+  },
 ): CommandResult {
   if (initial.winner) return { nextState: initial, events: [] };
   let state = initial;
@@ -423,6 +429,7 @@ export function runAiTurn(
   const events: SimEvent[] = [];
   const issue = (cmd: GameCommand | undefined) => {
     if (!cmd) return;
+    if (cmd.type === 'DECLARE_WAR' && options?.peaceful) return;
     if (cmd.type === 'DECLARE_WAR') {
       const aim = strategicWarAim(state,cmd.civId,cmd.targetCivId,cmd.motive);
       if (aim) cmd = {...cmd,aim};

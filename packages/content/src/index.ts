@@ -118,7 +118,7 @@ export const BALANCE = z.object({
     veteranBonus: share, eliteBonus: share,
   }).strict(),
   economy: z.object({
-    bankruptcySalesPerTurn: points, interestCap: points, starvation: z.boolean(), starvationGraceTurns: turns,
+    bankruptcySalesPerTurn: points, interestBalanceCap: points, starvation: z.boolean(), starvationGraceTurns: turns,
     /** Treasury an economic victory requires (with the World Bank). */
     victoryGold: points,
   }).strict(),
