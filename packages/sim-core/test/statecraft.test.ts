@@ -332,13 +332,13 @@ describe('the AI war planner', () => {
     expect(warDesire(state, rival, human).score).toBe(-Infinity);
   });
 
-  it('lets a second invader denounce but not declare for a few turns after the first war', () => {
+  it('holds back from a court another invader attacked in the last few turns', () => {
     const { state, human, rival, third } = court();
     state.turn = 80;
     const war = state.diplomacy[pairKey(human.id, third.id)]!;
     Object.assign(war, { status: 'war', aggressor: third.id, pastWarTurn: state.turn - 1 });
     const fresh = warDesire(state, rival, human);
-    expect(fresh.factors['Target distracted']).toBe(0);
+    expect(fresh.factors['Target distracted']).toBe(-6);
     expect(freshlyInvaded(state, rival.id, human.id)).toBe(true);
     expect(freshlyInvaded(state, third.id, human.id)).toBe(false);
     state.turn = war.pastWarTurn! + BALANCE.peace.pileOnTurns;
@@ -377,6 +377,20 @@ describe('the AI war planner', () => {
     const before = warDesire(state, rival, human);
     arm(state, rival.id, 12, 'warrior');
     expect(warDesire(state, rival, human).powerRatio).toBeGreaterThan(before.powerRatio!);
+  });
+  it('denounces instead of declaring on a court someone else just invaded', () => {
+    const { state, human, rival, third } = court();
+    state.turn = 80;
+    arm(state, rival.id, 16);
+    rival.visibleBitset.fill(-1);
+    state.diplomacy[pairKey(human.id, rival.id)]!.memories = { [rival.id]: [{ kind: 'refused_tribute', change: -10, until: state.turn + 20 }] };
+    Object.assign(state.diplomacy[pairKey(human.id, third.id)]!, { status: 'war', aggressor: third.id, pastWarTurn: state.turn - 1 });
+    const desire = warDesire(state, rival, human);
+    expect(desire.score - desire.factors['Target distracted']!).toBeGreaterThanOrEqual(desire.threshold);
+    state.activeCivIndex = state.civs.indexOf(rival);
+    const actions = runAiTurn(state).events.filter(e => e.type === 'DIPLOMACY_CHANGED' && e.civId === rival.id && e.targetCivId === human.id);
+    expect(actions).toContainEqual(expect.objectContaining({ action: 'DENOUNCE' }));
+    expect(actions).not.toContainEqual(expect.objectContaining({ action: 'DECLARE_WAR' }));
   });
   it('reports a real motive when an ally pulls ahead and leaves player decisions unattributed', () => {
     const {state, human, rival} = court();

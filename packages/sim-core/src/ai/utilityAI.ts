@@ -429,7 +429,7 @@ export function runAiTurn(
   const events: SimEvent[] = [];
   const issue = (cmd: GameCommand | undefined) => {
     if (!cmd) return;
-    if (cmd.type === 'DECLARE_WAR' && (options?.peaceful || freshlyInvaded(state, cmd.civId, cmd.targetCivId))) return;
+    if (cmd.type === 'DECLARE_WAR' && options?.peaceful) return;
     if (cmd.type === 'DECLARE_WAR') {
       const aim = strategicWarAim(state,cmd.civId,cmd.targetCivId,cmd.motive);
       if (aim) cmd = {...cmd,aim};
@@ -595,6 +595,11 @@ export function runAiTurn(
         else if (state.turn >= pair.denouncedUntil! - TRADE_DURATION + 3)
           issue({ type: 'DECLARE_WAR', civId, targetCivId: other.id, motive });
       }
+      // A court that would march but for a fresh invasion by someone else warns first:
+      // the pile-on is telegraphed to the target instead of arriving the same turn.
+      else if (combatReady >= 3 && freshlyInvaded(state, civId, other.id) && (pair.denouncedUntil ?? 0) <= state.turn &&
+        war.score - war.factors['Target distracted']! >= war.threshold - (victoryThreat ? 1 : 0))
+        issue({ type: 'DENOUNCE', civId, targetCivId: other.id, motive: declarationMotive(war) });
       else if (pair.status === 'war') {
         const mine = assessPeace(state, civId, other.id);
         const aim = pair.warAim;
