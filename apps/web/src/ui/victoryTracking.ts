@@ -12,6 +12,12 @@ function progress(stage: Stage) {
   return stage.target === 1 ? 'Outstanding' : count(stage.value) + ' / ' + count(stage.target);
 }
 
+/** The stage's one-time reward, as the pinned goal mentions it. */
+function rewardNote(stage: Stage) {
+  const parts = [stage.reward?.gold ? '+' + stage.reward.gold + ' gold' : '', stage.reward?.science ? '+' + stage.reward.science + ' science' : ''].filter(Boolean);
+  return parts.length ? ' Reward: ' + parts.join(', ') + '.' : '';
+}
+
 function currentGoal(stages: Stage[], path: Path, civ: Civilization, state: GameState) {
   if (state.conquestOnly || (path === 'tech' && (canLaunch(state, civ) || civ.arrivalTurn !== undefined)) ||
       (path === 'cultural' && civ.culturalMilestones >= CULTURAL_TARGET) ||
@@ -24,11 +30,11 @@ function currentGoal(stages: Stage[], path: Path, civ: Civilization, state: Game
     if (id) {
       const study = TECHS_BY_ID[id]!;
       const tally = civ.activeTechId === id ? ' · ' + count(civ.techProgress) + ' / ' + count(researchCost(civ, study, state)) + ' science' : '';
-      return { stage, title: 'Research ' + study.name + tally, hint: id === target.id ? stage.hint :
+      return { stage, title: 'Research ' + study.name + tally, hint: id === target.id ? stage.hint + rewardNote(stage) :
         study.name + ' is available on the research path to ' + target.name + '.' };
     }
   }
-  return {stage, title: stage.label + (stage.target > 1 ? ' · ' + progress(stage) : ''), hint: stage.hint};
+  return {stage, title: stage.label + (stage.target > 1 ? ' · ' + progress(stage) : ''), hint: stage.hint + rewardNote(stage)};
 }
 
 export class VictoryTracking {

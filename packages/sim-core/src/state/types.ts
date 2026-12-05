@@ -141,6 +141,8 @@ export interface Civilization {
   spyReadyTurn?: number;
   pendingEraTech?: TechId;
   victoryStages?: string[];
+  /** Rivals already told that this civ is near victory (see RIVALS_ALARMED). */
+  alarmedRivals?: CivId[];
   governmentId?: string;
   lastGovernmentOffer?: TechId;
   /** Last turn this AI court demanded tribute (any target). */

@@ -158,7 +158,9 @@ export type SimEvent =
   | { type: 'DIPLOMACY_OFFER_RESOLVED'; offerId: string; fromCivId: CivId; toCivId: CivId; kind: DiplomaticOfferKind; accepted: boolean }
   | { type: 'VICTORY'; civId: CivId; victoryType: NonNullable<GameState['winner']>['victoryType'] }
   | { type: 'RESEARCH_INSIGHT'; civId: CivId; techId: string; amount: number }
-  | { type: 'VICTORY_STAGES_EARNED'; civId: CivId; stageIds: string[] }
+  | { type: 'VICTORY_STAGES_EARNED'; civId: CivId; stageIds: string[]; reward?: { gold: number; science: number } }
+  /** Rival courts newly treat civId as about to win; their bar for war drops. */
+  | { type: 'RIVALS_ALARMED'; civId: CivId; rivalIds: CivId[]; triggers: string[] }
   | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank'; turn: number }
   | { type: 'ERA_ADVANCED'; civId: CivId; era: number }
   | { type: 'ERA_ACKNOWLEDGED'; civId: CivId; techId: TechId }

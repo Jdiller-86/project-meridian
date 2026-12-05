@@ -1,10 +1,10 @@
 import { aimPeaceBlock, PEACE_TRUCE_TURNS, sameWarAim, settleWarAim, warAimOptions } from './warAims.js';
-import { victoryProgress, isEliminated } from './victory.js';
+import { victoryProgress, isEliminated, CULTURAL_TARGET } from './victory.js';
 import { BALANCE, ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId, WarAim } from '../state/types.js';
-import { getTileIndex } from '../grid/iso.js';
-import { canFundAiExpense, isPlayerSeat } from './treasury.js';
+import { getNeighbors8, getTileIndex } from '../grid/iso.js';
+import { canFundAiExpense, ECONOMIC_TARGET, isPlayerSeat } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
@@ -178,12 +178,42 @@ export function civPower(state: GameState, civId: string, observer?: Civilizatio
   return sum;
 }
 
-/** Power of a civ plus every ally that would be drawn into a war on its behalf. */
-export function coalitionPower(state: GameState, civId: string, excluding?: string): number {
-  let total = civPower(state, civId);
+/** A charted town can field at least a plausible garrison. Estimate the strength
+ * of one conventional land unit from the observer's forces. Recruiting more of
+ * the same unit tells the observer nothing new about a foreign army. */
+export function knownPower(state: GameState, observer: Civilization, subject: Civilization) {
+  if (observer.id === subject.id) return civPower(state, observer.id);
+  const visiblePower = civPower(state, subject.id, observer);
+  const charted = Object.values(state.cities).filter(c => c.ownerCivId === subject.id && knowsCity(observer, c, state.map.width));
+  if (!charted.length) return Math.max(visiblePower, civPower(state, observer.id));
+  let strength = 0, count = 0;
+  for (const unit of Object.values(state.units)) {
+    if (unit.ownerCivId !== observer.id) continue;
+    const def = UNITS_BY_ID[unit.typeId];
+    if (!def || def.domain !== 'land' || def.attack <= 0) continue;
+    strength += def.attack + def.defense;
+    count++;
+  }
+  const garrison = count ? strength / count : UNITS_BY_ID.warrior!.attack + UNITS_BY_ID.warrior!.defense;
+  const { width, height } = state.map;
+  const visible = (pos: { x: number; y: number }) => hasBit(observer.visibleBitset, getTileIndex(pos.x, pos.y, width));
+  let reserve = 0;
+  for (const city of charted) {
+    if (!visible(city.pos)) reserve += garrison;
+    // A treaty shows the city center. Its approaches can still hide a field unit.
+    const approaches = getNeighbors8(city.pos, width, height);
+    reserve += garrison * approaches.filter(p => !visible(p)).length / approaches.length;
+  }
+  return visiblePower + reserve;
+}
+
+/** Power of a civ plus every ally that would be drawn into a war on its behalf, as `observer` can judge it. */
+export function coalitionPower(state: GameState, civId: string, excluding?: string, observer?: Civilization): number {
+  const power = (id: string) => observer ? knownPower(state, observer, state.civs.find(c => c.id === id)!) : civPower(state, id);
+  let total = power(civId);
   for (const other of state.civs) {
     if (other.id === civId || other.id === excluding || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
-    if (relation(state, civId, other.id).status === 'alliance') total += 0.6 * civPower(state, other.id);
+    if (relation(state, civId, other.id).status === 'alliance') total += 0.6 * power(other.id);
   }
   return total;
 }
@@ -194,6 +224,37 @@ export function recordWarScore(state: GameState, winner: string, loser: string, 
   const pair = state.diplomacy[key];
   if (!pair || pair.status !== 'war') return;
   pair.warScore = { ...pair.warScore, [winner]: (pair.warScore?.[winner] ?? 0) + points };
+}
+
+/**
+ * What makes rival courts treat a civilization as about to win: each reason lowers their bar for war.
+ * The Apollo Program counts only once the observer has seen it.
+ */
+export function alarmTriggers(state: GameState, civ: Civilization, observer?: Civilization): string[] {
+  const triggers: string[] = [];
+  if (civ.arrivalTurn !== undefined) triggers.push('a launched spaceship');
+  else if (civ.spaceshipModules.length >= 3) triggers.push(civ.spaceshipModules.length + ' spaceship modules');
+  if (civ.culturalMilestones >= CULTURAL_TARGET - 3) triggers.push(civ.culturalMilestones + ' cultural milestones');
+  if (civ.gold >= ECONOMIC_TARGET * 0.75) triggers.push('a treasury of ' + Math.floor(civ.gold).toLocaleString('en-US') + ' gold');
+  const own = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
+  if (own.some(c => c.productionQueue[0]?.id === 'world_bank')) triggers.push('World Bank construction');
+  if (own.some(c => c.wonders?.includes('apollo_program') &&
+    (!observer || hasBit(observer.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width))))) triggers.push('the Apollo Program');
+  return triggers;
+}
+
+/**
+ * Announce, once per alarm, which rivals now treat this civ as about to win. A rival that
+ * calms down (the trigger lapses) is announced again if it is alarmed later.
+ */
+export function recordRivalAlarm(state: GameState, civ: Civilization): SimEvent[] {
+  if (state.scenarioId || civ.templateId === 'barbarians' || isEliminated(state, civ)) return [];
+  const alarmed = state.civs.filter(other => other.id !== civ.id && other.templateId !== 'barbarians' &&
+    !isEliminated(state, other) && relation(state, civ.id, other.id).met && alarmTriggers(state, civ, other).length > 0);
+  const fresh = alarmed.filter(other => !civ.alarmedRivals?.includes(other.id));
+  if (alarmed.length || civ.alarmedRivals) civ.alarmedRivals = alarmed.map(other => other.id);
+  if (!fresh.length) return [];
+  return [{ type: 'RIVALS_ALARMED', civId: civ.id, rivalIds: fresh.map(other => other.id), triggers: alarmTriggers(state, civ, fresh[0]) }];
 }
 
 /**
@@ -235,7 +296,8 @@ export function assessPeace(state: GameState, decider: string, other: string): P
   const age = state.turn - (pair.pastWarTurn ?? state.turn);
   const mine = pair.warScore?.[decider] ?? 0, theirs = pair.warScore?.[other] ?? 0;
   const net = mine - theirs;
-  const ratio = (coalitionPower(state, decider, other) + 1) / (coalitionPower(state, other, decider) + 1);
+  // Each court judges the other side's army by what it can see (and what its charted towns imply).
+  const ratio = (coalitionPower(state, decider, other, civ) + 1) / (coalitionPower(state, other, decider, civ) + 1);
   const threatened = Object.values(state.cities).filter(c => c.ownerCivId === decider &&
     Object.values(state.units).some(u => u.ownerCivId === other && !u.transportId &&
       (UNITS_BY_ID[u.typeId]?.attack ?? 0) > 0 && chebyshev(state, u.pos, c.pos) <= 2)).length;
@@ -299,13 +361,13 @@ export function assessTribute(state: GameState, demander: string, target: string
   if (!Number.isSafeInteger(gold) || gold < 1 || gold > victim.gold) return { accept: false, reason: 'They do not have that much gold.' };
   if ((source.lastTributeDemand ?? -Infinity) + BALANCE.tribute.cooldownTurns > state.turn)
     return { accept: false, reason: 'You demanded tribute too recently.' };
-  const ratio = (coalitionPower(state, demander, target) + 1) / (coalitionPower(state, target, demander) + 1);
+  const ratio = (coalitionPower(state, demander, target, victim) + 1) / (coalitionPower(state, target, demander, victim) + 1);
   const affordable = gold <= Math.max(10, victim.gold * BALANCE.tribute.goldPercent / 100);
   const style = CIVS_BY_ID[victim.templateId]?.personality.style;
   const pride = style === 'Aggressive' ? 0.5 : 0;
   if (ratio >= BALANCE.tribute.powerRatio + pride && affordable)
     return { accept: true, reason: 'The court pays rather than risk war.' };
-  return { accept: false, reason: ratio < BALANCE.tribute.powerRatio ? 'The court does not fear your army.' : 'The demand is too large.' };
+  return { accept: false, reason: ratio < BALANCE.tribute.powerRatio ? 'The court does not fear the army it has seen.' : 'The demand is too large.' };
 }
 
 export function tributeAmount(state: GameState, target: Civilization) {

@@ -1,28 +1,28 @@
 {
   "domination": [
-    {"id":"foothold","label":"Establish a city","metric":"cities","target":1,"hint":"Use a settler to found a city, or take control of an existing one."},
-    {"id":"second_city","label":"Control two cities","metric":"cities","target":2,"hint":"Train a settler for a second city. Conquest and loyalty also count."},
-    {"id":"rival_capital","label":"Hold a rival's original capital","metric":"foreignCapital","target":1,"hint":"Scout a rival capital and bring it into your empire through conquest or loyalty."},
-    {"id":"majority","label":"Control half the world's cities","metric":"cityShare","target":50,"hint":"Expand your borders and take or found cities until you control at least half."}
+    {"id":"foothold","label":"Establish a city","metric":"cities","target":1,"hint":"Use a settler to found a city, or take control of an existing one.","reward":{"gold":10}},
+    {"id":"second_city","label":"Control two cities","metric":"cities","target":2,"hint":"Train a settler for a second city. Conquest and loyalty also count.","reward":{"gold":25}},
+    {"id":"rival_capital","label":"Hold a rival's original capital","metric":"foreignCapital","target":1,"hint":"Scout a rival capital and bring it into your empire through conquest or loyalty.","reward":{"gold":100}},
+    {"id":"majority","label":"Control half the world's cities","metric":"cityShare","target":50,"hint":"Expand your borders and take or found cities until you control at least half.","reward":{"gold":150}}
   ],
   "tech": [
-    {"id":"letters","label":"Discover Writing","metric":"writing","target":1,"hint":"Research Alphabet, then Writing. Libraries help your cities produce more science."},
-    {"id":"scholars","label":"Discover University","metric":"university","target":1,"hint":"Research Writing and Currency to open University in the research tree."},
-    {"id":"rockets","label":"Discover Rocketry","metric":"rocketry","target":1,"hint":"Research Flight, then Rocketry to unlock Apollo. Mass Production leads to Computers for the Habitat module."},
-    {"id":"apollo","label":"Complete the Apollo Program","metric":"apollo","target":1,"hint":"Queue the Apollo Program in a productive city. Rocketry also unlocks Fuel and Propulsion; Computers and Space Flight add the rest."},
-    {"id":"first_module","label":"Assemble one ship module","metric":"modules","target":1,"hint":"Once Apollo stands, queue an unlocked ship module in a city. Other cities can build the remaining modules while research continues."}
+    {"id":"letters","label":"Discover Writing","metric":"writing","target":1,"hint":"Research Alphabet, then Writing. Libraries help your cities produce more science.","reward":{"science":15}},
+    {"id":"scholars","label":"Discover University","metric":"university","target":1,"hint":"Research Writing and Currency to open University in the research tree.","reward":{"science":60}},
+    {"id":"rockets","label":"Discover Rocketry","metric":"rocketry","target":1,"hint":"Research Flight, then Rocketry to unlock Apollo. Mass Production leads to Computers for the Habitat module.","reward":{"science":150}},
+    {"id":"apollo","label":"Complete the Apollo Program","metric":"apollo","target":1,"hint":"Queue the Apollo Program in a productive city. Rocketry also unlocks Fuel and Propulsion; Computers and Space Flight add the rest.","reward":{"science":200}},
+    {"id":"first_module","label":"Assemble one ship module","metric":"modules","target":1,"hint":"Once Apollo stands, queue an unlocked ship module in a city. Other cities can build the remaining modules while research continues.","reward":{"science":200}}
   ],
   "economic": [
-    {"id":"first_reserve","label":"Save 100 gold","metric":"gold","target":100,"hint":"Work tiles with gold yields and keep your income above your expenses."},
-    {"id":"commerce","label":"Open a market or trade route","metric":"commerce","target":1,"hint":"Research Currency, then build a Market or send a caravan to a known city."},
-    {"id":"banking","label":"Discover Banking","metric":"banking","target":1,"hint":"Research Currency and University to unlock Banking and banks."},
-    {"id":"large_reserve","label":"Save 5,000 gold","metric":"gold","target":5000,"hint":"Use foreign trade routes and banks to grow the treasury toward the World Bank."}
+    {"id":"first_reserve","label":"Save 100 gold","metric":"gold","target":100,"hint":"Work tiles with gold yields and keep your income above your expenses.","reward":{"gold":15}},
+    {"id":"commerce","label":"Open a market or trade route","metric":"commerce","target":1,"hint":"Research Currency, then build a Market or send a caravan to a known city.","reward":{"gold":40}},
+    {"id":"banking","label":"Discover Banking","metric":"banking","target":1,"hint":"Research Currency and University to unlock Banking and banks.","reward":{"science":80}},
+    {"id":"large_reserve","label":"Save 5,000 gold","metric":"gold","target":5000,"hint":"Use foreign trade routes and banks to grow the treasury toward the World Bank.","reward":{"science":100}}
   ],
   "cultural": [
-    {"id":"local_culture","label":"Earn 10 culture in one city","metric":"cityCulture","target":10,"hint":"Build a Temple in a city to increase its culture each turn."},
-    {"id":"first_milestone","label":"Earn a cultural milestone","metric":"milestones","target":1,"hint":"Complete a wonder, attract a Great Person through culture, or gain a city through loyalty."},
-    {"id":"five_milestones","label":"Earn five cultural milestones","metric":"milestones","target":5,"hint":"Produce wonders and grow culture in several cities to earn Great People more often."},
-    {"id":"international","label":"Discover Democracy or hold the United Nations","metric":"democracy","target":1,"hint":"Research Democracy to build the United Nations. Capturing the city that holds it also counts."},
-    {"id":"twelve_milestones","label":"Earn twelve cultural milestones","metric":"milestones","target":12,"hint":"Keep earning Great People, completing wonders, or winning cities through loyalty."}
+    {"id":"local_culture","label":"Earn 10 culture in one city","metric":"cityCulture","target":10,"hint":"Build a Temple in a city to increase its culture each turn.","reward":{"gold":10}},
+    {"id":"first_milestone","label":"Earn a cultural milestone","metric":"milestones","target":1,"hint":"Complete a wonder, attract a Great Person through culture, or gain a city through loyalty.","reward":{"science":25}},
+    {"id":"five_milestones","label":"Earn five cultural milestones","metric":"milestones","target":5,"hint":"Produce wonders and grow culture in several cities to earn Great People more often.","reward":{"science":60}},
+    {"id":"international","label":"Discover Democracy or hold the United Nations","metric":"democracy","target":1,"hint":"Research Democracy to build the United Nations. Capturing the city that holds it also counts.","reward":{"gold":60}},
+    {"id":"twelve_milestones","label":"Earn twelve cultural milestones","metric":"milestones","target":12,"hint":"Keep earning Great People, completing wonders, or winning cities through loyalty.","reward":{"gold":100}}
   ]
 }

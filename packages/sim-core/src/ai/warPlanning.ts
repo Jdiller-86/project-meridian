@@ -7,10 +7,12 @@ import {
   hasActiveTruce,
   heldFoundedCities,
   isVictoryThreat,
+  knownPower,
   relation,
   relationshipFactors,
 } from '../systems/diplomacy.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
+export { knownPower } from '../systems/diplomacy.js';
 import { isEliminated, victoryProgress } from '../systems/victory.js';
 
 /**
@@ -64,35 +66,6 @@ export function temperament(state: Pick<GameState, 'seed'>, civ: Pick<Civilizati
     boldness: (next() - 0.5) * 3,
     paths: { domination: lean(), tech: lean(), cultural: lean(), economic: lean() },
   };
-}
-
-/** A charted town can field at least a plausible garrison. Estimate the strength
- * of one conventional land unit from the observer's forces. Recruiting more of
- * the same unit tells the observer nothing new about a foreign army. */
-export function knownPower(state: GameState, observer: Civilization, subject: Civilization) {
-  if (observer.id === subject.id) return civPower(state, observer.id);
-  const visiblePower = civPower(state, subject.id, observer);
-  const charted = Object.values(state.cities).filter(c => c.ownerCivId === subject.id && knowsCity(observer, c, state.map.width));
-  if (!charted.length) return Math.max(visiblePower, civPower(state, observer.id));
-  let strength = 0, count = 0;
-  for (const unit of Object.values(state.units)) {
-    if (unit.ownerCivId !== observer.id) continue;
-    const def = UNITS_BY_ID[unit.typeId];
-    if (!def || def.domain !== 'land' || def.attack <= 0) continue;
-    strength += def.attack + def.defense;
-    count++;
-  }
-  const garrison = count ? strength / count : UNITS_BY_ID.warrior!.attack + UNITS_BY_ID.warrior!.defense;
-  const { width, height } = state.map;
-  const visible = (pos: { x: number; y: number }) => hasBit(observer.visibleBitset, getTileIndex(pos.x, pos.y, width));
-  let reserve = 0;
-  for (const city of charted) {
-    if (!visible(city.pos)) reserve += garrison;
-    // A treaty shows the city center. Its approaches can still hide a field unit.
-    const approaches = getNeighbors8(city.pos, width, height);
-    reserve += garrison * approaches.filter(p => !visible(p)).length / approaches.length;
-  }
-  return visiblePower + reserve;
 }
 
 export interface WarAssessment {

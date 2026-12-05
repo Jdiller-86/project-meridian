@@ -262,12 +262,22 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
   const ready = units.find(
     (u) => u.ownerCivId === human.id && !u.transportId && !u.resting && !u.fortified && u.movesLeft > 0,
   );
+  // Rivals who think we are about to win lower their bar for war: the capital needs two defenders.
+  const watchers = (human.alarmedRivals ?? []).map(id => state.civs.find(c => c.id === id)).filter(c => c && !isEliminated(state, c));
+  const capitalGuards = home ? soldiers.filter(u => u.pos.x === home.pos.x && u.pos.y === home.pos.y).length : 0;
   const military: Advice = threatened
     ? {
         heading: 'Watch the approaches',
         message: `Our scouts report a threat to ${threatened.name}. Review its garrison before the turn ends.`,
         action: { label: 'Inspect ' + threatened.name, destination: { cityId: threatened.id } },
       }
+    : home && watchers.length && capitalGuards < 2
+      ? {
+          heading: 'Rivals are watching',
+          message: `${watchers.map(c => CIVS_BY_ID[c!.templateId]!.name).join(' and ')} now count${watchers.length === 1 ? 's' : ''} us close to victory and will go to war more readily. ` +
+            `Keep at least two defenders in ${home.name}; it has ${capitalGuards}.`,
+          action: { label: 'Inspect ' + home.name, destination: { cityId: home.id } },
+        }
     : ready
       ? {
           heading: 'Orders awaited',

@@ -145,3 +145,21 @@ it('never recommends rushing a City Program or scouting onto an unguarded barbar
   }
   expect(councilBriefing(s).foreign.order).toBeUndefined();
 });
+
+it('asks for a second capital defender once rivals count the player close to victory', () => {
+  const s = established(2026, 44, 28, 3);
+  const h = s.civs.find((c) => c.isHuman)!;
+  const rival = s.civs.find((c) => c.id !== h.id && c.templateId !== 'barbarians')!;
+  const capital = Object.values(s.cities).find((c) => c.ownerCivId === h.id && c.isCapital)!;
+  const template = Object.values(s.units).find((u) => u.ownerCivId === h.id && u.typeId === 'warrior')!;
+  for (const u of Object.values(s.units)) if (u.ownerCivId === h.id) delete s.units[u.id];
+  s.units.guard_1 = { ...template, id: 'guard_1', pos: { ...capital.pos }, fortified: true };
+  expect(councilBriefing(s).military.heading).not.toBe('Rivals are watching');
+  h.alarmedRivals = [rival.id];
+  const brief = councilBriefing(s).military;
+  expect(brief.heading).toBe('Rivals are watching');
+  expect(brief.message).toContain('it has 1');
+  expect(brief.action?.destination).toEqual({ cityId: capital.id });
+  s.units.guard_2 = { ...template, id: 'guard_2', pos: { ...capital.pos }, fortified: true };
+  expect(councilBriefing(s).military.heading).not.toBe('Rivals are watching');
+});

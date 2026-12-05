@@ -9,6 +9,11 @@ test('midgame victory counsel keeps military orders first and opens the advised 
   expect(await page.evaluate(async () => (await import('/visual/scenes.js')).prepareCouncilCampaign())).toBe(40);
   await page.reload();
   await enterCampaign(page);
+  // Stage rewards can bring the Medieval Era by turn 40; its dispatch opens first.
+  const era = page.locator('#era-dispatch');
+  if (await era.waitFor({timeout:3000}).then(() => true, () => false))
+    await era.getByRole('button',{name:'Continue',exact:true}).click();
+  await expect(era).toBeHidden();
   const council = page.locator('#advisor-council');
   const counsel = council.locator('#council-victory');
   const summary = counsel.locator('> summary');

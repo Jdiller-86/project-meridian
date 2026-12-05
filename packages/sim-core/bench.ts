@@ -5,6 +5,8 @@ import { parseArgs } from 'node:util';
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import {
   affordableDefender,
@@ -35,6 +37,8 @@ import {
   productionGoldPrice,
   reachablePath,
   relation,
+  restoreGameState,
+  victoryPathScores,
   runAiTurn,
   settleSite,
   victoryProjectOrder,
@@ -52,6 +56,7 @@ import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateBehaviorTargets, evaluateHumanRela
 import { rotatedRoster } from './bench/rotation.js';
 import { applyStartPolicy, startPolicyFor } from './bench/startPolicy.js';
 import { garrisonStrength } from './bench/cityDefense.js';
+import { meanStanding, STANDING_METRICS, STANDING_TURNS, standingAt, type Standing } from './bench/standing.js';
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -68,9 +73,11 @@ const { values } = parseArgs({
     rotate: { type: 'boolean', default: false },
     jobs: { type: 'string', default: '' },
     worker: { type: 'string', default: '' },
+    /** Folder of exported .meridian.json saves for --suite calibrate. */
+    saves: { type: 'string', default: '' },
   },
 });
-type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced' | 'exploiter';
+type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced' | 'exploiter' | 'adaptive';
 const games = Number(values.games),
   turns = Number(values.turns),
   civCount = Number(values.civs);
@@ -96,11 +103,24 @@ assert(
 const humanRelations = { warsOnHuman: 0, humanWars: 0, tributeDemands: 0, tributePaid: 0, peaceRefusedTurns: 0,
   peaceSigned: 0, peaceBought: 0, pactWars: 0, citiesLost: 0, citiesTaken: 0 };
 const FOCUSED_PATHS: Partial<Record<ProxyStyle, VictoryPath>> = { economist: 'economic', scholar: 'tech', balanced: 'cultural' };
+const PEACEFUL_PATHS = ['tech', 'cultural', 'economic'] as const;
+/**
+ * A real player reads their civilization and the map before choosing how to win, and changes course
+ * when a path closes. The adaptive proxy does the same with the computer's own path scores, limited
+ * to the peaceful paths, and keeps its path unless another is clearly better (the AI's 0.12 margin).
+ */
+function adaptivePath(state: GameState): VictoryPath {
+  const civ = state.civs[state.activeCivIndex]!;
+  const scores = victoryPathScores(state, civ);
+  const leader = PEACEFUL_PATHS.reduce((best, path) => (scores[path] > scores[best] ? path : best), PEACEFUL_PATHS[0]);
+  const committed = civ.aiVictoryPath;
+  return committed && committed !== 'domination' && scores[committed] >= scores[leader] - 0.12 ? committed : leader;
+}
 function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'none'>) {
   // The exploiter plays the balanced game but leans on every known abuse:
   // war-then-peace cycling, ignoring upkeep and festival spam.
   const exploit = requested === 'exploiter';
-  const style = exploit ? 'balanced' : requested;
+  const style = exploit || requested === 'adaptive' ? 'balanced' : requested;
   let state = initial;
   const events: SimEvent[] = [];
   const rejectedOrders: { commandType: string; reason: string }[] = [];
@@ -130,7 +150,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
 
   // A focused player commits to one victory path and otherwise runs its empire as
   // competently as a computer court. Only the rusher and the exploiter follow scripts.
-  const focus = !exploit && style !== 'rusher' ? FOCUSED_PATHS[style] : undefined;
+  const focus = requested === 'adaptive' ? adaptivePath(state) : !exploit && style !== 'rusher' ? FOCUSED_PATHS[style] : undefined;
   // 1. Government, spaceship launch, and tech beeline by archetype
   if (!focus) {
   const govPriority = style === 'economist' ? 'gold' : style === 'scholar' ? 'science' : 'production';
@@ -580,6 +600,7 @@ function playGame(cfg: BatchConfig, game: number) {
     maxEra: 0, eliminated: 0,
     victory: undefined as Victory | undefined,
     outcome: 'unresolved',
+    standings: {} as Record<number, Standing>,
   };
   const seats = CIV_LIST.map((civ) => civ.id);
   const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
@@ -707,6 +728,11 @@ function playGame(cfg: BatchConfig, game: number) {
       unitedNations: (() => { const host = Object.values(state.cities).find((c) => c.wonders?.includes('united_nations')); return host ? state.civs.find((c) => c.id === host.ownerCivId)?.templateId : null; })(),
       armyAt100, gold: Math.round(human.gold), capital: state.cities['city_' + human.templateId + '_1']?.ownerCivId === human.id,
     };
+  }
+  const seat = state.civs.find((c) => c.templateId === gamePlayer);
+  for (const turn of STANDING_TURNS) {
+    const row = seat && standingAt(state.campaignRecord, seat.id, turn);
+    if (row) rec.standings[turn] = row;
   }
   rec.maxEra = Math.max(...state.civs.map((c) => c.era));
   rec.eliminated = state.civs.filter((c) => c.templateId !== 'barbarians' && isEliminated(state, c)).length;
@@ -847,6 +873,9 @@ async function runBatch(cfg: BatchConfig) {
     victoryTypes,
     victories,
     humanEnd,
+    // The player seat's mean percentile against the computer courts (see bench/standing.ts).
+    humanStanding: cfg.proxy === 'none' ? undefined : Object.fromEntries(STANDING_TURNS.map((turn) =>
+      [turn, meanStanding(records.flatMap((r) => r.standings[turn] ? [r.standings[turn]!] : []))])),
     invariantViolations: 0,
   };
 }
@@ -905,15 +934,21 @@ if (values.worker) {
   }[] = [
     { label: 'Settler 36x36 4c Continents', difficulty: 'Settler', civCount: 4, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.5, maxWin: 1.0, minTurn: 90, minEra: 3.0 },
     { label: 'Settler 36x36 4c Frontier  ', difficulty: 'Settler', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.33, maxWin: 1.0, minTurn: 90, minEra: 2.5 },
-    // Prince is an even match. A player held to one path at computer-court strength
-    // should win at least its fair share of a six-court game (about one in six) on
-    // every path, whichever civilization they choose. Twenty-four games give each
-    // of the six civilizations four.
-    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.15, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
+    // Prince is an even match: a player at computer-court strength wins about one game in six.
+    // The floors are set so a fair cell passes 95% of the time. With 24 games a fair path
+    // averages four wins and reads three or fewer 42% of the time, so a 15% floor would fail
+    // a balanced game almost half the time. Two wins in 24 flags a path that is close to
+    // closed (a fair path reads under two 7% of the time). Twenty-four games give each of the
+    // six civilizations four. Path-locked cells measure how hard a path is for an average
+    // court, not what a player who chooses their path experiences (the adaptive cell).
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.08, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
     // A 10% floor needs 20 games: at a true 10-20% rate, a 10-game cell reads 0 too often to gate on.
     { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0, games: 20 },
     // Exploit ceiling: war/peace cycling, ignored upkeep and festival spam must
     // not be a dominant strategy. No floor and no intended path.
+    // The adaptive player chooses its peaceful path from its civilization and map, as real
+    // players do. At 48 games a fair seat (one in six) reads under four wins 3% of the time.
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['adaptive'], minWin: 0.08, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 48, playerCiv: 'each' },
     { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['exploiter'], minWin: 0, maxWin: 0.7, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
   ];
   let failed = 0;
@@ -983,12 +1018,47 @@ if (values.worker) {
         allPaths: r.victoryTypes,
         rejectedOrders: r.rejectedOrders,
         humanRelations: r.humanRelations,
+        standing: r.humanStanding,
         status: issues.length ? 'FAIL: ' + issues.join('; ') : 'PASS',
       });
     }
   }
   console.log(JSON.stringify({ suite: 'human', gamesPerCell: perCell, maxTurns, failedCells: failed, rows }, null, 2));
   assert.equal(failed, 0, `${failed} human profile cells missed their targets`);
+} else if (suite === 'calibrate') {
+  // Real players against the simulated player: read exported saves (Save library, Export) and, for
+  // each, play the same settings with the proxy, then compare where each stood against the AIs.
+  if (!values.saves) throw new Error('--suite calibrate needs --saves <folder of .meridian.json exports>');
+  const proxyStyle = (proxy === 'none' ? 'adaptive' : proxy) as Exclude<ProxyStyle, 'none'>;
+  const rows: Record<string, unknown>[] = [];
+  const gaps: Record<string, number[]> = {};
+  for (const file of readdirSync(values.saves).filter((f) => f.endsWith('.json'))) {
+    const data = JSON.parse(readFileSync(join(values.saves, file), 'utf8'));
+    if (data?.format !== 'project-meridian' || !data.campaign) continue;
+    const { eventHistory: _history, tutorial: _tutorial, ...raw } = data.campaign;
+    const save = restoreGameState(raw);
+    const human = save.civs.find((c) => c.isHuman && c.templateId !== 'barbarians');
+    if (!human || save.scenarioId) continue;
+    const turnsHere = STANDING_TURNS.filter((t) => standingAt(save.campaignRecord, human.id, t));
+    if (!turnsHere.length) { rows.push({ file, turn: save.turn, skipped: 'no sampled turn reached (50, 100 or 150)' }); continue; }
+    const sim = await runBatch({
+      games: values.games === '50' ? 12 : games, turns: Math.max(...turnsHere) + 1,
+      width: save.map.width, height: save.map.height,
+      civCount: save.civs.filter((c) => c.templateId !== 'barbarians').length,
+      difficulty: save.difficulty ?? 'Prince', worldType: save.campaignOptions?.worldType ?? 'Continents',
+      playerCiv: human.templateId, proxy: proxyStyle, quiet: true,
+    });
+    for (const turn of turnsHere) {
+      const player = standingAt(save.campaignRecord, human.id, turn)!;
+      const simulated = (sim.humanStanding as Record<number, (Standing & { games: number }) | undefined>)[turn];
+      const gap = simulated ? Object.fromEntries(STANDING_METRICS.map((k) => [k, +(player[k] - simulated[k]).toFixed(2)])) : undefined;
+      if (gap) for (const [k, v] of Object.entries(gap)) (gaps[k] ??= []).push(v);
+      rows.push({ file, civ: human.templateId, difficulty: save.difficulty, turn, player, simulated, gap });
+    }
+  }
+  const meanGap = Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2)]));
+  console.log(JSON.stringify({ suite: 'calibrate', proxy: proxyStyle, rows, meanGap,
+    reading: 'gap = real player minus simulated player, in share of AI rivals beaten. Above +0.15: real players outpace the proxy, so true win rates are likely higher than the bench reports; below -0.15: lower.' }, null, 2));
 } else {
   const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate });
   const outcomeFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];

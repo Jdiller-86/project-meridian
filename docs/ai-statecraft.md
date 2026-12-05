@@ -22,7 +22,7 @@ is close to winning. Each factor is shown in the returned `factors` map:
 | Distance | Distance from an own city to the nearest rival city located through scouting or diplomacy. |
 | Opinion | The leader's relationship score, excluding denunciations (a warning is not a cause). |
 | Lost cities | +3 for every city this civ founded that the target now holds (revanchism). |
-| Victory threat | The target is close to any victory and further ahead than the planner: courts gang up on a runaway, but a court that is itself closer to winning keeps racing instead. |
+| Victory threat | The target is close to any victory and further ahead than the planner: courts gang up on a runaway, but a court that is itself closer to winning keeps racing instead. The triggers (`alarmTriggers` in `systems/diplomacy.ts`) are public: three spaceship modules or a launch, three milestones short of a cultural victory, 75% of the economic goal, World Bank construction, or an Apollo Program the planner can see. When met rivals first count a court as a threat, it receives one `RIVALS_ALARMED` notice naming them and the cause. |
 | Target distracted | The target is already at war with another court the leader has met. |
 | Other fronts | −4 for each war the planner is already fighting. |
 | Spoils | Visible unwalled cities, wonders and strategic resources the leader can identify and lacks at home. |
@@ -54,7 +54,7 @@ culture and trade. Victory-path scores add both on top of the leader's style.
 Peace is no longer granted on request. The receiving court weighs:
 
 - War score: kills and captures each side has made in this war (capped).
-- Coalition strength on both sides.
+- Coalition strength on both sides, counting only armies the court has seen (`knownPower`).
 - War length (weariness) and how many of its own cities are under threat.
 - Other wars it is fighting, its opinion of the enemy and its temperament.
 - Its victory plan: a conqueror fights on (−3), a builder needs peace to win and wants out (+3).
@@ -101,6 +101,8 @@ the strongest defender it can afford under its existing treasury policy.
   penalised by every witness. A court dissolves an alliance it no longer values.
 - **Tribute.** A court with at least twice the coalition strength of a peaceful
   neighbour may demand gold (Aggressive leaders, or anyone on a conquest plan).
+  The victim judges that strength from the troops it has seen, so a demand backed
+  by an army hidden in the fog is refused.
   Humans can demand tribute too. A refusal is remembered by the demander and
   raises its desire for war, while paying earns its goodwill and the payer's
   resentment.

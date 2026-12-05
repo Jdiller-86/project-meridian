@@ -119,6 +119,15 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
                 ...(stages.includes('twelve_milestones') && {victoryPath:'cultural'})});
         }
         break;
+      case 'RIVALS_ALARMED': {
+        if (event.civId !== player) break;
+        const watchers = event.rivalIds.map(id => nation(state, id));
+        notices.push({ title: list.format(watchers.map(civ => civ.name)) + (watchers.length === 1 ? ' sees' : ' see') + ' you nearing victory',
+          body: 'Your ' + list.format(event.triggers) + ' alarmed ' + (watchers.length === 1 ? 'a rival court' : 'rival courts') +
+            '. They will now go to war more readily, and may denounce you first. Garrison your capital and keep allies close.',
+          pictures: watchers.map(portrait), urgent: true, diplomatic: true, civIds: [player, ...event.rivalIds] });
+        break;
+      }
       case 'DIPLOMACY_CHANGED': {
         if ((event.civId !== player && event.targetCivId !== player) || event.action === 'TRADE_DEAL') break;
         const rival = nation(state, event.civId === player ? event.targetCivId : event.civId);

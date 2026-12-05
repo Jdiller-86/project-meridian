@@ -1,7 +1,7 @@
 import { endTurn } from './enter-campaign.mjs';
 import { expect, test } from '@playwright/test';
 
-test('only incoming war interrupts the replay; denunciations are available in the turn report', async ({ page }) => {
+test('only incoming war and the rivals alarm interrupt the replay; denunciations are available in the turn report', async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
   await page.evaluate(async () => (await import('/visual/scenes.js')).prepareScene('war-dispatch'));
@@ -12,6 +12,12 @@ test('only incoming war interrupts the replay; denunciations are available in th
   const notice = page.getByRole('alertdialog');
   await expect(notice.getByRole('heading')).toHaveText('Pottery discovered');
   await page.getByRole('button', { name: 'Acknowledge' }).click();
+  // Greece is three milestones from a cultural victory: every court it has met says so first.
+  await expect(notice.getByRole('heading')).toHaveText(/see you nearing victory$/);
+  await expect(notice.getByRole('heading')).toContainText('Rome');
+  await expect(notice).toContainText('cultural milestones alarmed rival courts');
+  await expect(notice).toContainText('Garrison your capital');
+  await notice.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(notice.getByRole('heading')).toHaveText('Rome declared war on you');
   await expect(notice.locator('img')).toHaveAttribute('src', '/assets/diplomacy/rome.webp');
   await expect(notice.locator('h2')).toBeFocused();
