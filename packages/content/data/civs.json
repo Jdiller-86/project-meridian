@@ -280,7 +280,7 @@
       "description": "Starts with a Great Person and trains Settlers faster"
     },
     "eraBonuses": {
-      "ancient": "+1.5% treasury interest per turn (up to 150g)",
+      "ancient": "+1.5% interest per turn on the first 6,000 gold of the treasury",
       "medieval": "+1 Food on Plains",
       "industrial": "+50% factory production",
       "modern": "25% cheaper unit rush buys"

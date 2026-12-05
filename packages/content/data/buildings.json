@@ -293,7 +293,7 @@
     "kind": "module",
     "maintenance": 0,
     "effects": {},
-    "description": "One of four modules required to launch a spaceship. Designed with Rocketry; requires the Apollo Program. Lost if your original capital falls while the ship is in flight."
+    "description": "One of four modules required to launch a spaceship. Designed with Rocketry; requires the Apollo Program. The ship cannot land while an enemy holds your original capital."
   },
   {
     "id": "propulsion",
@@ -304,7 +304,7 @@
     "kind": "module",
     "maintenance": 0,
     "effects": {},
-    "description": "One of four modules required to launch a spaceship. Designed with Rocketry; requires the Apollo Program. Lost if your original capital falls while the ship is in flight."
+    "description": "One of four modules required to launch a spaceship. Designed with Rocketry; requires the Apollo Program. The ship cannot land while an enemy holds your original capital."
   },
   {
     "id": "habitat",
@@ -315,7 +315,7 @@
     "kind": "module",
     "maintenance": 0,
     "effects": {},
-    "description": "One of four modules required to launch a spaceship. Designed with Computers; requires the Apollo Program. Lost if your original capital falls while the ship is in flight."
+    "description": "One of four modules required to launch a spaceship. Designed with Computers; requires the Apollo Program. The ship cannot land while an enemy holds your original capital."
   },
   {
     "id": "life_support",
@@ -326,6 +326,6 @@
     "kind": "module",
     "maintenance": 0,
     "effects": {},
-    "description": "One of four modules required to launch a spaceship. Designed with Space Flight; requires the Apollo Program. Lost if your original capital falls while the ship is in flight."
+    "description": "One of four modules required to launch a spaceship. Designed with Space Flight; requires the Apollo Program. The ship cannot land while an enemy holds your original capital."
   }
 ]

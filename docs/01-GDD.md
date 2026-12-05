@@ -100,10 +100,10 @@ Every citizen generates one Science per turn, and the capital's Palace adds two.
 | **Galley** | Ancient | Alphabet | 1 | 1 | 3 | 30 | None | Coastal transport, then ocean after Celestial Navigation (carries 2 land units/armies) |
 | **Pikeman** | Medieval | Feudalism | 1 | 4 | 1 | 35 | None | Anti-cavalry (`+50%` vs. Mounted) |
 | **Knight** | Medieval | Chivalry | 4 | 2 | 2 | 45 | Horses + Iron | Premier medieval shock army |
-| **Catapult** | Medieval | Mathematics | 4 | 1 | 1 | 40 | None | Siege (`+50%` vs. Walled Cities) |
+| **Catapult** | Medieval | Mathematics | 4 | 1 | 1 | 40 | None | Siege (`+100%` vs. Walled Cities) |
 | **Caravel** | Medieval | Navigation | 2 | 2 | 4 | 45 | None | Crosses Ocean; carries 3 units |
 | **Musketman** | Industrial | Gunpowder | 4 | 5 | 1 | 55 | Saltpeter | Line infantry; ignores medieval walls |
-| **Cannon** | Industrial | Metallurgy | 6 | 2 | 1 | 60 | Iron + Saltpeter | Heavy siege (`+50%` vs. Cities) |
+| **Cannon** | Industrial | Metallurgy | 6 | 2 | 1 | 60 | Iron + Saltpeter | Heavy siege (`+100%` vs. Cities) |
 | **Rifleman** | Industrial | Rifling | 6 | 7 | 1 | 70 | None | Versatile industrial infantry |
 | **Ironclad / Cruiser** | Industrial | Steam Power | 7 | 7 | 4 | 80 | Coal | Naval bombardment (`+2` support to coastal attacks) |
 | **Infantry** | Modern | Mass Production | 8 | 10 | 1 | 90 | None | Modern defensive backbone |
@@ -152,7 +152,7 @@ Each civilization has **1 Always-On Trait** plus **4 Era Bonuses** (Ancient, Med
 | **Greece** | Starts with Alphabet; extra Great People | `+1` Science on Coast | `+1` Defense for Pikemen | Libraries cost 50% less | `+25%` Science in all cities |
 | **Mongolia** | 60% chance for an eligible captured camp to join as a city | `+1` Move for Horsemen | `+2` Attack for Knights | `+50%` Gold from conquered cities | `+1` Move for Tanks |
 | **England** | `+1` Move for all Naval units | `+1` Defense for Archers | Half-cost Navigation (also when entering Medieval) | `+1` Naval Combat Support | `+2` Gold from Coastal tiles |
-| **America** | Starts with a Great Person; faster Settlers | `+1.5%` Gold interest/turn on the first 4,000 Gold | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
+| **America** | Starts with a Great Person; faster Settlers | `+1.5%` Gold interest/turn on the first 6,000 Gold | `+1` Food on Plains | `+50%` Factory output | Rush-buying units costs 25% less |
 
 Capturing a camp earns 25 gold. When at least three tiles from every city, it can become a one-population town. Mongolia can gain several towns this way. Every other civilization has a 1% chance per eligible camp until it gains one camp town that game. A separate possible outcome gives 12 science alongside the gold.
 
@@ -163,7 +163,7 @@ Capturing a camp earns 25 gold. When at least three tiles from every city, it ca
 All four victory clocks are visible in a top-right **Victory Progress** drawer for every civilization:
 
 1. **Domination Victory:** End your turn controlling **every original capital on the map**. Ordinary towns do not block victory. A surviving rival still seeking its first settlement keeps the campaign in play.
-2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch from your original capital once Space Flight is researched. Launching starts a 5-turn arrival countdown; if the original capital falls during the flight, the launch is scrubbed.
+2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch from your original capital once Space Flight is researched. Launching starts a 5-turn arrival countdown; the ship lands only while its owner holds the original capital, so a captured capital holds it in orbit until it is retaken.
 3. **Economic Victory:** Amass **11,000 Gold** and construct the **World Bank** in your capital. Rivals are alerted when construction begins. The Bank needs five funded turns. A treasury shortfall pauses construction, and replenishing the treasury resumes it. Replacing the order resets its progress.
 4. **Cultural Victory:** Accumulate **15 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
 

@@ -90,7 +90,7 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path, view
     const eta = flight ? 'Arrival on turn ' + civ.arrivalTurn : 'Awaiting launch';
     const discoveries = civ.unlockedTechs.length;
     const assembly = count > 0 || knows('space_flight');
-    const action = flight ? 'Hold your original capital until turn ' + civ.arrivalTurn + ': if it falls, the ship is lost.' :
+    const action = flight ? 'Hold your original capital until turn ' + civ.arrivalTurn + ': while an enemy holds it, the ship cannot land.' :
       !holds('apollo_program') && count < MODULES.length ? (knows('rocketry') ? 'Build the Apollo Program in one of your cities.' : 'Research Rocketry to unlock the Apollo Program.') :
       buildable.length ? 'Build ' + buildable.join(', ') + ' in your cities.' :
       missing.length ? 'Research ' + (knows('computers') ? 'Space Flight' : knows('rocketry') ? 'Computers and Space Flight' : 'Rocketry') + ' to unlock the remaining modules.' :

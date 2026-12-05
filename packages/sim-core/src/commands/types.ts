@@ -170,7 +170,7 @@ export type SimEvent =
   | { type: 'CITY_STARVED'; cityId: CityId; population: number }
   | { type: 'QUEUE_ITEM_DROPPED'; cityId: CityId; kind: City['productionQueue'][number]['kind']; id: string }
   | { type: 'CAPITAL_MOVED'; civId: CivId; cityId: CityId }
-  | { type: 'SPACESHIP_LOST'; civId: CivId; byCivId: CivId }
+  | { type: 'SPACESHIP_GROUNDED'; civId: CivId; byCivId: CivId }
   | { type: 'ALLY_JOINED_WAR'; civId: CivId; targetCivId: CivId; allyOfCivId: CivId }
   | { type: 'BARBARIANS_APPEARED'; pos: GridCoord }
   | { type: 'TRIBUTE_RESOLVED'; civId: CivId; targetCivId: CivId; gold: number; paid: boolean }

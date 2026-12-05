@@ -181,18 +181,6 @@ export function ownsOriginalCapital(state: GameState, civ: Civilization) {
   return state.cities['city_' + civ.templateId + '_1']?.ownerCivId === civ.id;
 }
 
-// Older saves could launch from a replacement capital. Keep the modules for relaunch after recapture.
-export function restoreSavedFlights(state: GameState): GameState {
-  const invalid = (civ: Civilization) => civ.arrivalTurn !== undefined && !ownsOriginalCapital(state, civ);
-  if (state.winner || !state.civs.some(invalid)) return state;
-  return { ...state, civs: state.civs.map(civ => {
-    if (!invalid(civ)) return civ;
-    const restored = { ...civ };
-    delete restored.arrivalTurn;
-    return restored;
-  }) };
-}
-
 export function spaceshipLaunchBlock(state: GameState, civ: Civilization): string | undefined {
   if (state.conquestOnly) return 'Conquest-only campaigns disable spaceship launch';
   if (civ.arrivalTurn !== undefined) return 'Your spaceship is already in flight';
