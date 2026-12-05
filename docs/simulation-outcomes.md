@@ -3,6 +3,12 @@
 The simulation suite is the game's balance harness. Victory conditions are measured
 as a distribution, not as a promise that every seed finishes.
 
+The bench plays games in parallel worker processes, one per physical core by default
+(`--jobs N` overrides; `--jobs 1` runs serially). Games are independent and seeded, so the
+merged result is identical to a serial run; only the timing figures vary. Progress lines go
+to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
+machine.
+
 ## Balance pass baseline · after v2.0.13
 
 **Player profiles at computer-court strength.** The old economist, scholar and balanced proxies settled four or five cities and kept one defender per city. On ten Prince maps the balanced proxy lost every city in six games, while the AI playing Rome from the same seat held 6 to 22 cities and won two. The three peaceful profiles now answer diplomacy as a player would and hand every other decision to the AI held to their victory path (`runAiTurn(state, undefined, { plan })`). The rusher and exploiter keep their scripts.

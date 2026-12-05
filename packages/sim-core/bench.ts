@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
+import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { CAMPAIGN_MAP_SIZES, CIV_LIST, CIVS_BY_ID, GOVERNMENTS, TECHS_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import {
   affordableDefender,
@@ -63,6 +66,8 @@ const { values } = parseArgs({
     proxy: { type: 'string', default: 'none' },
     suite: { type: 'string', default: '' },
     rotate: { type: 'boolean', default: false },
+    jobs: { type: 'string', default: '' },
+    worker: { type: 'string', default: '' },
   },
 });
 type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced' | 'exploiter';
@@ -546,7 +551,7 @@ function verify(state: GameState) {
     if (t.connectedResource) assert(t.resource && t.ownerCivId);
   }
 }
-function runBatch(cfg: {
+type BatchConfig = {
   games: number;
   turns: number;
   width: number;
@@ -558,178 +563,233 @@ function runBatch(cfg: {
   proxy: ProxyStyle;
   rotate?: boolean;
   quiet?: boolean;
-}) {
+};
+type Victory = { seed: number; turn: number; path: VictoryPath; human: boolean; seat: number; civId: string; civ: string; templateId: string };
+type RejectedSample = { seed: number; turn: number; commandType: string; reason: string };
+
+/** Everything one match contributes to a batch. Games are independent, so these can be played in any process. */
+function playGame(cfg: BatchConfig, game: number) {
   for (const key of Object.keys(humanRelations) as (keyof typeof humanRelations)[]) humanRelations[key] = 0;
-  let elapsed = 0,
-    samples = 0,
-    founded = 0,
-    armies = 0,
-    wars = 0,
-    flips = 0,
-    boatsBuilt = 0,
-    warCitySamples = 0,
-    warCitiesGuarded = 0,
-    humanWins = 0,
-    eraSum = 0,
-    eliminated = 0;
-  let rejectedOrders = 0;
-  const rejectedSamples: { seed: number; turn: number; commandType: string; reason: string }[] = [];
+  const rec = {
+    game, elapsed: 0, samples: 0, founded: 0, armies: 0, wars: 0, flips: 0, boatsBuilt: 0,
+    warCitySamples: 0, warCitiesGuarded: 0, rejectedOrders: 0,
+    rejectedSamples: [] as RejectedSample[],
+    pathPlans: {} as Record<string, number>,
+    relations: { ...humanRelations },
+    humanEnd: undefined as Record<string, unknown> | undefined,
+    maxEra: 0, eliminated: 0,
+    victory: undefined as Victory | undefined,
+    outcome: 'unresolved',
+  };
+  const seats = CIV_LIST.map((civ) => civ.id);
+  const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
+  // 'each' gives the player seat to every civilization in turn, as players choose their own.
+  const gamePlayer = rotation?.player ?? (cfg.playerCiv === 'each' ? seats[game % seats.length]! : cfg.playerCiv);
+  const aiRivals = rotation?.aiRivals ?? [];
+  const otherPlayers: string[] = [];
+  const startPolicy = startPolicyFor(cfg.proxy);
+  let state = createInitialGameState(
+    2026 + game,
+    cfg.width,
+    cfg.height,
+    cfg.civCount,
+    gamePlayer,
+    cfg.difficulty,
+    { worldType: cfg.worldType, startingForces: DEFAULT_STARTING_FORCES },
+    otherPlayers,
+    aiRivals,
+    rotation?.playerSeat ?? 0,
+  );
+  if (rotation) {
+    assert.equal(state.civs[rotation.playerSeat]?.templateId, gamePlayer, 'Rotated player seat');
+    assert.equal(aiRivals.length, cfg.civCount - 1, 'Rotated rival count');
+  }
+  assert.equal(
+    state.civs.filter((c) => c.templateId !== 'barbarians' && c.activeTechId === null).length,
+    1,
+    'Exactly one civilization gets the player start',
+  );
+  applyStartPolicy(state, gamePlayer, startPolicy);
+  assert.equal(
+    state.civs.filter((c) => c.templateId !== 'barbarians' && c.activeTechId === null).length,
+    startPolicy === 'human' ? 1 : 0,
+    'Player-slot start policy ' + startPolicy,
+  );
+  const humanId = state.civs.find((c) => c.isHuman)?.id;
+  const startTurn = state.turn;
+  let armyAt100: { player: number; rivals: number } | undefined;
+  const reject = (sample: RejectedSample) => {
+    rec.rejectedOrders++;
+    if (rec.rejectedSamples.length < 5) rec.rejectedSamples.push(sample);
+  };
+  while (!state.winner && state.turn < startTurn + cfg.turns) {
+    const active = state.civs[state.activeCivIndex]!,
+      start = performance.now();
+    const result =
+      cfg.proxy !== 'none' && active.isHuman ? runHumanProxyTurn(state, cfg.proxy) : runAiTurn(state);
+    if (active.templateId !== 'barbarians' && !active.isHuman) {
+      rec.elapsed += performance.now() - start;
+      rec.samples++;
+    }
+    const proxyRejects: { commandType: string; reason: string }[] =
+      'rejectedOrders' in result
+        ? (result.rejectedOrders as { commandType: string; reason: string }[])
+        : [];
+    for (const rejected of proxyRejects) reject({ seed: state.seed, turn: state.turn, ...rejected });
+    for (const e of result.events) {
+      if (e.type === 'COMMAND_REJECTED') {
+        reject({ seed: state.seed, turn: state.turn, commandType: e.commandType, reason: e.reason });
+        continue;
+      }
+      if (e.type === 'CITY_FOUNDED') rec.founded++;
+      if (e.type === 'ARMY_FORMED') rec.armies++;
+      if (e.type === 'CITY_FLIPPED') rec.flips++;
+      if (humanId) {
+        if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'DECLARE_WAR')
+          if (e.targetCivId === humanId) humanRelations.warsOnHuman++; else if (e.civId === humanId) humanRelations.humanWars++;
+        if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'OFFER_PEACE' && (e.civId === humanId || e.targetCivId === humanId)) humanRelations.peaceSigned++;
+        if (e.type === 'ALLY_JOINED_WAR' && e.targetCivId === humanId) humanRelations.pactWars++;
+        if (e.type === 'DIPLOMACY_OFFER_RECEIVED' && e.offer.toCivId === humanId && e.offer.kind === 'tribute') humanRelations.tributeDemands++;
+        if (e.type === 'TRIBUTE_RESOLVED' && e.targetCivId === humanId && e.paid) humanRelations.tributePaid++;
+        if (e.type === 'COMBAT_RESOLVED' && e.capturedCityId) {
+          if (state.cities[e.capturedCityId]?.ownerCivId === humanId) humanRelations.citiesLost++;
+          else if (result.nextState.cities[e.capturedCityId]?.ownerCivId === humanId) humanRelations.citiesTaken++;
+        }
+        if (e.type === 'CITY_FLIPPED') { if (e.from === humanId) humanRelations.citiesLost++; if (e.to === humanId) humanRelations.citiesTaken++; }
+      }
+      if (
+        (e.type === 'PRODUCTION_COMPLETED' && e.kind === 'unit' && UNITS_BY_ID[e.id]?.domain === 'naval') ||
+        (e.type === 'UNIT_PURCHASED' &&
+          UNITS_BY_ID[result.nextState.units[e.unitId]?.typeId ?? '']?.domain === 'naval')
+      ) {
+        rec.boatsBuilt++;
+      }
+      if (
+        e.type === 'DIPLOMACY_CHANGED' &&
+        relation(result.nextState, e.civId, e.targetCivId).status === 'war'
+      )
+        rec.wars++;
+    }
+    let next = (state.activeCivIndex + 1) % state.civs.length;
+    while (isEliminated(result.nextState, result.nextState.civs[next]!)) next = (next + 1) % state.civs.length;
+    assert.equal(result.nextState.activeCivIndex, next);
+    assert.equal(result.nextState.turn, state.turn + Number(next <= state.activeCivIndex));
+    state = result.nextState;
+    const plan = state.civs.find((c) => c.id === active.id)?.aiVictoryPath;
+    if (plan && active.templateId !== 'barbarians') rec.pathPlans[plan] = (rec.pathPlans[plan] ?? 0) + 1;
+    if (state.activeCivIndex === 0 && state.turn % 10 === 0) {
+      for (const city of Object.values(state.cities)) {
+        const fighting = Object.entries(state.diplomacy).some(([k, v]) => v.status === 'war' && k.includes(city.ownerCivId));
+        if (!fighting) continue;
+        rec.warCitySamples++;
+        if (Object.values(state.units).some((u) => u.ownerCivId === city.ownerCivId && !u.transportId && u.pos.x === city.pos.x && u.pos.y === city.pos.y && UNITS_BY_ID[u.typeId]!.attack > 0)) {
+          rec.warCitiesGuarded++;
+        }
+      }
+    }
+    if (!armyAt100 && state.turn >= 100) {
+      const combat = (id: string) => Object.values(state.units).filter((u) => u.ownerCivId === id && UNITS_BY_ID[u.typeId]!.attack > 0).length;
+      const seat = state.civs.find((c) => c.templateId === gamePlayer)!;
+      const rivals = state.civs.filter((c) => c !== seat && c.templateId !== 'barbarians' && !isEliminated(state, c));
+      armyAt100 = { player: combat(seat.id), rivals: +(rivals.reduce((n, c) => n + combat(c.id), 0) / Math.max(1, rivals.length)).toFixed(1) };
+    }
+    verify(state);
+  }
+  const human = state.civs.find((c) => c.id === humanId) ?? state.civs.find((c) => c.templateId === gamePlayer);
+  if (human) {
+    const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
+    const rivals = state.civs.filter((c) => c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c));
+    rec.humanEnd = {
+      seed: state.seed, civ: human.templateId, turn: state.turn, winner: state.winner ? `${state.winner.victoryType}:${state.civs.find((c) => c.id === state.winner!.civId)?.templateId}` : null,
+      cities: cities.length, bestRivalCities: Math.max(0, ...rivals.map((r) => Object.values(state.cities).filter((c) => c.ownerCivId === r.id).length)),
+      era: human.era, techs: human.unlockedTechs.length, bestRivalTechs: Math.max(0, ...rivals.map((r) => r.unlockedTechs.length)),
+      modules: human.spaceshipModules.length, launched: human.arrivalTurn !== undefined, milestones: human.culturalMilestones,
+      unitedNations: (() => { const host = Object.values(state.cities).find((c) => c.wonders?.includes('united_nations')); return host ? state.civs.find((c) => c.id === host.ownerCivId)?.templateId : null; })(),
+      armyAt100, gold: Math.round(human.gold), capital: state.cities['city_' + human.templateId + '_1']?.ownerCivId === human.id,
+    };
+  }
+  rec.maxEra = Math.max(...state.civs.map((c) => c.era));
+  rec.eliminated = state.civs.filter((c) => c.templateId !== 'barbarians' && isEliminated(state, c)).length;
+  if (state.winner) {
+    const winner = state.civs.find((civ) => civ.id === state.winner!.civId)!;
+    rec.victory = {
+      seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType as VictoryPath, human: state.winner.civId === humanId,
+      seat: state.civs.findIndex((civ) => civ.id === state.winner!.civId),
+      civId: winner.id, civ: CIVS_BY_ID[winner.templateId]?.name ?? winner.templateId, templateId: winner.templateId,
+    };
+  }
+  rec.outcome = state.winner?.civId ?? 'unresolved';
+  rec.relations = { ...humanRelations };
+  return rec;
+}
+type GameRecord = ReturnType<typeof playGame>;
+
+/**
+ * Plays a batch on every core. Each worker is this script in `--worker` mode playing an
+ * interleaved share of the seeds; records are merged back in seed order, so the result is
+ * the same as a serial run (only the timing figures vary).
+ */
+async function playGames(cfg: BatchConfig): Promise<GameRecord[]> {
+  // One worker per physical core by default: hyperthread siblings inflate the measured AI turn time.
+  const jobs = Math.max(1, Math.min(cfg.games, Number(values.jobs) || Math.floor(availableParallelism() / 2)));
+  if (jobs === 1) {
+    const records: GameRecord[] = [];
+    for (let game = 0; game < cfg.games; game++) {
+      records.push(playGame(cfg, game));
+      if (!cfg.quiet && (game + 1) % 5 === 0) console.error(`Completed ${game + 1}/${cfg.games} matches`);
+    }
+    return records;
+  }
+  const entry = process.argv[1]!.endsWith('bench.ts') ? [] : [fileURLToPath(import.meta.url)];
+  let done = 0;
+  const shards = await Promise.all(Array.from({ length: jobs }, (_, shard) => new Promise<GameRecord[]>((resolve, reject) => {
+    const child = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1, 2), ...entry,
+      '--worker', JSON.stringify({ cfg, shard, jobs })], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    child.stdout.on('data', (chunk: Buffer) => {
+      out += chunk;
+      let nl: number;
+      while ((nl = out.indexOf('\n')) >= 0) {
+        const line = out.slice(0, nl); out = out.slice(nl + 1);
+        if (line.startsWith('@@done')) {
+          done++;
+          if (!cfg.quiet && done % 5 === 0) console.error(`Completed ${done}/${cfg.games} matches`);
+        } else if (line.startsWith('@@records ')) resolve(JSON.parse(line.slice(10)) as GameRecord[]);
+      }
+    });
+    child.on('exit', (code) => code ? reject(new Error(`bench worker ${shard} exited with ${code}`)) : undefined);
+  })));
+  return shards.flat().sort((a, b) => a.game - b.game);
+}
+
+async function runBatch(cfg: BatchConfig) {
+  const records = await playGames(cfg);
+  for (const key of Object.keys(humanRelations) as (keyof typeof humanRelations)[])
+    humanRelations[key] = records.reduce((n, r) => n + r.relations[key], 0);
+  const sum = (key: 'elapsed' | 'samples' | 'founded' | 'armies' | 'wars' | 'flips' | 'boatsBuilt' | 'warCitySamples' | 'warCitiesGuarded' | 'rejectedOrders' | 'maxEra' | 'eliminated') =>
+    records.reduce((n, r) => n + r[key], 0);
+  const elapsed = sum('elapsed'), samples = sum('samples'), wars = sum('wars');
+  const warCitySamples = sum('warCitySamples'), warCitiesGuarded = sum('warCitiesGuarded');
+  const rejectedOrders = sum('rejectedOrders');
+  const rejectedSamples = records.flatMap((r) => r.rejectedSamples).slice(0, 5);
   const eraMatches = [0, 0, 0, 0];
   const pathPlans: Record<string, number> = {};
-  const victories: { seed: number; turn: number; path: VictoryPath; human: boolean; seat: number; civId: string; civ: string; templateId: string }[] = [];
+  const victories: Victory[] = [];
   const victoryTypes: Record<string, number> = {};
   const outcomes: Record<string, number> = {};
   // Where the human seat stood when each game ended, to see how far it got.
   const humanEnd: Record<string, unknown>[] = [];
-  for (let game = 0; game < cfg.games; game++) {
-    const seats = CIV_LIST.map((civ) => civ.id);
-    const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
-    // 'each' gives the player seat to every civilization in turn, as players choose their own.
-    const gamePlayer = rotation?.player ?? (cfg.playerCiv === 'each' ? seats[game % seats.length]! : cfg.playerCiv);
-    const aiRivals = rotation?.aiRivals ?? [];
-    const otherPlayers: string[] = [];
-    const startPolicy = startPolicyFor(cfg.proxy);
-    let state = createInitialGameState(
-      2026 + game,
-      cfg.width,
-      cfg.height,
-      cfg.civCount,
-      gamePlayer,
-      cfg.difficulty,
-      { worldType: cfg.worldType, startingForces: DEFAULT_STARTING_FORCES },
-      otherPlayers,
-      aiRivals,
-      rotation?.playerSeat ?? 0,
-    );
-    if (rotation) {
-      assert.equal(state.civs[rotation.playerSeat]?.templateId, gamePlayer, 'Rotated player seat');
-      assert.equal(aiRivals.length, cfg.civCount - 1, 'Rotated rival count');
+  for (const r of records) {
+    for (let era = 0; era < r.maxEra; era++) eraMatches[era]!++;
+    for (const [plan, n] of Object.entries(r.pathPlans)) pathPlans[plan] = (pathPlans[plan] ?? 0) + n;
+    if (r.humanEnd) humanEnd.push(r.humanEnd);
+    if (r.victory) {
+      victories.push(r.victory);
+      victoryTypes[r.victory.path] = (victoryTypes[r.victory.path] ?? 0) + 1;
     }
-    assert.equal(
-      state.civs.filter((c) => c.templateId !== 'barbarians' && c.activeTechId === null).length,
-      1,
-      'Exactly one civilization gets the player start',
-    );
-    applyStartPolicy(state, gamePlayer, startPolicy);
-    assert.equal(
-      state.civs.filter((c) => c.templateId !== 'barbarians' && c.activeTechId === null).length,
-      startPolicy === 'human' ? 1 : 0,
-      'Player-slot start policy ' + startPolicy,
-    );
-    const humanId = state.civs.find((c) => c.isHuman)?.id;
-    const startTurn = state.turn;
-    let armyAt100: { player: number; rivals: number } | undefined;
-    while (!state.winner && state.turn < startTurn + cfg.turns) {
-      const active = state.civs[state.activeCivIndex]!,
-        start = performance.now();
-      const result =
-        cfg.proxy !== 'none' && active.isHuman ? runHumanProxyTurn(state, cfg.proxy) : runAiTurn(state);
-      if (active.templateId !== 'barbarians' && !active.isHuman) {
-        elapsed += performance.now() - start;
-        samples++;
-      }
-      const proxyRejects: { commandType: string; reason: string }[] =
-        'rejectedOrders' in result
-          ? (result.rejectedOrders as { commandType: string; reason: string }[])
-          : [];
-      for (const rejected of proxyRejects) {
-        rejectedOrders++;
-        if (rejectedSamples.length < 5)
-          rejectedSamples.push({ seed: state.seed, turn: state.turn, ...rejected });
-      }
-      for (const e of result.events) {
-        if (e.type === 'COMMAND_REJECTED') {
-          rejectedOrders++;
-          if (rejectedSamples.length < 5)
-            rejectedSamples.push({ seed: state.seed, turn: state.turn, commandType: e.commandType, reason: e.reason });
-          continue;
-        }
-        if (e.type === 'CITY_FOUNDED') founded++;
-        if (e.type === 'ARMY_FORMED') armies++;
-        if (e.type === 'CITY_FLIPPED') flips++;
-        if (humanId) {
-          if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'DECLARE_WAR')
-            if (e.targetCivId === humanId) humanRelations.warsOnHuman++; else if (e.civId === humanId) humanRelations.humanWars++;
-          if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'OFFER_PEACE' && (e.civId === humanId || e.targetCivId === humanId)) humanRelations.peaceSigned++;
-          if (e.type === 'ALLY_JOINED_WAR' && e.targetCivId === humanId) humanRelations.pactWars++;
-          if (e.type === 'DIPLOMACY_OFFER_RECEIVED' && e.offer.toCivId === humanId && e.offer.kind === 'tribute') humanRelations.tributeDemands++;
-          if (e.type === 'TRIBUTE_RESOLVED' && e.targetCivId === humanId && e.paid) humanRelations.tributePaid++;
-          if (e.type === 'COMBAT_RESOLVED' && e.capturedCityId) {
-            if (state.cities[e.capturedCityId]?.ownerCivId === humanId) humanRelations.citiesLost++;
-            else if (result.nextState.cities[e.capturedCityId]?.ownerCivId === humanId) humanRelations.citiesTaken++;
-          }
-          if (e.type === 'CITY_FLIPPED') { if (e.from === humanId) humanRelations.citiesLost++; if (e.to === humanId) humanRelations.citiesTaken++; }
-        }
-        if (
-          (e.type === 'PRODUCTION_COMPLETED' && e.kind === 'unit' && UNITS_BY_ID[e.id]?.domain === 'naval') ||
-          (e.type === 'UNIT_PURCHASED' &&
-            UNITS_BY_ID[result.nextState.units[e.unitId]?.typeId ?? '']?.domain === 'naval')
-        ) {
-          boatsBuilt++;
-        }
-        if (
-          e.type === 'DIPLOMACY_CHANGED' &&
-          relation(result.nextState, e.civId, e.targetCivId).status === 'war'
-        )
-          wars++;
-      }
-      let next = (state.activeCivIndex + 1) % state.civs.length;
-      while (isEliminated(result.nextState, result.nextState.civs[next]!)) next = (next + 1) % state.civs.length;
-      assert.equal(result.nextState.activeCivIndex, next);
-      assert.equal(result.nextState.turn, state.turn + Number(next <= state.activeCivIndex));
-      state = result.nextState;
-      const plan = state.civs.find((c) => c.id === active.id)?.aiVictoryPath;
-      if (plan && active.templateId !== 'barbarians') pathPlans[plan] = (pathPlans[plan] ?? 0) + 1;
-      if (state.activeCivIndex === 0 && state.turn % 10 === 0) {
-        for (const city of Object.values(state.cities)) {
-          const fighting = Object.entries(state.diplomacy).some(([k, v]) => v.status === 'war' && k.includes(city.ownerCivId));
-          if (!fighting) continue;
-          warCitySamples++;
-          if (Object.values(state.units).some((u) => u.ownerCivId === city.ownerCivId && !u.transportId && u.pos.x === city.pos.x && u.pos.y === city.pos.y && UNITS_BY_ID[u.typeId]!.attack > 0)) {
-            warCitiesGuarded++;
-          }
-        }
-      }
-      if (!armyAt100 && state.turn >= 100) {
-        const combat = (id: string) => Object.values(state.units).filter((u) => u.ownerCivId === id && UNITS_BY_ID[u.typeId]!.attack > 0).length;
-        const seat = state.civs.find((c) => c.templateId === gamePlayer)!;
-        const rivals = state.civs.filter((c) => c !== seat && c.templateId !== 'barbarians' && !isEliminated(state, c));
-        armyAt100 = { player: combat(seat.id), rivals: +(rivals.reduce((n, c) => n + combat(c.id), 0) / Math.max(1, rivals.length)).toFixed(1) };
-      }
-      verify(state);
-    }
-    const human = state.civs.find((c) => c.id === humanId) ?? state.civs.find((c) => c.templateId === gamePlayer);
-    if (human) {
-      const cities = Object.values(state.cities).filter((c) => c.ownerCivId === human.id);
-      const rivals = state.civs.filter((c) => c.id !== human.id && c.templateId !== 'barbarians' && !isEliminated(state, c));
-      humanEnd.push({
-        seed: state.seed, civ: human.templateId, turn: state.turn, winner: state.winner ? `${state.winner.victoryType}:${state.civs.find((c) => c.id === state.winner!.civId)?.templateId}` : null,
-        cities: cities.length, bestRivalCities: Math.max(0, ...rivals.map((r) => Object.values(state.cities).filter((c) => c.ownerCivId === r.id).length)),
-        era: human.era, techs: human.unlockedTechs.length, bestRivalTechs: Math.max(0, ...rivals.map((r) => r.unlockedTechs.length)),
-        modules: human.spaceshipModules.length, launched: human.arrivalTurn !== undefined, milestones: human.culturalMilestones,
-        unitedNations: (() => { const host = Object.values(state.cities).find((c) => c.wonders?.includes('united_nations')); return host ? state.civs.find((c) => c.id === host.ownerCivId)?.templateId : null; })(),
-        armyAt100, gold: Math.round(human.gold), capital: state.cities['city_' + human.templateId + '_1']?.ownerCivId === human.id,
-      });
-    }
-    if (!cfg.quiet && (game + 1) % 5 === 0) console.log(`Completed ${game + 1}/${cfg.games} matches`);
-    const maxEra = Math.max(...state.civs.map((c) => c.era));
-    eraSum += maxEra;
-    eliminated += state.civs.filter((c) => c.templateId !== 'barbarians' && isEliminated(state, c)).length;
-    for (let era = 0; era < maxEra; era++) eraMatches[era]!++;
-    if (state.winner) {
-      const isHumanWin = state.winner.civId === humanId;
-      if (isHumanWin) humanWins++;
-      const winner = state.civs.find((civ) => civ.id === state.winner!.civId)!;
-      victories.push({
-        seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType as VictoryPath, human: isHumanWin,
-        seat: state.civs.findIndex((civ) => civ.id === state.winner!.civId),
-        civId: winner.id, civ: CIVS_BY_ID[winner.templateId]?.name ?? winner.templateId, templateId: winner.templateId,
-      });
-      victoryTypes[state.winner.victoryType] = (victoryTypes[state.winner.victoryType] ?? 0) + 1;
-    }
-    const outcome = state.winner?.civId ?? 'unresolved';
-    outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+    outcomes[r.outcome] = (outcomes[r.outcome] ?? 0) + 1;
   }
+  const humanWins = victories.filter((v) => v.human).length;
   const average = elapsed / Math.max(1, samples);
   const humanTurns = victories.filter((v) => v.human).map((v) => v.turn).sort((a, b) => a - b);
   const allTurns = victories.map((v) => v.turn).sort((a, b) => a - b);
@@ -759,16 +819,16 @@ function runBatch(cfg: {
     seatRotation: !!cfg.rotate,
     aiTurns: samples,
     averageAiTurnMs: +average.toFixed(3),
-    citiesFounded: founded,
-    armiesFormed: armies,
+    citiesFounded: sum('founded'),
+    armiesFormed: sum('armies'),
     wars,
     warsPerGame: +(wars / cfg.games).toFixed(2),
-    eliminatedPerGame: +(eliminated / cfg.games).toFixed(2),
-    culturalFlips: flips,
+    eliminatedPerGame: +(sum('eliminated') / cfg.games).toFixed(2),
+    culturalFlips: sum('flips'),
     // Per-game averages of how computer rivals treated the human seat.
     humanRelations: cfg.proxy === 'none' ? undefined : Object.fromEntries(Object.entries(humanRelations)
       .map(([k, v]) => [k, +(v / cfg.games).toFixed(2)])),
-    boatsBuilt,
+    boatsBuilt: sum('boatsBuilt'),
     warGarrisonPct: warCitySamples ? Math.round((100 * warCitiesGuarded) / warCitySamples) : null,
     pathPlans,
     civPaths,
@@ -781,7 +841,7 @@ function runBatch(cfg: {
     earliestHumanWin: humanTurns[0] ?? null,
     medianHumanWin: median(humanTurns),
     medianAnyWin: median(allTurns),
-    avgMaxEra: +(eraSum / cfg.games).toFixed(2),
+    avgMaxEra: +(sum('maxEra') / cfg.games).toFixed(2),
     outcomes,
     eraMatches,
     victoryTypes,
@@ -791,13 +851,22 @@ function runBatch(cfg: {
   };
 }
 
-if (suite === 'maps') {
+if (values.worker) {
+  const { cfg, shard, jobs } = JSON.parse(values.worker) as { cfg: BatchConfig; shard: number; jobs: number };
+  const records: GameRecord[] = [];
+  for (let game = shard; game < cfg.games; game += jobs) {
+    records.push(playGame(cfg, game));
+    process.stdout.write('@@done\n');
+  }
+  process.stdout.write('@@records ' + JSON.stringify(records) + '\n');
+} else if (suite === 'maps') {
+
   const perWorld = values.games === '50' ? 20 : games;
   const worlds: WorldType[] = ['Pangaea', 'Archipelago', 'Frontier'];
   let failed = 0;
   const rows: Record<string, unknown>[] = [];
   for (const worldType of worlds) {
-    const r = runBatch({
+    const r = await runBatch({
       games: perWorld, turns, width: 44, height: 28, civCount: 6, difficulty,
       worldType, playerCiv, proxy: 'none', rotate: true, quiet: true,
     });
@@ -854,7 +923,7 @@ if (suite === 'maps') {
   };
   for (const prof of profiles) {
     for (const arch of prof.archetypes) {
-      const r = runBatch({
+      const r = await runBatch({
         games: prof.games ?? perCell,
         turns: maxTurns,
         width: 36,
@@ -921,7 +990,7 @@ if (suite === 'maps') {
   console.log(JSON.stringify({ suite: 'human', gamesPerCell: perCell, maxTurns, failedCells: failed, rows }, null, 2));
   assert.equal(failed, 0, `${failed} human profile cells missed their targets`);
 } else {
-  const result = runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate });
+  const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate });
   const outcomeFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
   // Behaviour targets judge the AI itself, so they apply to AI-only runs.
   const behaviourFailures = games >= 50 && proxy === 'none' ? evaluateBehaviorTargets(result) : [];
