@@ -10,12 +10,14 @@ test('commissioning a paved route explains its price, resumes construction and o
   page.on('request', request => { if (request.url().includes('/trade/locomotive/')) locomotiveRequests.push(request.url()); });
   await page.goto('/');
   const pos = await page.evaluate(async () => {
-    await (await import('/visual/scenes.js')).prepareScene('orders');
+    const {prepareScene,earnAllStages} = await import('/visual/scenes.js');
+    await prepareScene('orders');
     const {loadGameState,saveGameState} = await import('/src/storage/saveStore.ts');
     const state = await loadGameState('autosave'), civ = state.civs[0], home = state.cities.city_rome_1;
     civ.unlockedTechs.push('currency','steam_power','railroads');
     state.turn = 82;
     civ.era = 3;
+    earnAllStages(civ);
     civ.resources = {coal:1};
     civ.exploredBitset.fill(-1);
     civ.visibleBitset.fill(-1);

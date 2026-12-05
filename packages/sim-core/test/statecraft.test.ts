@@ -22,7 +22,7 @@ import {
   wearyWars,
   type GameState,
 } from '../src/index.js';
-import { established } from './established.js';
+import { established, stagesEarned } from './established.js';
 import { createUnit } from '../src/systems/units.js';
 import { stirBarbarians } from '../src/systems/barbarians.js';
 
@@ -131,6 +131,9 @@ describe('tribute', () => {
     expect(applyCommand(refused.nextState, { type: 'DEMAND_TRIBUTE', civId: human.id, targetCivId: rival.id, gold: 40 }).events[0]?.type)
       .toBe('COMMAND_REJECTED');
     arm(state, human.id, 10);
+    // A court only fears an army it has seen.
+    expect(assessTribute(state, human.id, rival.id, 40).accept).toBe(false);
+    rival.visibleBitset.fill(-1);
     expect(assessTribute(state, human.id, rival.id, 40).accept).toBe(true);
     const paid = applyCommand(state, { type: 'DEMAND_TRIBUTE', civId: human.id, targetCivId: rival.id, gold: 40 });
     expect(paid.nextState.civs.find(c => c.id === rival.id)!.gold).toBe(160);
@@ -158,6 +161,7 @@ describe('treasury, food and production', () => {
     const city = Object.values(state.cities).find(c => c.ownerCivId === human.id)!;
     city.buildings = ['granary', 'research_lab', 'temple'];
     human.gold = 0;
+    stagesEarned(human);
     const { nextState, events } = applyCommand(state, { type: 'END_TURN', civId: human.id });
     const sold = events.find(e => e.type === 'BUILDING_SOLD');
     expect(sold).toMatchObject({ cityId: city.id, buildingId: 'research_lab' });

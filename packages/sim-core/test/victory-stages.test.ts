@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { VICTORY_STAGES } from '@meridian/content';
 import { applyCommand, createInitialGameState, restoreGameState, victoryStageReport } from '../src/index.js';
 
 function campaign() {
@@ -34,4 +35,23 @@ it('keeps continued conquest focused and rejects invalid saved milestones', () =
   expect(ended.civs[0]!.victoryStages).toEqual(['foothold']);
   civ.victoryStages = ['bogus'];
   expect(() => restoreGameState(state)).toThrow();
+});
+
+it('pays each newly earned stage its data-defined reward once', () => {
+  const state = campaign(), civ = state.civs[0]!;
+  // Clear every stage this start already meets except the treasury ones under test.
+  civ.victoryStages = ['foothold', 'second_city', 'local_culture'];
+  civ.gold = 5100;
+  const result = applyCommand(state, {type:'END_TURN', civId:civ.id});
+  const earned = result.events.find(e => e.type === 'VICTORY_STAGES_EARNED' && e.civId === civ.id);
+  expect(earned).toMatchObject({stageIds: expect.arrayContaining(['first_reserve','large_reserve'])});
+  const stages = Object.values(VICTORY_STAGES).flat().filter(s => earned?.type === 'VICTORY_STAGES_EARNED' && earned.stageIds.includes(s.id));
+  const due = {gold: stages.reduce((n, s) => n + (s.reward?.gold ?? 0), 0), science: stages.reduce((n, s) => n + (s.reward?.science ?? 0), 0)};
+  expect(due.gold).toBeGreaterThanOrEqual(15);
+  expect(due.science).toBeGreaterThanOrEqual(100);
+  expect(earned).toMatchObject({reward: due});
+  const after = result.nextState.civs[0]!;
+  expect(after.techProgress - civ.techProgress).toBeGreaterThanOrEqual(due.science);
+  const again = applyCommand({...result.nextState, activeCivIndex: 0}, {type:'END_TURN', civId:civ.id});
+  expect(again.events.some(e => e.type === 'VICTORY_STAGES_EARNED' && e.civId === civ.id && e.stageIds.includes('first_reserve'))).toBe(false);
 });

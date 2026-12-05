@@ -59,6 +59,8 @@ export const VICTORY_STAGES = z.record(z.enum(['domination', 'tech', 'economic',
   id: z.string().min(1), label: z.string().min(1), hint: z.string().min(1), target: z.number().int().positive(),
   metric: z.enum(['cities','foreignCapital','cityShare','writing','university','rocketry','apollo','modules',
     'gold','commerce','banking','cityCulture','milestones','democracy']),
+  /** One-time grant when the stage is first earned. */
+  reward: z.object({ gold: z.number().int().positive().optional(), science: z.number().int().positive().optional() }).strict().optional(),
 })).min(1)).parse(victoryStages);
 export type VictoryPath = keyof typeof VICTORY_STAGES;
 export const VICTORY_STAGE_IDS = new Set(Object.values(VICTORY_STAGES).flat().map(stage => stage.id));

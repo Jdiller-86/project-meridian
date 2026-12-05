@@ -167,7 +167,12 @@ export function recordVictoryStages(state: GameState, civ: Civilization): SimEve
   const stageIds = stages.filter(s => !s.earned && s.value >= s.target).map(s => s.id);
   if (!stageIds.length) return [];
   civ.victoryStages = [...(civ.victoryStages ?? []), ...stageIds];
-  return [{type: 'VICTORY_STAGES_EARNED', civId: civ.id, stageIds}];
+  // Each stage pays a small one-time reward (victoryStages.json) so progress is felt, not just tracked.
+  let gold = 0, science = 0;
+  for (const stage of stages) if (stageIds.includes(stage.id)) { gold += stage.reward?.gold ?? 0; science += stage.reward?.science ?? 0; }
+  civ.gold += gold;
+  civ.techProgress += science;
+  return [{type: 'VICTORY_STAGES_EARNED', civId: civ.id, stageIds, ...((gold || science) && {reward: {gold, science}})}];
 }
 
 export function canContinueConquest(state: GameState) {

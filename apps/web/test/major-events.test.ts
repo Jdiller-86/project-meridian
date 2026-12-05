@@ -286,3 +286,21 @@ it('quietly records an expired or changed peace proposal for its signatories', (
   delete state.diplomacy[key].warAim;
   expect(campaignEvents(before,state,[]).records[0]?.body).toContain('stated aim behind this proposal has changed');
 });
+
+it('warns the player, urgently and by name, when rivals start counting them close to victory', () => {
+  const {before,state,human,rival} = campaign();
+  const batch: SimEvent[] = [
+    {type:'RIVALS_ALARMED',civId:human.id,rivalIds:[rival.id],triggers:['12 cultural milestones']},
+    {type:'RIVALS_ALARMED',civId:rival.id,rivalIds:[human.id],triggers:['a treasury of 9,000 gold']},
+  ];
+  const notices = majorEvents(before,state,batch).filter(n=>n.title.includes('nearing victory'));
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toMatchObject({urgent:true,title:'Egypt sees you nearing victory'});
+  expect(notices[0]!.body).toContain('Your 12 cultural milestones alarmed a rival court');
+});
+
+it('records the one-time reward that came with newly earned stages', () => {
+  const {before,state,human} = campaign();
+  const {records} = campaignEvents(before,state,[{type:'VICTORY_STAGES_EARNED',civId:human.id,stageIds:['first_reserve'],reward:{gold:15,science:0}}]);
+  expect(records).toContainEqual(expect.objectContaining({title:'Stage reward',body:'+15 gold',civIds:[human.id]}));
+});

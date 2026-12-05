@@ -1,5 +1,5 @@
 import { UNITS_BY_ID } from '@meridian/content';
-import { established } from './established.js';
+import { established, stagesEarned } from './established.js';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/commands/applyCommand.js';
 import {
@@ -168,6 +168,7 @@ it('collects trade and researches from population and the palace independently',
   const state = established(2026);
   const civ = state.civs[0]!,
     city = state.cities.city_rome_1!;
+  stagesEarned(civ);
   city.population = 4;
   city.buildings = [];
   const base = computeCityYields(state, city);

@@ -4,7 +4,7 @@ import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { depositCopies, rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { ECONOMIC_TARGET, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
-import { atWar, availableResource, pairKey, relation, updateContacts } from './diplomacy.js';
+import { atWar, availableResource, pairKey, recordRivalAlarm, relation, updateContacts } from './diplomacy.js';
 import {
   BALANCE,
   CIVS_BY_ID,
@@ -739,7 +739,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     }
   }
 
-  events.push(...recordVictoryStages(state, civ), ...checkVictory(state, civ));
+  events.push(...recordVictoryStages(state, civ), ...recordRivalAlarm(state, civ), ...checkVictory(state, civ));
 
   // 8. Advance active civ / turn
   let nextIndex = state.activeCivIndex;

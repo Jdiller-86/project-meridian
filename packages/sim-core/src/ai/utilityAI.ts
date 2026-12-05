@@ -24,7 +24,7 @@ import type { City, Civilization, GameState, GridCoord, Unit } from '../state/ty
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
+import { alarmTriggers, assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
 import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/warAims.js';
 import { declarationMotive, freshlyInvaded, warDesire } from './warPlanning.js';
 import {
@@ -563,16 +563,7 @@ export function runAiTurn(
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
       const factors = relationshipFactors(state, civId, other.id);
       const score = Object.values(factors).reduce((a, b) => a + b, 0);
-      const victoryThreat =
-        other.arrivalTurn !== undefined ||
-        other.spaceshipModules.length >= 3 ||
-        other.culturalMilestones >= CULTURAL_TARGET - 3 ||
-        other.gold >= ECONOMIC_TARGET * 0.75 ||
-        Object.values(state.cities).some(
-          (c) =>
-            c.ownerCivId === other.id &&
-            ((isVisible(state, c.pos) && c.wonders?.includes('apollo_program')) || c.productionQueue[0]?.id === 'world_bank'),
-        );
+      const victoryThreat = alarmTriggers(state, other, state.civs[state.activeCivIndex]!).length > 0;
       const combatReady = own().filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0).length;
       const war = warDesire(state, state.civs[state.activeCivIndex]!, other, plan);
       const leadsUs = isVictoryThreat(state, other) &&

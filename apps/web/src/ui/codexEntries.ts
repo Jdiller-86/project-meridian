@@ -239,7 +239,7 @@ for (const c of CIV_LIST) {
     add({
       key: wonderKey(name), category: 'buildings', name, kind: 'Ancient wonder',
       image: '/assets/city-ledger/projects/' + name.toLowerCase().replaceAll(' ', '-') + '.webp',
-      description: 'One of the wonders that can be founded with the first capital of ' + c.name + '.',
+      description: 'One of the wonders that can be founded with the first capital of ' + c.name + '. It adds 1 culture per turn to that city.',
       facts: [], links: [group('Civilization', ['civs/' + c.id])],
     });
   }

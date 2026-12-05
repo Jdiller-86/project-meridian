@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
 import { BUILDINGS_BY_ID } from '@meridian/content';
 import { applyCommand, productionOrder, restoreGameState } from '../src/index.js';
-import { established } from './established.js';
+import { established, stagesEarned } from './established.js';
 
 it.each(['symposium', 'trade_fair', 'arts_festival'])('%s needs its venue and pays once when production finishes', id => {
   const state = established(2026), civ = state.civs[0]!;
   const city = Object.values(state.cities).find(c => c.ownerCivId === civ.id)!;
   const def = BUILDINGS_BY_ID[id]!, program = def.program!;
   civ.gold = 500; civ.activeTechId = null;
+  stagesEarned(civ);
   if (def.unlockTech && !civ.unlockedTechs.includes(def.unlockTech)) civ.unlockedTechs.push(def.unlockTech);
   city.productionQueue = []; city.buildings = [];
   const queue = {type:'QUEUE_PRODUCTION', cityId:city.id, kind:'project', id} as const;

@@ -14,10 +14,15 @@ import {
   setBit,
   updateContacts,
 } from '@meridian/sim-core';
-import { CIVS_BY_ID, TECHS_BY_ID } from '@meridian/content';
+import { CIVS_BY_ID, TECHS_BY_ID, VICTORY_STAGES } from '@meridian/content';
 import { saveGameState } from '../src/storage/saveStore.ts';
 export { TECHS_BY_ID } from '@meridian/content';
 export { applyCommand } from '@meridian/sim-core';
+
+/** Marks every victory stage earned, so a staged save is not paid stage rewards it was not built around. */
+export function earnAllStages(civ) {
+  civ.victoryStages = Object.values(VICTORY_STAGES).flat().map(s => s.id);
+}
 
 // Compare the rendered map with a second frame in which only the ground is hidden.
 // Everything drawn on unexplored parchment must be identical in both frames.

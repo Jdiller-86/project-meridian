@@ -23,6 +23,92 @@ machine.
 
 200 rotated reference games (44×28, seeds 2026–2225) resolved 186. Paths: cultural 72, economic 63, spaceflight 40, domination 11. Civilizations: Egypt 66 (35%), America 43, Greece 36, England 18, Mongolia 16, Rome 7. Seats 0–5 won 41, 31, 14, 33, 28 and 39. Every civilization rotates through every seat, so seat 2 winning half its share is a map-position effect.
 
+## Phase 3 · fog, telegraphed alarm, and what the proxy can and cannot tell us
+
+**Fog honesty.** A probe re-ran 517 AI turns across 24 games twice: once on the real
+state, and once with every unit and city the acting court could not see removed. Hidden
+cities never changed a decision. Hidden units changed 13% of turns: mostly a single unit
+move (49), but 11 were diplomatic (peace, tribute, coalition talk). Peace and tribute
+now count only armies the court has seen (`knownPower`, shared with war planning), so a
+tribute demand fails when the victim has not seen the army behind it. Unit movement
+still reads the true map: making pathfinding fog-aware made unexplored ocean look
+walkable and broke overseas invasions and patrols, for a much smaller effect.
+
+**Telegraphed alarm.** Rivals that start treating a court as a near-winner (three
+spaceship modules or a launch, three milestones short of culture, 75% of the economic
+goal, a World Bank, or a visible Apollo Program) now produce one `RIVALS_ALARMED` event
+naming them and the cause. The player sees an urgent notice, and the military advisor
+asks for two defenders in the capital while they are watching. The event repeats only
+after the alarm lapses and returns.
+
+**Stage rewards.** Each of the 18 victory stages now grants a one-time gold or science
+reward defined in `victoryStages.json`; the notice, the turn record and the pinned goal
+show it.
+
+**Results after these changes.** 200 rotated reference games (44×28) resolved 187:
+spaceflight 60, cultural 60, economic 44, domination 23. Each path stays under 33% of wins.
+By civilization: Egypt 60 (32%), Greece 53, America 33, Mongolia 18, England 13, Rome 10.
+All four 50-game gates pass (AI turn 5.7–5.9 ms).
+
+**Open: culture belongs to Egypt.** Egypt took 58 of the 60 cultural wins. Two
+single-lever trials, each over 200 games, did not change that and were reverted:
+
+| Trial | Egypt wins | Egypt cultural wins | Balanced player (24) | Adaptive player (48) |
+| --- | ---: | ---: | ---: | ---: |
+| Current rules | 60 | 58 | 0.08 | 0.21 |
+| Great Person step 35 → 25 | 68 | 67 | 0.08 | 0.21 |
+| Egypt temple culture 2 → 1 | 54 | 52 | — | — |
+
+Halving temple culture moved Egypt by six wins, inside sampling noise. The cause is not
+yet identified; the next step is a per-turn culture breakdown for Egypt against the
+other courts on the same seeds, before changing more numbers.
+
+### Does the human proxy predict real players?
+
+**The old Prince floor failed fair games.** The Prince cells required 15% wins over 24
+games. A path that is perfectly fair (one win in six) averages four wins and reads three or
+fewer 42% of the time, so the cells failed about as often from sampling noise as from real
+imbalance. The floors are now set so a fair cell passes 95% of the time: two wins in 24 for
+each path-locked cell (a fair path misses 7% of the time), and four in 48 for the adaptive
+cell (3%). They catch a path that is close to closed, not a small edge; small edges are
+judged on the 200-game runs.
+
+
+Only partly, and the bench now says so.
+
+- The peaceful proxy is the AI itself, held to one victory path and made peaceful. It is
+  an average court, not a player: at turn 100 it ranks at the 0.5–0.67 percentile of
+  rival courts in cities, population, gold and discoveries. A six-court Prince game gives
+  an average court about one win in six, which is what the cells measure (17–21%). A
+  30–50% win rate for real players is reachable only if they play better than the AI,
+  which the proxy cannot show.
+- Path-locked cells measure how hard each path is for an average court, not what players
+  experience. The new adaptive cell lets the proxy pick the peaceful path its position
+  favours (with hysteresis), as players do: 21% over 48 games.
+- Things a proxy cannot represent: players reload, read the map instead of a fixed
+  scoring table, ignore weak advisors, abandon bad starts, and quit games they are
+  losing. Each pushes real win rates above the proxy's.
+
+**Calibrating against real games.** Every campaign keeps a ten-turn record of each
+nation's cities, population, gold and discoveries, and exported saves carry it. The
+calibrate suite reads a folder of exported saves, replays the adaptive proxy on the same
+settings, and compares standing at turns 50, 100 and 150:
+
+```sh
+corepack pnpm sim-bench --suite calibrate --saves <folder of exported saves>
+```
+
+`gap` is the real player's standing minus the proxy's, as a share of rival courts beaten.
+Above +0.15, players outpace the proxy and the bench's win rates understate theirs;
+below -0.15, the game is harder for them than the bench suggests. A handful of saves from different players gives
+a usable reading; one save is an anecdote.
+
+Treat the gold measure with care: players spend their treasury on purchases, while courts
+save toward goals, so a low gold standing is not weakness. The two verification saves in
+`docs/verification` (Rome, Prince, turn 50) read +0.11 cities, +0.18 population, +0.21
+discoveries and −0.44 gold against the proxy. That points the expected way, with the player
+ahead of an average court, but two saves are an anecdote.
+
 ## Strategic council release · v1.90.0
 
 The council and strategic-supply update was checked on 310 seeded campaigns. Each suite kept its existing thresholds. AI-only campaigns used seeds 2026–2075. Times were measured on GitHub’s Ubuntu runners.

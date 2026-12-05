@@ -6,7 +6,10 @@ import { applyStartPolicy } from '../bench/startPolicy.js';
 describe('dedicated conquest regression', () => {
   it('finishes a six-civ campaign by taking all original capitals', () => {
     const size = CAMPAIGN_MAP_SIZES.Standard;
-    let state = createInitialGameState(2040, size, size, 6, 'rome', 'Prince');
+    // One seeded campaign that ends in conquest. Any balance change can send a single game down
+    // another path; when it does, pick a nearby seed that still ends in conquest. (Victory-stage
+    // rewards moved seed 2040 to a cultural win; 13 of seeds 2059-2112 end by domination.)
+    let state = createInitialGameState(2067, size, size, 6, 'rome', 'Prince');
     applyStartPolicy(state, 'rome', 'ai');
     const start = state.turn;
     while (!state.winner && state.turn < start + 200) {

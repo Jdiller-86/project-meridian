@@ -79,6 +79,8 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         routine.push(...milestones.filter(stage=>!significantStages.has(stage.id)).map(stage=>stage.label));
       }
       if (routine.length) entries.push({turn,title:victoryStageTitle,body:routine.join(' · '),civIds:[human.id],victoryStage:true,passiveRecap:true});
+      const reward = [event.reward?.gold ? '+' + event.reward.gold + ' gold' : '', event.reward?.science ? '+' + event.reward.science + ' science' : ''].filter(Boolean);
+      if (reward.length) entries.push({turn,title:'Stage reward',body:reward.join(' · '),civIds:[human.id],passiveRecap:true});
     } else if (event.type === 'CONQUEST_CONTINUED') {
       record('Conquest continued', 'The campaign resumed. Total conquest now requires control of every city.');
     } else if (event.type === 'VICTORY') {

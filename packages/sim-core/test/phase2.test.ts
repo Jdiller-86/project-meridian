@@ -572,6 +572,8 @@ describe('Six-civ utility turns and diplomacy', () => {
       deals: [],
       pastWarTurn: 1,
     };
+    // Both courts can see each other's whole army: this case is about losing, not about fog.
+    for (const c of f3.s.civs) c.visibleBitset.fill(-1);
     const peaceRes = runAiTurn(f3.s);
     expect(relation(peaceRes.nextState, f3.rome.ownerCivId, f3.egypt.ownerCivId).status).toBe('peace');
     const f3Human = fixture();
@@ -759,6 +761,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     expect(relation(hostile, targetCivId, civId).status).toBe('war');
     expect(availableResource(hostile, civId, 'wine')).toBe(1);
     hostile.turn += 5;
+    for (const c of hostile.civs) c.visibleBitset.fill(-1);
     const peace = applyCommand(hostile, { ...war, type: 'OFFER_PEACE' }).nextState;
     expect(relation(peace, civId, targetCivId).status).toBe('peace');
     expect(relationshipFactors(peace, targetCivId, civId)['Past War']).toBe(-4);
