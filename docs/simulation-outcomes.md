@@ -23,6 +23,93 @@ machine.
 
 200 rotated reference games (44×28, seeds 2026–2225) resolved 186. Paths: cultural 72, economic 63, spaceflight 40, domination 11. Civilizations: Egypt 66 (35%), America 43, Greece 36, England 18, Mongolia 16, Rome 7. Seats 0–5 won 41, 31, 14, 33, 28 and 39. Every civilization rotates through every seat, so seat 2 winning half its share is a map-position effect.
 
+## Phase 4 · fog-honest AI, domination rule, civ spread
+
+**Method.** Every tuning decision is now made on two 200-game rotated runs with different
+seed ranges (`--seed 2026` and `--seed 5000`), so a change is not fitted to one set of
+maps. Targets: each civilization 10–25% of wins (28% hard), each path 15–40%, each seat
+at most 25%, AI turn under 10 ms, and all gates passing.
+
+**Domination rule.** In a game of five or more courts, domination now needs every original
+capital but one (`balance.json` → `conquest`). Leading conquerors used to stall on the
+last overseas capital while a builder finished first. Four-court games still need every
+capital. A stalled conqueror (third era, under a third of the capitals) drops its
+Aggressive style bonus and weighs the peaceful paths on merit (`plans`).
+
+**Seat fairness.** Each capital now gets a distinct starting luxury on a ring tile it can
+work (a fertile tile is repainted when no ring tile suits any luxury), so no seat starts
+without an early happiness source. Seat 0 keeps its nearby ruin and camp; that is a deliberate onboarding
+perk for the player seat and is documented here rather than removed.
+
+**Fog-honest AI.** The order-level probe (`onIssue` hook on `runAiTurn`) found that
+hidden units changed an AI order in 68 of 511 sampled turns (13%). Every AI decision is
+now made from `aiView`: other nations' units only where the court can see them. Orders
+still resolve on the real map. After the change, 3 of 511 turns differ, and each is a unit
+revealed mid-turn, which the AI may legitimately react to. Opinions of military strength
+now use `knownPower`. A court can no longer predict another court's verdict perfectly,
+so a refused peace, alliance, tribute, trade or friendship proposal between computer courts
+is treated as that court's answer, not as an invalid order.
+
+| Run (400 games, two seed ranges) | Egypt | Greece | America | Mongolia | Rome | England | Paths (dom / tech / econ / cult) | Max seat |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| D1 · domination rule, luxury fix, civ trims | 25% | 23% | 20% | 10.5% | 11% | 10% | 18 / 27 / 30 / 25% | 23% |
+| G1 · D1 + fog-honest AI | 28.3% | 23.0% | 17.8% | 10.0% | 12.0% | 8.9% | 18 / 28 / 26 / 28% | 20% |
+| **H1 · G1 + Egypt modern culture 10 → 5%, England coast trade 2 → 3 (kept)** | 24.9% | 23.1% | 16.3% | 13.1% | 11.5% | 11.0% | 18 / 29 / 28 / 25% | 22% |
+
+All gates pass on both ranges (AI turn 5.0–7.0 ms).
+
+**Committed peaceful players.** Under fog the path-locked human cells (48 games each,
+`--player each`) split sharply: scholar 38%, economist 6%, balanced (culture) 8%. A
+diagnosis probe followed a peaceful court locked to each plan. Economic courts researched
+Economics by turn 74 on average but held only about 3,000 gold at turn 150, and just 8 of
+48 ever reached the goal (7 of those won). Cultural courts averaged 4.5 milestones at turn
+150. Levers that did not help, each reverted:
+
+| Trial | Change | Economist | Balanced | Note |
+| --- | --- | ---: | ---: | --- |
+| I1 | economic goal 11,000 → 9,000 | 6% | — | AI economic wins in those games rose 13 → 22: a lower goal helps gold civs, not the player |
+| J1 | economist proxy keeps its bank reserve instead of buying peace | 6% | — | proxy-only; kept, since the AI's economic plan already protects its reserve |
+| K1 | Trade Fair 72 → 96 gold, Festival rest 6 → 4 turns | 6% | — | stopped early |
+
+**The cause was an AI rule.** A court let only one of its cities run a venue program (Trade
+Fair, Festival of Arts, Symposium) at a time, although each program uses its own city's
+venue and cooldown. Economic and cultural plans finish on these programs; science does not
+(symposia are only its last push), which is why only science worked for a committed player.
+**L1** lets every eligible city host its own program: economist 6% → 10%, balanced 8% → 10%,
+scholar 38% → 35%. **M2** then slows the last two discoveries (Rocketry 1,400 → 1,600,
+Space Flight 2,100 → 2,500), which spreads AI-only wins further:
+
+| Run (400 games) | Egypt | Greece | America | England | Mongolia | Rome | Paths (dom / tech / econ / cult) | Max seat |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| **M2 · H1 + L1 + later science (kept)** | 22.1% | 20.5% | 18.4% | 14.0% | 13.2% | 11.7% | 20 / 26 / 33 / 22% | 22% |
+
+Scholar players still win about 35% against 10% for economist and balanced players. Science
+is the one path every civilization can pursue at full strength; economic and cultural wins
+lean on civilization bonuses (America's interest, Egypt and Greece's culture), and in those
+games a matching computer court usually wins that race first. The adaptive cell, where the
+player picks the path their civilization suits, is the fairer measure of player experience.
+
+**Fog follow-ups.** Two AI bugs surfaced once the court planned from its own view. A route
+planned earlier in a turn could start where the unit used to stand (long-range aircraft
+on a Standard map); orders now re-plan from the unit's current tile. A unit that bumps into
+troops hidden in the fog stops for the turn, as a player's would, instead of retrying.
+
+**Human suite on the final rules** (`--suite human`): every cell meets its win-rate band.
+
+| Cell | Games | Win rate |
+| --- | ---: | ---: |
+| Settler economist / scholar / balanced / rusher | 10 each | 0.8 / 1.0 / 1.0 / 0.8 |
+| Prince economist / scholar / balanced | 24 each | 0.08 / 0.33 / 0.13 |
+| Prince rusher (4 courts, Frontier) | 20 | 0.15 |
+| Prince adaptive | 48 | 0.19 |
+| **King adaptive (new)** | 24 | 0.17 |
+| Prince exploiter | 24 | 0.04 |
+
+The new King cell caps the same adaptive player at 30% wins: a King rate at Prince's level
+would mean the computer courts' head start does nothing. On this run King reads 0.17 against
+Prince's 0.19; over 24 and 48 games that gap is within noise, so the cap, not the ordering,
+is the gate.
+
 ## Phase 3 · fog, telegraphed alarm, and what the proxy can and cannot tell us
 
 **Fog honesty.** A probe re-ran 517 AI turns across 24 games twice: once on the real

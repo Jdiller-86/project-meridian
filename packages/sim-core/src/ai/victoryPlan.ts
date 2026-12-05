@@ -1,4 +1,4 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, RESOURCES_BY_ID, TECHS_BY_ID, TECH_LIST, TERRAIN_BY_ID, type VictoryPath } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, RESOURCES_BY_ID, TECHS_BY_ID, TECH_LIST, TERRAIN_BY_ID, type VictoryPath } from '@meridian/content';
 import { chebyshevDistance, getNeighbors8 } from '../grid/iso.js';
 import { knownPower, temperament } from './warPlanning.js';
 import type { Civilization, GameState } from '../state/types.js';
@@ -70,13 +70,17 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   );
   const dominationCloseness = Math.min(
     1,
-    progress.capitalShare +
+    progress.capitalGoal +
       (militaryRatio > 1 ? Math.min(0.12, (militaryRatio - 1) * 0.08) : 0) +
       (wars > 0 && militaryRatio >= 1 ? 0.03 : 0),
   );
 
+  // A conqueror that has taken at most one foreign capital by the industrial era has stalled:
+  // its temperament no longer holds it to conquest, so its other strengths can choose a path.
+  const stalledConquest = civ.era >= BALANCE.plans.stalledConquestEra &&
+    progress.capitalShare * 100 < BALANCE.plans.stalledConquestCapitalShare;
   const styleBonus = {
-    domination: style === 'Aggressive' ? 0.16 : 0,
+    domination: style === 'Aggressive' && !stalledConquest ? 0.16 : 0,
     tech: style === 'Scholar' ? 0.16 : 0,
     cultural: style === 'Builder' ? 0.16 : 0,
     economic: style === 'Maritime' || style === 'Expansionist' ? 0.16 : 0,
@@ -125,7 +129,7 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   if (modules >= 2) score.tech += modules >= 3 ? 0.2 : 0.1;
   if (hasUnitedNations && civ.culturalMilestones >= CULTURAL_TARGET - 4) score.cultural += 0.15;
   if (hasEconomics && civ.gold >= ECONOMIC_TARGET * 0.9) score.economic += 0.15;
-  if (progress.capitalShare >= 0.75) score.domination += 0.1;
+  if (progress.capitalGoal >= 0.75) score.domination += 0.1;
   if (civ.arrivalTurn !== undefined) score.tech += 0.5;
   if (hasSpaceFlight && hasApollo && modules === 0) score.tech += 0.15;
 

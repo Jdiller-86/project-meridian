@@ -32,7 +32,7 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   const size = await screen.boundingBox();
   expect([size.width, size.height]).toEqual([1440,900]);
   await expect(screen.locator('#victory-paths button > span')).toHaveText([
-    /Control every original capital/, /4-module ship.*5-turn flight/, /11,000 gold.*World Bank in your capital/, /15 milestones.*United Nations/,
+    /Control all but one original capital/, /4-module ship.*5-turn flight/, /11,000 gold.*World Bank in your capital/, /15 milestones.*United Nations/,
   ]);
   await expect(screen.locator('#victory-path-name')).toHaveText('Spaceflight');
   await expect(screen.locator('#launch-ship')).toBeVisible();
@@ -122,6 +122,8 @@ test('rival deadlines survive resume and locate only the charted capital on the 
     human.exploredBitset[index >>> 5] |= 1 << (index % 32);
     bank.seenBy = [human.id, builder.id];
     builder.gold = 15000;
+    builder.victoryStages = ['first_reserve', 'commerce'];
+    launcher.victoryStages = ['letters', 'scholars', 'rockets'];
     builder.unlockedTechs.push('economics');
     bank.productionQueue = [{kind:'wonder', id:'world_bank'}];
     bank.bankTurns = 3;
@@ -153,6 +155,11 @@ test('rival deadlines survive resume and locate only the charted capital on the 
   await expect(ship).toBeFocused();
   await page.getByRole('button', {name:/World Bank due on turn 100/}).click();
   await expect(screen.locator('#victory-path-name')).toHaveText('Economic');
+  // The race names the met builder; the unmet launcher's lead on spaceflight stays hidden.
+  await expect(screen.locator('#victory-race')).toHaveText(/^Leading rival: .+ · 2 of 4 stages, (ahead of|level with|behind) you\.$/);
+  await screen.locator('[data-path=tech]').click();
+  await expect(screen.locator('#victory-race')).toHaveText('No rival you have met has recorded a stage on this path yet.');
+  await screen.locator('[data-path=economic]').click();
   await races.getByRole('button', {name:'Locate ' + target.name}).click();
   await expect(screen).toBeHidden();
   const map = page.locator('#app canvas');

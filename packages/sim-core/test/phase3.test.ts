@@ -1,7 +1,8 @@
 import { established } from './established.js';
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS_BY_ID, TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, TECHS_BY_ID, TECH_LIST, UNITS_BY_ID } from '@meridian/content';
 import {
+  capitalsRequired,
   applyCommand,
   computeEffectiveStrength,
   ECONOMIC_TARGET,
@@ -168,16 +169,27 @@ describe('campaign victories through commands', () => {
     expect(result.nextState.winner).toEqual({civId:rome,victoryType:'domination'});
     expect(result.events).toContainEqual({type:'VICTORY',civId:rome,victoryType:'domination'});
   });
-  it('still blocks domination when one original capital remains in rival hands', () => {
+  it('spares one original capital in a six-court game but blocks domination while two remain', () => {
     const s = setup();
     for (const city of Object.values(s.cities)) city.ownerCivId = rome;
     s.cities.city_egypt_1!.ownerCivId = 'civ_egypt';
-    expect(victoryProgress(s, s.civs[0]!).capitalShare).toBe(5 / 6);
+    s.cities.city_greece_1!.ownerCivId = 'civ_greece';
+    expect(capitalsRequired(6)).toBe(6 - BALANCE.conquest.sparedCapitals);
+    expect(victoryProgress(s, s.civs[0]!).capitalShare).toBe(4 / 6);
     const held = issue(s, { type: 'END_TURN', civId: rome }).nextState;
     expect(held.winner).toBeNull();
-    held.cities.city_egypt_1!.ownerCivId = rome;
+    held.cities.city_greece_1!.ownerCivId = rome;
     held.activeCivIndex = 0;
+    expect(victoryProgress(held, held.civs[0]!).capitalGoal).toBe(1);
     expect(endRound(held).winner).toEqual({ civId: rome, victoryType: 'domination' });
+  });
+
+  it('still requires every original capital in a game of four courts', () => {
+    const s = established(2026, 44, 28, 4);
+    expect(capitalsRequired(4)).toBe(4);
+    for (const city of Object.values(s.cities)) city.ownerCivId = rome;
+    s.cities.city_egypt_1!.ownerCivId = 'civ_egypt';
+    expect(issue(s, { type: 'END_TURN', civId: rome }).nextState.winner).toBeNull();
   });
 
   it('requires every city once continue-conquest is chosen after a capital win', () => {

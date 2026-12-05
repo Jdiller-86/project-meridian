@@ -14,6 +14,7 @@ import {
 } from '@meridian/sim-core';
 
 import { rivalDeadlines, type RivalDeadline } from './rivalDeadlines.js';
+import { rivalRace, rivalRaceText } from './rivalRace.js';
 import { campaignDate } from './campaignYear.js';
 import { campaignPath, paths, pathStatus, type Path } from './victoryPaths.js';
 import { EndgameReport } from './endgameReport.js';
@@ -225,6 +226,7 @@ export class VictoryPanel {
     document.getElementById('victory-rule')!.textContent = this.path === 'cultural'
       ? path.rule + ' Next Great Person: ' + Math.floor(human.greatPersonCulture ?? 0) + ' / ' + gpThreshold + ' empire culture.'
       : path.rule;
+    document.getElementById('victory-race')!.textContent = rivalRaceText(rivalRace(state, human, this.path));
     this.screen.querySelector<HTMLImageElement>('#victory-illustration')!.src = path.image;
     document.getElementById('victory-next')!.textContent = report.action;
     document.getElementById('victory-requirements')!.replaceChildren(...report.steps.map(step => {

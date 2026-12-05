@@ -14,7 +14,7 @@ Found cities, explore uncharted continents, research technologies across four er
 
 Project Meridian is a streamlined, classic-feeling 4X strategy game painted in a hand-inked storybook pen-and-wash style and designed to be finished in a sitting or two. Guide your nation from its first Settler in the Ancient Era through the Medieval, Industrial, and Modern eras — trading with neighbors, expanding your borders, and racing rival civilizations to one of four victories:
 
-- **Domination** — Conquer or flip every original capital. Ordinary towns do not block victory.
+- **Domination** — Conquer or flip every original capital but one (all of them with four or fewer civilizations). Ordinary towns do not block victory.
 - **Spaceflight** — Build the Apollo Program and four spaceship modules as late-era research unlocks them, launch from your original capital with Space Flight, and hold it until the ship arrives.
 - **Economic** — Amass 11,000 gold and construct the World Bank in your capital.
 - **Cultural** — Earn 15 cultural milestones through wonders and Great People, and hold the United Nations.

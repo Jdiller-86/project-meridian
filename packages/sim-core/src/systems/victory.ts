@@ -58,6 +58,11 @@ export function originalCapitalIds(state: GameState): string[] {
     .map(({ id }) => id);
 }
 
+/** Original capitals a domination victory needs: every one, or all but one in a game of five or more courts. */
+export function capitalsRequired(total: number) {
+  return Math.max(1, total >= BALANCE.conquest.spareFromCourts ? total - BALANCE.conquest.sparedCapitals : total);
+}
+
 export function victoryProgress(state: GameState, civ: Civilization) {
   const cities = Object.values(state.cities);
   const held = cities.filter(c => c.ownerCivId === civ.id).length;
@@ -72,6 +77,8 @@ export function victoryProgress(state: GameState, civ: Civilization) {
   return {
     domination: held / Math.max(1, cities.length + unsettled),
     capitalShare: heldCapitals / Math.max(1, originalCapitals.length),
+    /** Progress toward the capitals domination requires; 1 is a domination victory. */
+    capitalGoal: Math.min(1, heldCapitals / capitalsRequired(originalCapitals.length)),
     tech: Math.max(
       (0.75 * civ.unlockedTechs.length) / TECH_LIST.length,
       MODULES.filter((id) => civ.spaceshipModules.includes(id)).length / MODULES.length,
@@ -208,7 +215,7 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
     victoryType = 'scenario';
   } else if (progress.domination === 1) victoryType = 'domination';
   else if (state.conquestOnly) return [];
-  else if (progress.capitalShare === 1) victoryType = 'domination';
+  else if (progress.capitalGoal === 1) victoryType = 'domination';
   else if (civ.arrivalTurn !== undefined && state.turn >= civ.arrivalTurn && ownsOriginalCapital(state, civ)) victoryType = 'tech';
   else if (
     progress.economic === 1 &&
