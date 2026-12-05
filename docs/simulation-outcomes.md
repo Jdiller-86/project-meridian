@@ -231,7 +231,9 @@ All runs are 50 games on the reference map (ref), rotated seats (rot) and Standa
 | M + N | the AI no longer retires a transport for a successor with no cargo (caravel to cruiser) | – | – | pass; **kept** |
 | K–N together | 200-game endgame probe: domination wins 16 → 27 of 200 | – | 9 / 5 / 7 | all pass; **kept** |
 | O | (loading tweak) | – | no gain | reverted |
+| P | during an overseas invasion, troops board, ships sail and troops land by the invasion target, not the nearest enemy city (which kept armies home whenever a lesser enemy town was reachable on foot) | 200-game probe: loaded transports +15%, domination 27 → 30 of 200 | 6 / 6 / 8 | all pass; **kept** |
+| Q | idle invasion transports wait off the staging port | – | no gain beyond P | reverted |
 
 Findings: captured capitals are almost never retaken (1 retake in 31 captures). Conquest is slow, not fragile. Capitals rarely fall before turn 100–140. Leading conquerors often finish holding 4–5 of 6 capitals, with the last ones overseas or held by a civ they are at peace with, while a builder path finishes first around turn 170.
 
-After K–N, 47 of 51 missing capitals in near-domination games were overseas, and transports exist (about 1.3 per conqueror) but are rarely loaded (about 0.27). Loading is the next bottleneck.
+After K–N, 47 of 51 missing capitals in near-domination games were overseas, and transports exist (about 1.3 per conqueror) but are rarely loaded (about 0.27). Loading is the next bottleneck. A loading probe found 89% of transports empty, most at sea: in 57% of war turns an enemy town was reachable on foot, so troops never boarded (fixed by P).

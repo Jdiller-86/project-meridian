@@ -1010,12 +1010,18 @@ export function runAiTurn(
       }
       return best;
     };
+    // An overseas invasion sails for, and lands at, its own target even when a lesser enemy city is within marching distance.
+    const invasionCity = () => {
+      const op = state.civs[state.activeCivIndex]!.aiOperation;
+      if (op?.kind !== 'naval_invasion' || op.phase !== 'attacking') return undefined;
+      return enemyCityList.find((c) => c.id === op.targetCityId);
+    };
     const overlandCache = new Map<string, boolean>();
     const isOverlandUnreachable = (unit: Unit): boolean => {
       if (!enemyCityList.length) return false;
       const cached = overlandCache.get(unit.id);
       if (cached !== undefined) return cached;
-      const nearest = [...enemyCityList].sort(
+      const nearest = invasionCity() ?? [...enemyCityList].sort(
         (a, b) => distance(state, unit.pos, a.pos) - distance(state, unit.pos, b.pos),
       )[0]!;
       const unreachable = !findPath(state, unit.id, nearest.pos)?.path.length;
@@ -1041,7 +1047,8 @@ export function runAiTurn(
         );
         const isSettler = !!UNITS_BY_ID[passenger.typeId]?.canFoundCity;
         const settlerLanding = isSettler ? shores.find(canSettleHere) : undefined;
-        const nearEnemy = !isSettler && enemyCityList.some((c) => distance(state, curShip.pos, c.pos) <= 6);
+        const goal = invasionCity();
+        const nearEnemy = !isSettler && (goal ? [goal] : enemyCityList).some((c) => distance(state, curShip.pos, c.pos) <= 6);
         const returnHome = !isSettler && !enemyCityList.length && ownCities.some((c) => distance(state, curShip.pos, c.pos) <= 2);
         if (settlerLanding) {
           issue({ type: 'DISEMBARK', unitId: passenger.id, target: settlerLanding });
@@ -1417,7 +1424,7 @@ export function runAiTurn(
             }
           }
         } else {
-          const destCity =
+          const destCity = invasionCity() ??
             [...targets].sort((a, b) => distance(state, curUnit.pos, a.pos) - distance(state, curUnit.pos, b.pos))[0] ??
             [...ownCities].sort((a, b) => distance(state, curUnit.pos, a.pos) - distance(state, curUnit.pos, b.pos))[0];
           anchor = destCity ? nearestNavalAnchor(destCity.pos, unitDef, 6, true, curUnit.id) : undefined;
@@ -1428,6 +1435,8 @@ export function runAiTurn(
           if (sail) {
             issue(sail);
             const arrived = state.units[curUnit.id];
+            const goal = invasionCity();
+            const landAt = goal ? [goal] : targets;
             if (arrived) {
               let settlerLanded = false;
               for (const pid of [...arrived.cargoUnitIds]) {
@@ -1443,12 +1452,12 @@ export function runAiTurn(
                     issue({ type: 'DISEMBARK', unitId: passenger.id, target: settlerLand });
                     settlerLanded = true;
                   }
-                } else if (settlerLanded || targets.some((c) => distance(state, arrived.pos, c.pos) <= 6)) {
-                  const landing = targets.length
+                } else if (settlerLanded || landAt.some((c) => distance(state, arrived.pos, c.pos) <= 6)) {
+                  const landing = landAt.length
                     ? shores.sort(
                         (a, b) =>
-                          Math.min(...targets.map((c) => distance(state, a, c.pos))) -
-                          Math.min(...targets.map((c) => distance(state, b, c.pos))),
+                          Math.min(...landAt.map((c) => distance(state, a, c.pos))) -
+                          Math.min(...landAt.map((c) => distance(state, b, c.pos))),
                       )[0]!
                     : shores[0]!;
                   issue({ type: 'DISEMBARK', unitId: passenger.id, target: landing });
