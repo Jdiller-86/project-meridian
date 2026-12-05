@@ -114,3 +114,15 @@ it('recovers a stranded ship in the nearest available water when its original co
   expect(loaded.units[ship.id]!.pos).toEqual(nextBerth);
   expect(loaded.units.blocker!.pos).toEqual({ x: water.x, y: water.y });
 });
+
+it('retires a transport for a better transport but keeps it when the successor carries no troops', () => {
+  const { state, city, civ } = port();
+  const offered = () => getAvailableBuilds(state, city).units.map(u => u.id);
+  civ.unlockedTechs.push('navigation');
+  expect(offered()).toContain('caravel');
+  expect(offered()).not.toContain('galley');
+  civ.unlockedTechs.push('steam_power');
+  civ.resources = { ...civ.resources, coal: 1 };
+  expect(offered()).toContain('cruiser');
+  expect(offered()).toContain('caravel');
+});

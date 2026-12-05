@@ -375,8 +375,10 @@ export function getAvailableBuilds(
       (u.domain !== 'naval' || !!(civ && findShipLaunch(state, city.pos, u, civ))),
   );
   const trainableIds = new Set(trainable.map((u) => u.id));
-  // Phase out obsolete base units once their direct trainable upgrade is available.
-  const units = trainable.filter((u) => !u.upgradesTo || !trainableIds.has(u.upgradesTo));
+  // Phase out obsolete base units once their direct trainable upgrade is available, unless the
+  // upgrade gives up the role: a transport stays buildable when its successor carries no troops.
+  const units = trainable.filter((u) => !u.upgradesTo || !trainableIds.has(u.upgradesTo) ||
+    ((u.cargoCapacity ?? 0) > 0 && !(UNITS_BY_ID[u.upgradesTo]?.cargoCapacity ?? 0)));
   const cities = Object.values(state.cities);
   const owned = cities.filter((c) => c.ownerCivId === city.ownerCivId);
   const cityTerrains = new Set(cityOwnedTiles(state, city).map(({ tile }) => tile.terrain));

@@ -587,12 +587,13 @@ describe('Six-civ utility turns and diplomacy', () => {
     const noForcePeace = runAiTurn(f3Human.s);
     expect(relation(noForcePeace.nextState, f3Human.rome.ownerCivId, f3Human.egypt.ownerCivId).status).toBe('war');
 
-    // 4. Era 3 does not upgrade the civ's sole cargo-capable caravel into a cargo-less cruiser.
+    // 4. Era 3 does not upgrade cargo-capable caravels into cargo-less cruisers, not even a second one.
     const f4 = fixture();
     const w4 = f4.s.units.unit_rome_warrior_1!;
     f4.s.civs[0]!.gold = 500;
     f4.s.civs[0]!.era = 3;
     f4.s.civs[0]!.unlockedTechs.push('navigation', 'steel', 'steam_power', 'combustion');
+    f4.s.civs[0]!.resources = { ...f4.s.civs[0]!.resources, coal: 2 };
     f4.tile(1, 10).terrain = 'coast';
     f4.s.units.caravel1 = {
       ...w4,
@@ -603,8 +604,11 @@ describe('Six-civ utility turns and diplomacy', () => {
       maxHp: 6,
       movesLeft: 4,
     };
+    f4.tile(1, 11).terrain = 'coast';
+    f4.s.units.caravel2 = { ...f4.s.units.caravel1!, id: 'caravel2', pos: { x: 1, y: 11 } };
     const keepTransport = runAiTurn(f4.s).nextState;
     expect(keepTransport.units.caravel1?.typeId).toBe('caravel');
+    expect(keepTransport.units.caravel2?.typeId).toBe('caravel');
   });
   it('prioritizes courthouse/aqueduct, offers alliances, uses tank double-attack, and builds siege/air units', () => {
     // 1. Disloyal city prioritizes courthouse; unhappy city prioritizes aqueduct.

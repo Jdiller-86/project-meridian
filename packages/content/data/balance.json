@@ -24,6 +24,7 @@
   "peace": {
     "minimumWarTurns": 4,
     "pileOnTurns": 4,
+    "conquerorHoldoutShare": 50,
     "goldPerPoint": 12,
     "capitulateGrace": 0
   },

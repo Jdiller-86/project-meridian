@@ -3,6 +3,7 @@ import {
   applyCommand,
   getTileIndex,
   pairKey,
+  productionOrder,
   recomputeVisibility,
   restoreGameState,
   runAiTurn,
@@ -374,5 +375,76 @@ describe('Operational planning layer (Phase 3)', () => {
     }
     expect(captured).toBe(true);
     expect(current.cities.city_egypt_1!.ownerCivId).toBe(rome.id);
+  });
+});
+
+describe('invasion lift', () => {
+  it('builds troop ships in proportion to the army while an overseas invasion is planned', () => {
+    const state = established(2026, 44, 28, 2, 'rome', 'Prince');
+    const rome = state.civs[0]!;
+    const egypt = state.civs[1]!;
+    state.activeCivIndex = 0;
+    state.diplomacy[pairKey(rome.id, egypt.id)] = { status: 'peace', met: true, contested: 0, deals: [] };
+    for (const tile of state.map.tiles) tile.terrain = 'coast';
+    const city = state.cities.city_rome_1!;
+    state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!.terrain = 'plains';
+    rome.unlockedTechs.push('alphabet', 'navigation', 'bronze_working', 'iron_working');
+    city.population = 6;
+    city.buildings.push('library');
+    const template = state.units.unit_rome_warrior_1!;
+    state.units = { ship: { ...template, id: 'ship', typeId: 'caravel', pos: { x: (city.pos.x + 1) % state.map.width, y: city.pos.y }, cargoUnitIds: [] } };
+    for (let i = 0; i < 12; i++)
+      state.units['soldier_' + i] = { ...template, id: 'soldier_' + i, typeId: 'swordsman', pos: { ...city.pos }, cargoUnitIds: [] };
+    const order = () => productionOrder(state, city, 'domination');
+    expect(order()).not.toMatchObject({ id: 'caravel' });
+    state.diplomacy[pairKey(rome.id, egypt.id)]!.status = 'war';
+    rome.aiOperation = { kind: 'naval_invasion', targetCivId: egypt.id, targetCityId: 'city_egypt_1', stagingPos: { ...city.pos }, phase: 'attacking', startedTurn: state.turn };
+    expect(order()).toMatchObject({ type: 'SET_PRODUCTION', kind: 'unit', id: 'caravel' });
+  });
+});
+
+describe('invasion loading', () => {
+  // Rome and Egypt's capital are on different islands; an Egyptian outpost shares Rome's island, eight tiles north.
+  const invasionSetup = () => {
+    const state = established(2026, 44, 28, 2, 'rome', 'Prince');
+    const rome = state.civs[0]!;
+    const egypt = state.civs[1]!;
+    rome.isHuman = false;
+    egypt.isHuman = false;
+    state.activeCivIndex = 0;
+    state.diplomacy[pairKey(rome.id, egypt.id)] = { status: 'war', met: true, contested: 0, deals: [], pastWarTurn: 1 };
+    for (const tile of state.map.tiles) tile.terrain = 'coast';
+    const at = (x: number, y: number) => state.map.tiles[getTileIndex(x, y, state.map.width)]!;
+    const romePos = { x: 10, y: 14 };
+    const egyptPos = { x: 20, y: 14 };
+    const outpostPos = { x: 10, y: 6 };
+    for (const pos of [{ x: 19, y: 14 }, egyptPos]) at(pos.x, pos.y).terrain = 'plains';
+    for (let y = outpostPos.y; y <= romePos.y; y++) at(romePos.x, y).terrain = 'plains';
+    state.cities.city_rome_1!.pos = romePos;
+    const egyptCity = state.cities.city_egypt_1!;
+    egyptCity.pos = egyptPos;
+    egyptCity.seenBy = [rome.id, egypt.id];
+    state.cities.city_egypt_2 = { ...egyptCity, id: 'city_egypt_2', name: 'Outpost', isCapital: false, pos: outpostPos };
+    for (const pos of [romePos, egyptPos, outpostPos]) {
+      const i = getTileIndex(pos.x, pos.y, state.map.width);
+      rome.exploredBitset[i >>> 5] = (rome.exploredBitset[i >>> 5] ?? 0) | (1 << (i & 31));
+    }
+    const template = state.units.unit_rome_warrior_1!;
+    state.units = {};
+    for (const [i, typeId] of ['swordsman', 'knight', 'pikeman', 'swordsman'].entries())
+      state.units['marine_' + (i + 1)] = { ...template, id: 'marine_' + (i + 1), typeId, pos: { ...romePos }, hp: 100, maxHp: 100, movesLeft: 2, cargoUnitIds: [] };
+    rome.aiVictoryPath = 'domination';
+    rome.aiOperation = { kind: 'naval_invasion', targetCivId: egypt.id, targetCityId: 'city_egypt_1', stagingPos: { ...romePos }, phase: 'attacking', startedTurn: state.turn };
+    const ship = (pos: { x: number; y: number }) => {
+      state.units.transport = { ...template, id: 'transport', typeId: 'caravel', pos, hp: 6, maxHp: 6, movesLeft: 4, cargoUnitIds: [] };
+    };
+    return { state, ship };
+  };
+
+  it('boards for the invasion target even when a lesser enemy town is within marching distance', () => {
+    const { state, ship } = invasionSetup();
+    ship({ x: 11, y: 14 });
+    const next = runAiTurn(state).nextState;
+    expect(Object.values(next.units).filter((u) => u.transportId === 'transport').length).toBeGreaterThan(0);
   });
 });

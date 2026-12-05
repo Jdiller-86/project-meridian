@@ -169,6 +169,7 @@ export function productionOrder(
   );
   const ownCombat = own.filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0);
   const ownNaval = own.filter((u) => UNITS_BY_ID[u.typeId]!.domain === 'naval');
+  const ownTransports = ownNaval.filter((u) => (UNITS_BY_ID[u.typeId]?.cargoCapacity ?? 0) > 0).length;
   const ownSiege = own.filter((u) => (UNITS_BY_ID[u.typeId]?.cityAttackBonus ?? 0) > 0).length;
   const ownAir = own.filter((u) => UNITS_BY_ID[u.typeId]!.domain === 'air').length;
   const coastalCities = cities.filter((c) =>
@@ -182,6 +183,9 @@ export function productionOrder(
       : Math.min(4, Math.max(1, Math.ceil(coastalCities / 2)) + (personality.style === 'Maritime' ? 1 : 0));
   const rivals = s.civs.filter(c => c.id !== civ.id && c.templateId !== 'barbarians');
   const atWarNow = rivals.some(c => !isEliminated(s, c) && atWar(s, civ.id, c.id));
+  const wantTransports = civ.aiOperation?.kind === 'naval_invasion' || (plan === 'domination' && atWarNow)
+    ? Math.min(4, 1 + Math.floor(own.filter((u) => UNITS_BY_ID[u.typeId]!.domain === 'land' && UNITS_BY_ID[u.typeId]!.attack > 0).length / 6))
+    : 0;
   const candidates: { cmd: PlayerCommand; score: number }[] = [];
   for (const unit of builds.units) {
     const settler = unit.canFoundCity;
@@ -195,7 +199,9 @@ export function productionOrder(
       continue;
     }
     if (settler && !needSettler) continue;
-    const needShip = unit.domain === 'naval' && ownNaval.length < desiredFleet && threat === 0;
+    // An overseas invasion needs lift for the army, not just a fleet: about one transport per six soldiers.
+    const liftShort = (unit.cargoCapacity ?? 0) > 0 && ownTransports < wantTransports;
+    const needShip = unit.domain === 'naval' && threat === 0 && (ownNaval.length < desiredFleet || liftShort);
     const isSiege = (unit.cityAttackBonus ?? 0) > 0;
     const needSiege =
       isSiege &&
@@ -214,7 +220,7 @@ export function productionOrder(
       ? 3
       : unit === defender && threat > garrison
         ? 5
-        : needShip && ownNaval.length === 0 && !needSettler && ownCombat.length >= cities.length
+        : needShip && (ownNaval.length === 0 || liftShort) && !needSettler && ownCombat.length >= cities.length
           ? 6.5
           : needShip
             ? 3.8
@@ -475,15 +481,9 @@ export function runAiTurn(
       canFundAiExpense(state, state.civs[state.activeCivIndex]!, cost, minimumGold);
     const style = leader.personality.style;
     const plan = options?.plan ?? chooseVictoryPath(state, state.civs[state.activeCivIndex]!);
-    const isLastTransportDowngrade = (unit: Unit, targetId: string) => {
-      if ((UNITS_BY_ID[unit.typeId]?.cargoCapacity ?? 0) <= 0 || (UNITS_BY_ID[targetId]?.cargoCapacity ?? 0) > 0)
-        return false;
-      return (
-        Object.values(state.units).filter(
-          (u) => u.ownerCivId === civId && (UNITS_BY_ID[u.typeId]?.cargoCapacity ?? 0) > 0,
-        ).length <= 1
-      );
-    };
+    // Troop ships are the army's lift: never trade one for a warship that carries no one.
+    const isTransportDowngrade = (unit: Unit, targetId: string) =>
+      (UNITS_BY_ID[unit.typeId]?.cargoCapacity ?? 0) > 0 && !(UNITS_BY_ID[targetId]?.cargoCapacity ?? 0);
     if (!options?.tacticalOnly) {
     if (state.civs[state.activeCivIndex]!.aiVictoryPath !== plan)
       issue({ type: 'SET_AI_VICTORY_PATH', civId, path: plan });
@@ -827,7 +827,7 @@ export function runAiTurn(
     }
     for (const order of unitUpgradeRoster(state, civId)) {
       if (order.reason || !canFund(order.costGold)) continue;
-      if (isLastTransportDowngrade(order.unit, order.target.id)) continue;
+      if (isTransportDowngrade(order.unit, order.target.id)) continue;
       issue({ type: 'UPGRADE_UNIT', unitId: order.unit.id, targetTypeId: order.target.id });
     }
     const threatenedCities = Object.values(state.cities).filter(
@@ -1010,12 +1010,18 @@ export function runAiTurn(
       }
       return best;
     };
+    // An overseas invasion sails for, and lands at, its own target even when a lesser enemy city is within marching distance.
+    const invasionCity = () => {
+      const op = state.civs[state.activeCivIndex]!.aiOperation;
+      if (op?.kind !== 'naval_invasion' || op.phase !== 'attacking') return undefined;
+      return enemyCityList.find((c) => c.id === op.targetCityId);
+    };
     const overlandCache = new Map<string, boolean>();
     const isOverlandUnreachable = (unit: Unit): boolean => {
       if (!enemyCityList.length) return false;
       const cached = overlandCache.get(unit.id);
       if (cached !== undefined) return cached;
-      const nearest = [...enemyCityList].sort(
+      const nearest = invasionCity() ?? [...enemyCityList].sort(
         (a, b) => distance(state, unit.pos, a.pos) - distance(state, unit.pos, b.pos),
       )[0]!;
       const unreachable = !findPath(state, unit.id, nearest.pos)?.path.length;
@@ -1041,7 +1047,8 @@ export function runAiTurn(
         );
         const isSettler = !!UNITS_BY_ID[passenger.typeId]?.canFoundCity;
         const settlerLanding = isSettler ? shores.find(canSettleHere) : undefined;
-        const nearEnemy = !isSettler && enemyCityList.some((c) => distance(state, curShip.pos, c.pos) <= 6);
+        const goal = invasionCity();
+        const nearEnemy = !isSettler && (goal ? [goal] : enemyCityList).some((c) => distance(state, curShip.pos, c.pos) <= 6);
         const returnHome = !isSettler && !enemyCityList.length && ownCities.some((c) => distance(state, curShip.pos, c.pos) <= 2);
         if (settlerLanding) {
           issue({ type: 'DISEMBARK', unitId: passenger.id, target: settlerLanding });
@@ -1368,7 +1375,7 @@ export function runAiTurn(
       const refit = unitUpgrade(state, curUnit);
       if (
         refit &&
-        !isLastTransportDowngrade(curUnit, refit.target.id) &&
+        !isTransportDowngrade(curUnit, refit.target.id) &&
         tileAt(state, curUnit.pos).ownerCivId !== civId &&
         canFund(refit.costGold)
       ) {
@@ -1417,7 +1424,7 @@ export function runAiTurn(
             }
           }
         } else {
-          const destCity =
+          const destCity = invasionCity() ??
             [...targets].sort((a, b) => distance(state, curUnit.pos, a.pos) - distance(state, curUnit.pos, b.pos))[0] ??
             [...ownCities].sort((a, b) => distance(state, curUnit.pos, a.pos) - distance(state, curUnit.pos, b.pos))[0];
           anchor = destCity ? nearestNavalAnchor(destCity.pos, unitDef, 6, true, curUnit.id) : undefined;
@@ -1428,6 +1435,8 @@ export function runAiTurn(
           if (sail) {
             issue(sail);
             const arrived = state.units[curUnit.id];
+            const goal = invasionCity();
+            const landAt = goal ? [goal] : targets;
             if (arrived) {
               let settlerLanded = false;
               for (const pid of [...arrived.cargoUnitIds]) {
@@ -1443,12 +1452,12 @@ export function runAiTurn(
                     issue({ type: 'DISEMBARK', unitId: passenger.id, target: settlerLand });
                     settlerLanded = true;
                   }
-                } else if (settlerLanded || targets.some((c) => distance(state, arrived.pos, c.pos) <= 6)) {
-                  const landing = targets.length
+                } else if (settlerLanded || landAt.some((c) => distance(state, arrived.pos, c.pos) <= 6)) {
+                  const landing = landAt.length
                     ? shores.sort(
                         (a, b) =>
-                          Math.min(...targets.map((c) => distance(state, a, c.pos))) -
-                          Math.min(...targets.map((c) => distance(state, b, c.pos))),
+                          Math.min(...landAt.map((c) => distance(state, a, c.pos))) -
+                          Math.min(...landAt.map((c) => distance(state, b, c.pos))),
                       )[0]!
                     : shores[0]!;
                   issue({ type: 'DISEMBARK', unitId: passenger.id, target: landing });
