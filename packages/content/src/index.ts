@@ -125,6 +125,9 @@ export const BALANCE = z.object({
     victoryGold: points,
   }).strict(),
   warWeariness: z.object({ maxPenalty: turns, defenderGraceTurns: turns }).strict(),
+  /** How computer courts score a city site: food counts foodWeight times, the second ring outerRingPercent as much as the first,
+   * and a site with fewer than feedingPlots tiles of 2+ food within two tiles loses shortfallPenalty per missing plot. */
+  settlement: z.object({ foodWeight: points, outerRingPercent: percent, feedingPlots: points, shortfallPenalty: points }).strict(),
   culture: z.object({ greatPersonStep: points, milestoneTarget: points }).strict(),
   /** Domination: in a game of `spareFromCourts` or more civilizations, `sparedCapitals` original capitals may stay in other hands. */
   conquest: z.object({ sparedCapitals: turns, spareFromCourts: points }).strict(),

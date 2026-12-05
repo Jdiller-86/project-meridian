@@ -217,7 +217,30 @@ export function cityWorkforce(state: GameState, city: City) {
   const luxuries = RESOURCE_LIST.filter(r => r.category === 'luxury' && availableResource(state, civ.id, r.id) > 0);
   const warWeariness = Math.min(BALANCE.warWeariness.maxPenalty, wearyWars(state, civ.id));
   const happyCap = Math.max(1, 3 + luxuries.length + buildingBonus(city.buildings, 'happiness') - warWeariness);
-  return { plots, happyCap, workers: Math.min(city.population, happyCap, plots.length) };
+  const workers = Math.min(city.population, happyCap, plots.length);
+  if (!civ.isHuman && city.focus !== 'production') keepGrowing(state, city, civ, plots, workers);
+  return { plots, happyCap, workers };
+}
+
+/**
+ * In a computer court's city not told to favor production, citizens keep at least one food to spare when its land
+ * allows it: the lowest-food worked plot gives way to the best-fed idle plot until the city can grow.
+ * Locked plots stay worked. Reorders `plots` so the first `workers` entries are the worked ones.
+ */
+function keepGrowing(state: GameState, city: City, civ: Civilization, plots: ReturnType<typeof rankedCitizenPlots>, workers: number) {
+  const center = state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!;
+  const need = city.population * 2 + 1 - Math.max(2, tileYields(center, civ, city).food);
+  let food = plots.slice(0, workers).reduce((sum, p) => sum + p.yields.food, 0);
+  while (food < need) {
+    let out = -1, into = -1;
+    for (let i = 0; i < workers; i++)
+      if (!plots[i]!.locked && (out < 0 || plots[i]!.yields.food < plots[out]!.yields.food)) out = i;
+    for (let i = workers; i < plots.length; i++)
+      if (into < 0 || plots[i]!.yields.food > plots[into]!.yields.food) into = i;
+    if (out < 0 || into < 0 || plots[into]!.yields.food <= plots[out]!.yields.food) return;
+    food += plots[into]!.yields.food - plots[out]!.yields.food;
+    [plots[out], plots[into]] = [plots[into]!, plots[out]!];
+  }
 }
 
 /**
