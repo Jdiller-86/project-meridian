@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { CIVS_BY_ID } from '@meridian/content';
 import { established } from './established.js';
 import { computeCityYields } from '../src/index.js';
 
 describe('England', () => {
-  it('earns +2 trade per worked Coast tile from the Medieval era, not before', () => {
+  it('earns its coast trade per worked Coast tile from the Medieval era, not before', () => {
     const state = established(9, undefined, undefined, 2, 'england');
     const civ = state.civs.find(c => c.templateId === 'england')!;
     const city = Object.values(state.cities).find(c => c.ownerCivId === civ.id)!;
@@ -14,6 +15,7 @@ describe('England', () => {
     civ.era = 1;
     const ancient = computeCityYields(state, city).trade;
     civ.era = 2;
-    expect(computeCityYields(state, city).trade).toBe(ancient + 2);
+    expect(computeCityYields(state, city).trade).toBe(ancient + CIVS_BY_ID.england!.effects.coastGold!);
+    expect(CIVS_BY_ID.england!.effects.coastGold).toBe(3);
   });
 });

@@ -46,3 +46,18 @@ it('lets a safe city host a festival to finish the cultural path and earn a Grea
   const ready = applyCommand(state,order).nextState;
   expect(applyCommand(ready,{type:'END_TURN',civId:civ.id}).nextState.winner).toEqual({civId:civ.id,victoryType:'cultural'});
 });
+
+it('lets every city with a Market hold its own trade fair under an economic plan', () => {
+  const state = established(123), civ = state.civs[0]!;
+  const city = Object.values(state.cities).find(c => c.ownerCivId === civ.id)!;
+  civ.aiVictoryPath = 'economic';
+  civ.isHuman = false;
+  civ.unlockedTechs.push('currency');
+  city.buildings = ['market']; city.productionQueue = [];
+  // Another of its cities already hosts a fair: each Market keeps its own program.
+  const other = structuredClone(city);
+  other.id = 'city_second'; other.isCapital = false; other.pos = {x: city.pos.x + 4, y: city.pos.y};
+  other.productionQueue = [{kind: 'project', id: 'trade_fair'}];
+  state.cities[other.id] = other;
+  expect(productionOrder(state, city, 'economic')).toMatchObject({type: 'SET_PRODUCTION', id: 'trade_fair'});
+});

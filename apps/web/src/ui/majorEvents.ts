@@ -1,5 +1,5 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { assessPeace, CULTURAL_TARGET, getTileVisibility, greatPersonThreshold, isEliminated, isPlayerSeat, offerBlock, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
+import { assessPeace, capitalsRequired, CULTURAL_TARGET, getTileVisibility, greatPersonThreshold, isEliminated, isPlayerSeat, offerBlock, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
 import { aimName, aimTerms } from './warTerms.js';
 import { diplomaticMotive } from './diplomaticMotive.js';
@@ -203,7 +203,9 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
           : (() => {
               const capitals = originalCapitalIds(state);
               const owned = capitals.filter(id => state.cities[id]?.ownerCivId === player).length;
-              return ' You hold ' + owned + ' of ' + capitals.length + ' original capitals. Domination requires every original capital; ordinary towns do not block it.';
+              const needed = capitalsRequired(capitals.length);
+              return ' You hold ' + owned + ' of ' + capitals.length + ' original capitals. Domination requires ' +
+                (needed < capitals.length ? needed + ' of them' : 'every original capital') + '; ordinary towns do not block it.';
             })();
         report(title, city.name + (peaceful ? ' has pledged allegiance to ' : ' is now under the control of ') +
           (nation(state, city.ownerCivId)?.name ?? 'the Barbarians') + '.' +

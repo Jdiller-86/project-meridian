@@ -64,6 +64,14 @@
     "raidersPerCamp": 2,
     "minimumCityDistance": 5
   },
+  "conquest": {
+    "sparedCapitals": 1,
+    "spareFromCourts": 5
+  },
+  "plans": {
+    "stalledConquestEra": 3,
+    "stalledConquestCapitalShare": 34
+  },
   "culture": {
     "greatPersonStep": 35,
     "milestoneTarget": 15

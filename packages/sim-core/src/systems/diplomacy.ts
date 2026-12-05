@@ -105,12 +105,6 @@ export function relationshipFactors(state: GameState, observer: string, other: s
   const rival = state.civs.find((c) => c.id === other)!;
   const pair = relation(state, observer, other);
   const gift = pair.giftTurns?.[other];
-  const military = (id: string) =>
-    Object.values(state.units).reduce(
-      (sum, u) =>
-        sum + (u.ownerCivId === id ? (UNITS_BY_ID[u.typeId]?.attack ?? 0) * (u.isArmy ? 3 : 1) : 0),
-      0,
-    );
   const threat = isVictoryThreat(state, rival);
   const sharedWar = state.civs.some(
     (c) =>
@@ -126,7 +120,8 @@ export function relationshipFactors(state: GameState, observer: string, other: s
     'Delegation': pair.delegations?.includes(other) ? 2 : 0,
     'Declared Friendship': (pair.friendshipUntil ?? 0) > state.turn ? 3 : 0,
     'Denunciation': (pair.denouncedUntil ?? 0) > state.turn ? -4 : 0,
-    'Military Strength': military(other) < military(observer) * 0.5 ? -2 : 0,
+    // Judged from the troops the court has seen and the garrisons its charted towns imply.
+    'Military Strength': knownPower(state, leader, rival) < civPower(state, observer) * 0.5 ? -2 : 0,
     'Peace Treaty / Shared War': hasActiveTruce(pair, state.turn) || pair.status === 'alliance' || sharedWar ? 2 : 0,
     'Victory Threat': threat ? -3 : 0,
     'Past War':
@@ -265,7 +260,7 @@ export function recordRivalAlarm(state: GameState, civ: Civilization): SimEvent[
 export function isVictoryThreat(state: GameState, civ: Civilization, observer?: Civilization): boolean {
   const progress = victoryProgress(state, civ);
   return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 3 ||
-    progress.cultural >= 0.5 || progress.economic >= 0.75 || progress.capitalShare >= 0.75 || progress.domination >= 0.75 ||
+    progress.cultural >= 0.5 || progress.economic >= 0.75 || progress.capitalGoal >= 0.75 || progress.domination >= 0.75 ||
     progress.tech >= 0.75 ||
     Object.values(state.cities).some(c => c.ownerCivId === civ.id &&
       // The World Bank broadcasts construction and the standings identify the UN's owner.

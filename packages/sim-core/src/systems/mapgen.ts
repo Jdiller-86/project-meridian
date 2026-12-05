@@ -292,6 +292,8 @@ export function createInitialGameState(
       visibleBitset: createEmptyBitset(tileCount),
     };
   }
+  const givenLuxuries = new Set<string>();
+  const fertileTerrain = (t: string) => t === 'grassland' || t === 'plains';
   const civs = roster.map((def, i) => {
     const civ = civilization(def.id),
       pos = capitals[i]!;
@@ -334,9 +336,21 @@ export function createInitialGameState(
     } else {
       spawn('unit_' + def.id + '_settler_1', civ, 'settler', pos);
     }
-    const luxury = RESOURCE_LIST.filter((r) => r.category === 'luxury')[i]!;
-    const luxuryTile = ring.find(t => isPassableLand(t.terrain) && luxury.validTerrains.includes(t.terrain)) ?? ring[2]!;
-    if (!isPassableLand(luxuryTile.terrain) || !luxury.validTerrains.includes(luxuryTile.terrain)) luxuryTile.terrain = luxury.validTerrains[0]!;
+    // Each capital gets a luxury that suits its own land, on a tile that still feeds the city.
+    // (Assigning luxuries by seat once forced gems onto foodless hills beside every third capital.)
+    const luxuries = RESOURCE_LIST.filter((r) => r.category === 'luxury');
+    const feeds = (t: Tile) => isPassableLand(t.terrain) && (TERRAIN_BY_ID[t.terrain]?.food ?? 0) > 0 && !t.resource;
+    const fits = luxuries.map((lux, k) => ({
+      lux, order: (k - i + luxuries.length) % luxuries.length, taken: givenLuxuries.has(lux.id),
+      tile: ring.find(t => feeds(t) && lux.validTerrains.includes(t.terrain)),
+    })).sort((p, q) => Number(!p.tile) - Number(!q.tile) || Number(p.taken) - Number(q.taken) || p.order - q.order);
+    let luxury = fits[0]!.lux, luxuryTile = fits[0]!.tile;
+    if (!luxuryTile) {
+      luxury = luxuries.find(l => !givenLuxuries.has(l.id) && l.validTerrains.some(fertileTerrain)) ?? luxuries.find(l => l.validTerrains.some(fertileTerrain))!;
+      luxuryTile = ring.find(t => isPassableLand(t.terrain) && !t.resource) ?? ring[2]!;
+      luxuryTile.terrain = luxury.validTerrains.find(fertileTerrain)!;
+    }
+    givenLuxuries.add(luxury.id);
     luxuryTile.resource = luxury.id;
     let foodPlots = ring.filter(fertile).length;
     for (const tile of ring) {

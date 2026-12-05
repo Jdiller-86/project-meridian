@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  buildThreatMap, canLaunch, cityWorkforce, workshopTurns, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getTileIndex, hasBit,
+  buildThreatMap, canLaunch, capitalsRequired, cityWorkforce, workshopTurns, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getTileIndex, hasBit,
   isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, relation, victoryStageReport,
   type City, type Civilization, type GameState, type ProductionOrder,
 } from '@meridian/sim-core';
@@ -202,13 +202,14 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
       {nextStep:'Keep your cities producing culture to attract the next Great Person.'};
   });
 
-  const dominationLevel = capitals.length && held === capitals.length ? 9 : captured && held === capitals.length - 1 ? 6 :
+  const capitalsNeeded = capitalsRequired(capitals.length);
+  const dominationLevel = capitals.length && held >= capitalsNeeded ? 9 : captured && held === capitalsNeeded - 1 ? 6 :
     captured > 1 ? 5 : captured ? 4 : nextCapital && landArmy >= 3 ? 3 : effects.horseMove ? 2 : 0;
-  const dominationReason = captured ? 'You control ' + held + ' of ' + capitals.length + ' original capitals.' :
+  const dominationReason = captured ? 'You control ' + held + ' of the ' + capitalsNeeded + ' original capitals domination needs.' :
     nextCapital && landArmy >= 3 ? 'You have ' + landArmy + ' land combat units and have charted an enemy capital.' :
     effects.horseMove ? 'Your mounted units gain movement, and your Knights gain attack.' : 'An original capital counts even after its owner moves the palace.';
   consider('domination',dominationLevel,dominationReason,() => {
-    if (held === capitals.length) return {nextStep:'Hold the original capitals through the end of your turn.'};
+    if (held >= capitalsNeeded) return {nextStep:'Hold the original capitals through the end of your turn.'};
     if (nextCapital) return {nextStep:'Rally land units to take the original capital at ' + nextCapital.name + '.',
       action:{kind:'map',cityId:nextCapital.id}};
     return {nextStep:'Scout the approaches to a rival’s original capital before committing troops.'};

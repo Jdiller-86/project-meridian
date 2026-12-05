@@ -5,7 +5,7 @@
     "color": "#b83227",
     "alwaysOnTrait": {
       "name": "All Roads Lead to Rome",
-      "description": "+1 Culture in the capital."
+      "description": "+1 Culture in the capital; Settlers train 30% faster."
     },
     "eraBonuses": {
       "ancient": "Free Writing",
@@ -50,7 +50,8 @@
       "capitalCulture": 1,
       "medievalArmyAttack": 1,
       "factoryProduction": 4,
-      "wonderDiscount": 0.5
+      "wonderDiscount": 0.5,
+      "settlerProduction": 0.3
     }
   },
   {
@@ -64,8 +65,8 @@
     "eraBonuses": {
       "ancient": "+1 Food on Desert/River",
       "medieval": "+1 Trade on Plains",
-      "industrial": "+2 Culture per Temple",
-      "modern": "+10% empire culture output"
+      "industrial": "+1 Culture per Temple",
+      "modern": "+5% empire culture output"
     },
     "startingTechs": [],
     "cityNames": [
@@ -106,8 +107,8 @@
       ],
       "riverDesertFood": 1,
       "medievalPlainsTrade": 1,
-      "templeCulture": 2,
-      "modernCulture": 0.1
+      "templeCulture": 1,
+      "modernCulture": 0.05
     }
   },
   {
@@ -122,7 +123,7 @@
       "ancient": "+1 Science on Coast, half-price Libraries",
       "medieval": "+1 Defense for Pikemen",
       "industrial": "+2 Science in Universities",
-      "modern": "+25% Science"
+      "modern": "+15% Science"
     },
     "startingTechs": [
       "alphabet"
@@ -161,7 +162,7 @@
       "coastScience": 1,
       "pikemanDefense": 1,
       "libraryDiscount": 0.5,
-      "modernScience": 0.25,
+      "modernScience": 0.15,
       "greatPersonThreshold": 180
     }
   },
@@ -224,11 +225,11 @@
     "color": "#8454a2",
     "alwaysOnTrait": {
       "name": "Royal Navy",
-      "description": "+1 Move for naval units"
+      "description": "+1 Move for naval units; Settlers train 30% faster."
     },
     "eraBonuses": {
       "ancient": "+1 Defense for Archers",
-      "medieval": "Half-cost Navigation, +2 Trade on Coast",
+      "medieval": "Half-cost Navigation, +3 Trade on Coast",
       "industrial": "+1 naval support",
       "modern": "Coastal trade multiplies with Banks"
     },
@@ -268,7 +269,8 @@
       "archerDefense": 1,
       "navigationDiscount": 0.5,
       "navalSupport": 1,
-      "coastGold": 2
+      "coastGold": 3,
+      "settlerProduction": 0.3
     }
   },
   {

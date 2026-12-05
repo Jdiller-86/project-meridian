@@ -125,7 +125,7 @@ describe('victory advice', () => {
     target.seenBy=[remaining!.id];
     player!.visibleBitset.fill(0);
     state.diplomacy[[player!.id,remaining!.id].sort().join('/')]={met:true,status:'war',contested:0,deals:[]};
-    expect(victoryAdvice(state)?.primary).toMatchObject({path:'domination',reason:expect.stringContaining('2 of 3')});
+    expect(victoryAdvice(state)?.primary).toMatchObject({path:'domination',reason:expect.stringContaining('2 of the 3')});
     expect(victoryAdvice(state)?.primary.nextStep).not.toContain(target.name);
     expect(victoryAdvice(state)?.primary.action).toBeUndefined();
     player!.visibleBitset.fill(-1);

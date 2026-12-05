@@ -257,7 +257,10 @@ export function productionOrder(
   );
   for (const b of builds.buildings) {
     if (b.program) {
-      if (threat > garrison || s.conquestOnly || cities.some(c => c.id !== city.id && c.productionQueue.some(p => p.id === b.id))) continue;
+      // Each venue (Market, Temple, Library) hosts its own program on its own cooldown, so every
+      // eligible city may run one at once: limiting the empire to one city starved the economic and
+      // cultural plans, whose finish depends on these programs, while science did not need them.
+      if (threat > garrison || s.conquestOnly) continue;
       const finish =
         b.program.yield === 'culture'
           ? plan === 'cultural' && civ.culturalMilestones < CULTURAL_TARGET
@@ -417,6 +420,25 @@ function moveToward(
     if (path.length) return { type: 'MOVE_UNIT', unitId: u.id, path };
   }
 }
+const isProposal = (cmd: GameCommand) =>
+  cmd.type === 'OFFER_PEACE' || cmd.type === 'OFFER_ALLIANCE' || cmd.type === 'DEMAND_TRIBUTE' ||
+  cmd.type === 'TRADE_DEAL' || cmd.type === 'DECLARE_FRIENDSHIP' || cmd.type === 'PROPOSE_DIPLOMACY';
+
+/**
+ * The world as a court can see it: other nations' units stand only where its own sight reaches.
+ * The AI decides from this view, so it never plans around troops a player in its seat could not see;
+ * its orders still resolve against the real world, where hidden troops can block them.
+ */
+export function aiView(state: GameState, civId: string): GameState {
+  const civ = state.civs.find((c) => c.id === civId);
+  if (!civ) return state;
+  const W = state.map.width;
+  const units: GameState['units'] = {};
+  for (const [id, unit] of Object.entries(state.units))
+    if (unit.ownerCivId === civId || hasBit(civ.visibleBitset, getTileIndex(unit.pos.x, unit.pos.y, W))) units[id] = unit;
+  return { ...state, units };
+}
+
 export function runAiTurn(
   initial: GameState,
   onCommand?: (result: CommandResult) => void,
@@ -426,22 +448,53 @@ export function runAiTurn(
     plan?: VictoryPath;
     /** Never start a war; fight only those declared on this court. */
     peaceful?: boolean;
+    /** Observes each order as issued, with its result (audits such as the fog-honesty probe). */
+    onIssue?: (cmd: GameCommand, result: CommandResult) => void;
   },
 ): CommandResult {
   if (initial.winner) return { nextState: initial, events: [] };
-  let state = initial;
   const civ = initial.civs[initial.activeCivIndex]!,
     civId = civ.id;
+  let real = initial;
+  let state = aiView(real, civId);
   const events: SimEvent[] = [];
+  // Units that bumped into troops hidden in the fog: they stop for the turn, as a player's would.
+  const blocked = new Set<string>();
   const issue = (cmd: GameCommand | undefined) => {
     if (!cmd) return;
+    if (cmd.type === 'MOVE_UNIT' && blocked.has(cmd.unitId)) return;
+    if (cmd.type === 'MOVE_UNIT' && !cmd.queue) {
+      // A route planned earlier in the turn can start where the unit used to stand.
+      const mover = state.units[cmd.unitId];
+      if (mover && cmd.path[0] && distance(state, mover.pos, cmd.path[0]) !== 1) {
+        const dest = cmd.path[cmd.path.length - 1]!;
+        const route = reachablePath(getReachableTiles(state, mover.id), dest);
+        if (!route.length) return;
+        cmd = { ...cmd, path: route };
+      }
+    }
     if (cmd.type === 'DECLARE_WAR' && options?.peaceful) return;
     if (cmd.type === 'DECLARE_WAR') {
       const aim = strategicWarAim(state,cmd.civId,cmd.targetCivId,cmd.motive);
       if (aim) cmd = {...cmd,aim};
     }
-    const result = applyCommand(state, cmd);
-    state = result.nextState;
+    const result = applyCommand(real, cmd);
+    options?.onIssue?.(cmd, result);
+    real = result.nextState;
+    state = aiView(real, civId);
+    // The court predicts another court's answer from what it can see; that court weighs its
+    // whole army. A refused proposal is the other court saying no, not an invalid order.
+    if (cmd.type === 'MOVE_UNIT' && result.events.some((e) => e.type === 'COMMAND_REJECTED') &&
+        cmd.path.some((p) => Object.values(result.nextState.units).some((u) =>
+          u.ownerCivId !== civId && u.pos.x === p.x && u.pos.y === p.y && !state.units[u.id]))) {
+      blocked.add(cmd.unitId);
+      onCommand?.({ ...result, events: [] });
+      return;
+    }
+    if (isProposal(cmd) && result.events.some((e) => e.type === 'COMMAND_REJECTED')) {
+      onCommand?.({ ...result, events: [] });
+      return;
+    }
     events.push(...result.events);
     onCommand?.(result);
   };
@@ -1126,7 +1179,7 @@ export function runAiTurn(
         const opponent = state.civs.find(c => c.id === activeOp.targetCivId)!;
         // Use the position the court assessed before this turn's forces merged or moved.
         const recovery = plan === 'cultural' && objective && isVisible(initial, objective.pos)
-          ? culturalObjective(initial, initial.civs[initial.activeCivIndex]!) : undefined;
+          ? culturalObjective(aiView(initial, civId), initial.civs[initial.activeCivIndex]!) : undefined;
         const motive = recovery?.recoverable && recovery.host.id === objective?.id ? 'united-nations' :
           opponent.arrivalTurn !== undefined && objective?.id === 'city_' + opponent.templateId + '_1' ? 'intercept-launch' : 'territorial-prize';
         if (style === 'Aggressive' || plan === 'domination') {
@@ -1743,5 +1796,5 @@ export function runAiTurn(
     }
   }
   issue({ type: 'END_TURN', civId });
-  return { nextState: state, events };
+  return { nextState: real, events };
 }

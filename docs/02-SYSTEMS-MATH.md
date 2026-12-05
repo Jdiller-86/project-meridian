@@ -145,7 +145,7 @@ The 37 technologies span four eras. Researching the first technology in a new er
 | Ancient | 10 | 25–60 |
 | Medieval | 9 | 100–205 |
 | Industrial | 9 | 250–490 |
-| Modern | 9 | 395–1,400 |
+| Modern | 9 | 395–2,500 |
 
 Construction and University lead to Monarchy. A civilian economy can enter Modern through Economics, Engineering and Electricity. A military economy can enter through Steam Power, Rifling and Combustion. Democracy and Mass Production lead to Radio and the final government choice.
 

@@ -51,6 +51,7 @@ import {
   type PlayerCommand,
   type SimEvent,
   type WorldType,
+  ECONOMIC_TARGET,
 } from './src/index.js';
 import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateBehaviorTargets, evaluateHumanRelations, evaluateOutcomeTargets, HUMAN_RELATION_TARGETS, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
 import { rotatedRoster } from './bench/rotation.js';
@@ -75,6 +76,8 @@ const { values } = parseArgs({
     worker: { type: 'string', default: '' },
     /** Folder of exported .meridian.json saves for --suite calibrate. */
     saves: { type: 'string', default: '' },
+    /** First seed. Gates use 2026; tuning should be confirmed on a second range so it is not fitted to one set of maps. */
+    seed: { type: 'string', default: '2026' },
   },
 });
 type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced' | 'exploiter' | 'adaptive';
@@ -228,7 +231,11 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       if (pair.status === 'war') {
         // A court that is winning names a price; a human pays it when it is affordable.
         const terms = assessPeace(state, rival.id, civId);
-        const peaceBudget = style === 'scholar' ? civ().gold : civ().gold / 2;
+        // An economic player saving for the World Bank protects that reserve, as the computer's
+        // economic plan does: it waits out the war rather than paying for peace from the bank fund.
+        const reserving = focus === 'economic' && civ().unlockedTechs.includes('economics') &&
+          civ().gold >= ECONOMIC_TARGET * 0.2;
+        const peaceBudget = style === 'scholar' ? civ().gold : reserving ? 0 : civ().gold / 2;
         const gold = !terms.accept && terms.price <= peaceBudget ? terms.price : 0;
         const holdWar = exploit && state.turn - (pair.pastWarTurn ?? state.turn) < 5;
         if (!holdWar && !peaceBlock(state, civId, rival.id, gold)) {
@@ -583,6 +590,7 @@ type BatchConfig = {
   proxy: ProxyStyle;
   rotate?: boolean;
   quiet?: boolean;
+  seedBase?: number;
 };
 type Victory = { seed: number; turn: number; path: VictoryPath; human: boolean; seat: number; civId: string; civ: string; templateId: string };
 type RejectedSample = { seed: number; turn: number; commandType: string; reason: string };
@@ -610,7 +618,7 @@ function playGame(cfg: BatchConfig, game: number) {
   const otherPlayers: string[] = [];
   const startPolicy = startPolicyFor(cfg.proxy);
   let state = createInitialGameState(
-    2026 + game,
+    (cfg.seedBase ?? 2026) + game,
     cfg.width,
     cfg.height,
     cfg.civCount,
@@ -949,6 +957,9 @@ if (values.worker) {
     // The adaptive player chooses its peaceful path from its civilization and map, as real
     // players do. At 48 games a fair seat (one in six) reads under four wins 3% of the time.
     { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['adaptive'], minWin: 0.08, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 48, playerCiv: 'each' },
+    // King gives the computer courts a head start, so the same adaptive player must win less often
+    // than at Prince. The cap is the gate: a King cell at Prince's rate means the handicap does nothing.
+    { label: 'King    36x36 6c Continents', difficulty: 'King', civCount: 6, worldType: 'Continents', archetypes: ['adaptive'], minWin: 0, maxWin: 0.3, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
     { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['exploiter'], minWin: 0, maxWin: 0.7, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
   ];
   let failed = 0;
@@ -1060,7 +1071,7 @@ if (values.worker) {
   console.log(JSON.stringify({ suite: 'calibrate', proxy: proxyStyle, rows, meanGap,
     reading: 'gap = real player minus simulated player, in share of AI rivals beaten. Above +0.15: real players outpace the proxy, so true win rates are likely higher than the bench reports; below -0.15: lower.' }, null, 2));
 } else {
-  const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate });
+  const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate, seedBase: Number(values.seed) });
   const outcomeFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
   // Behaviour targets judge the AI itself, so they apply to AI-only runs.
   const behaviourFailures = games >= 50 && proxy === 'none' ? evaluateBehaviorTargets(result) : [];

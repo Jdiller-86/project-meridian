@@ -82,6 +82,24 @@ can target the scouted host city if it has a field force, a route and freedom
 to attack under its current treaties. Otherwise it chooses among its remaining
 victories and directs research and production toward that goal.
 
+An Aggressive leader's style normally pulls it toward conquest. Once it reaches the
+third era holding under a third of the original capitals
+(`balance.json` → `plans`), that pull lapses and it weighs the peaceful paths on
+their merits, so a stalled conqueror does not spend the late game on a war it is
+not winning.
+
+**What a court can see.** Every decision in a computer turn is made from the
+court's own view of the world (`aiView` in `ai/utilityAI.ts`): other nations'
+units exist only where its sight reaches. Its orders still resolve against the
+real map, so a hidden unit can block a move, just as it would for the player.
+Opinions of a rival's military read the same estimate as war planning
+(`knownPower`). Because a court cannot see the other side's whole army, a peace,
+alliance, tribute, trade or friendship proposal (or an offer to the player) can be refused;
+that is the other side's answer, not an invalid order. A unit that bumps into hidden troops
+stops for the turn. Terrain is not fogged: an AI plans
+routes over the true map, because fogged pathfinding made unexplored ocean look
+walkable and broke overseas invasions.
+
 A science contender researches University to improve its science output, then
 Rocketry so it can build Apollo while researching the later ship technologies.
 After Space Flight, it compares when each safe workshop can
