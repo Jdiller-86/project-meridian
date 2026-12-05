@@ -168,6 +168,8 @@ score = basePriority * eraNeedWeight * personalityMult * urgencyBoost
 - **Urgency Overrides:**
   - If `city.garrisonStrength < threatInRadius(3)`, multiply best defensive unit score by `4.0`.
   - If `civ.cityCount < targetCitiesForEra` and `city.pop >= 2` and a valid settle site exists within `8` tiles, multiply `Settler` score by `3.0`.
+  - **Choosing the site (`settlement` in `balance.json`):** a candidate scores its two-tile radius from real tile yields, counting food `foodWeight` (2) times and the outer ring at `outerRingPercent` (60%). Tiles another city already holds count nothing; tiles another known city will also reach count half. A site with fewer than `feedingPlots` (4) tiles of 2+ food loses `shortfallPenalty` (6) per missing plot.
+  - **Keeping AI towns growing:** a computer city not set to production focus keeps at least +1 food when its land allows, swapping its lowest-food worked tile for the best-fed idle one. AI towns below population 4 keep balanced focus while building wonders. Player cities are unaffected.
   - If `civ.hasUnconnectedResource` is blocked only by a border expand, boost `Temple` / `Library` by `2.2`.
 
 ### Tactical Unit & Army AI

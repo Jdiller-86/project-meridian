@@ -342,6 +342,45 @@ describe('Six-civ utility turns and diplomacy', () => {
     const picked = settleSite(s, rome.pos, rome.ownerCivId)!;
     expect(Math.max(Math.abs(picked.x - 3), Math.abs(picked.y - 10))).toBeLessThanOrEqual(1);
   });
+  it('settles where a city can grow: food land over equally rich production land', () => {
+    const { s, rome, tile } = fixture();
+    const w = s.map.width;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      tile((w - 5 + dx) % w, 10 + dy).terrain = (dx + dy) % 2 ? 'hills' : 'forest';
+      tile(5 + dx, 10 + dy).terrain = 'grassland';
+    }
+    s.civs[0]!.exploredBitset.fill(-1);
+    const picked = settleSite(s, rome.pos, rome.ownerCivId)!;
+    expect(chebyshevDistance(picked, { x: 5, y: 10 }, w)).toBeLessThanOrEqual(1);
+  });
+  it('does not count land another city already holds toward a site', () => {
+    const { s, rome, egypt, tile } = fixture();
+    const w = s.map.width;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      Object.assign(tile(6 + dx, 10 + dy), { terrain: 'grassland', ownerCityId: egypt.id });
+      tile((w - 6 + dx) % w, 10 + dy).terrain = 'grassland';
+    }
+    s.civs[0]!.exploredBitset.fill(-1);
+    const picked = settleSite(s, rome.pos, rome.ownerCivId)!;
+    // The free grassland to the west wins over the land Egypt already works to the east.
+    expect(chebyshevDistance(picked, { x: w - 6, y: 10 }, w)).toBeLessThan(chebyshevDistance(picked, { x: 6, y: 10 }, w));
+  });
+  it("keeps a computer court's balanced city growing when its land allows, and leaves the player's choice alone", () => {
+    const { s, rome } = fixture();
+    const civ = s.civs.find(c => c.id === rome.ownerCivId)!;
+    rome.population = 2;
+    rome.focus = 'balanced';
+    rome.lockedTiles = [];
+    const owned = s.map.tiles.filter(t => t.ownerCityId === rome.id && (t.x !== rome.pos.x || t.y !== rome.pos.y));
+    owned.forEach((t, i) => Object.assign(t, { terrain: i < 2 ? 'grassland' : 'forest', improvement: null, hasRiver: false }));
+    civ.isHuman = true;
+    const player = computeCityYields(s, rome).netFood;
+    civ.isHuman = false;
+    expect(player).toBeLessThanOrEqual(0);
+    expect(computeCityYields(s, rome).netFood).toBeGreaterThanOrEqual(1);
+    rome.focus = 'production';
+    expect(computeCityYields(s, rome).netFood).toBe(player);
+  });
   it('values a strategic deposit only after scouting it and learning its reveal technology', () => {
     const { s, rome, tile } = fixture();
     const civ = s.civs[0]!;

@@ -40,6 +40,7 @@ import {
   isProductionAvailable,
   getAvailableTechs,
   computeEmpireIncome,
+  tileYields,
   workshopTurns,
 } from '../systems/economy.js';
 import { armyCandidates, canDisembark, canEmbark, findPath, getReachableTiles, getTileMoveCost, reachablePath } from '../systems/pathfinding.js';
@@ -90,20 +91,35 @@ export function settleSite(s: GameState, origin: GridCoord, civId: string): Grid
     if (knownSettlementLand(s, civ, p, cities) && !hostiles.some(h => distance(s, h.pos, p) <= 1)) {
       let score = -distance(s, origin, p) * 0.5;
       if (hostiles.some(h => distance(s, h.pos, p) <= 2)) score -= 20;
-      for (const ring of [p, ...getNeighbors8(p, s.map.width, s.map.height)]) {
-        const index = getTileIndex(ring.x, ring.y, s.map.width);
+      // A city grows only on food: each citizen eats two. Score the two-tile radius it will work,
+      // weighting food, and mark down a site with too few plots that feed a citizen on their own.
+      const { foodWeight, outerRingPercent, feedingPlots, shortfallPenalty } = BALANCE.settlement;
+      let feeding = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const y = p.y + dy;
+        if (y < 0 || y >= s.map.height) continue;
+        const index = getTileIndex(wrapX(p.x + dx, s.map.width), y, s.map.width);
+        const ring = Math.max(Math.abs(dx), Math.abs(dy)) === 2 ? outerRingPercent / 100 : 1;
+        const plot = { x: wrapX(p.x + dx, s.map.width), y };
+        // Land another city already holds feeds nobody new; land a neighbor will also reach is shared.
+        if (hasBit(civ.exploredBitset, index) && s.map.tiles[index]!.ownerCityId) continue;
+        const weight = cities.some(c => distance(s, c.pos, plot) <= 2) ? ring / 2 : ring;
         if (!hasBit(civ.exploredBitset, index)) {
-          score += 2; // Neutral yield estimate until this part of the city radius is scouted.
+          score += 3 * weight; // Neutral yield estimate until this part of the city radius is scouted.
+          if (ring === 1) feeding += 0.5;
           continue;
         }
         const rt = s.map.tiles[index]!;
-        const def = TERRAIN_BY_ID[rt.terrain]!;
-        score += def.food + def.prod + def.trade;
+        const yields = tileYields(rt, civ);
+        if (yields.food >= 2) feeding += weight === ring ? 1 : 0.5;
+        let value = yields.food * foodWeight + yields.prod + yields.trade;
         const resource = rt.resource && RESOURCES_BY_ID[rt.resource];
-        if (resource && (!resource.revealTech || techs.includes(resource.revealTech))) score += 4;
-        if (hasBit(civ.visibleBitset, index) && rt.hasBarbarianCamp) score -= 12;
-        if (maritime && rt.terrain === 'coast') score += 2;
+        if (resource && (!resource.revealTech || techs.includes(resource.revealTech))) value += 2;
+        if (maritime && rt.terrain === 'coast') value += 2;
+        score += value * weight;
+        if (ring === 1 && hasBit(civ.visibleBitset, index) && rt.hasBarbarianCamp) score -= 12;
       }
+      score -= Math.max(0, feedingPlots - feeding) * shortfallPenalty;
       if (score > bestScore) {
         bestScore = score;
         bestSite = p;
@@ -782,7 +798,8 @@ export function runAiTurn(
         ? affordableDefender(currentCiv, available.units, canFund) : undefined;
       if (emergency) issue({ type: 'BUY_UNIT', cityId: city.id, unitTypeId: emergency.id });
       const focus =
-        project?.kind === 'wonder' || project?.kind === 'project' || cityThreat > 0
+        // A town keeps growing while it builds a wonder; a threatened city still mans the workshops.
+        cityThreat > 0 || ((project?.kind === 'wonder' || project?.kind === 'project') && city.population >= 4)
           ? 'production'
           : city.population === 1
             ? 'food'

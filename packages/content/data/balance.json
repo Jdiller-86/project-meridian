@@ -75,5 +75,11 @@
   "culture": {
     "greatPersonStep": 35,
     "milestoneTarget": 15
+  },
+  "settlement": {
+    "foodWeight": 2,
+    "outerRingPercent": 60,
+    "feedingPlots": 4,
+    "shortfallPenalty": 6
   }
 }
