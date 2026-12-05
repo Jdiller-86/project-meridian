@@ -378,9 +378,10 @@ describe('the AI war planner', () => {
     arm(state, rival.id, 12, 'warrior');
     expect(warDesire(state, rival, human).powerRatio).toBeGreaterThan(before.powerRatio!);
   });
-  it('denounces instead of declaring on a court someone else just invaded', () => {
+  it('warns a near-winner instead of piling on when someone else just invaded it', () => {
     const { state, human, rival, third } = court();
     state.turn = 80;
+    human.culturalMilestones = BALANCE.culture.milestoneTarget - 3;
     arm(state, rival.id, 16);
     rival.visibleBitset.fill(-1);
     state.diplomacy[pairKey(human.id, rival.id)]!.memories = { [rival.id]: [{ kind: 'refused_tribute', change: -10, until: state.turn + 20 }] };
