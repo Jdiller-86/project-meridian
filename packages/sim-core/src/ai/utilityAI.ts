@@ -26,7 +26,7 @@ import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
 import { assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
 import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/warAims.js';
-import { declarationMotive, warDesire } from './warPlanning.js';
+import { declarationMotive, freshlyInvaded, warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
   cityWorkforce,
@@ -429,7 +429,7 @@ export function runAiTurn(
   const events: SimEvent[] = [];
   const issue = (cmd: GameCommand | undefined) => {
     if (!cmd) return;
-    if (cmd.type === 'DECLARE_WAR' && options?.peaceful) return;
+    if (cmd.type === 'DECLARE_WAR' && (options?.peaceful || freshlyInvaded(state, cmd.civId, cmd.targetCivId))) return;
     if (cmd.type === 'DECLARE_WAR') {
       const aim = strategicWarAim(state,cmd.civId,cmd.targetCivId,cmd.motive);
       if (aim) cmd = {...cmd,aim};

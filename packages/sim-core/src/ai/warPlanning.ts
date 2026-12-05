@@ -13,6 +13,18 @@ import {
 import { hasBit, knowsCity } from '../systems/visibility.js';
 import { isEliminated, victoryProgress } from '../systems/victory.js';
 
+/**
+ * A court attacked by another invader in the last few turns is not fair game for a second
+ * declaration yet: the world sees the first war before others join it. Rivals may still
+ * denounce and prepare, so the coming pile-on is telegraphed rather than instant.
+ */
+export function freshlyInvaded(state: GameState, civId: string, targetId: string) {
+  return state.civs.some(c => {
+    if (c.id === civId || c.id === targetId || c.templateId === 'barbarians') return false;
+    const war = relation(state, targetId, c.id);
+    return war.status === 'war' && war.aggressor === c.id && state.turn - (war.pastWarTurn ?? -Infinity) < BALANCE.peace.pileOnTurns;
+  });
+}
 const best = (state: GameState, civ: Civilization) => Math.max(...Object.values(victoryProgress(state, civ)));
 
 /**
@@ -129,13 +141,7 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     !isEliminated(state, c) && atWar(state, civ.id, c.id)).length;
   const targetDistracted = state.civs.some(c => c.id !== civ.id && c.id !== target.id && c.templateId !== 'barbarians' &&
     !isEliminated(state, c) && relation(state, civ.id, c.id).met && atWar(state, target.id, c.id));
-  // A court that was attacked in the last few turns is not fair game for a second invader yet:
-  // the world sees the first war before others decide to join it.
-  const freshlyInvaded = state.civs.some(c => {
-    if (c.id === civ.id || c.id === target.id || c.templateId === 'barbarians') return false;
-    const war = relation(state, target.id, c.id);
-    return war.status === 'war' && war.aggressor === c.id && state.turn - (war.pastWarTurn ?? -Infinity) < BALANCE.peace.pileOnTurns;
-  });
+  const freshly = freshlyInvaded(state, civ.id, target.id);
   const inspected = theirs.filter(c => hasBit(civ.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width)));
   const unwalled = inspected.filter(c => !c.buildings.includes('city_walls') &&
     chebyshevDistance(c.pos, own[0]!.pos, state.map.width) <= 10).length;
@@ -152,7 +158,7 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     'Lost cities': heldFoundedCities(state, civ.id, target.id) * 3,
     // Deny a runaway, unless this court is the one closer to winning: then it races instead.
     'Victory threat': threat && best(state, target) > best(state, civ) ? 3 : 0,
-    'Target distracted': freshlyInvaded ? -6 : targetDistracted ? 1.5 : 0,
+    'Target distracted': freshly ? 0 : targetDistracted ? 1.5 : 0,
     'Other fronts': -4 * otherWars,
     'Spoils': Math.min(3, unwalled * 0.5 + prizes * 0.5 + prizeResources * 0.75),
     'Temperament': ((leader?.military ?? 1) - 1) * 5 + (leader?.style === 'Aggressive' ? 1.5 : 0) + mood.boldness,

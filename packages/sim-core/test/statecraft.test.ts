@@ -17,6 +17,7 @@ import {
   runAiTurn,
   siteDefense,
   temperament,
+  freshlyInvaded,
   warDesire,
   wearyWars,
   type GameState,
@@ -331,14 +332,17 @@ describe('the AI war planner', () => {
     expect(warDesire(state, rival, human).score).toBe(-Infinity);
   });
 
-  it('holds back from a court another invader attacked in the last few turns', () => {
+  it('lets a second invader denounce but not declare for a few turns after the first war', () => {
     const { state, human, rival, third } = court();
     state.turn = 80;
     const war = state.diplomacy[pairKey(human.id, third.id)]!;
     Object.assign(war, { status: 'war', aggressor: third.id, pastWarTurn: state.turn - 1 });
     const fresh = warDesire(state, rival, human);
-    expect(fresh.factors['Target distracted']).toBe(-6);
+    expect(fresh.factors['Target distracted']).toBe(0);
+    expect(freshlyInvaded(state, rival.id, human.id)).toBe(true);
+    expect(freshlyInvaded(state, third.id, human.id)).toBe(false);
     state.turn = war.pastWarTurn! + BALANCE.peace.pileOnTurns;
+    expect(freshlyInvaded(state, rival.id, human.id)).toBe(false);
     expect(warDesire(state, rival, human).factors['Target distracted']).toBe(1.5);
     expect(warDesire(state, rival, human).score).toBeGreaterThan(fresh.score);
   });
