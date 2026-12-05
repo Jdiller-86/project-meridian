@@ -271,6 +271,10 @@ export function assessPeace(state: GameState, decider: string, other: string): P
     return { desire, accept: false, price: 0, reason: 'The court will not discuss peace so soon after hostilities began.' };
   desire = Math.round(desire * 10) / 10;
   if (desire >= 0) return { desire, accept: true, price: 0, reason: 'The court is ready to make peace.' };
+  // A court holding most of the world's capitals will not sell a war against another capital for gold.
+  if (!losingBadly && Object.values(state.cities).some(c => c.ownerCivId === rival.id && state.civs.some(o => c.id === 'city_' + o.templateId + '_1')) &&
+    victoryProgress(state, civ).capitalShare * 100 >= BALANCE.peace.conquerorHoldoutShare)
+    return { desire, accept: false, price: 0, reason: 'The court will not trade its conquest for gold.' };
   let price = Math.ceil(-desire) * BALANCE.peace.goldPerPoint * Math.max(1, civ.era);
   // A beaten court that cannot pay the full price can still sue for peace by
   // emptying its treasury, provided the victor is not set on annihilation.

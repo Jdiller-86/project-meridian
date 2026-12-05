@@ -286,6 +286,22 @@ describe('the palace and the battlefield', () => {
   });
 });
 
+describe('a conqueror near domination', () => {
+  it('will not sell a war against another capital holder for gold', () => {
+    const { state, human, rival, third } = court();
+    state.turn = 80;
+    arm(state, human.id, 16);
+    Object.assign(state.diplomacy[pairKey(human.id, rival.id)]!, { status: 'war', aggressor: human.id, pastWarTurn: state.turn - 10, warScore: { [human.id]: 6 } });
+    const before = assessPeace(state, human.id, rival.id);
+    expect(before.accept).toBe(false);
+    expect(before.price).toBeGreaterThan(0);
+    state.cities['city_' + third.templateId + '_1']!.ownerCivId = human.id;
+    const holdout = assessPeace(state, human.id, rival.id);
+    expect(holdout).toMatchObject({ accept: false, price: 0 });
+    expect(holdout.reason).toContain('will not trade its conquest');
+  });
+});
+
 describe('the space race has counterplay', () => {
   function grounded() {
     const { state, human, rival } = court();

@@ -226,5 +226,12 @@ All runs are 50 games on the reference map (ref), rotated seats (rot) and Standa
 | D | capturing a capital plunders 50% of the treasury | 27 | 4 / 0 / 6 | rot fails a behaviour gate; reverted |
 | E | a conqueror holding half the capitals wants war with any capital holder | 27 | 3 / 1 / 5 | pass, no gain; reverted |
 | F | conquerors may open wars from turn 45 (was 70) | 29 | 4 / 3 / 5 | ref resolves 76% (< 80%); reverted |
+| K | a court holding half the capitals refuses gold for peace with a capital holder (`peace.conquerorHoldoutShare` 50) | – | – | pass; **kept** |
+| L | an invasion (or a conqueror at war) builds one transport per six soldiers, up to 4; a missing transport is as urgent as a missing fleet | – | – | pass; **kept** |
+| M + N | the AI no longer retires a transport for a successor with no cargo (caravel to cruiser) | – | – | pass; **kept** |
+| K–N together | 200-game endgame probe: domination wins 16 → 27 of 200 | – | 9 / 5 / 7 | all pass; **kept** |
+| O | (loading tweak) | – | no gain | reverted |
 
 Findings: captured capitals are almost never retaken (1 retake in 31 captures). Conquest is slow, not fragile. Capitals rarely fall before turn 100–140. Leading conquerors often finish holding 4–5 of 6 capitals, with the last ones overseas or held by a civ they are at peace with, while a builder path finishes first around turn 170.
+
+After K–N, 47 of 51 missing capitals in near-domination games were overseas, and transports exist (about 1.3 per conqueror) but are rarely loaded (about 0.27). Loading is the next bottleneck.

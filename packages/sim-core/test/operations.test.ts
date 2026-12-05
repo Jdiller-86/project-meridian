@@ -3,6 +3,7 @@ import {
   applyCommand,
   getTileIndex,
   pairKey,
+  productionOrder,
   recomputeVisibility,
   restoreGameState,
   runAiTurn,
@@ -374,5 +375,30 @@ describe('Operational planning layer (Phase 3)', () => {
     }
     expect(captured).toBe(true);
     expect(current.cities.city_egypt_1!.ownerCivId).toBe(rome.id);
+  });
+});
+
+describe('invasion lift', () => {
+  it('builds troop ships in proportion to the army while an overseas invasion is planned', () => {
+    const state = established(2026, 44, 28, 2, 'rome', 'Prince');
+    const rome = state.civs[0]!;
+    const egypt = state.civs[1]!;
+    state.activeCivIndex = 0;
+    state.diplomacy[pairKey(rome.id, egypt.id)] = { status: 'peace', met: true, contested: 0, deals: [] };
+    for (const tile of state.map.tiles) tile.terrain = 'coast';
+    const city = state.cities.city_rome_1!;
+    state.map.tiles[getTileIndex(city.pos.x, city.pos.y, state.map.width)]!.terrain = 'plains';
+    rome.unlockedTechs.push('alphabet', 'navigation', 'bronze_working', 'iron_working');
+    city.population = 6;
+    city.buildings.push('library');
+    const template = state.units.unit_rome_warrior_1!;
+    state.units = { ship: { ...template, id: 'ship', typeId: 'caravel', pos: { x: (city.pos.x + 1) % state.map.width, y: city.pos.y }, cargoUnitIds: [] } };
+    for (let i = 0; i < 12; i++)
+      state.units['soldier_' + i] = { ...template, id: 'soldier_' + i, typeId: 'swordsman', pos: { ...city.pos }, cargoUnitIds: [] };
+    const order = () => productionOrder(state, city, 'domination');
+    expect(order()).not.toMatchObject({ id: 'caravel' });
+    state.diplomacy[pairKey(rome.id, egypt.id)]!.status = 'war';
+    rome.aiOperation = { kind: 'naval_invasion', targetCivId: egypt.id, targetCityId: 'city_egypt_1', stagingPos: { ...city.pos }, phase: 'attacking', startedTurn: state.turn };
+    expect(order()).toMatchObject({ type: 'SET_PRODUCTION', kind: 'unit', id: 'caravel' });
   });
 });
