@@ -85,6 +85,15 @@ import {
 // The same tile appears one map width farther along the isometric x axis each lap.
 const nearestColumn = (x: number, near: number, width: number) => x + Math.round((near - x) / width) * width;
 const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
+/** Unit nameplates let the map show through until the player points at them or their unit. */
+export const LABEL_FADE = {
+  /** Whole label at rest, and the paper plate behind its text. */
+  rest: 0.8, restPlate: 0.5,
+  /** Every unfocused label while the camera pans or zooms, so the moving map stays readable. */
+  moving: 0.3,
+  /** Milliseconds after the camera stops before labels return, and the ease time constant. */
+  settleMs: 220, easeMs: 110,
+} as const;
 // Place a hillside or stand of trees on the open side of a bend or fork.
 const riverBanks = Array.from({length: 16}, (_, edges) => {
   let x = 0, y = 0;
@@ -304,6 +313,8 @@ export class IsoMapView {
   private strategic = false;
   private windowKey = '';
   private hoverPoint?: ScreenPoint;
+  private cameraMovedAt = -Infinity;
+  private labelFadeAt = 0;
   private get zoom() {
     return this.camera.zoom;
   }
@@ -458,6 +469,7 @@ export class IsoMapView {
       const moved =
         this.world.x !== this.camera.x || this.world.y !== this.camera.y || oldZoom !== this.zoom;
       if (moved) {
+        this.cameraMovedAt = performance.now();
         this.world.position.set(this.camera.x, this.camera.y);
         this.world.scale.set(this.zoom);
       }
@@ -983,6 +995,7 @@ export class IsoMapView {
       if (unit.id === this.selectedUnitId || (this.selectedUnitId && unit.cargoUnitIds.includes(this.selectedUnitId)))
         this.selectionRing.position.copyFrom(footing.position);
     }
+    this.fadeUnitLabels(now);
     for (const [id, tween] of this.activeTweens) {
       if (now >= tween.startTime + tween.duration) this.activeTweens.delete(id);
     }
@@ -2619,6 +2632,25 @@ export class IsoMapView {
     cleanup(this.unitShadows, activeUnitKeys);
     cleanup(this.unitSprites, activeUnitKeys);
     cleanup(this.unitBadges, activeUnitKeys);
+  }
+
+  /** Ease each unit label toward full strength when it or its unit is in focus, and toward the map otherwise. */
+  private fadeUnitLabels(now: number) {
+    const elapsed = now - this.labelFadeAt;
+    this.labelFadeAt = now;
+    const step = this.reducedMotion.matches ? 1 : 1 - Math.exp(-Math.max(0, elapsed) / LABEL_FADE.easeMs);
+    const point = this.hoverPoint && { x: (this.hoverPoint.x - this.world.x) / this.zoom, y: (this.hoverPoint.y - this.world.y) / this.zoom };
+    const under = (obj: Container) => !!point && obj.getLocalBounds().containsPoint((point.x - obj.x) / obj.scale.x, (point.y - obj.y) / obj.scale.y);
+    const moving = this.isDragging || now - this.cameraMovedAt < LABEL_FADE.settleMs;
+    for (const { unit, badge, sprite } of this.visibleUnits) {
+      if (!badge.visible) continue;
+      const focused = badge.zIndex > 0 || unit.id === this.selectedUnitId || under(badge) || under(sprite);
+      const plate = badge.children[0]!;
+      const target = focused ? 1 : moving ? LABEL_FADE.moving : LABEL_FADE.rest;
+      const plateTarget = focused ? 1 : LABEL_FADE.restPlate;
+      badge.alpha += (target - badge.alpha) * step;
+      plate.alpha += (plateTarget - plate.alpha) * step;
+    }
   }
 
   private placeUnitLabels() {
