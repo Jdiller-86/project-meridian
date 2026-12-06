@@ -29,3 +29,11 @@
 
 .city-context-line { display:flex; align-items:center; gap:.7rem; }
 #city-all { padding:.15rem .35rem; border:0; background:transparent; color:#30483c; font:600 .9rem var(--font-body); text-decoration:underline; text-underline-offset:3px; }
+
+#overview-resources { margin-top:.6rem; padding-top:.7rem; border-top:1px solid #b59c75; }
+#overview-resources h3 { margin:0; font:600 1.15rem var(--font-display); color:#344a3c; }
+#overview-resources p, #overview-resource-list { margin:.35rem 0; font:400 .92rem/1.35 var(--font-body); color:#574731; }
+#overview-resource-list { list-style:none; padding:0; }
+#overview-resource-list li { padding:.15rem 0; }
+#overview-resource-list strong { color:#344a3c; }
+#overview-resource-list .overview-spare span { color:#6a4a1e; }

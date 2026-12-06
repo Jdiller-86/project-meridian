@@ -2,6 +2,7 @@ import { programReward, projectArt } from './cityPrograms.js';
 import { unitPortrait } from './unitArt.js';
 import { mechanicsGuides } from './mechanicsGuides.js';
 import { perkSummary } from './perks.js';
+import { resourceNeed, resourceTrade, resourceUse } from './resourceGuide.js';
 import {
   type CivDef,
   BALANCE,
@@ -220,6 +221,11 @@ for (const r of RESOURCE_LIST) {
       'Bonus trade': r.bonusYields.trade ?? 0,
       Happiness: r.happiness ?? 0,
     }),
+    sections: [
+      ['What it does', resourceUse(r.id).replace(/^./, c => c.toUpperCase()) + '.'],
+      ['How many you need', resourceNeed(r.id)],
+      ...(r.category === 'bonus' ? [] : [['Trading', resourceTrade(r.id)] as [string, string]]),
+    ],
     links: [
       group('Revealed by', r.revealTech ? [techKey(r.revealTech)] : []),
       group(

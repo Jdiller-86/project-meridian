@@ -369,7 +369,7 @@ test('resource stamps respect survey and discovery, coexist with yields, and per
   const tip = page.locator('#resource-tooltip');
   await page.mouse.move(624,482);
   await expect(tip).toBeVisible();
-  await expect(tip).toHaveText('Fish');
+  await expect(tip).toHaveText(/^Fish \(bonus\) · \+\d food when worked/);
   await page.screenshot({path:info.outputPath('fish-hover.png'),clip:{x:538,y:404,width:180,height:112}});
   await page.mouse.move(648,482);
   await expect(tip).toBeHidden();
@@ -454,7 +454,7 @@ test('every resource has a distinct illustrated stamp on the map', async ({page}
     icons.add(icon.toString('base64'));
     await page.mouse.move(markX,markY);
     await expect(page.locator('#resource-tooltip')).toBeVisible();
-    await expect(page.locator('#resource-tooltip')).toHaveText(name);
+    await expect(page.locator('#resource-tooltip')).toHaveText(new RegExp('^' + name + ' [(](bonus|luxury|strategic)[)] · '));
     await page.mouse.move(1,1);
   }
   expect(icons.size).toBe(samples.length);
@@ -467,7 +467,7 @@ test('every resource has a distinct illustrated stamp on the map', async ({page}
   const fishY = ((fishTile.x - 2) + (fishTile.y - 8)) * 32;
   await page.mouse.move(720 + fishX * .77, 450 + fishY * .77);
   await expect(page.locator('#resource-tooltip')).toBeVisible();
-  await expect(page.locator('#resource-tooltip')).toHaveText('Fish');
+  await expect(page.locator('#resource-tooltip')).toHaveText(/^Fish \(bonus\) · \+\d food when worked/);
   await page.keyboard.press('Escape');
   await expect(page.locator('#resource-tooltip')).toBeHidden();
   await page.mouse.move(1,1);

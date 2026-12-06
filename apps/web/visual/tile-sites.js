@@ -64,7 +64,7 @@ export async function inspectTileSites() {
     if (hover) {
       view.updateHover(view.app.screen.width / 2, view.app.screen.height / 2);
       const details = readout?.featureText ?? '';
-      if (attributes.resource && !details.includes('resource')) failures.push(label + ' missing resource readout');
+      if (attributes.resource && !/[(](bonus|luxury|strategic)[)] · /.test(details)) failures.push(label + ' missing resource readout');
       if (attributes.improvement && !details.includes('when worked')) failures.push(label + ' missing improvement yield');
     }
     view.app.render();

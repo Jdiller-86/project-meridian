@@ -1,4 +1,6 @@
-import { BALANCE, RESOURCES_BY_ID, TERRAIN_BY_ID, UNIT_LIST } from '@meridian/content';
+import { BALANCE, RESOURCES_BY_ID, TERRAIN_BY_ID } from '@meridian/content';
+import { resourceUse } from './resourceGuide.js';
+export { resourceUse } from './resourceGuide.js';
 import {
   chebyshevDistance, foundingSiteBlock, getTileIndex, getTileVisibility, knowsCity, rankedCitizenPlots,
   type GameState, type SiteSurvey, type Tile, type Unit,
@@ -54,17 +56,6 @@ export function suggestedSites(sites: SiteSurvey[], width: number, limit = 3): S
 
 const names = (ids: string[]) => [...new Set(ids)].map(id => RESOURCES_BY_ID[id]!.name);
 const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
-
-/** What a strategic or luxury resource does for the civilization, in a few words. */
-export function resourceUse(id: string): string {
-  const resource = RESOURCES_BY_ID[id]!;
-  if (resource.category === 'luxury') return '+1 happiness cap in every city';
-  if (resource.category === 'strategic') {
-    const units = UNIT_LIST.filter(u => u.requiredResources?.includes(id)).map(u => u.name);
-    return units.length ? 'needed for ' + units.join(', ') : 'a strategic resource';
-  }
-  return Object.entries(resource.bonusYields).map(([k, v]) => '+' + v + ' ' + ({food:'food', prod:'production', trade:'trade'} as Record<string, string>)[k]).join(', ') + ' when worked';
-}
 
 /** The plain reasons behind a suggested city site, for the map's hover line. */
 export function siteReasons(site: SiteSurvey, rank: number): string {
