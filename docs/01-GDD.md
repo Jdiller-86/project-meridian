@@ -164,7 +164,7 @@ All four victory clocks are visible in a top-right **Victory Progress** drawer f
 
 1. **Domination Victory:** End your turn controlling **every original capital on the map but one** (every one in a game of four or fewer civilizations; `balance.json` `conquest`). Ordinary towns do not block victory. A surviving rival still seeking its first settlement keeps the campaign in play.
 2. **Technology Victory:** Build the **Apollo Program** (Rocketry), then the **4 Spaceship Modules** as their technologies arrive (Fuel and Propulsion with Rocketry, Habitat with Computers, Life Support with Space Flight), and launch from your original capital once Space Flight is researched. Launching starts a 5-turn arrival countdown; the ship lands only while its owner holds the original capital, so a captured capital holds it in orbit until it is retaken.
-3. **Economic Victory:** Amass **11,000 Gold** and construct the **World Bank** in your capital. Rivals are alerted when construction begins. The Bank needs five funded turns. A treasury shortfall pauses construction, and replenishing the treasury resumes it. Replacing the order resets its progress.
+3. **Economic Victory:** Amass **15,000 Gold** and construct the **World Bank** in your capital. Rivals are alerted when construction begins. The Bank needs eight funded turns. A treasury shortfall pauses construction, and replenishing the treasury resumes it. Replacing the order resets its progress.
 4. **Cultural Victory:** Accumulate **15 Cultural Milestones** (Wonders built + Great People earned + Cities culturally flipped) and construct the **United Nations** Wonder.
 
 ---

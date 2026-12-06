@@ -491,7 +491,7 @@
       "trade": "The Trading Company and World Bank open new economic opportunities."
     },
     "purpose": "Pursue an economic victory once you can save gold and spare your capital.",
-    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 11,000 gold and five funded turns of construction in your capital. Trading posts gain +1 trade."
+    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 15,000 gold and eight funded turns of construction in your capital. Trading posts gain +1 trade."
   },
   {
     "id": "steam_power",

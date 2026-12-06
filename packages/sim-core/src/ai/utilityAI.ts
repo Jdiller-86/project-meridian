@@ -771,13 +771,16 @@ export function runAiTurn(
           'hospital',
         ].includes(project.id)
       ) {
-        const price = calculateRushBuyCost(
-          getProductionItemCost('building', project.id, civ),
-          city.productionProgress,
-        );
+        // Earlier orders this turn may have changed the city; price the live queue head.
+        const live = state.cities[city.id]!;
+        const cost = getProductionItemCost('building', project.id, state.civs[state.activeCivIndex]!);
+        const price = calculateRushBuyCost(cost, live.productionProgress);
+        // A building already paid for in full completes at turn end; buying it again is rejected.
         if (
           canFund(price, price + 50) &&
-          city.productionProgress > 0
+          live.productionQueue[0]?.id === project.id &&
+          live.productionProgress > 0 &&
+          live.productionProgress < cost
         )
           issue({ type: 'RUSH_BUY', cityId: city.id });
       }

@@ -10,7 +10,7 @@
     "bankruptcySalesPerTurn": 1,
     "interestBalanceCap": 6000,
     "starvation": true,
-    "victoryGold": 11000,
+    "victoryGold": 15000,
     "starvationGraceTurns": 5,
     "investmentPercent": 50,
     "investmentCapPercent": 20

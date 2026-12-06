@@ -32,7 +32,7 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   const size = await screen.boundingBox();
   expect([size.width, size.height]).toEqual([1440,900]);
   await expect(screen.locator('#victory-paths button > span')).toHaveText([
-    /Control all but one original capital/, /4-module ship.*5-turn flight/, /11,000 gold.*World Bank in your capital/, /16 milestones.*United Nations/,
+    /Control all but one original capital/, /4-module ship.*5-turn flight/, /15,000 gold.*World Bank in your capital/, /16 milestones.*United Nations/,
   ]);
   await expect(screen.locator('#victory-path-name')).toHaveText('Spaceflight');
   await expect(screen.locator('#launch-ship')).toBeVisible();
@@ -126,7 +126,7 @@ test('rival deadlines survive resume and locate only the charted capital on the 
     launcher.victoryStages = ['letters', 'scholars', 'rockets'];
     builder.unlockedTechs.push('economics');
     bank.productionQueue = [{kind:'wonder', id:'world_bank'}];
-    bank.bankTurns = 3;
+    bank.bankTurns = 6; // two of the eight funded turns left: due on turn 100
     launcher.arrivalTurn = 103;
     await saveGameState('autosave', state);
     return {name:bank.name, pos:bank.pos};

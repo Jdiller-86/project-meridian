@@ -99,3 +99,16 @@ it('keeps the 50-game benchmark seed 2055 free of rejected AI orders', () => {
 it('keeps AI orders valid beside a passive human seat', () => {
   playBenchmarkCampaign('rome');
 }, 60000);
+
+it('never rush-buys a building whose production is already paid in full', () => {
+  const state = createInitialGameState(2038, 44, 28, 6, 'rome', 'Prince', {worldType: 'Continents', startingForces: 'Established'});
+  for (const civ of state.civs) civ.isHuman = false;
+  const civ = state.civs[0]!;
+  const city = Object.values(state.cities).find((c) => c.ownerCivId === civ.id)!;
+  civ.unlockedTechs.push('bronze_working', 'currency');
+  civ.gold = 3000;
+  city.productionQueue = [{kind: 'building', id: 'market'}];
+  city.productionProgress = 400;
+  const result = runAiTurn(state);
+  expect(result.events.filter((e) => e.type === 'COMMAND_REJECTED')).toEqual([]);
+});

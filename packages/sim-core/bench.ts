@@ -913,7 +913,7 @@ if (values.worker) {
     const failures = evaluateOutcomeTargets({
       games: perWorld, turns, victories: r.victories, averageAiTurnMs: r.averageAiTurnMs,
     }, worldType === 'Archipelago' ? ARCHIPELAGO_OUTCOME_TARGETS : MAP_OUTCOME_TARGETS);
-    if (r.rejectedOrders) failures.push(`rejected orders: ${r.rejectedOrders}`);
+    if (r.rejectedOrders) failures.push(`rejected orders: ${r.rejectedOrders} ${JSON.stringify(r.rejectedSamples)}`);
     if (failures.length) failed++;
     rows.push({
       world: worldType, games: perWorld, resolved: r.victories.length,

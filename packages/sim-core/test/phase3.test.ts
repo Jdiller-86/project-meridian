@@ -275,7 +275,7 @@ describe('campaign victories through commands', () => {
     }
     expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'tech' });
   });
-  it('requires the treasury and five capital construction turns for World Bank', () => {
+  it('requires the treasury and every funded capital construction turn for World Bank', () => {
     let s = setup();
     const order = {
       type: 'SET_PRODUCTION',
@@ -289,7 +289,7 @@ describe('campaign victories through commands', () => {
     const start = issue(s, order);
     expect(start.events.some((e) => e.type === 'GLOBAL_ALERT')).toBe(true);
     s = start.nextState;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < BUILDINGS_BY_ID.world_bank!.cost - 1; i++) {
       s = endRound(s);
       expect(s.winner).toBeNull();
     }
@@ -310,15 +310,15 @@ describe('campaign victories through commands', () => {
     expect(s.cities[capital]).toMatchObject({bankTurns:1, productionProgress:1, productionQueue:[{id:'world_bank'}]});
     s = restoreGameState(s);
     let funded = 1;
-    for (let i = 0; i < 12 && !s.winner; i++) {
+    for (let i = 0; i < 20 && !s.winner; i++) {
       s = endRound(s);
       if (s.civs[0]!.gold >= ECONOMIC_TARGET) funded++;
-      if (funded < 5) {
+      if (funded < BUILDINGS_BY_ID.world_bank!.cost) {
         expect(s.cities[capital]!.bankTurns).toBe(funded);
         expect(s.winner).toBeNull();
       }
     }
-    expect(funded).toBe(5);
+    expect(funded).toBe(BUILDINGS_BY_ID.world_bank!.cost);
     expect(s.winner).toEqual({civId:rome, victoryType:'economic'});
   });
   it('awards a wonder milestone and requires both the United Nations and the milestone target', () => {

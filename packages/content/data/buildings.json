@@ -294,11 +294,11 @@
     "name": "World Bank",
     "era": 3,
     "unlockTech": "economics",
-    "cost": 5,
+    "cost": 8,
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},
-    "description": "Complete five funded turns in your capital. If the treasury falls below the victory target, construction pauses until funding returns."
+    "description": "Complete eight funded turns in your capital. If the treasury falls below the victory target, construction pauses until funding returns."
   },
   {
     "id": "apollo_program",

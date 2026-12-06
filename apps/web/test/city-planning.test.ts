@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { BUILDINGS_BY_ID } from '@meridian/content';
 import { advanceCaravans, applyCommand, createInitialGameState, createScenarioGame, getTileIndex, pairKey, relation, seatPerspective, setBit } from '@meridian/sim-core';
 import { cityPlans, productionForecast } from '../src/ui/cityPlanning.js';
 import { supplyChanges } from '../src/ui/productionSupply.js';
@@ -67,7 +68,7 @@ it('reports the simulated caravan payoff and fixed World Bank clock', () => {
   civ.gold = 20000;
   civ.unlockedTechs.push('economics');
   home.productionQueue = [{kind:'wonder',id:'world_bank'}];
-  home.bankTurns = 2;
+  home.bankTurns = BUILDINGS_BY_ID.world_bank!.cost - 3;
   expect(productionForecast(state,home,civ,99).turns).toBe(3);
   civ.gold = 0;
   expect(productionForecast(state,home,civ,99)).toMatchObject({needsOrder:false,turns:null,detail:expect.stringContaining('resume the final 3 turns')});

@@ -9,6 +9,19 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
+## Economic victory retune · 15,000 gold, eight-turn World Bank
+
+A player reported England winning economically. 100 rotated reference games on the round-out build (seeds 2026–2125) showed economic victory was not early (median turn 153, the same as cultural) but over-represented: 38 of 99 wins, with England winning only economically (15 of 15) and America mostly so (19 of 23). Trials, 100 rotated games each:
+
+| Trial | Gold goal | Investment cap | World Bank turns | Economic / cultural / domination / spaceflight | Unresolved | Median win | Economic median |
+|---|---|---|---|---|---|---|---|
+| Baseline | 11,000 | 20% | 5 | 38 / 25 / 22 / 14 | 1 | 153 | 153 |
+| A | 10,000 | 10% | 8 | 47 / 20 / 20 / 12 | 1 | 154 | 157 |
+| B | 15,000 | 20% | 8 | 20 / 27 / 26 / 21 | 6 | 163 | 179 |
+| B6, B7 | 15,000 | 20% | 6, 7 | identical to B | 6 | 163 | 177–178 |
+
+A lower goal outweighed a smaller investment credit. The bank timer made no difference to who won: a court that reaches the goal is rarely stopped inside the window. **Kept B** with eight turns, the longest warning for rivals and the player. Every path now holds 20–27% of wins; England (7 wins) and America (16) still win economically, now later than the other paths.
+
 ## Balance pass baseline · after v2.0.13
 
 **Player profiles at computer-court strength.** The old economist, scholar and balanced proxies settled four or five cities and kept one defender per city. On ten Prince maps the balanced proxy lost every city in six games, while the AI playing Rome from the same seat held 6 to 22 cities and won two. The three peaceful profiles now answer diplomacy as a player would and hand every other decision to the AI held to their victory path (`runAiTurn(state, undefined, { plan })`). The rusher and exploiter keep their scripts.
