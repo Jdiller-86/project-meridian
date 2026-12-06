@@ -304,7 +304,7 @@ add({ key: 'unlocks/ocean_voyages', name: 'Deep ocean travel', kind: 'Movement',
   image: unitPortrait('galley'), description: 'Celestial Navigation lets existing Galleys cross deep ocean. Build a Galley after Alphabet, research Writing and Celestial Navigation, then use Move to cross deep water. To take troops or settlers, bring them alongside and open Cargo to load them before sailing.',
   facts: [], links: [group('Required technology', [techKey('celestial_navigation')]),group('Transport', ['units/galley','mechanics/transport'])] });
 add({ key: 'unlocks/coastal_embarkation', name: 'Coastal embarkation', kind: 'Movement', category: 'techs',
-  image: art('techs', 'navigation'), description: 'Move any land unit onto a Coast tile to launch a small boat. Embarking and landing use the rest of the turn. Embarked units can defend themselves. Load them aboard a Galley or Caravel to cross Ocean.',
+  image: art('techs', 'navigation'), description: 'Move any land unit onto a Coast tile to launch a small boat. Embarking and landing use the rest of the turn. Embarked units can defend themselves. Load them aboard a Galley, Caravel or Troopship to cross Ocean.',
   facts: [], links: [group('Field guide', ['mechanics/transport']), group('Required technology', [techKey('navigation')])] });
 for (const t of TECH_LIST) {
   const civicKey = techKey(t.id);

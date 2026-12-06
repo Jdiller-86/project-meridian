@@ -65,3 +65,14 @@ The sailing chart set the paper light, broken sepia contours and washed color. A
 ## README header banner · v2.0.8
 
 Replaced the retired dark-green 3D-brass nameplate (`docs/readme-header.png`, previously `78.3%` dark ink) with a Tier 1 pen-and-watercolor folio cartouche anchored directly to `apps/web/public/assets/title/chart.webp`. The `1536×362` RGBA export pairs a hand-inked compass rose, red-sailed boat, and headland watchtower vignettes with live `Cinzel Variable` (`#2c3934`) lettering on warm ivory paper (`#F4EDDE`). It passed `check_art.py --strict` with `0` flags (`Ink=2.4%`, `Halo=0.0%`, zero specks, clean transparent border margin) and cleared the 4-panel proof inspection on parchment, `#FF00FF` magenta, 1:1 anchor comparison, and grayscale. [Four-panel proof](../verification/art-audit/readme-header-proof.webp)
+
+## Industrial Troopship
+
+| Check | Observed result |
+| --- | --- |
+| Reference, role and era | Compared the sailing chart, warrior and settler ink, Caravel sails and Cruiser profile. The transport has a high moss hull, long ivory deckhouse, two cargo masts and one ochre funnel. Its broadside carries a short row of portholes. |
+| Ink, pigment and geometry | Sepia edges distinguish the masts from their cables. The hull and deckhouse carry broad washes. The aft boom pivots at its mast with a cable returning to the masthead. At 48 px the high deckhouse still reads in grayscale. |
+| Poses and cutout | Reviewed all twelve facings. The stern flag lifts underway and the boom projects beyond the hull during unloading. All share the Cruiser waterline and margins. Attempt one had an isolated speck. Attempt two passed the strict cutout and outline checks, including the formation portrait. |
+| Game context | Inspected the single ship and three-ship formation on coast and ocean at 100% and 77% zoom beside the Caravel and Cruiser. The hulls meet the water, and the flagship pennant remains visible below the army label. |
+
+[Four-panel proof](../verification/unit-art/troopship-proof.png) · [In-game water comparison](../verification/unit-art/troopship-on-water.webp) · [Per-pose measurements](../verification/unit-art/outline-checks.csv)

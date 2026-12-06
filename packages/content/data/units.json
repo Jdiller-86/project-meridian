@@ -185,7 +185,7 @@
   },
   {
     "id": "caravel",
-    "upgradesTo": "cruiser",
+    "upgradesTo": "troopship",
     "name": "Caravel",
     "era": 2,
     "unlockTech": "navigation",
@@ -278,8 +278,33 @@
     ],
     "domain": "naval",
     "role": "Support a landing or a coastal siege from offshore.",
-    "special": "Station a Cruiser next to the land target before your troops attack to add coastal support. Use a Galley or Caravel to carry the landing force.",
+    "special": "Station a Cruiser next to the land target before your troops attack to add coastal support. A Cruiser carries no troops: use a Troopship to carry the landing force.",
     "coastalSupport": 0.25
+  },
+  {
+    "id": "troopship",
+    "fieldRefit": {
+      "id": "assault_transport",
+      "name": "Assault Transport",
+      "era": 4,
+      "unlockTech": "combustion",
+      "cost": 85,
+      "defense": 7,
+      "move": 6,
+      "role": "Carry a modern landing force farther each turn and survive the crossing under fire."
+    },
+    "name": "Troopship",
+    "era": 3,
+    "unlockTech": "steam_power",
+    "attack": 2,
+    "defense": 5,
+    "move": 5,
+    "cost": 60,
+    "requiredResources": [],
+    "domain": "naval",
+    "role": "Move an Industrial-era expedition across the ocean: four land units or armies at a time.",
+    "special": "Load up to four land units or armies through Cargo. Needs no resource. Escort it with Cruisers: it defends but is no warship.",
+    "cargoCapacity": 4
   },
   {
     "id": "infantry",

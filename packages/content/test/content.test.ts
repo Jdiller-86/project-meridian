@@ -19,7 +19,7 @@ import {
 describe('@meridian/content datasets', () => {
   it('loads expected counts across all four eras', () => {
     expect(TERRAIN_LIST).toHaveLength(9);
-    expect(UNIT_LIST).toHaveLength(19);
+    expect(UNIT_LIST).toHaveLength(20);
     expect(TECH_LIST).toHaveLength(37);
     expect(BUILDING_LIST).toHaveLength(28);
     expect(BUILDING_LIST.find(b => b.id === 'caravan')).toMatchObject({kind:'project', unlockTech:'currency'});

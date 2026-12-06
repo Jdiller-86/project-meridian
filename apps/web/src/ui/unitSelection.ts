@@ -13,6 +13,8 @@ export function describeRefit(current: UnitDef, target: UnitDef, army: boolean) 
     ' · Defense ' + current.defense * multiplier + ' → ' + target.defense * multiplier +
     (current.move !== target.move ? ' · Movement ' + current.move + ' → ' + target.move : '') +
     (current.sightBonus !== target.sightBonus ? ' · Extra sight ' + (current.sightBonus ?? 0) + ' → ' + (target.sightBonus ?? 0) : '') +
+    ((current.cargoCapacity ?? 0) !== (target.cargoCapacity ?? 0)
+      ? ' · Cargo ' + (current.cargoCapacity ?? 0) + ' → ' + (target.cargoCapacity ?? 0) + (target.cargoCapacity ? '' : ', cannot carry troops') : '') +
     (current.rangedShot && !target.rangedShot ? ' · Loses bow shot' : '');
 }
 

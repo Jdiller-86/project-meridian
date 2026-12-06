@@ -21,6 +21,7 @@ The Ancient warrior sets the edge treatment. Its spear, shield and tunic hem hav
 | Industrial | Cannon | A bronze barrel, large spoked wheels and red-coated attendant identify the crew. |
 | Industrial | Rifleman | A slouch hat, ochre field jacket and long rifle distinguish the figure from the musketeer. |
 | Industrial | Cruiser | Two ochre funnels and a low slate hull carry the profile. Movement and action retain the ship's outline. |
+| Industrial | Troopship | A single ochre funnel rises above the long ivory deckhouse and deep green cargo hull. The stern flag trails underway and the aft cargo boom swings out to unload. |
 | Modern | Infantry | The low steel helmet, olive field uniform and shouldered rifle read as a later generation. |
 | Modern | Tank | An angular hull, continuous tracks and a low turret carry the shape through all headings. |
 | Modern | Artillery | A broad field shield, elevated barrel and helmeted gunner distinguish it from the Industrial cannon. |
@@ -28,15 +29,15 @@ The Ancient warrior sets the edge treatment. Its spear, shield and tunic hem hav
 
 ## Verification
 
-Each unit has three poses in four directions. The 17 new sets use independent front and rear studies for each pose, with mirrored westward views. All 228 individual PNGs match their corresponding atlas rectangles pixel for pixel. The army packer keeps the full stride and extended equipment inside the frame, and checks the painted bounds for all 204 formation frames.
+Each unit has three poses in four directions. The 17 new sets use independent front and rear studies for each pose, with mirrored westward views. With the Troopship, all 240 individual PNGs match their corresponding atlas rectangles pixel for pixel. The army packer keeps the full stride and extended equipment inside the frame, and checks the painted bounds for all 216 formation frames.
 
 The map contact sheet uses the game renderer at normal zoom. It shows every land or air unit on grassland and plains, every ship on coast and ocean, and each available army on the second terrain. The scout portrait was also opened through the Codex and selected-unit panel. The action sheet uses the shipped atlas pixels so poses and edge treatment can be examined at a larger scale.
 
-The [distance sheet](../verification/unit-art/outlines-at-distance.jpg) shows all 19 types at 72% zoom on wooded ground or coastal water. The [outline register](../verification/unit-art/outline-checks.csv) records both measurements for all 449 shipped views. The [acceptance checklist](asset-styling-checklist.md) describes the reference range and visual checks.
+The [distance sheet](../verification/unit-art/outlines-at-distance.jpg) shows all 19 types at 72% zoom on wooded ground or coastal water. The [outline register](../verification/unit-art/outline-checks.csv) records both measurements for all 474 shipped views. The [acceptance checklist](asset-styling-checklist.md) describes the reference range and visual checks.
 
 ## Checklist results by unit
 
-The ranges below span every individual pose and facing. Formation ranges include their portraits. Each row also appears in the action study, the in-game terrain comparison and the distance sheet above.
+The ranges below span every individual pose and facing. Formation ranges include their portraits. The original roster appears in the studies above. The [Troopship proof](../verification/unit-art/troopship-proof.png) and [coast and ocean comparison at 100% and 77% zoom](../verification/unit-art/troopship-on-water.webp) cover the new transport. Its Assault Transport refit uses the same paintings.
 
 | Unit | Unit rim brightness | Dark inner rim | Formation rim brightness | Outline result |
 | --- | ---: | ---: | ---: | --- |
@@ -55,6 +56,7 @@ The ranges below span every individual pose and facing. Formation ranges include
 | Cannon | 116.0–127.9 | 18.5–31.9% | 122.3–133.7 | Pass |
 | Rifleman | 151.6–160.3 | 1.8–3.1% | 135.7–140.0 | Pass |
 | Cruiser | 128.1–153.1 | 3.3–8.8% | 140.1–141.5 | Pass |
+| Troopship | 138.5–140.0 | 1.8–5.7% | 140.2–140.4 | Pass |
 | Infantry | 142.7–150.7 | 3.9–7.2% | 125.7–129.6 | Pass |
 | Tank | 103.4–110.0 | 14.6–19.1% | 128.7–137.2 | Pass |
 | Artillery | 132.5–143.7 | 3.5–7.7% | 140.0–140.9 | Pass |
