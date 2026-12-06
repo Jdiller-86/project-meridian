@@ -8,7 +8,7 @@ async function openCampaign(page, era) {
     const {loadGameState, saveGameState} = await import('/src/storage/saveStore.ts');
     const state = await loadGameState('autosave'), civ = state.civs[0], capital = state.cities.city_rome_1;
     state.turn = era === 2 ? 45 : era === 3 ? 80 : 110;
-    // Enough for one refit at current prices: Pathfinder 43, Musketman 85, Infantry 55.
+    // Enough for one refit at current prices: Pathfinder 43, Crossbowman 45, Infantry 55.
     civ.gold = era === 3 ? 120 : era === 4 ? 85 : 50;
     if (era === 3) {
       civ.era = 2;
@@ -52,7 +52,7 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await expect(dialog).toBeVisible({timeout:20000});
   await expect(dialog.locator('#campaign-guide[data-lesson=upgrades]')).toBeVisible();
   await expect(dialog).toContainText('Gunpowder');
-  await expect(dialog).toContainText('Loses bow shot');
+  await expect(dialog).toContainText('Archer → Crossbowman');
   const rows = dialog.locator('li');
   await expect(rows).toHaveCount(2);
   await expect(rows.last()).toContainText('Return to your territory');
@@ -64,12 +64,12 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await expect(dialog.getByRole('status')).toHaveText('Upgrade unavailable. Review the current requirements.');
   const before = parseInt(await dialog.locator('#era-gold').innerText());
   await rows.first().getByRole('button').click();
-  await expect(dialog.getByRole('status')).toHaveText('Musketman refitted for 85 gold.');
-  await expect(dialog.locator('#era-gold')).toHaveText((before-85)+' gold');
+  await expect(dialog.getByRole('status')).toHaveText('Crossbowman refitted for 45 gold.');
+  await expect(dialog.locator('#era-gold')).toHaveText((before-45)+' gold');
   await expect(rows).toHaveCount(1);
   const persisted = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
-  expect(persisted.units.home.typeId).toBe('musketman');
-  expect(persisted.civs[0].gold).toBe(before - 85);
+  expect(persisted.units.home.typeId).toBe('crossbowman');
+  expect(persisted.civs[0].gold).toBe(before - 45);
   await dialog.getByRole('button',{name:'Continue',exact:true}).click();
   await expect(page.locator('#turn-decisions')).toBeHidden();
   await page.getByRole('button',{name:'Review unit upgrades'}).click();
@@ -84,7 +84,7 @@ test('entering the Industrial Era opens an actionable roster, remembers purchase
   await expect(page.locator('#btn-review-orders')).toBeVisible();
   await expect(page.locator('#era-dispatch')).toBeHidden();
   const saved = await page.evaluate(async () => (await import('/src/storage/saveStore.ts')).loadGameState('autosave'));
-  expect(saved.units.home.typeId).toBe('musketman');
+  expect(saved.units.home.typeId).toBe('crossbowman');
   expect(saved.units.home.veteranTier).toBe(1);
   expect(saved.civs[0].pendingEraTech).toBeUndefined();
 });

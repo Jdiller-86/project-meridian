@@ -14,6 +14,7 @@ import {
 import { hasBit, knowsCity } from '../systems/visibility.js';
 export { knownPower } from '../systems/diplomacy.js';
 import { isEliminated, victoryProgress } from '../systems/victory.js';
+import { strongestDefense } from '../systems/combat.js';
 
 /**
  * A court attacked by another invader in the last few turns is not fair game for a second
@@ -116,7 +117,7 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     !isEliminated(state, c) && relation(state, civ.id, c.id).met && atWar(state, target.id, c.id));
   const freshly = freshlyInvaded(state, civ.id, target.id);
   const inspected = theirs.filter(c => hasBit(civ.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width)));
-  const unwalled = inspected.filter(c => !c.buildings.includes('city_walls') &&
+  const unwalled = inspected.filter(c => !strongestDefense(c.buildings) &&
     chebyshevDistance(c.pos, own[0]!.pos, state.map.width) <= 10).length;
   const prizes = inspected.reduce((sum, c) => sum + (c.wonders?.length ?? 0), 0);
   const prizeResources = state.map.tiles.filter(t => t.ownerCivId === target.id && t.resource &&

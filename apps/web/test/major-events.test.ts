@@ -129,7 +129,8 @@ it('relates discoveries to the owner’s fielded units and cultural milestones t
   const reports = majorEvents(before,state,[
     {type:'TECH_UNLOCKED',civId:human.id,techId:'rifling'}, {type:'GREAT_PERSON',civId:human.id},
   ]);
-  expect(reports.find(n => n.title.includes('Rifling'))?.body).toContain('1 unit can now upgrade (Musketman → Rifleman)');
+  expect(reports.find(n => n.title.includes('Rifling'))?.body).toContain('3 units can now upgrade (Musketman → Rifleman and Warrior → Rifleman)');
+  // Warriors skip the Swordsman and Musketman steps, which wait on Iron and Saltpeter this court lacks.
   expect(reports.find(n => n.title.includes('Great Person'))?.body).toContain('6 milestones. Cultural victory requires ' + BALANCE.culture.milestoneTarget);
   state.conquestOnly = true;
   expect(majorEvents(before,state,[{type:'GREAT_PERSON',civId:human.id}])[0]!.body).not.toContain('Cultural victory');

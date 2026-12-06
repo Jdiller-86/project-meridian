@@ -12,7 +12,7 @@ export * from './systems/combat.js';
 export * from './systems/economy.js';
 export { campSettlementChance } from './systems/discoveries.js';
 export { availableInsight } from './systems/researchInsights.js';
-export { isCoastEmbarked, maxMoves, unitUpgrade, unitUpgradeRoster } from './systems/units.js';
+export { isCoastEmbarked, maxMoves, unitUpgrade, unitUpgradeRoster, upgradeLine } from './systems/units.js';
 export * from './systems/advisors.js';
 export * from './systems/borders.js';
 export { RIVER_EDGES } from './systems/rivers.js';

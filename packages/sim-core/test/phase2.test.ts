@@ -650,7 +650,7 @@ describe('Six-civ utility turns and diplomacy', () => {
     const keepTransport = runAiTurn(f4.s).nextState;
     for (const id of ['caravel1', 'caravel2'])
       expect(UNITS_BY_ID[keepTransport.units[id]!.typeId]!.cargoCapacity ?? 0).toBeGreaterThanOrEqual(3);
-    expect(Object.values(keepTransport.units).some(u => u.typeId === 'troopship')).toBe(true);
+    expect(Object.values(keepTransport.units).some(u => u.typeId === 'assault_transport')).toBe(true);
   });
   it('prioritizes courthouse/aqueduct, offers alliances, uses tank double-attack, and builds siege/air units', () => {
     // 1. Disloyal city prioritizes courthouse; unhappy city prioritizes aqueduct.

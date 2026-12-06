@@ -46,9 +46,36 @@
     "cost": 45,
     "maintenance": 0,
     "effects": {
-      "cityDefenseBonus": 0.5
+      "cityDefenseBonus": 0.5,
+      "breachedByGunpowder": true
     },
-    "description": "Adds 50% defensive strength to the militia and garrison, on top of terrain and fortification cover."
+    "description": "Adds 50% defensive strength to the militia and garrison, on top of terrain and fortification cover. Gunpowder breaches them: Musketmen and every later land unit attack as if the walls were not there. A Bastion replaces them."
+  },
+  {
+    "id": "bastion",
+    "name": "Bastion",
+    "era": 3,
+    "unlockTech": "metallurgy",
+    "cost": 80,
+    "maintenance": 1,
+    "replaces": "city_walls",
+    "effects": {
+      "cityDefenseBonus": 0.75
+    },
+    "description": "Low, angled earth-and-masonry ramparts built for the age of cannon. Adds 75% defensive strength to the garrison against land and sea attacks, including gunpowder and modern units. Replaces City Walls."
+  },
+  {
+    "id": "air_defense",
+    "name": "Air Defense",
+    "era": 4,
+    "unlockTech": "flight",
+    "cost": 90,
+    "maintenance": 1,
+    "effects": {
+      "cityDefenseBonus": 1,
+      "defenseAgainst": ["air"]
+    },
+    "description": "Anti-aircraft guns and spotters around the city. Doubles the garrison's defensive strength against Aircraft. It does not help against land or sea attacks."
   },
   {
     "id": "library",

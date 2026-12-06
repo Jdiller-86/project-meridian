@@ -306,10 +306,11 @@
       "mathematics"
     ],
     "unlocks": [
-      "engineering"
+      "engineering",
+      "crossbowman"
     ],
     "purpose": "Earn more from river towns where trade routes have already laid roads.",
-    "description": "Worked river tiles with a road produce one extra trade, including a qualifying city center. Engineering also opens the path to Gunpowder."
+    "description": "Worked river tiles with a road produce one extra trade, including a qualifying city center. Engineering also opens the path to Gunpowder. Train Crossbowmen, sturdier ranged defenders that need no resource."
   },
   {
     "id": "navigation",
@@ -322,13 +323,14 @@
     ],
     "unlocks": [
       "caravel",
-      "coastal_embarkation"
+      "coastal_embarkation",
+      "frigate"
     ],
     "advice": {
       "foreign": "Caravels carry three passengers and sail farther each turn than Galleys."
     },
     "purpose": "Carry a larger expedition overseas or let foot soldiers cross shallow water alone.",
-    "description": "Build faster Caravels with room for three passengers. Land units can now use Move to embark independently on Coast tiles. Embarking and landing end their movement for the turn. Board a transport to cross deep ocean."
+    "description": "Build faster Caravels with room for three passengers. Land units can now use Move to embark independently on Coast tiles. Embarking and landing end their movement for the turn. Board a transport to cross deep ocean. Build Frigates, warships that need no resource and guard the lanes your transports use."
   },
   {
     "id": "university",
@@ -464,13 +466,14 @@
       "gunpowder"
     ],
     "unlocks": [
-      "cannon"
+      "cannon",
+      "bastion"
     ],
     "advice": {
       "military": "Cannon will give our armies heavier siege support."
     },
     "purpose": "Bring Cannon to a siege if you can supply both Iron and Saltpeter.",
-    "description": "Train Cannon to breach fortified cities. You need connected supplies of both Iron and Saltpeter."
+    "description": "Train Cannon to breach fortified cities. You need connected supplies of both Iron and Saltpeter. Build a Bastion, defenses that hold against gunpowder where City Walls no longer do."
   },
   {
     "id": "economics",
@@ -488,7 +491,7 @@
       "trade": "The Trading Company and World Bank open new economic opportunities."
     },
     "purpose": "Pursue an economic victory once you can save gold and spare your capital.",
-    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 11,000 gold and five funded turns of construction in your capital."
+    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 11,000 gold and five funded turns of construction in your capital. Trading posts gain +1 trade."
   },
   {
     "id": "steam_power",
@@ -520,13 +523,14 @@
       "metallurgy"
     ],
     "unlocks": [
-      "rifleman"
+      "rifleman",
+      "cavalry"
     ],
     "advice": {
       "military": "Riflemen will modernize our infantry."
     },
     "purpose": "Send troops over a mountain barrier without relying on strategic resources.",
-    "description": "Train Riflemen to cross mountain ranges and defend more strongly than Musketmen. They ignore City Walls and require no strategic resource."
+    "description": "Train Riflemen to cross mountain ranges and defend more strongly than Musketmen. They ignore City Walls and require no strategic resource. Train Cavalry with Horses: fast mounted raiders between the Knight and the Tank."
   },
   {
     "id": "industrialization",
@@ -552,13 +556,14 @@
     "unlocks": [
       "factory",
       "artillery",
-      "earthworks"
+      "earthworks",
+      "gatling_gun"
     ],
     "advice": {
       "trade": "Factories can expand the output of our workshops."
     },
     "purpose": "Speed up city production or pay to reshape a mountain inside your borders.",
-    "description": "Fund earthworks to cut mountains into hills or grade hills into plains. Build Factories for a 50% production modifier. Artillery requires Oil from Combustion."
+    "description": "Fund earthworks to cut mountains into hills or grade hills into plains. Build Factories for a 50% production modifier. Artillery requires Oil from Combustion. Train Gatling Guns, ranged defenders that need no resource. Farms, Pastures and Fisheries gain +1 food."
   },
   {
     "id": "medicine",
@@ -655,7 +660,7 @@
       "rail_network"
     ],
     "purpose": "Move troops by rail and deliver food or gold more often between connected cities.",
-    "description": "Open a city’s Trade ledger and commission a railway on a paved caravan route. With Coal, crews lay one tile per turn for 8 gold. Land units travel six connected rail tiles per movement point. On a completed line, freight travels up to four tiles per turn."
+    "description": "Open a city’s Trade ledger and commission a railway on a paved caravan route. With Coal, crews lay one tile per turn for 8 gold. Land units travel six connected rail tiles per movement point. On a completed line, freight travels up to four tiles per turn. Mines and Woodcutters’ camps gain +1 production."
   },
   {
     "id": "combustion",
@@ -692,7 +697,7 @@
       "trade": "Power plants will expand industrial capacity."
     },
     "purpose": "Increase output in cities preparing expensive wonders or spaceship projects.",
-    "description": "Enter the Modern era through Economics and Engineering. Build Power Plants for a 50% city production modifier. Electricity also leads to Flight, Mass Production and Nuclear Power."
+    "description": "Enter the Modern era through Economics and Engineering. Build Power Plants for a 50% city production modifier. Electricity also leads to Flight, Mass Production and Nuclear Power. Farms and Mines gain a further +1 food or production."
   },
   {
     "id": "flight",
@@ -704,13 +709,14 @@
       "electricity"
     ],
     "unlocks": [
-      "aircraft"
+      "aircraft",
+      "air_defense"
     ],
     "advice": {
       "military": "Aircraft will give us another way to defend our territory."
     },
     "purpose": "Reach a distant front across water or mountains when you have Oil.",
-    "description": "Train Aircraft with Oil. They ignore walls and can cross land and water, making them useful where terrain slows a ground offensive. Flight opens the way to Rocketry."
+    "description": "Train Aircraft with Oil. They ignore walls and can cross land and water, making them useful where terrain slows a ground offensive. Flight opens the way to Rocketry. Build Air Defense to double a garrison against Aircraft."
   },
   {
     "id": "mass_production",
