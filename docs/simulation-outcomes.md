@@ -23,6 +23,20 @@ machine.
 
 200 rotated reference games (44×28, seeds 2026–2225) resolved 186. Paths: cultural 72, economic 63, spaceflight 40, domination 11. Civilizations: Egypt 66 (35%), America 43, Greece 36, England 18, Mongolia 16, Rome 7. Seats 0–5 won 41, 31, 14, 33, 28 and 39. Every civilization rotates through every seat, so seat 2 winning half its share is a map-position effect.
 
+## City sites · shared survey for AI and player
+
+The AI's site scoring moved into `surveySettleSites` (the 48 reference campaigns replayed identically), and the
+same survey now places the player's suggested-site pins. Two new weights in `balance.json` → `settlement`:
+
+| Variant (AI-only at 200 games; human cells at 96) | Paths econ / dom / cult / tech | Economist | Scholar | Balanced |
+| --- | --- | ---: | ---: | ---: |
+| Before (v2.1.0) | 41 / 27 / 19 / 13% | 0.13 | 0.27 | 0.03 |
+| River 4, new resource 6 | 42 / 30 / 20 / 8% (tech too low) | 0.14 | 0.23 | 0.02 |
+| **River 2, new resource 3 (kept)** | 42 / 24 / 22 / 12% (seed 2026); 38 / 29 / 15 / 17% (seed 5000) | 0.09 | 0.25 | 0.05 |
+
+The kept weights pass every gate on both seed sets (most-winning civ under 21%, every seat at most 24%, AI turn about 5 ms) and in the
+serial `verify:sim` (medians 152–157; maps 158–162). The player cells sit within the noise of a 96-game cell.
+
 ## Phase 5 · path parity: government perks, investment, cultural achievements, court intel
 
 **Goal.** Give a player on every peaceful path something to steer toward, not only the scholar. On the
