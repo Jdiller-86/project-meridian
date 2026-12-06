@@ -8,6 +8,7 @@ import { cityOutlook } from '../ui/loyaltySurvey.js';
 import { unitAllegiance } from '../ui/unitAllegiance.js';
 import { awaitsOrders, oceanResearch, unitStatus } from '../ui/unitSelection.js';
 import { siteReasons, suggestedSites } from '../ui/settlementSurvey.js';
+import { isNewResource, resourceSummary } from '../ui/resourceGuide.js';
 import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
@@ -1703,7 +1704,8 @@ export class IsoMapView {
       details.push(improvement.name + ' · +' + improvement.bonus + ' ' + yieldName + ' when worked');
     }
     const resource = this.revealedResource(tile);
-    if (resource) details.push(resource.name + ' · ' + resource.category + ' resource' + (tile.connectedResource ? ' · Connected ×' + depositCopies(tile) : ''));
+    if (resource) details.push(resourceSummary(this.state, human.id, resource.id) +
+      (tile.connectedResource ? ' · this deposit supplies ' + depositCopies(tile) : resource.category !== 'bonus' && tile.ownerCivId === human.id ? ' · not connected yet' : ''));
     if (tile.hasRiver) details.push('River · +1 trade with a road after Engineering');
     if (tile.hasRoad) details.push(tile.terrain === 'mountain' ? 'Supply route' : tile.hasRailroad ? 'Railroad / 1/6 move along track' : 'Road / 1/2 move');
     if (tile.ownerCivId) {
@@ -2237,9 +2239,15 @@ export class IsoMapView {
           resourceSide = citiesByCoord.has(`${gx},${gy - 1}`) ? -1 : 1;
           const belowRibbon = citiesByCoord.has(`${wrapX(gx - 1, width)},${gy - 1}`);
           const x = sx + resourceSide * TILE_W / 4, y = sy + TILE_H / 2 + (belowRibbon ? 6 : 0);
-          this.resourceStamps.push({x, y, name: resource.name});
+          const fresh = isNewResource(this.state, humanCiv.id, resource.id);
+          this.resourceStamps.push({x, y, name: resourceSummary(this.state, humanCiv.id, resource.id)});
           this.resourceIcons.texture(this.resourceSheet.textures[resource.id]!, 0xffffff,
             x - resourceStampRadius, y - resourceStampRadius, resourceStampRadius * 2, resourceStampRadius * 2);
+          if (fresh) {
+            // A gold spark on a luxury or strategic resource the empire does not have yet.
+            const kx = x + resourceStampRadius * .78, ky = y - resourceStampRadius * .78;
+            this.resourceIcons.star(kx, ky, 4, 5.5, 2.4).fill({color: 0xffd65a}).stroke({color: 0x3b2a14, width: 1.2});
+          }
         }
         if (this.yields.visible) {
           const ownerCity = tile.ownerCityId ? this.state.cities[tile.ownerCityId] : undefined;

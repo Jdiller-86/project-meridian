@@ -20,6 +20,13 @@ test('an occupied iron deposit pauses a saved workshop order until the player sw
     await overview.getByRole('button',{name:'Swordsman in Rome'}).click();
     await page.locator('[data-map-order=catalogue]').click();
   }
+  // The resource list names what the lost deposit blocks.
+  await page.getByRole('button',{name:'Cities (1)',exact:true}).click();
+  const resources = overview.locator('#overview-resources');
+  await expect(resources).toContainText('One copy of a luxury or strategic resource is all your cities need');
+  await expect(resources.locator('#overview-resource-missing')).toContainText(/Without Iron you cannot train [^.]*Swordsman/);
+  await resources.screenshot({path:info.outputPath('resource-ledger-phone.png')});
+  await overview.locator('[data-close]').click();
   await openWorkshop();
   const work = workshop.locator('#city-active-prod');
   await expect(work).toContainText(/Paused\. Needs Iron\. An enemy warrior occupies your Iron deposit at \(\d+, \d+\)/);

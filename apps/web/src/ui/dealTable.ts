@@ -2,6 +2,7 @@ import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID } from '@meridian/content';
 import { assessDeal, availableResource, isPlayerSeat, merchantOffer, newChartTiles, TRADE_DURATION, validateDealTerms, type Civilization, type DealSide, type DealTerms, type GameState, type ResourceId } from '@meridian/sim-core';
 import { entries } from './codexEntries.js';
 import { codexBook } from './codexLinks.js';
+import { holdingText, resourceHolding, resourceUse } from './resourceGuide.js';
 
 export function describeSide(side: DealSide) {
   const items = side.resources.map(id => RESOURCES_BY_ID[id]!.name);
@@ -63,6 +64,10 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
       const copies = document.createElement('small');
       copies.textContent = '×' + amount;
       line.append(check, img, res.name, copies);
+      // What the good does, and whether this side can spare it.
+      const standing = owner.isHuman ? holdingText(resourceHolding(state, owner.id, res.id)) : (amount > 1 ? 'they have spares' : 'their only copy');
+      line.dataset.tip = res.name + ': ' + resourceUse(res.id) + ' · ' + standing;
+      check.setAttribute('aria-description', resourceUse(res.id) + '; ' + standing);
       const row = document.createElement('div');
       row.className = 'dip-resource-row';
       row.append(line, codexBook('resources/' + res.id));
