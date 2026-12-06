@@ -153,7 +153,15 @@ export const BALANCE = z.object({
   /** Domination: in a game of `spareFromCourts` or more civilizations, `sparedCapitals` original capitals may stay in other hands. */
   conquest: z.object({ sparedCapitals: turns, spareFromCourts: points }).strict(),
   /** AI victory planning: when a court's style path has stalled, its style stops holding it there. */
-  plans: z.object({ stalledConquestEra: z.number().int().min(1).max(4), stalledConquestCapitalShare: percent }).strict(),
+  plans: z.object({
+    stalledConquestEra: z.number().int().min(1).max(4), stalledConquestCapitalShare: percent,
+    /** Turns an even army needs to take one more original capital; scaled by the military ratio. */
+    capitalTurns: z.number().positive(),
+    /** A committed path is kept until another projects this much faster. */
+    switchMarginPercent: percent,
+    /** The leader's natural path is treated as this much faster: a tie-breaker, not the decision. */
+    styleEdgePercent: percent,
+  }).strict(),
   loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive() }).strict(),
   peace: z.object({ minimumWarTurns: turns, pileOnTurns: turns, conquerorHoldoutShare: percent, goldPerPoint: points, capitulateGrace: turns }).strict(),
   warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),

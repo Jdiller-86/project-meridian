@@ -158,6 +158,8 @@ export interface Civilization {
   id: CivId;
   templateId: string;
   isHuman: boolean;
+  /** Benchmark A/B only: this court plays with the previous AI's victory-path choice. */
+  aiPolicy?: 'legacy';
   /** Persisted AI commitment; re-evaluated each turn with hysteresis. */
   aiVictoryPath?: import('@meridian/content').VictoryPath;
   /** Persisted multi-unit offensive operation (staging -> attacking). */

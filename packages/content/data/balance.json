@@ -72,7 +72,10 @@
   },
   "plans": {
     "stalledConquestEra": 3,
-    "stalledConquestCapitalShare": 34
+    "stalledConquestCapitalShare": 34,
+    "capitalTurns": 30,
+    "switchMarginPercent": 10,
+    "styleEdgePercent": 5
   },
   "culture": {
     "greatPersonStep": 35,
