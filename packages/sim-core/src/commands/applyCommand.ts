@@ -16,7 +16,9 @@ import {
   updateContacts,
   validateDealTerms,
 } from '../systems/diplomacy.js';
+import { governmentBlock } from '../systems/perks.js';
 import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { recordInvestment } from '../systems/treasury.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
@@ -756,6 +758,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const civ = nextState.civs[nextState.activeCivIndex]!;
       if (civ.gold < work.gold) return reject(state, cmd.type, 'Insufficient gold for earthworks');
       civ.gold -= work.gold;
+      recordInvestment(civ, work.gold);
       tile.terrain = work.to;
       delete tile.improvement;
       rebuildBorders(nextState);
@@ -873,6 +876,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
 
       civ.gold -= rushGold;
+      if (activeItem.kind !== 'unit') recordInvestment(civ, rushGold);
       city.productionProgress = itemCost;
       const events: SimEvent[] = [
         { type: 'PRODUCTION_RUSHED', cityId: city.id, costGold: rushGold },
@@ -912,11 +916,11 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     case 'ADOPT_GOVERNMENT': {
       const government = GOVERNMENTS_BY_ID[cmd.governmentId];
       const civ = nextState.civs[nextState.activeCivIndex]!;
-      if (!government || !civ.unlockedTechs.includes(government.civic))
-        return reject(state, cmd.type, 'Complete the required research first.');
-      if (civ.governmentId === government.id) return reject(state, cmd.type, 'Already adopted.');
+      const blocked = governmentBlock(nextState, civ, cmd.governmentId);
+      if (!government || blocked) return reject(state, cmd.type, blocked ?? 'Unknown government');
       civ.lastGovernmentOffer = latestGovernmentTier(civ)!.id;
       civ.governmentId = government.id;
+      civ.governmentSince = nextState.turn;
       return { nextState, events: [{ type: 'GOVERNMENT_ADOPTED', civId: civ.id, governmentId: government.id }] };
     }
     case 'SELECT_TECH': {

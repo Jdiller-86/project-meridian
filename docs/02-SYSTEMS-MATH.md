@@ -149,7 +149,18 @@ The 37 technologies span four eras. Researching the first technology in a new er
 
 Construction and University lead to Monarchy. A civilian economy can enter Modern through Economics, Engineering and Electricity. A military economy can enter through Steam Power, Rifling and Combustion. Democracy and Mass Production lead to Radio and the final government choice.
 
-- **Catch-Up Discount:** For each rival civilization you have met that already knows a tech, its cost drops by `10%` (max `-30%`), preventing unrecoverable tech snowballs.
+- **Catch-Up Discount:** For each surviving rival civilization you have met that already knows a tech, its cost drops by `research.diffusionPercent` (10%), for up to `research.diffusionRivals` (3) rivals, preventing unrecoverable tech snowballs.
+
+### Government perks, investment and cultural achievements
+
+Government perks live in `packages/content/data/techs.json`; the other values live in `packages/content/data/balance.json`.
+
+- **Government perks (`governments[].perk`):** from the Medieval era on, each government tier offers four governments, one suited to each victory path. A perk applies only while its government is in power, so changing government changes the perk. Computer courts adopt the newest government that suits their victory plan. Gold governments (Merchant League, Customs Union, Federal Republic): +15% trade gold, Market and Bank 25% cheaper. Science governments (Scholastic Council, Democracy, Technocracy): +15% science, the Apollo Program and spaceship modules 20% cheaper, Scholars' Symposium rests 1 fewer turn. Production governments (Monarchy, Workers' Council, Planned Economy): units cost 10% less production. Cultural governments (Court of Patrons, Constitutional Monarchy, Cultural Commonwealth): culture per city instead of a gold, production or science yield, and the Festival of Arts rests 2 fewer turns. Science and cultural governments also give +1 more of their yield in each city of 8+ population (`perk.tallCityBonus`, `governments.tallPopulation`), so a tall empire of a few large cities is a real choice.
+- **Reform period (`governments.reformTurns`, 10):** after a change of government, the court must wait 10 turns before adopting another government of the same or an older tier. A government from a newer tier is always open, so a new era never waits.
+- **Tradition (`governments.traditionTurns`, 20; `traditionBonus`, 1):** a government held for 20 turns adds +1 to its yield in every city for as long as it stays in power. The turn report announces it (`GOVERNMENT_TRADITION`), and the Technology Tree and Victory screen count down to it.
+- **Economic net worth:** the economic goal and the World Bank gate measure `gold + min(investedGold × economy.investmentPercent, victoryGold × economy.investmentCapPercent)`. Invested gold is gold spent rushing buildings and projects, on earthworks and on railways; rushed units do not count.
+- **Cultural achievements (`culture.achievements`):** Wonder Quarter (4 wonders in one city), Festival Circuit (5 Festivals of Arts), A Temple in Every Town (Temples in 5 cities), On the Airwaves (Broadcast Towers in 3 cities). Each grants `culture.achievementMilestones`, plus `culture.firstAchievementBonus` for the first civilization to complete it.
+- **Court intel:** rival courts read a civilization's net worth and milestone count only through a delegation at its court or an alliance (`hasCourtIntel`). Ships, Apollo (once seen) and World Bank construction stay public.
 
 ---
 

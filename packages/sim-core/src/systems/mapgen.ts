@@ -3,6 +3,7 @@ import { createUnit } from './units.js';
 import { findShipLaunch } from './pathfinding.js';
 import { validMarchPath } from './march.js';
 import {
+  BALANCE,
   scenarioById, type Scenario,
   BUILDINGS_BY_ID,
   CARAVANS,
@@ -516,6 +517,7 @@ export function createScenarioGame(id: Scenario['id']): GameState {
       const government = GOVERNMENTS_BY_ID[setup.government]!;
       grantTechs(player, [government.civic]);
       player.governmentId = government.id;
+      player.governmentSince = state.turn;
     }
     if (setup.rivalGuard) {
       for (const u of Object.values(state.units)) {
@@ -660,7 +662,12 @@ export function restoreGameState(saved: GameState): GameState {
           c.unlockedTechs.includes(c.lastGovernmentOffer) && TECHS_BY_ID[c.lastGovernmentOffer]?.governments)) &&
         (c.governmentId === undefined || (typeof c.governmentId === 'string' && GOVERNMENTS_BY_ID[c.governmentId] &&
           c.unlockedTechs.includes(GOVERNMENTS_BY_ID[c.governmentId]!.civic))) &&
+        (c.governmentSince === undefined || Number.isSafeInteger(c.governmentSince)) &&
         (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&
+        (c.investedGold === undefined || (Number.isFinite(c.investedGold) && c.investedGold >= 0)) &&
+        (c.festivalsHosted === undefined || (Number.isSafeInteger(c.festivalsHosted) && c.festivalsHosted >= 0)) &&
+        (c.achievements === undefined || (Array.isArray(c.achievements) &&
+          c.achievements.every(id => BALANCE.culture.achievements.some(a => a.id === id)))) &&
         (c.spyReadyTurn === undefined || (Number.isSafeInteger(c.spyReadyTurn) && c.spyReadyTurn >= 0)) &&
         Number.isFinite(c.techProgress) &&
         (c.researchBoosts === undefined || (c.researchBoosts !== null && typeof c.researchBoosts === 'object' &&

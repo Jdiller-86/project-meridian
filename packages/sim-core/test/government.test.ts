@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CIV_LIST, GOVERNMENTS, TECHS_BY_ID } from '@meridian/content';
+import { BALANCE, CIV_LIST, GOVERNMENTS, TECHS_BY_ID } from '@meridian/content';
 import { applyCommand, computeCityYields, createInitialGameState, pendingGovernmentTier, getAvailableTechs, restoreGameState, tileYields } from '../src/index.js';
 import { established } from './established.js';
 
@@ -67,23 +67,33 @@ it('requires an unlocked government, replaces its benefit, and preserves adoptio
   expect(restoreGameState(JSON.parse(JSON.stringify(state))).civs[0]!.governmentId).toBeUndefined();
   expect(adopt('monarchy').events[0]?.type).toBe('COMMAND_REJECTED');
   const base = computeCityYields(state, home);
-  expect(new Set(GOVERNMENTS.map(g => g.id)).size).toBe(12);
+  expect(new Set(GOVERNMENTS.map(g => g.id)).size).toBe(15);
   for (const era of [1,2,3,4]) {
     const tier = GOVERNMENTS.filter(g => g.era === era);
-    expect(tier).toHaveLength(3);
+    // Ancient offers three governments; later tiers add a cultural one.
+    expect(tier).toHaveLength(era === 1 ? 3 : 4);
     expect(new Set(tier.map(g => g.civic)).size).toBe(1);
-    expect(new Set(tier.map(g => g.yieldType)).size).toBe(3);
+    expect(new Set(tier.map(g => g.yieldType)).size).toBe(tier.length);
     for (const g of tier) expect(adopt(g.id).events[0]?.type).toBe('COMMAND_REJECTED');
     state.civs[0]!.unlockedTechs.push(tier[0]!.civic);
     for (const g of tier) {
+      // Each change waits out the reform period of the last one.
+      state.turn += BALANCE.governments.reformTurns;
       const result = adopt(g.id);
       expect(result.events).toEqual([{type:'GOVERNMENT_ADOPTED', civId, governmentId:g.id}]);
       state = restoreGameState(JSON.parse(JSON.stringify(result.nextState)));
       const gain = g.yieldType === 'production' ? 'prod' : g.yieldType;
       const loss = g.penaltyType === 'production' ? 'prod' : g.penaltyType;
-      expect(computeCityYields(state, home)).toEqual({...base, [gain]:base[gain]+g.amount, [loss]:base[loss]-g.penalty});
+      const yields = computeCityYields(state, home);
+      // A perk can add a percentage on top of the flat gain; the cost is always exact.
+      if (!g.perk) expect(yields).toEqual({...base, [gain]:base[gain]+g.amount, [loss]:base[loss]-g.penalty});
+      else {
+        if (gain in base) expect(yields[gain as keyof typeof yields]).toBeGreaterThanOrEqual(base[gain as keyof typeof base] + g.amount);
+        expect(yields[loss as keyof typeof yields]).toBe(base[loss as keyof typeof base] - g.penalty);
+      }
     }
   }
+  state.turn += BALANCE.governments.reformTurns;
   expect(adopt('republic').nextState.civs[0]!.governmentId).toBe('republic');
   state.civs[0]!.governmentId = 'missing';
   expect(() => restoreGameState(state)).toThrow();

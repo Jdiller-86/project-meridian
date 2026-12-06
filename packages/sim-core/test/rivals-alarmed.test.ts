@@ -7,7 +7,8 @@ describe('rivals alarmed', () => {
     const state = established(2026, 44, 28, 3, 'rome', 'Prince');
     const [rome, egypt, greece] = state.civs as [typeof state.civs[0], typeof state.civs[0], typeof state.civs[0]];
     state.activeCivIndex = 0;
-    state.diplomacy[pairKey(rome.id, egypt.id)] = { status: 'peace', met: true, contested: 0, deals: [] };
+    // Egypt's envoy in Rome can read Rome's milestones.
+    state.diplomacy[pairKey(rome.id, egypt.id)] = { status: 'peace', met: true, contested: 0, deals: [], delegations: [egypt.id] };
     state.diplomacy[pairKey(rome.id, greece.id)] = { status: 'peace', met: false, contested: 0, deals: [] };
     return { state, rome, egypt, greece };
   };
@@ -20,7 +21,7 @@ describe('rivals alarmed', () => {
     const { state, rome, egypt } = setup();
     expect(endTurn(state).events.some((e) => e.type === 'RIVALS_ALARMED')).toBe(false);
     rome.culturalMilestones = CULTURAL_TARGET - 3;
-    expect(alarmTriggers(state, rome)).toEqual([CULTURAL_TARGET - 3 + ' cultural milestones']);
+    expect(alarmTriggers(state, rome, egypt)).toEqual([CULTURAL_TARGET - 3 + ' cultural milestones']);
     const first = endTurn(state);
     expect(first.events.filter((e) => e.type === 'RIVALS_ALARMED')).toEqual([
       { type: 'RIVALS_ALARMED', civId: rome.id, rivalIds: [egypt.id], triggers: [CULTURAL_TARGET - 3 + ' cultural milestones'] },

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { BALANCE } from '@meridian/content';
 import { createInitialGameState, getTileIndex, pairKey, seatPerspective, setBit, type SimEvent } from '@meridian/sim-core';
 import { majorEvents } from '../src/ui/majorEvents.js';
 
@@ -129,7 +130,7 @@ it('relates discoveries to the owner’s fielded units and cultural milestones t
     {type:'TECH_UNLOCKED',civId:human.id,techId:'rifling'}, {type:'GREAT_PERSON',civId:human.id},
   ]);
   expect(reports.find(n => n.title.includes('Rifling'))?.body).toContain('1 unit can now upgrade (Musketman → Rifleman)');
-  expect(reports.find(n => n.title.includes('Great Person'))?.body).toContain('6 milestones. Cultural victory requires 15');
+  expect(reports.find(n => n.title.includes('Great Person'))?.body).toContain('6 milestones. Cultural victory requires ' + BALANCE.culture.milestoneTarget);
   state.conquestOnly = true;
   expect(majorEvents(before,state,[{type:'GREAT_PERSON',civId:human.id}])[0]!.body).not.toContain('Cultural victory');
 });

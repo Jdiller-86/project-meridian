@@ -1,4 +1,5 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { achievementText, perkPath } from './perks.js';
 import { assessPeace, capitalsRequired, CULTURAL_TARGET, getTileVisibility, greatPersonThreshold, isEliminated, isPlayerSeat, offerBlock, originalCapitalIds, relation, unitUpgradeRoster, type GameState, type SimEvent } from '@meridian/sim-core';
 import { art, entries, eraBonus, eras, unlocks } from './codexEntries.js';
 import { aimName, aimTerms } from './warTerms.js';
@@ -98,7 +99,7 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
         notices.push({
           civIds: [player], reveal: tech.kind === 'civic' ? 'Civic completed' : 'Technology completed',
           title: tech.name + (tech.kind === 'civic' ? ' researched' : ' discovered'),
-          body: [tech.description, upgrade, tech.governments ? 'Three governments are now available. Choose a form for your cities when your turn begins.' : '',
+          body: [tech.description, upgrade, tech.governments ? (tech.governments.length === 4 ? 'Four' : 'Three') + ' governments are now available. Choose a form for your cities when your turn begins.' : '',
             entersEra ? civ.name + ' enters the ' + era + ' Era. ' + eraBonus(civ, era) : ''].filter(Boolean).join(' '),
           pictures: [{ src: art('techs', tech.id), key: 'techs/' + tech.id }],
           rewards: { label: unlocked.length ? 'Unlocks' : 'Leads to', items: keys.map(key => {
@@ -119,6 +120,40 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
                 ...(stages.includes('twelve_milestones') && {victoryPath:'cultural'})});
         }
         break;
+      case 'GOVERNMENT_TRADITION': {
+        if (event.civId !== player) break;
+        const government = GOVERNMENTS_BY_ID[event.governmentId]!;
+        report('Tradition: ' + government.name, BALANCE.governments.traditionTurns + ' turns under ' + government.name + ' have made it a tradition. Every city now gains +' +
+          BALANCE.governments.traditionBonus + ' more ' + government.yieldType + ' each turn while it stays in power.', '/assets/events/chronicle.webp');
+        break;
+      }
+      case 'GOVERNMENT_ADOPTED': {
+        // A met rival's new government shows which victory it is chasing.
+        const government = GOVERNMENTS_BY_ID[event.governmentId];
+        if (event.civId !== player && government?.perk && relation(state, player, event.civId).met) {
+          const rival = nation(state, event.civId);
+          notices.push({ title: rival.name + ' adopts ' + government.name,
+            body: rival.leader + ' has adopted ' + government.name + ', a government that suits ' +
+              (/^[AEIOU]/.test(perkPath(government.perk)) ? 'an ' : 'a ') + perkPath(government.perk) + ' victory. Watch their progress on the Victory screen.',
+            pictures: [portrait(rival)], diplomatic: true, civIds: [player, event.civId], journalOnlyBetweenTurns: true });
+        }
+        break;
+      }
+      case 'CULTURAL_ACHIEVEMENT': {
+        const achievement = BALANCE.culture.achievements.find(a => a.id === event.achievementId)!;
+        const bonus = event.first ? ' You were the first civilization in the world to achieve it.' : '';
+        if (event.civId === player) report(achievement.name + ' achieved', 'Goal met: ' + achievementText(achievement) + '. You earned ' + event.milestones + ' cultural milestone' +
+          (event.milestones === 1 ? '' : 's') + '.' + bonus + (state.conquestOnly ? '' : ' You have ' + human.culturalMilestones + ' of ' + CULTURAL_TARGET + '.'),
+          '/assets/events/great-person.webp');
+        else if (event.first && relation(state, player, event.civId).met) {
+          const rival = nation(state, event.civId);
+          notices.push({ title: rival.name + ' completes the ' + achievement.name,
+            body: rival.name + ' is the first civilization to achieve it (' + achievementText(achievement) + ') and gains ' + event.milestones +
+              ' cultural milestones. Others who follow earn ' + BALANCE.culture.achievementMilestones + '.',
+            pictures: [portrait(rival)], civIds: [player, event.civId], journalOnlyBetweenTurns: true });
+        }
+        break;
+      }
       case 'RIVALS_ALARMED': {
         if (event.civId !== player) break;
         const watchers = event.rivalIds.map(id => nation(state, id));

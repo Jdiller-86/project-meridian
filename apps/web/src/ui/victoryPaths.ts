@@ -1,6 +1,7 @@
-import { BUILDINGS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridian/content';
+import { achievementText } from './perks.js';
 import {
-  ARRIVAL_TURNS, capitalsRequired, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, knowsCity, originalCapitalIds, ownsOriginalCapital, victoryProgress,
+  achievementProgress, ARRIVAL_TURNS, capitalsRequired, CULTURAL_TARGET, ECONOMIC_TARGET, economicWorth, investmentCredit, MODULES, knowsCity, originalCapitalIds, ownsOriginalCapital, victoryProgress,
   type Civilization, type GameState,
 } from '@meridian/sim-core';
 
@@ -12,11 +13,11 @@ export const paths = {
     objective: 'Launch a ' + MODULES.length + '-module ship and survive its ' + ARRIVAL_TURNS + '-turn flight.',
     rule: 'Build the Apollo Program, then the four ship modules as their technologies arrive (Rocketry, Computers, Space Flight), and launch from your original capital. Defend it until arrival.' },
   economic: { name: 'Economic', image: '/assets/city-ledger/projects/world_bank.webp',
-    objective: 'Amass ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold and hold the World Bank in your capital.',
-    rule: 'Economics unlocks the World Bank. Each turn at or above the gold target completes one of its ' + BUILDINGS_BY_ID.world_bank!.cost + ' construction turns. If funds dip, construction pauses until they recover.' },
+    objective: 'Reach a net worth of ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold and hold the World Bank in your capital.',
+    rule: 'Economics unlocks the World Bank. Each turn at or above the gold target completes one of its ' + BUILDINGS_BY_ID.world_bank!.cost + ' construction turns. If funds dip, construction pauses until they recover. Net worth is your treasury plus ' + BALANCE.economy.investmentPercent + '% of the gold you invest in rushed buildings, earthworks and railways (up to ' + Math.floor(ECONOMIC_TARGET * BALANCE.economy.investmentCapPercent / 100).toLocaleString('en-US') + ' gold), so building your economy is never wasted.' },
   cultural: { name: 'Cultural', image: '/assets/city-ledger/projects/united_nations.webp',
     objective: 'Earn ' + CULTURAL_TARGET + ' milestones and hold the United Nations.',
-    rule: 'Your cities’ culture fills an empire-wide pool that automatically attracts Great People (+1 milestone each — not a unit on the map). Wonders and cities gained through loyalty also earn milestones. Build or capture the United Nations to secure the wonder.' },
+    rule: 'Your cities’ culture fills an empire-wide pool that automatically attracts Great People (+1 milestone each — not a unit on the map). Wonders, cultural achievements (the first civilization to complete each earns a bonus) and cities gained through loyalty also earn milestones. Build or capture the United Nations to secure the wonder.' },
 };
 export type Path = keyof typeof paths;
 
@@ -113,8 +114,9 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path, view
       capitals.find(c => c.productionQueue[0]?.id === 'world_bank') ?? capitals[0];
     const bank = !!capital?.wonders?.includes('world_bank');
     const building = capital?.productionQueue[0]?.id === 'world_bank';
-    const rich = civ.gold >= ECONOMIC_TARGET;
-    const funds = civ.gold.toLocaleString('en-US') + ' gold';
+    const worth = economicWorth(civ), credit = investmentCredit(civ);
+    const rich = worth >= ECONOMIC_TARGET;
+    const funds = worth.toLocaleString('en-US') + ' gold' + (credit ? ' (' + credit.toLocaleString('en-US') + ' from investment)' : '');
     const elsewhere = cities.some(c => c.id !== capital?.id && c.wonders?.includes('world_bank'));
     const knownCapital = capital && knowsCity(viewer, capital, state.map.width);
     const bankStatus = bank ? (knownCapital ? 'Built in ' + capital.name : 'Built') : building ? (capital.bankTurns ?? 0) + ' / ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns' :
@@ -123,22 +125,25 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path, view
       'Found your capital to begin building an economy.') :
       elsewhere ? 'The World Bank already stands outside your capital. Pursue another victory path.' :
       !bank && !knows('economics') ? 'Research Economics to unlock the World Bank.' :
-      !rich ? 'Save another ' + (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US') +
+      !rich ? 'Save another ' + (ECONOMIC_TARGET - worth).toLocaleString('en-US') +
         (building ? ' gold to resume construction. Completed turns are saved.' : ' gold.') :
       bank ? end : building ? 'Keep your treasury at or above the required minimum while construction finishes.' :
       'Queue the World Bank in ' + capital.name + ' and keep your treasury at the target for ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns.';
     return { metric: funds, action, standing: funds + (bank && knownCapital ? ' · World Bank in ' + capital.name : ' · World Bank ' + bankStatus.toLowerCase()),
-      measure: measure('Gold in treasury', civ.gold, ECONOMIC_TARGET),
-      steps: [requirement('Accumulate ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold', rich, funds),
+      measure: measure('Net worth', worth, ECONOMIC_TARGET),
+      steps: [requirement('Reach a net worth of ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold', rich, funds),
         requirement('Hold the World Bank in your capital', bank, bankStatus)] };
   }
   const milestones = civ.culturalMilestones + ' / ' + CULTURAL_TARGET + ' milestones';
   const achieved = civ.culturalMilestones >= CULTURAL_TARGET, un = holds('united_nations');
   return { metric: milestones, standing: milestones + (un ? ' · United Nations held' : ''),
     measure: measure('Cultural milestones', civ.culturalMilestones, CULTURAL_TARGET), action: !achieved ?
-    'Complete wonders, earn Great People, or gain cities through loyalty to earn cultural milestones.' :
+    'Complete wonders and cultural achievements, earn Great People, or gain cities through loyalty to earn cultural milestones.' :
     un ? end : knows('democracy') ? 'Build the United Nations or capture the city that holds it.' :
     'Research Democracy to build the United Nations, or capture the city that holds it.',
     steps: [requirement('Earn cultural milestones', achieved, milestones),
+      ...achievementProgress(state, civ).map(({achievement, reached, earned}) => requirement(
+        'Achievement · ' + achievement.name + ': ' + achievementText(achievement), earned,
+        earned ? 'Earned' : reached + ' / ' + achievement.count)),
       requirement('Control the United Nations', un, un ? 'Held' : 'Not held')] };
 }

@@ -1,6 +1,7 @@
 import { programReward, projectArt } from './cityPrograms.js';
 import { unitPortrait } from './unitArt.js';
 import { mechanicsGuides } from './mechanicsGuides.js';
+import { perkSummary } from './perks.js';
 import {
   type CivDef,
   BALANCE,
@@ -267,15 +268,19 @@ for (const c of CIV_LIST) {
 }
 
 export const unlocks = new Map<string, string[]>();
+/** A government's illustration, or its civic's while the government has none of its own. */
+export const governmentArt = (g: { id: string; art?: string }) => g.art ? '/assets/' + g.art : art('techs', GOVERNMENTS.find(x => x.id === g.id)!.civic);
 export const governmentBenefit = (g: Pick<typeof GOVERNMENTS[number], 'amount' | 'yieldType' | 'penaltyType' | 'penalty'>) =>
   '+' + g.amount + ' ' + g.yieldType + ', −' + g.penalty + ' ' + g.penaltyType + ' per city each turn';
 for (const g of GOVERNMENTS) {
   const use = g.yieldType === 'gold' ? 'Use the extra income to cover building upkeep, pay for trade or rush production.' :
-    g.yieldType === 'science' ? 'Choose it when you want your next discovery sooner.' : 'Choose it when several cities are training units or constructing buildings.';
+    g.yieldType === 'science' ? 'Choose it when you want your next discovery sooner.' : g.yieldType === 'culture' ? 'Choose it to grow your borders and earn Great People sooner.' :
+    'Choose it when several cities are training units or constructing buildings.';
   add({ key: articleKey('unlocks/' + g.id), name: g.name, category: 'techs', kind: 'Form of government',
-    image: '/assets/' + g.art,
-    description: 'Adopting ' + g.name + ' gives each of your cities ' + g.amount + ' extra ' + g.yieldType + ' per turn and costs ' + g.penalty + ' ' + g.penaltyType + ' per city. ' + use,
-    sections: [['How to adopt it', 'Research ' + TECHS_BY_ID[g.civic]!.name + ' to unlock this government. Choose Adopt when the three choices appear, or decide later through Government in the Technology Tree. Switching replaces both the benefit and the cost.']],
+    image: governmentArt(g),
+    description: 'Adopting ' + g.name + ' gives each of your cities ' + g.amount + ' extra ' + g.yieldType + ' per turn and costs ' + g.penalty + ' ' + g.penaltyType + ' per city. ' + use +
+      (g.perk ? ' ' + perkSummary(g.perk, g.yieldType) : ''),
+    sections: [['How to adopt it', 'Research ' + TECHS_BY_ID[g.civic]!.name + ' to unlock this government. Choose Adopt when the choices appear, or decide later through Government in the Technology Tree. Switching replaces both the benefit and the cost.']],
     facts: facts({ 'While adopted': governmentBenefit(g) }), links: [group('Required research', [techKey(g.civic)])],
   });
 }

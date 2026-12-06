@@ -11,7 +11,9 @@
     "interestBalanceCap": 6000,
     "starvation": true,
     "victoryGold": 11000,
-    "starvationGraceTurns": 5
+    "starvationGraceTurns": 5,
+    "investmentPercent": 50,
+    "investmentCapPercent": 20
   },
   "warWeariness": {
     "maxPenalty": 2,
@@ -74,7 +76,47 @@
   },
   "culture": {
     "greatPersonStep": 35,
-    "milestoneTarget": 15
+    "milestoneTarget": 16,
+    "achievementMilestones": 1,
+    "firstAchievementBonus": 1,
+    "achievements": [
+      {
+        "id": "wonder_quarter",
+        "name": "Wonder Quarter",
+        "kind": "wondersInCity",
+        "count": 4
+      },
+      {
+        "id": "festival_circuit",
+        "name": "Festival Circuit",
+        "kind": "festivals",
+        "count": 5
+      },
+      {
+        "id": "temples_everywhere",
+        "name": "A Temple in Every Town",
+        "kind": "buildingCities",
+        "building": "temple",
+        "count": 5
+      },
+      {
+        "id": "on_the_airwaves",
+        "name": "On the Airwaves",
+        "kind": "buildingCities",
+        "building": "broadcast_tower",
+        "count": 3
+      }
+    ]
+  },
+  "research": {
+    "diffusionPercent": 10,
+    "diffusionRivals": 3
+  },
+  "governments": {
+    "reformTurns": 10,
+    "traditionTurns": 20,
+    "traditionBonus": 1,
+    "tallPopulation": 8
   },
   "settlement": {
     "foodWeight": 2,

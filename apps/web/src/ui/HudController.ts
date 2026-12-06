@@ -165,6 +165,7 @@ export class HudController {
     (cityId, itemId) => this.cities.reviewProduction(cityId, itemId),
     () => this.council.open(true),
     () => this.actions.history(),
+    governmentId => this.actions.dispatch({ type: 'ADOPT_GOVERNMENT', civId: this.human.id, governmentId }),
   );
   private readonly techTree = new TechTreeModal(
     (civId, techId) => !!this.actions.dispatch({ type: 'SELECT_TECH', civId, techId })?.some(e => e.type === 'TECH_SELECTED'),

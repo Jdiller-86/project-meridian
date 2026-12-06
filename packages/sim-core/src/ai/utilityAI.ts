@@ -1,9 +1,10 @@
+import { governmentBlock } from '../systems/perks.js';
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import type { VictoryPath } from '@meridian/content';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
 import { canIntervene, culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
-import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
+import { canFundAiExpense, economicWorth, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
   BALANCE,
@@ -24,7 +25,7 @@ import type { City, Civilization, GameState, GridCoord, Unit } from '../state/ty
 import { previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { alarmTriggers, assessPeace, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
+import { alarmTriggers, assessPeace, hasCourtIntel, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
 import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/warAims.js';
 import { declarationMotive, freshlyInvaded, warDesire } from './warPlanning.js';
 import {
@@ -281,7 +282,7 @@ export function productionOrder(
         b.program.yield === 'culture'
           ? plan === 'cultural' && civ.culturalMilestones < CULTURAL_TARGET
           : b.program.yield === 'gold'
-            ? plan === 'economic' && civ.gold < ECONOMIC_TARGET
+            ? plan === 'economic' && economicWorth(civ) < ECONOMIC_TARGET
             // Symposia are the final push only: earlier, the production is
             // worth more as science buildings and as the army that keeps a
             // scholar civ alive (measured: earlier symposia cost tech wins).
@@ -563,12 +564,14 @@ export function runAiTurn(
       plan === 'economic' &&
       activeCiv.unlockedTechs.includes('economics') &&
       !Object.values(state.cities).some((c) => c.wonders?.includes('world_bank')) &&
-      activeCiv.gold < ECONOMIC_TARGET &&
-      activeCiv.gold >= ECONOMIC_TARGET * 0.2;
+      economicWorth(activeCiv) < ECONOMIC_TARGET &&
+      economicWorth(activeCiv) >= ECONOMIC_TARGET * 0.2;
     const priority = style === 'Expansionist' || style === 'Maritime' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
-    const government = GOVERNMENTS.filter(g => g.yieldType === priority && civ.unlockedTechs.includes(g.civic))
-      .sort((a, b) => b.era - a.era)[0];
-    if (government && government.id !== civ.governmentId)
+    // A court takes the newest government whose perk suits its victory plan; before those open, its style's yield.
+    const newest = (fits: (g: typeof GOVERNMENTS[number]) => boolean) =>
+      GOVERNMENTS.filter(g => fits(g) && civ.unlockedTechs.includes(g.civic)).sort((a, b) => b.era - a.era)[0];
+    const government = newest(g => g.perk?.path === plan) ?? newest(g => g.yieldType === priority);
+    if (government && !governmentBlock(state, civ, government.id))
       issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: government.id });
     if (canLaunch(state, civ)) issue({ type: 'LAUNCH_SPACESHIP', civId });
     if (!state.civs[state.activeCivIndex]!.activeTechId) {
@@ -594,7 +597,7 @@ export function runAiTurn(
         const pair = relation(state, civId, other.id);
         if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
         const rivalCities = Object.values(state.cities).filter((city) => city.ownerCivId === other.id);
-        const econThreat = other.gold >= ECONOMIC_TARGET * 0.65 && pair.status !== 'alliance';
+        const econThreat = hasCourtIntel(state, state.civs[state.activeCivIndex], other) && economicWorth(other) >= ECONOMIC_TARGET * 0.65 && pair.status !== 'alliance';
         if (econThreat || (pair.caughtSpiesUntil?.[other.id] ?? 0) > state.turn) {
           for (const city of rivalCities) {
             const order = { type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'payroll' as const };
@@ -635,7 +638,7 @@ export function runAiTurn(
       const victoryThreat = alarmTriggers(state, other, state.civs[state.activeCivIndex]!).length > 0;
       const combatReady = own().filter((u) => UNITS_BY_ID[u.typeId]!.attack > 0).length;
       const war = warDesire(state, state.civs[state.activeCivIndex]!, other, plan);
-      const leadsUs = isVictoryThreat(state, other) &&
+      const leadsUs = isVictoryThreat(state, other, state.civs[state.activeCivIndex]) &&
         Math.max(...Object.values(victoryProgress(state, other))) > Math.max(...Object.values(victoryProgress(state, state.civs[state.activeCivIndex]!)));
       if (pair.status === 'alliance' && (score < 0 || leadsUs)) {
         // An alliance only holds while both courts value it, and no court
@@ -702,7 +705,10 @@ export function runAiTurn(
           issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'tribute', motive: 'tribute-leverage',
             terms: { offer: { gold: 0, resources: [] }, request: { gold, resources: [] } } });
       }
-      else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && canFund(DELEGATION_COST, 35) && score > 0 &&
+      // A court also sends envoys to watch a rival that leads it in public victory stages: a delegation
+      // is the only way to read that rival's treasury and milestones.
+      else if (pair.status === 'peace' && !pair.delegations?.includes(civId) && canFund(DELEGATION_COST, 35) &&
+        (score > 0 || (other.victoryStages?.length ?? 0) > (state.civs[state.activeCivIndex]!.victoryStages?.length ?? 0)) &&
         !courtActionBlock(state, civId, other.id, 'SEND_DELEGATION'))
         issue({ type: 'SEND_DELEGATION', civId, targetCivId: other.id });
       else if (pair.status === 'peace' && score >= 3 && canOfferAlliance(pair, state.turn)) {

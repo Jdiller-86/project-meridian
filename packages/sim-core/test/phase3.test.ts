@@ -321,10 +321,10 @@ describe('campaign victories through commands', () => {
     expect(funded).toBe(5);
     expect(s.winner).toEqual({civId:rome, victoryType:'economic'});
   });
-  it('awards a wonder milestone and requires both the United Nations and 15 milestones', () => {
+  it('awards a wonder milestone and requires both the United Nations and the milestone target', () => {
     let s = setup();
     s.civs[0]!.unlockedTechs.push('democracy');
-    s.civs[0]!.culturalMilestones = 13;
+    s.civs[0]!.culturalMilestones = BALANCE.culture.milestoneTarget - 2;
     s = issue(s, {
       type: 'SET_PRODUCTION',
       cityId: capital,
@@ -333,7 +333,7 @@ describe('campaign victories through commands', () => {
     }).nextState;
     s.cities[capital]!.productionProgress = BUILDINGS_BY_ID.united_nations!.cost;
     s = endRound(s);
-    expect(s.civs[0]!.culturalMilestones).toBe(14);
+    expect(s.civs[0]!.culturalMilestones).toBe(BALANCE.culture.milestoneTarget - 1);
     expect(s.winner).toBeNull();
     expect(relationshipFactors(s, 'civ_egypt', rome)['Victory Threat']).toBe(-3);
     s.civs[0]!.greatPersonCulture = 240;

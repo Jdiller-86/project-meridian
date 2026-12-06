@@ -5,6 +5,7 @@ import { campaignDate } from './campaignYear.js';
 import { scenarioById, TECHS_BY_ID, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, IMPROVEMENTS_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID, VICTORY_STAGES } from '@meridian/content';
 import { DELEGATION_COST, TRADE_DURATION, isEliminated, relation, type GameState, type SimEvent } from '@meridian/sim-core';
 import { governmentBenefit } from './codexEntries.js';
+import { perkSummary } from './perks.js';
 import { majorEvents } from './majorEvents.js';
 import { describeSide } from './dealTable.js';
 import { combatGround } from './combatGround.js';
@@ -59,7 +60,7 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
       record('Defeat', 'Your civilization was eliminated.');
     } else if (event.type === 'GOVERNMENT_ADOPTED' && event.civId === human.id) {
       const g = GOVERNMENTS_BY_ID[event.governmentId]!;
-      record(g.name + ' adopted', governmentBenefit(g) + '.');
+      record(g.name + ' adopted', governmentBenefit(g) + '.' + (g.perk ? ' ' + perkSummary(g.perk, g.yieldType) : ''));
     } else if (event.type === 'SPY_RESOLVED') {
       const detail = spyReport(before, event, human.id);
       if (detail) record(event.success ? 'Espionage report' : 'Spy captured', detail,
@@ -145,8 +146,8 @@ export function campaignEvents(before: GameState, state: GameState, events: SimE
         [event.civId,event.targetCivId].includes(human.id)) {
       const actor = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;
       const name = CIVS_BY_ID[actor.templateId]!.name;
-      record('Delegation received', event.civId === human.id ? 'Your envoys arrived in ' + name + '. You paid ' + DELEGATION_COST + ' gold. Their court gains +2 opinion of you.' :
-        name + ' established a delegation at your court.', [human.id,actor.id], true);
+      record('Delegation received', event.civId === human.id ? 'Your envoys arrived in ' + name + '. You paid ' + DELEGATION_COST + ' gold. Their court gains +2 opinion of you, and you can read its treasury and cultural milestones in Relationship.' :
+        name + ' established a delegation at your court. Its envoys can now read your treasury and cultural milestones.', [human.id,actor.id], true);
     } else if (event.type === 'DIPLOMACY_CHANGED' && event.action === 'TRADE_DEAL' &&
         (event.civId === human.id || event.targetCivId === human.id)) {
       const rival = state.civs.find(c => c.id === (event.civId === human.id ? event.targetCivId : event.civId))!;

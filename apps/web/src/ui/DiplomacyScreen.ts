@@ -279,7 +279,7 @@ export class DiplomacyScreen {
       'Denunciation': 'Public denunciation weighs on both courts until turn ' + pair.denouncedUntil + '.',
       'Military Strength': 'Your army has less than half their fighting strength.',
       'Peace Treaty / Shared War': pair.status === 'alliance' ? 'Your civilizations are allies.' : (pair.treaty || (pair.truceUntil ?? 0) > state.turn) ? 'You have signed a peace treaty.' : 'You share an enemy.',
-      'Victory Threat': 'Your progress toward victory worries this court.',
+      'Victory Threat': 'Your progress toward victory worries this court. It can see your ships and wonders; it reads your treasury and milestones only through a delegation or alliance.',
       'Past War': 'Your civilizations have been at war. The grievance fades over time.',
       'Declared War on Us': 'You declared war on this court. They have not forgotten.',
       'Holds Our Cities': 'You hold cities this court founded. They want them back.',

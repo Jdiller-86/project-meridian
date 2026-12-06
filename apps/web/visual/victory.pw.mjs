@@ -15,7 +15,7 @@ async function resume(page, conquestOnly = false) {
     player.unlockedTechs.push('rocketry', 'space_flight', 'economics');
     player.spaceshipModules = ['fuel','propulsion','habitat','life_support'];
     player.gold = 15000;
-    player.culturalMilestones = 15;
+    player.culturalMilestones = 16;
     if (conquestOnly) state.conquestOnly = true;
     await saveGameState('autosave', state);
   }, conquestOnly);
@@ -32,7 +32,7 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   const size = await screen.boundingBox();
   expect([size.width, size.height]).toEqual([1440,900]);
   await expect(screen.locator('#victory-paths button > span')).toHaveText([
-    /Control all but one original capital/, /4-module ship.*5-turn flight/, /11,000 gold.*World Bank in your capital/, /15 milestones.*United Nations/,
+    /Control all but one original capital/, /4-module ship.*5-turn flight/, /11,000 gold.*World Bank in your capital/, /16 milestones.*United Nations/,
   ]);
   await expect(screen.locator('#victory-path-name')).toHaveText('Spaceflight');
   await expect(screen.locator('#launch-ship')).toBeVisible();
@@ -40,7 +40,7 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   await expect(screen.locator('#victory-requirements li')).toHaveText([/15,000 gold/, /World Bank.*Unbuilt/]);
   await expect(screen.locator('#victory-next')).toContainText('Queue the World Bank');
   await screen.locator('[data-path=cultural]').click();
-  await expect(screen.locator('#victory-requirements li')).toHaveText([/15 \/ 15 milestones/, /United Nations.*Not held/]);
+  await expect(screen.locator('#victory-requirements li')).toHaveText([/16 \/ 16 milestones/, /Wonder Quarter/, /Festival of Arts/, /Temple/, /Broadcast Tower/, /United Nations.*Not held/]);
   await expect(screen.locator('#victory-next')).toContainText('United Nations');
   await screen.locator('[data-path=domination]').click();
   await expect(screen.locator('#victory-standings li')).toHaveCount(3);

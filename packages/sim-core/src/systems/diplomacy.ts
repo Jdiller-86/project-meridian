@@ -4,7 +4,7 @@ import { BALANCE, ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_B
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId, WarAim } from '../state/types.js';
 import { getNeighbors8, getTileIndex } from '../grid/iso.js';
-import { canFundAiExpense, ECONOMIC_TARGET, isPlayerSeat } from './treasury.js';
+import { canFundAiExpense, ECONOMIC_TARGET, economicWorth, isPlayerSeat } from './treasury.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
@@ -105,7 +105,7 @@ export function relationshipFactors(state: GameState, observer: string, other: s
   const rival = state.civs.find((c) => c.id === other)!;
   const pair = relation(state, observer, other);
   const gift = pair.giftTurns?.[other];
-  const threat = isVictoryThreat(state, rival);
+  const threat = isVictoryThreat(state, rival, leader);
   const sharedWar = state.civs.some(
     (c) =>
       c.templateId !== 'barbarians' && atWar(state, observer, c.id) && atWar(state, other, c.id) && !isEliminated(state, c),
@@ -222,15 +222,27 @@ export function recordWarScore(state: GameState, winner: string, loser: string, 
 }
 
 /**
+ * Whether the observer can read a court's treasury and milestone count: only an envoy in
+ * residence (a delegation) or an alliance opens the books. With no observer, everything is known.
+ */
+export function hasCourtIntel(state: GameState, observer: Civilization | undefined, civ: Civilization): boolean {
+  if (!observer || observer.id === civ.id) return true;
+  const pair = relation(state, observer.id, civ.id);
+  return pair.status === 'alliance' || !!pair.delegations?.includes(observer.id);
+}
+
+/**
  * What makes rival courts treat a civilization as about to win: each reason lowers their bar for war.
- * The Apollo Program counts only once the observer has seen it.
+ * The treasury and milestones count only for a rival with a delegation or alliance in this court;
+ * the Apollo Program only once the observer has seen it. Ships and the World Bank are public.
  */
 export function alarmTriggers(state: GameState, civ: Civilization, observer?: Civilization): string[] {
   const triggers: string[] = [];
+  const intel = hasCourtIntel(state, observer, civ);
   if (civ.arrivalTurn !== undefined) triggers.push('a launched spaceship');
   else if (civ.spaceshipModules.length >= 3) triggers.push(civ.spaceshipModules.length + ' spaceship modules');
-  if (civ.culturalMilestones >= CULTURAL_TARGET - 3) triggers.push(civ.culturalMilestones + ' cultural milestones');
-  if (civ.gold >= ECONOMIC_TARGET * 0.75) triggers.push('a treasury of ' + Math.floor(civ.gold).toLocaleString('en-US') + ' gold');
+  if (intel && civ.culturalMilestones >= CULTURAL_TARGET - 3) triggers.push(civ.culturalMilestones + ' cultural milestones');
+  if (intel && economicWorth(civ) >= ECONOMIC_TARGET * 0.75) triggers.push('a net worth of ' + Math.floor(economicWorth(civ)).toLocaleString('en-US') + ' gold');
   const own = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
   if (own.some(c => c.productionQueue[0]?.id === 'world_bank')) triggers.push('World Bank construction');
   if (own.some(c => c.wonders?.includes('apollo_program') &&
@@ -260,7 +272,7 @@ export function recordRivalAlarm(state: GameState, civ: Civilization): SimEvent[
 export function isVictoryThreat(state: GameState, civ: Civilization, observer?: Civilization): boolean {
   const progress = victoryProgress(state, civ);
   return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 3 ||
-    progress.cultural >= 0.5 || progress.economic >= 0.75 || progress.capitalGoal >= 0.75 || progress.domination >= 0.75 ||
+    (hasCourtIntel(state, observer, civ) && (progress.cultural >= 0.5 || progress.economic >= 0.75)) || progress.capitalGoal >= 0.75 || progress.domination >= 0.75 ||
     progress.tech >= 0.75 ||
     Object.values(state.cities).some(c => c.ownerCivId === civ.id &&
       // The World Bank broadcasts construction and the standings identify the UN's owner.
@@ -319,7 +331,7 @@ export function assessPeace(state: GameState, decider: string, other: string): P
     Math.max(-3, Math.min(3, opinion * 0.3)) -
     (civ.aiVictoryPath === 'domination' ? 3 : civ.aiVictoryPath ? -3 : 0) -
     (style === 'Aggressive' ? 1.5 : 0) -
-    (isVictoryThreat(state, rival) ? 4 : 0) +
+    (isVictoryThreat(state, rival, civ) ? 4 : 0) +
     (ownCities <= 1 ? 4 : 0);
   // A court that has just declared, or just been struck, will not talk at once
   // unless the war is already going badly for it.
@@ -454,7 +466,7 @@ export function canFormAlliance(state: GameState, from: string, to: string) {
   const targetOpinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
   // Nobody signs a defensive pact that shields a civ about to win the game.
   const proposer = state.civs.find(c => c.id === from);
-  return canOfferAlliance(pair, state.turn) && !(proposer && isVictoryThreat(state, proposer)) &&
+  return canOfferAlliance(pair, state.turn) && !(proposer && isVictoryThreat(state, proposer, state.civs.find(c => c.id === to))) &&
     (targetOpinion >= 1 || (pair.friendshipUntil ?? 0) > state.turn);
 }
 

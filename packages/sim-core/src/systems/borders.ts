@@ -12,6 +12,7 @@ import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/i
 import type { City, GameState, Tile, Unit } from '../state/types.js';
 import { atWar, pairKey, relation } from './diplomacy.js';
 import { ensureCapital } from './victory.js';
+import { governmentYield } from './perks.js';
 
 export function foundingSiteBlock(tile: Tile, civId: string, cities: City[], width: number) {
   if (tile.terrain === 'ocean' || tile.terrain === 'coast' || tile.terrain === 'mountain')
@@ -49,7 +50,8 @@ export function cultureOutput(state: GameState, city: City): number {
     (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
     (city.wonders?.length ?? 0) +
     buildingBonus(city.buildings, 'culturePerTurn');
-  return civ.era === 4 ? Math.round(base * (1 + (effects?.modernCulture ?? 0))) : base;
+  const total = civ.era === 4 ? Math.round(base * (1 + (effects?.modernCulture ?? 0))) : base;
+  return Math.max(0, total + governmentYield(state, civ, city, 'culture'));
 }
 
 /** Copies supplied by this deposit while connected. Bonus resources only affect tile yields. */

@@ -3,7 +3,7 @@ import { advanceCaravans, caravanFleet, closeHostileRoutes } from './caravans.js
 import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { depositCopies, rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
-import { ECONOMIC_TARGET, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
+import { ECONOMIC_TARGET, economicWorth, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
 import { atWar, availableResource, pairKey, recordRivalAlarm, relation, updateContacts } from './diplomacy.js';
 import {
   BALANCE,
@@ -28,6 +28,7 @@ import {
   type UnitDef,
   type ResourceId,
 } from '@meridian/content';
+import { awardCulturalAchievements, governmentPerk, governmentYield as governedYield, perkDiscount, perkRestReduction } from './perks.js';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, Civilization, GameState, ProductionOrder, Tile, Unit } from '../state/types.js';
@@ -75,7 +76,7 @@ export function getProductionItemCost(
   id: string,
   civ?: Civilization,
 ): number {
-  if (kind === 'unit') return UNITS_BY_ID[id]?.cost ?? 9999;
+  if (kind === 'unit') return Math.ceil((UNITS_BY_ID[id]?.cost ?? 9999) * (1 - perkDiscount(civ, kind, id)));
   const def = BUILDINGS_BY_ID[id];
   const effects = civ && CIVS_BY_ID[civ.templateId]?.effects;
   const discount =
@@ -86,7 +87,7 @@ export function getProductionItemCost(
         : civ?.era === 4 && def?.kind === 'module'
           ? (effects?.wonderDiscount ?? 0) * 0.5
           : 0;
-  return Math.ceil((def?.cost ?? 9999) * (1 - (discount ?? 0)));
+  return Math.ceil((def?.cost ?? 9999) * (1 - (discount ?? 0) - perkDiscount(civ, kind, id)));
 }
 
 export function productionRate(civ: Civilization, id: string, output: number) {
@@ -297,9 +298,7 @@ export function growthPlots(state: GameState, city: City, plots?: ReturnType<typ
 
 export function computeCityYields(state: GameState, city: City, workforce = cityWorkforce(state, city)): CityYields {
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
-  const government = civ.governmentId ? GOVERNMENTS_BY_ID[civ.governmentId] : undefined;
-  const governmentYield = (yieldType: 'gold' | 'science' | 'production') =>
-    government?.yieldType === yieldType ? government.amount : government?.penaltyType === yieldType ? -government.penalty : 0;
+  const governmentYield = (yieldType: 'gold' | 'science' | 'production') => governedYield(state, civ, city, yieldType);
   const handicap = campaignHandicap(state, civ);
   const scale = 1 + handicap.yieldPercent / 100;
   const bonus = handicap.cityYield;
@@ -326,7 +325,8 @@ export function computeCityYields(state: GameState, city: City, workforce = city
   const netFood = food - city.population * 2;
   const scienceBonusPct =
     buildingBonus(city.buildings, 'scienceMultiplier') +
-    (civ.era === 4 ? (effects?.modernScience ?? 0) : 0);
+    (civ.era === 4 ? (effects?.modernScience ?? 0) : 0) +
+    (governmentPerk(civ)?.sciencePercent ?? 0) / 100;
   trade = Math.round(
     trade * (1 + buildingBonus([...city.buildings, ...(city.wonders ?? [])], 'tradeMultiplier')),
   );
@@ -367,7 +367,7 @@ export function computeCityYields(state: GameState, city: City, workforce = city
       ),
     ),
     gold:
-      Math.floor(trade * scale) + governmentYield('gold') -
+      Math.floor(trade * scale * (1 + (governmentPerk(civ)?.goldPercent ?? 0) / 100)) + governmentYield('gold') -
       city.buildings.reduce((sum, id) => sum + (BUILDINGS_BY_ID[id]?.maintenance ?? 0), 0),
     food,
     netFood,
@@ -417,7 +417,7 @@ export function getAvailableBuilds(
       const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
       return built < capacity && (built + queued < capacity || city.productionQueue.some(p => p.id === b.id));
     }
-    if (b.id === 'world_bank' && (!city.isCapital || (treasury ?? civ?.gold ?? 0) < ECONOMIC_TARGET))
+    if (b.id === 'world_bank' && (!city.isCapital || (treasury ?? (civ ? economicWorth(civ) : 0)) < ECONOMIC_TARGET))
       return false;
     if (
       b.kind === 'module' &&
@@ -521,13 +521,15 @@ export function completeCityProduction(
       state.scenarioFair = true;
     const program = BUILDINGS_BY_ID[activeItem.id]?.program;
     if (program?.cooldownTurns)
-      city.programReadyTurn = { ...city.programReadyTurn, [activeItem.id]: state.turn + program.cooldownTurns };
+      city.programReadyTurn = { ...city.programReadyTurn,
+        [activeItem.id]: state.turn + Math.max(1, program.cooldownTurns - perkRestReduction(civ, activeItem.id)) };
     if (activeItem.id === 'caravan') city.caravans = (city.caravans ?? 0) + 1;
     else if (program?.yield === 'gold') civ.gold += program.amount;
     else if (program?.yield === 'science') civ.techProgress += program.amount;
     else if (program?.yield === 'culture') {
       city.cultureTotal += program.amount;
       civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + program.amount;
+      civ.festivalsHosted = (civ.festivalsHosted ?? 0) + 1;
     }
   } else if (activeItem.kind === 'wonder') {
     if (BUILDINGS_BY_ID[activeItem.id]?.kind === 'module') civ.spaceshipModules.push(activeItem.id);
@@ -567,7 +569,8 @@ export function researchCost(civ: Civilization, tech: TechDef, state: GameState)
       relation(state, civ.id, r.id).met &&
       r.unlockedTechs.includes(tech.id) && !isEliminated(state, r),
   );
-  const cost = Math.ceil((tech.cost * (1 - discount) * (10 - Math.min(3, rivals.length))) / 10);
+  const { diffusionPercent, diffusionRivals } = BALANCE.research;
+  const cost = Math.ceil(tech.cost * (1 - discount) * (100 - diffusionPercent * Math.min(diffusionRivals, rivals.length)) / 100);
   return Math.max(1, cost - (civ.researchBoosts?.[tech.id] ?? 0));
 }
 
@@ -597,6 +600,8 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   if (!civ) return events;
 
   if (civ.templateId === 'barbarians') events.push(...stirBarbarians(state, civ));
+  if (civ.governmentId && civ.governmentSince !== undefined && state.turn === civ.governmentSince + BALANCE.governments.traditionTurns)
+    events.push({ type: 'GOVERNMENT_TRADITION', civId: civ.id, governmentId: civ.governmentId });
   const civCities = Object.values(state.cities)
     .filter((c) => c.ownerCivId === civId)
     .sort((a, b) => a.id.localeCompare(b.id));
@@ -731,6 +736,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     civ.culturalMilestones += earned;
     events.push({ type: 'GREAT_PERSON', civId, count: earned });
   }
+  events.push(...awardCulturalAchievements(state, civ));
   if (civCities.length) {
     rebuildBorders(state);
     const loyalty = resolveLoyalty(state, civId);

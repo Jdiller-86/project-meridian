@@ -52,6 +52,7 @@ import {
   type SimEvent,
   type WorldType,
   ECONOMIC_TARGET,
+  governmentBlock,
 } from './src/index.js';
 import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateBehaviorTargets, evaluateHumanRelations, evaluateOutcomeTargets, HUMAN_RELATION_TARGETS, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
 import { rotatedRoster } from './bench/rotation.js';
@@ -157,9 +158,11 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   // 1. Government, spaceship launch, and tech beeline by archetype
   if (!focus) {
   const govPriority = style === 'economist' ? 'gold' : style === 'scholar' ? 'science' : 'production';
-  const bestGov = GOVERNMENTS.filter((g) => g.yieldType === govPriority && civ().unlockedTechs.includes(g.civic))
-    .sort((a, b) => b.era - a.era)[0];
-  if (bestGov && bestGov.id !== civ().governmentId) {
+  const govPath = style === 'economist' ? 'economic' : style === 'scholar' ? 'tech' : 'domination';
+  const newestGov = (fits: (g: (typeof GOVERNMENTS)[number]) => boolean) =>
+    GOVERNMENTS.filter((g) => fits(g) && civ().unlockedTechs.includes(g.civic)).sort((a, b) => b.era - a.era)[0];
+  const bestGov = newestGov((g) => g.perk?.path === govPath) ?? newestGov((g) => g.yieldType === govPriority);
+  if (bestGov && !governmentBlock(state, civ(), bestGov.id)) {
     issue({ type: 'ADOPT_GOVERNMENT', civId, governmentId: bestGov.id });
   }
   if (style === 'scholar' && canLaunch(state, civ())) {

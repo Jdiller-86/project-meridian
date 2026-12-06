@@ -282,7 +282,7 @@ test('completed research and the last build prompt again on return from AI turns
   await expect(page.locator('[data-tech="pottery"]')).toHaveClass(/researched/);
 });
 
-test('a civic completion offers three governments before research orders', async ({ page }, info) => {
+test('a civic completion offers four governments, one per victory path, before research orders', async ({ page }, info) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
   await page.evaluate(async () => {
@@ -309,8 +309,9 @@ test('a civic completion offers three governments before research orders', async
   await expect(council.locator('#government-title')).toBeFocused();
   await expect(council.locator('#campaign-guide[data-lesson=government]')).toBeVisible();
   await expect(council.locator('#guide-locate')).toHaveCount(0);
-  await expect(council.getByRole('button', {name:/^Adopt /})).toHaveCount(3);
+  await expect(council.getByRole('button', {name:/^Adopt /})).toHaveCount(4);
   await expect(council).toContainText('+3 gold, −1 science');
+  await expect(council.locator('.government-perk')).toHaveText([/^Suits a Domination victory/, /^Suits an Economic victory/, /^Suits a Spaceflight victory/, /^Suits a Cultural victory/]);
   await expect(page.locator('#turn-decisions')).toBeHidden();
   await page.screenshot({path:info.outputPath('medieval-government.png')});
   await council.getByRole('button',{name:'Adopt Merchant League'}).click();
@@ -321,15 +322,16 @@ test('a civic completion offers three governments before research orders', async
   const government = page.locator('#tree-government');
   await government.locator('summary').click();
   await expect(government.locator('summary')).toContainText('Merchant League');
-  await expect(government.getByRole('button', {name:/^Adopt /})).toHaveCount(5);
+  await expect(government.getByRole('button', {name:/^Adopt /})).toHaveCount(6);
   await expect(government.getByRole('button', {name:'Adopt Democracy'})).toHaveCount(0);
   await government.getByRole('link', {name:'Republic', exact:true}).click();
   await expect(page.locator('#codex-modal article')).toContainText('2 extra gold');
   await page.keyboard.press('Escape');
-  await government.getByRole('button', {name:'Adopt Republic'}).click();
-  await expect(government.locator('summary')).toContainText('Republic · +2 gold');
-  await government.getByRole('button', {name:'Adopt Monarchy'}).click();
-  await expect(government.locator('summary')).toContainText('Monarchy · +3 production, −1 gold');
+  // A fresh government needs time to settle: older and same-era governments wait out the reform period.
+  await expect(government.locator('summary')).toContainText('Tradition in 20 turns · reforms settle in 10 turns');
+  await expect(government.getByRole('button', {name:'Adopt Republic'})).toBeDisabled();
+  await expect(government.getByRole('button', {name:'Adopt Monarchy'})).toBeDisabled();
+  await expect(government.locator('.government-block').first()).toContainText('Reforms are under way: change government again in 10 turns');
 });
 
 test('Rome earns its first government through research and can defer the choice across reload', async ({page}) => {

@@ -115,8 +115,9 @@ export class CodexModal {
     });
     if (query || this.category !== 'mechanics')
       items.sort((a, b) => {
-        const byTitleMatch = Number(b.name.toLowerCase().includes(query))
-          - Number(a.name.toLowerCase().includes(query));
+        // An exact title first, then titles that start with the query, then any title that contains it.
+        const rank = (name: string) => { const n = name.toLowerCase(); return n === query ? 3 : n.startsWith(query) ? 2 : n.includes(query) ? 1 : 0; };
+        const byTitleMatch = rank(b.name) - rank(a.name);
         return byTitleMatch || a.name.localeCompare(b.name);
       });
     if (!items.some((e) => e.key === this.key)) this.key = items[0]?.key ?? '';
