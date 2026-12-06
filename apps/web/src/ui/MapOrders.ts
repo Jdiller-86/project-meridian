@@ -76,6 +76,13 @@ const pathOffice: Record<keyof typeof paths, AdvisorOffice> = {economic:'trade',
 const victoryPick = (route: {path: keyof typeof paths; nextStep: string}) =>
   ({office: pathOffice[route.path], reason: 'Advances your ' + paths[route.path].name + ' victory. ' + route.nextStep});
 
+/** Put the victory note first; an advisor who already recommends the choice speaks once, with both reasons. */
+function withVictory(picks: {office: AdvisorOffice; reason: string}[], pick: {office: AdvisorOffice; reason: string}) {
+  const same = picks.findIndex(p => p.office === pick.office);
+  if (same >= 0) pick.reason += ' ' + picks.splice(same, 1)[0]!.reason;
+  picks.unshift(pick);
+}
+
 function choice(id: string, name: string, image: string, purpose: string, timing: string, verb: string, run: () => void, extra?: string) {
   const b = button('pick-' + id, '', run);
   b.className = 'map-order-choice';
@@ -311,7 +318,7 @@ export class MapOrders {
           this.issue({type: enqueue ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId:city.id, ...order},
             (enqueue ? 'Queued ' : 'Started ') + name + ' in ' + city.name + '.'));
       const picks: {office: AdvisorOffice; reason: string}[] = recs.filter(pick => pick.itemId === id);
-      if (id === strategic && route) picks.unshift(victoryPick(route));
+      if (id === strategic && route) withVictory(picks, victoryPick(route));
       choices.append(this.withAdvice(project, name, (unit ? 'units/' : 'buildings/') + id, picks));
     }
   }
@@ -354,7 +361,7 @@ export class MapOrders {
         this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.', afterStart),
         opens.length ? 'Unlocks ' + opens.join(', ') : undefined);
       const picks: {office: AdvisorOffice; reason: string}[] = recs.filter(pick => pick.techId === id);
-      if (id === strategic && route) picks.unshift(victoryPick(route));
+      if (id === strategic && route) withVictory(picks, victoryPick(route));
       choices.append(this.withAdvice(discovery, tech.name, techKey(id), picks));
     }
   }
