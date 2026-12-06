@@ -55,12 +55,12 @@ export function surveySettleSites(s: GameState, origin: GridCoord, civId: string
   const blocked = new Set([...foreign, ...cities.filter(c => c.ownerCivId !== civId)]
     .map(occupant => getTileIndex(occupant.pos.x, occupant.pos.y, s.map.width)));
   const hostiles = foreign.filter(u => u.ownerCivId === 'civ_barbarians' || atWar(s, civId, u.ownerCivId));
-  const { foodWeight, outerRingPercent, feedingPlots, shortfallPenalty } = BALANCE.settlement;
+  const { foodWeight, outerRingPercent, feedingPlots, shortfallPenalty, riverBonus, newResourceBonus, searchSites } = BALANCE.settlement;
 
   const sites: SiteSurvey[] = [];
   const seen = new Set([getTileIndex(origin.x, origin.y, s.map.width)]), queue = [origin];
   let frontier: GridCoord | undefined;
-  for (let head = 0; head < queue.length && sites.length < 40; head++) {
+  for (let head = 0; head < queue.length && sites.length < searchSites; head++) {
     const p = queue[head]!;
     if (knownSettlementLand(s, civ, p, cities) && !hostiles.some(h => distance(s, h.pos, p) <= 1)) {
       const site: SiteSurvey = { pos: p, score: -distance(s, origin, p) * 0.5, distance: distance(s, origin, p), feeding: 0,
@@ -102,6 +102,8 @@ export function surveySettleSites(s: GameState, origin: GridCoord, civId: string
         if (ring === 1 && hasBit(civ.visibleBitset, index) && rt.hasBarbarianCamp) { site.score -= 12; site.danger = true; }
       }
       site.score -= Math.max(0, feedingPlots - site.feeding) * shortfallPenalty;
+      if (site.river) site.score += riverBonus;
+      site.score += site.newResources.length * newResourceBonus;
       sites.push(site);
     }
     for (const n of getNeighbors8(p, s.map.width, s.map.height)) {
