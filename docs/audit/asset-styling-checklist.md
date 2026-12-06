@@ -16,6 +16,16 @@ Complete the applicable rows for **each changed asset family and each visually d
 | Game context | Open the exported sprite through the renderer. Compare it on two actual backgrounds at normal zoom and beside surface detail at a smaller zoom. Inspect formations, badges, waterlines, portraits and selected-unit UI wherever the art appears. |
 | Evidence and recheck | Record the result for each asset and pose. Correct failures and regenerate the contact sheets and measurements from the shipped files before publishing. |
 
+## Cultural government emblems
+
+Compared all three 320 × 320 transparent WebPs with the sailing chart and the twelve shipped emblems. In Chrome, each 46 px choice sat beside its era’s three other governments and opened the matching Codex illustration. The thin sepia contours and ivory highlights held against both parchment backgrounds. All three passed the strict checker and visual review on the first attempt, including magenta edges, grayscale and 64, 48 and 32 px silhouettes. Each had 0.0% halo, zero specks and clear margins.
+
+| Emblem and proof | Geometry, line and pigment at play size |
+| --- | --- |
+| [Medieval · Court of Patrons](../verification/government/proof-court_of_patrons.png) | Six straight strings join the crossbar and bridge. Fine lines leave the lyre open. The laurel and brick ribbon meet the right arm. Dark ink 0.6%. |
+| [Industrial · Constitutional Monarchy](../verification/government/proof-constitutional_monarchy.png) | The crown rests on a closed book. The pale page block and blue bookmark separate the oxblood binding from the crown and distinguish it from Monarchy’s mantle. Dark ink 0.0%. |
+| [Modern · Cultural Commonwealth](../verification/government/proof-cultural_commonwealth.png) | The round and flat brushes have continuous shafts and distinct tips. The palette notch and three separate washes remain legible in grayscale. Dark ink 0.0%. |
+
 ## Unit outline measurements
 
 Run `python apps/web/scripts/unit_ink.py --csv docs/verification/unit-art/outline-checks.csv` from the repository root using Pillow. It checks the individual atlases against their standalone frames and measures each unit pose, each formation pose and each formation portrait. Unit portraits reuse a checked idle frame. The release workflow runs this check before packaging.

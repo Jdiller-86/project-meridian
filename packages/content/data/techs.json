@@ -408,6 +408,7 @@
         "amount": 2,
         "penaltyType": "gold",
         "penalty": 1,
+        "art": "governments/court_of_patrons.webp",
         "perk": { "path": "cultural", "tallCityBonus": 1, "programRestReduction": { "arts_festival": 2 } }
       }
     ]
@@ -635,6 +636,7 @@
         "amount": 3,
         "penaltyType": "gold",
         "penalty": 1,
+        "art": "governments/constitutional_monarchy.webp",
         "perk": { "path": "cultural", "tallCityBonus": 1, "programRestReduction": { "arts_festival": 2 } }
       }
     ]
@@ -785,6 +787,7 @@
         "amount": 4,
         "penaltyType": "production",
         "penalty": 1,
+        "art": "governments/cultural_commonwealth.webp",
         "perk": { "path": "cultural", "tallCityBonus": 1, "programRestReduction": { "arts_festival": 2 } }
       }
     ]
