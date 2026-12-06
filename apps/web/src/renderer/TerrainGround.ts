@@ -233,11 +233,14 @@ export class TerrainGround {
           const k = 4 + row * 3 + col, edges = channels[k]!;
           if (edges) {
             const ru = rx - col, rv = ry - row;
-            const distance = channelDistance(edges, ru, rv);
+            let distance = channelDistance(edges, ru, rv);
             const mouth = smooth(clamp((water - .18) / .48));
-            let radius = .085 + .018 * sin(3072 * gx - 220 * gy) + .065 * mouth;
+            const radius = .085 + .018 * sin(3072 * gx - 220 * gy) + .065 * mouth;
             if (!(edges & (edges - 1)) && !waterCorners[k]) {
-              radius *= clamp(.15 + 2 * Math.hypot(ru - .5, rv - .5));
+              // A river's source cell ends in a small spring pool rather than a dead-end channel,
+              // its rim lobed per cell so neighbouring springs differ.
+              const du = ru - .5, dv = rv - .5, lobe = .012 * Math.sin(5 * Math.atan2(dv, du) + 7 * ((x + col + width) % width) + 3 * (y + row));
+              distance = Math.min(distance, Math.max(0, Math.hypot(du, dv) - .075 - lobe));
             }
             const margin = radius - distance;
             if (margin > -.045) {

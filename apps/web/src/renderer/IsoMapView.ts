@@ -94,6 +94,14 @@ export const LABEL_FADE = {
   /** Milliseconds after the camera stops before labels return, and the ease time constant. */
   settleMs: 220, easeMs: 110,
 } as const;
+/** Widest ground footprint of a relief painting, as a share of its own diamond (measured from terrain_connected/relief). */
+export const RELIEF_FOOTPRINT = 0.95;
+/** Pull a relief painting's offset toward the tile centre until its scaled footprint fits inside the tile's diamond. */
+export function fitRelief(scale: number, offsetX: number, offsetY: number) {
+  const reach = Math.abs(offsetX) / (TILE_W / 2) + Math.abs(offsetY) / (TILE_H / 2);
+  const room = Math.max(0, 1 - scale * RELIEF_FOOTPRINT);
+  return reach > room ? { x: offsetX * room / reach, y: offsetY * room / reach } : { x: offsetX, y: offsetY };
+}
 // Place a hillside or stand of trees on the open side of a bend or fork.
 const riverBanks = Array.from({length: 16}, (_, edges) => {
   let x = 0, y = 0;
@@ -2095,10 +2103,12 @@ export class IsoMapView {
               offsetY = bank * shoulder.y;
             } else if (tile.hasRiver && !shoulder) {
               const bank = riverBanks[tile.riverEdges & 15]!;
-              scale = .74;
+              scale = .62;
               offsetX = bank.x;
               offsetY = bank.y;
             }
+            // Keep the painting's base inside its own diamond, whatever bank or clearing it was moved to.
+            ({ x: offsetX, y: offsetY } = fitRelief(scale, offsetX, offsetY));
             relief.texture = art;
             relief.setSize(TILE_W * scale, TILE_H * scale);
             relief.position.set(sx + offsetX, sy + TILE_H / 2 + offsetY);
