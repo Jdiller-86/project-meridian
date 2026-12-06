@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { SCENARIOS, UNIT_LIST, UNITS_BY_ID, RESOURCE_LIST, TECH_LIST, TERRAIN_LIST } from '@meridian/content';
 import { articleKey, entries, unlocks } from '../src/ui/codexEntries.js';
 
+/** Governments whose emblems have not been painted yet. Remove an id once its emblem ships. */
+const PENDING_GOVERNMENT_ART = ['court_of_patrons', 'constitutional_monarchy', 'cultural_commonwealth'];
+
 describe('Codex references', () => {
   it('teaches the live objectives and first orders of every scenario', () => {
     const article = entries.get('mechanics/scenarios')!;
@@ -127,6 +130,12 @@ it('ships each research medallion and all twelve medieval unit poses', async () 
     expect(image).toBe(tech.governments?.some(g => g.id === tech.id) ? '/assets/governments/' + tech.id + '.webp' : medallion);
     expect(existsSync(asset(image)), image).toBe(true);
     for (const g of tech.governments ?? []) {
+      // The cultural governments await their emblems; until then they show their civic's medallion.
+      if (PENDING_GOVERNMENT_ART.includes(g.id)) {
+        expect(g.art, g.id).toBeUndefined();
+        expect(entries.get(articleKey('unlocks/' + g.id))!.image).toBe(medallion);
+        continue;
+      }
       const emblem = '/assets/governments/' + g.id + '.webp';
       expect(entries.get(articleKey('unlocks/' + g.id))!.image).toBe(emblem);
       expect(existsSync(asset(emblem)), emblem).toBe(true);

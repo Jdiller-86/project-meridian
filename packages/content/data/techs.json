@@ -368,8 +368,8 @@
     "advice": {
       "foreign": "A monarchy puts extra production into every city. The same civic also offers a Merchant League for gold or a Scholastic Council for science."
     },
-    "purpose": "Choose whether your medieval cities should favor production, gold or science.",
-    "description": "After Construction and University, Monarchy opens three Medieval governments. Your first government stays in effect until you choose a successor.",
+    "purpose": "Choose whether your medieval cities should favor production, gold, science or culture.",
+    "description": "After Construction and University, Monarchy opens four Medieval governments, each suited to one victory path. Your first government stays in effect until you choose a successor.",
     "governments": [
       {
         "id": "monarchy",
@@ -378,7 +378,8 @@
         "amount": 3,
         "penaltyType": "gold",
         "penalty": 1,
-        "art": "governments/monarchy.webp"
+        "art": "governments/monarchy.webp",
+        "perk": { "path": "domination", "unitDiscountPercent": 10 }
       },
       {
         "id": "merchant_league",
@@ -387,7 +388,8 @@
         "amount": 3,
         "penaltyType": "science",
         "penalty": 1,
-        "art": "governments/merchant_league.webp"
+        "art": "governments/merchant_league.webp",
+        "perk": { "path": "economic", "goldPercent": 15, "buildingDiscountPercent": { "market": 25, "bank": 25 } }
       },
       {
         "id": "scholastic_council",
@@ -396,7 +398,17 @@
         "amount": 3,
         "penaltyType": "production",
         "penalty": 1,
-        "art": "governments/scholastic_council.webp"
+        "art": "governments/scholastic_council.webp",
+        "perk": { "path": "tech", "tallCityBonus": 1, "sciencePercent": 15, "buildingDiscountPercent": { "apollo_program": 20, "fuel": 20, "propulsion": 20, "habitat": 20, "life_support": 20 }, "programRestReduction": { "symposium": 1 } }
+      },
+      {
+        "id": "court_of_patrons",
+        "name": "Court of Patrons",
+        "yieldType": "culture",
+        "amount": 2,
+        "penaltyType": "gold",
+        "penalty": 1,
+        "perk": { "path": "cultural", "tallCityBonus": 1, "programRestReduction": { "arts_festival": 2 } }
       }
     ]
   },
@@ -584,7 +596,7 @@
       "foreign": "This opens the way to the United Nations."
     },
     "purpose": "Choose an Industrial government or aim for a cultural win through the United Nations.",
-    "description": "Industrial institutions open three forms of government. You can also build the United Nations to pursue a cultural victory.",
+    "description": "Industrial institutions open four forms of government. You can also build the United Nations to pursue a cultural victory.",
     "governments": [
       {
         "id": "democracy",
@@ -593,7 +605,8 @@
         "amount": 4,
         "penaltyType": "production",
         "penalty": 1,
-        "art": "governments/democracy.webp"
+        "art": "governments/democracy.webp",
+        "perk": { "path": "tech", "tallCityBonus": 1, "sciencePercent": 15, "buildingDiscountPercent": { "apollo_program": 20, "fuel": 20, "propulsion": 20, "habitat": 20, "life_support": 20 }, "programRestReduction": { "symposium": 1 } }
       },
       {
         "id": "customs_union",
@@ -602,7 +615,8 @@
         "amount": 4,
         "penaltyType": "production",
         "penalty": 1,
-        "art": "governments/customs_union.webp"
+        "art": "governments/customs_union.webp",
+        "perk": { "path": "economic", "goldPercent": 15, "buildingDiscountPercent": { "market": 25, "bank": 25 } }
       },
       {
         "id": "workers_council",
@@ -611,7 +625,17 @@
         "amount": 4,
         "penaltyType": "science",
         "penalty": 1,
-        "art": "governments/workers_council.webp"
+        "art": "governments/workers_council.webp",
+        "perk": { "path": "domination", "unitDiscountPercent": 10 }
+      },
+      {
+        "id": "constitutional_monarchy",
+        "name": "Constitutional Monarchy",
+        "yieldType": "culture",
+        "amount": 3,
+        "penaltyType": "gold",
+        "penalty": 1,
+        "perk": { "path": "cultural", "tallCityBonus": 1, "programRestReduction": { "arts_festival": 2 } }
       }
     ]
   },
@@ -722,7 +746,7 @@
       "attitude": "Broadcast Towers will spread our culture."
     },
     "purpose": "Spread borders and earn cultural milestones through Broadcast Towers.",
-    "description": "After Democracy and Mass Production, mass communication opens three Modern governments. Broadcast Towers produce 8 culture per city each turn, expanding borders and advancing cultural milestones.",
+    "description": "After Democracy and Mass Production, mass communication opens four Modern governments. Broadcast Towers produce 8 culture per city each turn, expanding borders and advancing cultural milestones.",
     "governments": [
       {
         "id": "federal_republic",
@@ -731,7 +755,8 @@
         "amount": 5,
         "penaltyType": "science",
         "penalty": 1,
-        "art": "governments/federal_republic.webp"
+        "art": "governments/federal_republic.webp",
+        "perk": { "path": "economic", "goldPercent": 15, "buildingDiscountPercent": { "market": 25, "bank": 25 } }
       },
       {
         "id": "technocracy",
@@ -740,7 +765,8 @@
         "amount": 5,
         "penaltyType": "gold",
         "penalty": 1,
-        "art": "governments/technocracy.webp"
+        "art": "governments/technocracy.webp",
+        "perk": { "path": "tech", "tallCityBonus": 1, "sciencePercent": 15, "buildingDiscountPercent": { "apollo_program": 20, "fuel": 20, "propulsion": 20, "habitat": 20, "life_support": 20 }, "programRestReduction": { "symposium": 1 } }
       },
       {
         "id": "planned_economy",
@@ -749,7 +775,17 @@
         "amount": 5,
         "penaltyType": "gold",
         "penalty": 1,
-        "art": "governments/planned_economy.webp"
+        "art": "governments/planned_economy.webp",
+        "perk": { "path": "domination", "unitDiscountPercent": 10 }
+      },
+      {
+        "id": "cultural_commonwealth",
+        "name": "Cultural Commonwealth",
+        "yieldType": "culture",
+        "amount": 4,
+        "penaltyType": "production",
+        "penalty": 1,
+        "perk": { "path": "cultural", "tallCityBonus": 1, "programRestReduction": { "arts_festival": 2 } }
       }
     ]
   },

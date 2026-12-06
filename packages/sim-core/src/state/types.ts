@@ -144,7 +144,15 @@ export interface Civilization {
   /** Rivals already told that this civ is near victory (see RIVALS_ALARMED). */
   alarmedRivals?: CivId[];
   governmentId?: string;
+  /** Turn the government in power was adopted: it sets the reform wait and the tradition bonus. */
+  governmentSince?: number;
   lastGovernmentOffer?: TechId;
+  /** Gold spent rushing buildings, on earthworks and on railways; part counts toward the economic goal. */
+  investedGold?: number;
+  /** Arts festivals this civilization has completed. */
+  festivalsHosted?: number;
+  /** Cultural achievements earned (BALANCE.culture.achievements ids). */
+  achievements?: string[];
   /** Last turn this AI court demanded tribute (any target). */
   lastTributeDemand?: number;
   id: CivId;

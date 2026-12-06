@@ -394,7 +394,7 @@ export async function prepareScene(scene) {
   }
   if (scene === 'war-dispatch') {
     // Rome and Egypt can see the undefended Greek capital. Greece is approaching
-    // a cultural victory, so both courts have a public reason to act this turn.
+    // a cultural victory, and both courts keep envoys at its court, so they know it.
     const warriors = Object.values(state.units).filter(u => u.typeId === 'warrior');
     state.units = {};
     state.turn = 90;
@@ -404,7 +404,7 @@ export async function prepareScene(scene) {
       const hostile = ['rome', 'egypt'].includes(other.templateId);
       state.diplomacy[pairKey(human.id, other.id)] = {
         met: true, status: 'peace', treaty: !hostile, pastWarTurn: hostile ? state.turn - 10 : undefined,
-        contested: 0, deals: [],
+        contested: 0, deals: [], ...(hostile && { delegations: [other.id] }),
         // Rome's grievance provokes war. Egypt remembers an honored pact and issues a warning first.
         ...(hostile && { memories: { [other.id]: [other.templateId === 'rome'
           ? { kind: 'refused_tribute', change: -2, until: state.turn + 20 }

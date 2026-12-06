@@ -61,7 +61,19 @@ export const UnitDefSchema = z.object({
 export type UnitDef = z.infer<typeof UnitDefSchema>;
 
 export const ResearchOfficeSchema = z.enum(['military', 'trade', 'foreign', 'attitude']);
-const governmentYield = z.enum(['gold', 'production', 'science']);
+const governmentYield = z.enum(['gold', 'production', 'science', 'culture']);
+const perkPercent = z.number().int().min(1).max(100);
+/** A government's lasting perk, aimed at one victory path. It applies only while the government is in power. */
+export const GovernmentPerkSchema = z.object({
+  path: z.enum(['domination', 'tech', 'economic', 'cultural']),
+  goldPercent: perkPercent.optional(), sciencePercent: perkPercent.optional(),
+  unitDiscountPercent: perkPercent.optional(),
+  /** Extra yield of the government's kind in each city at or above BALANCE.governments.tallPopulation. */
+  tallCityBonus: z.number().int().positive().optional(),
+  buildingDiscountPercent: z.record(z.string(), perkPercent).optional(),
+  programRestReduction: z.record(z.string(), z.number().int().positive()).optional(),
+}).strict();
+export type GovernmentPerk = z.infer<typeof GovernmentPerkSchema>;
 export const TechDefSchema = z.object({
   purpose: z.string().min(1),
   insight: z.object({
@@ -75,8 +87,9 @@ export const TechDefSchema = z.object({
   governments: z.array(z.object({
     id: z.string().min(1), name: z.string().min(1),
     yieldType: governmentYield, amount: z.number().int().positive(),
-    penaltyType: governmentYield, penalty: z.number().int().positive(), art: z.string().min(1),
-  }).refine(g => g.yieldType !== g.penaltyType)).length(3).optional(),
+    penaltyType: governmentYield, penalty: z.number().int().positive(), art: z.string().min(1).optional(),
+    perk: GovernmentPerkSchema.optional(),
+  }).strict().refine(g => g.yieldType !== g.penaltyType)).min(3).max(4).optional(),
   kind: z.enum(['technology', 'civic']).default('technology'),
   id: z.string().min(1),
   name: z.string().min(1),

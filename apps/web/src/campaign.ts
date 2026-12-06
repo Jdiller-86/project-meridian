@@ -14,7 +14,7 @@ import {
   getTileVisibility,
   isEliminated,
   runAiTurn,
-  pendingGovernmentTier,
+  governmentBlock, pendingGovernmentTier,
   relation, surpriseWarReactions, TRADE_DURATION,
   type CommandResult,
   type GridCoord,
@@ -186,7 +186,7 @@ export async function playCampaign({container, sound, settings, setup, updates, 
     }
     const tier = pendingGovernmentTier(human);
     if (!tier) return;
-    const choice = await chooseGovernment(tier, human.governmentId);
+    const choice = await chooseGovernment(tier, human.governmentId, id => governmentBlock(state, human, id));
     issueCommand(choice ? {type:'ADOPT_GOVERNMENT', civId:human.id, governmentId:choice}
       : {type:'DEFER_GOVERNMENT', civId:human.id, techId:tier.id});
     if (!shared) await saveCurrent(guide.progress).catch(() =>

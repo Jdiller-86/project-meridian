@@ -1,5 +1,5 @@
 import { BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
-import { ECONOMIC_TARGET, knowsCity, relation, type Civilization, type GameState, type GridCoord } from '@meridian/sim-core';
+import { ECONOMIC_TARGET, economicWorth, knowsCity, relation, type Civilization, type GameState, type GridCoord } from '@meridian/sim-core';
 
 export interface RivalDeadline {
   path: 'tech' | 'economic';
@@ -27,13 +27,13 @@ export function rivalDeadlines(state: GameState, viewer: Civilization, includeVi
     const bank = Object.values(state.cities).find(city => city.ownerCivId === rival.id && city.isCapital &&
       city.productionQueue[0]?.id === 'world_bank');
     if (!bank) continue;
-    const funded = rival.gold >= ECONOMIC_TARGET;
+    const funded = economicWorth(rival) >= ECONOMIC_TARGET;
     const remaining = BUILDINGS_BY_ID.world_bank!.cost - (bank.bankTurns ?? 0);
     const due = state.turn + Math.max(0, remaining - 1) + Number(seat < state.activeCivIndex);
     rows.push({
       path: 'economic', title: name + (funded ? ' · World Bank due on turn ' + due : ' · World Bank funding interrupted'),
       turn: funded ? due : undefined,
-      rule: 'Capture the builder’s capital or delay the opening by cutting its treasury below ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold.',
+      rule: 'Capture the builder’s capital or delay the opening by cutting its net worth below ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold.',
       location: knowsCity(viewer, bank, state.map.width) ? {name: bank.name, pos: bank.pos} : undefined,
     });
   }

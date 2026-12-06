@@ -6,7 +6,7 @@ import { computeCityYields, computeEmpireIncome, getProductionItemCost, greatPer
 import { culturalObjective } from './operations.js';
 import { knowsCity } from '../systems/visibility.js';
 import { atWar, civPower, relation } from '../systems/diplomacy.js';
-import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
+import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, economicWorth, MODULES, isEliminated, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
 
 const PATH_ORDER: VictoryPath[] = ['domination', 'tech', 'cultural', 'economic'];
 
@@ -64,7 +64,7 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   );
   const economicCloseness = Math.min(
     1,
-    (civ.gold / ECONOMIC_TARGET) * 0.85 +
+    (economicWorth(civ) / ECONOMIC_TARGET) * 0.85 +
       (hasEconomics ? 0.1 : 0) +
       Math.min(0.05, economyBuildings * 0.01),
   );
@@ -128,7 +128,7 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   // are enough lift that only a genuinely closer alternative wins.
   if (modules >= 2) score.tech += modules >= 3 ? 0.2 : 0.1;
   if (hasUnitedNations && civ.culturalMilestones >= CULTURAL_TARGET - 4) score.cultural += 0.15;
-  if (hasEconomics && civ.gold >= ECONOMIC_TARGET * 0.9) score.economic += 0.15;
+  if (hasEconomics && economicWorth(civ) >= ECONOMIC_TARGET * 0.9) score.economic += 0.15;
   if (progress.capitalGoal >= 0.75) score.domination += 0.1;
   if (civ.arrivalTurn !== undefined) score.tech += 0.5;
   if (hasSpaceFlight && hasApollo && modules === 0) score.tech += 0.15;
@@ -177,14 +177,14 @@ export function environment(state: GameState, civ: Civilization): Record<Victory
  * Earlier openings still use the leader’s personality, holdings and commitment. */
 function closingRace(state: GameState, civ: Civilization): VictoryPath | undefined {
   if (civ.arrivalTurn !== undefined) return 'tech';
-  if (Number(civ.spaceshipModules.length >= MODULES.length - 1) + Number(civ.gold >= ECONOMIC_TARGET * .9) +
+  if (Number(civ.spaceshipModules.length >= MODULES.length - 1) + Number(economicWorth(civ) >= ECONOMIC_TARGET * .9) +
       Number(civ.culturalMilestones >= CULTURAL_TARGET - 3) < 2) return;
   const cities = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
   const capital = cities.find(c => c.isCapital);
   const missing = MODULES.filter(id => !civ.spaceshipModules.includes(id));
   const ship = missing.length <= 1 && ownsOriginalCapital(state,civ) &&
     (!missing.length || cities.some(c => c.wonders?.includes('apollo_program')));
-  const bank = !!capital && civ.gold >= ECONOMIC_TARGET * 0.9;
+  const bank = !!capital && economicWorth(civ) >= ECONOMIC_TARGET * 0.9;
   const culture = civ.culturalMilestones >= CULTURAL_TARGET - 3 && cities.some(c => c.wonders?.includes('united_nations'));
   if (Number(ship) + Number(bank) + Number(culture) < 2) return;
 
@@ -204,7 +204,7 @@ function closingRace(state: GameState, civ: Civilization): VictoryPath | undefin
   };
   const races: {path:VictoryPath; turns:number}[] = [];
   if (bank && capital) {
-    const funds = duration(ECONOMIC_TARGET - civ.gold,income.gold);
+    const funds = duration(ECONOMIC_TARGET - economicWorth(civ),income.gold);
     const bankSteps = BUILDINGS_BY_ID.world_bank!.cost - (capital.bankTurns ?? 0);
     races.push({path:'economic',turns:Math.max(funds,research('economics')) + bankSteps});
   }

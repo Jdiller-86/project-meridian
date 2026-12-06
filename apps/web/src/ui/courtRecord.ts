@@ -50,8 +50,8 @@ export function renderCourtRecord(pair: Relation, state: GameState, player: Civi
   }
   else if ((pair.treaty || (pair.truceUntil ?? 0) > turn) && pair.status === 'peace') add('Peace treaty', (pair.truceUntil ?? 0) > turn ? duration(pair.truceUntil!) + ' · Both courts share city locations.' : 'Both courts share city locations.');
   if ((pair.friendshipUntil ?? 0) > turn) add('Declared friendship', duration(pair.friendshipUntil!));
-  if (pair.delegations?.includes(player.id)) add('Your delegation in ' + nation, '+2 opinion until war');
-  if (pair.delegations?.includes(rival.id)) add(nation + '’s delegation at your court', 'In residence until war');
+  if (pair.delegations?.includes(player.id)) add('Your delegation in ' + nation, '+2 opinion until war · Their books are open to you: ' + Math.floor(rival.gold).toLocaleString('en-US') + ' gold, ' + rival.culturalMilestones + ' cultural milestones');
+  if (pair.delegations?.includes(rival.id)) add(nation + '’s delegation at your court', 'In residence until war · They can read your treasury and milestones, so a large reserve or a cultural lead can alarm them');
   if ((pair.denouncedUntil ?? 0) > turn) add('Denunciation', duration(pair.denouncedUntil!));
   for (const deal of pair.deals.filter(d => d.expires > turn)) {
     const buying = deal.buyer === player.id;

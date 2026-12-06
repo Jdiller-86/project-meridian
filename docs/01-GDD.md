@@ -130,14 +130,14 @@ Following [Civilization III's three-tier resource design](https://civfanatics.co
 
 ## 7. Technology Tree (37 Technologies Across Four Eras)
 
-Every technology unlocks at least one visible map, unit, building, or rule change. Every new civilization begins under local rule. Code of Laws, Monarchy, Democracy and Radio each unlock three governments for their era. Each choice favors gold, production or science at a cost to another yield per city. Adoption is voluntary. A change replaces the previous effects and earlier unlocked governments remain available.
+Every technology unlocks at least one visible map, unit, building, or rule change. Every new civilization begins under local rule. Code of Laws unlocks three Ancient governments; Monarchy, Democracy and Radio each unlock four. Each choice favors gold, production, science or culture at a cost to another yield per city. From the Medieval era on, each government also carries a perk suited to one victory path. Adoption is voluntary. A change replaces the previous effects and earlier unlocked governments remain available.
 
 | Era | Technologies | Key Unlocks |
 | --- | --- | --- |
 | **1. Ancient** | Pottery, Bronze Working, Alphabet, Masonry, Horseback Riding, Writing, Celestial Navigation, Iron Working, Mathematics, Code of Laws | Granary, Archers, Galleys, City Walls, Horsemen, Library, deep ocean travel, Swordsmen + Iron, Catapults, Courthouse + 3 Ancient governments |
-| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, 3 Medieval governments, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels and independent coastal embarkation, University, Bank |
-| **3. Industrial** | Gunpowder, Metallurgy, Economics, Democracy, Steam Power, Rifling, Industrialization, Medicine, Railroads | Musketmen + Saltpeter, Cannons, Adam Smith's Trading Co., 3 Industrial governments, Cruisers + Coal, Riflemen, Factory + Artillery, Hospital, Rail network |
-| **4. Modern** | Combustion, Electricity, Flight, Mass Production, Radio, Nuclear Power, Rocketry, Computers, Space Flight | Tanks + Oil, Power Plant, Aircraft, Infantry, Broadcast Tower + 3 Modern governments, Nuclear Plant, Apollo Program, Research Lab, Spaceship Victory parts |
+| **2. Medieval** | Currency, Monarchy, Feudalism, Construction, Chivalry, Engineering, Navigation, University, Banking | Market, 4 Medieval governments, Pikemen, Aqueduct, Knights, Trade on roaded river tiles, Caravels and independent coastal embarkation, University, Bank |
+| **3. Industrial** | Gunpowder, Metallurgy, Economics, Democracy, Steam Power, Rifling, Industrialization, Medicine, Railroads | Musketmen + Saltpeter, Cannons, Adam Smith's Trading Co., 4 Industrial governments, Cruisers + Coal, Riflemen, Factory + Artillery, Hospital, Rail network |
+| **4. Modern** | Combustion, Electricity, Flight, Mass Production, Radio, Nuclear Power, Rocketry, Computers, Space Flight | Tanks + Oil, Power Plant, Aircraft, Infantry, Broadcast Tower + 4 Modern governments, Nuclear Plant, Apollo Program, Research Lab, Spaceship Victory parts |
 
 ---
 

@@ -405,6 +405,8 @@ describe('the AI war planner', () => {
     arm(state, rival.id, 16);
     rival.visibleBitset.fill(-1);
     state.diplomacy[pairKey(human.id, rival.id)]!.memories = { [rival.id]: [{ kind: 'refused_tribute', change: -10, until: state.turn + 20 }] };
+    // The rival's envoy reads the milestone count that makes the player a threat.
+    state.diplomacy[pairKey(human.id, rival.id)]!.delegations = [rival.id];
     Object.assign(state.diplomacy[pairKey(human.id, third.id)]!, { status: 'war', aggressor: third.id, pastWarTurn: state.turn - 1 });
     const desire = warDesire(state, rival, human);
     expect(desire.score - desire.factors['Target distracted']!).toBeGreaterThanOrEqual(desire.threshold);

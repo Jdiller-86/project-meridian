@@ -1,5 +1,5 @@
 import { chebyshevDistance } from '../grid/iso.js';
-import { ECONOMIC_TARGET } from './treasury.js';
+import { ECONOMIC_TARGET, economicWorth } from './treasury.js';
 import { caravanService } from './caravans.js';
 import { pairKey } from './diplomacy.js';
 import { hasBit } from './visibility.js';
@@ -8,7 +8,7 @@ import type { SimEvent } from '../commands/types.js';
 import type { CampaignSample, Civilization, GameState } from '../state/types.js';
 
 export const MODULES = BUILDING_LIST.filter((b) => b.kind === 'module').map((b) => b.id);
-export { ECONOMIC_TARGET } from './treasury.js';
+export { ECONOMIC_TARGET, economicWorth, investmentCredit } from './treasury.js';
 export const CULTURAL_TARGET = BALANCE.culture.milestoneTarget;
 export const ARRIVAL_TURNS = 5;
 
@@ -83,7 +83,7 @@ export function victoryProgress(state: GameState, civ: Civilization) {
       (0.75 * civ.unlockedTechs.length) / TECH_LIST.length,
       MODULES.filter((id) => civ.spaceshipModules.includes(id)).length / MODULES.length,
     ),
-    economic: Math.min(1, civ.gold / ECONOMIC_TARGET),
+    economic: Math.min(1, economicWorth(civ) / ECONOMIC_TARGET),
     cultural: Math.min(1, civ.culturalMilestones / CULTURAL_TARGET),
   };
 }

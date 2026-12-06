@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BALANCE,
   BUILDING_LIST,
   BUILDINGS_BY_ID,
   CIV_LIST,
   ESPIONAGE,
+  GOVERNMENTS,
   GOVERNMENTS_BY_ID,
   RESOURCE_LIST,
   RESOURCES_BY_ID,
@@ -107,5 +109,17 @@ describe('@meridian/content datasets', () => {
         expect(wonder.trim().length).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('points government perks and cultural achievements at real buildings and programs', () => {
+    const perks = GOVERNMENTS.flatMap(g => g.perk ? [g.perk] : []);
+    const ids = perks.flatMap(p => [...Object.keys(p.buildingDiscountPercent ?? {}), ...Object.keys(p.programRestReduction ?? {})]);
+    for (const id of [...ids, ...BALANCE.culture.achievements.flatMap(a => a.building ? [a.building] : [])])
+      expect(BUILDINGS_BY_ID[id], id).toBeDefined();
+    for (const perk of perks)
+      for (const id of Object.keys(perk.programRestReduction ?? {})) expect(BUILDINGS_BY_ID[id]!.program, id).toBeDefined();
+    // From the Medieval era on, every tier offers one government suited to each victory path.
+    for (const tier of TECH_LIST.filter(t => t.governments && t.era >= 2))
+      expect(tier.governments!.map(g => g.perk?.path).sort(), tier.id).toEqual(['cultural', 'domination', 'economic', 'tech']);
   });
 });

@@ -123,12 +123,30 @@ export const BALANCE = z.object({
     bankruptcySalesPerTurn: points, interestBalanceCap: points, starvation: z.boolean(), starvationGraceTurns: turns,
     /** Treasury an economic victory requires (with the World Bank). */
     victoryGold: points,
+    /** Share of gold invested in buildings, earthworks and railways that counts toward the economic goal. */
+    investmentPercent: percent,
+    /** Most the investment credit can contribute, as a share of the goal. */
+    investmentCapPercent: percent,
   }).strict(),
+  /** Each met, surviving rival that knows a discovery cuts its cost by diffusionPercent, for up to diffusionRivals rivals. */
+  research: z.object({ diffusionPercent: percent, diffusionRivals: points }).strict(),
+  /** Changing government (except to a newer tier) waits reformTurns after the last change. A government in power for
+   * traditionTurns adds traditionBonus to its yield in every city. A perk's tallCityBonus applies in cities of tallPopulation or more. */
+  governments: z.object({ reformTurns: points, traditionTurns: points, traditionBonus: points, tallPopulation: points }).strict(),
   warWeariness: z.object({ maxPenalty: turns, defenderGraceTurns: turns }).strict(),
   /** How computer courts score a city site: food counts foodWeight times, the second ring outerRingPercent as much as the first,
    * and a site with fewer than feedingPlots tiles of 2+ food within two tiles loses shortfallPenalty per missing plot. */
   settlement: z.object({ foodWeight: points, outerRingPercent: percent, feedingPlots: points, shortfallPenalty: points }).strict(),
-  culture: z.object({ greatPersonStep: points, milestoneTarget: points }).strict(),
+  culture: z.object({
+    greatPersonStep: points, milestoneTarget: points,
+    /** Milestones each cultural achievement grants, plus a bonus for the first civilization to earn it. */
+    achievementMilestones: points, firstAchievementBonus: turns,
+    achievements: z.array(z.object({
+      id: z.string().min(1), name: z.string().min(1),
+      kind: z.enum(['wondersInCity', 'festivals', 'buildingCities']),
+      building: z.string().min(1).optional(), count: points,
+    }).strict().refine(a => (a.kind === 'buildingCities') === !!a.building)),
+  }).strict(),
   /** Domination: in a game of `spareFromCourts` or more civilizations, `sparedCapitals` original capitals may stay in other hands. */
   conquest: z.object({ sparedCapitals: turns, spareFromCourts: points }).strict(),
   /** AI victory planning: when a court's style path has stalled, its style stops holding it there. */

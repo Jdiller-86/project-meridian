@@ -3,7 +3,7 @@ import { openScenarioAtlas } from './scenarioAtlas.js';
 import { programReward } from './cityPrograms.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, scenarioById } from '@meridian/content';
 import {
-  ECONOMIC_TARGET, CULTURAL_TARGET, scenarioProgress,
+  ECONOMIC_TARGET, economicWorth, governmentBlock, CULTURAL_TARGET, scenarioProgress,
   canContinueConquest,
   canLaunch,
   isEliminated,
@@ -15,6 +15,7 @@ import {
 
 import { rivalDeadlines, type RivalDeadline } from './rivalDeadlines.js';
 import { rivalRace, rivalRaceText } from './rivalRace.js';
+import { governmentLine, suitedGovernment } from './perks.js';
 import { campaignDate } from './campaignYear.js';
 import { campaignPath, paths, pathStatus, type Path } from './victoryPaths.js';
 import { EndgameReport } from './endgameReport.js';
@@ -49,6 +50,7 @@ export class VictoryPanel {
     private readonly reviewProduction: (cityId: string, itemId: string) => void,
     consultCouncil: () => void,
     private readonly history: () => import('./eventHistory.js').HistoryEntry[],
+    private readonly adoptGovernment: (governmentId: string) => void = () => {},
   ) {
     this.tracking = new VictoryTracking(campaignKey, (path, source) => this.open(path, source));
     const nav = document.getElementById('victory-paths')!;
@@ -191,7 +193,7 @@ export class VictoryPanel {
       ? victoryAdvice(state,'tech')?.primary : undefined;
     const order = ship?.action;
     box.hidden = this.path === 'domination' || (this.path === 'tech' && human.unlockedTechs.includes('space_flight')) ||
-      (this.path === 'economic' && human.gold >= ECONOMIC_TARGET) || (this.path === 'cultural' && human.culturalMilestones >= CULTURAL_TARGET);
+      (this.path === 'economic' && economicWorth(human) >= ECONOMIC_TARGET) || (this.path === 'cultural' && human.culturalMilestones >= CULTURAL_TARGET);
     if (ship && order?.kind === 'production' &&
         (order.itemId === 'apollo_program' || BUILDINGS_BY_ID[order.itemId]?.kind === 'module')) {
       box.hidden = false;
@@ -227,6 +229,19 @@ export class VictoryPanel {
       ? path.rule + ' Next Great Person: ' + Math.floor(human.greatPersonCulture ?? 0) + ' / ' + gpThreshold + ' empire culture.'
       : path.rule;
     document.getElementById('victory-race')!.textContent = rivalRaceText(rivalRace(state, human, this.path));
+    const government = document.getElementById('victory-government')!;
+    government.textContent = governmentLine(human, this.path);
+    // The government that would speed this path can be adopted from here.
+    const suited = suitedGovernment(human, this.path).open;
+    const reform = suited && suited.id !== human.governmentId ? governmentBlock(state, human, suited.id) : undefined;
+    if (reform) government.append(' ' + reform);
+    else if (suited && suited.id !== human.governmentId && !state.conquestOnly) {
+      const adopt = element('button', 'Adopt ' + suited.name);
+      adopt.type = 'button';
+      adopt.className = 'hud-btn';
+      adopt.onclick = () => { this.adoptGovernment(suited.id); this.render(); };
+      government.append(' ', adopt);
+    }
     this.screen.querySelector<HTMLImageElement>('#victory-illustration')!.src = path.image;
     document.getElementById('victory-next')!.textContent = report.action;
     document.getElementById('victory-requirements')!.replaceChildren(...report.steps.map(step => {

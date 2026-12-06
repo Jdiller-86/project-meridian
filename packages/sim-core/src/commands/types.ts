@@ -145,6 +145,8 @@ export type SimEvent =
   | { type: 'AI_OPERATION_SET'; civId: CivId; operation: AiOperation | null }
   | { type: 'GOVERNMENT_DEFERRED'; civId: CivId; techId: TechId }
   | { type: 'GOVERNMENT_ADOPTED'; civId: CivId; governmentId: string }
+  | { type: 'GOVERNMENT_TRADITION'; civId: CivId; governmentId: string }
+  | { type: 'CULTURAL_ACHIEVEMENT'; civId: CivId; achievementId: string; first: boolean; milestones: number }
   | { type: 'TECH_UNLOCKED'; civId: CivId; techId: TechId }
   | { type: 'SITE_DISCOVERED'; civId: CivId; pos: GridCoord; site: 'camp' | 'village' | 'ruins'; goldBounty?: number;
       reward: { kind: 'gold' | 'science'; amount: number } | { kind: 'insight'; techId: TechId; amount: number } |

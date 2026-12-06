@@ -23,6 +23,44 @@ machine.
 
 200 rotated reference games (44×28, seeds 2026–2225) resolved 186. Paths: cultural 72, economic 63, spaceflight 40, domination 11. Civilizations: Egypt 66 (35%), America 43, Greece 36, England 18, Mongolia 16, Rome 7. Seats 0–5 won 41, 31, 14, 33, 28 and 39. Every civilization rotates through every seat, so seat 2 winning half its share is a map-position effect.
 
+## Phase 5 · path parity: charters, investment, cultural achievements, court intel
+
+**Goal.** Give a player on every peaceful path something to steer toward, not only the scholar. On the
+96-game Prince human cells (36×36, six courts), v2.0.15 gave the scholar 0.33 but the economist 0.08
+and the balanced cultural player 0.07. AI courts crowd the economic and cultural races, so the player on
+those paths has the most rivals to beat.
+
+**Mechanics** (all in `balance.json`, see `docs/02-SYSTEMS-MATH.md`):
+- **Court intel.** Rivals read your net worth and milestones only through a delegation or an alliance. Ships, the
+  Apollo Program and World Bank construction stay public. Envoys now go to the leader of each race, so the dogpile still forms, but against a leader it has seen.
+- **Path charters.** In the Medieval era each court signs one charter: Merchant, Patronage, Academy or Martial. A
+  player can put it off for one era and choose later from the Victory screen.
+- **Investment.** Gold spent rushing buildings, on earthworks or on railways counts at 50% toward the economic net worth,
+  capped at 20% of the goal. Spending no longer costs progress toward the economic win.
+- **Cultural achievements.** Wonder Quarter, Festival Circuit, A Temple in Every Town and On the Airwaves each add a milestone,
+  plus one more for the first court to complete it.
+- **Tech diffusion** moved into data (`research.diffusionPercent`, `research.diffusionRivals`).
+
+| Variant (human cells at 96 games, AI-only at 200 games) | Economist | Scholar | Balanced | AI-only notes |
+| --- | ---: | ---: | ---: | --- |
+| Previous release (baseline) | 0.08 | 0.33 | 0.07 | — |
+| P1 · first bonus 1, cap 30%, Merchant 15%, Academy 10%, Wonder Quarter 3 | 0.19 | 0.23 | 0.13 | Egypt 33%, cultural 36% |
+| E · envoys watch race leaders, first bonus 0 | 0.15 | 0.27 | 0.08 | economic 42% |
+| G · economic goal 12,000 | 0.10 | 0.38 | 0.13 | Egypt 32% (reverted) |
+| H · first bonus 1, goal 11,000, Merchant 15% | 0.16 | 0.30 | 0.08 | median win turn 149 (fails) |
+| **I · H + Martial 10% + milestone target 16 (kept)** | **0.16** | **0.26** | **0.05** | all gates pass; see below |
+| J · I with milestone target 15 | 0.18 | 0.24 | 0.07 | 50-game CI rotated median 148 (fails) |
+| K3 · I + economic goal 11,500 | — | — | — | CI median 152, but only one court won by two paths (fails) |
+
+I, two 200-game rotated runs (seeds 2026 and 5000): every gate passes, AI turn 7.3 ms. Paths (economic / cultural / tech /
+domination) were 40–42 / 22–30 / 14–19 / 16–17%; Egypt won 22–29%. The serial `verify:sim` medians were 153, 150 and 151.
+J (milestone target 15) passed at 200 games but its 50-game CI rotated set finished on turn 148, so the extra milestone stays.
+
+**Reading.** The economist cell more than doubled and the scholar eased from 0.33 toward the field. The balanced cultural
+player did not improve (0.05–0.07 against 0.07, inside the noise of a 96-game cell): AI courts pick up achievements as readily as the player does, and two to three cultural rivals
+still race the player in most games. The next lever is on the cultural path itself, for example achievements that reward
+a choice only a player makes, rather than another flat bonus.
+
 ## Phase 4 · fog-honest AI, domination rule, civ spread
 
 **Method.** Every tuning decision is now made on two 200-game rotated runs with different

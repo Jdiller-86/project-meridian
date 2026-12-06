@@ -2,11 +2,13 @@ import { GOVERNMENTS, GOVERNMENTS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridia
 import {
   computeEmpireIncome,
   getAvailableTechs,
+  governmentBlock,
   researchCost,
   researchRecommendations,
   type GameState,
 } from '@meridian/sim-core';
 import { governmentRow } from './governmentChoice.js';
+import { governmentStanding } from './perks.js';
 import { art, eras, governmentBenefit, techKey, unlocks } from './codexEntries.js';
 import { codexLink } from './codexLinks.js';
 import { turnsToFinish } from './cityPlanning.js';
@@ -201,7 +203,8 @@ export class TechTreeModal {
     const recommendations = researchRecommendations(state, civ.id);
     const summary = this.dialog.querySelector<HTMLElement>('#tree-government summary')!;
     const current = civ.governmentId && GOVERNMENTS_BY_ID[civ.governmentId];
-    summary.textContent = 'Government · ' + (current ? current.name + ' · ' + governmentBenefit(current) :
+    const standing = governmentStanding(state, civ);
+    summary.textContent = 'Government · ' + (current ? current.name + ' · ' + governmentBenefit(current) + (standing ? ' · ' + standing : '') :
       GOVERNMENTS.some(g => civ.unlockedTechs.includes(g.civic)) ? 'Choose a government' : 'Local rule');
     const tiers = TECH_LIST.filter(t => t.governments);
     const known = tiers.filter(t => civ.unlockedTechs.includes(t.id)).reverse();
@@ -211,13 +214,13 @@ export class TechTreeModal {
       heading.textContent = eras[tech.era - 1] + ' · ' + tech.name;
       section.append(heading);
       if (!civ.unlockedTechs.includes(tech.id)) {
-        section.append(codexLink(techKey(tech.id), 'Research ' + tech.name + ' to unlock three governments'));
+        section.append(codexLink(techKey(tech.id), 'Research ' + tech.name + ' to unlock ' + (tech.governments!.length === 4 ? 'four' : 'three') + ' governments'));
         return section;
       }
       for (const g of tech.governments!) section.append(governmentRow(g, civ.governmentId, id => {
         this.adopt(civ.id, id);
         summary.focus();
-      }));
+      }, governmentBlock(state, civ, g.id)));
       return section;
     }));
     const { science: scienceGain } = computeEmpireIncome(state, civ);

@@ -1,6 +1,6 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  buildThreatMap, canLaunch, capitalsRequired, cityWorkforce, workshopTurns, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getTileIndex, hasBit,
+  achievementProgress, buildThreatMap, canLaunch, capitalsRequired, cityWorkforce, workshopTurns, CULTURAL_TARGET, ECONOMIC_TARGET, economicWorth, getAvailableBuilds, getTileIndex, hasBit,
   isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, relation, victoryStageReport,
   type City, type Civilization, type GameState, type ProductionOrder,
 } from '@meridian/sim-core';
@@ -41,7 +41,7 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
   const holdsUN = !!unitedNations && unitedNations.ownerCivId === civ.id;
   const modules = MODULES.filter(id => civ.spaceshipModules.includes(id)).length;
   const milestones = civ.culturalMilestones;
-  const funded = civ.gold >= ECONOMIC_TARGET;
+  const funded = economicWorth(civ) >= ECONOMIC_TARGET;
   const landArmy = Object.values(state.units).filter(u => u.ownerCivId === civ.id &&
     UNITS_BY_ID[u.typeId]?.domain === 'land' && UNITS_BY_ID[u.typeId]!.attack > 0).length;
   const venue = (program:string) => BUILDINGS_BY_ID[program]!.program!.venue;
@@ -155,10 +155,10 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
     const reserveStage = stages.economic.find(s => s.id === 'large_reserve')!;
     const coast = effects.coastGold && (owned.length ? owned.some(city => cityWorkforce(state,city).plots.some(p => p.tile.terrain === 'coast')) :
       state.map.tiles.some((tile,index) => tile.terrain === 'coast' && hasBit(civ.visibleBitset,index)));
-    const bankLevel = bank && funded ? 9 : underway ? 7 : funded && economics ? 6 : bank || civ.gold >= ECONOMIC_TARGET * .75 ? 5 :
+    const bankLevel = bank && funded ? 9 : underway ? 7 : funded && economics ? 6 : bank || economicWorth(civ) >= ECONOMIC_TARGET * .75 ? 5 :
       civ.gold >= reserveStage.target || (reserveStage.earned && civ.gold >= reserveStage.target / 2) ? 4 :
       banking || has('bank') ? 3 : has('market') || effects.interest ? 2 : coast ? 1 : 0;
-    const treasury = number(civ.gold) + ' of ' + number(ECONOMIC_TARGET) + ' gold';
+    const treasury = number(economicWorth(civ)) + ' of ' + number(ECONOMIC_TARGET) + ' gold';
     const bankReason = underway ? (funded ? 'Your capital is building the World Bank with the treasury funded.' :
       'Your World Bank is paused. Its completed construction turns are saved.') :
       bank ? 'The World Bank already stands in your capital.' : bankLevel >= 4 ? 'Your treasury holds ' + treasury + '.' :
@@ -171,7 +171,7 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
       if (funded && economics && capital) return workshop('world_bank',[capital]) ?? {nextStep:pathStatus(state,civ,'economic').action};
       if (!economics && (bankLevel >= 4 || !knows('currency'))) return research(bankLevel >= 4 ? 'economics' : 'currency');
       return workshop(has(venue('trade_fair')) ? 'trade_fair' : 'market') ??
-        (!economics ? research('economics') : {nextStep:'Save another ' + number(ECONOMIC_TARGET - civ.gold) + ' gold for the World Bank.'});
+        (!economics ? research('economics') : {nextStep:'Save another ' + number(ECONOMIC_TARGET - economicWorth(civ)) + ' gold for the World Bank.'});
     });
   }
 
@@ -198,6 +198,12 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
       const order = workshop('united_nations');
       if (order) return order;
     }
+    // An achievement one step from completion is the quickest milestone on offer.
+    const close = achievementProgress(state,civ).find(a => !a.earned && a.achievement.kind !== 'wondersInCity' &&
+      a.reached === a.achievement.count - 1);
+    const finish = close && workshop(close.achievement.kind === 'festivals' ? 'arts_festival' : close.achievement.building!);
+    if (close && finish) return {...finish, nextStep:'One more completes ' + close.achievement.name + ' (+' +
+      BALANCE.culture.achievementMilestones + (BALANCE.culture.achievementMilestones === 1 ? ' milestone). ' : ' milestones). ') + finish.nextStep};
     return workshop(has(venue('arts_festival')) ? 'arts_festival' : 'temple') ??
       {nextStep:'Keep your cities producing culture to attract the next Great Person.'};
   });

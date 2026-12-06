@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  ECONOMIC_TARGET, productionRate, turnsToFinish, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
+  ECONOMIC_TARGET, economicWorth, productionRate, turnsToFinish, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
   getProductionItemCost, growthPlots, isProductionAvailable, productionBlock, railwayQuote,
   type City, type Civilization, type GameState,
 } from '@meridian/sim-core';
@@ -33,7 +33,7 @@ export function productionForecast(state: GameState, city: City, civ: Civilizati
     if (blocked === 'unavailable')
       return {label:name, detail:'Unavailable. This order leaves the queue next turn.', turns:null, needsOrder:true};
     if (item.id === 'world_bank') {
-      const shortfall = (ECONOMIC_TARGET - civ.gold).toLocaleString('en-US');
+      const shortfall = (ECONOMIC_TARGET - economicWorth(civ)).toLocaleString('en-US');
       const remaining = BUILDINGS_BY_ID.world_bank!.cost - (city.bankTurns ?? 0);
       return {label:name, detail:'Paused. Save ' + shortfall + ' more gold to resume the final ' +
         remaining + (remaining === 1 ? ' turn.' : ' turns.'), turns:null, needsOrder:false};
