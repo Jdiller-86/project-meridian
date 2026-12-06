@@ -122,6 +122,9 @@
     "foodWeight": 2,
     "outerRingPercent": 60,
     "feedingPlots": 4,
-    "shortfallPenalty": 6
+    "shortfallPenalty": 6,
+    "riverBonus": 2,
+    "newResourceBonus": 3,
+    "searchSites": 40
   }
 }

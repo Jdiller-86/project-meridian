@@ -1,4 +1,5 @@
 import { governmentBlock } from '../systems/perks.js';
+import { knownSettlementLand, settleSite } from '../systems/settlement.js';
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
 import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
 import type { VictoryPath } from '@meridian/content';
@@ -59,92 +60,6 @@ function choose(candidates: { score: number; cmd: PlayerCommand }[]): GameComman
   return choices.length > 1 ? { type: 'AI_CHOICE', choices } : choices[0];
 }
 
-// Scouted land and remembered cities guide settlement. Changing ownership, camps
-// and foreign units are reliable only while the tile is in sight.
-function knownSettlementLand(s: GameState, civ: Civilization, p: GridCoord, knownCities: City[]) {
-  const index = getTileIndex(p.x, p.y, s.map.width);
-  if (!hasBit(civ.exploredBitset, index)) return false;
-  const tile = s.map.tiles[index]!;
-  return TERRAIN_BY_ID[tile.terrain]?.domain === 'land' &&
-    (!hasBit(civ.visibleBitset, index) || (!tile.hasBarbarianCamp && (!tile.ownerCivId || tile.ownerCivId === civ.id))) &&
-    knownCities.every(c => distance(s, c.pos, p) > 2);
-}
-
-export function settleSite(s: GameState, origin: GridCoord, civId: string): GridCoord | undefined {
-  const civ = s.civs.find(c => c.id === civId)!;
-  const techs = civ.unlockedTechs;
-  const maritime = CIVS_BY_ID[civ.templateId]?.personality.style === 'Maritime';
-  const cities = Object.values(s.cities).filter(c => knowsCity(civ, c, s.map.width));
-  const foreign = Object.values(s.units).filter(u => !u.transportId && u.ownerCivId !== civId &&
-    hasBit(civ.visibleBitset, getTileIndex(u.pos.x, u.pos.y, s.map.width)));
-  const blocked = new Set([...foreign, ...cities.filter(c => c.ownerCivId !== civId)]
-    .map(occupant => getTileIndex(occupant.pos.x, occupant.pos.y, s.map.width)));
-  const hostiles = foreign.filter(u => u.ownerCivId === 'civ_barbarians' || atWar(s, civId, u.ownerCivId));
-  if (!cities.some(c => c.ownerCivId === civId) && knownSettlementLand(s, civ, origin, cities)) return origin;
-
-  const seen = new Set([getTileIndex(origin.x, origin.y, s.map.width)]), queue = [origin];
-  let bestSite: GridCoord | undefined;
-  let frontier: GridCoord | undefined;
-  let bestScore = -Infinity;
-  let found = 0;
-  for (let head = 0; head < queue.length && found < 40; head++) {
-    const p = queue[head]!;
-    if (knownSettlementLand(s, civ, p, cities) && !hostiles.some(h => distance(s, h.pos, p) <= 1)) {
-      let score = -distance(s, origin, p) * 0.5;
-      if (hostiles.some(h => distance(s, h.pos, p) <= 2)) score -= 20;
-      // A city grows only on food: each citizen eats two. Score the two-tile radius it will work,
-      // weighting food, and mark down a site with too few plots that feed a citizen on their own.
-      const { foodWeight, outerRingPercent, feedingPlots, shortfallPenalty } = BALANCE.settlement;
-      let feeding = 0;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        const y = p.y + dy;
-        if (y < 0 || y >= s.map.height) continue;
-        const index = getTileIndex(wrapX(p.x + dx, s.map.width), y, s.map.width);
-        const ring = Math.max(Math.abs(dx), Math.abs(dy)) === 2 ? outerRingPercent / 100 : 1;
-        const plot = { x: wrapX(p.x + dx, s.map.width), y };
-        // Land another city already holds feeds nobody new; land a neighbor will also reach is shared.
-        if (hasBit(civ.exploredBitset, index) && s.map.tiles[index]!.ownerCityId) continue;
-        const weight = cities.some(c => distance(s, c.pos, plot) <= 2) ? ring / 2 : ring;
-        if (!hasBit(civ.exploredBitset, index)) {
-          score += 3 * weight; // Neutral yield estimate until this part of the city radius is scouted.
-          if (ring === 1) feeding += 0.5;
-          continue;
-        }
-        const rt = s.map.tiles[index]!;
-        const yields = tileYields(rt, civ);
-        if (yields.food >= 2) feeding += weight === ring ? 1 : 0.5;
-        let value = yields.food * foodWeight + yields.prod + yields.trade;
-        const resource = rt.resource && RESOURCES_BY_ID[rt.resource];
-        if (resource && (!resource.revealTech || techs.includes(resource.revealTech))) value += 2;
-        if (maritime && rt.terrain === 'coast') value += 2;
-        score += value * weight;
-        if (ring === 1 && hasBit(civ.visibleBitset, index) && rt.hasBarbarianCamp) score -= 12;
-      }
-      score -= Math.max(0, feedingPlots - feeding) * shortfallPenalty;
-      if (score > bestScore) {
-        bestScore = score;
-        bestSite = p;
-      }
-      found++;
-    }
-    for (const n of getNeighbors8(p, s.map.width, s.map.height)) {
-      const k = getTileIndex(n.x, n.y, s.map.width);
-      if (seen.has(k) || blocked.has(k) || distance(s, origin, n) > 12) continue;
-      seen.add(k);
-      if (!hasBit(civ.exploredBitset, k)) {
-        // A frontier is a scouting destination. Do not search through unknown terrain.
-        if (!frontier && !hostiles.some(h => distance(s, h.pos, n) <= 1)) frontier = n;
-        continue;
-      }
-      const t = s.map.tiles[k]!;
-      const terrain = TERRAIN_BY_ID[t.terrain]!;
-      if ((terrain.domain === 'land' || (terrain.embarkTech && techs.includes(terrain.embarkTech))) &&
-          (!hasBit(civ.visibleBitset, k) || (!t.hasBarbarianCamp && (!t.ownerCivId || t.ownerCivId === civId))))
-        queue.push(n);
-    }
-  }
-  return bestSite ?? frontier;
-}
 export function productionOrder(
   s: GameState,
   city: City,

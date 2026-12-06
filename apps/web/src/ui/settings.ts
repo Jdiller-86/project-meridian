@@ -45,6 +45,7 @@ export function bindSettings(sound: SoundManager) {
   const resources = dialog.querySelector<HTMLInputElement>('#settings-resources')!;
   const resourceButton = document.getElementById('btn-resources')!;
   const effectsButton = document.getElementById('btn-effects')!;
+  const sites = dialog.querySelector<HTMLInputElement>('#settings-sites')!;
   let map: IsoMapView | undefined;
   try {
     const saved = JSON.parse(localStorage.getItem('meridian-settings') ?? '{}');
@@ -55,6 +56,7 @@ export function bindSettings(sound: SoundManager) {
     if (typeof saved.grid === 'boolean') grid.checked = saved.grid;
     if (typeof saved.yields === 'boolean') yields.checked = saved.yields;
     if (typeof saved.resources === 'boolean') resources.checked = saved.resources;
+    if (typeof saved.sites === 'boolean') sites.checked = saved.sites;
   } catch { /* Use the defaults when storage is unavailable. */ }
   function applyPlayback() {
     fastTurns.checked = fastTurnsPreferred || reducedMotion.matches;
@@ -80,12 +82,13 @@ export function bindSettings(sound: SoundManager) {
     map?.setYields(yields.checked);
     map?.setResourceIcons(resources.checked);
     map?.setEffects(ambient.checked);
+    map?.setSiteSuggestions(sites.checked);
   }
   function save() {
     try {
       localStorage.setItem('meridian-settings', JSON.stringify({
         music: music.valueAsNumber, effects: effects.valueAsNumber, ambient: ambient.checked, fastTurns: fastTurnsPreferred,
-        grid: grid.checked, yields: yields.checked, resources: resources.checked,
+        grid: grid.checked, yields: yields.checked, resources: resources.checked, sites: sites.checked,
       }));
     } catch { /* Preferences still apply for this session. */ }
   }

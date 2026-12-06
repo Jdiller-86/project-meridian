@@ -7,6 +7,7 @@ import { LoyaltyOverlay } from './LoyaltyOverlay.js';
 import { cityOutlook } from '../ui/loyaltySurvey.js';
 import { unitAllegiance } from '../ui/unitAllegiance.js';
 import { awaitsOrders, oceanResearch, unitStatus } from '../ui/unitSelection.js';
+import { siteReasons, suggestedSites } from '../ui/settlementSurvey.js';
 import { roadShoulder, RoadArt, terrainVariants, tileArtHash } from './cartography.js';
 import type { MapViewport } from '../ui/Minimap.js';
 import { GROUND_SAMPLES, TerrainGround } from './TerrainGround.js';
@@ -47,6 +48,8 @@ import {
 import {
   TILE_H,
   TILE_W,
+  surveySettleSites,
+  type SiteSurvey,
   campSettlementChance,
   getAvailableTechs,
   caravanTile,
@@ -335,6 +338,9 @@ export class IsoMapView {
   private selectedUnitId: string | null = null;
   private pinnedCombat: CombatReadout | null = null;
   private reachable = new Map<string, ReachableTile>();
+  /** Suggested city sites for the selected settler, keyed by tile, with their rank. */
+  private settleSites = new Map<string, {site: SiteSurvey; rank: number}>();
+  private siteSuggestions = true;
   private dirty = true;
 
   private readonly callbacks: IsoMapCallbacks;
@@ -827,6 +833,7 @@ export class IsoMapView {
         }
       }
     }
+    this.refreshSettleSites();
     const previous = this.pinnedCombat;
     this.pinnedCombat = null;
     if (unit) {
@@ -1043,6 +1050,23 @@ export class IsoMapView {
     this.yields.visible = enabled;
     this.dirty = true;
   }
+  /** Show up to three suggested city sites while one of the player's settlers is selected. */
+  setSiteSuggestions(enabled: boolean) {
+    if (this.siteSuggestions === enabled) return;
+    this.siteSuggestions = enabled;
+    this.refreshSettleSites();
+    this.dirty = true;
+  }
+
+  private refreshSettleSites(): void {
+    this.settleSites = new Map();
+    const unit = this.selectedUnitId ? this.state.units[this.selectedUnitId] : undefined;
+    const def = unit && UNITS_BY_ID[unit.typeId];
+    if (!this.siteSuggestions || !unit || !def?.canFoundCity || unit.ownerCivId !== this.humanId || this.state.winner) return;
+    const {sites} = surveySettleSites(this.state, unit.pos, unit.ownerCivId);
+    suggestedSites(sites, this.state.map.width).forEach((site, i) => this.settleSites.set(site.pos.x + ',' + site.pos.y, {site, rank: i + 1}));
+  }
+
   setResourceIcons(enabled: boolean) {
     if (this.resourceIcons.visible === enabled) return;
     this.resourceIcons.visible = enabled;
@@ -1630,6 +1654,8 @@ export class IsoMapView {
     this.app.canvas.dataset.hover = this.rallyPicking ? 'action' : nextCursor;
 
     const details: string[] = [];
+    const siteHint = this.settleSites.get(picked.x + ',' + picked.y);
+    if (siteHint) details.push(siteReasons(siteHint.site, siteHint.rank));
     const surprise = selectedUnit && (!this.moveMode || this.moveMode === 'attack') && surpriseWarTarget(this.state, selectedUnit, picked);
     if (surprise) {
       this.app.canvas.dataset.hover = 'attack';
@@ -2122,8 +2148,9 @@ export class IsoMapView {
         // Batch ground markings by isometric row so they sit on the tile that
         // owns them and nearer tree crowns can still cover the row behind.
         const reach = this.reachable.get(coordKey);
+        const siteHint = this.settleSites.get(coordKey);
         let marks: Graphics | undefined;
-        if (tile.ownerCivId || reach || tile.hasRuins || tile.hasVillage) {
+        if (tile.ownerCivId || reach || siteHint || tile.hasRuins || tile.hasVillage) {
           const rowKey = String(row);
           markedRows.add(rowKey);
           marks = this.groundMarks.get(rowKey);
@@ -2239,6 +2266,16 @@ export class IsoMapView {
             const diamond = [sx,sy+4,sx+TILE_W/2-8,sy+TILE_H/2,sx,sy+TILE_H-4,sx-TILE_W/2+8,sy+TILE_H/2];
             marks.poly(diamond).stroke({color: 0x344f46, width: 5}).poly(diamond).stroke({color: 0xffe19a, width: 2.5});
           }
+        }
+
+        if (marks && siteHint) {
+          // A suggested city site: an inked survey diamond and a pennant badge at the tile's centre.
+          const inset = [sx, sy + 9, sx + TILE_W / 2 - 16, sy + TILE_H / 2, sx, sy + TILE_H - 9, sx - TILE_W / 2 + 16, sy + TILE_H / 2];
+          const cx = sx, cy = sy + TILE_H / 2;
+          marks.poly(inset).stroke({color: 0x3b2a14, width: 4, alpha: .55}).poly(inset).stroke({color: siteHint.rank === 1 ? 0xffd77a : 0xf3e4bf, width: 2});
+          marks.circle(cx, cy, 9).fill({color: 0xf3e4bf}).stroke({color: 0x3b2a14, width: 2});
+          marks.moveTo(cx - 2.5, cy + 5).lineTo(cx - 2.5, cy - 5).stroke({color: 0x3b2a14, width: 1.6})
+            .poly([cx - 2.5, cy - 5, cx + 5, cy - 2.5, cx - 2.5, cy]).fill({color: siteHint.rank === 1 ? 0xb03a2e : 0x5b6f4f});
         }
 
         const convoy = carts.get(gy * width + gx) ?? [];

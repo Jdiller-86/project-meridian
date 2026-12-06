@@ -134,9 +134,12 @@ export const BALANCE = z.object({
    * traditionTurns adds traditionBonus to its yield in every city. A perk's tallCityBonus applies in cities of tallPopulation or more. */
   governments: z.object({ reformTurns: points, traditionTurns: points, traditionBonus: points, tallPopulation: points }).strict(),
   warWeariness: z.object({ maxPenalty: turns, defenderGraceTurns: turns }).strict(),
-  /** How computer courts score a city site: food counts foodWeight times, the second ring outerRingPercent as much as the first,
-   * and a site with fewer than feedingPlots tiles of 2+ food within two tiles loses shortfallPenalty per missing plot. */
-  settlement: z.object({ foodWeight: points, outerRingPercent: percent, feedingPlots: points, shortfallPenalty: points }).strict(),
+  /** How a city site is scored, for computer courts and the player's site pins: food counts foodWeight times, the second ring
+   * outerRingPercent as much as the first, and a site with fewer than feedingPlots tiles of 2+ food within two tiles loses
+   * shortfallPenalty per missing plot. A river through the centre adds riverBonus; each luxury or strategic resource the court
+   * has not yet connected adds newResourceBonus. The search compares up to searchSites candidate sites. */
+  settlement: z.object({ foodWeight: points, outerRingPercent: percent, feedingPlots: points, shortfallPenalty: points,
+    riverBonus: points, newResourceBonus: points, searchSites: points }).strict(),
   culture: z.object({
     greatPersonStep: points, milestoneTarget: points,
     /** Milestones each cultural achievement grants, plus a bonus for the first civilization to earn it. */
