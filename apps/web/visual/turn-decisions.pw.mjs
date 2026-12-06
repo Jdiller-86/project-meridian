@@ -327,10 +327,11 @@ test('a civic completion offers four governments, one per victory path, before r
   await government.getByRole('link', {name:'Republic', exact:true}).click();
   await expect(page.locator('#codex-modal article')).toContainText('2 extra gold');
   await page.keyboard.press('Escape');
-  await government.getByRole('button', {name:'Adopt Republic'}).click();
-  await expect(government.locator('summary')).toContainText('Republic · +2 gold');
-  await government.getByRole('button', {name:'Adopt Monarchy'}).click();
-  await expect(government.locator('summary')).toContainText('Monarchy · +3 production, −1 gold');
+  // A fresh government needs time to settle: older and same-era governments wait out the reform period.
+  await expect(government.locator('summary')).toContainText('Tradition in 20 turns · reforms settle in 10 turns');
+  await expect(government.getByRole('button', {name:'Adopt Republic'})).toBeDisabled();
+  await expect(government.getByRole('button', {name:'Adopt Monarchy'})).toBeDisabled();
+  await expect(government.locator('.government-block').first()).toContainText('Reforms are under way: change government again in 10 turns');
 });
 
 test('Rome earns its first government through research and can defer the choice across reload', async ({page}) => {

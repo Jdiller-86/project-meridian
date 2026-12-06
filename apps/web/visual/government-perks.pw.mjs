@@ -27,12 +27,14 @@ test('the Victory screen names the government that speeds each path and adopts i
   await expect(line.getByRole('button')).toHaveCount(0);
   await screen.locator('[data-path=economic]').click();
   await expect(line).toContainText('Merchant League would speed this path: +15% gold from trade');
-  await expect(line.getByRole('button', {name:'Adopt Merchant League'})).toBeVisible();
+  // The new government is settling in: the screen names the reform period instead of offering another change.
+  await expect(line).toContainText('Reforms are under way: change government again in 10 turns');
+  await expect(line.getByRole('button')).toHaveCount(0);
   // The adoption is a normal government change: the Technology Tree shows it in power.
   await screen.locator('#victory-close').click();
   await page.locator('#btn-tech').click();
   await page.getByRole('button', {name:'View full tech tree'}).or(page.getByRole('link', {name:'View full tech tree'})).click();
   await page.locator('#tree-government summary').click();
   const tree = page.locator('#tree-government summary');
-  await expect(tree).toContainText('Court of Patrons · +1 culture, −1 gold');
+  await expect(tree).toContainText('Court of Patrons · +2 culture, −1 gold per city each turn · Tradition in 20 turns · reforms settle in 10 turns');
 });

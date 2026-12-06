@@ -23,7 +23,7 @@ machine.
 
 200 rotated reference games (44×28, seeds 2026–2225) resolved 186. Paths: cultural 72, economic 63, spaceflight 40, domination 11. Civilizations: Egypt 66 (35%), America 43, Greece 36, England 18, Mongolia 16, Rome 7. Seats 0–5 won 41, 31, 14, 33, 28 and 39. Every civilization rotates through every seat, so seat 2 winning half its share is a map-position effect.
 
-## Phase 5 · path parity: charters, investment, cultural achievements, court intel
+## Phase 5 · path parity: government perks, investment, cultural achievements, court intel
 
 **Goal.** Give a player on every peaceful path something to steer toward, not only the scholar. On the
 96-game Prince human cells (36×36, six courts), v2.0.15 gave the scholar 0.33 but the economist 0.08
@@ -33,8 +33,10 @@ those paths has the most rivals to beat.
 **Mechanics** (all in `balance.json`, see `docs/02-SYSTEMS-MATH.md`):
 - **Court intel.** Rivals read your net worth and milestones only through a delegation or an alliance. Ships, the
   Apollo Program and World Bank construction stay public. Envoys now go to the leader of each race, so the dogpile still forms, but against a leader it has seen.
-- **Path charters.** In the Medieval era each court signs one charter: Merchant, Patronage, Academy or Martial. A
-  player can put it off for one era and choose later from the Victory screen.
+- **Government perks** (first tried as one-time "path charters", then folded into governments). From the Medieval era on,
+  each tier offers one government per victory path, including a new culture government, and its perk applies while it is
+  in power. A 10-turn reform period slows switching, a government held 20 turns earns +1 tradition yield, and the science
+  and culture perks add +1 in cities of 8+ population.
 - **Investment.** Gold spent rushing buildings, on earthworks or on railways counts at 50% toward the economic net worth,
   capped at 20% of the goal. Spending no longer costs progress toward the economic win.
 - **Cultural achievements.** Wonder Quarter, Festival Circuit, A Temple in Every Town and On the Airwaves each add a milestone,
@@ -55,6 +57,12 @@ those paths has the most rivals to beat.
 I, two 200-game rotated runs (seeds 2026 and 5000): every gate passes, AI turn 7.3 ms. Paths (economic / cultural / tech /
 domination) were 40–42 / 22–30 / 14–19 / 16–17%; Egypt won 22–29%. The serial `verify:sim` medians were 153, 150 and 151.
 J (milestone target 15) passed at 200 games but its 50-game CI rotated set finished on turn 148, so the extra milestone stays.
+
+**After the switch to government perks and the AI city-site fix (#27)**: human cells at 96 games gave the
+economist 0.13, the scholar 0.27 and the balanced player 0.03. The 200-game rotated AI-only run split paths economic 41% /
+domination 27% / cultural 19% / tech 13%, and the most-winning civ was America at 22%. Serial `verify:sim` passes every gate (medians
+156–158 and 153–160 on the maps, AI turn about 6 ms). AI cities now grow, which strengthens every rival. The Prince player-rate
+target (0.30–0.50) remains the Phase 3 tuning goal.
 
 **Reading.** The economist cell more than doubled and the scholar eased from 0.33 toward the field. The balanced cultural
 player did not improve (0.05–0.07 against 0.07, inside the noise of a 96-game cell): AI courts pick up achievements as readily as the player does, and two to three cultural rivals
