@@ -22,6 +22,8 @@ A player reported England winning economically. 100 rotated reference games on t
 
 A lower goal outweighed a smaller investment credit. The bank timer made no difference to who won: a court that reaches the goal is rarely stopped inside the window. **Kept B** with eight turns, the longest warning for rivals and the player. Every path now holds 20–27% of wins; England (7 wins) and America (16) still win economically, now later than the other paths.
 
+Investment cap trials at 15,000 (20%, 30%, 40%) produced identical games: AI courts never invest enough to reach even the 3,000-gold cap, so the cap is not a balance lever and stays at 20%. The Prince economist cell wins 4 of 48 games (8%), the same rate as main at 11,000 (2 of 24). The nightly 24-game Prince economist and balanced cells sit on their 8% floor (2 of 24) before and after this change, so a single game decides whether they pass.
+
 ## Balance pass baseline · after v2.0.13
 
 **Player profiles at computer-court strength.** The old economist, scholar and balanced proxies settled four or five cities and kept one defender per city. On ten Prince maps the balanced proxy lost every city in six games, while the AI playing Rome from the same seat held 6 to 22 cities and won two. The three peaceful profiles now answer diplomacy as a player would and hand every other decision to the AI held to their victory path (`runAiTurn(state, undefined, { plan })`). The rusher and exploiter keep their scripts.
