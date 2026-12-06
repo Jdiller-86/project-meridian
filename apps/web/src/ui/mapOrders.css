@@ -70,6 +70,7 @@
 .map-order-choice strong { font-size: 1rem; }
 .map-order-choice small { font-size: .85rem; color: var(--ink-muted); text-align: right; }
 .map-order-choice span { grid-column: 2 / 4; color: #463828; font-weight: 400; }
+#map-orders .map-order-choice .map-order-unlocks { grid-column: 2 / 4; text-align: left; font-size: .82rem; color: #5b4a33; font-weight: 600; }
 #map-orders .map-order-choice:hover, #map-orders .map-order-choice:focus-visible { background: #c9a45c21; }
 #map-orders .map-order-choice:focus-visible { outline-offset: -2px; }
 #map-orders > button { flex: none; padding: .25rem .8rem; border-top: 1px solid var(--border-rule); text-align: left; }
