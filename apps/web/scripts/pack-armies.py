@@ -33,8 +33,8 @@ def scale(image, ratio):
 standards = cells("standards", 3, 2)
 officers = cells("officers", 4, 2)
 leaders = cells("flight-leader", 2, 1)
-mounted = {"horseman", "knight"}
-machines = {"catapult", "cannon", "artillery", "tank"}
+mounted = {"horseman", "knight", "cavalry"}
+machines = {"catapult", "cannon", "artillery", "gatling_gun", "tank"}
 units = json.loads((web.parents[1] / "packages/content/data/units.json").read_text())
 
 for unit in units:
