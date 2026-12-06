@@ -144,11 +144,10 @@ it('refits an army at 2.5x upgrade cost and clears its old route', () => {
   expect(next.civs[0]!.gold).toBe(7);
 });
 
-it('keeps passengers aboard a compatible refit and requires disembarkation for a cruiser', () => {
+it('keeps passengers aboard each transport refit, Galley to Assault Transport', () => {
   const { state, civ, unit, tile, cmd } = forge();
   tile.terrain = 'coast';
-  civ.unlockedTechs.push('navigation', 'steam_power');
-  civ.resources!.coal = 1;
+  civ.unlockedTechs.push('navigation', 'steam_power', 'combustion');
   unit.typeId = 'galley';
   const passenger = { ...unit, id: 'passenger', typeId: 'warrior', transportId: unit.id };
   state.units.passenger = passenger;
@@ -158,7 +157,14 @@ it('keeps passengers aboard a compatible refit and requires disembarkation for a
   expect(next.units[unit.id]).toMatchObject({ typeId: 'caravel', cargoUnitIds: ['passenger'] });
   expect(next.units.passenger!.transportId).toBe(unit.id);
   next.units[unit.id]!.movesLeft = 1;
-  expect(applyCommand(next, { ...cmd, targetTypeId: 'cruiser' }).events[0]).toMatchObject({ type: 'COMMAND_REJECTED', reason: 'Land excess cargo first' });
+  const troopship = applyCommand(next, { ...cmd, targetTypeId: 'troopship' }).nextState;
+  expect(troopship.units[unit.id]).toMatchObject({ typeId: 'troopship', cargoUnitIds: ['passenger'] });
+  troopship.units[unit.id]!.movesLeft = 1;
+  troopship.civs.find(c => c.id === civ.id)!.gold = 1000;
+  const modern = applyCommand(troopship, { ...cmd, targetTypeId: 'assault_transport' }).nextState;
+  expect(modern.units[unit.id]).toMatchObject({ typeId: 'assault_transport', cargoUnitIds: ['passenger'] });
+  expect(UNITS_BY_ID.assault_transport!.cargoCapacity).toBe(4);
+  expect(modern.units.passenger!.transportId).toBe(unit.id);
 });
 
 it.each(UNIT_LIST.map(unit => unit.id))('takes a trained %s through legal refits to a defined endpoint', start => {

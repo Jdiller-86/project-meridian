@@ -501,13 +501,14 @@
     ],
     "unlocks": [
       "cruiser",
+      "troopship",
       "coal"
     ],
     "advice": {
-      "military": "Cruisers will strengthen our fleet."
+      "military": "Cruisers will strengthen our fleet, and Troopships will carry four units across the sea."
     },
     "purpose": "Find Coal to support coastal assaults and prepare your road network for rail.",
-    "description": "Reveals Coal. Connect it to build Cruisers for coastal support and prepare the supply that Railroads will need."
+    "description": "Reveals Coal. Connect it to build Cruisers for coastal support and prepare the supply that Railroads will need. Troopships replace Caravels as transports: four passengers, five moves, and no resource needed."
   },
   {
     "id": "rifling",
