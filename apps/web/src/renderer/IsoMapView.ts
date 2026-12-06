@@ -88,7 +88,7 @@ import {
 
 // The same tile appears one map width farther along the isometric x axis each lap.
 const nearestColumn = (x: number, near: number, width: number) => x + Math.round((near - x) / width) * width;
-const heavyUnits = new Set(['horseman', 'knight', 'catapult', 'cannon', 'artillery', 'tank']);
+const heavyUnits = new Set(['horseman', 'knight', 'cavalry', 'catapult', 'cannon', 'gatling_gun', 'artillery', 'tank']);
 /** Unit nameplates let the map show through until the player points at them or their unit. */
 export const LABEL_FADE = {
   /** Whole label at rest, and the paper plate behind its text. */

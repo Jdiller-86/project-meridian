@@ -112,6 +112,8 @@ export const BuildingDefSchema = z.object({
     /** Turns the venue rests after each performance. */
     cooldownTurns: z.number().int().nonnegative() }).strict().optional(),
   requiresOwnedTerrain: TerrainIdSchema.optional(),
+  /** A later building that does this one's job: once the later one can be built, this one leaves the build list. */
+  replaces: z.string().min(1).optional(),
   maintenance: z.number().int().min(0),
   effects: z
     .object({
@@ -119,6 +121,10 @@ export const BuildingDefSchema = z.object({
       tradeMultiplier: z.number().nonnegative().optional(),
       foodRetention: z.number().min(0).max(1).optional(),
       cityDefenseBonus: z.number().nonnegative().optional(),
+      /** Attacker domains the defense bonus applies to. Default: land and naval. */
+      defenseAgainst: z.array(z.enum(['land', 'naval', 'air'])).optional(),
+      /** Gunpowder-era units (`ignoresWalls`) attack as if this building were not there. */
+      breachedByGunpowder: z.boolean().optional(),
       science: z.number().int().nonnegative().optional(),
       scienceMultiplier: z.number().nonnegative().optional(),
       culturePerTurn: z.number().nonnegative().optional(),

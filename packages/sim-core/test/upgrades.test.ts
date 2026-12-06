@@ -147,7 +147,7 @@ it('refits an army at 2.5x upgrade cost and clears its old route', () => {
 it('keeps passengers aboard each transport refit, Galley to Assault Transport', () => {
   const { state, civ, unit, tile, cmd } = forge();
   tile.terrain = 'coast';
-  civ.unlockedTechs.push('navigation', 'steam_power', 'combustion');
+  civ.unlockedTechs.push('navigation');
   unit.typeId = 'galley';
   const passenger = { ...unit, id: 'passenger', typeId: 'warrior', transportId: unit.id };
   state.units.passenger = passenger;
@@ -157,14 +157,34 @@ it('keeps passengers aboard each transport refit, Galley to Assault Transport', 
   expect(next.units[unit.id]).toMatchObject({ typeId: 'caravel', cargoUnitIds: ['passenger'] });
   expect(next.units.passenger!.transportId).toBe(unit.id);
   next.units[unit.id]!.movesLeft = 1;
+  next.civs.find(c => c.id === civ.id)!.unlockedTechs.push('steam_power');
   const troopship = applyCommand(next, { ...cmd, targetTypeId: 'troopship' }).nextState;
   expect(troopship.units[unit.id]).toMatchObject({ typeId: 'troopship', cargoUnitIds: ['passenger'] });
   troopship.units[unit.id]!.movesLeft = 1;
   troopship.civs.find(c => c.id === civ.id)!.gold = 1000;
+  troopship.civs.find(c => c.id === civ.id)!.unlockedTechs.push('combustion');
   const modern = applyCommand(troopship, { ...cmd, targetTypeId: 'assault_transport' }).nextState;
   expect(modern.units[unit.id]).toMatchObject({ typeId: 'assault_transport', cargoUnitIds: ['passenger'] });
   expect(UNITS_BY_ID.assault_transport!.cargoCapacity).toBe(4);
   expect(modern.units.passenger!.transportId).toBe(unit.id);
+});
+
+it('upgrades straight to the most advanced unit of the line the court can supply, skipping a step that lacks its resource', () => {
+  const { state, civ, unit, cmd } = forge();
+  civ.unlockedTechs.push('feudalism', 'gunpowder', 'rifling', 'mass_production');
+  civ.gold = 1000;
+  civ.resources = {};
+  unit.typeId = 'pikeman';
+  // Musketmen need Saltpeter; Riflemen and Infantry need nothing.
+  expect(unitUpgrade(state, unit)).toMatchObject({ target: { id: 'infantry' }, reason: '' });
+  const next = applyCommand(state, { ...cmd, targetTypeId: 'infantry' }).nextState;
+  expect(next.units[unit.id]!.typeId).toBe('infantry');
+  // With only a resource-bound step researched, the upgrade names what is missing.
+  const blocked = forge();
+  blocked.civ.unlockedTechs.push('feudalism', 'gunpowder');
+  blocked.civ.resources = {};
+  blocked.unit.typeId = 'pikeman';
+  expect(unitUpgrade(blocked.state, blocked.unit)).toMatchObject({ target: { id: 'musketman' }, reason: 'Requires Saltpeter' });
 });
 
 it.each(UNIT_LIST.map(unit => unit.id))('takes a trained %s through legal refits to a defined endpoint', start => {

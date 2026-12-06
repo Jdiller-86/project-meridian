@@ -1,6 +1,7 @@
 import { CIVS_BY_ID, HEALING, RESOURCES_BY_ID, TERRAIN_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { getTileIndex } from '../grid/iso.js';
 import { availableResource } from './diplomacy.js';
+import type { UnitDef } from '@meridian/content';
 import type { Civilization, GameState, GridCoord, ResourceId, Unit } from '../state/types.js';
 
 export function maxMoves(civ: Civilization, id: string): number {
@@ -14,12 +15,26 @@ export function maxMoves(civ: Civilization, id: string): number {
   );
 }
 
+/** The units a unit can become, nearest first: its upgrade, that unit's upgrade, and so on. */
+export function upgradeLine(id: string) {
+  const line: UnitDef[] = [];
+  for (let next = UNITS_BY_ID[id]?.upgradesTo; next && UNITS_BY_ID[next] && !line.some(u => u.id === next); next = UNITS_BY_ID[next]!.upgradesTo)
+    line.push(UNITS_BY_ID[next]!);
+  return line;
+}
+
+/**
+ * The upgrade a unit is offered: the most advanced researched unit of its line that the civilization
+ * can supply. A step that waits on a missing resource is skipped, so a Pikeman without Saltpeter goes
+ * straight to Rifleman. When nothing researched can be supplied, the nearest step explains what is missing.
+ */
 export function unitUpgrade(state: GameState, unit: Unit) {
   const current = UNITS_BY_ID[unit.typeId]!;
-  const target = current.upgradesTo && UNITS_BY_ID[current.upgradesTo];
-  if (!target) return;
   const civ = state.civs.find(c => c.id === unit.ownerCivId)!;
-  if (target.unlockTech && !civ.unlockedTechs.includes(target.unlockTech)) return;
+  const known = upgradeLine(unit.typeId).filter(u => !u.unlockTech || civ.unlockedTechs.includes(u.unlockTech));
+  const supplied = (u: UnitDef) => u.requiredResources.every(id => availableResource(state, civ.id, id as ResourceId) >= 1);
+  const target = known.filter(supplied).at(-1) ?? known[0];
+  if (!target) return;
 
   const costGold = Math.ceil(((target.cost - current.cost) * 2 + 15) * (unit.isArmy ? 2.5 : 1));
   const tile = state.map.tiles[getTileIndex(unit.pos.x, unit.pos.y, state.map.width)]!;

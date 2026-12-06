@@ -23,7 +23,7 @@ import { applyCommand } from '../commands/applyCommand.js';
 import type { GameCommand, PlayerCommand, CommandResult, SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, Civilization, GameState, GridCoord, Unit } from '../state/types.js';
-import { previewCombat } from '../systems/combat.js';
+import { defenseMatters, previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
 import { alarmTriggers, assessPeace, hasCourtIntel, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
@@ -235,11 +235,13 @@ export function productionOrder(
       continue;
     }
     const culture = b.id === 'temple' || b.id === 'library' || b.id === 'broadcast_tower';
+    // A defensive building counts only while some rival's current attackers would still be held by it.
+    const defends = !!b.effects.cityDefenseBonus && defenseMatters(s, civ.id, b, city);
     // Buildings that drive the civ's own victory are investments, not luxuries.
     const earns = !!b.effects.tradeMultiplier || b.id === 'harbor' ||
       (plan === 'tech' && !!(b.effects.science || b.effects.scienceMultiplier)) ||
       (plan === 'cultural' && !!b.effects.culturePerTurn);
-    const essential = (b.id === 'city_walls' && threat > 0) || (b.id === 'courthouse' && loyaltyRisk);
+    const essential = (defends && threat > 0) || (b.id === 'courthouse' && loyaltyRisk);
     const afterUpkeep = income - queuedUpkeep - b.maintenance;
     if (b.maintenance > 0 && !earns && !essential && afterUpkeep < 0 && reserveTurns < 30) continue;
     const thrift = b.maintenance > 0 && !earns && afterUpkeep < 2 ? 0.6 : 1;
@@ -248,7 +250,7 @@ export function productionOrder(
         ? 18
         : (b.id === 'aqueduct' || b.id === 'hospital') && unhappy
           ? 15
-          : b.id === 'city_walls' && (threat > 0 || (frontier && atWarNow))
+          : defends && (threat > 0 || (frontier && atWarNow))
             ? 12
             : b.id === 'broadcast_tower'
               ? personality.style === 'Builder'
@@ -268,7 +270,7 @@ export function productionOrder(
                           b.effects.scienceMultiplier ||
                           b.effects.productionMultiplier
                         ? 6
-                        : b.id === 'city_walls' && frontier
+                        : defends && frontier
                           ? 5
                           : culture
                             ? 2.4
@@ -282,7 +284,7 @@ export function productionOrder(
         : plan === 'cultural' && b.effects.science ? 1.35
           : plan === 'economic' && (b.id === 'market' || b.id === 'bank' || b.id === 'harbor') ? 1.45
             : plan === 'tech' && b.effects.science ? 1.4
-              : plan === 'domination' && b.id === 'city_walls' ? 1.25
+              : plan === 'domination' && defends ? 1.25
                 : 1;
     candidates.push({
       score: base * eraNeed * personality.infrastructure * urgency * victoryBoost * thrift,
@@ -739,7 +741,7 @@ export function runAiTurn(
         if (!plot) break;
         issue({ type: 'IMPROVE_TILE', cityId: city.id, tile: { x: plot.tile.x, y: plot.tile.y } });
       }
-      if (!emergency && city.isCapital && cityGarrison === 0 && project?.kind === 'building' && project.id !== 'city_walls' &&
+      if (!emergency && city.isCapital && cityGarrison === 0 && project?.kind === 'building' && !BUILDINGS_BY_ID[project.id]?.effects.cityDefenseBonus &&
         threats.some(u => UNITS_BY_ID[u.typeId]!.domain === 'land' && distance(state, city.pos, u.pos) === 1)) {
         // Ordinary construction carries over. Field a guard before the next assault if the workshop can finish one.
         const ready = city.productionProgress + computeCityYields(state, state.cities[city.id]!).prod;

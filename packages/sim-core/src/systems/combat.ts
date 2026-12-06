@@ -1,14 +1,14 @@
 import { visitSite } from './discoveries.js';
 import { campaignHandicap } from './handicap.js';
-import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, POSITION_DEFENSE, SITE_DEFENSES, UNITS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TERRAIN_BY_ID, POSITION_DEFENSE, SITE_DEFENSES, UNIT_LIST, UNITS_BY_ID, type BuildingDef, type UnitDef } from '@meridian/content';
 import type { CombatTerrain, SimEvent } from '../commands/types.js';
-import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
+import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
-import type { City, GameState, GridCoord, Tile, Unit } from '../state/types.js';
+import type { City, Civilization, GameState, GridCoord, Tile, Unit } from '../state/types.js';
 import { getTileVisibility, recomputeVisibility } from './visibility.js';
 import { atWar, recordWarScore, relation, TRADE_DURATION } from './diplomacy.js';
 import { ensureCapital, isEliminated } from './victory.js';
-import { isCoastEmbarked } from './units.js';
+import { isCoastEmbarked, upgradeLine } from './units.js';
 
 export interface CombatModifier {
   label: string;
@@ -64,22 +64,50 @@ function positionDefense(tile: Tile, city?: City, opponent?: Unit, unit?: Unit) 
   if (unit?.fortified) add('Fortified', POSITION_DEFENSE.fortifiedPercent);
   let wallBonus = 0;
   if (city && (!unit || city.ownerCivId === unit.ownerCivId)) {
-    if (unit?.typeId === 'archer') add('Garrison Archer', POSITION_DEFENSE.garrisonArcherPercent);
+    const own = unit && UNITS_BY_ID[unit.typeId];
+    if (own?.rangedShot && !own.cityAttackBonus) add('Garrison ' + own.name, POSITION_DEFENSE.garrisonArcherPercent);
     if (city.isCapital) {
       const palace = POSITION_DEFENSE.capitalPercent / 100;
       modifiers.push({ label: 'Palace', value: palace });
       wallBonus += palace;
     }
-    for (const id of city.buildings) {
-      const building = BUILDINGS_BY_ID[id];
-      if (!building?.effects.cityDefenseBonus) continue;
-      if (id === 'city_walls' && opponent && UNITS_BY_ID[opponent.typeId]?.ignoresWalls) continue;
-      const value = building.effects.cityDefenseBonus;
+    // Defensive buildings do not stack: the strongest one that holds against this attacker counts.
+    const building = strongestDefense(city.buildings, opponent && UNITS_BY_ID[opponent.typeId]);
+    if (building) {
+      const value = building.effects.cityDefenseBonus!;
       modifiers.push({ label: building.name, value });
       wallBonus += value;
     }
   }
   return {modifiers, terrainBonus, bonus: (POSITION_DEFENSE.maximumPercent - remaining) / 100 + wallBonus};
+}
+
+/** How much a defensive building adds against an attacker (or against a typical land assault when none is given). */
+export function defenseAgainst(building: BuildingDef, attacker?: UnitDef) {
+  const { cityDefenseBonus = 0, defenseAgainst = ['land', 'naval'], breachedByGunpowder } = building.effects;
+  if (!defenseAgainst.includes(attacker?.domain ?? 'land')) return 0;
+  if (breachedByGunpowder && attacker?.ignoresWalls) return 0;
+  return cityDefenseBonus;
+}
+
+/** The defensive building in a city that counts against this attacker. */
+export function strongestDefense(buildings: readonly string[], attacker?: UnitDef) {
+  return buildings.map(id => BUILDINGS_BY_ID[id]).filter((b): b is BuildingDef => !!b && defenseAgainst(b, attacker) > 0)
+    .sort((a, b) => defenseAgainst(b, attacker) - defenseAgainst(a, attacker))[0];
+}
+
+/** A civilization's current attackers: researched units that have no researched successor in their line. */
+export function frontlineUnits(civ: Civilization) {
+  const known = (u: UnitDef) => !u.unlockTech || civ.unlockedTechs.includes(u.unlockTech);
+  return UNIT_LIST.filter(u => u.attack > 0 && known(u) && !upgradeLine(u.id).some(known));
+}
+
+/** Whether a defensive building would hold against an attacker some rival can field now. Ships count only against a city on the water. */
+export function defenseMatters(state: GameState, civId: string, building: BuildingDef, city?: City) {
+  const onWater = !city || getNeighbors8(city.pos, state.map.width, state.map.height)
+    .some(n => TERRAIN_BY_ID[state.map.tiles[getTileIndex(n.x, n.y, state.map.width)]!.terrain]?.domain === 'naval');
+  return state.civs.some(r => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r) &&
+    frontlineUnits(r).some(u => (onWater || u.domain !== 'naval') && defenseAgainst(building, u) > 0));
 }
 
 export function computeEffectiveStrength(
@@ -128,7 +156,7 @@ export function computeEffectiveStrength(
     const city = getCityAt(state, targetTile);
     if (city && def?.cityAttackBonus) {
       const siegeBonus =
-        !def.againstWallsOnly || city.buildings.includes('city_walls')
+        !def.againstWallsOnly || !!strongestDefense(city.buildings)
           ? def.cityAttackBonus
           : def.cityAttackBonus * 0.5;
       modPct += siegeBonus;

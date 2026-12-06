@@ -1,4 +1,4 @@
-import { createUnit, maxMoves } from './units.js';
+import { createUnit, maxMoves, upgradeLine } from './units.js';
 import { advanceCaravans, caravanFleet, closeHostileRoutes } from './caravans.js';
 import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
@@ -175,8 +175,13 @@ export function tileYields(
   }
   const yields = { food, prod, trade };
   const improvement = tile.improvement && IMPROVEMENTS_BY_ID[tile.improvement];
-  if (improvement) yields[improvement.yield] += improvement.bonus;
+  if (improvement) yields[improvement.yield] += improvementBonus(improvement, civ);
   return yields;
+}
+
+/** An improvement's yield bonus: its base plus each later technology the civilization knows. */
+export function improvementBonus(improvement: (typeof IMPROVEMENTS)[number], civ: Pick<Civilization, 'unlockedTechs'>) {
+  return improvement.bonus + improvement.techBonus.reduce((sum, t) => sum + (civ.unlockedTechs.includes(t.tech) ? t.bonus : 0), 0);
 }
 
 function cityOwnedTiles(state: GameState, city: City): Array<{ tile: Tile; index: number }> {
@@ -398,10 +403,11 @@ export function getAvailableBuilds(
       (u.domain !== 'naval' || !!(civ && findShipLaunch(state, city.pos, u, civ))),
   );
   const trainableIds = new Set(trainable.map((u) => u.id));
-  // Phase out obsolete base units once their direct trainable upgrade is available, unless the
-  // upgrade gives up the role: a transport stays buildable when its successor carries no troops.
-  const units = trainable.filter((u) => !u.upgradesTo || !trainableIds.has(u.upgradesTo) ||
-    ((u.cargoCapacity ?? 0) > 0 && !(UNITS_BY_ID[u.upgradesTo]?.cargoCapacity ?? 0)));
+  // Phase out an obsolete unit once any later unit of its line can be trained, even when a step in
+  // between waits on a resource: a Pikeman leaves the list once Riflemen can be trained without Saltpeter.
+  // A line never gives up its role: a transport stays until a successor that also carries troops.
+  const units = trainable.filter((u) => !upgradeLine(u.id).some(next => trainableIds.has(next.id) &&
+    (!(u.cargoCapacity ?? 0) || (next.cargoCapacity ?? 0) > 0)));
   const cities = Object.values(state.cities);
   const owned = cities.filter((c) => c.ownerCivId === city.ownerCivId);
   const cityTerrains = new Set(cityOwnedTiles(state, city).map(({ tile }) => tile.terrain));
@@ -410,6 +416,9 @@ export function getAvailableBuilds(
     if (b.requiresOwnedTerrain && !cityTerrains.has(b.requiresOwnedTerrain)) return false;
     if (b.kind === 'building') {
       if (b.id === 'power_plant' && city.buildings.includes('nuclear_plant')) return false;
+      // A building another has replaced leaves the list once the replacement is known or standing.
+      if (BUILDING_LIST.some(r => r.replaces === b.id && (city.buildings.includes(r.id) || !r.unlockTech || unlocked.has(r.unlockTech))))
+        return false;
       return !city.buildings.includes(b.id);
     }
     if (b.program) return city.buildings.includes(b.program.venue) && (city.programReadyTurn?.[b.id] ?? 0) <= state.turn;

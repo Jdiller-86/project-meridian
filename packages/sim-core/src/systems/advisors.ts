@@ -30,6 +30,7 @@ import {
 } from './economy.js';
 import { getTileVisibility } from './visibility.js';
 import { loyaltyOutlook } from './borders.js';
+import { defenseMatters } from './combat.js';
 
 export type AdvisorOffice = 'military' | 'science' | 'trade' | 'foreign' | 'attitude';
 export type AdvisorDestination = { cityId: string; section?: 'loyalty' } | { unitId: string } | 'research' | 'diplomacy';
@@ -102,7 +103,8 @@ export function productionRecommendations(state: GameState, city: City, builds =
   };
   const defender = units.filter(u => u.attack > 0 && u.domain === 'land')
     .sort((a, b) => b.defense - a.defense || a.cost - b.cost)[0];
-  const walls = buildings.find(b => b.effects.cityDefenseBonus);
+  const civId = city.ownerCivId;
+  const walls = buildings.find(b => b.effects.cityDefenseBonus && defenseMatters(state, civId, b, city));
   const guard = Object.values(state.units).some(u => u.ownerCivId === city.ownerCivId && !u.transportId &&
     u.pos.x === city.pos.x && u.pos.y === city.pos.y && UNITS_BY_ID[u.typeId]!.attack > 0);
   if (guard && walls) pick('military', walls, 'Walls strengthen the garrison already stationed here.');

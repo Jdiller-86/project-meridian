@@ -210,6 +210,8 @@ export const IMPROVEMENTS = z.array(z.object({
   terrains: z.array(TerrainIdSchema), resources: z.array(ResourceIdSchema),
   extraResourceCopies: z.number().int().nonnegative().default(0),
   yield: z.enum(['food', 'prod', 'trade']), bonus: z.number().int().positive(),
+  /** Later technologies that add to the improvement's yield, so developed land keeps pace with the eras. */
+  techBonus: z.array(z.object({ tech: z.string().min(1), bonus: z.number().int().positive() }).strict()).default([]),
 })).parse(improvementsJson);
 export const IMPROVEMENTS_BY_ID = indexById(IMPROVEMENTS);
 export const UNITS_BY_ID: Record<string, UnitDef> = indexById([...UNIT_LIST, ...fieldUnits]);
@@ -223,7 +225,7 @@ export const CIVS_BY_ID: Record<string, CivDef> = indexById(CIV_LIST);
 
 export function buildingBonus(
   buildings: readonly string[],
-  effect: Exclude<keyof BuildingDef['effects'], 'tileBonus'>,
+  effect: Exclude<keyof BuildingDef['effects'], 'tileBonus' | 'defenseAgainst' | 'breachedByGunpowder'>,
 ): number {
   return buildings.reduce((total, id) => total + (BUILDINGS_BY_ID[id]?.effects[effect] ?? 0), 0);
 }
