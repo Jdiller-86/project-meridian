@@ -1,3 +1,4 @@
+import { losingRace } from './victoryPlan.js';
 import { BALANCE, CIVS_BY_ID, RESOURCES_BY_ID, UNITS_BY_ID, type VictoryPath } from '@meridian/content';
 import { chebyshevDistance, getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { Civilization, DiplomaticMotive, GameState } from '../state/types.js';
@@ -109,6 +110,8 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
   // A denunciation changes prices and treaties; it cannot be its own cause for war.
   const feelings = relationshipFactors(state, civ.id, target.id);
   const threat = isVictoryThreat(state, target, civ);
+  // An adaptive court that can see it will lose the race stops the leader, whatever its own plan.
+  const outpaced = civ.aiPolicy !== 'legacy' && threat && losingRace(state, civ, target);
   const opinion = Object.values(feelings).reduce((a, b) => a + b, 0) - feelings.Denunciation -
     feelings['Military Strength'] - feelings['Victory Threat'] - (expected < ours * 0.5 ? 2 : 0) - (threat ? 3 : 0);
   const otherWars = state.civs.filter(c => c.id !== civ.id && c.id !== target.id && c.templateId !== 'barbarians' &&
@@ -131,13 +134,13 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     'Opinion': Math.max(-6, Math.min(6, -opinion * 0.6)),
     'Lost cities': heldFoundedCities(state, civ.id, target.id) * 3,
     // Deny a runaway, unless this court is the one closer to winning: then it races instead.
-    'Victory threat': threat && best(state, target) > best(state, civ) ? 3 : 0,
+    'Victory threat': outpaced ? 5 : threat && best(state, target) > best(state, civ) ? 3 : 0,
     'Target distracted': freshly ? -6 : targetDistracted ? 1.5 : 0,
     'Other fronts': -4 * otherWars,
     'Spoils': Math.min(3, unwalled * 0.5 + prizes * 0.5 + prizeResources * 0.75),
     'Temperament': ((leader?.military ?? 1) - 1) * 5 + (leader?.style === 'Aggressive' ? 1.5 : 0) + mood.boldness,
     // A victory-seeking court only starts wars that serve its plan.
-    'War plan': plan === 'domination' ? 2 : plan ? -3 : 0,
+    'War plan': plan === 'domination' ? 2 : outpaced ? 0 : plan ? -3 : 0,
     // Early empires are still settling; wars of conquest come later.
     'Early peace': state.turn < 30 ? -10 : state.turn < 70 ? -(70 - state.turn) / 6 : 0,
   };

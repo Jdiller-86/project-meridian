@@ -75,7 +75,8 @@
     "stalledConquestCapitalShare": 34,
     "capitalTurns": 30,
     "switchMarginPercent": 10,
-    "styleEdgePercent": 5
+    "styleEdgePercent": 5,
+    "yieldGrowthPercent": [2.3, 2.5, 1.2, 0.6]
   },
   "culture": {
     "greatPersonStep": 35,

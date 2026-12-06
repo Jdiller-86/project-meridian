@@ -161,6 +161,8 @@ export const BALANCE = z.object({
     switchMarginPercent: percent,
     /** The leader's natural path is treated as this much faster: a tie-breaker, not the decision. */
     styleEdgePercent: percent,
+    /** Measured per-turn growth of an AI economy's yields in each era (ancient to modern), for projecting a finish. */
+    yieldGrowthPercent: z.array(z.number().min(0).max(10)).length(4),
   }).strict(),
   loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive() }).strict(),
   peace: z.object({ minimumWarTurns: turns, pileOnTurns: turns, conquerorHoldoutShare: percent, goldPerPoint: points, capitulateGrace: turns }).strict(),

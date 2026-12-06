@@ -75,6 +75,8 @@ const { values } = parseArgs({
     rotate: { type: 'boolean', default: false },
     // A/B: alternate AI seats play the legacy victory-path choice; wins are reported per policy.
     ab: { type: 'boolean', default: false },
+    // Every computer seat plays the legacy victory-path choice (the baseline for A/B comparisons).
+    legacy: { type: 'boolean', default: false },
     jobs: { type: 'string', default: '' },
     worker: { type: 'string', default: '' },
     /** Folder of exported .meridian.json saves for --suite calibrate. */
@@ -595,6 +597,7 @@ type BatchConfig = {
   proxy: ProxyStyle;
   rotate?: boolean;
   ab?: boolean;
+  legacy?: boolean;
   quiet?: boolean;
   seedBase?: number;
 };
@@ -610,6 +613,7 @@ function playGame(cfg: BatchConfig, game: number) {
     rejectedSamples: [] as RejectedSample[],
     pathPlans: {} as Record<string, number>,
     pathSwitches: 0, planCivs: 0,
+    civSamples: 0, idleTreasuries: 0, citySamples: 0, idleCities: 0,
     relations: { ...humanRelations },
     humanEnd: undefined as Record<string, unknown> | undefined,
     maxEra: 0, eliminated: 0,
@@ -657,6 +661,7 @@ function playGame(cfg: BatchConfig, game: number) {
       if (!civ.isHuman && civ.templateId !== 'barbarians' && (seat + game) % 2 === 0) civ.aiPolicy = 'legacy';
     });
   }
+  if (cfg.legacy) for (const civ of state.civs) if (!civ.isHuman) civ.aiPolicy = 'legacy';
   const lastPlan = new Map<string, VictoryPath>();
   const humanId = state.civs.find((c) => c.isHuman)?.id;
   const startTurn = state.turn;
@@ -727,6 +732,17 @@ function playGame(cfg: BatchConfig, game: number) {
       lastPlan.set(active.id, plan);
     }
     if (state.activeCivIndex === 0 && state.turn % 10 === 0) {
+      // Resource use: a treasury sitting idle outside a bank plan, and cities building nothing.
+      for (const civ of state.civs) {
+        if (civ.isHuman || civ.templateId === 'barbarians' || isEliminated(state, civ)) continue;
+        rec.civSamples++;
+        if (civ.gold > 1000 && civ.aiVictoryPath !== 'economic') rec.idleTreasuries++;
+        for (const city of Object.values(state.cities)) {
+          if (city.ownerCivId !== civ.id) continue;
+          rec.citySamples++;
+          if (!city.productionQueue.length) rec.idleCities++;
+        }
+      }
       for (const city of Object.values(state.cities)) {
         const fighting = Object.entries(state.diplomacy).some(([k, v]) => v.status === 'war' && k.includes(city.ownerCivId));
         if (!fighting) continue;
@@ -886,6 +902,8 @@ async function runBatch(cfg: BatchConfig) {
     boatsBuilt: sum('boatsBuilt'),
     warGarrisonPct: warCitySamples ? Math.round((100 * warCitiesGuarded) / warCitySamples) : null,
     pathPlans,
+    idleTreasuryPct: +(100 * records.reduce((n, r) => n + r.idleTreasuries, 0) / Math.max(1, records.reduce((n, r) => n + r.civSamples, 0))).toFixed(1),
+    idleCityPct: +(100 * records.reduce((n, r) => n + r.idleCities, 0) / Math.max(1, records.reduce((n, r) => n + r.citySamples, 0))).toFixed(1),
     pathSwitchesPerCiv: +(records.reduce((n, r) => n + r.pathSwitches, 0) / Math.max(1, records.reduce((n, r) => n + r.planCivs, 0))).toFixed(2),
     abWins: cfg.ab ? Object.fromEntries(['legacy', 'adaptive'].map(p => [p, victories.filter(v => v.policy === p).length])) : undefined,
     abPaths: cfg.ab ? Object.fromEntries(['legacy', 'adaptive'].map(p => [p, victories.filter(v => v.policy === p).reduce((m, v) => ({...m, [v.path]: ((m as Record<string, number>)[v.path] ?? 0) + 1}), {})])) : undefined,
@@ -1095,7 +1113,7 @@ if (values.worker) {
   console.log(JSON.stringify({ suite: 'calibrate', proxy: proxyStyle, rows, meanGap,
     reading: 'gap = real player minus simulated player, in share of AI rivals beaten. Above +0.15: real players outpace the proxy, so true win rates are likely higher than the bench reports; below -0.15: lower.' }, null, 2));
 } else {
-  const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate, ab: values.ab, seedBase: Number(values.seed) });
+  const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate, ab: values.ab, legacy: values.legacy, seedBase: Number(values.seed) });
   const outcomeFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
   // Behaviour targets judge the AI itself, so they apply to AI-only runs.
   const behaviourFailures = games >= 50 && proxy === 'none' ? evaluateBehaviorTargets(result) : [];
