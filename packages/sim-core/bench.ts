@@ -718,6 +718,15 @@ function playGame(cfg: BatchConfig, game: number) {
       )
         rec.wars++;
     }
+    if (!active.isHuman && active.templateId !== 'barbarians') {
+      // A city that ends its court's turn with nothing queued, without having just finished something, is idle.
+      const finished = new Set(result.events.flatMap(e => e.type === 'PRODUCTION_COMPLETED' ? [e.cityId] : []));
+      for (const city of Object.values(result.nextState.cities)) {
+        if (city.ownerCivId !== active.id) continue;
+        rec.citySamples++;
+        if (!city.productionQueue.length && !finished.has(city.id)) rec.idleCities++;
+      }
+    }
     let next = (state.activeCivIndex + 1) % state.civs.length;
     while (isEliminated(result.nextState, result.nextState.civs[next]!)) next = (next + 1) % state.civs.length;
     assert.equal(result.nextState.activeCivIndex, next);
@@ -737,11 +746,6 @@ function playGame(cfg: BatchConfig, game: number) {
         if (civ.isHuman || civ.templateId === 'barbarians' || isEliminated(state, civ)) continue;
         rec.civSamples++;
         if (civ.gold > 1000 && civ.aiVictoryPath !== 'economic') rec.idleTreasuries++;
-        for (const city of Object.values(state.cities)) {
-          if (city.ownerCivId !== civ.id) continue;
-          rec.citySamples++;
-          if (!city.productionQueue.length) rec.idleCities++;
-        }
       }
       for (const city of Object.values(state.cities)) {
         const fighting = Object.entries(state.diplomacy).some(([k, v]) => v.status === 'war' && k.includes(city.ownerCivId));
