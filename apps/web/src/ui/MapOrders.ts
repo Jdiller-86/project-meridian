@@ -8,7 +8,7 @@ import {
 import { orderName, productionForecast, turnsToFinish } from './cityPlanning.js';
 import { projectArt } from './cityPrograms.js';
 import { advisorSeal } from './advisorSeal.js';
-import { art, techKey } from './codexEntries.js';
+import { art, entries, techKey, unlocks } from './codexEntries.js';
 import { supplyPartner } from './productionSupply.js';
 import { unitPortrait } from './unitArt.js';
 import { victoryAdvice } from './victoryAdvice.js';
@@ -69,7 +69,14 @@ function currentProject(name: string, image: string, timing: string, value: numb
   return project;
 }
 
-function choice(id: string, name: string, image: string, purpose: string, timing: string, verb: string, run: () => void) {
+/** The advisor who speaks for each victory path when a choice advances it. */
+const pathOffice: Record<keyof typeof paths, AdvisorOffice> = {economic:'trade', tech:'science', cultural:'attitude', domination:'military'};
+
+/** The advisor pick that explains how a choice advances the victory the court is pursuing. */
+const victoryPick = (route: {path: keyof typeof paths; nextStep: string}) =>
+  ({office: pathOffice[route.path], reason: 'Advances your ' + paths[route.path].name + ' victory. ' + route.nextStep});
+
+function choice(id: string, name: string, image: string, purpose: string, timing: string, verb: string, run: () => void, extra?: string) {
   const b = button('pick-' + id, '', run);
   b.className = 'map-order-choice';
   const portrait = element('img');
@@ -79,7 +86,12 @@ function choice(id: string, name: string, image: string, purpose: string, timing
   const detail = element('span', purpose);
   const time = element('small', timing);
   b.append(portrait, title, time, detail);
-  b.setAttribute('aria-label', verb + ' ' + name + '. ' + timing + '. ' + purpose);
+  if (extra) {
+    const note = element('small', extra);
+    note.className = 'map-order-unlocks';
+    b.append(note);
+  }
+  b.setAttribute('aria-label', verb + ' ' + name + '. ' + timing + '. ' + purpose + (extra ? ' ' + extra + '.' : ''));
   return b;
 }
 
@@ -294,12 +306,13 @@ export class MapOrders {
       const name = orderName(order);
       const turns = workshopTurns(state, city, civ, enqueue ? [...city.productionQueue, order] : [order], builds);
       const why = unit?.role ?? building!.description;
-      const payoff = id === strategic && route ? paths[route.path].name + ' victory. ' + why : why;
-      const project = choice(id, name, unit ? unitPortrait(id) : projectArt(id), payoff,
+      const project = choice(id, name, unit ? unitPortrait(id) : projectArt(id), why,
         estimate(turns, enqueue ? 'Queue is waiting' : 'Waiting for production'), enqueue ? 'Queue' : 'Start', () =>
           this.issue({type: enqueue ? 'QUEUE_PRODUCTION' : 'SET_PRODUCTION', cityId:city.id, ...order},
             (enqueue ? 'Queued ' : 'Started ') + name + ' in ' + city.name + '.'));
-      choices.append(this.withAdvice(project, name, (unit ? 'units/' : 'buildings/') + id, recs.filter(pick => pick.itemId === id)));
+      const picks: {office: AdvisorOffice; reason: string}[] = recs.filter(pick => pick.itemId === id);
+      if (id === strategic && route) picks.unshift(victoryPick(route));
+      choices.append(this.withAdvice(project, name, (unit ? 'units/' : 'buildings/') + id, picks));
     }
   }
 
@@ -336,10 +349,13 @@ export class MapOrders {
     const afterStart = !civ.activeTechId && this.view?.kind === 'research' ? this.view.afterStart : undefined;
     for (const id of ids) {
       const tech = TECHS_BY_ID[id]!;
-      const why = id === strategic && route ? paths[route.path].name + ' victory. ' + tech.purpose : tech.purpose;
-      const discovery = choice(id, tech.name, art('techs', id), why, time(id), 'Research', () =>
-        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.', afterStart));
-      choices.append(this.withAdvice(discovery, tech.name, techKey(id), recs.filter(pick => pick.techId === id)));
+      const opens = (unlocks.get(id) ?? []).map(key => entries.get(key)?.name).filter(Boolean);
+      const discovery = choice(id, tech.name, art('techs', id), tech.purpose, time(id), 'Research', () =>
+        this.issue({type:'SELECT_TECH', civId:civ.id, techId:id}, 'Started researching ' + tech.name + '.', afterStart),
+        opens.length ? 'Unlocks ' + opens.join(', ') : undefined);
+      const picks: {office: AdvisorOffice; reason: string}[] = recs.filter(pick => pick.techId === id);
+      if (id === strategic && route) picks.unshift(victoryPick(route));
+      choices.append(this.withAdvice(discovery, tech.name, techKey(id), picks));
     }
   }
 }
