@@ -20,6 +20,7 @@ export * from './systems/caravans.js';
 export * from './systems/diplomacy.js';
 export { isPlayerSeat, recordInvestment } from './systems/treasury.js';
 export * from './systems/perks.js';
+export { knownSettlementLand, settleSite, surveySettleSites, type SiteSurvey } from './systems/settlement.js';
 export { spyPreview } from './systems/espionage.js';
 export * from './ai/utilityAI.js';
 export * from './ai/victoryPlan.js';
