@@ -9,6 +9,30 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
+## Adaptive AI and Phase B tuning
+
+**Adaptive AI.** Each court now projects how many turns every victory path would take: research, production across its best cities, compounding yield growth, the great-person pool, wonders, city programs and capital captures. It then picks the fastest path, weighted slightly toward its leader's style. It keeps its current path unless another is at least 10% faster, and it reacts to a rival it can see winning first, including declaring war on a civ whose ship is in flight. In A/B games (alternate seats keep the old fixed-style planner, `--ab`), the adaptive AI wins 63–64 of 100. Calibration (actual finish ÷ projected) sits between 0.7 and 1.4 for every path. Idle treasuries fell to about 3% of samples, and idle city queues to 0.2%. A 20% switch margin cut path switches by a quarter but narrowed all-AI games to spaceflight (77% of wins), so it stays at 10%.
+
+With every court adaptive, science won 62% of games: every civ found the spaceship to be its fastest path. Trials, 100 rotated games each (seeds 2026–2125) unless noted:
+
+| Trial | Change | Cultural / tech / economic / domination | Notes |
+|---|---|---|---|
+| Baseline | adaptive AI, 10% margin | 20 / 62 / 13 / 5 | Rome 32 wins (28 by science) |
+| R | Rome's modern perk: half-price wonders (only Apollo, the UN and modules qualify) becomes +2 Army attack | no change in tech share | Rome's lead is cities, not the discount; **kept** for theme |
+| M | modules 140 production (was 85), Apollo 200 (was 125) | 16 / 61 / 17 / 6 | production is not the bottleneck; **kept** |
+| F | Rome's factory bonus +2 (was +4) | identical to M | reverted |
+| T125 | era-4 research costs +25% | 29 / 29 / 38 / 4 | economic overshoots |
+| F8 | spaceship flight 8 turns (was 5) | 29 / 48 / 20 / 3 | |
+| T115 + F8 | era-4 research +15%, 8-turn flight | 33 / 28 / 36 / 3 | **kept** |
+| + Settler rush | the AI spends spare gold to finish a Settler already under way | 29 / 28 / 34 / 9 | England 9 → 14 wins; **kept** |
+| 200 games, seeds 5000–5199 | the above | 28 / 35 / 32 / 5 | Egypt 32.5% of wins |
+| E | Egypt without temple and modern culture perks | 27 / 34 / 33 / 6.5 | Egypt 65 → 60 wins; reverted |
+| D | six-civ domination needs 4 of 6 original capitals (`conquest.sparedCapitals` 2) | 21.5 / 22.5 / 29 / 27 | **kept**; civ wins 11.5–27.5% |
+
+**Human seat.** The nightly human suite (20–24 games per Prince cell) after these changes: economist 17%, scholar 13%, balanced 13%, adaptive 10%, King adaptive 8%. The economist and balanced cells were at the 8% floor before. The Prince rusher (Rome, four civilizations, Frontier) wins 1 of 20 against a 10% floor. In 80-game runs (seeds 7000–7079) it wins 7 at the end of the adaptive-AI work and 5 after Phase B. The cell was already under its floor, and the 20-game gate had passed on luck. A trial requiring two-thirds of capitals at every game size (3 of 4 with four civilizations) left the rusher at 6% and handed the AI conquerors 54 of 80 four-civ games, so smaller games still need every capital. The rusher proxy loses 2.4 cities a game and trails in research by turn 100. That is a script weakness, not a balance signal. Egypt wins 33–39 of 80 four-civ Frontier games.
+
+The 8-turn flight matches the 8-turn World Bank, giving rivals and the player the same warning for both late-game wins. With all changes, the median win comes on turn 153, and no civilization takes more than 27.5% of wins.
+
 ## Economic victory retune · 15,000 gold, eight-turn World Bank
 
 A player reported England winning economically. 100 rotated reference games on the round-out build (seeds 2026–2125) showed economic victory was not early (median turn 153, the same as cultural) but over-represented: 38 of 99 wins, with England winning only economically (15 of 15) and America mostly so (19 of 23). Trials, 100 rotated games each:
