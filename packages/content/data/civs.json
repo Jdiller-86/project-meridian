@@ -11,7 +11,7 @@
       "ancient": "Free Writing",
       "medieval": "+1 Attack for Legions/Armies",
       "industrial": "+4 Prod in cities with Factories",
-      "modern": "Half-price Wonders (25% off Modules)"
+      "modern": "+2 Attack for Armies"
     },
     "startingTechs": [
       "writing"
@@ -50,7 +50,7 @@
       "capitalCulture": 1,
       "medievalArmyAttack": 1,
       "factoryProduction": 4,
-      "wonderDiscount": 0.5,
+      "modernArmyAttack": 2,
       "settlerProduction": 0.3
     }
   },

@@ -119,6 +119,7 @@ it('recovers a reachable United Nations and redirects a blocked cultural campaig
   egypt.unlockedTechs.push('rocketry', 'computers', 'space_flight');
   home.wonders = ['apollo_program'];
   egypt.spaceshipModules = ['fuel', 'propulsion', 'habitat'];
+  home.population = 8; // a working capital, so one module is a short build
   expect(chooseVictoryPath(state, egypt)).toBe('tech');
   const result = runAiTurn(state);
   expect(result.events).toContainEqual({type:'AI_VICTORY_PATH_SET', civId:egypt.id, path:'tech'});

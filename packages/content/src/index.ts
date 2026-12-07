@@ -129,7 +129,8 @@ export const BALANCE = z.object({
     investmentCapPercent: percent,
   }).strict(),
   /** Each met, surviving rival that knows a discovery cuts its cost by diffusionPercent, for up to diffusionRivals rivals. */
-  research: z.object({ diffusionPercent: percent, diffusionRivals: points }).strict(),
+  /** spaceshipFlightTurns: turns a launched ship flies before a technology victory. */
+  research: z.object({ diffusionPercent: percent, diffusionRivals: points, spaceshipFlightTurns: turns }).strict(),
   /** Changing government (except to a newer tier) waits reformTurns after the last change. A government in power for
    * traditionTurns adds traditionBonus to its yield in every city. A perk's tallCityBonus applies in cities of tallPopulation or more. */
   governments: z.object({ reformTurns: points, traditionTurns: points, traditionBonus: points, tallPopulation: points }).strict(),

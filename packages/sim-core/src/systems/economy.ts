@@ -82,11 +82,7 @@ export function getProductionItemCost(
   const discount =
     civ && id === 'library'
       ? effects?.libraryDiscount
-      : civ?.era === 4 && def?.kind === 'wonder' && id !== 'world_bank'
-        ? effects?.wonderDiscount
-        : civ?.era === 4 && def?.kind === 'module'
-          ? (effects?.wonderDiscount ?? 0) * 0.5
-          : 0;
+      : 0;
   return Math.ceil((def?.cost ?? 9999) * (1 - (discount ?? 0) - perkDiscount(civ, kind, id)));
 }
 

@@ -112,3 +112,17 @@ it('never rush-buys a building whose production is already paid in full', () => 
   const result = runAiTurn(state);
   expect(result.events.filter((e) => e.type === 'COMMAND_REJECTED')).toEqual([]);
 });
+
+it('spends spare gold to finish a Settler already under way', () => {
+  const state = createInitialGameState(2038, 44, 28, 6, 'rome', 'Prince', {worldType: 'Continents', startingForces: 'Established'});
+  for (const civ of state.civs) civ.isHuman = false;
+  const civ = state.civs[0]!;
+  const city = Object.values(state.cities).find((c) => c.ownerCivId === civ.id)!;
+  civ.gold = 500;
+  city.population = 3;
+  city.productionQueue = [{kind: 'unit', id: 'settler'}];
+  city.productionProgress = 10;
+  const result = runAiTurn(state);
+  expect(result.events.filter((e) => e.type === 'COMMAND_REJECTED')).toEqual([]);
+  expect(result.events).toContainEqual(expect.objectContaining({type: 'PRODUCTION_RUSHED', cityId: city.id}));
+});

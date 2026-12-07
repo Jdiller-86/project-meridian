@@ -193,7 +193,6 @@ export const CivDefSchema = z.object({
   }),
   effects: z.object({
     factoryProduction: z.number().nonnegative().optional(),
-    wonderDiscount: z.number().nonnegative().optional(),
     templeCulture: z.number().nonnegative().optional(),
     modernCulture: z.number().nonnegative().optional(),
     libraryDiscount: z.number().nonnegative().optional(),
@@ -214,6 +213,8 @@ export const CivDefSchema = z.object({
     interest: z.number().nonnegative().optional(),
     knightAttack: z.number().nonnegative().optional(),
     medievalArmyAttack: z.number().nonnegative().optional(),
+    /** Extra attack for Armies once the civ reaches the Modern era (stacks with medievalArmyAttack). */
+    modernArmyAttack: z.number().nonnegative().optional(),
     medievalPlainsFood: z.number().nonnegative().optional(),
     medievalPlainsTrade: z.number().nonnegative().optional(),
     navalMove: z.number().nonnegative().optional(),

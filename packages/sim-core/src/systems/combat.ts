@@ -128,6 +128,7 @@ export function computeEffectiveStrength(
     if (isAttacker && unit.typeId === 'knight') baseStat += effect?.knightAttack ?? 0;
     if (!isAttacker && unit.typeId === 'pikeman') baseStat += effect?.pikemanDefense ?? 0;
   }
+  if (civ.era === 4 && isAttacker && unit.isArmy) baseStat += effect?.modernArmyAttack ?? 0;
   const armyMult = unit.isArmy ? BALANCE.combat.armyMultiplier : 1.0;
 
   const modifiers: CombatModifier[] = [];

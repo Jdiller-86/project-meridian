@@ -18,6 +18,7 @@ import {
   relationshipFactors,
   victoryProgress,
   MODULES,
+  ARRIVAL_TURNS,
   type GameState,
   type PlayerCommand,
 } from '../src/index.js';
@@ -252,7 +253,7 @@ describe('campaign victories through commands', () => {
     restored.cities[capital]!.ownerCivId = player.id;
     expect(checkVictory(restored, restored.civs[0]!)).toContainEqual({ type: 'VICTORY', civId: player.id, victoryType: 'tech' });
   });
-  it('builds Apollo and four unique modules, alerts rivals on launch and wins after five turns', () => {
+  it('builds Apollo and four unique modules, alerts rivals on launch and wins when the ship lands', () => {
     let s = setup();
     s.civs[0]!.unlockedTechs = TECH_LIST.map((t) => t.id);
     expect(
@@ -267,9 +268,9 @@ describe('campaign victories through commands', () => {
       getAvailableBuilds(s, s.cities[capital]!).buildings.some((b) => b.kind === 'module'),
     ).toBe(false);
     const launch = issue(s, { type: 'LAUNCH_SPACESHIP', civId: rome });
-    expect(launch.events[0]).toMatchObject({ type: 'GLOBAL_ALERT', turn: s.turn + 5 });
+    expect(launch.events[0]).toMatchObject({ type: 'GLOBAL_ALERT', turn: s.turn + ARRIVAL_TURNS });
     s = launch.nextState;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < ARRIVAL_TURNS; i++) {
       s = endRound(s);
       expect(s.winner).toBeNull();
     }

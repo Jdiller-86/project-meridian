@@ -10,7 +10,7 @@ import type { CampaignSample, Civilization, GameState } from '../state/types.js'
 export const MODULES = BUILDING_LIST.filter((b) => b.kind === 'module').map((b) => b.id);
 export { ECONOMIC_TARGET, economicWorth, investmentCredit } from './treasury.js';
 export const CULTURAL_TARGET = BALANCE.culture.milestoneTarget;
-export const ARRIVAL_TURNS = 5;
+export const ARRIVAL_TURNS = BALANCE.research.spaceshipFlightTurns;
 
 // The original capital stays on the map after capture. Only an unfounded
 // civilization can survive without a city, while its founding settler lives.

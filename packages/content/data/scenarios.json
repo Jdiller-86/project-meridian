@@ -518,7 +518,7 @@
       "government": "federal_republic",
       "rivalGuard": "infantry"
     },
-    "distinctionTurn": 15,
+    "distinctionTurn": 20,
     "calendar": {
       "firstYear": 1960,
       "yearsPerTurn": 1

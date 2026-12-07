@@ -74,7 +74,7 @@
     "stalledConquestEra": 3,
     "stalledConquestCapitalShare": 34,
     "capitalTurns": 30,
-    "switchMarginPercent": 20,
+    "switchMarginPercent": 10,
     "styleEdgePercent": 5,
     "yieldGrowthPercent": [2.3, 2.5, 1.2, 0.6]
   },
@@ -114,7 +114,8 @@
   },
   "research": {
     "diffusionPercent": 10,
-    "diffusionRivals": 3
+    "diffusionRivals": 3,
+    "spaceshipFlightTurns": 8
   },
   "governments": {
     "reformTurns": 10,
