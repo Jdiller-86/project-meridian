@@ -18,9 +18,9 @@ describe('victory path status', () => {
       { worldType: 'Continents', startingForces: 'Escorted' }) as GameState;
     const human = state.civs.find((c) => c.isHuman)!;
     const status = pathStatus(state, human, 'domination');
-    // Six courts: domination spares one original capital.
-    expect(status.metric).toBe('0 / 5 original capitals (of 6)');
-    expect(status.measure).toEqual({ label: 'Original capitals controlled', value: 0, target: 5 });
+    // Six courts: domination spares two original capitals.
+    expect(status.metric).toBe('0 / 4 original capitals (of 6)');
+    expect(status.measure).toEqual({ label: 'Original capitals controlled', value: 0, target: 4 });
     expect(status.action).toContain('Found or capture');
   });
 });
