@@ -170,13 +170,14 @@ describe('campaign victories through commands', () => {
     expect(result.nextState.winner).toEqual({civId:rome,victoryType:'domination'});
     expect(result.events).toContainEqual({type:'VICTORY',civId:rome,victoryType:'domination'});
   });
-  it('spares one original capital in a six-court game but blocks domination while two remain', () => {
+  it('spares two original capitals in a six-court game but blocks domination while three remain', () => {
     const s = setup();
     for (const city of Object.values(s.cities)) city.ownerCivId = rome;
     s.cities.city_egypt_1!.ownerCivId = 'civ_egypt';
     s.cities.city_greece_1!.ownerCivId = 'civ_greece';
+    s.cities.city_mongolia_1!.ownerCivId = 'civ_mongolia';
     expect(capitalsRequired(6)).toBe(6 - BALANCE.conquest.sparedCapitals);
-    expect(victoryProgress(s, s.civs[0]!).capitalShare).toBe(4 / 6);
+    expect(victoryProgress(s, s.civs[0]!).capitalShare).toBe(3 / 6);
     const held = issue(s, { type: 'END_TURN', civId: rome }).nextState;
     expect(held.winner).toBeNull();
     held.cities.city_greece_1!.ownerCivId = rome;

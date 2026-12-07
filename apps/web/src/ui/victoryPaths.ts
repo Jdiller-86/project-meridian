@@ -7,7 +7,7 @@ import {
 
 export const paths = {
   domination: { name: 'Domination', image: '/assets/cities/frames/city_era_2.png',
-    objective: 'Control all but one original capital (every capital with four or fewer civilizations). Ordinary towns do not block victory.',
+    objective: 'Control all but ' + BALANCE.conquest.sparedCapitals + ' of the original capitals (every capital with ' + (BALANCE.conquest.spareFromCourts - 1) + ' or fewer civilizations). Ordinary towns do not block victory.',
     rule: 'Original capitals count even after capture. In a game of five or more civilizations, one capital may stay in other hands; hold the rest at the end of your turn.' },
   tech: { name: 'Spaceflight', image: '/assets/city-ledger/projects/apollo_program.webp',
     objective: 'Launch a ' + MODULES.length + '-module ship and survive its ' + ARRIVAL_TURNS + '-turn flight.',

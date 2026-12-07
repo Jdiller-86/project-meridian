@@ -32,7 +32,7 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   const size = await screen.boundingBox();
   expect([size.width, size.height]).toEqual([1440,900]);
   await expect(screen.locator('#victory-paths button > span')).toHaveText([
-    /Control all but one original capital/, /4-module ship.*5-turn flight/, /15,000 gold.*World Bank in your capital/, /16 milestones.*United Nations/,
+    /Control all but 2 of the original capitals/, /4-module ship.*8-turn flight/, /15,000 gold.*World Bank in your capital/, /16 milestones.*United Nations/,
   ]);
   await expect(screen.locator('#victory-path-name')).toHaveText('Spaceflight');
   await expect(screen.locator('#launch-ship')).toBeVisible();

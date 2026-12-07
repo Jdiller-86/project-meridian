@@ -58,7 +58,7 @@ export function originalCapitalIds(state: GameState): string[] {
     .map(({ id }) => id);
 }
 
-/** Original capitals a domination victory needs: every one, or all but one in a game of five or more courts. */
+/** Original capitals a domination victory needs: every one, or all but `sparedCapitals` in a game of `spareFromCourts` or more courts. */
 export function capitalsRequired(total: number) {
   return Math.max(1, total >= BALANCE.conquest.spareFromCourts ? total - BALANCE.conquest.sparedCapitals : total);
 }

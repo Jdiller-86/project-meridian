@@ -67,7 +67,7 @@
     "minimumCityDistance": 5
   },
   "conquest": {
-    "sparedCapitals": 1,
+    "sparedCapitals": 2,
     "spareFromCourts": 5
   },
   "plans": {
