@@ -14,7 +14,7 @@ Found cities, explore uncharted continents, research technologies across four er
 
 Project Meridian is a streamlined, classic-feeling 4X strategy game painted in a hand-inked storybook pen-and-wash style and designed to be finished in a sitting or two. Guide your nation from its first Settler in the Ancient Era through the Medieval, Industrial, and Modern eras — trading with neighbors, expanding your borders, and racing rival civilizations to one of four victories:
 
-- **Domination** — Conquer or flip every original capital but one (all of them with four or fewer civilizations). Ordinary towns do not block victory.
+- **Domination** — Conquer or flip all but two original capitals in a six-civ game (every capital with four or fewer civilizations). Ordinary towns do not block victory.
 - **Spaceflight** — Build the Apollo Program and four spaceship modules as late-era research unlocks them, launch from your original capital with Space Flight, and hold it until the ship arrives.
 - **Economic** — Amass 15,000 gold and construct the World Bank in your capital.
 - **Cultural** — Earn 16 cultural milestones through wonders, Great People and cultural achievements, and hold the United Nations.
@@ -26,18 +26,18 @@ Play solo across eight difficulty levels and 10 handcrafted scenarios, or play w
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/readme-map.jpg?v=2.0.11" alt="World map and HUD" />
+      <img src="docs/readme-map.jpg?v=2.6.1" alt="World map and HUD" />
     </td>
     <td width="50%">
-      <img src="docs/readme-city.jpg?v=2.0.12" alt="City management screen" />
+      <img src="docs/readme-city.jpg?v=2.6.1" alt="City management screen" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/readme-tech.jpg?v=2.0.11" alt="Technology tree" />
+      <img src="docs/readme-tech.jpg?v=2.6.1" alt="Technology tree" />
     </td>
     <td width="50%">
-      <img src="docs/readme-victory.jpg?v=2.0.11" alt="Victory screen" />
+      <img src="docs/readme-victory.jpg?v=2.6.1" alt="Victory screen" />
     </td>
   </tr>
 </table>
