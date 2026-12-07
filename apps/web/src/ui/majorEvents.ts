@@ -419,10 +419,44 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       }
       case 'GLOBAL_ALERT': {
         const who = event.civId === player ? 'You' : relation(state, player, event.civId).met ? nation(state, event.civId).name : 'A distant civilization';
-        const space = event.project === 'spaceship';
-        report(who + (space ? ' launched a spaceship' : ' began the World Bank'),
-          (space ? 'The ship is due to arrive on turn ' : 'If funding holds, the bank is due to open on turn ') + event.turn + '.',
-          art('icons', 'victory'), event.civId !== player, [event.civId],false,{historyOnly:true,victoryPath:space ? 'tech' : 'economic'});
+        const title = event.project === 'spaceship'
+          ? who + ' launched a spaceship'
+          : event.project === 'world_bank'
+            ? who + ' began the World Bank'
+            : who + ' convened the UN Assembly';
+        const body = (event.project === 'spaceship'
+          ? 'The ship is due to arrive on turn '
+          : event.project === 'world_bank'
+            ? 'If funding holds, the bank is due to open on turn '
+            : 'The cultural vote ratifies on turn ') + event.turn + '.';
+        const path = event.project === 'spaceship' ? 'tech' : event.project === 'world_bank' ? 'economic' : 'cultural';
+        report(title, body, art('icons', 'victory'), event.civId !== player, [event.civId], false, { historyOnly: true, victoryPath: path });
+        break;
+      }
+      case 'EMBARGO_DECLARED': {
+        if (event.civId !== player && event.targetCivId !== player && !event.bankDelayed) break;
+        const actor = event.civId === player ? 'You' : nation(state, event.civId).name;
+        const target = event.targetCivId === player ? 'your empire' : nation(state, event.targetCivId).name;
+        report(actor + ' embargoed ' + target,
+          'Trade routes are severed until turn ' + event.untilTurn + (event.bankDelayed ? ', delaying World Bank progress.' : '.'),
+          art('icons', 'gold'), event.targetCivId === player, [event.civId, event.targetCivId], false, { historyOnly: true, victoryPath: 'economic' });
+        break;
+      }
+      case 'UN_VETOED': {
+        const actor = event.civId === player ? 'You' : nation(state, event.civId).name;
+        const target = event.targetCivId === player ? 'your' : nation(state, event.targetCivId).name + '’s';
+        report(actor + ' vetoed ' + target + ' UN vote',
+          'The UN Assembly vote is delayed until turn ' + event.newTurn + '.',
+          art('icons', 'culture'), event.targetCivId === player, [event.civId, event.targetCivId], false, { historyOnly: true, victoryPath: 'cultural' });
+        break;
+      }
+      case 'SPY_RESOLVED': {
+        if (!event.success || !event.launchDelayed) break;
+        const actor = event.civId === player ? 'Your spy' : nation(state, event.civId).name + '’s spy';
+        const target = event.rivalId === player ? 'your' : nation(state, event.rivalId).name + '’s';
+        report(actor + ' sabotaged ' + target + ' spaceship',
+          'The flight is delayed by ' + event.launchDelayed + ' turns.',
+          art('icons', 'victory'), event.rivalId === player, [event.civId, event.rivalId], false, { historyOnly: true, victoryPath: 'tech' });
         break;
       }
     }

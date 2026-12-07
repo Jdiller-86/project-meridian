@@ -221,6 +221,8 @@ export interface Relation {
   embargoes?: Record<CivId, number>;
   /** Cooldown per civId before it can veto this rival's UN assembly again. */
   vetoedUntil?: Record<CivId, number>;
+  /** Ongoing gold-per-turn war reparations agreed in a peace settlement. */
+  reparations?: { payer: CivId; payee: CivId; goldPerTurn: number; until: number };
   offerCooldownUntil?: Record<CivId, number>;
 }
 export interface DiplomaticMemory {
@@ -235,6 +237,8 @@ export interface DiplomaticOffer {
   settleAim?: true;
   aim?: WarAim;
   motive?: DiplomaticMotive;
+  /** Target civ for ally requests (join_war / join_embargo). */
+  aboutCivId?: CivId;
   id: string;
   fromCivId: CivId;
   toCivId: CivId;

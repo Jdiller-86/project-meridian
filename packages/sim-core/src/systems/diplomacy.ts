@@ -177,18 +177,58 @@ export function surpriseWarReactions(state: GameState, aggressor: string, victim
   });
 }
 
+/** Fog-honest check: is `candidate` visibly running away with the game from `observer`'s perspective? */
+export function isRunawayLeader(state: GameState, observer: Civilization, candidate: Civilization): boolean {
+  if (observer.id === candidate.id || candidate.templateId === 'barbarians' || isEliminated(state, candidate)) return false;
+  if (!relation(state, observer.id, candidate.id).met) return false;
+  const publicClock = candidate.arrivalTurn !== undefined || candidate.unAssemblyTurn !== undefined ||
+    Object.values(state.cities).some(c => c.ownerCivId === candidate.id && c.productionQueue[0]?.id === 'world_bank');
+  const threat = publicClock || (hasCourtIntel(state, observer, candidate) && isVictoryThreat(state, candidate, observer));
+  if (!threat) return false;
+  // Don't treat a rival as a runaway if observer itself is already on a public clock or ahead.
+  const obsClock = observer.arrivalTurn !== undefined || observer.unAssemblyTurn !== undefined;
+  return !obsClock || publicClock;
+}
+
+function agendaFactor(state: GameState, observer: Civilization, other: Civilization): number {
+  const agenda = CIVS_BY_ID[observer.templateId]?.agenda;
+  if (!agenda) return 0;
+  const pair = relation(state, observer.id, other.id);
+  const ourPower = civPower(state, observer.id);
+  const theirPower = knownPower(state, observer, other);
+  const intel = hasCourtIntel(state, observer, other);
+  const isWarmonger = (pair.warReactions ?? []).some(r => r.aggressor === other.id && r.until > state.turn && r.change < 0) ||
+    Object.values(state.diplomacy).some(p => p.status === 'war' && p.aggressor === other.id);
+  let delta = 0;
+  if (agenda.like === 'strength' && state.turn >= 20 && theirPower >= ourPower * 0.9 && ourPower > 0) delta += 2;
+  else if (agenda.like === 'peace' && state.turn >= 20 && !isWarmonger && pair.status !== 'war') delta += 1;
+  else if (agenda.like === 'science' && intel && other.unlockedTechs.length >= observer.unlockedTechs.length) delta += 1;
+  else if (agenda.like === 'trade' && pair.deals.some(d => d.expires > state.turn)) delta += 2;
+
+  if (agenda.dislike === 'weakness' && state.turn >= 20 && theirPower < ourPower * 0.6 && ourPower > 0) delta -= 2;
+  else if (agenda.dislike === 'culture_rival' && intel && other.culturalMilestones >= observer.culturalMilestones && other.culturalMilestones >= 4) delta -= 2;
+  else if (agenda.dislike === 'warmonger' && isWarmonger) delta -= 2;
+  else if (agenda.dislike === 'embargo' && isEmbargoed(state, observer.id, other.id)) delta -= 2;
+  return delta;
+}
+
 export function relationshipFactors(state: GameState, observer: string, other: string) {
   const leader = state.civs.find((c) => c.id === observer)!;
   const rival = state.civs.find((c) => c.id === other)!;
   const pair = relation(state, observer, other);
   const gift = pair.giftTurns?.[other];
   const threat = isVictoryThreat(state, rival, leader);
+  const runaway = isRunawayLeader(state, leader, rival);
+  const sharedThreat = !runaway && pair.status !== 'war' && state.civs.some(
+    (c) => c.id !== observer && c.id !== other && isRunawayLeader(state, leader, c) && relation(state, other, c.id).met,
+  );
   const sharedWar = state.civs.some(
     (c) =>
       c.templateId !== 'barbarians' && atWar(state, observer, c.id) && atWar(state, other, c.id) && !isEliminated(state, c),
   );
   return {
     'Base Personality': CIVS_BY_ID[leader.templateId]?.personality.base ?? 0,
+    'Leader Agenda': agendaFactor(state, leader, rival),
     'Close Borders Tension': -Math.floor(pair.contested / 4),
     'Active Trade': pair.deals.some((d) => d.expires > state.turn) ? 2 : 0,
     'Captured Spy': (pair.caughtSpiesUntil?.[other] ?? 0) > state.turn ? -ESPIONAGE.grievance : 0,
@@ -200,6 +240,8 @@ export function relationshipFactors(state: GameState, observer: string, other: s
     // Judged from the troops the court has seen and the garrisons its charted towns imply.
     'Military Strength': knownPower(state, leader, rival) < civPower(state, observer) * 0.5 ? -2 : 0,
     'Peace Treaty / Shared War': hasActiveTruce(pair, state.turn) || pair.status === 'alliance' || sharedWar ? 2 : 0,
+    'Shared Threat': sharedThreat ? BALANCE.coalition.rivalOpinionBonus : 0,
+    'Runaway Leader': runaway ? -BALANCE.coalition.leaderOpinionPenalty : 0,
     'Victory Threat': threat ? -3 : 0,
     'Past War':
       pair.pastWarTurn === undefined
@@ -541,11 +583,16 @@ function honorDefensivePacts(state: GameState, aggressor: string, victim: string
 // handler must evaluate the target's opinion, not the initiator's.
 export function canFormAlliance(state: GameState, from: string, to: string) {
   const pair = relation(state, from, to);
-  const targetOpinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
+  const factors = relationshipFactors(state, to, from);
+  const targetOpinion = Object.values(factors).reduce((a, b) => a + b, 0);
   // Nobody signs a defensive pact that shields a civ about to win the game.
   const proposer = state.civs.find(c => c.id === from);
-  return canOfferAlliance(pair, state.turn) && !(proposer && isVictoryThreat(state, proposer, state.civs.find(c => c.id === to))) &&
-    (targetOpinion >= 1 || (pair.friendshipUntil ?? 0) > state.turn);
+  const target = state.civs.find(c => c.id === to);
+  if (!proposer || !target) return false;
+  if (isVictoryThreat(state, proposer, target)) return false;
+  // Shared runaway threat or common enemy lets courts ally even without prior friendship.
+  const coalitionAlly = factors['Shared Threat'] > 0 && pair.status === 'peace' && (pair.denouncedUntil ?? 0) <= state.turn && targetOpinion >= 0;
+  return coalitionAlly || (canOfferAlliance(pair, state.turn) && (targetOpinion >= 1 || (pair.friendshipUntil ?? 0) > state.turn));
 }
 
 function earnsGoodwill({ offer, request }: DealTerms, chartTiles: number) {
@@ -665,17 +712,19 @@ export function courtActionBlock(state: GameState, from: string, to: string, act
  * undefined when peace would be signed. A computer court weighs the war
  * (assessPeace); another player seat must accept a proposal instead.
  */
-export function peaceBlock(state: GameState, civId: string, targetCivId: string, gold = 0): string | undefined {
+export function peaceBlock(state: GameState, civId: string, targetCivId: string, gold = 0, goldPerTurn = 0): string | undefined {
   const pair = relation(state, civId, targetCivId);
   if (pair.status !== 'war') return 'Already at peace';
   const source = state.civs.find(c => c.id === civId);
   const rival = state.civs.find(c => c.id === targetCivId);
   if (!source || !rival || isPlayerSeat(state, rival)) return;
   if (!Number.isSafeInteger(gold) || gold < 0) return 'Enter a whole amount of gold.';
+  if (!Number.isSafeInteger(goldPerTurn) || goldPerTurn < 0) return 'Enter a whole amount of gold per turn.';
   if (gold > 0 && gold > source.gold) return 'Your treasury cannot pay ' + gold + ' gold.';
   const verdict = assessPeace(state, targetCivId, civId);
   if (verdict.accept) return;
-  if (verdict.price > 0 && gold >= verdict.price) return;
+  const totalOffered = gold + goldPerTurn * BALANCE.coalition.reparationsTurns;
+  if (verdict.price > 0 && totalOffered >= verdict.price) return;
   return verdict.price > 0 ? verdict.reason + ' Peace would cost ' + verdict.price + ' gold.' : verdict.reason;
 }
 
@@ -779,17 +828,21 @@ export function resolveDiplomacy(
     }
   } else if (cmd.type === 'OFFER_PEACE') {
     const gold = cmd.gold ?? 0;
+    const goldPerTurn = cmd.goldPerTurn ?? 0;
     if (cmd.settleAim) {
-      if (gold !== 0) return reject('Choose either gold or the stated aim.');
+      if (gold !== 0 || goldPerTurn !== 0) return reject('Choose either gold or the stated aim.');
       const blocked = aimPeaceBlock(state,civId,targetCivId);
       if (blocked) return reject(blocked);
       reportedAim = pair.warAim;
     } else if (!acceptedBilateral) {
-      const blocked = peaceBlock(state, civId, targetCivId, gold);
+      const blocked = peaceBlock(state, civId, targetCivId, gold, goldPerTurn);
       if (blocked) return reject(blocked);
       if (gold > 0) {
         source.gold -= gold;
         rival.gold += gold;
+      }
+      if (goldPerTurn > 0) {
+        pair.reparations = { payer: civId, payee: targetCivId, goldPerTurn, until: state.turn + BALANCE.coalition.reparationsTurns };
       }
     } else if (pair.status !== 'war') {
       return reject('Already at peace');
@@ -806,10 +859,10 @@ export function resolveDiplomacy(
     if (state.pendingOffers?.length) state.pendingOffers = state.pendingOffers.filter(o => o.kind !== 'peace' ||
       !((o.fromCivId === civId && o.toCivId === targetCivId) || (o.fromCivId === targetCivId && o.toCivId === civId)));
   } else if (cmd.type === 'OFFER_ALLIANCE') {
-    if (!canOfferAlliance(pair, state.turn))
-      return reject('Requires friendship or an active supply agreement, and no current denunciation.');
     if (!acceptedBilateral && !canFormAlliance(state, civId, targetCivId))
       return reject('Requires a favorable relationship (+1) to form an alliance.');
+    if (acceptedBilateral && !canOfferAlliance(pair, state.turn))
+      return reject('Requires friendship or an active supply agreement, and no current denunciation.');
     pair.status = 'alliance';
   } else if (cmd.type === 'TRADE_DEAL') {
     let terms: DealTerms;

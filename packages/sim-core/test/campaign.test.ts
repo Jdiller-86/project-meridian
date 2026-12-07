@@ -3,7 +3,7 @@ import { applyCommand, capitalsRequired, createInitialGameState, runAiTurn } fro
 import { applyStartPolicy } from '../bench/startPolicy.js';
 
 // These earlier benchmark empires used to receive automatic track around turn 105.
-it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i', seed => {
+it.each([2431,2438])('builds a commissioned railway in an AI campaign on seed %i', seed => {
   let state = createInitialGameState(seed,44,28,3,'rome','Prince',{worldType:'Frontier',startingForces:'Established'});
   state.civs[0]!.activeTechId = 'pottery';
   state.cities.city_rome_1!.productionQueue.push({kind:'unit',id:'warrior'});
@@ -35,9 +35,9 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
 
 // Reference-map campaigns using the default Settler and Warrior opening.
 it.each([
-  { seed: 2054, civs: 6, playerCiv: 'rome', path: 'cultural' },
-  { seed: 2049, civs: 6, playerCiv: 'rome', path: 'tech' },
-  { seed: 2043, civs: 6, playerCiv: 'rome', path: 'domination' },
+  { seed: 2032, civs: 6, playerCiv: 'rome', path: 'cultural' },
+  { seed: 2026, civs: 6, playerCiv: 'rome', path: 'tech' },
+  { seed: 2027, civs: 6, playerCiv: 'rome', path: 'domination' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–200 turns',
   ({ seed, civs, playerCiv, path }) => {

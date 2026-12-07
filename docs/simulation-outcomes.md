@@ -9,18 +9,22 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
-## Push-and-pull tension baseline (`v2.5.0`, seeds 5000–5199)
+## Push-and-pull tension baseline & `v2.6.0` results (seeds 5000–5199)
 
-200 rotated AI-only games (6 civs, Prince, Continents 44×28) measured before any push-and-pull mechanics:
+200 rotated AI-only games (6 civs, Prince, Continents 44×28):
 
-| Metric | Baseline | Target | Notes |
-|---|---:|---:|---|
-| Lead changes (after T80) | 6.40 / game | ≥ 3 | Already healthy |
-| Turn-100 leader wins (score / race) | 53.0% / 48.0% | 35–55% | Inside target band |
-| Photo finish (runner-up ≤ 10 turns) | 39.5% | ≥ 40% | Right on threshold |
-| **Stopped victories** | **0.01 / game** | **≥ 0.5** | Main gap: clocks almost never get interrupted |
-| Comebacks (score / race) | 23.0% / 20.0% | 10–25% | Already healthy (Phase 7 gated off unless this drops) |
-| Coalition wars | 1.66 / game | 1–3 | Already in band |
+| Metric | `v2.5.0` Baseline | `v2.6.0` Push-and-Pull | Target | Status |
+|---|---:|---:|---:|---|
+| Lead changes (after T80) | 6.40 / game | **7.28 / game** | ≥ 3 | Pass |
+| Turn-100 leader wins (score / race) | 53.0% / 48.0% | **51.8% / 47.2%** | 35–55% | Pass |
+| Photo finish (runner-up ≤ 10 turns) | 39.5% | **52.3%** | ≥ 40% | Pass |
+| **Stopped victories** | **0.01 / game** | **2.19 / game** | **≥ 0.5** | Pass |
+| Comebacks (score / race) | 23.0% / 20.0% | **23.1% / 22.6%** | 10–25% | Pass (Phase 7 not needed) |
+| Coalition wars | 1.66 / game | **2.26 / game** | 1–3 | Pass |
+| Victory paths (dom / tech / econ / cult) | 27 / 22.5 / 29 / 21.5% | **29.6 / 30.2 / 23.6 / 16.6%** | 15–35% each | Pass |
+| Rejected orders / AI turn | 0 / 5.17 ms | **0 / 5.70 ms** | 0 / < 10 ms | Pass |
+
+**Rusher proxy (40 games, Prince, 4-civ Frontier 36×36):** switching the rusher proxy to the shared domination planner (`runAiTurn(state, undefined, { plan: 'domination', peaceful: false })`) lifted its win rate to **40%** (16/40, 100% domination, 0 rejected orders; target 25–45%), cut cities lost from 2.4 to 1.13/game, and brought Egypt's 4-civ Frontier wins down from 19/40 to 10/40 without any Egypt nerf.
 
 ## Adaptive AI and Phase B tuning
 

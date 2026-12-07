@@ -62,8 +62,8 @@ export type PlayerCommand =
   | { type: 'DECLARE_WAR'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive; aim?: WarAim }
   | { type: 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive }
   | { type: 'EMBARGO' | 'VETO_UN'; civId: CivId; targetCivId: CivId }
-  /** Gold, when given, is paid to the other court as the price of peace. */
-  | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number; settleAim?: true }
+  /** Gold, when given, is paid to the other court as the price of peace (lump sum or goldPerTurn reparations). */
+  | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number; goldPerTurn?: number; settleAim?: true }
   | { type: 'DEMAND_TRIBUTE'; civId: CivId; targetCivId: CivId; gold: number }
   | ({ type: 'TRADE_DEAL'; civId: CivId; targetCivId: CivId } & DealTerms)
   | {
@@ -74,7 +74,7 @@ export type PlayerCommand =
       gold: number;
       buy: boolean;
     }
-  | { type: 'PROPOSE_DIPLOMACY'; civId: CivId; recipientCivId: CivId; kind: DiplomaticOfferKind; terms?: DealTerms; motive?: DiplomaticMotive; settleAim?: true }
+  | { type: 'PROPOSE_DIPLOMACY'; civId: CivId; recipientCivId: CivId; kind: DiplomaticOfferKind; terms?: DealTerms; motive?: DiplomaticMotive; settleAim?: true; aboutCivId?: CivId }
   | { type: 'RESPOND_DIPLOMACY_OFFER'; civId: CivId; offerId: string; accept: boolean }
   | { type: 'END_TURN'; civId: CivId };
 

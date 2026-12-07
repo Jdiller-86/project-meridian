@@ -619,6 +619,19 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
 
   const cityYieldMap = new Map(civCities.map((city) => [city.id, computeCityYields(state, city)]));
   const income = computeEmpireIncome(state, civ, cityYieldMap.values());
+  // Transfer active peace reparations owed by this court.
+  for (const pair of Object.values(state.diplomacy)) {
+    const rep = pair.reparations;
+    if (!rep || rep.payer !== civId) continue;
+    if (rep.until <= state.turn) { delete pair.reparations; continue; }
+    const payee = state.civs.find((c) => c.id === rep.payee);
+    if (!payee || isEliminated(state, payee)) { delete pair.reparations; continue; }
+    const payment = Math.min(rep.goldPerTurn, Math.max(0, Math.floor(civ.gold + income.gold)));
+    if (payment > 0) {
+      civ.gold -= payment;
+      payee.gold += payment;
+    }
+  }
   civ.gold += income.gold;
   // Bankruptcy: an empty treasury cannot pay upkeep, so the most expensive
   // building is sold off rather than run for free (Civ V's rule).

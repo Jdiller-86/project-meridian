@@ -1,5 +1,5 @@
 import { CIVS_BY_ID, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
-import { isEliminated, relation, type Civilization, type GameState } from '@meridian/sim-core';
+import { isEliminated, relation, rivalFinish, type Civilization, type GameState } from '@meridian/sim-core';
 
 export interface RivalRace {
   name: string;
@@ -7,6 +7,8 @@ export interface RivalRace {
   total: number;
   /** Your own recorded stages on the same path, for the comparison. */
   yours: number;
+  /** Fog-honest estimated turns to finish when intel or a public clock reveals it. */
+  turns?: number;
 }
 
 /**
@@ -21,11 +23,14 @@ export function rivalRace(state: GameState, viewer: Civilization, path: VictoryP
     .filter((c) => c.id !== viewer.id && c.templateId !== 'barbarians' && !isEliminated(state, c) && relation(state, viewer.id, c.id).met)
     .sort((a, b) => earned(b) - earned(a))[0];
   if (!leader || !earned(leader)) return;
-  return { name: CIVS_BY_ID[leader.templateId]!.name, earned: earned(leader), total: ids.size, yours: earned(viewer) };
+  const rawTurns = rivalFinish(state, viewer, leader);
+  const turns = rawTurns !== undefined && Number.isFinite(rawTurns) ? Math.ceil(rawTurns) : undefined;
+  return { name: CIVS_BY_ID[leader.templateId]!.name, earned: earned(leader), total: ids.size, yours: earned(viewer), ...(turns !== undefined ? { turns } : {}) };
 }
 
 export function rivalRaceText(race: RivalRace | undefined) {
   if (!race) return 'No rival you have met has recorded a stage on this path yet.';
   const lead = race.earned > race.yours ? 'ahead of you' : race.earned === race.yours ? 'level with you' : 'behind you';
-  return 'Leading rival: ' + race.name + ' · ' + race.earned + ' of ' + race.total + ' stages, ' + lead + '.';
+  const eta = race.turns !== undefined ? ` · ~${race.turns} ${race.turns === 1 ? 'turn' : 'turns'}` : '';
+  return 'Leading rival: ' + race.name + ' · ' + race.earned + ' of ' + race.total + ' stages, ' + lead + eta + '.';
 }

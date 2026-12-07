@@ -26,7 +26,7 @@ import type { City, Civilization, GameState, GridCoord, Unit } from '../state/ty
 import { defenseMatters, previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { alarmTriggers, assessPeace, embargoBlock, hasCourtIntel, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount, vetoUnBlock } from '../systems/diplomacy.js';
+import { alarmTriggers, assessPeace, embargoBlock, hasCourtIntel, isRunawayLeader, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount, vetoUnBlock } from '../systems/diplomacy.js';
 import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/warAims.js';
 import { declarationMotive, freshlyInvaded, warDesire } from './warPlanning.js';
 import {
@@ -577,6 +577,20 @@ export function runAiTurn(
       }
       if ((rivalBuildingBank || rivalEconThreat) && !embargoBlock(state, civId, other.id)) {
         issue({ type: 'EMBARGO', civId, targetCivId: other.id });
+      }
+      // If we are allied with a player and fighting/embargoing a runaway leader, ask our ally to join.
+      if (pair.status === 'alliance' && isPlayerSeat(state, other) && (pair.offerCooldownUntil?.[civId] ?? 0) <= state.turn) {
+        const runaway = state.civs.find(r => r.id !== civId && r.id !== other.id && isRunawayLeader(state, activeCiv, r) && relation(state, other.id, r.id).met);
+        if (runaway) {
+          const alreadyPending = (state.pendingOffers ?? []).some(o => o.fromCivId === civId && o.toCivId === other.id && (o.kind === 'join_war' || o.kind === 'join_embargo'));
+          if (!alreadyPending) {
+            if (atWar(state, civId, runaway.id) && !atWar(state, other.id, runaway.id)) {
+              issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'join_war', aboutCivId: runaway.id, motive: 'coalition' });
+            } else if (!embargoBlock(state, other.id, runaway.id) && Object.values(state.cities).some(c => c.ownerCivId === runaway.id && c.productionQueue[0]?.id === 'world_bank')) {
+              issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'join_embargo', aboutCivId: runaway.id, motive: 'coalition' });
+            }
+          }
+        }
       }
       const factors = relationshipFactors(state, civId, other.id);
       const score = Object.values(factors).reduce((a, b) => a + b, 0);

@@ -169,6 +169,7 @@ export const BALANCE = z.object({
   }).strict(),
   loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive(), capturedCapitalDrain: turns }).strict(),
   embargo: z.object({ durationTurns: points, bankDelayTurns: points, maxBankDelayTurns: points, tradeIncomePenaltyPercent: percent }).strict(),
+  coalition: z.object({ rivalOpinionBonus: turns, leaderOpinionPenalty: turns, reparationsTurns: points }).strict(),
   peace: z.object({ minimumWarTurns: turns, pileOnTurns: turns, conquerorHoldoutShare: percent, goldPerPoint: points, capitulateGrace: turns }).strict(),
   warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),
   memory: z.object({

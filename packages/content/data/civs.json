@@ -46,6 +46,12 @@
       "expansion": 1.1,
       "infrastructure": 1
     },
+    "agenda": {
+      "like": "strength",
+      "dislike": "weakness",
+      "likeLabel": "Respects strong armies",
+      "dislikeLabel": "Disdains weak militaries"
+    },
     "effects": {
       "capitalCulture": 1,
       "medievalArmyAttack": 1,
@@ -98,6 +104,12 @@
       "military": 0.9,
       "expansion": 1.1,
       "infrastructure": 1.4
+    },
+    "agenda": {
+      "like": "peace",
+      "dislike": "culture_rival",
+      "likeLabel": "Values peaceful builders",
+      "dislikeLabel": "Resents cultural rivals"
     },
     "effects": {
       "startingWonders": [
@@ -158,6 +170,12 @@
       "expansion": 1,
       "infrastructure": 1.25
     },
+    "agenda": {
+      "like": "science",
+      "dislike": "warmonger",
+      "likeLabel": "Admires scientific progress",
+      "dislikeLabel": "Condemns warmongers"
+    },
     "effects": {
       "coastScience": 1,
       "pikemanDefense": 1,
@@ -210,6 +228,12 @@
       "military": 1.45,
       "expansion": 1,
       "infrastructure": 0.85
+    },
+    "agenda": {
+      "like": "strength",
+      "dislike": "weakness",
+      "likeLabel": "Respects formidable armies",
+      "dislikeLabel": "Preys on the weak"
     },
     "effects": {
       "convertCamps": true,
@@ -264,6 +288,12 @@
       "expansion": 1.15,
       "infrastructure": 1.1
     },
+    "agenda": {
+      "like": "trade",
+      "dislike": "embargo",
+      "likeLabel": "Favors trading partners",
+      "dislikeLabel": "Resents trade barriers"
+    },
     "effects": {
       "navalMove": 1,
       "archerDefense": 1,
@@ -317,6 +347,12 @@
       "military": 1,
       "expansion": 1.45,
       "infrastructure": 1
+    },
+    "agenda": {
+      "like": "trade",
+      "dislike": "warmonger",
+      "likeLabel": "Values commerce and liberty",
+      "dislikeLabel": "Opposes aggressive conquerors"
     },
     "effects": {
       "startingGreatPeople": 1,

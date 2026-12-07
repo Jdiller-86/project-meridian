@@ -30,6 +30,11 @@
     "maxBankDelayTurns": 6,
     "tradeIncomePenaltyPercent": 15
   },
+  "coalition": {
+    "rivalOpinionBonus": 2,
+    "leaderOpinionPenalty": 3,
+    "reparationsTurns": 10
+  },
   "peace": {
     "minimumWarTurns": 4,
     "pileOnTurns": 4,
