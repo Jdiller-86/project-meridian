@@ -10,7 +10,7 @@
     "bankruptcySalesPerTurn": 1,
     "interestBalanceCap": 6000,
     "starvation": true,
-    "victoryGold": 11000,
+    "victoryGold": 15000,
     "starvationGraceTurns": 5,
     "investmentPercent": 50,
     "investmentCapPercent": 20
@@ -67,12 +67,16 @@
     "minimumCityDistance": 5
   },
   "conquest": {
-    "sparedCapitals": 1,
+    "sparedCapitals": 2,
     "spareFromCourts": 5
   },
   "plans": {
     "stalledConquestEra": 3,
-    "stalledConquestCapitalShare": 34
+    "stalledConquestCapitalShare": 34,
+    "capitalTurns": 30,
+    "switchMarginPercent": 10,
+    "styleEdgePercent": 5,
+    "yieldGrowthPercent": [2.3, 2.5, 1.2, 0.6]
   },
   "culture": {
     "greatPersonStep": 35,
@@ -110,7 +114,8 @@
   },
   "research": {
     "diffusionPercent": 10,
-    "diffusionRivals": 3
+    "diffusionRivals": 3,
+    "spaceshipFlightTurns": 8
   },
   "governments": {
     "reformTurns": 10,

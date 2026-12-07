@@ -2,6 +2,10 @@ import { expect, it } from 'vitest';
 import {
   applyCommand,
   chooseVictoryPath,
+  legacyVictoryPath,
+  losingRace,
+  rivalFinish,
+  projectedFinish,
   ECONOMIC_TARGET,
   getProductionItemCost,
   pairKey,
@@ -115,6 +119,7 @@ it('recovers a reachable United Nations and redirects a blocked cultural campaig
   egypt.unlockedTechs.push('rocketry', 'computers', 'space_flight');
   home.wonders = ['apollo_program'];
   egypt.spaceshipModules = ['fuel', 'propulsion', 'habitat'];
+  home.population = 8; // a working capital, so one module is a short build
   expect(chooseVictoryPath(state, egypt)).toBe('tech');
   const result = runAiTurn(state);
   expect(result.events).toContainEqual({type:'AI_VICTORY_PATH_SET', civId:egypt.id, path:'tech'});
@@ -122,21 +127,37 @@ it('recovers a reachable United Nations and redirects a blocked cultural campaig
     result.nextState.civs[state.activeCivIndex]!.spaceshipModules.includes('life_support')).toBe(true);
 });
 
-it('keeps a committed path while it is close to the leader, then switches when it falls behind', () => {
+it('keeps a committed path while it is close to the fastest, then switches when it falls behind', () => {
   const state = game();
   const rome = civ(state, 'rome');
-  const scores = victoryPathScores(state, rome);
-  const leader = (Object.entries(scores) as [keyof typeof scores, number][])
-    .sort((a, b) => b[1] - a[1])[0]![0];
-  rome.aiVictoryPath = leader;
-  expect(chooseVictoryPath(state, rome)).toBe(leader);
+  const turns = projectedFinish(state, rome);
+  const finite = (Object.entries(turns) as [keyof typeof turns, number][]).filter(([, t]) => Number.isFinite(t));
+  const [fastest] = finite.sort((a, b) => a[1] - b[1])[0]!;
+  rome.aiVictoryPath = fastest;
+  expect(chooseVictoryPath(state, rome)).toBe(fastest);
 
+  // A path with no finish in sight is abandoned for one that can be completed.
   rome.aiVictoryPath = 'cultural';
-  if (leader !== 'cultural') {
-    // Make the committed path clearly non-competitive.
-    rome.culturalMilestones = 0;
-    expect(chooseVictoryPath(state, rome)).toBe(leader);
-  }
+  rome.culturalMilestones = 0;
+  if (!Number.isFinite(projectedFinish(state, rome).cultural) || fastest !== 'cultural')
+    expect(chooseVictoryPath(state, rome)).not.toBe('cultural');
+});
+
+it("projects each path from the civilization’s own rates, so a richer treasury reaches the bank sooner", () => {
+  const state = game();
+  const england = civ(state, 'england');
+  england.unlockedTechs.push('currency', 'banking', 'economics');
+  const poor = projectedFinish(state, england).economic;
+  england.gold = ECONOMIC_TARGET - 100;
+  const rich = projectedFinish(state, england).economic;
+  expect(rich).toBeLessThan(poor);
+});
+
+it('plays the legacy path choice only for an A/B legacy seat', () => {
+  const state = game();
+  const egypt = civ(state, 'egypt');
+  egypt.aiPolicy = 'legacy';
+  expect(chooseVictoryPath(state, egypt)).toBe(legacyVictoryPath(state, egypt));
 });
 
 it('persists a path command and emits the typed event', () => {
@@ -227,4 +248,16 @@ it.each(['life_support', 'propulsion'])('queues %s behind a nearly finished modu
   expect(result.events.some(event => event.type === 'COMMAND_REJECTED')).toBe(false);
   expect(result.nextState.cities[capital.id]!.productionQueue[0]?.id).toBe(part);
   expect(result.nextState.cities[town.id]!.productionQueue.some(order => order.id === part)).toBe(false);
+});
+
+it('sees a launched rival ship as a lost race and judges hidden progress only through court intel', () => {
+  const state = game();
+  const rome = civ(state, 'rome'), greece = civ(state, 'greece');
+  expect(rivalFinish(state, rome, greece)).toBeUndefined();
+  greece.arrivalTurn = state.turn + 3;
+  expect(rivalFinish(state, rome, greece)).toBe(3);
+  expect(losingRace(state, rome, greece)).toBe(true);
+  // A legacy seat keeps the old planner everywhere, including this check's war weight.
+  rome.aiPolicy = 'legacy';
+  expect(legacyVictoryPath(state, rome)).toBe(chooseVictoryPath(state, rome));
 });

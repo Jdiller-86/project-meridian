@@ -18,6 +18,7 @@ import {
   relationshipFactors,
   victoryProgress,
   MODULES,
+  ARRIVAL_TURNS,
   type GameState,
   type PlayerCommand,
 } from '../src/index.js';
@@ -169,13 +170,14 @@ describe('campaign victories through commands', () => {
     expect(result.nextState.winner).toEqual({civId:rome,victoryType:'domination'});
     expect(result.events).toContainEqual({type:'VICTORY',civId:rome,victoryType:'domination'});
   });
-  it('spares one original capital in a six-court game but blocks domination while two remain', () => {
+  it('spares two original capitals in a six-court game but blocks domination while three remain', () => {
     const s = setup();
     for (const city of Object.values(s.cities)) city.ownerCivId = rome;
     s.cities.city_egypt_1!.ownerCivId = 'civ_egypt';
     s.cities.city_greece_1!.ownerCivId = 'civ_greece';
+    s.cities.city_mongolia_1!.ownerCivId = 'civ_mongolia';
     expect(capitalsRequired(6)).toBe(6 - BALANCE.conquest.sparedCapitals);
-    expect(victoryProgress(s, s.civs[0]!).capitalShare).toBe(4 / 6);
+    expect(victoryProgress(s, s.civs[0]!).capitalShare).toBe(3 / 6);
     const held = issue(s, { type: 'END_TURN', civId: rome }).nextState;
     expect(held.winner).toBeNull();
     held.cities.city_greece_1!.ownerCivId = rome;
@@ -252,7 +254,7 @@ describe('campaign victories through commands', () => {
     restored.cities[capital]!.ownerCivId = player.id;
     expect(checkVictory(restored, restored.civs[0]!)).toContainEqual({ type: 'VICTORY', civId: player.id, victoryType: 'tech' });
   });
-  it('builds Apollo and four unique modules, alerts rivals on launch and wins after five turns', () => {
+  it('builds Apollo and four unique modules, alerts rivals on launch and wins when the ship lands', () => {
     let s = setup();
     s.civs[0]!.unlockedTechs = TECH_LIST.map((t) => t.id);
     expect(
@@ -267,15 +269,15 @@ describe('campaign victories through commands', () => {
       getAvailableBuilds(s, s.cities[capital]!).buildings.some((b) => b.kind === 'module'),
     ).toBe(false);
     const launch = issue(s, { type: 'LAUNCH_SPACESHIP', civId: rome });
-    expect(launch.events[0]).toMatchObject({ type: 'GLOBAL_ALERT', turn: s.turn + 5 });
+    expect(launch.events[0]).toMatchObject({ type: 'GLOBAL_ALERT', turn: s.turn + ARRIVAL_TURNS });
     s = launch.nextState;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < ARRIVAL_TURNS; i++) {
       s = endRound(s);
       expect(s.winner).toBeNull();
     }
     expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'tech' });
   });
-  it('requires the treasury and five capital construction turns for World Bank', () => {
+  it('requires the treasury and every funded capital construction turn for World Bank', () => {
     let s = setup();
     const order = {
       type: 'SET_PRODUCTION',
@@ -289,7 +291,7 @@ describe('campaign victories through commands', () => {
     const start = issue(s, order);
     expect(start.events.some((e) => e.type === 'GLOBAL_ALERT')).toBe(true);
     s = start.nextState;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < BUILDINGS_BY_ID.world_bank!.cost - 1; i++) {
       s = endRound(s);
       expect(s.winner).toBeNull();
     }
@@ -310,15 +312,15 @@ describe('campaign victories through commands', () => {
     expect(s.cities[capital]).toMatchObject({bankTurns:1, productionProgress:1, productionQueue:[{id:'world_bank'}]});
     s = restoreGameState(s);
     let funded = 1;
-    for (let i = 0; i < 12 && !s.winner; i++) {
+    for (let i = 0; i < 20 && !s.winner; i++) {
       s = endRound(s);
       if (s.civs[0]!.gold >= ECONOMIC_TARGET) funded++;
-      if (funded < 5) {
+      if (funded < BUILDINGS_BY_ID.world_bank!.cost) {
         expect(s.cities[capital]!.bankTurns).toBe(funded);
         expect(s.winner).toBeNull();
       }
     }
-    expect(funded).toBe(5);
+    expect(funded).toBe(BUILDINGS_BY_ID.world_bank!.cost);
     expect(s.winner).toEqual({civId:rome, victoryType:'economic'});
   });
   it('awards a wonder milestone and requires both the United Nations and the milestone target', () => {

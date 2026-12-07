@@ -129,7 +129,8 @@ export const BALANCE = z.object({
     investmentCapPercent: percent,
   }).strict(),
   /** Each met, surviving rival that knows a discovery cuts its cost by diffusionPercent, for up to diffusionRivals rivals. */
-  research: z.object({ diffusionPercent: percent, diffusionRivals: points }).strict(),
+  /** spaceshipFlightTurns: turns a launched ship flies before a technology victory. */
+  research: z.object({ diffusionPercent: percent, diffusionRivals: points, spaceshipFlightTurns: turns }).strict(),
   /** Changing government (except to a newer tier) waits reformTurns after the last change. A government in power for
    * traditionTurns adds traditionBonus to its yield in every city. A perk's tallCityBonus applies in cities of tallPopulation or more. */
   governments: z.object({ reformTurns: points, traditionTurns: points, traditionBonus: points, tallPopulation: points }).strict(),
@@ -153,7 +154,17 @@ export const BALANCE = z.object({
   /** Domination: in a game of `spareFromCourts` or more civilizations, `sparedCapitals` original capitals may stay in other hands. */
   conquest: z.object({ sparedCapitals: turns, spareFromCourts: points }).strict(),
   /** AI victory planning: when a court's style path has stalled, its style stops holding it there. */
-  plans: z.object({ stalledConquestEra: z.number().int().min(1).max(4), stalledConquestCapitalShare: percent }).strict(),
+  plans: z.object({
+    stalledConquestEra: z.number().int().min(1).max(4), stalledConquestCapitalShare: percent,
+    /** Turns an even army needs to take one more original capital; scaled by the military ratio. */
+    capitalTurns: z.number().positive(),
+    /** A committed path is kept until another projects this much faster. */
+    switchMarginPercent: percent,
+    /** The leader's natural path is treated as this much faster: a tie-breaker, not the decision. */
+    styleEdgePercent: percent,
+    /** Measured per-turn growth of an AI economy's yields in each era (ancient to modern), for projecting a finish. */
+    yieldGrowthPercent: z.array(z.number().min(0).max(10)).length(4),
+  }).strict(),
   loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive() }).strict(),
   peace: z.object({ minimumWarTurns: turns, pileOnTurns: turns, conquerorHoldoutShare: percent, goldPerPoint: points, capitulateGrace: turns }).strict(),
   warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),

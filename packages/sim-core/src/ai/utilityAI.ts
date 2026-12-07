@@ -31,6 +31,7 @@ import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/
 import { declarationMotive, freshlyInvaded, warDesire } from './warPlanning.js';
 import {
   calculateRushBuyCost,
+  productionGoldPrice,
   cityWorkforce,
   computeCityYields,
   getProductionItemCost,
@@ -771,14 +772,27 @@ export function runAiTurn(
           'hospital',
         ].includes(project.id)
       ) {
-        const price = calculateRushBuyCost(
-          getProductionItemCost('building', project.id, civ),
-          city.productionProgress,
-        );
+        // Earlier orders this turn may have changed the city; price the live queue head.
+        const live = state.cities[city.id]!;
+        const cost = getProductionItemCost('building', project.id, state.civs[state.activeCivIndex]!);
+        const price = calculateRushBuyCost(cost, live.productionProgress);
+        // A building already paid for in full completes at turn end; buying it again is rejected.
         if (
           canFund(price, price + 50) &&
-          city.productionProgress > 0
+          live.productionQueue[0]?.id === project.id &&
+          live.productionProgress > 0 &&
+          live.productionProgress < cost
         )
+          issue({ type: 'RUSH_BUY', cityId: city.id });
+      }
+      // A new city is the best early return on gold: finish a Settler already under way.
+      if (!savingForBank && eligible && project.kind === 'unit' && UNITS_BY_ID[project.id]?.canFoundCity) {
+        const live = state.cities[city.id]!;
+        const head = live.productionQueue[0];
+        const cost = getProductionItemCost('unit', project.id, state.civs[state.activeCivIndex]!);
+        const price = head && productionGoldPrice(state.civs[state.activeCivIndex]!, head, live.productionProgress);
+        if (head?.id === project.id && price && live.productionProgress > 0 && live.productionProgress < cost &&
+            canFund(price, price + 50))
           issue({ type: 'RUSH_BUY', cityId: city.id });
       }
       const freshCity = state.cities[city.id]!;

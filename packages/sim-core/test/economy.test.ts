@@ -7,7 +7,10 @@ import {
   computeCityYields,
   computeEmpireIncome,
   foodToGrow,
+  getProductionItemCost,
 } from '../src/systems/economy.js';
+import { BUILDINGS_BY_ID } from '@meridian/content';
+import { computeEffectiveStrength } from '../src/systems/combat.js';
 import { restoreGameState } from '../src/systems/mapgen.js';
 import { getTileVisibility } from '../src/systems/visibility.js';
 
@@ -43,6 +46,20 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
       {...order,cityId:Object.values(state.cities).find(c => c.ownerCivId !== civ.id)!.id}]) {
       expect(applyCommand(state,invalid).events[0]?.type).toBe('COMMAND_REJECTED');
     }
+  });
+
+  it('gives Modern Roman Armies +2 attack and no discount on victory projects', () => {
+    const state = established(2026);
+    const civ = state.civs[0]!;
+    civ.era = 4;
+    expect(getProductionItemCost('wonder','apollo_program',civ)).toBe(BUILDINGS_BY_ID.apollo_program!.cost);
+    const unit = Object.values(state.units).find(u => u.ownerCivId === civ.id)!;
+    unit.isArmy = true;
+    const tile = state.map.tiles[unit.pos.y * state.map.width + unit.pos.x]!;
+    const modern = computeEffectiveStrength(state, unit, true, tile).strength;
+    civ.era = 3;
+    const industrial = computeEffectiveStrength(state, unit, true, tile).strength;
+    expect(modern / industrial).toBeCloseTo((UNITS_BY_ID[unit.typeId]!.attack + 3) / (UNITS_BY_ID[unit.typeId]!.attack + 1));
   });
 
   it('applies the Modern American discount to an extra unit and preserves a timed wonder', () => {

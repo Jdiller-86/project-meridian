@@ -5,8 +5,8 @@ import type { Civilization, GameState } from '../state/types.js';
 import { computeCityYields, computeEmpireIncome, getProductionItemCost, greatPersonThreshold, researchCost, workshopTurns } from '../systems/economy.js';
 import { culturalObjective } from './operations.js';
 import { knowsCity } from '../systems/visibility.js';
-import { atWar, civPower, relation } from '../systems/diplomacy.js';
-import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, economicWorth, MODULES, isEliminated, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
+import { atWar, civPower, hasCourtIntel, relation } from '../systems/diplomacy.js';
+import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, capitalsRequired, economicWorth, MODULES, isEliminated, originalCapitalIds, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
 
 const PATH_ORDER: VictoryPath[] = ['domination', 'tech', 'cultural', 'economic'];
 
@@ -247,6 +247,197 @@ function closingRace(state: GameState, civ: Civilization): VictoryPath | undefin
  */
 export function chooseVictoryPath(state: GameState, civ: Civilization): VictoryPath {
   if (state.conquestOnly) return 'domination';
+  if (civ.aiPolicy === 'legacy') return legacyVictoryPath(state, civ);
+  return adaptiveVictoryPath(state, civ);
+}
+
+const NATURAL_PATH: Record<string, VictoryPath> = {
+  Aggressive: 'domination', Scholar: 'tech', Builder: 'cultural', Maritime: 'economic', Expansionist: 'economic',
+};
+
+/** Longest horizon a projection looks ahead; anything later is out of reach for now. */
+const HORIZON = 400;
+
+/**
+ * Turns until `remaining` is gathered from `rate`, as a player expects: the economy keeps
+ * growing at the measured pace for its era rather than staying at today's output.
+ */
+function turnsToGather(remaining: number, rate: number, era: number): number {
+  if (remaining <= 0) return 0;
+  if (rate <= 0) return Infinity;
+  const growth = 1 + (BALANCE.plans.yieldGrowthPercent[Math.min(3, Math.max(0, era - 1))] ?? 0) / 100;
+  let gathered = 0, turns = 0;
+  while (gathered < remaining && turns < HORIZON) { gathered += rate * growth ** turns; turns++; }
+  return gathered >= remaining ? turns : Infinity;
+}
+
+/** Turns to research `goal` and every missing prerequisite at the current, growing science rate. */
+function researchTurns(state: GameState, civ: Civilization, goal: string, science: number): number {
+  const needed = new Set<string>();
+  const visit = (id: string) => {
+    if (civ.unlockedTechs.includes(id) || needed.has(id)) return;
+    needed.add(id);
+    TECHS_BY_ID[id]!.prerequisites.forEach(visit);
+  };
+  visit(goal);
+  if (!needed.size) return 0;
+  const cost = [...needed].reduce((sum, t) => sum + researchCost(civ, TECHS_BY_ID[t]!, state), 0) - civ.techProgress;
+  return Math.max(needed.size, turnsToGather(cost, science, civ.era));
+}
+
+/**
+ * Extra yield per turn a court committed to a path can draw from city programs (festivals,
+ * symposia, trade fairs) in every city with the venue, limited by each city's workshop time.
+ */
+function programRate(cities: GameState['cities'][string][], prods: number[], civ: Civilization, yieldType: 'science' | 'gold' | 'culture'): number {
+  const program = Object.values(BUILDINGS_BY_ID).find(b => b.program?.yield === yieldType);
+  if (!program?.program || (program.unlockTech && !civ.unlockedTechs.includes(program.unlockTech))) return 0;
+  const cost = getProductionItemCost('project', program.id, civ);
+  return cities.reduce((sum, city, i) => !city.buildings.includes(program.program!.venue) || !(prods[i]! > 0) ? sum
+    : sum + program.program!.amount / Math.max(program.program!.cooldownTurns, Math.ceil(cost / prods[i]!)), 0);
+}
+
+/**
+ * Turns until `missing` milestones arrive from great people (growing culture), from wonders the
+ * court can build (one every `wonderTurns`, up to `wonders`), and from other sources at `otherPace`.
+ */
+function milestoneTurns(civ: Civilization, missing: number, culture: number, otherPace: number, wonders = 0, wonderTurns = Infinity): number {
+  if (missing <= 0) return 0;
+  if (culture <= 0 && otherPace <= 0) return Infinity;
+  const growth = 1 + (BALANCE.plans.yieldGrowthPercent[Math.min(3, Math.max(0, civ.era - 1))] ?? 0) / 100;
+  let pool = civ.greatPersonCulture ?? 0, earned = 0, other = 0;
+  for (let turn = 0; turn < HORIZON; turn++) {
+    pool += culture * growth ** turn;
+    while (pool >= greatPersonThreshold(civ, earned)) pool -= greatPersonThreshold(civ, earned++);
+    other += otherPace;
+    const built = Number.isFinite(wonderTurns) ? Math.min(wonders, Math.floor((turn + 1) / wonderTurns)) : 0;
+    if (earned + built + Math.floor(other) >= missing) return turn + 1;
+  }
+  return Infinity;
+}
+
+/**
+ * How many turns this civilization needs to finish each victory at its current rates, as a
+ * player would reckon it: science against the techs and spaceship still missing, gold against
+ * the bank, culture against the milestones and the United Nations, and the army it can see
+ * against the capitals it still has to take. Infinity means the path is out of reach for now.
+ */
+export function projectedFinish(state: GameState, civ: Civilization): Record<VictoryPath, number> {
+  const cities = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
+  const never: Record<VictoryPath, number> = { domination: Infinity, tech: Infinity, cultural: Infinity, economic: Infinity };
+  if (!cities.length) return never;
+  const yields = cities.map(c => computeCityYields(state, c));
+  const income = computeEmpireIncome(state, civ, yields);
+  const prods = yields.map(y => y.prod);
+  // Each path is reckoned as if committed to it, programs included.
+  const science = income.science + programRate(cities, prods, civ, 'science');
+  const gold = income.gold + programRate(cities, prods, civ, 'gold');
+  const research = (goal: string) => researchTurns(state, civ, goal, science);
+  const over = (remaining: number, rate: number) => turnsToGather(remaining, rate, civ.era);
+  const workshops = yields.map(y => y.prod).sort((a, b) => b - a);
+  // A player builds wonders and modules in its best few cities at once.
+  const builders = workshops.slice(0, 3).reduce((sum, p) => sum + p, 0);
+  const has = (wonder: string) => cities.some(c => c.wonders?.includes(wonder));
+
+  // Spaceflight: the techs and parts still missing, then the flight.
+  let tech: number;
+  if (civ.arrivalTurn !== undefined) tech = Math.max(0, civ.arrivalTurn - state.turn);
+  else if (!ownsOriginalCapital(state, civ)) tech = Infinity;
+  else {
+    const parts = MODULES.filter(id => !civ.spaceshipModules.includes(id));
+    const build = [...parts, ...(has('apollo_program') ? [] : ['apollo_program'])];
+    const work = build.reduce((sum, id) => sum + getProductionItemCost('wonder', id, civ), 0);
+    const techs = Math.max(0, ...build.map(id => research(BUILDINGS_BY_ID[id]!.unlockTech!)));
+    tech = Math.max(techs, over(work, builders)) + ARRIVAL_TURNS;
+  }
+
+  // Economic: the gold goal at the current net income, then the World Bank's funded turns.
+  let economic: number;
+  const capital = cities.find(c => c.isCapital);
+  if (!capital) economic = Infinity;
+  else {
+    const bankSteps = BUILDINGS_BY_ID.world_bank!.cost - (capital.bankTurns ?? 0);
+    economic = Math.max(research('economics'), over(ECONOMIC_TARGET - economicWorth(civ), gold)) + bankSteps;
+  }
+
+  // The army this court can see across its contacts, for conquest and for recovering a wonder.
+  const contacts = state.civs.filter(r => r.id !== civ.id && r.templateId !== 'barbarians' &&
+    !isEliminated(state, r) && relation(state, civ.id, r.id).met);
+  const ratio = civPower(state, civ.id) / Math.max(1, ...contacts.map(r => knownPower(state, civ, r)));
+  const captureTurns = BALANCE.plans.capitalTurns / Math.min(3, Math.max(0.25, ratio));
+
+  // Cultural: great people for the missing milestones, and the United Nations in the capital.
+  const missing = Math.max(0, CULTURAL_TARGET - civ.culturalMilestones);
+  const culture = yields.reduce((sum, y) => sum + y.culture, 0) + programRate(cities, prods, civ, 'culture');
+  // Wonders, achievements and won-over towns have added milestones beside great people at this pace.
+  const otherPace = Math.max(0, civ.culturalMilestones - (civ.greatPeople ?? 0)) / Math.max(20, state.turn);
+  const un = BUILDINGS_BY_ID.united_nations!;
+  const recovery = culturalObjective(state, civ);
+  const assembly = has('united_nations') ? 0
+    // Another court holds the United Nations: it has to be taken, or the path is closed.
+    : recovery ? (recovery.recoverable ? captureTurns : Infinity)
+    : research(un.unlockTech!) + over(getProductionItemCost('wonder', un.id, civ), workshops[0] ?? 0);
+  // Every wonder is a milestone: those still unclaimed that this court can already build.
+  const claimed = new Set(Object.values(state.cities).flatMap(c => c.wonders ?? []));
+  const open = Object.values(BUILDINGS_BY_ID).filter(b => b.kind === 'wonder' && !claimed.has(b.id) &&
+    (!b.unlockTech || civ.unlockedTechs.includes(b.unlockTech)));
+  const wonderCost = open.length ? open.reduce((sum, b) => sum + getProductionItemCost('wonder', b.id, civ), 0) / open.length : 0;
+  const wonderTurns = open.length && builders > 0 ? Math.ceil(wonderCost / builders) : Infinity;
+  const cultural = Math.max(assembly, milestoneTurns(civ, missing, culture, otherPace, open.length, wonderTurns));
+
+  // Domination: capitals still needed, each taking longer the weaker the army against what it can see.
+  const progress = victoryProgress(state, civ);
+  const required = capitalsRequired(originalCapitalIds(state).length);
+  const needed = Math.max(0, Math.round(required * (1 - progress.capitalGoal)));
+  const domination = !needed ? 0 : !contacts.length ? Infinity : needed * captureTurns;
+
+  return { domination, tech, cultural, economic };
+}
+
+/**
+ * When `observer` believes `rival` will win, in turns, using only what it can know: full
+ * estimates through a delegation or alliance, otherwise the public signals (a launched ship's
+ * arrival, a World Bank under construction). Undefined when the court cannot tell.
+ */
+export function rivalFinish(state: GameState, observer: Civilization, rival: Civilization): number | undefined {
+  if (rival.arrivalTurn !== undefined) return Math.max(0, rival.arrivalTurn - state.turn);
+  if (hasCourtIntel(state, observer, rival)) return Math.min(...Object.values(projectedFinish(state, rival)));
+  const bank = Object.values(state.cities).find(c => c.ownerCivId === rival.id && c.productionQueue[0]?.id === 'world_bank');
+  if (bank) return BUILDINGS_BY_ID.world_bank!.cost - (bank.bankTurns ?? 0);
+  return undefined;
+}
+
+/** True when `rival` will visibly win before `civ` can finish any path of its own. */
+export function losingRace(state: GameState, civ: Civilization, rival: Civilization): boolean {
+  const theirs = rivalFinish(state, civ, rival);
+  if (theirs === undefined) return false;
+  return theirs < Math.min(...Object.values(projectedFinish(state, civ)));
+}
+
+/**
+ * Choose the victory this court can finish soonest. The leader's natural path and this match's
+ * temperament only shade the estimate; a committed path is kept unless another projects clearly
+ * faster, so work already done is not thrown away for a rounding difference.
+ */
+function adaptiveVictoryPath(state: GameState, civ: Civilization): VictoryPath {
+  if (civ.arrivalTurn !== undefined) return 'tech';
+  // Two endgames within reach: compare them exactly, queue and stockpiled production included.
+  const finish = closingRace(state, civ);
+  if (finish) return finish;
+  const turns = projectedFinish(state, civ);
+  if (PATH_ORDER.every(path => !Number.isFinite(turns[path]))) return legacyVictoryPath(state, civ);
+  const natural = NATURAL_PATH[CIVS_BY_ID[civ.templateId]?.personality.style ?? ''];
+  const mood = temperament(state, civ).paths;
+  const weighted = (path: VictoryPath) =>
+    turns[path] * (1 - (path === natural ? BALANCE.plans.styleEdgePercent / 100 : 0) - mood[path] / 4);
+  const best = PATH_ORDER.reduce((a, b) => (weighted(b) < weighted(a) ? b : a));
+  const committed = civ.aiVictoryPath;
+  if (committed && weighted(committed) <= weighted(best) * (1 + BALANCE.plans.switchMarginPercent / 100)) return committed;
+  return best;
+}
+
+/** The path choice before the adaptive planner: progress scores, a personality head start and 0.12 hysteresis. */
+export function legacyVictoryPath(state: GameState, civ: Civilization): VictoryPath {
   const scores = victoryPathScores(state, civ);
   const leader = PATH_ORDER.reduce(
     (best, path) => (scores[path] > scores[best] ? path : best),

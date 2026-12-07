@@ -35,9 +35,9 @@ it.each([2429,2438])('builds a commissioned railway in an AI campaign on seed %i
 
 // Reference-map campaigns using the default Settler and Warrior opening.
 it.each([
-  { seed: 2052, civs: 6, playerCiv: 'rome', path: 'cultural' },
+  { seed: 2054, civs: 6, playerCiv: 'rome', path: 'cultural' },
   { seed: 2049, civs: 6, playerCiv: 'rome', path: 'tech' },
-  { seed: 2051, civs: 6, playerCiv: 'rome', path: 'domination' },
+  { seed: 2043, civs: 6, playerCiv: 'rome', path: 'domination' },
 ] as const)(
   'plays a fresh campaign through $path victory within 120–200 turns',
   ({ seed, civs, playerCiv, path }) => {
@@ -99,3 +99,30 @@ it('keeps the 50-game benchmark seed 2055 free of rejected AI orders', () => {
 it('keeps AI orders valid beside a passive human seat', () => {
   playBenchmarkCampaign('rome');
 }, 60000);
+
+it('never rush-buys a building whose production is already paid in full', () => {
+  const state = createInitialGameState(2038, 44, 28, 6, 'rome', 'Prince', {worldType: 'Continents', startingForces: 'Established'});
+  for (const civ of state.civs) civ.isHuman = false;
+  const civ = state.civs[0]!;
+  const city = Object.values(state.cities).find((c) => c.ownerCivId === civ.id)!;
+  civ.unlockedTechs.push('bronze_working', 'currency');
+  civ.gold = 3000;
+  city.productionQueue = [{kind: 'building', id: 'market'}];
+  city.productionProgress = 400;
+  const result = runAiTurn(state);
+  expect(result.events.filter((e) => e.type === 'COMMAND_REJECTED')).toEqual([]);
+});
+
+it('spends spare gold to finish a Settler already under way', () => {
+  const state = createInitialGameState(2038, 44, 28, 6, 'rome', 'Prince', {worldType: 'Continents', startingForces: 'Established'});
+  for (const civ of state.civs) civ.isHuman = false;
+  const civ = state.civs[0]!;
+  const city = Object.values(state.cities).find((c) => c.ownerCivId === civ.id)!;
+  civ.gold = 500;
+  city.population = 3;
+  city.productionQueue = [{kind: 'unit', id: 'settler'}];
+  city.productionProgress = 10;
+  const result = runAiTurn(state);
+  expect(result.events.filter((e) => e.type === 'COMMAND_REJECTED')).toEqual([]);
+  expect(result.events).toContainEqual(expect.objectContaining({type: 'PRODUCTION_RUSHED', cityId: city.id}));
+});

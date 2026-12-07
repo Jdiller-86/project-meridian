@@ -491,7 +491,7 @@
       "trade": "The Trading Company and World Bank open new economic opportunities."
     },
     "purpose": "Pursue an economic victory once you can save gold and spare your capital.",
-    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 11,000 gold and five funded turns of construction in your capital. Trading posts gain +1 trade."
+    "description": "Build the Trading Company for trade and a cultural milestone, or pursue the World Bank. An economic victory needs 15,000 gold and eight funded turns of construction in your capital. Trading posts gain +1 trade."
   },
   {
     "id": "steam_power",
@@ -666,7 +666,7 @@
     "id": "combustion",
     "name": "Combustion",
     "era": 4,
-    "cost": 460,
+    "cost": 530,
     "prerequisites": [
       "steam_power",
       "rifling"
@@ -685,7 +685,7 @@
     "id": "electricity",
     "name": "Electricity",
     "era": 4,
-    "cost": 395,
+    "cost": 455,
     "prerequisites": [
       "economics",
       "engineering"
@@ -703,7 +703,7 @@
     "id": "flight",
     "name": "Flight",
     "era": 4,
-    "cost": 900,
+    "cost": 1035,
     "prerequisites": [
       "combustion",
       "electricity"
@@ -722,7 +722,7 @@
     "id": "mass_production",
     "name": "Mass Production",
     "era": 4,
-    "cost": 980,
+    "cost": 1125,
     "prerequisites": [
       "electricity",
       "industrialization"
@@ -740,7 +740,7 @@
     "id": "radio",
     "name": "Radio",
     "era": 4,
-    "cost": 800,
+    "cost": 920,
     "prerequisites": [
       "mass_production",
       "democracy"
@@ -803,7 +803,7 @@
     "id": "nuclear_power",
     "name": "Nuclear Power",
     "era": 4,
-    "cost": 1150,
+    "cost": 1320,
     "prerequisites": [
       "electricity",
       "mass_production"
@@ -821,7 +821,7 @@
     "id": "rocketry",
     "name": "Rocketry",
     "era": 4,
-    "cost": 1600,
+    "cost": 1840,
     "prerequisites": [
       "flight"
     ],
@@ -837,7 +837,7 @@
     "id": "computers",
     "name": "Computers",
     "era": 4,
-    "cost": 1300,
+    "cost": 1495,
     "prerequisites": [
       "mass_production"
     ],
@@ -852,7 +852,7 @@
     "id": "space_flight",
     "name": "Space Flight",
     "era": 4,
-    "cost": 2500,
+    "cost": 2875,
     "prerequisites": [
       "rocketry",
       "computers"
@@ -861,6 +861,6 @@
       "life_support"
     ],
     "purpose": "Launch your completed spaceship from your original capital and defend it for five turns.",
-    "description": "Build Life Support, the last spaceship module, then launch the completed ship and hold your original capital through the five-turn journey to win a technology victory."
+    "description": "Build Life Support, the last spaceship module, then launch the completed ship and hold your original capital until it lands to win a technology victory."
   }
 ]
