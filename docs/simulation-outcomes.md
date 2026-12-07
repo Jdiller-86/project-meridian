@@ -9,6 +9,19 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
+## Push-and-pull tension baseline (`v2.5.0`, seeds 5000–5199)
+
+200 rotated AI-only games (6 civs, Prince, Continents 44×28) measured before any push-and-pull mechanics:
+
+| Metric | Baseline | Target | Notes |
+|---|---:|---:|---|
+| Lead changes (after T80) | 6.40 / game | ≥ 3 | Already healthy |
+| Turn-100 leader wins (score / race) | 53.0% / 48.0% | 35–55% | Inside target band |
+| Photo finish (runner-up ≤ 10 turns) | 39.5% | ≥ 40% | Right on threshold |
+| **Stopped victories** | **0.01 / game** | **≥ 0.5** | Main gap: clocks almost never get interrupted |
+| Comebacks (score / race) | 23.0% / 20.0% | 10–25% | Already healthy (Phase 7 gated off unless this drops) |
+| Coalition wars | 1.66 / game | 1–3 | Already in band |
+
 ## Adaptive AI and Phase B tuning
 
 **Adaptive AI.** Each court now projects how many turns every victory path would take: research, production across its best cities, compounding yield growth, the great-person pool, wonders, city programs and capital captures. It then picks the fastest path, weighted slightly toward its leader's style. It keeps its current path unless another is at least 10% faster, and it reacts to a rival it can see winning first, including declaring war on a civ whose ship is in flight. In A/B games (alternate seats keep the old fixed-style planner, `--ab`), the adaptive AI wins 63–64 of 100. Calibration (actual finish ÷ projected) sits between 0.7 and 1.4 for every path. Idle treasuries fell to about 3% of samples, and idle city queues to 0.2%. A 20% switch margin cut path switches by a quarter but narrowed all-AI games to spaceflight (77% of wins), so it stays at 10%.

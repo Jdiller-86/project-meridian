@@ -15,6 +15,7 @@ import {
   buildThreatMap,
   canFormAlliance,
   canLaunch,
+  capitalsRequired,
   caravanDestinations,
   chebyshevDistance,
   courtActionBlock,
@@ -35,6 +36,7 @@ import {
   assessPeace,
   civPower,
   productionGoldPrice,
+  projectedFinish,
   reachablePath,
   relation,
   restoreGameState,
@@ -110,7 +112,7 @@ assert(
 // How the AI treats the human seat, for decisions about play against real players.
 const humanRelations = { warsOnHuman: 0, humanWars: 0, tributeDemands: 0, tributePaid: 0, peaceRefusedTurns: 0,
   peaceSigned: 0, peaceBought: 0, pactWars: 0, citiesLost: 0, citiesTaken: 0 };
-const FOCUSED_PATHS: Partial<Record<ProxyStyle, VictoryPath>> = { economist: 'economic', scholar: 'tech', balanced: 'cultural' };
+const FOCUSED_PATHS: Partial<Record<ProxyStyle, VictoryPath>> = { economist: 'economic', scholar: 'tech', balanced: 'cultural', rusher: 'domination' };
 const PEACEFUL_PATHS = ['tech', 'cultural', 'economic'] as const;
 /**
  * A real player reads their civilization and the map before choosing how to win, and changes course
@@ -157,8 +159,8 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   }
 
   // A focused player commits to one victory path and otherwise runs its empire as
-  // competently as a computer court. Only the rusher and the exploiter follow scripts.
-  const focus = requested === 'adaptive' ? adaptivePath(state) : !exploit && style !== 'rusher' ? FOCUSED_PATHS[style] : undefined;
+  // competently as a computer court. Only the exploiter follows a legacy script.
+  const focus = requested === 'adaptive' ? adaptivePath(state) : !exploit ? FOCUSED_PATHS[style] : undefined;
   // 1. Government, spaceship launch, and tech beeline by archetype
   if (!focus) {
   const govPriority = style === 'economist' ? 'gold' : style === 'scholar' ? 'science' : 'production';
@@ -269,7 +271,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   }
 
   if (focus) {
-    const aiRes = runAiTurn(state, undefined, { plan: focus, peaceful: true });
+    const aiRes = runAiTurn(state, undefined, { plan: focus, peaceful: focus !== 'domination' });
     return { nextState: aiRes.nextState, events: [...events, ...aiRes.events], rejectedOrders };
   }
 
@@ -277,9 +279,12 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   if (style === 'rusher') {
     const capitals = originalCapitalIds(state).map(id => state.cities[id]).filter(c => c !== undefined);
     const rivals = state.civs.filter(r => r.id !== civId && r.templateId !== 'barbarians' && !isEliminated(state, r));
+    const myPower = civPower(state, civId);
     for (const rival of rivals) {
-      if (atWar(state, civId, rival.id) && !capitals.some(c => c.ownerCivId === rival.id) &&
-          !peaceBlock(state, civId, rival.id))
+      if (!atWar(state, civId, rival.id)) continue;
+      const rivalHasCapital = capitals.some(c => c.ownerCivId === rival.id);
+      const outmatched = myPower < civPower(state, rival.id) * 0.65;
+      if ((!rivalHasCapital || outmatched) && !peaceBlock(state, civId, rival.id))
         issue({ type: 'OFFER_PEACE', civId, targetCivId: rival.id });
     }
     const alreadyFighting = rivals.some(r => atWar(state, civId, r.id));
@@ -314,10 +319,22 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
           chebyshevDistance(u.pos, front.pos, state.map.width),
           chebyshevDistance(u.pos, objective.pos, state.map.width),
         );
-        // Use the same three-unit, three-tile muster as an AI operation. A ranged shot cannot occupy a city.
+        // Muster matching units onto the front city so they merge into Armies before invading.
+        const countsByType = new Map<string, typeof field>();
+        for (const u of field) {
+          if (u.isArmy) continue;
+          const list = countsByType.get(u.typeId) ?? [];
+          list.push(u);
+          countsByType.set(u.typeId, list);
+        }
+        const mergeGroup = [...countsByType.values()].find(g => g.length >= 3 && g.some(u => u.pos.x !== front.pos.x || u.pos.y !== front.pos.y));
         const staged = field.filter(u => distanceToFront(u) <= 3);
-        if (staged.length >= 3 && staged.some(u => !UNITS_BY_ID[u.typeId]!.rangedShot)) {
+        const strongEnough = myPower >= civPower(state, objective.ownerCivId) * 0.9 || staged.some(u => u.isArmy);
+        if (staged.length >= 4 && staged.some(u => !UNITS_BY_ID[u.typeId]!.rangedShot) && strongEnough) {
           issue({ type: 'DECLARE_WAR', civId, targetCivId: objective.ownerCivId });
+        } else if (mergeGroup) {
+          const toRally = mergeGroup.filter(u => !u.march && (u.pos.x !== front.pos.x || u.pos.y !== front.pos.y)).slice(0, 3);
+          if (toRally.length) issue({ type: 'RALLY_UNITS', unitIds: toRally.map(u => u.id), target: front.pos });
         } else {
           const reserves = field.filter(u => distanceToFront(u) > 3 && !u.march)
             .sort((a, b) => distanceToFront(a) - distanceToFront(b)).slice(0, 5);
@@ -371,7 +388,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     // Human rush-buy for core infrastructure (economist banks gold for the World Bank once reserve >= 4,000g).
     const savingBank = savingForBank();
     const immediateThreat = danger[tileIndex]!;
-    if (immediateThreat && style !== 'rusher') {
+    if (immediateThreat) {
       const defense = garrisonStrength(state, liveCity);
       if (immediateThreat > defense) {
         const defender = affordableDefender(civ(), getAvailableBuilds(state, liveCity).units);
@@ -399,7 +416,9 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     const freshCity = state.cities[city.id]!;
     const builds = getAvailableBuilds(state, freshCity);
     if (style === 'rusher') {
-      if (myCities.length + mySettlers.length < 3 && freshCity.population >= 2 && builds.units.some((u) => u.id === 'settler')) {
+      const wantRusherCities = Math.min(5, 2 + civ().era);
+      if (myCities.length + mySettlers.length < wantRusherCities && freshCity.population >= 2 && !cityThreat &&
+          builds.units.some((u) => u.id === 'settler') && settleSite(state, freshCity.pos, civId)) {
         if (!freshCity.productionQueue.length) {
           issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'unit', id: 'settler' });
         }
@@ -417,7 +436,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       const mySiege = Object.values(state.units).filter(
         (u) => u.ownerCivId === civId && (UNITS_BY_ID[u.typeId]?.cityAttackBonus ?? 0) > 0,
       ).length;
-      if (fighting && mySiege < Math.min(2, myCities.length)) {
+      if ((fighting || myCombat.length >= 4) && mySiege < Math.min(2, myCities.length)) {
         const siege = builds.units
           .filter((u) => (u.cityAttackBonus ?? 0) > 0)
           .sort((a, b) => b.attack - a.attack)[0];
@@ -427,7 +446,9 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
         }
       }
       if (!freshCity.productionQueue.length) {
-        const infra = (fighting ? ['city_walls', 'barracks', 'granary', 'library', 'workshop'] : ['granary', 'library', 'barracks', 'workshop', 'city_walls'])
+        const infra = (fighting
+          ? ['city_walls', 'barracks', 'granary', 'library', 'workshop', 'factory', 'courthouse']
+          : ['granary', 'library', 'barracks', 'workshop', 'market', 'university', 'factory', 'city_walls', 'courthouse'])
           .map((id) => builds.buildings.find((b) => b.id === id)).find(Boolean);
         if (infra && myCombat.length >= myCities.length * 2) {
           issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'building', id: infra.id });
@@ -604,6 +625,27 @@ type BatchConfig = {
 type Victory = { seed: number; turn: number; path: VictoryPath; human: boolean; seat: number; civId: string; civ: string; templateId: string; policy?: 'legacy' | 'adaptive' };
 type RejectedSample = { seed: number; turn: number; commandType: string; reason: string };
 
+function civScore(state: GameState, civId: string): number {
+  const civ = state.civs.find((c) => c.id === civId);
+  if (!civ) return 0;
+  let cities = 0, pop = 0, wonders = 0;
+  for (const c of Object.values(state.cities)) {
+    if (c.ownerCivId !== civId) continue;
+    cities++;
+    pop += c.population;
+    wonders += c.wonders?.length ?? 0;
+  }
+  return cities * 10 + pop * 2 + civ.unlockedTechs.length * 4 + civ.culturalMilestones * 5 +
+    Math.floor(civ.gold / 200) + wonders * 15;
+}
+
+function projectedStandings(state: GameState): { civId: string; turns: number }[] {
+  return state.civs
+    .filter((c) => c.templateId !== 'barbarians' && !isEliminated(state, c))
+    .map((c) => ({ civId: c.id, turns: Math.min(...Object.values(projectedFinish(state, c))) }))
+    .sort((a, b) => a.turns - b.turns || a.civId.localeCompare(b.civId));
+}
+
 /** Everything one match contributes to a batch. Games are independent, so these can be played in any process. */
 function playGame(cfg: BatchConfig, game: number) {
   for (const key of Object.keys(humanRelations) as (keyof typeof humanRelations)[]) humanRelations[key] = 0;
@@ -614,6 +656,9 @@ function playGame(cfg: BatchConfig, game: number) {
     pathPlans: {} as Record<string, number>,
     pathSwitches: 0, planCivs: 0,
     civSamples: 0, idleTreasuries: 0, citySamples: 0, idleCities: 0,
+    leadChanges: 0, stoppedVictories: 0, coalitionWars: 0,
+    photoFinish: 0, turn100LeaderWon: 0, turn100RaceLeaderWon: 0, comeback: 0, comebackRace: 0,
+    reachedTurn100: 0,
     relations: { ...humanRelations },
     humanEnd: undefined as Record<string, unknown> | undefined,
     maxEra: 0, eliminated: 0,
@@ -666,6 +711,14 @@ function playGame(cfg: BatchConfig, game: number) {
   const humanId = state.civs.find((c) => c.isHuman)?.id;
   const startTurn = state.turn;
   let armyAt100: { player: number; rivals: number } | undefined;
+  let lastRaceLeader: string | undefined;
+  let turn100ScoreTop2: string[] | undefined;
+  let turn100RaceTop2: string[] | undefined;
+  const hadLaunch = new Set<string>();
+  const hadBank = new Set<string>();
+  const hadCapGoal = new Set<string>();
+  const warsOnTarget = new Map<string, { turn: number; attacker: string }[]>();
+  const lastCoalitionTurn = new Map<string, number>();
   const reject = (sample: RejectedSample) => {
     rec.rejectedOrders++;
     if (rec.rejectedSamples.length < 5) rec.rejectedSamples.push(sample);
@@ -715,8 +768,35 @@ function playGame(cfg: BatchConfig, game: number) {
       if (
         e.type === 'DIPLOMACY_CHANGED' &&
         relation(result.nextState, e.civId, e.targetCivId).status === 'war'
-      )
+      ) {
         rec.wars++;
+        if (state.turn >= 40) {
+          const leader = projectedStandings(state)[0];
+          if (leader && leader.turns < Infinity && e.targetCivId === leader.civId) {
+            const list = (warsOnTarget.get(e.targetCivId) ?? []).filter((w) => state.turn - w.turn <= 10 && w.attacker !== e.civId);
+            const prevCoalition = lastCoalitionTurn.get(e.targetCivId) ?? -Infinity;
+            if (list.length >= 1 && state.turn - prevCoalition > 10) {
+              rec.coalitionWars++;
+              lastCoalitionTurn.set(e.targetCivId, state.turn);
+            }
+            list.push({ turn: state.turn, attacker: e.civId });
+            warsOnTarget.set(e.targetCivId, list);
+          }
+        }
+      }
+      if (e.type === 'ALLY_JOINED_WAR' && state.turn >= 40) {
+        const leader = projectedStandings(state)[0];
+        if (leader && leader.turns < Infinity && e.targetCivId === leader.civId) {
+          const list = (warsOnTarget.get(e.targetCivId) ?? []).filter((w) => state.turn - w.turn <= 10 && w.attacker !== e.civId);
+          const prevCoalition = lastCoalitionTurn.get(e.targetCivId) ?? -Infinity;
+          if (list.length >= 1 && state.turn - prevCoalition > 10) {
+            rec.coalitionWars++;
+            lastCoalitionTurn.set(e.targetCivId, state.turn);
+          }
+          list.push({ turn: state.turn, attacker: e.civId });
+          warsOnTarget.set(e.targetCivId, list);
+        }
+      }
     }
     if (!active.isHuman && active.templateId !== 'barbarians') {
       // A city that ends its court's turn with nothing queued, without having just finished something, is idle.
@@ -756,6 +836,42 @@ function playGame(cfg: BatchConfig, game: number) {
         }
       }
     }
+    if (state.activeCivIndex === 0 && state.turn >= 80) {
+      const race = projectedStandings(state);
+      const top = race[0];
+      if (top && top.turns < Infinity) {
+        if (lastRaceLeader && lastRaceLeader !== top.civId) rec.leadChanges++;
+        lastRaceLeader = top.civId;
+      }
+      const origCaps = originalCapitalIds(state);
+      const capReq = capitalsRequired(origCaps.length);
+      for (const civ of state.civs) {
+        if (civ.templateId === 'barbarians') continue;
+        const ownCap = state.cities['city_' + civ.templateId + '_1']?.ownerCivId === civ.id;
+        if (civ.arrivalTurn !== undefined && ownCap) hadLaunch.add(civ.id);
+        else if (hadLaunch.has(civ.id)) { rec.stoppedVictories++; hadLaunch.delete(civ.id); }
+        const hasBank = Object.values(state.cities).some((c) => c.ownerCivId === civ.id && c.bankTurns !== undefined);
+        const builtBank = Object.values(state.cities).some((c) => c.ownerCivId === civ.id && c.wonders?.includes('world_bank'));
+        if (hasBank) hadBank.add(civ.id);
+        else if (hadBank.has(civ.id)) {
+          if (!builtBank) rec.stoppedVictories++;
+          hadBank.delete(civ.id);
+        }
+        const heldCaps = origCaps.filter((id) => state.cities[id]?.ownerCivId === civ.id).length;
+        if (capReq >= 3 && heldCaps >= capReq - 1) hadCapGoal.add(civ.id);
+        else if (hadCapGoal.has(civ.id) && heldCaps < capReq - 1) { rec.stoppedVictories++; hadCapGoal.delete(civ.id); }
+      }
+    }
+    if (!turn100ScoreTop2 && state.turn >= 100) {
+      rec.reachedTurn100 = 1;
+      const living = state.civs.filter((c) => c.templateId !== 'barbarians' && !isEliminated(state, c));
+      turn100ScoreTop2 = living
+        .map((c) => ({ id: c.id, score: civScore(state, c.id) }))
+        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+        .slice(0, 2)
+        .map((x) => x.id);
+      turn100RaceTop2 = projectedStandings(state).slice(0, 2).map((x) => x.civId);
+    }
     if (!armyAt100 && state.turn >= 100) {
       const combat = (id: string) => Object.values(state.units).filter((u) => u.ownerCivId === id && UNITS_BY_ID[u.typeId]!.attack > 0).length;
       const seat = state.civs.find((c) => c.templateId === gamePlayer)!;
@@ -786,6 +902,16 @@ function playGame(cfg: BatchConfig, game: number) {
   rec.eliminated = state.civs.filter((c) => c.templateId !== 'barbarians' && isEliminated(state, c)).length;
   if (state.winner) {
     const winner = state.civs.find((civ) => civ.id === state.winner!.civId)!;
+    const runnerUp = projectedStandings(state).find((s) => s.civId !== winner.id);
+    if (runnerUp && runnerUp.turns <= 10) rec.photoFinish = 1;
+    if (turn100ScoreTop2?.length) {
+      if (turn100ScoreTop2[0] === winner.id) rec.turn100LeaderWon = 1;
+      if (turn100ScoreTop2.length >= 2 && !turn100ScoreTop2.includes(winner.id)) rec.comeback = 1;
+    }
+    if (turn100RaceTop2?.length) {
+      if (turn100RaceTop2[0] === winner.id) rec.turn100RaceLeaderWon = 1;
+      if (turn100RaceTop2.length >= 2 && !turn100RaceTop2.includes(winner.id)) rec.comebackRace = 1;
+    }
     rec.victory = {
       seed: state.seed, turn: state.victoryTurn!, path: state.winner.victoryType as VictoryPath, human: state.winner.civId === humanId,
       seat: state.civs.findIndex((civ) => civ.id === state.winner!.civId),
@@ -909,6 +1035,16 @@ async function runBatch(cfg: BatchConfig) {
     idleTreasuryPct: +(100 * records.reduce((n, r) => n + r.idleTreasuries, 0) / Math.max(1, records.reduce((n, r) => n + r.civSamples, 0))).toFixed(1),
     idleCityPct: +(100 * records.reduce((n, r) => n + r.idleCities, 0) / Math.max(1, records.reduce((n, r) => n + r.citySamples, 0))).toFixed(1),
     pathSwitchesPerCiv: +(records.reduce((n, r) => n + r.pathSwitches, 0) / Math.max(1, records.reduce((n, r) => n + r.planCivs, 0))).toFixed(2),
+    tension: {
+      leadChangesPerGame: +(records.reduce((n, r) => n + r.leadChanges, 0) / cfg.games).toFixed(2),
+      turn100LeaderWinPct: +(100 * records.reduce((n, r) => n + r.turn100LeaderWon, 0) / Math.max(1, records.reduce((n, r) => n + (r.victory && r.reachedTurn100 ? 1 : 0), 0))).toFixed(1),
+      turn100RaceLeaderWinPct: +(100 * records.reduce((n, r) => n + r.turn100RaceLeaderWon, 0) / Math.max(1, records.reduce((n, r) => n + (r.victory && r.reachedTurn100 ? 1 : 0), 0))).toFixed(1),
+      photoFinishPct: +(100 * records.reduce((n, r) => n + r.photoFinish, 0) / Math.max(1, victories.length)).toFixed(1),
+      stoppedVictoriesPerGame: +(records.reduce((n, r) => n + r.stoppedVictories, 0) / cfg.games).toFixed(2),
+      comebackPct: +(100 * records.reduce((n, r) => n + r.comeback, 0) / Math.max(1, records.reduce((n, r) => n + (r.victory && r.reachedTurn100 ? 1 : 0), 0))).toFixed(1),
+      comebackRacePct: +(100 * records.reduce((n, r) => n + r.comebackRace, 0) / Math.max(1, records.reduce((n, r) => n + (r.victory && r.reachedTurn100 ? 1 : 0), 0))).toFixed(1),
+      coalitionWarsPerGame: +(records.reduce((n, r) => n + r.coalitionWars, 0) / cfg.games).toFixed(2),
+    },
     abWins: cfg.ab ? Object.fromEntries(['legacy', 'adaptive'].map(p => [p, victories.filter(v => v.policy === p).length])) : undefined,
     abPaths: cfg.ab ? Object.fromEntries(['legacy', 'adaptive'].map(p => [p, victories.filter(v => v.policy === p).reduce((m, v) => ({...m, [v.path]: ((m as Record<string, number>)[v.path] ?? 0) + 1}), {})])) : undefined,
     civPaths,
@@ -995,9 +1131,9 @@ if (values.worker) {
     // closed (a fair path reads under two 7% of the time). Twenty-four games give each of the
     // six civilizations four. Path-locked cells measure how hard a path is for an average
     // court, not what a player who chooses their path experiences (the adaptive cell).
-    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.08, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 24, playerCiv: 'each' },
-    // A 10% floor needs 20 games: at a true 10-20% rate, a 10-game cell reads 0 too often to gate on.
-    { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.1, maxWin: 0.85, minTurn: 95, minEra: 3.0, games: 20 },
+    { label: 'Prince  36x36 6c Continents', difficulty: 'Prince', civCount: 6, worldType: 'Continents', archetypes: ['economist', 'scholar', 'balanced'], minWin: 0.08, maxWin: 0.85, minTurn: 95, minEra: 3.5, games: 48, playerCiv: 'each' },
+    // 40 games resolves the rusher's 25-45% band cleanly without single-game flips.
+    { label: 'Prince  36x36 4c Frontier  ', difficulty: 'Prince', civCount: 4, worldType: 'Frontier', archetypes: ['rusher'], minWin: 0.15, maxWin: 0.85, minTurn: 95, minEra: 3.0, games: 40 },
     // Exploit ceiling: war/peace cycling, ignored upkeep and festival spam must
     // not be a dominant strategy. No floor and no intended path.
     // The adaptive player chooses its peaceful path from its civilization and map, as real
