@@ -339,6 +339,9 @@ describe('campaign victories through commands', () => {
     expect(s.winner).toBeNull();
     expect(relationshipFactors(s, 'civ_egypt', rome)['Victory Threat']).toBe(-3);
     s.civs[0]!.greatPersonCulture = 240;
+    s = endRound(s);
+    expect(s.civs[0]!.unAssemblyTurn).toBeDefined();
+    s.turn = s.civs[0]!.unAssemblyTurn!;
     expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'cultural' });
   });
 });

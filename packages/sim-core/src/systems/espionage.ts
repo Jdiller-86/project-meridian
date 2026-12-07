@@ -45,10 +45,18 @@ export function spyPreview(state: GameState, order: Order) {
       break;
     }
     case 'sabotage': {
+      const isLaunchSite = rival.arrivalTurn !== undefined && city.id === 'city_' + rival.templateId + '_1';
+      if (isLaunchSite) {
+        const remaining = rules.maxLaunchDelayTurns - (rival.launchDelayTotal ?? 0);
+        if (remaining <= 0) return blocked('Their launch site is already hardened against further sabotage.');
+        amount = Math.min(rules.launchDelayTurns, remaining);
+        break;
+      }
       const work = city.productionQueue[0];
-      if (!work || (work.kind !== 'unit' && (work.kind !== 'building' || BUILDINGS_BY_ID[work.id]?.kind !== 'building')) ||
+      const kind = work?.kind === 'building' || work?.kind === 'wonder' ? BUILDINGS_BY_ID[work.id]?.kind : undefined;
+      if (!work || (work.kind !== 'unit' && kind !== 'building' && kind !== 'module') ||
           city.bankTurns !== undefined || city.productionProgress <= 0)
-        return blocked('No ordinary building or unit is under construction.');
+        return blocked('No building, unit, or spaceship module is under construction.');
       amount = Math.min(rules.productionCap * eraScale, city.productionProgress);
       break;
     }
@@ -68,6 +76,7 @@ export function resolveSpyMission(state: GameState, order: Order): SimEvent {
   actor.gold -= rules.fee;
   actor.spyReadyTurn = state.turn + rules.recoveryTurns;
   city.spyAlertUntil = state.turn + rules.alertTurns;
+  let launchDelayed: number | undefined;
   if (!success) {
     const pair = relation(state, actor.id, rival.id);
     pair.caughtSpiesUntil = { ...pair.caughtSpiesUntil, [actor.id]: state.turn + rules.grievanceTurns };
@@ -75,7 +84,11 @@ export function resolveSpyMission(state: GameState, order: Order): SimEvent {
     rival.gold -= amount;
     actor.gold += amount;
   } else if (order.mission === 'research') actor.techProgress += amount;
-  else city.productionProgress -= amount;
+  else if (rival.arrivalTurn !== undefined && city.id === 'city_' + rival.templateId + '_1') {
+    rival.arrivalTurn += amount;
+    rival.launchDelayTotal = (rival.launchDelayTotal ?? 0) + amount;
+    launchDelayed = amount;
+  } else city.productionProgress -= amount;
   return { type: 'SPY_RESOLVED', civId: actor.id, rivalId: rival.id, cityId: city.id,
-    mission: order.mission, success, amount: success ? amount : 0 };
+    mission: order.mission, success, amount: success ? amount : 0, ...(launchDelayed ? { launchDelayed } : {}) };
 }

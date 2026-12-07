@@ -3,7 +3,7 @@ import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { CaravanRoute, City, GameState } from '../state/types.js';
 import { roadConnected, ROAD_DIRECTIONS } from './borders.js';
-import { atWar, availableResource, relation } from './diplomacy.js';
+import { atWar, availableResource, isEmbargoed, relation } from './diplomacy.js';
 import { canFundAiExpense, recordInvestment } from './treasury.js';
 import { hasBit, knowsCity } from './visibility.js';
 
@@ -28,7 +28,7 @@ function findDestinations(state: GameState, home: City, railOnly: boolean) {
   const start = getTileIndex(home.pos.x, home.pos.y, width);
   const targets = new Map(Object.values(state.cities).filter(c => c.id !== home.id && knowsCity(civ,c,width) &&
     !home.tradeRoutes?.some(r => r.destinationId === c.id) &&
-    (c.ownerCivId === civ.id || (relation(state,civ.id,c.ownerCivId).met && !atWar(state,civ.id,c.ownerCivId))))
+    (c.ownerCivId === civ.id || (relation(state,civ.id,c.ownerCivId).met && !atWar(state,civ.id,c.ownerCivId) && !isEmbargoed(state,civ.id,c.ownerCivId))))
     .map(c => [getTileIndex(c.pos.x,c.pos.y,width), c]));
   const options: {city: City; path: number[]}[] = [];
   const parent = new Map([[start,start]]);
@@ -122,7 +122,7 @@ export function closeHostileRoutes(state: GameState): SimEvent[] {
     if (!city.tradeRoutes?.length) continue;
     city.tradeRoutes = city.tradeRoutes.filter(route => {
       if (city.ownerCivId === route.originOwner && state.cities[route.destinationId]?.ownerCivId === route.partnerId &&
-        !atWar(state,city.ownerCivId,route.partnerId) && !route.path.some(i => {
+        !atWar(state,city.ownerCivId,route.partnerId) && !isEmbargoed(state,city.ownerCivId,route.partnerId) && !route.path.some(i => {
           const owner = state.map.tiles[i]!.ownerCivId;
           return owner && atWar(state,city.ownerCivId,owner);
         })) return true;

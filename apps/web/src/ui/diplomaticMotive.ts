@@ -12,6 +12,7 @@ const messages: Record<DiplomaticMotive, string> = {
   'united-nations': 'Their court seeks control of the United Nations for a cultural victory.',
   'intercept-launch': 'Their court wants to capture your original capital before your spaceship arrives.',
   'tribute-leverage': 'Their court believes its military advantage gives it the leverage to demand payment.',
+  'coalition': 'Their court joined a coalition to stop the front-runner.',
 };
 
 export function diplomaticMotive(motive?: DiplomaticMotive) {

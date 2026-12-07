@@ -11,8 +11,12 @@ import {
   settleTribute,
   canOfferAlliance,
   courtActionBlock,
+  embargoBlock,
   relation,
+  remember,
   resolveDiplomacy,
+  resolveEmbargo,
+  resolveVetoUn,
   updateContacts,
   validateDealTerms,
 } from '../systems/diplomacy.js';
@@ -194,6 +198,16 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
   switch (cmd.type) {
     case 'SPY_MISSION':
       return { nextState, events: [resolveSpyMission(nextState, cmd)] };
+    case 'EMBARGO': {
+      const event = resolveEmbargo(nextState, cmd.civId, cmd.targetCivId);
+      if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
+      return { nextState, events: [event, ...closeHostileRoutes(nextState)] };
+    }
+    case 'VETO_UN': {
+      const event = resolveVetoUn(nextState, cmd.civId, cmd.targetCivId);
+      if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
+      return { nextState, events: [event] };
+    }
     case 'DECLARE_WAR':
     case 'SEND_DELEGATION':
     case 'DECLARE_FRIENDSHIP':
@@ -261,6 +275,18 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
       if (cmd.kind === 'alliance' && !canOfferAlliance(pair, state.turn))
         return reject(state, cmd.type, 'Requires friendship or an active supply agreement');
+      if (cmd.kind === 'join_war' || cmd.kind === 'join_embargo') {
+        if (pair.status !== 'alliance') return reject(state, cmd.type, 'Only allies can request joint action.');
+        if (!cmd.aboutCivId || cmd.aboutCivId === cmd.civId || cmd.aboutCivId === cmd.recipientCivId)
+          return reject(state, cmd.type, 'Choose a third civilization.');
+        const about = nextState.civs.find(c => c.id === cmd.aboutCivId);
+        if (!about || about.templateId === 'barbarians' || isEliminated(nextState, about) || !relation(nextState, cmd.recipientCivId, cmd.aboutCivId).met)
+          return reject(state, cmd.type, 'Target civilization unavailable.');
+        if (cmd.kind === 'join_war' && atWar(nextState, cmd.recipientCivId, cmd.aboutCivId))
+          return reject(state, cmd.type, 'Already at war with that civilization.');
+        if (cmd.kind === 'join_embargo' && embargoBlock(nextState, cmd.recipientCivId, cmd.aboutCivId))
+          return reject(state, cmd.type, embargoBlock(nextState, cmd.recipientCivId, cmd.aboutCivId)!);
+      }
       if (cmd.kind === 'tribute') {
         const gold = cmd.terms?.request.gold ?? 0;
         const proposer = nextState.civs.find(c => c.id === cmd.civId)!;
@@ -300,6 +326,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         toCivId: cmd.recipientCivId,
         kind: cmd.kind,
         ...(cmd.settleAim && {settleAim:true as const,aim:{...pair.warAim!}}),
+        ...(cmd.aboutCivId && { aboutCivId: cmd.aboutCivId }),
         ...(cmd.kind === 'tribute' && cmd.motive === 'tribute-leverage' && !isPlayerSeat(nextState, active) && {motive:cmd.motive}),
         ...(clonedTerms && { terms: clonedTerms }),
         expiresTurn: state.turn + (recipientIdx > proposerIdx ? 1 : 2),
@@ -325,6 +352,9 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       if (!cmd.accept) {
         const pair = relation(nextState, offer.fromCivId, offer.toCivId);
         pair.offerCooldownUntil = { ...(pair.offerCooldownUntil ?? {}), [offer.fromCivId]: state.turn + 6 };
+        if (offer.kind === 'join_war' || offer.kind === 'join_embargo') {
+          remember(nextState, offer.fromCivId, offer.toCivId, 'refused_ally', -2, 15);
+        }
         return {
           nextState,
           events: [
@@ -336,6 +366,23 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
               kind: offer.kind,
               accepted: false,
             },
+          ],
+        };
+      }
+      if (offer.kind === 'join_war' || offer.kind === 'join_embargo') {
+        if (!offer.aboutCivId) return reject(state, cmd.type, 'Target civilization missing');
+        const followUps: SimEvent[] = [];
+        const actEv = offer.kind === 'join_war'
+          ? resolveDiplomacy(nextState, { type: 'DECLARE_WAR', civId: offer.toCivId, targetCivId: offer.aboutCivId, motive: 'coalition' }, false, false, followUps)
+          : resolveEmbargo(nextState, offer.toCivId, offer.aboutCivId);
+        if (actEv.type === 'COMMAND_REJECTED') return reject(state, cmd.type, actEv.reason);
+        remember(nextState, offer.fromCivId, offer.toCivId, 'honored_pact', BALANCE.memory.pactHonoredBonus, 20);
+        const closures = closeHostileRoutes(nextState);
+        return {
+          nextState,
+          events: [
+            actEv, ...followUps, ...closures,
+            { type: 'DIPLOMACY_OFFER_RESOLVED', offerId: offer.id, fromCivId: offer.fromCivId, toCivId: offer.toCivId, kind: offer.kind, accepted: true },
           ],
         };
       }
@@ -411,6 +458,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const blocked = spaceshipLaunchBlock(nextState, civ);
       if (blocked) return reject(state, cmd.type, blocked);
       civ.arrivalTurn = state.turn + ARRIVAL_TURNS;
+      civ.launchDelayTotal = 0;
       return {
         nextState,
         events: [

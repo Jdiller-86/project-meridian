@@ -4,7 +4,7 @@ import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { depositCopies, rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { ECONOMIC_TARGET, economicWorth, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
-import { atWar, availableResource, pairKey, recordRivalAlarm, relation, updateContacts } from './diplomacy.js';
+import { activeEmbargoesAgainst, atWar, availableResource, pairKey, recordRivalAlarm, relation, updateContacts } from './diplomacy.js';
 import {
   BALANCE,
   CIVS_BY_ID,
@@ -591,11 +591,17 @@ export function computeEmpireIncome(
   const interestRate = Math.max(baseInterest, bankingInterest);
   // Interest pays on the first part of the treasury only, so a hoard does not compound toward the gold victory.
   let gold = Math.floor(Math.min(civ.gold, BALANCE.economy.interestBalanceCap) * interestRate);
+  let cityGold = 0;
   let science = 0;
   for (const city of yields) {
-    gold += city.gold;
+    cityGold += city.gold;
     science += city.science;
   }
+  const embargoes = activeEmbargoesAgainst(state, civ.id);
+  const embargoPenalty = embargoes > 0 && cityGold > 0
+    ? Math.floor(cityGold * Math.min(45, embargoes * BALANCE.embargo.tradeIncomePenaltyPercent) / 100)
+    : 0;
+  gold += cityGold - embargoPenalty;
   return { gold, science };
 }
 
@@ -613,6 +619,19 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
 
   const cityYieldMap = new Map(civCities.map((city) => [city.id, computeCityYields(state, city)]));
   const income = computeEmpireIncome(state, civ, cityYieldMap.values());
+  // Transfer active peace reparations owed by this court.
+  for (const pair of Object.values(state.diplomacy)) {
+    const rep = pair.reparations;
+    if (!rep || rep.payer !== civId) continue;
+    if (rep.until <= state.turn) { delete pair.reparations; continue; }
+    const payee = state.civs.find((c) => c.id === rep.payee);
+    if (!payee || isEliminated(state, payee)) { delete pair.reparations; continue; }
+    const payment = Math.min(rep.goldPerTurn, Math.max(0, Math.floor(civ.gold + income.gold)));
+    if (payment > 0) {
+      civ.gold -= payment;
+      payee.gold += payment;
+    }
+  }
   civ.gold += income.gold;
   // Bankruptcy: an empty treasury cannot pay upkeep, so the most expensive
   // building is sold off rather than run for free (Civ V's rule).
@@ -773,6 +792,17 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     }
   }
 
+  const hasUN = civCities.some((c) => c.wonders?.includes('united_nations'));
+  if (hasUN && civ.culturalMilestones >= BALANCE.culture.milestoneTarget) {
+    if (civ.unAssemblyTurn === undefined && BALANCE.culture.assemblyTurns > 0) {
+      civ.unAssemblyTurn = state.turn + BALANCE.culture.assemblyTurns;
+      civ.unVetoDelayTotal = 0;
+      events.push({ type: 'GLOBAL_ALERT', civId: civ.id, project: 'united_nations', turn: civ.unAssemblyTurn });
+    }
+  } else if (civ.unAssemblyTurn !== undefined) {
+    delete civ.unAssemblyTurn;
+    delete civ.unVetoDelayTotal;
+  }
   events.push(...recordVictoryStages(state, civ), ...recordRivalAlarm(state, civ), ...checkVictory(state, civ));
 
   // 8. Advance active civ / turn

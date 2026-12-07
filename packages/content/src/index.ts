@@ -71,6 +71,7 @@ export const ESPIONAGE = z.object({
   successPercent: percent, defendedPercent: percent, grievance: points, grievanceTurns: points,
   /** Turns of the target city's gold income a payroll interception takes (never the saved treasury). */
   payrollTurns: points, payrollCap: points, scienceCap: points, productionCap: points,
+  launchDelayTurns: points, maxLaunchDelayTurns: points,
 }).strict().parse(intelligence);
 export const CARAVANS = z.object({
   railGoldPerTile: points, railTilesPerMove: points.multipleOf(6),
@@ -143,6 +144,7 @@ export const BALANCE = z.object({
     riverBonus: points, newResourceBonus: points, searchSites: points }).strict(),
   culture: z.object({
     greatPersonStep: points, milestoneTarget: points,
+    assemblyTurns: turns, vetoDelayTurns: points, maxVetoDelayTurns: points,
     /** Milestones each cultural achievement grants, plus a bonus for the first civilization to earn it. */
     achievementMilestones: points, firstAchievementBonus: turns,
     achievements: z.array(z.object({
@@ -165,7 +167,9 @@ export const BALANCE = z.object({
     /** Measured per-turn growth of an AI economy's yields in each era (ancient to modern), for projecting a finish. */
     yieldGrowthPercent: z.array(z.number().min(0).max(10)).length(4),
   }).strict(),
-  loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive() }).strict(),
+  loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive(), capturedCapitalDrain: turns }).strict(),
+  embargo: z.object({ durationTurns: points, bankDelayTurns: points, maxBankDelayTurns: points, tradeIncomePenaltyPercent: percent }).strict(),
+  coalition: z.object({ rivalOpinionBonus: turns, leaderOpinionPenalty: turns, reparationsTurns: points }).strict(),
   peace: z.object({ minimumWarTurns: turns, pileOnTurns: turns, conquerorHoldoutShare: percent, goldPerPoint: points, capitulateGrace: turns }).strict(),
   warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),
   memory: z.object({

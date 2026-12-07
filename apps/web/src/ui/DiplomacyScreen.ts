@@ -6,7 +6,7 @@ import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
 import { BALANCE, CIVS_BY_ID } from '@meridian/content';
 import {
-  assessPeace, assessTribute, canOfferAlliance, offerBlock, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION, warAimOptions,
+  assessPeace, assessTribute, canOfferAlliance, embargoBlock, offerBlock, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION, vetoUnBlock, warAimOptions,
   type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
@@ -255,7 +255,7 @@ export class DiplomacyScreen {
     byId<HTMLImageElement>('dip-portrait').src = portrait(rival);
     byId('dip-nation').textContent = def.name;
     byId('dip-leader').textContent = def.leader;
-    byId('dip-style').textContent = def.personality.style + ' · ' + eras[rival.era - 1] + ' era';
+    byId('dip-style').textContent = def.personality.style + ' · ' + eras[rival.era - 1] + ' era · ' + def.agenda.likeLabel + '; ' + def.agenda.dislikeLabel;
     byId('dip-trait').querySelector('b')!.textContent = def.alwaysOnTrait.name;
     byId('dip-trait').querySelector('span')!.textContent = def.alwaysOnTrait.description;
     const friends = (pair.friendshipUntil ?? 0) > state.turn;
@@ -267,6 +267,7 @@ export class DiplomacyScreen {
     const mood = score > 0 ? 'Favorable' : score < 0 ? 'Unfavorable' : 'Neutral';
     const reasons: Record<keyof typeof factors, string> = {
       'Base Personality': def.leader + (factors['Base Personality'] > 0 ? ' is inclined to cooperate.' : ' is wary of foreign powers.'),
+      'Leader Agenda': factors['Leader Agenda'] > 0 ? def.agenda.likeLabel + '.' : def.agenda.dislikeLabel + '.',
       'Close Borders Tension': 'Your borders compete for ' + pair.contested + ' tiles.',
       'Active Trade': 'Your courts maintain an active supply agreement.',
       'Captured Spy': 'Their watch caught your spy. The grievance lasts until turn ' + pair.caughtSpiesUntil?.[human.id] + '.',
@@ -279,6 +280,8 @@ export class DiplomacyScreen {
       'Denunciation': 'Public denunciation weighs on both courts until turn ' + pair.denouncedUntil + '.',
       'Military Strength': 'Your army has less than half their fighting strength.',
       'Peace Treaty / Shared War': pair.status === 'alliance' ? 'Your civilizations are allies.' : (pair.treaty || (pair.truceUntil ?? 0) > state.turn) ? 'You have signed a peace treaty.' : 'You share an enemy.',
+      'Shared Threat': 'You both face a common runaway leader.',
+      'Runaway Leader': 'Your rapid pace toward victory alarms this court.',
       'Victory Threat': 'Your progress toward victory worries this court. It can see your ships and wonders; it reads your treasury and milestones only through a delegation or alliance.',
       'Past War': 'Your civilizations have been at war. The grievance fades over time.',
       'Declared War on Us': 'You declared war on this court. They have not forgotten.',
@@ -289,6 +292,9 @@ export class DiplomacyScreen {
         extorted: 'You extorted tribute from them',
         honored_pact: 'You honoured your defensive pact with them',
         betrayed: 'You betrayed your pact with them',
+        embargoed: 'You imposed a trade embargo on them',
+        vetoed_un: 'You vetoed their UN Assembly vote',
+        refused_ally: 'You refused their call for allied support',
       })[m.kind] + ' (until turn ' + m.until + ').').join(' '),
     };
     const active = (Object.keys(reasons) as (keyof typeof factors)[]).filter(key => factors[key])
@@ -377,6 +383,32 @@ export class DiplomacyScreen {
         : (verdictT.accept ? 'They fear your army and would likely pay. ' : verdictT.reason + ' ') + 'A refusal angers your own court; payment angers theirs.';
       button.setAttribute('aria-describedby', note.id);
       button.onclick = () => this.issue({ ...parties, type: 'DEMAND_TRIBUTE', gold }, 'Tribute demand sent to ' + def.name + '.', 'dip-receipt');
+      row.append(button, note);
+      byId('dip-envoys').append(row);
+    }
+    if (!war) {
+      const embBlocked = embargoBlock(state, human.id, rival.id);
+      const row = document.createElement('div'), button = document.createElement('button'), note = document.createElement('small');
+      button.id = 'dip-embargo'; button.className = 'hud-btn'; button.type = 'button';
+      button.textContent = (pair.embargoes?.[human.id] ?? 0) > state.turn ? 'Embargo active' : 'Impose embargo';
+      button.disabled = !!embBlocked;
+      note.id = button.id + '-note';
+      note.textContent = embBlocked ?? ('Sever trade routes for ' + BALANCE.embargo.durationTurns + ' turns, cut their trade income, and delay World Bank progress.');
+      button.setAttribute('aria-describedby', note.id);
+      button.onclick = () => this.issue({ ...parties, type: 'EMBARGO' }, 'Trade embargo imposed on ' + def.name + '.', 'dip-receipt');
+      row.append(button, note);
+      byId('dip-envoys').append(row);
+    }
+    if (rival.unAssemblyTurn !== undefined) {
+      const vetoBlocked = vetoUnBlock(state, human.id, rival.id);
+      const row = document.createElement('div'), button = document.createElement('button'), note = document.createElement('small');
+      button.id = 'dip-veto_un'; button.className = 'hud-btn'; button.type = 'button';
+      button.textContent = 'Veto UN Assembly';
+      button.disabled = !!vetoBlocked;
+      note.id = button.id + '-note';
+      note.textContent = vetoBlocked ?? ('Delay ' + def.name + '’s UN vote by ' + BALANCE.culture.vetoDelayTurns + ' turns (requires an allied court).');
+      button.setAttribute('aria-describedby', note.id);
+      button.onclick = () => this.issue({ ...parties, type: 'VETO_UN' }, 'Vetoed ' + def.name + '’s UN Assembly vote.', 'dip-receipt');
       row.append(button, note);
       byId('dip-envoys').append(row);
     }

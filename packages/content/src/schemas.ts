@@ -191,6 +191,12 @@ export const CivDefSchema = z.object({
     expansion: z.number().positive(),
     infrastructure: z.number().positive(),
   }),
+  agenda: z.object({
+    like: z.enum(['strength', 'peace', 'science', 'trade']),
+    dislike: z.enum(['weakness', 'culture_rival', 'warmonger', 'embargo']),
+    likeLabel: z.string().min(1),
+    dislikeLabel: z.string().min(1),
+  }),
   effects: z.object({
     factoryProduction: z.number().nonnegative().optional(),
     templeCulture: z.number().nonnegative().optional(),

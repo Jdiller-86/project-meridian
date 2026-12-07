@@ -11,7 +11,7 @@ import type { SimEvent } from '../commands/types.js';
 import { chebyshevDistance, getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { City, GameState, Tile, Unit } from '../state/types.js';
 import { atWar, pairKey, relation } from './diplomacy.js';
-import { ensureCapital } from './victory.js';
+import { ensureCapital, isEliminated } from './victory.js';
 import { governmentYield } from './perks.js';
 
 export function foundingSiteBlock(tile: Tile, civId: string, cities: City[], width: number) {
@@ -219,7 +219,10 @@ export function loyaltyOutlook(state: GameState, city: City) {
   const rivalCulture = rival ? Math.round(localCulture(state, city, rival) * 10) / 10 : 0;
   const garrison = Object.values(state.units).filter(u => u.pos.x === city.pos.x && u.pos.y === city.pos.y &&
     u.ownerCivId === city.ownerCivId && UNITS_BY_ID[u.typeId]!.attack > 0).length;
-  const culturalPressure = rival ? Math.ceil((rivalCulture-homeCulture)*BALANCE.loyalty.pressureFactor) : 0;
+  const founder = state.civs.find(c => c.templateId !== 'barbarians' && c.id !== city.ownerCivId &&
+    'city_' + c.templateId + '_1' === city.id && !isEliminated(state, c));
+  const occupationDrain = founder ? BALANCE.loyalty.capturedCapitalDrain : 0;
+  const culturalPressure = (rival ? Math.ceil((rivalCulture-homeCulture)*BALANCE.loyalty.pressureFactor) : 0) + occupationDrain;
   const garrisonProtection = Math.min(6, 3*garrison);
   const buildingProtection = buildingBonus(city.buildings,'loyaltyPerTurn');
   const pressure = culturalPressure-garrisonProtection;
@@ -279,9 +282,11 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
         loyalty: city.loyalty,
         loss: city.loyaltyLoss,
       });
-    if (city.loyalty === 0 && rival) {
-      const recipient = state.civs.find(c => c.id === rival)!;
-      city.ownerCivId = rival;
+    const flipTo = rival ?? state.civs.find(c => c.templateId !== 'barbarians' && c.id !== city.ownerCivId &&
+      'city_' + c.templateId + '_1' === city.id && !isEliminated(state, c))?.id;
+    if (city.loyalty === 0 && flipTo) {
+      const recipient = state.civs.find(c => c.id === flipTo)!;
+      city.ownerCivId = flipTo;
       city.isCapital = false;
       // The old garrison marches out rather than defecting with the townsfolk.
       evictGarrison(state, city, civId);
@@ -291,11 +296,12 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
       city.productionProgress = 0;
       city.lockedTiles = [];
       delete city.bankTurns;
+      delete city.bankDelayTotal;
       delete city.caravans;
       delete city.pendingImprovements;
       recipient.culturalMilestones++;
-      events.push({ type: 'CITY_FLIPPED', cityId: city.id, from: civId, to: rival },
-        ...ensureCapital(state, rival), ...ensureCapital(state, civId));
+      events.push({ type: 'CITY_FLIPPED', cityId: city.id, from: civId, to: flipTo },
+        ...ensureCapital(state, flipTo), ...ensureCapital(state, civId));
     }
   }
   return events;
