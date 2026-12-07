@@ -222,7 +222,11 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
     owned.some((c) => c.isCapital && c.wonders?.includes('world_bank'))
   )
     victoryType = 'economic';
-  else if (progress.cultural === 1 && owned.some((c) => c.wonders?.includes('united_nations')))
+  else if (
+    progress.cultural === 1 &&
+    owned.some((c) => c.wonders?.includes('united_nations')) &&
+    (BALANCE.culture.assemblyTurns === 0 || (civ.unAssemblyTurn !== undefined && state.turn >= civ.unAssemblyTurn))
+  )
     victoryType = 'cultural';
   else return [];
   state.victoryTurn = state.turn;

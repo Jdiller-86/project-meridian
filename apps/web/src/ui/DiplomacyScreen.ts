@@ -289,6 +289,9 @@ export class DiplomacyScreen {
         extorted: 'You extorted tribute from them',
         honored_pact: 'You honoured your defensive pact with them',
         betrayed: 'You betrayed your pact with them',
+        embargoed: 'You imposed a trade embargo on them',
+        vetoed_un: 'You vetoed their UN Assembly vote',
+        refused_ally: 'You refused their call for allied support',
       })[m.kind] + ' (until turn ' + m.until + ').').join(' '),
     };
     const active = (Object.keys(reasons) as (keyof typeof factors)[]).filter(key => factors[key])

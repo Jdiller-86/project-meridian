@@ -102,6 +102,8 @@ export interface City {
   productionQueue: ProductionOrder[];
   lastCompletedProduction?: ProductionOrder & { turn: number };
   bankTurns?: number;
+  /** Cumulative embargo turns delayed on this city's World Bank (capped by BALANCE.embargo.maxBankDelayTurns). */
+  bankDelayTotal?: number;
   productionProgress: number;
   buildings: string[];
   cultureTotal: number;
@@ -175,6 +177,12 @@ export interface Civilization {
   resources?: Partial<Record<ResourceId, number>>;
   greatPersonCulture?: number;
   arrivalTurn?: number;
+  /** Cumulative sabotage turns delayed on the current spaceship flight (capped by ESPIONAGE.maxLaunchDelayTurns). */
+  launchDelayTotal?: number;
+  /** Turn when the UN Cultural Assembly ratifies victory (after hitting milestoneTarget with UN). */
+  unAssemblyTurn?: number;
+  /** Cumulative veto turns delayed on the UN Assembly (capped by BALANCE.culture.maxVetoDelayTurns). */
+  unVetoDelayTotal?: number;
   spaceshipModules: string[];
   exploredBitset: number[];
   visibleBitset: number[];
@@ -209,16 +217,20 @@ export interface Relation {
   truceUntil?: number;
   treaty?: boolean;
   deals: TradeDeal[];
+  /** Active unilateral trade embargoes: keyed by the embargoing civId -> expiry turn. */
+  embargoes?: Record<CivId, number>;
+  /** Cooldown per civId before it can veto this rival's UN assembly again. */
+  vetoedUntil?: Record<CivId, number>;
   offerCooldownUntil?: Record<CivId, number>;
 }
 export interface DiplomaticMemory {
-  kind: 'refused_tribute' | 'paid_tribute' | 'extorted' | 'honored_pact' | 'betrayed';
+  kind: 'refused_tribute' | 'paid_tribute' | 'extorted' | 'honored_pact' | 'betrayed' | 'embargoed' | 'vetoed_un' | 'refused_ally';
   change: number;
   until: number;
 }
-export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade' | 'tribute';
+export type DiplomaticOfferKind = 'peace' | 'friendship' | 'alliance' | 'trade' | 'tribute' | 'join_war' | 'join_embargo';
 export type DiplomaticMotive = 'lost-cities' | 'victory-threat' | 'military-balance' | 'nearby-frontier' |
-  'hostile-relations' | 'other-war' | 'territorial-prize' | 'tribute-leverage' | 'united-nations' | 'intercept-launch';
+  'hostile-relations' | 'other-war' | 'territorial-prize' | 'tribute-leverage' | 'united-nations' | 'intercept-launch' | 'coalition';
 export interface DiplomaticOffer {
   settleAim?: true;
   aim?: WarAim;

@@ -11,5 +11,7 @@
   "payrollCap": 40,
   "scienceCap": 12,
   "productionCap": 12,
-  "payrollTurns": 4
+  "payrollTurns": 4,
+  "launchDelayTurns": 2,
+  "maxLaunchDelayTurns": 6
 }

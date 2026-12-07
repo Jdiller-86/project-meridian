@@ -47,7 +47,8 @@
     "maintenance": 0,
     "effects": {
       "cityDefenseBonus": 0.5,
-      "breachedByGunpowder": true
+      "breachedByGunpowder": true,
+      "loyaltyPerTurn": 2
     },
     "description": "Adds 50% defensive strength to the militia and garrison, on top of terrain and fortification cover. Gunpowder breaches them: Musketmen and every later land unit attack as if the walls were not there. A Bastion replaces them."
   },
@@ -60,7 +61,8 @@
     "maintenance": 1,
     "replaces": "city_walls",
     "effects": {
-      "cityDefenseBonus": 0.75
+      "cityDefenseBonus": 0.75,
+      "loyaltyPerTurn": 3
     },
     "description": "Low, angled earth-and-masonry ramparts built for the age of cannon. Adds 75% defensive strength to the garrison against land and sea attacks, including gunpowder and modern units. Replaces City Walls."
   },
@@ -112,7 +114,8 @@
     "maintenance": 1,
     "effects": {
       "happiness": 2,
-      "culturePerTurn": 2
+      "culturePerTurn": 2,
+      "loyaltyPerTurn": 1
     },
     "description": "Adds +2 Happiness and +2 Culture per turn. Hosts the Festival of Arts."
   },

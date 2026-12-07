@@ -383,7 +383,9 @@ export function projectedFinish(state: GameState, civ: Civilization): Record<Vic
     (!b.unlockTech || civ.unlockedTechs.includes(b.unlockTech)));
   const wonderCost = open.length ? open.reduce((sum, b) => sum + getProductionItemCost('wonder', b.id, civ), 0) / open.length : 0;
   const wonderTurns = open.length && builders > 0 ? Math.ceil(wonderCost / builders) : Infinity;
-  const cultural = Math.max(assembly, milestoneTurns(civ, missing, culture, otherPace, open.length, wonderTurns));
+  const cultural = civ.unAssemblyTurn !== undefined
+    ? Math.max(0, civ.unAssemblyTurn - state.turn)
+    : Math.max(assembly, milestoneTurns(civ, missing, culture, otherPace, open.length, wonderTurns)) + BALANCE.culture.assemblyTurns;
 
   // Domination: capitals still needed, each taking longer the weaker the army against what it can see.
   const progress = victoryProgress(state, civ);
@@ -400,11 +402,22 @@ export function projectedFinish(state: GameState, civ: Civilization): Record<Vic
  * arrival, a World Bank under construction). Undefined when the court cannot tell.
  */
 export function rivalFinish(state: GameState, observer: Civilization, rival: Civilization): number | undefined {
-  if (rival.arrivalTurn !== undefined) return Math.max(0, rival.arrivalTurn - state.turn);
-  if (hasCourtIntel(state, observer, rival)) return Math.min(...Object.values(projectedFinish(state, rival)));
+  let publicTurns: number | undefined;
+  if (rival.arrivalTurn !== undefined) publicTurns = Math.max(0, rival.arrivalTurn - state.turn);
+  if (rival.unAssemblyTurn !== undefined) {
+    const t = Math.max(0, rival.unAssemblyTurn - state.turn);
+    publicTurns = publicTurns === undefined ? t : Math.min(publicTurns, t);
+  }
   const bank = Object.values(state.cities).find(c => c.ownerCivId === rival.id && c.productionQueue[0]?.id === 'world_bank');
-  if (bank) return BUILDINGS_BY_ID.world_bank!.cost - (bank.bankTurns ?? 0);
-  return undefined;
+  if (bank) {
+    const t = BUILDINGS_BY_ID.world_bank!.cost - (bank.bankTurns ?? 0);
+    publicTurns = publicTurns === undefined ? t : Math.min(publicTurns, t);
+  }
+  if (hasCourtIntel(state, observer, rival)) {
+    const full = Math.min(...Object.values(projectedFinish(state, rival)));
+    return publicTurns === undefined ? full : Math.min(publicTurns, full);
+  }
+  return publicTurns;
 }
 
 /** True when `rival` will visibly win before `civ` can finish any path of its own. */

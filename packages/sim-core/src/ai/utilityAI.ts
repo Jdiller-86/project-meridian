@@ -1,7 +1,7 @@
 import { governmentBlock } from '../systems/perks.js';
 import { knownSettlementLand, settleSite } from '../systems/settlement.js';
 import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
-import { chooseVictoryPath, victoryTechGoal } from './victoryPlan.js';
+import { chooseVictoryPath, losingRace, victoryTechGoal } from './victoryPlan.js';
 import type { VictoryPath } from '@meridian/content';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
 import { canIntervene, culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
@@ -26,7 +26,7 @@ import type { City, Civilization, GameState, GridCoord, Unit } from '../state/ty
 import { defenseMatters, previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { alarmTriggers, assessPeace, hasCourtIntel, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount } from '../systems/diplomacy.js';
+import { alarmTriggers, assessPeace, embargoBlock, hasCourtIntel, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount, vetoUnBlock } from '../systems/diplomacy.js';
 import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/warAims.js';
 import { declarationMotive, freshlyInvaded, warDesire } from './warPlanning.js';
 import {
@@ -524,6 +524,24 @@ export function runAiTurn(
             if (!preview.reason && ev > ESPIONAGE.fee) spyOptions.push({ score: ev + (econThreat ? 100 : 0), order });
           }
         }
+        if (other.arrivalTurn !== undefined && pair.status !== 'alliance') {
+          const pad = state.cities['city_' + other.templateId + '_1'];
+          if (pad && pad.ownerCivId === other.id) {
+            const order = { type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: pad.id, mission: 'sabotage' as const };
+            const preview = spyPreview(state, order);
+            if (!preview.reason && preview.amount > 0) spyOptions.push({ score: 250 + preview.odds, order });
+          }
+        }
+        if (pair.status !== 'alliance') {
+          for (const city of rivalCities) {
+            const item = city.productionQueue[0];
+            if (item && BUILDINGS_BY_ID[item.id]?.kind === 'module') {
+              const order = { type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'sabotage' as const };
+              const preview = spyPreview(state, order);
+              if (!preview.reason && preview.amount > 0) spyOptions.push({ score: 150 + (preview.amount * preview.odds) / 100, order });
+            }
+          }
+        }
         if (pair.status === 'war') {
           for (const city of rivalCities) {
             const order = { type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'sabotage' as const };
@@ -551,6 +569,15 @@ export function runAiTurn(
     for (const other of state.civs) {
       const pair = relation(state, civId, other.id);
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
+      const activeCiv = state.civs[state.activeCivIndex]!;
+      const rivalBuildingBank = Object.values(state.cities).some(c => c.ownerCivId === other.id && c.productionQueue[0]?.id === 'world_bank');
+      const rivalEconThreat = hasCourtIntel(state, activeCiv, other) && economicWorth(other) >= ECONOMIC_TARGET * 0.75 && losingRace(state, activeCiv, other);
+      if (other.unAssemblyTurn !== undefined && !vetoUnBlock(state, civId, other.id)) {
+        issue({ type: 'VETO_UN', civId, targetCivId: other.id });
+      }
+      if ((rivalBuildingBank || rivalEconThreat) && !embargoBlock(state, civId, other.id)) {
+        issue({ type: 'EMBARGO', civId, targetCivId: other.id });
+      }
       const factors = relationshipFactors(state, civId, other.id);
       const score = Object.values(factors).reduce((a, b) => a + b, 0);
       const victoryThreat = alarmTriggers(state, other, state.civs[state.activeCivIndex]!).length > 0;

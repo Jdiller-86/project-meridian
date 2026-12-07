@@ -44,7 +44,12 @@ it('lets a safe city host a festival to finish the cultural path and earn a Grea
   const order = productionOrder(state,city)!;
   expect(order).toMatchObject({type:'SET_PRODUCTION',id:'arts_festival'});
   const ready = applyCommand(state,order).nextState;
-  expect(applyCommand(ready,{type:'END_TURN',civId:civ.id}).nextState.winner).toEqual({civId:civ.id,victoryType:'cultural'});
+  const after = applyCommand(ready,{type:'END_TURN',civId:civ.id}).nextState;
+  expect(after.civs[0]!.culturalMilestones).toBeGreaterThanOrEqual(BALANCE.culture.milestoneTarget);
+  expect(after.civs[0]!.unAssemblyTurn).toBe(ready.turn + BALANCE.culture.assemblyTurns);
+  after.turn = after.civs[0]!.unAssemblyTurn!;
+  after.activeCivIndex = 0;
+  expect(applyCommand(after,{type:'END_TURN',civId:civ.id}).nextState.winner).toEqual({civId:civ.id,victoryType:'cultural'});
 });
 
 it('lets every city with a Market hold its own trade fair under an economic plan', () => {

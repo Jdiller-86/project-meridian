@@ -745,6 +745,9 @@ function playGame(cfg: BatchConfig, game: number) {
       if (e.type === 'CITY_FOUNDED') rec.founded++;
       if (e.type === 'ARMY_FORMED') rec.armies++;
       if (e.type === 'CITY_FLIPPED') rec.flips++;
+      if ((e.type === 'SPY_RESOLVED' && e.success && e.launchDelayed) ||
+          (e.type === 'EMBARGO_DECLARED' && e.bankDelayed) ||
+          e.type === 'UN_VETOED') rec.stoppedVictories++;
       if (humanId) {
         if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'DECLARE_WAR')
           if (e.targetCivId === humanId) humanRelations.warsOnHuman++; else if (e.civId === humanId) humanRelations.humanWars++;

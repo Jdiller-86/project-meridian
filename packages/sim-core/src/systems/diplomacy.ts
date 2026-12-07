@@ -44,6 +44,83 @@ export function atWar(state: GameState, a: string, b: string): boolean {
     (a === 'civ_barbarians' || b === 'civ_barbarians' || relation(state, a, b).status === 'war')
   );
 }
+export function isEmbargoed(state: GameState, a: string, b: string): boolean {
+  if (a === b) return false;
+  const pair = relation(state, a, b);
+  return (pair.embargoes?.[a] ?? 0) > state.turn || (pair.embargoes?.[b] ?? 0) > state.turn;
+}
+export function activeEmbargoesAgainst(state: GameState, civId: string): number {
+  let count = 0;
+  for (const other of state.civs) {
+    if (other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
+    const pair = relation(state, civId, other.id);
+    if ((pair.embargoes?.[other.id] ?? 0) > state.turn) count++;
+  }
+  return count;
+}
+export function embargoBlock(state: GameState, civId: string, targetCivId: string): string | undefined {
+  if (civId === targetCivId) return 'Cannot embargo yourself.';
+  const actor = state.civs.find(c => c.id === civId);
+  const target = state.civs.find(c => c.id === targetCivId);
+  if (!actor || !target || actor.templateId === 'barbarians' || target.templateId === 'barbarians' ||
+      isEliminated(state, actor) || isEliminated(state, target)) return 'Invalid embargo target.';
+  const pair = relation(state, civId, targetCivId);
+  if (!pair.met) return 'You have not met this civilization.';
+  if (pair.status === 'war') return 'Trade is already severed by war.';
+  if (pair.status === 'alliance') return 'Break your alliance before imposing an embargo.';
+  if ((pair.embargoes?.[civId] ?? 0) > state.turn) return 'An embargo is already in effect.';
+}
+export function resolveEmbargo(state: GameState, civId: string, targetCivId: string): SimEvent {
+  const reason = embargoBlock(state, civId, targetCivId);
+  if (reason) return { type: 'COMMAND_REJECTED', commandType: 'EMBARGO', reason };
+  const key = pairKey(civId, targetCivId);
+  const pair = (state.diplomacy[key] ??= relation(state, civId, targetCivId));
+  const untilTurn = state.turn + BALANCE.embargo.durationTurns;
+  pair.embargoes = { ...pair.embargoes, [civId]: untilTurn };
+  pair.deals = [];
+  remember(state, targetCivId, civId, 'embargoed', -3, BALANCE.embargo.durationTurns);
+  let bankDelayed = false;
+  const bankCity = Object.values(state.cities).find(c => c.ownerCivId === targetCivId && c.productionQueue[0]?.id === 'world_bank');
+  if (bankCity && (bankCity.bankTurns ?? 0) > 0 && (bankCity.bankDelayTotal ?? 0) < BALANCE.embargo.maxBankDelayTurns) {
+    const delay = Math.min(BALANCE.embargo.bankDelayTurns, bankCity.bankTurns!, BALANCE.embargo.maxBankDelayTurns - (bankCity.bankDelayTotal ?? 0));
+    if (delay > 0) {
+      bankCity.bankTurns = Math.max(0, bankCity.bankTurns! - delay);
+      bankCity.productionProgress = bankCity.bankTurns;
+      bankCity.bankDelayTotal = (bankCity.bankDelayTotal ?? 0) + delay;
+      bankDelayed = true;
+    }
+  }
+  return { type: 'EMBARGO_DECLARED', civId, targetCivId, untilTurn, ...(bankDelayed ? { bankDelayed } : {}) };
+}
+export function vetoUnBlock(state: GameState, civId: string, targetCivId: string): string | undefined {
+  if (civId === targetCivId) return 'Cannot veto your own assembly.';
+  const actor = state.civs.find(c => c.id === civId);
+  const target = state.civs.find(c => c.id === targetCivId);
+  if (!actor || !target || actor.templateId === 'barbarians' || target.templateId === 'barbarians' ||
+      isEliminated(state, actor) || isEliminated(state, target)) return 'Invalid UN veto target.';
+  const pair = relation(state, civId, targetCivId);
+  if (!pair.met) return 'You have not met this civilization.';
+  if (pair.status === 'alliance') return 'Cannot veto an allied court.';
+  if (target.unAssemblyTurn === undefined) return 'No UN Assembly vote is in session.';
+  if ((target.unVetoDelayTotal ?? 0) >= BALANCE.culture.maxVetoDelayTurns) return 'The UN Assembly cannot be delayed any further.';
+  if ((pair.vetoedUntil?.[civId] ?? 0) > state.turn) return 'Your court already vetoed this session.';
+  const hasPartner = state.civs.some(c => c.id !== civId && c.id !== targetCivId && c.templateId !== 'barbarians' &&
+    !isEliminated(state, c) && relation(state, civId, c.id).status === 'alliance');
+  if (!hasPartner) return 'A UN veto requires an allied court to second the motion.';
+}
+export function resolveVetoUn(state: GameState, civId: string, targetCivId: string): SimEvent {
+  const reason = vetoUnBlock(state, civId, targetCivId);
+  if (reason) return { type: 'COMMAND_REJECTED', commandType: 'VETO_UN', reason };
+  const target = state.civs.find(c => c.id === targetCivId)!;
+  const key = pairKey(civId, targetCivId);
+  const pair = (state.diplomacy[key] ??= relation(state, civId, targetCivId));
+  const delay = Math.min(BALANCE.culture.vetoDelayTurns, BALANCE.culture.maxVetoDelayTurns - (target.unVetoDelayTotal ?? 0));
+  target.unAssemblyTurn = (target.unAssemblyTurn ?? state.turn) + delay;
+  target.unVetoDelayTotal = (target.unVetoDelayTotal ?? 0) + delay;
+  pair.vetoedUntil = { ...pair.vetoedUntil, [civId]: state.turn + Math.max(1, BALANCE.culture.assemblyTurns) };
+  remember(state, targetCivId, civId, 'vetoed_un', -3, 15);
+  return { type: 'UN_VETOED', civId, targetCivId, newTurn: target.unAssemblyTurn };
+}
 export function updateContacts(state: GameState): void {
   const courts = state.civs.filter(c => c.templateId !== 'barbarians');
   let actors: {ownerCivId: string; pos: GridCoord}[] | undefined;
@@ -241,6 +318,7 @@ export function alarmTriggers(state: GameState, civ: Civilization, observer?: Ci
   const intel = hasCourtIntel(state, observer, civ);
   if (civ.arrivalTurn !== undefined) triggers.push('a launched spaceship');
   else if (civ.spaceshipModules.length >= 3) triggers.push(civ.spaceshipModules.length + ' spaceship modules');
+  if (civ.unAssemblyTurn !== undefined) triggers.push('a UN Assembly vote');
   if (intel && civ.culturalMilestones >= CULTURAL_TARGET - 3) triggers.push(civ.culturalMilestones + ' cultural milestones');
   if (intel && economicWorth(civ) >= ECONOMIC_TARGET * 0.75) triggers.push('a net worth of ' + Math.floor(economicWorth(civ)).toLocaleString('en-US') + ' gold');
   const own = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
@@ -271,7 +349,7 @@ export function recordRivalAlarm(state: GameState, civ: Civilization): SimEvent[
  */
 export function isVictoryThreat(state: GameState, civ: Civilization, observer?: Civilization): boolean {
   const progress = victoryProgress(state, civ);
-  return civ.arrivalTurn !== undefined || civ.spaceshipModules.length >= 3 ||
+  return civ.arrivalTurn !== undefined || civ.unAssemblyTurn !== undefined || civ.spaceshipModules.length >= 3 ||
     (hasCourtIntel(state, observer, civ) && (progress.cultural >= 0.5 || progress.economic >= 0.75)) || progress.capitalGoal >= 0.75 || progress.domination >= 0.75 ||
     progress.tech >= 0.75 ||
     Object.values(state.cities).some(c => c.ownerCivId === civ.id &&

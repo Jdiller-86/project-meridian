@@ -13,6 +13,8 @@ import {
   courtActionBlock,
   relation,
   resolveDiplomacy,
+  resolveEmbargo,
+  resolveVetoUn,
   updateContacts,
   validateDealTerms,
 } from '../systems/diplomacy.js';
@@ -194,6 +196,16 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
   switch (cmd.type) {
     case 'SPY_MISSION':
       return { nextState, events: [resolveSpyMission(nextState, cmd)] };
+    case 'EMBARGO': {
+      const event = resolveEmbargo(nextState, cmd.civId, cmd.targetCivId);
+      if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
+      return { nextState, events: [event, ...closeHostileRoutes(nextState)] };
+    }
+    case 'VETO_UN': {
+      const event = resolveVetoUn(nextState, cmd.civId, cmd.targetCivId);
+      if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
+      return { nextState, events: [event] };
+    }
     case 'DECLARE_WAR':
     case 'SEND_DELEGATION':
     case 'DECLARE_FRIENDSHIP':
@@ -411,6 +423,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const blocked = spaceshipLaunchBlock(nextState, civ);
       if (blocked) return reject(state, cmd.type, blocked);
       civ.arrivalTurn = state.turn + ARRIVAL_TURNS;
+      civ.launchDelayTotal = 0;
       return {
         nextState,
         events: [

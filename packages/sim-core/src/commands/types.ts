@@ -61,6 +61,7 @@ export type PlayerCommand =
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
   | { type: 'DECLARE_WAR'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive; aim?: WarAim }
   | { type: 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive }
+  | { type: 'EMBARGO' | 'VETO_UN'; civId: CivId; targetCivId: CivId }
   /** Gold, when given, is paid to the other court as the price of peace. */
   | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number; settleAim?: true }
   | { type: 'DEMAND_TRIBUTE'; civId: CivId; targetCivId: CivId; gold: number }
@@ -92,7 +93,7 @@ export interface CombatTerrain {
 
 export type SimEvent =
   | { type: 'RALLY_ORDERED'; target: GridCoord; moving: UnitId[]; arrived: UnitId[]; blocked: UnitId[] }
-  | { type: 'SPY_RESOLVED'; civId: CivId; rivalId: CivId; cityId: CityId; mission: SpyMission; success: boolean; amount: number }
+  | { type: 'SPY_RESOLVED'; civId: CivId; rivalId: CivId; cityId: CityId; mission: SpyMission; success: boolean; amount: number; launchDelayed?: number }
   | { type: 'CONQUEST_CONTINUED'; civId: CivId }
   | { type: 'FREIGHT_MOVED'; cityId: CityId; destinationId: CityId; tiles: number[] }
   | { type: 'RAILWAY_WORK'; cityId: CityId; destinationId: CityId; status: 'commissioned' | 'building' | 'complete' }
@@ -163,7 +164,9 @@ export type SimEvent =
   | { type: 'VICTORY_STAGES_EARNED'; civId: CivId; stageIds: string[]; reward?: { gold: number; science: number } }
   /** Rival courts newly treat civId as about to win; their bar for war drops. */
   | { type: 'RIVALS_ALARMED'; civId: CivId; rivalIds: CivId[]; triggers: string[] }
-  | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank'; turn: number }
+  | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank' | 'united_nations'; turn: number }
+  | { type: 'EMBARGO_DECLARED'; civId: CivId; targetCivId: CivId; untilTurn: number; bankDelayed?: boolean }
+  | { type: 'UN_VETOED'; civId: CivId; targetCivId: CivId; newTurn: number }
   | { type: 'ERA_ADVANCED'; civId: CivId; era: number }
   | { type: 'ERA_ACKNOWLEDGED'; civId: CivId; techId: TechId }
   | { type: 'GREAT_PERSON'; civId: CivId; count?: number }

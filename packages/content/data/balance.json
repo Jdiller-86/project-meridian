@@ -21,7 +21,14 @@
   },
   "loyalty": {
     "pressureRadius": 6,
-    "pressureFactor": 0.5
+    "pressureFactor": 0.5,
+    "capturedCapitalDrain": 4
+  },
+  "embargo": {
+    "durationTurns": 12,
+    "bankDelayTurns": 1,
+    "maxBankDelayTurns": 6,
+    "tradeIncomePenaltyPercent": 15
   },
   "peace": {
     "minimumWarTurns": 4,
@@ -81,6 +88,9 @@
   "culture": {
     "greatPersonStep": 35,
     "milestoneTarget": 16,
+    "assemblyTurns": 6,
+    "vetoDelayTurns": 2,
+    "maxVetoDelayTurns": 6,
     "achievementMilestones": 1,
     "firstAchievementBonus": 1,
     "achievements": [
