@@ -96,17 +96,57 @@ export class VictoryPanel {
   }
   addRivalAlerts(container: HTMLElement) {
     const state = this.state(), viewer = state.civs.find(c => c.isHuman)!;
-    for (const race of rivalDeadlines(state, viewer)) {
-      const button = element('button', race.title);
+    const races = rivalDeadlines(state, viewer);
+    if (!races.length) return;
+    const group = document.createElement('section');
+    group.className = 'alert-group alert-deadlines';
+    group.setAttribute('aria-label', 'Rival victory deadlines');
+    const head = document.createElement('div');
+    head.className = 'alert-group-head';
+    head.textContent = 'Rival deadlines';
+    group.append(head);
+    const icons: Record<RivalDeadline['path'], string> = {
+      tech: '/assets/ui/icons/frames/science.png',
+      economic: '/assets/ui/icons/frames/gold.png',
+      cultural: '/assets/ui/icons/frames/culture.png',
+    };
+    for (const race of races) {
+      const button = document.createElement('button');
       button.type = 'button';
+      button.className = 'rival-deadline';
       button.setAttribute('aria-haspopup', 'dialog');
       button.setAttribute('aria-controls', 'victory-screen');
+      button.setAttribute('aria-label', race.title);
+      const icon = document.createElement('img');
+      icon.className = 'deadline-icon';
+      icon.src = icons[race.path];
+      icon.alt = '';
+      const copy = document.createElement('span');
+      copy.className = 'deadline-copy';
+      const [who = race.title, detail = ''] = race.title.split(' · ');
+      const delayMatch = detail.match(/\(([^)]+)\)/);
+      const cleanDetail = detail.replace(/\s*\([^)]+\)/, '');
+      const headline = document.createElement('strong');
+      headline.textContent = who + (race.path === 'tech' ? ' · Spaceship' : race.path === 'economic' ? ' · World Bank' : ' · UN Assembly');
+      const sub = document.createElement('small');
+      const shortDetail = cleanDetail.replace(/^(Ship|World Bank|UN Assembly)\s+/i, '');
+      const capDetail = shortDetail ? shortDetail[0]!.toUpperCase() + shortDetail.slice(1) : cleanDetail;
+      sub.textContent = capDetail + (delayMatch ? ' · ' + delayMatch[1] : '');
+      copy.append(headline, sub);
+      button.append(icon, copy);
+      if (race.turn !== undefined) {
+        const turn = document.createElement('span');
+        turn.className = 'deadline-turn';
+        turn.textContent = 'T' + race.turn;
+        button.append(turn);
+      }
       button.onclick = () => {
         this.open(race.path, button);
         document.getElementById('rival-races-heading')!.focus();
       };
-      container.append(button);
+      group.append(button);
     }
+    container.append(group);
   }
 
   private showRaces(races: RivalDeadline[]) {

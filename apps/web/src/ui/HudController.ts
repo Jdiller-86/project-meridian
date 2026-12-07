@@ -438,33 +438,54 @@ export class HudController {
     this.alertsState = this.state;
     const nav = document.getElementById('turn-alerts')!;
     nav.replaceChildren();
-    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman || isEliminated(this.state, this.human)) return;
+    const cityBtn = document.getElementById('btn-city-overview') as HTMLButtonElement | null;
+    if (this.state.winner || !this.state.civs[this.state.activeCivIndex]?.isHuman || isEliminated(this.state, this.human)) {
+      if (cityBtn) cityBtn.hidden = true;
+      return;
+    }
+    const cities = Object.values(this.state.cities).filter(city => city.ownerCivId === this.human.id);
+    if (cityBtn) {
+      cityBtn.hidden = !cities.length;
+      cityBtn.textContent = 'Cities (' + cities.length + ')';
+      cityBtn.onclick = () => this.cityOverview.open();
+    }
+    this.victory.addRivalAlerts(nav);
+    const opponents = wartimeOpponents(this.state, this.human.id);
+    if (opponents.length) {
+      const warGroup = document.createElement('div');
+      warGroup.className = 'alert-group alert-wars';
+      for (const rival of opponents) {
+        const alert = document.createElement('button');
+        alert.type = 'button';
+        alert.className = 'war-status';
+        const icon = document.createElement('img');
+        icon.className = 'war-icon';
+        icon.src = '/assets/ui/actions/frames/attack.png';
+        icon.alt = '';
+        const text = document.createElement('span');
+        text.textContent = 'At war with ' + CIVS_BY_ID[rival.templateId]!.name;
+        alert.append(icon, text);
+        alert.onclick = () => {
+          this.victory.close();
+          this.diplomacy.open(rival.id);
+        };
+        const row = document.createElement('div');
+        row.className = 'codex-action-row';
+        row.append(alert, codexBook('civs/' + rival.templateId));
+        warGroup.append(row);
+      }
+      nav.append(warGroup);
+    }
+    const actionGroup = document.createElement('div');
+    actionGroup.className = 'alert-group alert-actions';
     const add = (label: string, action: () => void) => {
       const button = document.createElement('button');
+      button.type = 'button';
       button.textContent = label;
       button.onclick = action;
-      nav.append(button);
+      actionGroup.append(button);
       return button;
     };
-    this.victory.addRivalAlerts(nav);
-    const cities = Object.values(this.state.cities).filter(city => city.ownerCivId === this.human.id);
-    if (cities.length) {
-      const overview = add('Cities (' + cities.length + ')', () => this.cityOverview.open());
-      overview.id = 'btn-city-overview';
-      overview.setAttribute('aria-haspopup','dialog');
-      overview.setAttribute('aria-controls','city-overview');
-    }
-    for (const rival of wartimeOpponents(this.state, this.human.id)) {
-      const alert = add('At war with ' + CIVS_BY_ID[rival.templateId]!.name, () => {
-        this.victory.close();
-        this.diplomacy.open(rival.id);
-      });
-      alert.classList.add('war-status');
-      const row = document.createElement('div');
-      row.className = 'codex-action-row';
-      row.append(alert, codexBook('civs/' + rival.templateId));
-      nav.append(row);
-    }
     const refits = unitUpgradeRoster(this.state, this.human.id);
     if (refits.length) {
       const ready = refits.filter(order => !order.reason).length;
@@ -502,6 +523,7 @@ export class HudController {
           this.actions.onSelectUnit(u.id, u.pos),
         );
     }
+    if (actionGroup.childElementCount) nav.append(actionGroup);
   }
   openCityModal(cityId: string, opener?: HTMLElement): void {
     this.closeSurvey();

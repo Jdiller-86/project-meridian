@@ -130,7 +130,10 @@
       </section>
       <aside class="hud-side" tabindex="0" aria-label="Combat and turn alerts">
         <button id="btn-diplomacy-inbox" type="button" class="hud-btn" aria-haspopup="dialog" aria-controls="diplomacy" hidden><img src="/assets/ui/chrome/sealed-dispatch.webp" alt="" width="27" height="24" /><strong></strong><span></span></button>
-        <button id="btn-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img src="/assets/events/chronicle.webp" alt="" /><span>Event history</span></button>
+        <div class="hud-rail-tools" role="group" aria-label="Empire ledger">
+          <button id="btn-city-overview" type="button" class="hud-btn" aria-haspopup="dialog" aria-controls="city-overview" hidden>Cities (0)</button>
+          <button id="btn-history" class="hud-btn" aria-haspopup="dialog" aria-controls="event-history"><img src="/assets/events/chronicle.webp" alt="" /><span>Event history</span></button>
+        </div>
         <section id="loyalty-key" hidden aria-label="Map influence survey"><strong id="loyalty-map-title"></strong>
           <ul id="loyalty-map-claims"></ul><button class="hud-btn" id="loyalty-return">City report</button>
           <button class="hud-btn" id="loyalty-done">Close survey</button></section>

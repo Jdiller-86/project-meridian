@@ -62,8 +62,20 @@
   #event-rewards { grid-area:4/1/auto/-1; text-align:center; }
 }
 #turn-alerts button.war-status {
-  color: #51251e; background-color: #eddbb7;
-  font-size: .95rem; font-weight: 700; min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #5a1f16;
+  background-color: transparent;
+  font-size: .85rem;
+  font-weight: 700;
+  min-height: 34px;
+}
+#turn-alerts button.war-status .war-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex: none;
 }
 #diplomacy { width: min(910px, 96vw); color: #34291c; }
 .dip-book { overflow: auto; max-height: calc(94dvh - 44px); padding: 0 clamp(5px, 1.7vw, 20px) 10px; }
