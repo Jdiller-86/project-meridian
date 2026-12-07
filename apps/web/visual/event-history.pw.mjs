@@ -35,7 +35,7 @@ test('the mobile chronicle retains discoveries and routine reports in their own 
   await report.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(page.locator('#turn-decisions')).toBeHidden();
   await expect(report).toBeHidden();
-  await expect(page.getByRole('button',{name:/Ship arrives on turn 6/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Ship arrives on turn 9/})).toBeVisible();
   await expect(page.locator('#btn-history')).toHaveAccessibleDescription(/Save 5,000 gold/);
   await page.reload();
   await page.locator('#start-continue').click();

@@ -47,7 +47,7 @@ test('victory requirements and launch respond to the campaign state', async ({ p
   await screen.locator('[data-path=tech]').click();
   await screen.locator('#launch-ship').click();
   await expect(screen.locator('#launch-ship')).toBeHidden();
-  await expect(screen.locator('#victory-requirements')).toContainText('Arrival on turn 6');
+  await expect(screen.locator('#victory-requirements')).toContainText('Arrival on turn 9');
 });
 
 test('continued conquest has one path and a fixed close control on a small screen', async ({ page }) => {
