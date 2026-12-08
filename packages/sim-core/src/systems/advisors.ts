@@ -1,6 +1,6 @@
 import { buildThreatMap } from '../ai/tacticalMap.js';
 import { availableInsight } from './researchInsights.js';
-import { ECONOMIC_TARGET, economicWorth, isPlayerSeat } from './treasury.js';
+import { isPlayerSeat } from './treasury.js';
 import { isEliminated } from './victory.js';
 import {
   BUILDINGS_BY_ID,
@@ -408,10 +408,7 @@ export function councilBriefing(state: GameState): Record<AdvisorOffice, Advice>
       const purchase = post === exposed ? affordableDefender(human, units) : undefined;
       if (purchase) {
         const gold = productionGoldPrice(human, { kind: 'unit', id: purchase.id }, 0);
-        const fundingAtRisk = economicWorth(human) >= ECONOMIC_TARGET && economicWorth(human) - gold < ECONOMIC_TARGET &&
-          cities.some(c => c.productionQueue[0]?.id === 'world_bank');
-        const consequence = fundingAtRisk ? 'That would pause the World Bank until the treasury recovers.' :
-          post.productionQueue.length ? 'The workshop keeps its current order.' : 'The unit can defend the city this turn.';
+        const consequence = post.productionQueue.length ? 'The workshop keeps its current order.' : 'The unit can defend the city this turn.';
         propose(military,
           `Recruit a ${purchase.name} in ${post.name} immediately for ${gold} gold. ${consequence}`,
           `Recruit ${purchase.name} · ${gold} gold`,

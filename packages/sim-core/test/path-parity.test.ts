@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE, BUILDINGS_BY_ID, GOVERNMENTS, GOVERNMENTS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  applyCommand, computeCityYields, cultureOutput, ECONOMIC_TARGET, economicWorth, getProductionItemCost, investmentCredit,
+  applyCommand, computeCityYields, cultureOutput, getProductionItemCost,
   governmentPerk, governmentYield, pairKey, reformTurnsLeft, researchCost, traditionTurnsLeft, restoreGameState, runAiTurn, victoryProgress,
 } from '../src/index.js';
 import { established, stagesEarned } from './established.js';
@@ -118,30 +118,15 @@ describe('government perks', () => {
     });
 });
 
-describe('economic investment', () => {
-  it('counts half of rushed buildings toward the economic goal, up to the cap', () => {
+describe('economic standing progress', () => {
+  it('advances monotonically from Standing to World Bank charter to open branches', () => {
     const { state, civ, city } = setup();
-    civ.gold = 2000;
-    city.productionQueue = [{ kind: 'building', id: 'temple' }]; city.buildings = [];
-    city.productionProgress = 0;
-    const { nextState, events } = applyCommand(state, { type: 'RUSH_BUY', cityId: city.id });
-    expect(events[0]).toMatchObject({ type: 'PRODUCTION_RUSHED' });
-    const paid = (events.find(e => e.type === 'PRODUCTION_RUSHED') as { costGold: number }).costGold;
-    const rich = nextState.civs[0]!;
-    expect(rich.investedGold).toBe(paid);
-    expect(economicWorth(rich)).toBe(rich.gold + Math.floor(paid * BALANCE.economy.investmentPercent / 100));
-    rich.investedGold = 10 * ECONOMIC_TARGET;
-    expect(investmentCredit(rich)).toBe(Math.floor(ECONOMIC_TARGET * BALANCE.economy.investmentCapPercent / 100));
-    rich.gold = ECONOMIC_TARGET - investmentCredit(rich);
-    expect(victoryProgress(nextState, rich).economic).toBe(1);
-  });
-
-  it('does not count rushed units', () => {
-    const { state, civ, city } = setup();
-    civ.gold = 2000;
-    city.productionQueue = [{ kind: 'unit', id: 'warrior' }];
-    city.productionProgress = 0;
-    expect(applyCommand(state, { type: 'RUSH_BUY', cityId: city.id }).nextState.civs[0]!.investedGold).toBeUndefined();
+    civ.economicStanding = BALANCE.standing.target / 2;
+    expect(victoryProgress(state, civ).economic).toBeCloseTo(0.3, 4);
+    civ.economicStanding = BALANCE.standing.target;
+    expect(victoryProgress(state, civ).economic).toBeCloseTo(0.6, 4);
+    city.wonders = ['world_bank'];
+    expect(victoryProgress(state, civ).economic).toBeCloseTo(0.7, 4);
   });
 });
 

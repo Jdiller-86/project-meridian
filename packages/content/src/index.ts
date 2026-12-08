@@ -58,7 +58,7 @@ export const scenarioById = (id: string) => SCENARIOS.find(s => s.id === id);
 export const VICTORY_STAGES = z.record(z.enum(['domination', 'tech', 'economic', 'cultural']), z.array(z.object({
   id: z.string().min(1), label: z.string().min(1), hint: z.string().min(1), target: z.number().int().positive(),
   metric: z.enum(['cities','foreignCapital','cityShare','writing','university','rocketry','apollo','modules',
-    'gold','commerce','banking','cityCulture','milestones','democracy']),
+    'tradeRoute','standingPercent','industrialCity','worldBank','branch','cityCulture','milestones','democracy']),
   /** One-time grant when the stage is first earned. */
   reward: z.object({ gold: z.number().int().positive().optional(), science: z.number().int().positive().optional() }).strict().optional(),
 })).min(1)).parse(victoryStages);
@@ -122,12 +122,32 @@ export const BALANCE = z.object({
   }).strict(),
   economy: z.object({
     bankruptcySalesPerTurn: points, interestBalanceCap: points, starvation: z.boolean(), starvationGraceTurns: turns,
-    /** Treasury an economic victory requires (with the World Bank). */
-    victoryGold: points,
-    /** Share of gold invested in buildings, earthworks and railways that counts toward the economic goal. */
-    investmentPercent: percent,
-    /** Most the investment credit can contribute, as a share of the goal. */
-    investmentCapPercent: percent,
+  }).strict(),
+  /** Economic Standing accrual per turn and target for chartering the World Bank. */
+  standing: z.object({
+    target: points,
+    foreignRoute: points,
+    partnerBonus: points,
+    domesticRoute: points,
+    luxury: points,
+    strategic: points,
+    industrialCity: points,
+    bank: points,
+    market: points,
+  }).strict(),
+  /** World Bank branch opening costs, modifiers, timers, and victory slack. */
+  branch: z.object({
+    baseGold: points,
+    goldPerTargetCity: points,
+    opinionDiscountPercent: percent,
+    allyDiscountPercent: percent,
+    hostileSurchargePercent: percent,
+    embargoSurchargePercent: percent,
+    openTurns: points,
+    embargoDelayTurns: points,
+    maxDelayTurns: points,
+    expelCooldownTurns: points,
+    slack: z.object({ small: turns, large: turns }).strict(),
   }).strict(),
   /** Each met, surviving rival that knows a discovery cuts its cost by diffusionPercent, for up to diffusionRivals rivals. */
   /** spaceshipFlightTurns: turns a launched ship flies before a technology victory. */
@@ -168,7 +188,7 @@ export const BALANCE = z.object({
     yieldGrowthPercent: z.array(z.number().min(0).max(10)).length(4),
   }).strict(),
   loyalty: z.object({ pressureRadius: points, pressureFactor: z.number().positive(), capturedCapitalDrain: turns }).strict(),
-  embargo: z.object({ durationTurns: points, bankDelayTurns: points, maxBankDelayTurns: points, tradeIncomePenaltyPercent: percent }).strict(),
+  embargo: z.object({ durationTurns: points, tradeIncomePenaltyPercent: percent }).strict(),
   coalition: z.object({ rivalOpinionBonus: turns, leaderOpinionPenalty: turns, reparationsTurns: points }).strict(),
   peace: z.object({ minimumWarTurns: turns, pileOnTurns: turns, conquerorHoldoutShare: percent, goldPerPoint: points, capitulateGrace: turns }).strict(),
   warScore: z.object({ unitKill: points, armyKill: points, cityCapture: points, capitalCapture: points }).strict(),

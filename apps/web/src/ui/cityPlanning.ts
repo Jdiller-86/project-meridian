@@ -1,6 +1,6 @@
 import { BUILDINGS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  ECONOMIC_TARGET, economicWorth, productionRate, turnsToFinish, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
+  productionRate, turnsToFinish, caravanDestinations, caravanReturns, caravanService, computeCityYields, foodToGrow, getAvailableBuilds,
   getProductionItemCost, growthPlots, isProductionAvailable, productionBlock, railwayQuote,
   type City, type Civilization, type GameState,
 } from '@meridian/sim-core';
@@ -32,12 +32,6 @@ export function productionForecast(state: GameState, city: City, civ: Civilizati
     const blocked = productionBlock(state,city,item);
     if (blocked === 'unavailable')
       return {label:name, detail:'Unavailable. This order leaves the queue next turn.', turns:null, needsOrder:true};
-    if (item.id === 'world_bank') {
-      const shortfall = (ECONOMIC_TARGET - economicWorth(civ)).toLocaleString('en-US');
-      const remaining = BUILDINGS_BY_ID.world_bank!.cost - (city.bankTurns ?? 0);
-      return {label:name, detail:'Paused. Save ' + shortfall + ' more gold to resume the final ' +
-        remaining + (remaining === 1 ? ' turn.' : ' turns.'), turns:null, needsOrder:false};
-    }
     const missing = missingSupply(state,civ.id,item).map(id => supplyDetails(state,civ,id));
     if (missing.length) {
       const reason = ['Paused. Needs ' + missing.map(d=>d.name).join(', ') + '.', ...missing.map(d=>d.cause)].filter(Boolean).join(' ');
@@ -48,7 +42,7 @@ export function productionForecast(state: GameState, city: City, civ: Civilizati
     return {label:name, detail:'Paused. ' + reason, turns:null, needsOrder:true};
   }
   const rate = productionRate(civ,item.id,output);
-  const progress = item.id === 'world_bank' ? city.bankTurns ?? 0 : city.productionProgress;
+  const progress = city.productionProgress;
   const cost = getProductionItemCost(item.kind,item.id,civ);
   const turns = turnsToFinish(cost,progress,rate);
   return {label:name, detail:turns === null ? 'Paused. This city has no production.' : '',

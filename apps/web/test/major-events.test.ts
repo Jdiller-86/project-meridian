@@ -22,14 +22,14 @@ it('quietly records routine progress and preserves the path only for significant
   const {before,state,human,rival} = campaign();
   const batch: SimEvent[] = [
     {type:'GREAT_PERSON',civId:human.id},
-    {type:'VICTORY_STAGES_EARNED',civId:human.id,stageIds:['first_milestone','large_reserve','first_reserve']},
+    {type:'VICTORY_STAGES_EARNED',civId:human.id,stageIds:['first_milestone','charter_bank','first_route']},
     {type:'VICTORY_STAGES_EARNED',civId:rival.id,stageIds:['rival_capital']},
   ];
   const {notices,records} = campaignEvents(before,state,batch);
   expect(notices).toEqual([]);
   expect(records.every(row=>row.passiveRecap)).toBe(true);
-  expect(records.filter(row=>row.victoryPath)).toMatchObject([{victoryPath:'economic',victoryStage:true,body:'Save 5,000 gold',civIds:[human.id]}]);
-  expect(records.find(row=>row.body === 'Save 100 gold')?.victoryPath).toBeUndefined();
+  expect(records.filter(row=>row.victoryPath)).toMatchObject([{victoryPath:'economic',victoryStage:true,body:'Charter the World Bank',civIds:[human.id]}]);
+  expect(records.find(row=>row.body === 'Open a trade route')?.victoryPath).toBeUndefined();
   expect(records.some(row=>row.body === 'Earn a cultural milestone')).toBe(false);
   expect(restoreHistory(records,state)).toEqual(records);
   const seat = state.civs.findIndex(c=>c.id === rival.id);

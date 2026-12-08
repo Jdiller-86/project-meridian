@@ -557,10 +557,10 @@ export class IsoMapView {
       TileYieldOverlay.load(app.renderer),
       atlas('ui/resources'),
       Promise.all(
-        ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon', 'unit-marker'].map(
+        ['city_ribbon', 'progress_track', 'progress_fill', 'city-seal', 'city-seal-ribbon', 'unit-marker', 'branch-marker'].map(
           (name) => Assets.load<Texture>({
             src: '/assets/ui/chrome/' + name + '.png',
-            data: { autoGenerateMipmaps: name.startsWith('city-seal') },
+            data: { autoGenerateMipmaps: name.startsWith('city-seal') || name === 'branch-marker' },
           }),
         ),
       ),
@@ -2391,7 +2391,18 @@ export class IsoMapView {
             loss = city.loyaltyLoss ?? 0;
           }
           const deadline = raceLabels.get(coordKey);
-          const sig = `${this.strategic}:${deadline ?? ''}:${city.ownerCivId}:${city.loyalty}:${loss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
+          const hostedBranches: { ownerId: string; open: boolean }[] = [];
+          if (city.isCapital) {
+            for (const [dKey, pair] of Object.entries(this.state.diplomacy)) {
+              if (!pair.branches || !dKey.split('/').includes(city.ownerCivId)) continue;
+              for (const [ownerId, b] of Object.entries(pair.branches)) {
+                if (ownerId !== city.ownerCivId) hostedBranches.push({ ownerId, open: b.status === 'open' });
+              }
+            }
+            hostedBranches.sort((a, b) => a.ownerId.localeCompare(b.ownerId));
+          }
+          const branchSig = hostedBranches.map((b) => `${b.ownerId}:${b.open ? 1 : 0}`).join(',');
+          const sig = `${this.strategic}:${deadline ?? ''}:${branchSig}:${city.ownerCivId}:${city.loyalty}:${loss}:${city.name}:${city.population}:${city.productionProgress}:${activeItem?.id ?? ''}`;
           let banner = this.cityBanners.get(key);
           if (banner && this.cityBannerSig.get(key) !== sig) {
             this.world.removeChild(banner);
@@ -2465,6 +2476,20 @@ export class IsoMapView {
             });
             ribbon.scale.set(paperScale);
             banner.addChildAt(ribbon, 0);
+            if (hostedBranches.length && this.chrome[6]) {
+              const markerTex = this.chrome[6];
+              const step = 18;
+              const startX = -((hostedBranches.length - 1) * step) / 2;
+              for (const [idx, b] of hostedBranches.entries()) {
+                const badge = new Sprite(markerTex);
+                badge.anchor.set(0.5);
+                badge.scale.set(16 / Math.max(markerTex.orig.width, markerTex.orig.height));
+                badge.tint = this.civColor(b.ownerId);
+                badge.alpha = b.open ? 1 : 0.65;
+                badge.position.set(startX + idx * step, -20);
+                banner.addChild(badge);
+              }
+            }
             const left = -(badgeWidth + 3 + nameTxt.width) / 2;
             // The seal and its owner-colored ribbons share an anchor at the center of the enamel.
             for (const [texture, tint] of [

@@ -112,6 +112,8 @@ export const BuildingDefSchema = z.object({
     /** Turns the venue rests after each performance. */
     cooldownTurns: z.number().int().nonnegative() }).strict().optional(),
   requiresOwnedTerrain: TerrainIdSchema.optional(),
+  /** Requires the civilization to have reached BALANCE.standing.target Economic Standing. */
+  requiresStanding: z.boolean().optional(),
   /** A later building that does this one's job: once the later one can be built, this one leaves the build list. */
   replaces: z.string().min(1).optional(),
   maintenance: z.number().int().min(0),

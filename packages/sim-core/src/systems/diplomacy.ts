@@ -4,7 +4,8 @@ import { BALANCE, ESPIONAGE, CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID, UNITS_B
 import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/types.js';
 import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId, WarAim } from '../state/types.js';
 import { getNeighbors8, getTileIndex } from '../grid/iso.js';
-import { canFundAiExpense, ECONOMIC_TARGET, economicWorth, isPlayerSeat } from './treasury.js';
+import { canFundAiExpense, isPlayerSeat } from './treasury.js';
+import { branchPrice, branchState, economicClock, hasWorldBank } from './standing.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
@@ -70,27 +71,95 @@ export function embargoBlock(state: GameState, civId: string, targetCivId: strin
   if (pair.status === 'alliance') return 'Break your alliance before imposing an embargo.';
   if ((pair.embargoes?.[civId] ?? 0) > state.turn) return 'An embargo is already in effect.';
 }
-export function resolveEmbargo(state: GameState, civId: string, targetCivId: string): SimEvent {
+export function resolveEmbargo(state: GameState, civId: string, targetCivId: string): SimEvent[] {
   const reason = embargoBlock(state, civId, targetCivId);
-  if (reason) return { type: 'COMMAND_REJECTED', commandType: 'EMBARGO', reason };
+  if (reason) return [{ type: 'COMMAND_REJECTED', commandType: 'EMBARGO', reason }];
   const key = pairKey(civId, targetCivId);
   const pair = (state.diplomacy[key] ??= relation(state, civId, targetCivId));
   const untilTurn = state.turn + BALANCE.embargo.durationTurns;
   pair.embargoes = { ...pair.embargoes, [civId]: untilTurn };
   pair.deals = [];
   remember(state, targetCivId, civId, 'embargoed', -3, BALANCE.embargo.durationTurns);
-  let bankDelayed = false;
-  const bankCity = Object.values(state.cities).find(c => c.ownerCivId === targetCivId && c.productionQueue[0]?.id === 'world_bank');
-  if (bankCity && (bankCity.bankTurns ?? 0) > 0 && (bankCity.bankDelayTotal ?? 0) < BALANCE.embargo.maxBankDelayTurns) {
-    const delay = Math.min(BALANCE.embargo.bankDelayTurns, bankCity.bankTurns!, BALANCE.embargo.maxBankDelayTurns - (bankCity.bankDelayTotal ?? 0));
+  const events: SimEvent[] = [{ type: 'EMBARGO_DECLARED', civId, targetCivId, untilTurn }];
+  const opening = pair.branches?.[targetCivId];
+  if (opening?.status === 'opening' && opening.readyTurn !== undefined) {
+    const cap = BALANCE.branch.maxDelayTurns;
+    const delay = Math.min(BALANCE.branch.embargoDelayTurns, cap - (opening.delayTotal ?? 0));
     if (delay > 0) {
-      bankCity.bankTurns = Math.max(0, bankCity.bankTurns! - delay);
-      bankCity.productionProgress = bankCity.bankTurns;
-      bankCity.bankDelayTotal = (bankCity.bankDelayTotal ?? 0) + delay;
-      bankDelayed = true;
+      opening.readyTurn += delay;
+      opening.delayTotal = (opening.delayTotal ?? 0) + delay;
+      events.push({ type: 'BRANCH_DELAYED', civId: targetCivId, targetCivId: civId, newTurn: opening.readyTurn });
     }
   }
-  return { type: 'EMBARGO_DECLARED', civId, targetCivId, untilTurn, ...(bankDelayed ? { bankDelayed } : {}) };
+  return events;
+}
+
+export function branchBlock(state: GameState, civId: string, targetCivId: string): string | undefined {
+  if (civId === targetCivId) return 'Cannot open a branch in your own capital.';
+  const actor = state.civs.find((c) => c.id === civId);
+  const target = state.civs.find((c) => c.id === targetCivId);
+  if (!actor || !target || actor.templateId === 'barbarians' || target.templateId === 'barbarians' ||
+      isEliminated(state, actor) || isEliminated(state, target)) return 'Invalid branch target.';
+  if (!hasWorldBank(state, civId)) return 'Charter the World Bank in your capital first.';
+  const pair = relation(state, civId, targetCivId);
+  if (!pair.met) return 'You have not met this civilization.';
+  if (pair.status === 'war') return 'Make peace before opening a branch.';
+  const existing = pair.branches?.[civId];
+  if (existing?.status === 'open') return 'A World Bank branch is already open here.';
+  if (existing?.status === 'opening') return 'A World Bank branch is already opening here.';
+  if ((pair.branchExpelledUntil?.[civId] ?? 0) > state.turn) {
+    return 'Expelled recently; may reopen on turn ' + pair.branchExpelledUntil![civId] + '.';
+  }
+  const cost = branchPrice(state, civId, targetCivId);
+  if (actor.gold < cost) return `Need ${cost} gold to open a branch (have ${Math.floor(actor.gold)}).`;
+}
+
+export function resolveOpenBranch(state: GameState, civId: string, targetCivId: string): SimEvent[] {
+  const reason = branchBlock(state, civId, targetCivId);
+  if (reason) return [{ type: 'COMMAND_REJECTED', commandType: 'OPEN_BRANCH', reason }];
+  const actor = state.civs.find((c) => c.id === civId)!;
+  const cost = branchPrice(state, civId, targetCivId);
+  actor.gold -= cost;
+  const key = pairKey(civId, targetCivId);
+  const pair = (state.diplomacy[key] ??= relation(state, civId, targetCivId));
+  const readyTurn = state.turn + BALANCE.branch.openTurns;
+  pair.branches = { ...pair.branches, [civId]: { status: 'opening', readyTurn } };
+  return [
+    { type: 'BRANCH_OPENING', civId, targetCivId, costGold: cost, readyTurn },
+    { type: 'GLOBAL_ALERT', civId, project: 'world_bank_branch', turn: readyTurn, targetCivId },
+  ];
+}
+
+export function closeBranchBlock(state: GameState, civId: string, targetCivId: string): string | undefined {
+  if (civId === targetCivId) return 'Invalid branch owner.';
+  const host = state.civs.find((c) => c.id === civId);
+  const owner = state.civs.find((c) => c.id === targetCivId);
+  if (!host || !owner || host.templateId === 'barbarians' || owner.templateId === 'barbarians' ||
+      isEliminated(state, host) || isEliminated(state, owner)) return 'Invalid branch target.';
+  const pair = relation(state, civId, targetCivId);
+  const existing = pair.branches?.[targetCivId];
+  if (!existing) return 'No World Bank branch from this court is present.';
+  if (existing.status === 'open') return 'Established World Bank branches cannot be expelled.';
+}
+
+export function resolveCloseBranch(state: GameState, civId: string, targetCivId: string): SimEvent {
+  const reason = closeBranchBlock(state, civId, targetCivId);
+  if (reason) return { type: 'COMMAND_REJECTED', commandType: 'CLOSE_BRANCH', reason };
+  const key = pairKey(civId, targetCivId);
+  const pair = (state.diplomacy[key] ??= relation(state, civId, targetCivId));
+  delete pair.branches![targetCivId];
+  if (Object.keys(pair.branches!).length === 0) delete pair.branches;
+  pair.branchExpelledUntil = { ...pair.branchExpelledUntil, [targetCivId]: state.turn + BALANCE.branch.expelCooldownTurns };
+  const opinion = Object.values(relationshipFactors(state, targetCivId, civId)).reduce((a, b) => a + b, 0);
+  const penalty = -Math.min(5, 3 + Math.max(0, Math.floor(opinion / 3)));
+  remember(state, targetCivId, civId, 'expelled_branch', penalty, BALANCE.branch.expelCooldownTurns + 10);
+  for (const third of state.civs) {
+    if (third.id === civId || third.id === targetCivId || third.templateId === 'barbarians' || isEliminated(state, third)) continue;
+    if (branchState(state, third.id, civId)) {
+      remember(state, third.id, civId, 'expelled_branch', -2, BALANCE.branch.expelCooldownTurns + 5);
+    }
+  }
+  return { type: 'BRANCH_CLOSED', civId: targetCivId, targetCivId: civId, reason: 'expelled' };
 }
 export function vetoUnBlock(state: GameState, civId: string, targetCivId: string): string | undefined {
   if (civId === targetCivId) return 'Cannot veto your own assembly.';
@@ -181,8 +250,9 @@ export function surpriseWarReactions(state: GameState, aggressor: string, victim
 export function isRunawayLeader(state: GameState, observer: Civilization, candidate: Civilization): boolean {
   if (observer.id === candidate.id || candidate.templateId === 'barbarians' || isEliminated(state, candidate)) return false;
   if (!relation(state, observer.id, candidate.id).met) return false;
+  const clock = economicClock(state, candidate.id);
   const publicClock = candidate.arrivalTurn !== undefined || candidate.unAssemblyTurn !== undefined ||
-    Object.values(state.cities).some(c => c.ownerCivId === candidate.id && c.productionQueue[0]?.id === 'world_bank');
+    (clock !== undefined && clock.remaining <= 2);
   const threat = publicClock || (hasCourtIntel(state, observer, candidate) && isVictoryThreat(state, candidate, observer));
   if (!threat) return false;
   // Don't treat a rival as a runaway if observer itself is already on a public clock or ahead.
@@ -362,9 +432,14 @@ export function alarmTriggers(state: GameState, civ: Civilization, observer?: Ci
   else if (civ.spaceshipModules.length >= 3) triggers.push(civ.spaceshipModules.length + ' spaceship modules');
   if (civ.unAssemblyTurn !== undefined) triggers.push('a UN Assembly vote');
   if (intel && civ.culturalMilestones >= CULTURAL_TARGET - 3) triggers.push(civ.culturalMilestones + ' cultural milestones');
-  if (intel && economicWorth(civ) >= ECONOMIC_TARGET * 0.75) triggers.push('a net worth of ' + Math.floor(economicWorth(civ)).toLocaleString('en-US') + ' gold');
+  if (intel && (civ.economicStanding ?? 0) >= BALANCE.standing.target * 0.9) {
+    triggers.push('Economic Standing of ' + Math.floor(civ.economicStanding ?? 0).toLocaleString('en-US'));
+  }
+  const clock = economicClock(state, civ.id);
+  if (clock && clock.remaining <= 2) {
+    triggers.push(`a World Bank needing ${clock.remaining} more ${clock.remaining === 1 ? 'branch' : 'branches'}`);
+  }
   const own = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
-  if (own.some(c => c.productionQueue[0]?.id === 'world_bank')) triggers.push('World Bank construction');
   if (own.some(c => c.wonders?.includes('apollo_program') &&
     (!observer || hasBit(observer.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width))))) triggers.push('the Apollo Program');
   return triggers;
@@ -391,12 +466,14 @@ export function recordRivalAlarm(state: GameState, civ: Civilization): SimEvent[
  */
 export function isVictoryThreat(state: GameState, civ: Civilization, observer?: Civilization): boolean {
   const progress = victoryProgress(state, civ);
+  const clock = economicClock(state, civ.id);
   return civ.arrivalTurn !== undefined || civ.unAssemblyTurn !== undefined || civ.spaceshipModules.length >= 3 ||
+    (clock !== undefined && clock.remaining <= 2) ||
     (hasCourtIntel(state, observer, civ) && (progress.cultural >= 0.5 || progress.economic >= 0.75)) || progress.capitalGoal >= 0.75 || progress.domination >= 0.75 ||
     progress.tech >= 0.75 ||
     Object.values(state.cities).some(c => c.ownerCivId === civ.id &&
-      // The World Bank broadcasts construction and the standings identify the UN's owner.
-      (c.wonders?.includes('united_nations') || c.productionQueue[0]?.id === 'world_bank' ||
+      // The standings identify the UN's owner and chartered World Banks.
+      (c.wonders?.includes('united_nations') ||
        (c.wonders?.includes('apollo_program') && (!observer || hasBit(observer.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width))))));
 }
 
@@ -611,6 +688,7 @@ export function validateDealTerms(state: GameState, from: string, to: string, te
   if (pair.status === 'war') return 'Make peace before opening trade.';
   const valid = (side: DealSide, owner: string, treasury: number) =>
     side && (side.charts === undefined || typeof side.charts === 'boolean') &&
+    (side.liftEmbargo === undefined || typeof side.liftEmbargo === 'boolean') &&
     Number.isSafeInteger(side.gold) && side.gold >= 0 && side.gold <= treasury &&
     Array.isArray(side.resources) && new Set(side.resources).size === side.resources.length &&
     side.resources.every(id => Object.hasOwn(RESOURCES_BY_ID, id) && RESOURCES_BY_ID[id]!.category !== 'bonus' &&
@@ -619,8 +697,12 @@ export function validateDealTerms(state: GameState, from: string, to: string, te
     return 'Each court can offer only its available gold and connected resources.';
   if ((offer.gold && request.gold) || offer.resources.some(id => request.resources.includes(id)))
     return 'Place each item on only one side of the table.';
-  if (!offer.gold && !request.gold && !offer.resources.length && !request.resources.length && !offer.charts && !request.charts)
-    return 'Choose gold, charts or a resource to begin.';
+  if (offer.liftEmbargo && !((pair.embargoes?.[from] ?? 0) > state.turn))
+    return 'You do not have an active embargo against this court.';
+  if (request.liftEmbargo && !((pair.embargoes?.[to] ?? 0) > state.turn))
+    return 'This court does not have an active embargo against you.';
+  if (!offer.gold && !request.gold && !offer.resources.length && !request.resources.length && !offer.charts && !request.charts && !offer.liftEmbargo && !request.liftEmbargo)
+    return 'Choose gold, charts, lifting an embargo, or a resource to begin.';
   const givingTiles = offer.charts ? newChartTiles(state, source, target) : 0;
   const askingTiles = request.charts ? newChartTiles(state, target, source) : 0;
   if ((offer.charts && !givingTiles) || (request.charts && !askingTiles))
@@ -652,10 +734,14 @@ export function assessDeal(state: GameState, from: string, to: string, { offer, 
     const spare = availableResource(state, to, id, false) > 1;
     return strategic ? 18 : spare ? 12 : 24;
   };
+  const liftEmbargoAsk = request.liftEmbargo
+    ? (economicClock(state, from)?.remaining ?? 99) <= 2 ? 180 : 40
+    : 0;
+  const liftEmbargoOffer = offer.liftEmbargo ? 25 : 0;
   const giving = offer.resources.reduce((sum, id) =>
-    sum + valueFor(id, availableResource(state, to, id) === 0), offer.gold + chartPrice(givingTiles));
+    sum + valueFor(id, availableResource(state, to, id) === 0), offer.gold + chartPrice(givingTiles) + liftEmbargoOffer);
   const asking = request.resources.reduce((sum, id) =>
-    sum + askPrice(id), request.gold + chartPrice(askingTiles));
+    sum + askPrice(id), request.gold + chartPrice(askingTiles) + liftEmbargoAsk);
   const opinion = Object.values(relationshipFactors(state, to, from)).reduce((a, b) => a + b, 0);
   const premium = asking ? Math.min(4, Math.max(0, -opinion)) : 0;
   const shortfall = asking + premium - giving;
@@ -818,6 +904,17 @@ export function resolveDiplomacy(
     pair.warScore = {};
     pair.deals = [];
     delete pair.delegations;
+    // War cancels any in-progress branch openings in either direction (established branches remain open).
+    if (pair.branches) {
+      for (const [ownerId, b] of Object.entries(pair.branches)) {
+        if (b.status === 'opening') {
+          delete pair.branches[ownerId];
+          const hostId = ownerId === civId ? targetCivId : civId;
+          followUps.push({ type: 'BRANCH_CLOSED', civId: ownerId, targetCivId: hostId, reason: 'war' });
+        }
+      }
+      if (Object.keys(pair.branches).length === 0) delete pair.branches;
+    }
     followUps.push(...honorDefensivePacts(state, civId, targetCivId));
     if (state.pendingOffers?.length) {
       state.pendingOffers = state.pendingOffers.filter(
@@ -890,6 +987,14 @@ export function resolveDiplomacy(
     }
     supply(offer, civId, targetCivId, request.gold);
     supply(request, targetCivId, civId, offer.gold);
+    if (offer.liftEmbargo && pair.embargoes) {
+      delete pair.embargoes[civId];
+      if (Object.keys(pair.embargoes).length === 0) delete pair.embargoes;
+    }
+    if (request.liftEmbargo && pair.embargoes) {
+      delete pair.embargoes[targetCivId];
+      if (Object.keys(pair.embargoes).length === 0) delete pair.embargoes;
+    }
     if (earnsGoodwill(terms, offer.charts ? newChartTiles(state, source, rival) : 0))
       pair.giftTurns = { ...pair.giftTurns, [civId]: state.turn };
     if (offer.charts || request.charts) {

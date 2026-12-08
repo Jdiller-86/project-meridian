@@ -9,6 +9,19 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
+## Economic victory redesign · build then spend (`v2.7.0`)
+
+Replaced the 15,000-gold hoard goal and 8 funded turns with **Economic Standing** (`target: 3,400` from foreign/domestic trade routes, distinct partner bonus, distinct luxury/strategic resources, rail-connected coal-powered Factory cities, Markets, and Banks), a per-civilization **World Bank** capital wonder charter (`cost: 220`), and permanent **World Bank branches** in rival capitals (`baseGold: 750`, `+100/known city`, opinion/alliance discounts, hostility/embargo surcharges, `openTurns: 5`, capped embargo delay `maxDelayTurns: 6`, `CLOSE_BRANCH` expel of opening branches, and `liftEmbargo` trade deal terms).
+
+| Measure | Before (`v2.6.1`) | After (`v2.7.0`) | Target | Status |
+|---|---:|---:|---:|---|
+| Locked economist, Prince 6-civ (96 games, seeds 2026 & 7000) | 4–6% (0/96 banks) | **15.6%** (15/96; 12.5% / 18.8%) | 10–15% | Pass |
+| Economist funnel: charter reached | 0% | **57.3%** (median T130–134) | ≥ 30% | Pass |
+| AI-only rotated 200 games (seeds 5000–5199): economic share | 23.6% | **17.3%** (34/196) | 15–35% | Pass |
+| AI-only 200-game outcome & behavior gate | Pass | **Pass** (`0` failures) | Pass | Pass |
+| Tension (lead changes / photo finish / stopped victories / coalition wars) | 7.28 / 52.3% / 2.19 / 2.26 | **7.87 / 49.0% / 2.31 / 1.87** | ≥3 / ≥40% / ≥0.5 / 1–3 | Pass |
+| Rejected orders / average AI turn | 0 / 5.70 ms | **0 / 6.39 ms** | 0 / < 10 ms | Pass |
+
 ## Push-and-pull tension baseline & `v2.6.0` results (seeds 5000–5199)
 
 200 rotated AI-only games (6 civs, Prince, Continents 44×28):

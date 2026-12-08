@@ -6,7 +6,7 @@ import { renderEspionage } from './espionage.js';
 import { insightNote } from './insightNote.js';
 import { BALANCE, CIVS_BY_ID } from '@meridian/content';
 import {
-  assessPeace, assessTribute, canOfferAlliance, embargoBlock, offerBlock, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION, vetoUnBlock, warAimOptions,
+  assessPeace, assessTribute, branchBlock, branchPrice, branchState, canOfferAlliance, closeBranchBlock, embargoBlock, hasWorldBank, isEmbargoed, offerBlock, peaceBlock, tributeAmount, courtActionBlock, DELEGATION_COST, isEliminated, isPlayerSeat, relation, relationshipFactors, sharesCityLocations, TRADE_DURATION, vetoUnBlock, warAimOptions,
   type Civilization, type CourtAction, type GameCommand, type GameState, type GridCoord, type SimEvent,
 } from '@meridian/sim-core';
 import { describeSide, renderDealTable } from './dealTable.js';
@@ -295,6 +295,7 @@ export class DiplomacyScreen {
         embargoed: 'You imposed a trade embargo on them',
         vetoed_un: 'You vetoed their UN Assembly vote',
         refused_ally: 'You refused their call for allied support',
+        expelled_branch: 'You expelled their opening World Bank branch',
       })[m.kind] + ' (until turn ' + m.until + ').').join(' '),
     };
     const active = (Object.keys(reasons) as (keyof typeof factors)[]).filter(key => factors[key])
@@ -393,9 +394,51 @@ export class DiplomacyScreen {
       button.textContent = (pair.embargoes?.[human.id] ?? 0) > state.turn ? 'Embargo active' : 'Impose embargo';
       button.disabled = !!embBlocked;
       note.id = button.id + '-note';
-      note.textContent = embBlocked ?? ('Sever trade routes for ' + BALANCE.embargo.durationTurns + ' turns, cut their trade income, and delay World Bank progress.');
+      note.textContent = embBlocked ?? ('Sever trade routes for ' + BALANCE.embargo.durationTurns + ' turns, cut their trade income, raise their branch price, and delay an opening World Bank branch.');
       button.setAttribute('aria-describedby', note.id);
       button.onclick = () => this.issue({ ...parties, type: 'EMBARGO' }, 'Trade embargo imposed on ' + def.name + '.', 'dip-receipt');
+      row.append(button, note);
+      byId('dip-envoys').append(row);
+    }
+    if (hasWorldBank(state, human.id)) {
+      const existing = branchState(state, human.id, rival.id);
+      const blocked = branchBlock(state, human.id, rival.id);
+      const price = branchPrice(state, human.id, rival.id);
+      const row = document.createElement('div');
+      row.className = 'dip-envoy-row';
+      const button = document.createElement('button');
+      const note = document.createElement('p');
+      button.id = 'dip-open-branch';
+      button.type = 'button';
+      button.textContent = existing?.status === 'open'
+        ? 'World Bank branch open'
+        : existing?.status === 'opening'
+          ? 'Branch opening (turn ' + existing.readyTurn + ')'
+          : 'Open World Bank branch · ' + price.toLocaleString('en-US') + 'g';
+      button.disabled = !!blocked;
+      note.id = button.id + '-note';
+      const surcharge = isEmbargoed(state, human.id, rival.id) ? ' Includes embargo surcharge.' : '';
+      note.textContent = blocked ?? ('Open a permanent World Bank branch in ' + def.name + '’s capital over ' + BALANCE.branch.openTurns + ' turns.' + surcharge);
+      button.setAttribute('aria-describedby', note.id);
+      button.onclick = () => this.issue({ ...parties, type: 'OPEN_BRANCH' }, 'Opening a World Bank branch in ' + def.name + '’s capital.', 'dip-receipt');
+      row.append(button, note);
+      byId('dip-envoys').append(row);
+    }
+    const rivalBranch = branchState(state, rival.id, human.id);
+    if (rivalBranch) {
+      const expelBlocked = closeBranchBlock(state, human.id, rival.id);
+      const row = document.createElement('div');
+      row.className = 'dip-envoy-row';
+      const button = document.createElement('button');
+      const note = document.createElement('p');
+      button.id = 'dip-close-branch';
+      button.type = 'button';
+      button.textContent = rivalBranch.status === 'open' ? 'Rival World Bank branch open' : 'Expel opening branch';
+      button.disabled = !!expelBlocked;
+      note.id = button.id + '-note';
+      note.textContent = expelBlocked ?? ('Cancel ' + def.name + '’s opening World Bank branch and block reopening for ' + BALANCE.branch.expelCooldownTurns + ' turns (costs opinion).');
+      button.setAttribute('aria-describedby', note.id);
+      button.onclick = () => this.issue({ ...parties, type: 'CLOSE_BRANCH' }, 'Expelled ' + def.name + '’s opening World Bank branch.', 'dip-receipt');
       row.append(button, note);
       byId('dip-envoys').append(row);
     }

@@ -51,22 +51,22 @@ describe('Phase 3 bounded counterplay', () => {
     expect(capped.reason).toMatch(/hardened/i);
   });
 
-  it('embargo cuts target gold income and delays World Bank progress up to the cap', () => {
+  it('embargo cuts target gold income and delays an opening World Bank branch up to the cap', () => {
     const state = setupCivs(103);
     const [rome, egypt] = state.civs;
     const cap = Object.values(state.cities).find(c => c.ownerCivId === egypt!.id)!;
     cap.isCapital = true;
-    cap.productionQueue = [{ kind: 'wonder', id: 'world_bank' }];
-    cap.bankTurns = 4;
-    cap.productionProgress = 4;
+    cap.wonders = ['world_bank'];
+    const pair = state.diplomacy[pairKey(rome!.id, egypt!.id)]!;
+    const readyTurn = state.turn + BALANCE.branch.openTurns;
+    pair.branches = { [egypt!.id]: { status: 'opening', readyTurn } };
 
     const beforeGold = computeEmpireIncome(state, egypt!).gold;
     expect(embargoBlock(state, rome!.id, egypt!.id)).toBeUndefined();
     const res = applyCommand(state, { type: 'EMBARGO', civId: rome!.id, targetCivId: egypt!.id });
-    const ev = res.events.find(e => e.type === 'EMBARGO_DECLARED');
-    expect(ev).toBeTruthy();
-    if (ev && ev.type === 'EMBARGO_DECLARED') expect(ev.bankDelayed).toBe(true);
-    expect(res.nextState.cities[cap.id]!.bankTurns).toBe(4 - BALANCE.embargo.bankDelayTurns);
+    expect(res.events.find(e => e.type === 'EMBARGO_DECLARED')).toBeTruthy();
+    expect(res.events.find(e => e.type === 'BRANCH_DELAYED')).toBeTruthy();
+    expect(res.nextState.diplomacy[pairKey(rome!.id, egypt!.id)]!.branches![egypt!.id]!.readyTurn).toBe(readyTurn + BALANCE.branch.embargoDelayTurns);
     const afterGold = computeEmpireIncome(res.nextState, res.nextState.civs[1]!).gold;
     expect(afterGold).toBeLessThanOrEqual(beforeGold);
   });

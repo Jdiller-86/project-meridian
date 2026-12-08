@@ -26,7 +26,7 @@ export interface HistoryEntry {
   passiveRecap?: true;
 }
 
-const significantStages = new Set(['rival_capital','large_reserve','twelve_milestones','apollo','first_module']);
+const significantStages = new Set(['rival_capital','charter_bank','first_branch','twelve_milestones','apollo','first_module']);
 const victoryStageTitle = 'Victory path goals reached';
 
 export function openingHistory(state: GameState): HistoryEntry[] {

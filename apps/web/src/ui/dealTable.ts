@@ -1,5 +1,5 @@
 import { CIVS_BY_ID, RESOURCE_LIST, RESOURCES_BY_ID } from '@meridian/content';
-import { assessDeal, availableResource, isPlayerSeat, merchantOffer, newChartTiles, TRADE_DURATION, validateDealTerms, type Civilization, type DealSide, type DealTerms, type GameState, type ResourceId } from '@meridian/sim-core';
+import { assessDeal, availableResource, isPlayerSeat, merchantOffer, newChartTiles, relation, TRADE_DURATION, validateDealTerms, type Civilization, type DealSide, type DealTerms, type GameState, type ResourceId } from '@meridian/sim-core';
 import { entries } from './codexEntries.js';
 import { codexBook } from './codexLinks.js';
 import { holdingText, resourceHolding, resourceUse } from './resourceGuide.js';
@@ -8,6 +8,7 @@ export function describeSide(side: DealSide) {
   const items = side.resources.map(id => RESOURCES_BY_ID[id]!.name);
   if (side.gold) items.unshift(side.gold + ' gold');
   if (side.charts) items.push('survey charts');
+  if (side.liftEmbargo) items.push('lift embargo');
   return new Intl.ListFormat('en').format(items);
 }
 
@@ -49,6 +50,17 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     chartCount.textContent = tiles ? tiles + ' new ' + (tiles === 1 ? 'tile' : 'tiles') : 'Already mapped';
     chartLabel.append(chartCount);
     field.append(chartLabel);
+    const pair = relation(state, human.id, rival.id);
+    const hasActiveEmbargo = (pair.embargoes?.[owner.id] ?? 0) > state.turn;
+    const embargo = document.createElement('input');
+    embargo.type = 'checkbox';
+    embargo.setAttribute('aria-label', heading + ' lift embargo');
+    if (hasActiveEmbargo) {
+      const embLabel = document.createElement('label');
+      embLabel.className = 'dip-good dip-embargo';
+      embLabel.append(embargo, 'Lift embargo');
+      field.append(embLabel);
+    }
     const checks = new Map<ResourceId, HTMLInputElement>();
     for (const res of RESOURCE_LIST) {
       if (res.category === 'bonus') continue;
@@ -83,10 +95,12 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     return { gold, write: (side: DealSide) => {
       gold.value = String(side.gold);
       chart.checked = !!side.charts;
+      embargo.checked = !!side.liftEmbargo;
       for (const [id, checkbox] of checks) checkbox.checked = side.resources.includes(id);
     }, read: (): DealSide => ({
       gold: gold.value === '' && !gold.validity.badInput ? 0 : gold.valueAsNumber,
       ...(chart.checked && {charts:true}),
+      ...(embargo.checked && {liftEmbargo:true}),
       resources: [...checks].filter(([, check]) => check.checked).map(([resource]) => resource),
     }) };
   }
@@ -109,11 +123,11 @@ export function renderDealTable(state: GameState, human: Civilization, rival: Ci
     }
     const result = assessDeal(state, human.id, rival.id, draft);
     submit.disabled = !result.accepted;
-    const gift = !draft.request.gold && !draft.request.resources.length && !draft.request.charts;
+    const gift = !draft.request.gold && !draft.request.resources.length && !draft.request.charts && !draft.request.liftEmbargo;
     submit.textContent = result.accepted && gift ? 'Send gift' : 'Propose deal';
     const net = draft.offer.gold - draft.request.gold + result.shortfall;
     const balanced = { offer: { ...draft.offer, gold: Math.max(0, net) }, request: { ...draft.request, gold: Math.max(0, -net) } };
-    const canCounter = result.shortfall > 0 && (balanced.request.gold > 0 || balanced.request.resources.length > 0 || balanced.request.charts) &&
+    const canCounter = result.shortfall > 0 && (balanced.request.gold > 0 || balanced.request.resources.length > 0 || balanced.request.charts || balanced.request.liftEmbargo) &&
       assessDeal(state, human.id, rival.id, balanced).accepted;
     counter.hidden = !canCounter;
     counter.textContent = 'Use counteroffer';

@@ -1,22 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { TECHS_BY_ID } from '@meridian/content';
-import { computeCityYields, createInitialGameState, CULTURAL_TARGET, ECONOMIC_TARGET, getAvailableBuilds, getTileIndex, pairKey, seatPerspective, setBit } from '@meridian/sim-core';
+import { BALANCE, TECHS_BY_ID } from '@meridian/content';
+import { computeCityYields, createInitialGameState, CULTURAL_TARGET, getAvailableBuilds, getTileIndex, pairKey, seatPerspective, setBit } from '@meridian/sim-core';
 import { victoryAdvice } from '../src/ui/victoryAdvice.js';
 
 const empire = () => createInitialGameState(8,36,28,3,'rome','Prince',{worldType:'Frontier',startingForces:'Established'});
 
 describe('victory advice', () => {
-  it('turns a funded World Bank plan into a legal order in the current capital, and drops that path if another empire holds the Bank', () => {
+  it('turns a ready Economic Standing plan into a legal World Bank order in the current capital, even if a rival also chartered one', () => {
     const state=empire(), player=state.civs[0]!, home=state.cities.city_rome_1!;
     player.unlockedTechs.push('economics');
-    player.gold=ECONOMIC_TARGET;
+    player.economicStanding=BALANCE.standing.target;
     const advice=victoryAdvice(state)!;
     expect(advice.primary).toMatchObject({path:'economic',action:{kind:'production',cityId:home.id,itemId:'world_bank'}});
     expect(getAvailableBuilds(state,home).buildings.map(b=>b.id)).toContain('world_bank');
     const rival=state.civs[1]!;
     state.cities['city_'+rival.templateId+'_1']!.wonders=['world_bank'];
-    expect(victoryAdvice(state)?.primary.path).not.toBe('economic');
-    expect(victoryAdvice(state)?.alternative?.path).not.toBe('economic');
+    expect(victoryAdvice(state)?.primary.path).toBe('economic');
   });
 
   it('sends the final ship part to the earliest finish, accounting for work ahead and stalled orders', () => {
@@ -99,7 +98,7 @@ describe('victory advice', () => {
     player.visibleBitset.fill(-1);
     expect(victoryAdvice(state)?.primary.action).toEqual({kind:'map',cityId:foreign.id});
     const view=seatPerspective(state,1), before=victoryAdvice(view);
-    view.civs[0]!.gold=ECONOMIC_TARGET;
+    view.civs[0]!.economicStanding = BALANCE.standing.target;
     expect(victoryAdvice(view)).toEqual(before);
 
     const home=state.cities.city_rome_1!;

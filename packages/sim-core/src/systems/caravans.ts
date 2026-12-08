@@ -4,7 +4,7 @@ import { getNeighbors8, getTileIndex, wrapX } from '../grid/iso.js';
 import type { CaravanRoute, City, GameState } from '../state/types.js';
 import { roadConnected, ROAD_DIRECTIONS } from './borders.js';
 import { atWar, availableResource, isEmbargoed, relation } from './diplomacy.js';
-import { canFundAiExpense, recordInvestment } from './treasury.js';
+import { canFundAiExpense } from './treasury.js';
 import { hasBit, knowsCity } from './visibility.js';
 
 export function caravanFleet(state: GameState, civId: string) {
@@ -169,7 +169,6 @@ export function advanceCaravans(state: GameState, home: City): SimEvent[] {
       if (!quote.reason && quote.nextTile !== undefined) {
         const builder = state.civs.find(c => c.id === home.ownerCivId)!;
         builder.gold -= CARAVANS.railGoldPerTile;
-        recordInvestment(builder, CARAVANS.railGoldPerTile);
         tiles[quote.nextTile]!.hasRailroad = true;
       }
       if (!quote.remaining || (!quote.reason && quote.remaining === 1)) buildingRail = false;

@@ -164,7 +164,7 @@ for (const b of BUILDING_LIST)
     image: projectArt(b.id),
     description: b.description,
     facts: facts({
-      [b.id === 'world_bank' ? 'Construction turns' : 'Production']: b.cost,
+      Production: b.cost,
       ...(b.program ? { 'On completion': programReward(b.id), 'Rest after each performance': b.program.cooldownTurns + ' turns' } : { 'Gold upkeep': b.maintenance }),
     }),
     links: [group('Required technology', b.unlockTech ? [techKey(b.unlockTech)] : []),

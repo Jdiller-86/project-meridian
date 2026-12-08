@@ -6,7 +6,8 @@ import { computeCityYields, computeEmpireIncome, getProductionItemCost, greatPer
 import { culturalObjective } from './operations.js';
 import { knowsCity } from '../systems/visibility.js';
 import { atWar, civPower, hasCourtIntel, relation } from '../systems/diplomacy.js';
-import { ARRIVAL_TURNS, CULTURAL_TARGET, ECONOMIC_TARGET, capitalsRequired, economicWorth, MODULES, isEliminated, originalCapitalIds, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
+import { ARRIVAL_TURNS, CULTURAL_TARGET, capitalsRequired, MODULES, isEliminated, originalCapitalIds, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
+import { branchPrice, branchesRequired, branchState, economicClock, economicStandingRate, hasWorldBank, livingRivals, openBranchCount } from '../systems/standing.js';
 
 const PATH_ORDER: VictoryPath[] = ['domination', 'tech', 'cultural', 'economic'];
 
@@ -64,7 +65,7 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   );
   const economicCloseness = Math.min(
     1,
-    (economicWorth(civ) / ECONOMIC_TARGET) * 0.85 +
+    progress.economic * 0.85 +
       (hasEconomics ? 0.1 : 0) +
       Math.min(0.05, economyBuildings * 0.01),
   );
@@ -128,7 +129,7 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   // are enough lift that only a genuinely closer alternative wins.
   if (modules >= 2) score.tech += modules >= 3 ? 0.2 : 0.1;
   if (hasUnitedNations && civ.culturalMilestones >= CULTURAL_TARGET - 4) score.cultural += 0.15;
-  if (hasEconomics && economicWorth(civ) >= ECONOMIC_TARGET * 0.9) score.economic += 0.15;
+  if (hasWorldBank(state, civ.id) || (hasEconomics && (civ.economicStanding ?? 0) >= BALANCE.standing.target * 0.9)) score.economic += 0.15;
   if (progress.capitalGoal >= 0.75) score.domination += 0.1;
   if (civ.arrivalTurn !== undefined) score.tech += 0.5;
   if (hasSpaceFlight && hasApollo && modules === 0) score.tech += 0.15;
@@ -177,14 +178,15 @@ export function environment(state: GameState, civ: Civilization): Record<Victory
  * Earlier openings still use the leader’s personality, holdings and commitment. */
 function closingRace(state: GameState, civ: Civilization): VictoryPath | undefined {
   if (civ.arrivalTurn !== undefined) return 'tech';
-  if (Number(civ.spaceshipModules.length >= MODULES.length - 1) + Number(economicWorth(civ) >= ECONOMIC_TARGET * .9) +
+  const econNear = hasWorldBank(state, civ.id) || (civ.economicStanding ?? 0) >= BALANCE.standing.target * 0.9;
+  if (Number(civ.spaceshipModules.length >= MODULES.length - 1) + Number(econNear) +
       Number(civ.culturalMilestones >= CULTURAL_TARGET - 3) < 2) return;
   const cities = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
   const capital = cities.find(c => c.isCapital);
   const missing = MODULES.filter(id => !civ.spaceshipModules.includes(id));
   const ship = missing.length <= 1 && ownsOriginalCapital(state,civ) &&
     (!missing.length || cities.some(c => c.wonders?.includes('apollo_program')));
-  const bank = !!capital && economicWorth(civ) >= ECONOMIC_TARGET * 0.9;
+  const bank = !!capital && econNear;
   const culture = civ.culturalMilestones >= CULTURAL_TARGET - 3 && cities.some(c => c.wonders?.includes('united_nations'));
   if (Number(ship) + Number(bank) + Number(culture) < 2) return;
 
@@ -204,9 +206,14 @@ function closingRace(state: GameState, civ: Civilization): VictoryPath | undefin
   };
   const races: {path:VictoryPath; turns:number}[] = [];
   if (bank && capital) {
-    const funds = duration(ECONOMIC_TARGET - economicWorth(civ),income.gold);
-    const bankSteps = BUILDINGS_BY_ID.world_bank!.cost - (capital.bankTurns ?? 0);
-    races.push({path:'economic',turns:Math.max(funds,research('economics')) + bankSteps});
+    const rate = Math.max(1, economicStandingRate(state, civ.id));
+    const standingTurns = duration(BALANCE.standing.target - (civ.economicStanding ?? 0), rate);
+    const capProd = Math.max(1, computeCityYields(state, capital).prod);
+    const charterTurns = hasWorldBank(state, civ.id) ? 0 : duration(getProductionItemCost('wonder', 'world_bank', civ) - (capital.productionQueue[0]?.id === 'world_bank' ? capital.productionProgress : 0), capProd);
+    const needed = branchesRequired(state, civ.id);
+    const remainingBranches = Math.max(0, needed - openBranchCount(state, civ.id));
+    const branchTurns = remainingBranches > 0 ? BALANCE.branch.openTurns + Math.ceil((remainingBranches * BALANCE.branch.baseGold - civ.gold) / Math.max(1, income.gold)) : 0;
+    races.push({path:'economic',turns:Math.max(standingTurns, research('economics')) + charterTurns + Math.max(0, branchTurns)});
   }
   if (culture) {
     const remaining = Math.max(0,CULTURAL_TARGET - civ.culturalMilestones);
@@ -351,13 +358,46 @@ export function projectedFinish(state: GameState, civ: Civilization): Record<Vic
     tech = Math.max(techs, over(work, builders)) + ARRIVAL_TURNS;
   }
 
-  // Economic: the gold goal at the current net income, then the World Bank's funded turns.
+  // Economic: Standing to target + Economics + World Bank production + branch openings.
   let economic: number;
   const capital = cities.find(c => c.isCapital);
   if (!capital) economic = Infinity;
   else {
-    const bankSteps = BUILDINGS_BY_ID.world_bank!.cost - (capital.bankTurns ?? 0);
-    economic = Math.max(research('economics'), over(ECONOMIC_TARGET - economicWorth(civ), gold)) + bankSteps;
+    const standingRate = Math.max(1, economicStandingRate(state, civ.id));
+    const standingNeeded = Math.max(0, BALANCE.standing.target - (civ.economicStanding ?? 0));
+    const standingTurns = standingNeeded > 0 ? over(standingNeeded, standingRate) : 0;
+    const capProd = Math.max(1, computeCityYields(state, capital).prod);
+    const wbCost = getProductionItemCost('wonder', 'world_bank', civ);
+    const wbProgress = capital.productionQueue[0]?.id === 'world_bank' ? capital.productionProgress : 0;
+    const chartered = hasWorldBank(state, civ.id);
+    const charterTurns = chartered ? 0 : Math.ceil(Math.max(0, wbCost - wbProgress) / capProd);
+    const needed = branchesRequired(state, civ.id);
+    const open = openBranchCount(state, civ.id);
+    let branchTurns = 0;
+    if (open < needed) {
+      const rivals = livingRivals(state, civ.id);
+      const openingTurns: number[] = [];
+      const candidates: number[] = [];
+      for (const r of rivals) {
+        const b = branchState(state, civ.id, r.id);
+        if (b?.status === 'open') continue;
+        if (b?.status === 'opening') {
+          openingTurns.push(Math.max(1, (b.readyTurn ?? state.turn + 1) - state.turn));
+        } else {
+          const p = branchPrice(state, civ.id, r.id);
+          const warPenalty = relation(state, civ.id, r.id).status === 'war' ? 6 : 0;
+          candidates.push(p + warPenalty * Math.max(10, gold));
+        }
+      }
+      const stillToOpen = Math.max(0, needed - open - openingTurns.length);
+      candidates.sort((a, b) => a - b);
+      const goldNeeded = candidates.slice(0, stillToOpen).reduce((s, c) => s + c, 0);
+      const fundTurns = goldNeeded > civ.gold ? over(goldNeeded - civ.gold, gold) : 0;
+      const openWait = stillToOpen > 0 ? fundTurns + BALANCE.branch.openTurns : 0;
+      const pendingWait = openingTurns.length ? Math.max(...openingTurns.slice(0, needed - open)) : 0;
+      branchTurns = Math.max(openWait, pendingWait);
+    }
+    economic = (chartered ? 0 : Math.max(research('economics'), standingTurns) + charterTurns) + branchTurns;
   }
 
   // The army this court can see across its contacts, for conquest and for recovering a wonder.
@@ -408,9 +448,11 @@ export function rivalFinish(state: GameState, observer: Civilization, rival: Civ
     const t = Math.max(0, rival.unAssemblyTurn - state.turn);
     publicTurns = publicTurns === undefined ? t : Math.min(publicTurns, t);
   }
-  const bank = Object.values(state.cities).find(c => c.ownerCivId === rival.id && c.productionQueue[0]?.id === 'world_bank');
-  if (bank) {
-    const t = BUILDINGS_BY_ID.world_bank!.cost - (bank.bankTurns ?? 0);
+  const clock = economicClock(state, rival.id);
+  if (clock && clock.remaining <= 2) {
+    const t = clock.remaining <= 1 && clock.nextReadyTurn !== undefined
+      ? Math.max(0, clock.nextReadyTurn - state.turn)
+      : clock.remaining * BALANCE.branch.openTurns;
     publicTurns = publicTurns === undefined ? t : Math.min(publicTurns, t);
   }
   if (hasCourtIntel(state, observer, rival)) {

@@ -295,8 +295,6 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
       city.productionQueue = [];
       city.productionProgress = 0;
       city.lockedTiles = [];
-      delete city.bankTurns;
-      delete city.bankDelayTotal;
       delete city.caravans;
       delete city.pendingImprovements;
       recipient.culturalMilestones++;

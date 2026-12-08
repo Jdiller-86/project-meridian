@@ -1,6 +1,6 @@
 import {CARAVANS} from '@meridian/content';
 import {expect,it} from 'vitest';
-import {ECONOMIC_TARGET,advanceCaravans, applyCommand, caravanService, caravanDestinations, caravanFleet, railwayQuote, findPath, getReachableTiles, routeTurns, getTileIndex, pairKey, rebuildBorders, restoreGameState, setBit} from '../src/index.js';
+import {advanceCaravans, applyCommand, caravanService, caravanDestinations, caravanFleet, railwayQuote, findPath, getReachableTiles, routeTurns, getTileIndex, pairKey, rebuildBorders, restoreGameState, setBit} from '../src/index.js';
 import {established} from './established.js';
 
 function market() {
@@ -186,14 +186,14 @@ it('commissions a paved international corridor and pays only for track actually 
   const aiState = structuredClone(next), ai = aiState.civs[0]!, aiCity = aiState.cities[home.id]!;
   ai.unlockedTechs.push('economics');
   ai.isHuman = false;
-  ai.gold = ECONOMIC_TARGET;
+  ai.gold = 0;
   advanceCaravans(aiState,aiCity);
   expect(aiCity.tradeRoutes![0]!.buildingRail).toBe(true);
   expect(aiState.map.tiles.some(t => t.hasRailroad)).toBe(false);
-  ai.gold += price;
+  ai.gold = price;
   advanceCaravans(aiState,aiCity);
   expect(aiState.map.tiles.filter(t => t.hasRailroad)).toHaveLength(1);
-  expect(ai.gold).toBe(ECONOMIC_TARGET);
+  expect(ai.gold).toBe(0);
   expect(applyCommand(next,order).events[0]?.type).toBe('COMMAND_REJECTED');
   expect(restoreGameState(structuredClone(next)).cities[home.id]!.tradeRoutes![0]!.buildingRail).toBe(true);
   expect(railwayQuote(next,city,city.tradeRoutes![0]!)).toMatchObject({remaining:7,gold:7*price});

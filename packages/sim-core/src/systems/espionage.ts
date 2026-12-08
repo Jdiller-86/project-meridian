@@ -55,7 +55,7 @@ export function spyPreview(state: GameState, order: Order) {
       const work = city.productionQueue[0];
       const kind = work?.kind === 'building' || work?.kind === 'wonder' ? BUILDINGS_BY_ID[work.id]?.kind : undefined;
       if (!work || (work.kind !== 'unit' && kind !== 'building' && kind !== 'module') ||
-          city.bankTurns !== undefined || city.productionProgress <= 0)
+          city.productionProgress <= 0)
         return blocked('No building, unit, or spaceship module is under construction.');
       amount = Math.min(rules.productionCap * eraScale, city.productionProgress);
       break;

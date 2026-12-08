@@ -28,23 +28,17 @@ describe('rival victory deadlines', () => {
     expect(report()).toEqual([]);
   });
 
-  it('keeps a funded bank’s deadline stable across the builder’s turn and removes a cancelled order', () => {
+  it('reports a chartered World Bank branch race once the rival needs 2 or fewer branches', () => {
     const state = campaign();
     const viewer = state.civs[0]!, rival = state.civs[1]!;
     const bank = state.cities['city_' + rival.templateId + '_1']!;
     state.turn = 70;
-    rival.gold = ECONOMIC_TARGET;
-    bank.productionQueue = [{kind:'wonder', id:'world_bank'}];
-    bank.bankTurns = 2;
+    bank.wonders = ['world_bank'];
+    const pair = (state.diplomacy[[viewer.id, rival.id].sort().join('/')] ??= { status: 'peace', met: true, contested: 0, deals: [] });
+    pair.branches = { [rival.id]: { status: 'opening', readyTurn: 75 } };
     const report = () => rivalDeadlines(state, viewer);
-    const due = state.turn + BUILDINGS_BY_ID.world_bank!.cost - bank.bankTurns - 1;
-    expect(report()[0]?.turn).toBe(due);
-    state.activeCivIndex = 2;
-    bank.bankTurns++;
-    expect(report()[0]?.turn).toBe(due);
-    rival.gold--;
-    expect(report()[0]).toMatchObject({path:'economic', turn:undefined, title:expect.stringContaining('funding interrupted')});
-    bank.productionQueue = [];
+    expect(report()[0]).toMatchObject({ path: 'economic', title: expect.stringContaining('needs') });
+    bank.wonders = [];
     expect(report()).toEqual([]);
   });
 });

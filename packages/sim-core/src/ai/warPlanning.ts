@@ -14,6 +14,7 @@ import {
 } from '../systems/diplomacy.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
 export { knownPower } from '../systems/diplomacy.js';
+import { economicClock } from '../systems/standing.js';
 import { isEliminated, victoryProgress } from '../systems/victory.js';
 import { strongestDefense } from '../systems/combat.js';
 
@@ -118,8 +119,9 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     !isEliminated(state, c) && atWar(state, civ.id, c.id)).length;
   const targetDistracted = state.civs.some(c => c.id !== civ.id && c.id !== target.id && c.templateId !== 'barbarians' &&
     !isEliminated(state, c) && relation(state, civ.id, c.id).met && atWar(state, target.id, c.id));
+  const targetClock = economicClock(state, target.id);
   const coalitionTarget = outpaced || target.arrivalTurn !== undefined || target.unAssemblyTurn !== undefined ||
-    Object.values(state.cities).some(c => c.ownerCivId === target.id && c.productionQueue[0]?.id === 'world_bank');
+    (targetClock !== undefined && targetClock.remaining <= 2);
   const freshly = !coalitionTarget && freshlyInvaded(state, civ.id, target.id);
   const inspected = theirs.filter(c => hasBit(civ.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width)));
   const unwalled = inspected.filter(c => !strongestDefense(c.buildings) &&
