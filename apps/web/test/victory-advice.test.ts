@@ -133,7 +133,7 @@ describe('victory advice', () => {
 
   it('starts with a founding order and respects scenario, conquest and endgame rules', () => {
     const inland=createInitialGameState(2,36,28,3,'england','Prince',{worldType:'Frontier',startingForces:'Established'});
-    expect(victoryAdvice(inland)).toBeUndefined();
+    expect(victoryAdvice(inland)?.primary).toMatchObject({path:'tech',reason:expect.stringContaining('Libraries')});
     const fresh=createInitialGameState(8,36,28,3,'rome','Prince',{worldType:'Frontier',startingForces:'Escorted'});
     expect(victoryAdvice(fresh)?.primary.nextStep).toContain('Found your first city');
     const state=empire();

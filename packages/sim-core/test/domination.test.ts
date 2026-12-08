@@ -9,7 +9,7 @@ describe('dedicated conquest regression', () => {
     // One seeded campaign that ends in conquest. Any balance change can send a single game down
     // another path; when it does, pick a nearby seed that still ends in conquest. (Victory-stage
     // rewards moved seed 2040 to a cultural win; after city sites weighed rivers and new resources, 11 of seeds 2040-2087 end by domination.)
-    let state = createInitialGameState(2042, size, size, 6, 'rome', 'Prince');
+    let state = createInitialGameState(2045, size, size, 6, 'rome', 'Prince');
     applyStartPolicy(state, 'rome', 'ai');
     const start = state.turn;
     while (!state.winner && state.turn < start + 200) {

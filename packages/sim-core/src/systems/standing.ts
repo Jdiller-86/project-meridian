@@ -1,4 +1,4 @@
-import { BALANCE, RESOURCES_BY_ID } from '@meridian/content';
+import { BALANCE, CIVS_BY_ID, RESOURCES_BY_ID } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import { getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { BranchState, City, CivId, GameState } from '../state/types.js';
@@ -113,12 +113,16 @@ export function standingBreakdown(state: GameState, civId: CivId): StandingBreak
   const banks = bankCount * cfg.bank;
   const markets = marketCount * cfg.market;
 
+  const rawTotal = foreignRoutes + partnerBonus + domesticRoutes + luxuries + strategics + industrialCities + banks + markets;
+  const standingBonus = CIVS_BY_ID[civ.templateId]?.effects.standingPercent ?? 0;
+  const total = Math.round(rawTotal * (1 + standingBonus));
+
   return {
     foreignRouteCount, partnerCount, domesticRouteCount,
     luxuryCount, strategicCount, industrialCityCount, bankCount, marketCount,
     foreignRoutes, partnerBonus, domesticRoutes,
     luxuries, strategics, industrialCities, banks, markets,
-    total: foreignRoutes + partnerBonus + domesticRoutes + luxuries + strategics + industrialCities + banks + markets,
+    total,
   };
 }
 

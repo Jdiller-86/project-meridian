@@ -47,7 +47,7 @@ import {
   tileYields,
   workshopTurns,
 } from '../systems/economy.js';
-import { armyCandidates, canDisembark, canEmbark, findPath, getReachableTiles, getTileMoveCost, reachablePath } from '../systems/pathfinding.js';
+import { armyCandidates, canDisembark, canEmbark, canSwapUnits, findPath, getReachableTiles, getTileMoveCost, isCombatUnit, reachablePath } from '../systems/pathfinding.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
 
 const same = (a: GridCoord, b: GridCoord) => a.x === b.x && a.y === b.y;
@@ -228,7 +228,7 @@ export function productionOrder(
             : b.id === 'apollo_program'
               ? plan === 'tech' ? 50 : 0
               : b.id === 'united_nations'
-                ? plan === 'cultural' && civ.culturalMilestones >= 10 ? 55 : 0
+                ? plan === 'cultural' && civ.culturalMilestones >= 7 ? 55 : 0
                 : plan === 'cultural' ? 24 : 5;
       if (score > 0) candidates.push({
         score,
@@ -400,11 +400,16 @@ export function runAiTurn(
     if (!cmd) return;
     if (cmd.type === 'MOVE_UNIT' && blocked.has(cmd.unitId)) return;
     if (cmd.type === 'MOVE_UNIT' && !cmd.queue) {
-      // A route planned earlier in the turn can start where the unit used to stand.
+      // A route planned earlier in the turn can start where the unit used to stand,
+      // or end on a field tile another friendly combat unit just stepped onto.
       const mover = state.units[cmd.unitId];
-      if (mover && cmd.path[0] && distance(state, mover.pos, cmd.path[0]) !== 1) {
-        const dest = cmd.path[cmd.path.length - 1]!;
-        const route = reachablePath(getReachableTiles(state, mover.id), dest);
+      const dest = cmd.path[cmd.path.length - 1];
+      const destOccupied = !!(mover && dest && isCombatUnit(mover.typeId) &&
+        !Object.values(state.cities).some((c) => c.pos.x === dest.x && c.pos.y === dest.y) &&
+        Object.values(state.units).some((u) => u.id !== mover.id && u.ownerCivId === civId && isCombatUnit(u.typeId) && u.pos.x === dest.x && u.pos.y === dest.y) &&
+        !(cmd.path.length === 1 && canSwapUnits(state, mover, dest)));
+      if (mover && cmd.path[0] && (distance(state, mover.pos, cmd.path[0]) !== 1 || destOccupied)) {
+        const route = reachablePath(getReachableTiles(state, mover.id), dest!);
         if (!route.length) return;
         cmd = { ...cmd, path: route };
       }
@@ -421,8 +426,18 @@ export function runAiTurn(
     // The court predicts another court's answer from what it can see; that court weighs its
     // whole army. A refused proposal is the other court saying no, not an invalid order.
     if (cmd.type === 'MOVE_UNIT' && result.events.some((e) => e.type === 'COMMAND_REJECTED') &&
-        cmd.path.some((p) => Object.values(result.nextState.units).some((u) =>
-          u.ownerCivId !== civId && u.pos.x === p.x && u.pos.y === p.y && !state.units[u.id]))) {
+        cmd.path.some((p) => {
+          const idx = getTileIndex(p.x, p.y, result.nextState.map.width);
+          const realTile = result.nextState.map.tiles[idx];
+          const viewTile = state.map.tiles[idx];
+          return (
+            (civId !== 'civ_barbarians' && realTile?.hasBarbarianCamp && !viewTile?.hasBarbarianCamp) ||
+            Object.values(result.nextState.units).some((u) =>
+              u.ownerCivId !== civId && u.pos.x === p.x && u.pos.y === p.y && !state.units[u.id]) ||
+            Object.values(result.nextState.cities).some((c) =>
+              c.ownerCivId !== civId && c.pos.x === p.x && c.pos.y === p.y && !state.cities[c.id])
+          );
+        })) {
       blocked.add(cmd.unitId);
       onCommand?.({ ...result, events: [] });
       return;
@@ -855,7 +870,7 @@ export function runAiTurn(
           : plan === 'tech' && cityThreat <= cityGarrison
             ? freshAvailable.buildings.find((b) => b.kind === 'module' && !queuedElsewhere(b.id)) ??
               freshAvailable.buildings.find((b) => b.id === 'apollo_program' && !queuedElsewhere(b.id))
-            : plan === 'cultural' && cityThreat <= cityGarrison && currentCulture >= 10
+            : plan === 'cultural' && cityThreat <= cityGarrison && currentCulture >= 7
               ? freshAvailable.buildings.find((b) => b.id === 'united_nations' && !queuedElsewhere(b.id))
               : undefined;
       if (

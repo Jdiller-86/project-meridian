@@ -9,6 +9,32 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
+## Civilization & victory-path parity tuning (`v2.7.1`)
+
+Root-cause parity pass targeting an all-AI toss-up (no dominant civ or victory path):
+- **AI projection & timing:** fixed `projectedFinish().economic` in `packages/sim-core/src/ai/victoryPlan.ts` (added a committed Standing-rate floor and removed pre-charter/branch gold double-counting), lowered the AI UN build threshold from 10 to 7 cultural milestones, and guarded stale same-turn field-1UPT `MOVE_UNIT` collisions plus unseen foreign cities/camps in `packages/sim-core/src/ai/utilityAI.ts`.
+- **Pacing (`packages/content/data/balance.json`):** `standing.target` 3,400 → 4,150, `branch.baseGold` 750 → 850, `branch.openTurns` 5 → 6, `culture.milestoneTarget` 16 → 14, `culture.greatPersonStep` 35 → 26, `culture.achievementMilestones` 3 → 2, `research.spaceshipFlightTurns` 8 → 9, `barbarians.mongolSettlementChance` 0.60 → 0.22.
+- **Civilization parity (`packages/content/data/civs.json` + `standingPercent`):** trimmed Egypt's plains-trade/temple snowball and Rome's industrial factory bonus; lifted England (Alphabet start, coastal science, library/university bonus, capital culture, plains trade, +60% Economic Standing) and America (Masonry start, library/university bonus, faster Great People, industrial temple culture, +45% Economic Standing, balanced expansion/infrastructure personality); diversified Cultural wins across all 6 civs.
+
+| Victory Path (AI-only rotated) | `v2.7.0` (`seed 5000`, 196 res.) | `v2.7.1` (`seed 5000`, 194 res.) | `v2.7.1` (`seed 7000`, 100 res.) | `v2.7.1` Pooled (294 res.) |
+|---|---:|---:|---:|---:|
+| Domination | 41.8% (82) | **28.9%** (56, med T146) | **31.0%** (31, med T143) | **29.6%** (87) |
+| Tech | 26.5% (52) | **26.8%** (52, med T170) | **27.0%** (27, med T160) | **26.9%** (79) |
+| Cultural | 14.3% (28) | **26.8%** (52, med T157) | **22.0%** (22, med T150) | **25.2%** (74) |
+| Economic | 17.3% (34) | **17.5%** (34, med T135) | **20.0%** (20, med T133) | **18.4%** (54) |
+
+| Civilization (AI-only rotated) | `v2.7.0` (`seed 5000`, 196 res.) | `v2.7.1` (`seed 5000`, 194 res.) | `v2.7.1` (`seed 7000`, 100 res.) | `v2.7.1` Pooled (294 res.) |
+|---|---:|---:|---:|---:|
+| Mongolia | 25.5% (50) | **23.2%** (45) | **22.0%** (22) | **22.8%** (67) |
+| Rome | 36.7% (72) | **20.6%** (40) | **19.0%** (19) | **20.1%** (59) |
+| Egypt | 14.8% (29) | **19.6%** (38) | **16.0%** (16) | **18.4%** (54) |
+| America | 6.1% (12) | **11.9%** (23) | **18.0%** (18) | **13.9%** (41) |
+| Greece | 13.8% (27) | **13.4%** (26) | **13.0%** (13) | **13.3%** (39) |
+| England | 3.1% (6) | **11.3%** (22) | **12.0%** (12) | **11.6%** (34) |
+
+- **Gates & tension (`seed 5000` / `seed 7000`):** both pass `targets.passed: true` (`0` outcome/behavior failures), **0 rejected orders**, `medianAnyWin` T157 / T150, `averageAiTurnMs` 7.38 ms / 5.78 ms, lead changes 8.53/game, photo-finish 48.5%, stopped victories 3.38/game, coalition wars 1.97/game. All 6 civs win Cultural (`seed 5000`: Egypt 36, Greece 7, America 3, Rome 3, Mongolia 2, England 1).
+- **Prince economist funnel (48 games, `seed 2026`):** **19%** win rate (9/48), 56.3% reaching World Bank charter (median T136), **0 rejected orders**.
+
 ## Economic victory redesign · build then spend (`v2.7.0`)
 
 Replaced the 15,000-gold hoard goal and 8 funded turns with **Economic Standing** (`target: 3,400` from foreign/domestic trade routes, distinct partner bonus, distinct luxury/strategic resources, rail-connected coal-powered Factory cities, Markets, and Banks), a per-civilization **World Bank** capital wonder charter (`cost: 220`), and permanent **World Bank branches** in rival capitals (`baseGold: 750`, `+100/known city`, opinion/alliance discounts, hostility/embargo surcharges, `openTurns: 5`, capped embargo delay `maxDelayTurns: 6`, `CLOSE_BRANCH` expel of opening branches, and `liftEmbargo` trade deal terms).
