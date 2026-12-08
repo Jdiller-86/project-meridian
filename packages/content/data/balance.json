@@ -13,7 +13,7 @@
     "starvationGraceTurns": 5
   },
   "standing": {
-    "target": 4150,
+    "target": 4550,
     "foreignRoute": 8,
     "partnerBonus": 4,
     "domesticRoute": 3,
@@ -24,7 +24,7 @@
     "market": 2
   },
   "branch": {
-    "baseGold": 850,
+    "baseGold": 825,
     "goldPerTargetCity": 100,
     "opinionDiscountPercent": 30,
     "allyDiscountPercent": 20,
@@ -91,7 +91,7 @@
   "barbarians": {
     "campResearchChance": 0.10,
     "campSettlementChance": 0.01,
-    "mongolSettlementChance": 0.22,
+    "mongolSettlementChance": 0.21,
     "spawnFromTurn": 20,
     "spawnInterval": 10,
     "lastSpawnEra": 3,
@@ -113,7 +113,7 @@
     "yieldGrowthPercent": [2.3, 2.5, 1.2, 0.6]
   },
   "culture": {
-    "greatPersonStep": 26,
+    "greatPersonStep": 27,
     "milestoneTarget": 14,
     "assemblyTurns": 6,
     "vetoDelayTurns": 2,
@@ -152,7 +152,7 @@
   "research": {
     "diffusionPercent": 10,
     "diffusionRivals": 3,
-    "spaceshipFlightTurns": 9
+    "spaceshipFlightTurns": 7
   },
   "governments": {
     "reformTurns": 10,

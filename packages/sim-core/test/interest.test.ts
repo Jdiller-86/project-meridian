@@ -17,5 +17,8 @@ describe('treasury interest', () => {
     expect(atCap - base).toBe(Math.floor(cap * 0.015));
     civ.gold = cap * 3;
     expect(computeEmpireIncome(state, civ).gold).toBe(atCap);
+    civ.unlockedTechs.push('banking');
+    civ.gold = cap;
+    expect(computeEmpireIncome(state, civ).gold - base).toBe(Math.floor(cap * 0.025));
   });
 });

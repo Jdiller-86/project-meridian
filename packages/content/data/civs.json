@@ -5,13 +5,13 @@
     "color": "#b83227",
     "alwaysOnTrait": {
       "name": "All Roads Lead to Rome",
-      "description": "+1 Culture in the capital; Settlers train 15% faster."
+      "description": "+1 Culture in the capital."
     },
     "eraBonuses": {
       "ancient": "Free Writing",
       "medieval": "+1 Attack for Legions/Armies",
       "industrial": "+1 Prod in cities with Factories",
-      "modern": "+2 Attack for Armies"
+      "modern": "+1 Attack for Armies"
     },
     "startingTechs": [
       "writing"
@@ -42,8 +42,8 @@
     "personality": {
       "style": "Aggressive",
       "base": 0,
-      "military": 1.15,
-      "expansion": 1.1,
+      "military": 1.05,
+      "expansion": 0.98,
       "infrastructure": 1
     },
     "agenda": {
@@ -56,8 +56,7 @@
       "capitalCulture": 1,
       "medievalArmyAttack": 1,
       "factoryProduction": 1,
-      "modernArmyAttack": 2,
-      "settlerProduction": 0.15
+      "modernArmyAttack": 1
     }
   },
   {
@@ -71,8 +70,8 @@
     "eraBonuses": {
       "ancient": "+1 Food on Desert/River",
       "medieval": "Nile floodplains sustain tall wonder cities",
-      "industrial": "Monumental builders (+5% empire culture)",
-      "modern": "+5% empire culture output"
+      "industrial": "Monumental builders",
+      "modern": "Enduring cultural heritage"
     },
     "startingTechs": [],
     "cityNames": [
@@ -103,7 +102,7 @@
       "base": 1,
       "military": 0.9,
       "expansion": 0.95,
-      "infrastructure": 1.1
+      "infrastructure": 0.95
     },
     "agenda": {
       "like": "peace",
@@ -117,8 +116,7 @@
         "Hanging Gardens",
         "Colossus"
       ],
-      "riverDesertFood": 1,
-      "modernCulture": 0.05
+      "riverDesertFood": 1
     }
   },
   {
@@ -130,10 +128,10 @@
       "description": "Starts with Alphabet and attracts extra Great People"
     },
     "eraBonuses": {
-      "ancient": "+1 Science on Coast, half-price Libraries",
-      "medieval": "+1 Defense for Pikemen",
+      "ancient": "+1 Science on Coast, half-price Libraries (+1 Culture in Libraries)",
+      "medieval": "+2 Defense for Pikemen",
       "industrial": "+2 Science in Universities",
-      "modern": "+15% Science"
+      "modern": "+12% Science"
     },
     "startingTechs": [
       "alphabet"
@@ -176,10 +174,11 @@
     },
     "effects": {
       "coastScience": 1,
-      "pikemanDefense": 1,
+      "pikemanDefense": 2,
       "libraryDiscount": 0.5,
-      "modernScience": 0.15,
-      "greatPersonThreshold": 155
+      "libraryCulture": 1,
+      "modernScience": 0.12,
+      "greatPersonThreshold": 170
     }
   },
   {
@@ -188,7 +187,7 @@
     "color": "#288061",
     "alwaysOnTrait": {
       "name": "Steppe conquest",
-      "description": "Collect gold when you occupy a camp. If it is at least three tiles from every city, it also has a 22% chance to join Mongolia."
+      "description": "Collect gold when you occupy a camp. If it is at least three tiles from every city, it also has a 21% chance to join Mongolia."
     },
     "eraBonuses": {
       "ancient": "+1 Move for Horsemen",
@@ -223,9 +222,9 @@
     "personality": {
       "style": "Aggressive",
       "base": -1,
-      "military": 1.18,
+      "military": 1.15,
       "expansion": 1,
-      "infrastructure": 0.85
+      "infrastructure": 0.82
     },
     "agenda": {
       "like": "strength",
@@ -247,12 +246,12 @@
     "color": "#8454a2",
     "alwaysOnTrait": {
       "name": "Royal Navy & Exchange",
-      "description": "+1 Move for naval units; Settlers train 30% faster; +1 Culture in the capital; +60% Economic Standing."
+      "description": "+1 Move for naval units; Settlers train 30% faster; +1 Culture in the capital; +145% Economic Standing."
     },
     "eraBonuses": {
-      "ancient": "Free Alphabet (Galleys), +1 Science on Coast, +1 Defense for Archers, 35% cheaper Libraries",
-      "medieval": "Half-cost Navigation, +3 Trade on Coast, +1 Trade on Plains",
-      "industrial": "+2 Prod in cities with Factories, +2 Science in Universities, +1 naval support",
+      "ancient": "Free Alphabet (Galleys), +1 Science on Coast, +2 Defense for Archers, 35% cheaper Libraries",
+      "medieval": "Half-cost Navigation, +3 Trade on Coast, +1 Food & +1 Trade on Plains",
+      "industrial": "+3 Prod in cities with Factories, +2 Science in Universities, +1 naval support",
       "modern": "Coastal trade multiplies with Banks"
     },
     "startingTechs": [
@@ -284,7 +283,7 @@
     "personality": {
       "style": "Maritime",
       "base": 1,
-      "military": 1.1,
+      "military": 1.15,
       "expansion": 1.25,
       "infrastructure": 1.25
     },
@@ -296,18 +295,19 @@
     },
     "effects": {
       "navalMove": 1,
-      "archerDefense": 1,
+      "archerDefense": 2,
       "coastScience": 1,
       "libraryDiscount": 0.35,
       "capitalCulture": 1,
       "navigationDiscount": 0.5,
+      "medievalPlainsFood": 1,
       "medievalPlainsTrade": 1,
       "navalSupport": 1,
-      "factoryProduction": 2,
+      "factoryProduction": 3,
       "coastGold": 3,
       "settlerProduction": 0.3,
       "greatPersonThreshold": 205,
-      "standingPercent": 0.6
+      "standingPercent": 1.45
     }
   },
   {
@@ -316,10 +316,10 @@
     "color": "#25838d",
     "alwaysOnTrait": {
       "name": "Frontier Enterprise",
-      "description": "Starts with Masonry and a Great Person; trains Settlers 50% faster; attracts Great People faster; +45% Economic Standing."
+      "description": "Starts with Masonry and a Great Person; trains Settlers 50% faster; attracts Great People faster; +75% Economic Standing."
     },
     "eraBonuses": {
-      "ancient": "+1.5% interest per turn on the first 6,000 gold of the treasury; 25% cheaper Libraries",
+      "ancient": "+1.5% interest per turn on the first 6,000 gold (stacks with Banking); 25% cheaper Libraries",
       "medieval": "+1 Food on Plains",
       "industrial": "+50% factory production; +2 Science in Universities; +1 Culture per Temple",
       "modern": "25% cheaper unit rush buys"
@@ -353,9 +353,9 @@
     "personality": {
       "style": "Expansionist",
       "base": 2,
-      "military": 1.1,
+      "military": 1.12,
       "expansion": 1.25,
-      "infrastructure": 1.2
+      "infrastructure": 1.25
     },
     "agenda": {
       "like": "trade",
@@ -373,7 +373,7 @@
       "factoryOutput": 0.5,
       "templeCulture": 1,
       "unitRushDiscount": 0.25,
-      "standingPercent": 0.45
+      "standingPercent": 0.75
     }
   }
 ]
