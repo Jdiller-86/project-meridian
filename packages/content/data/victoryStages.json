@@ -13,10 +13,11 @@
     {"id":"first_module","label":"Assemble one ship module","metric":"modules","target":1,"hint":"Once Apollo stands, queue an unlocked ship module in a city. Other cities can build the remaining modules while research continues.","reward":{"science":200}}
   ],
   "economic": [
-    {"id":"first_reserve","label":"Save 100 gold","metric":"gold","target":100,"hint":"Work tiles with gold yields and keep your income above your expenses.","reward":{"gold":15}},
-    {"id":"commerce","label":"Open a market or trade route","metric":"commerce","target":1,"hint":"Research Currency, then build a Market or send a caravan to a known city.","reward":{"gold":40}},
-    {"id":"banking","label":"Discover Banking","metric":"banking","target":1,"hint":"Research Currency and University to unlock Banking and banks.","reward":{"science":80}},
-    {"id":"large_reserve","label":"Save 5,000 gold","metric":"gold","target":5000,"hint":"Use foreign trade routes and banks to grow the treasury toward the World Bank.","reward":{"science":100}}
+    {"id":"first_route","label":"Open a trade route","metric":"tradeRoute","target":1,"hint":"Research Currency, train a caravan, and send it to a known city to start earning Economic Standing.","reward":{"gold":25}},
+    {"id":"standing_quarter","label":"Reach 25% Economic Standing","metric":"standingPercent","target":25,"hint":"Grow Economic Standing through foreign trade routes, distinct luxuries and strategics, Markets, and Banks.","reward":{"gold":60}},
+    {"id":"industrial_hub","label":"Connect an industrial city","metric":"industrialCity","target":1,"hint":"Research Railroads with Coal available and build a Factory in your capital or a rail-connected city.","reward":{"science":80}},
+    {"id":"charter_bank","label":"Charter the World Bank","metric":"worldBank","target":1,"hint":"Reach the Economic Standing target and research Economics, then build the World Bank in your capital.","reward":{"gold":150}},
+    {"id":"first_branch","label":"Open a World Bank branch","metric":"branch","target":1,"hint":"Open a World Bank branch in a rival capital through diplomacy. Good relations and alliances lower the cost.","reward":{"gold":200}}
   ],
   "cultural": [
     {"id":"local_culture","label":"Earn 10 culture in one city","metric":"cityCulture","target":10,"hint":"Build a Temple in a city to increase its culture each turn.","reward":{"gold":10}},

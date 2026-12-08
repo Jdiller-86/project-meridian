@@ -14,15 +14,16 @@ import {
   embargoBlock,
   relation,
   remember,
+  resolveCloseBranch,
   resolveDiplomacy,
   resolveEmbargo,
+  resolveOpenBranch,
   resolveVetoUn,
   updateContacts,
   validateDealTerms,
 } from '../systems/diplomacy.js';
 import { governmentBlock } from '../systems/perks.js';
 import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, GOVERNMENTS_BY_ID, UNITS_BY_ID } from '@meridian/content';
-import { recordInvestment } from '../systems/treasury.js';
 import { chebyshevDistance, getTileIndex, wrapX } from '../grid/iso.js';
 import { nextRandom } from '../rng/mulberry32.js';
 import type { GameState } from '../state/types.js';
@@ -42,7 +43,6 @@ import {
   cityWorkforce,
   growthPlots,
   terraformPlots,
-  startWorldBank,
   isProductionAvailable,
   getProductionItemCost,
   resolveEndTurn,
@@ -199,12 +199,22 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
     case 'SPY_MISSION':
       return { nextState, events: [resolveSpyMission(nextState, cmd)] };
     case 'EMBARGO': {
-      const event = resolveEmbargo(nextState, cmd.civId, cmd.targetCivId);
-      if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
-      return { nextState, events: [event, ...closeHostileRoutes(nextState)] };
+      const events = resolveEmbargo(nextState, cmd.civId, cmd.targetCivId);
+      if (events[0]?.type === 'COMMAND_REJECTED') return reject(state, cmd.type, events[0].reason);
+      return { nextState, events: [...events, ...closeHostileRoutes(nextState)] };
     }
     case 'VETO_UN': {
       const event = resolveVetoUn(nextState, cmd.civId, cmd.targetCivId);
+      if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
+      return { nextState, events: [event] };
+    }
+    case 'OPEN_BRANCH': {
+      const events = resolveOpenBranch(nextState, cmd.civId, cmd.targetCivId);
+      if (events[0]?.type === 'COMMAND_REJECTED') return reject(state, cmd.type, events[0].reason);
+      return { nextState, events };
+    }
+    case 'CLOSE_BRANCH': {
+      const event = resolveCloseBranch(nextState, cmd.civId, cmd.targetCivId);
       if (event.type === 'COMMAND_REJECTED') return reject(state, cmd.type, event.reason);
       return { nextState, events: [event] };
     }
@@ -372,16 +382,16 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       if (offer.kind === 'join_war' || offer.kind === 'join_embargo') {
         if (!offer.aboutCivId) return reject(state, cmd.type, 'Target civilization missing');
         const followUps: SimEvent[] = [];
-        const actEv = offer.kind === 'join_war'
-          ? resolveDiplomacy(nextState, { type: 'DECLARE_WAR', civId: offer.toCivId, targetCivId: offer.aboutCivId, motive: 'coalition' }, false, false, followUps)
+        const actEvs = offer.kind === 'join_war'
+          ? [resolveDiplomacy(nextState, { type: 'DECLARE_WAR', civId: offer.toCivId, targetCivId: offer.aboutCivId, motive: 'coalition' }, false, false, followUps)]
           : resolveEmbargo(nextState, offer.toCivId, offer.aboutCivId);
-        if (actEv.type === 'COMMAND_REJECTED') return reject(state, cmd.type, actEv.reason);
+        if (actEvs[0]?.type === 'COMMAND_REJECTED') return reject(state, cmd.type, actEvs[0].reason);
         remember(nextState, offer.fromCivId, offer.toCivId, 'honored_pact', BALANCE.memory.pactHonoredBonus, 20);
         const closures = closeHostileRoutes(nextState);
         return {
           nextState,
           events: [
-            actEv, ...followUps, ...closures,
+            ...actEvs, ...followUps, ...closures,
             { type: 'DIPLOMACY_OFFER_RESOLVED', offerId: offer.id, fromCivId: offer.fromCivId, toCivId: offer.toCivId, kind: offer.kind, accepted: true },
           ],
         };
@@ -806,7 +816,6 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       const civ = nextState.civs[nextState.activeCivIndex]!;
       if (civ.gold < work.gold) return reject(state, cmd.type, 'Insufficient gold for earthworks');
       civ.gold -= work.gold;
-      recordInvestment(civ, work.gold);
       tile.terrain = work.to;
       delete tile.improvement;
       rebuildBorders(nextState);
@@ -874,15 +883,7 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
           event = { type: 'PRODUCTION_SET', cityId: city.id, itemId: item.id };
         }
       }
-      const newHead = city.productionQueue[0]?.id;
       const events: SimEvent[] = [event];
-      if (oldHead !== newHead) {
-        if (newHead === 'world_bank') events.push(startWorldBank(city, state.turn));
-        else if (oldHead === 'world_bank') {
-          city.productionProgress = 0;
-          delete city.bankTurns;
-        }
-      }
       return { nextState, events };
     }
 
@@ -924,7 +925,6 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
       }
 
       civ.gold -= rushGold;
-      if (activeItem.kind !== 'unit') recordInvestment(civ, rushGold);
       city.productionProgress = itemCost;
       const events: SimEvent[] = [
         { type: 'PRODUCTION_RUSHED', cityId: city.id, costGold: rushGold },
@@ -935,7 +935,6 @@ function resolveCommand(state: GameState, cmd: GameCommand): CommandResult {
         recomputeVisibility(nextState, civ.id);
         updateContacts(nextState);
       }
-      if (city.productionQueue[0]?.id === 'world_bank') events.push(startWorldBank(city, state.turn));
       return { nextState, events };
     }
 

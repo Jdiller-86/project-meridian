@@ -1,5 +1,5 @@
 import { TECHS_BY_ID } from '@meridian/content';
-import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, economicWorth, researchCost, victoryStageReport, type Civilization, type GameState } from '@meridian/sim-core';
+import { canLaunch, CULTURAL_TARGET, hasWorldBank, researchCost, victoryStageReport, type Civilization, type GameState } from '@meridian/sim-core';
 import { campaignPath, nextVictoryResearch, paths, pathStatus, type Path } from './victoryPaths.js';
 
 type Stage = ReturnType<typeof victoryStageReport>[Path][number];
@@ -8,7 +8,7 @@ const count = (n: number) => n.toLocaleString('en-US');
 function progress(stage: Stage) {
   if (stage.earned) return 'Earned';
   if (stage.value >= stage.target) return 'Ready to record';
-  if (stage.metric === 'cityShare') return stage.value + '% / ' + stage.target + '%';
+  if (stage.metric === 'cityShare' || stage.metric === 'standingPercent') return stage.value + '% / ' + stage.target + '%';
   return stage.target === 1 ? 'Outstanding' : count(stage.value) + ' / ' + count(stage.target);
 }
 
@@ -21,7 +21,7 @@ function rewardNote(stage: Stage) {
 function currentGoal(stages: Stage[], path: Path, civ: Civilization, state: GameState) {
   if (state.conquestOnly || (path === 'tech' && (canLaunch(state, civ) || civ.arrivalTurn !== undefined)) ||
       (path === 'cultural' && civ.culturalMilestones >= CULTURAL_TARGET) ||
-      (path === 'economic' && economicWorth(civ) >= ECONOMIC_TARGET && civ.unlockedTechs.includes('economics'))) return;
+      (path === 'economic' && hasWorldBank(state, civ.id))) return;
   const stage = stages.find(s => !s.earned && s.value < s.target);
   if (!stage) return;
   const target = TECHS_BY_ID[stage.metric];

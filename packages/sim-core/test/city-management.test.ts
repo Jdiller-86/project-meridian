@@ -104,23 +104,15 @@ it('pins a citizen to owned land, observes capacity, and releases the plot to ci
   expect(computeCityYields(game.state, game.city)).toEqual(before);
 });
 
-it('announces World Bank construction on reaching the head and resets its clock on interruption', () => {
+it('builds the World Bank as a normal production wonder once Economic Standing meets the target', () => {
   const game = campaign(), cityId = game.city.id;
-  game.state.civs[0]!.gold = 25000;
   game.state.civs[0]!.unlockedTechs.push('economics');
-  const waiting = game.order({ type: 'QUEUE_PRODUCTION', cityId, kind: 'wonder', id: 'world_bank' });
-  expect(waiting.map(e => e.type)).toEqual(['QUEUE_CHANGED']);
-  game.add('warrior');
-  const started = game.order({ type: 'RUSH_BUY', cityId });
-  expect(started.some(e => e.type === 'GLOBAL_ALERT')).toBe(true);
-  expect(game.city.productionProgress).toBe(0);
-  game.city.bankTurns = game.city.productionProgress = 2;
-  game.order({ type: 'EDIT_QUEUE', cityId, index: 0, action: 'later' });
-  expect(game.city.bankTurns).toBeUndefined();
-  expect(game.city.productionProgress).toBe(0);
-  game.city.productionProgress = 100;
+  game.state.civs[0]!.economicStanding = 99999;
+  const queued = game.order({ type: 'SET_PRODUCTION', cityId, kind: 'wonder', id: 'world_bank' });
+  expect(queued.some(e => e.type === 'PRODUCTION_SET')).toBe(true);
+  game.city.productionProgress = 500;
   const endTurn = game.order({ type: 'END_TURN', civId: game.city.ownerCivId });
-  expect(endTurn.some(e => e.type === 'GLOBAL_ALERT')).toBe(true);
-  expect(game.city.productionQueue[0]?.id).toBe('world_bank');
-  expect(game.city.productionProgress).toBe(0);
+  expect(endTurn.some(e => e.type === 'WORLD_BANK_CHARTERED')).toBe(true);
+  expect(endTurn.some(e => e.type === 'GLOBAL_ALERT' && e.project === 'world_bank')).toBe(true);
+  expect(game.city.wonders).toContain('world_bank');
 });

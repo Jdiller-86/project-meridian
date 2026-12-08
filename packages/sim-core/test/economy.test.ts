@@ -62,12 +62,11 @@ describe('Economy, City Founding, Fog of War, and Save/Load', () => {
     expect(modern / industrial).toBeCloseTo((UNITS_BY_ID[unit.typeId]!.attack + 3) / (UNITS_BY_ID[unit.typeId]!.attack + 1));
   });
 
-  it('applies the Modern American discount to an extra unit and preserves a timed wonder', () => {
+  it('applies the Modern American discount to an extra unit and preserves an active wonder queue', () => {
     const state = established(2026,32,32,2,'america');
     const city = state.cities.city_america_1!;
     city.productionQueue = [{kind:'wonder',id:'world_bank'}];
     city.productionProgress = 4;
-    city.bankTurns = 4;
     const civ = state.civs[0]!;
     civ.era = 4;
     civ.gold = 100;

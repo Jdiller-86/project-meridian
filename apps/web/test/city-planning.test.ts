@@ -65,11 +65,9 @@ it('reports the simulated caravan payoff and fixed World Bank clock', () => {
     expect(events.some(e => e.type === 'CARAVAN_ROUTE' && e.status === 'returned')).toBe(turn === trade.turns);
   }
   const civ = state.civs[0]!;
-  civ.gold = 20000;
+  civ.economicStanding = 99999;
   civ.unlockedTechs.push('economics');
   home.productionQueue = [{kind:'wonder',id:'world_bank'}];
-  home.bankTurns = BUILDINGS_BY_ID.world_bank!.cost - 3;
-  expect(productionForecast(state,home,civ,99).turns).toBe(3);
-  civ.gold = 0;
-  expect(productionForecast(state,home,civ,99)).toMatchObject({needsOrder:false,turns:null,detail:expect.stringContaining('resume the final 3 turns')});
+  home.productionProgress = BUILDINGS_BY_ID.world_bank!.cost - 30;
+  expect(productionForecast(state,home,civ,10).turns).toBe(3);
 });

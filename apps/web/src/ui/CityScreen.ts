@@ -210,7 +210,6 @@ export class CityScreen {
     if (!head) current.append(el('p', 'No active production. Add a project from the catalogue.'));
     else {
       const cost = getProductionItemCost(head.kind, head.id, civ);
-      const fixed = head.id === 'world_bank';
       const forecast = productionForecast(state,city,civ,output,avail);
       const left = forecast.turns;
       const ready = isProductionAvailable(avail, head);
@@ -221,7 +220,7 @@ export class CityScreen {
       project.append(image(head.kind === 'unit' ? unitPortrait(head.id) : projectArt(head.id)), caption);
       current.append(project,
         progress('City production', city.productionProgress, cost),
-        el('p', Math.floor(city.productionProgress) + ' / ' + cost + (fixed ? ' turns' : ' production') + ' · ' +
+        el('p', Math.floor(city.productionProgress) + ' / ' + cost + ' production · ' +
           (forecast.detail || left + (left === 1 ? ' turn remaining' : ' turns remaining'))));
       const price = productionGoldPrice(civ,head,city.productionProgress);
       rush.textContent = (this.confirmKey === 'rush' ? 'Confirm rush · ' : 'Rush buy · ') + price + ' gold';
@@ -234,7 +233,6 @@ export class CityScreen {
       id('city-rush-note').textContent = forecast.missing ?
         (forecast.missing.some(d=>d.location) ? 'Clear the deposit for the next supply check, or arrange an import. ' :
           'Connect a deposit or arrange an import. ') + 'This order resumes when supply returns. To switch work, move another order to the front.' :
-        fixed && (ready || !forecast.needsOrder) ? 'Replacing or moving the World Bank out of first place resets its construction time.' :
         !ready ? 'Requirements are no longer met. Reorder or remove this project.' :
         mustBuild ? 'This project must be built over time.' : '';
       if (forecast.missing) {
@@ -295,13 +293,13 @@ export class CityScreen {
       const queued = kind !== 'unit' && city.productionQueue.some(p => p.id === def.id);
       const btn = action(queued ? 'Queued' : 'Queue', (queued ? 'Queued ' : 'Queue ') + def.name, 'add-' + def.id, () =>
         this.dispatch({ type: 'QUEUE_PRODUCTION', cityId: city.id, kind, id: def.id }));
-      const progress = head || def.id === 'world_bank' ? 0 : city.productionProgress;
+      const progress = head ? 0 : city.productionProgress;
       const turns = turnsToFinish(cost, progress, rateFor(def.id));
       const duration = turns === null ? '' : turns + (turns === 1 ? ' turn' : ' turns');
       const payoff = row.querySelector('small')!;
       payoff.id = 'production-payoff-' + def.id;
-      let costAndTime = cost + (def.id === 'world_bank' ? ' turns' : ' production');
-      if (!queued && def.id !== 'world_bank') {
+      let costAndTime = cost + ' production';
+      if (!queued) {
         costAndTime += duration ? ' · About ' + duration + (head ? ' of work' : ' to finish') : ' · No production income';
       }
       const priceLabel = el('small', costAndTime);

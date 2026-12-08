@@ -664,7 +664,8 @@ export function restoreGameState(saved: GameState): GameState {
           c.unlockedTechs.includes(GOVERNMENTS_BY_ID[c.governmentId]!.civic))) &&
         (c.governmentSince === undefined || Number.isSafeInteger(c.governmentSince)) &&
         (!c.activeTechId || TECHS_BY_ID[c.activeTechId]) &&
-        (c.investedGold === undefined || (Number.isFinite(c.investedGold) && c.investedGold >= 0)) &&
+        (c.economicStanding === undefined || (Number.isFinite(c.economicStanding) && c.economicStanding >= 0)) &&
+        (c.standingRate === undefined || (Number.isFinite(c.standingRate) && c.standingRate >= 0)) &&
         (c.festivalsHosted === undefined || (Number.isSafeInteger(c.festivalsHosted) && c.festivalsHosted >= 0)) &&
         (c.achievements === undefined || (Array.isArray(c.achievements) &&
           c.achievements.every(id => BALANCE.culture.achievements.some(a => a.id === id)))) &&
@@ -796,6 +797,14 @@ export function restoreGameState(saved: GameState): GameState {
           (pair.giftTurns === undefined || (pair.giftTurns !== null && typeof pair.giftTurns === 'object' &&
             !Array.isArray(pair.giftTurns) && Object.entries(pair.giftTurns).every(([id, turn]) =>
               owners.has(id) && Number.isSafeInteger(turn) && turn >= 0 && turn <= saved.turn))) &&
+          (pair.branches === undefined || (pair.branches !== null && typeof pair.branches === 'object' &&
+            !Array.isArray(pair.branches) && Object.entries(pair.branches).every(([id, b]) =>
+              owners.has(id) && b && (b.status === 'open' || b.status === 'opening') &&
+              (b.readyTurn === undefined || (Number.isSafeInteger(b.readyTurn) && b.readyTurn >= 0)) &&
+              (b.delayTotal === undefined || (Number.isSafeInteger(b.delayTotal) && b.delayTotal >= 0))))) &&
+          (pair.branchExpelledUntil === undefined || (pair.branchExpelledUntil !== null && typeof pair.branchExpelledUntil === 'object' &&
+            !Array.isArray(pair.branchExpelledUntil) && Object.entries(pair.branchExpelledUntil).every(([id, until]) =>
+              owners.has(id) && Number.isSafeInteger(until) && until >= 0))) &&
           Array.isArray(pair.deals) &&
           pair.deals.every(
             (d) =>
@@ -886,7 +895,26 @@ export function restoreGameState(saved: GameState): GameState {
     throw new Error('Cannot restore game: invalid pendingOffers');
   }
   const state = structuredClone(saved);
-  if (saved.version === 2 && !supplyUpdates.length && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return state;
+  const needsLegacyEconomicMigration = saved.civs.some(c =>
+    'investedGold' in c || (saved.turn > 1 && c.templateId !== 'barbarians' && c.economicStanding === undefined)) ||
+    Object.values(saved.cities).some(c => 'bankTurns' in c || 'bankDelayTotal' in c);
+  if (saved.version === 2 && !needsLegacyEconomicMigration && !supplyUpdates.length && !legacyNavigators.length && !missingCharts.length && !beached.length && !saved.civs.some(c => 'scienceRate' in c || isEliminated(saved, c))) return state;
+  if (needsLegacyEconomicMigration) {
+    for (const civ of state.civs) {
+      if (civ.templateId !== 'barbarians' && civ.economicStanding === undefined) {
+        const legacyInvested = Number((civ as unknown as { investedGold?: number }).investedGold ?? 0);
+        civ.economicStanding = Math.min(
+          BALANCE.standing.target,
+          Math.floor(((civ.gold + legacyInvested) / 15000) * BALANCE.standing.target),
+        );
+      }
+      Reflect.deleteProperty(civ, 'investedGold');
+    }
+    for (const city of Object.values(state.cities)) {
+      Reflect.deleteProperty(city, 'bankTurns');
+      Reflect.deleteProperty(city, 'bankDelayTotal');
+    }
+  }
   for (const {index, resource, total} of supplyUpdates) (state.civs[index]!.resources ??= {})[resource] = total;
   for (const civ of legacyNavigators) state.civs.find(c => c.id === civ.id)!.unlockedTechs.push('celestial_navigation');
   for (const {civIndex, tile} of missingCharts) {

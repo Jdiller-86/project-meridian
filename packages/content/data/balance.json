@@ -10,10 +10,34 @@
     "bankruptcySalesPerTurn": 1,
     "interestBalanceCap": 6000,
     "starvation": true,
-    "victoryGold": 15000,
-    "starvationGraceTurns": 5,
-    "investmentPercent": 50,
-    "investmentCapPercent": 20
+    "starvationGraceTurns": 5
+  },
+  "standing": {
+    "target": 3400,
+    "foreignRoute": 8,
+    "partnerBonus": 4,
+    "domesticRoute": 3,
+    "luxury": 4,
+    "strategic": 3,
+    "industrialCity": 10,
+    "bank": 4,
+    "market": 2
+  },
+  "branch": {
+    "baseGold": 750,
+    "goldPerTargetCity": 100,
+    "opinionDiscountPercent": 30,
+    "allyDiscountPercent": 20,
+    "hostileSurchargePercent": 40,
+    "embargoSurchargePercent": 50,
+    "openTurns": 5,
+    "embargoDelayTurns": 2,
+    "maxDelayTurns": 6,
+    "expelCooldownTurns": 10,
+    "slack": {
+      "small": 0,
+      "large": 1
+    }
   },
   "warWeariness": {
     "maxPenalty": 2,
@@ -26,8 +50,6 @@
   },
   "embargo": {
     "durationTurns": 12,
-    "bankDelayTurns": 1,
-    "maxBankDelayTurns": 6,
     "tradeIncomePenaltyPercent": 15
   },
   "coalition": {

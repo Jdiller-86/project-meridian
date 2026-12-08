@@ -3,7 +3,8 @@ import { advanceCaravans, caravanFleet, closeHostileRoutes } from './caravans.js
 import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { depositCopies, rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
-import { ECONOMIC_TARGET, economicWorth, checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
+import { checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
+import { advanceOpeningBranches, economicStandingRate } from './standing.js';
 import { activeEmbargoesAgainst, atWar, availableResource, pairKey, recordRivalAlarm, relation, updateContacts } from './diplomacy.js';
 import {
   BALANCE,
@@ -87,7 +88,6 @@ export function getProductionItemCost(
 }
 
 export function productionRate(civ: Civilization, id: string, output: number) {
-  if (id === 'world_bank') return 1;
   return output * (id === 'settler' ? 1 + (CIVS_BY_ID[civ.templateId]?.effects.settlerProduction ?? 0) : 1);
 }
 
@@ -100,21 +100,17 @@ export function turnsToFinish(cost: number, progress: number, rate: number) {
 export function workshopTurns(state: GameState, city: City, civ: Civilization, orders: ProductionOrder[],
   available = getAvailableBuilds(state,city)) {
   const output = computeCityYields(state,city).prod;
-  let progress = city.productionQueue[0]?.id === 'world_bank' && orders[0]?.id !== 'world_bank' ? 0 : city.productionProgress;
+  let progress = city.productionProgress;
   let turns = 0;
   for (let item of orders) {
     if (!isProductionAvailable(available,item)) {
       const upgrade = item.kind === 'unit' && UNITS_BY_ID[item.id]?.upgradesTo;
       if (upgrade && available.units.some(u => u.id === upgrade)) item = {kind:'unit',id:upgrade};
       else if (productionBlock(state,city,item) === 'waiting') return Infinity;
-      else {
-        if (item.id === 'world_bank') progress = 0;
-        continue;
-      }
+      else continue;
     }
     const cost = getProductionItemCost(item.kind,item.id,civ);
     const rate = productionRate(civ,item.id,output);
-    if (item.id === 'world_bank') progress = turns === 0 && city.productionQueue[0]?.id === item.id ? city.bankTurns ?? 0 : 0;
     const duration = turnsToFinish(cost,progress,rate);
     if (duration === null) return Infinity;
     turns += duration;
@@ -422,7 +418,9 @@ export function getAvailableBuilds(
       const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
       return built < capacity && (built + queued < capacity || city.productionQueue.some(p => p.id === b.id));
     }
-    if (b.id === 'world_bank' && (!city.isCapital || (treasury ?? (civ ? economicWorth(civ) : 0)) < ECONOMIC_TARGET))
+    if (b.requiresStanding && (civ?.economicStanding ?? 0) < BALANCE.standing.target)
+      return false;
+    if (b.id === 'world_bank' && !city.isCapital)
       return false;
     if (
       b.kind === 'module' &&
@@ -430,7 +428,7 @@ export function getAvailableBuilds(
         civ?.spaceshipModules.includes(b.id))
     )
       return false;
-    const scope = b.kind === 'module' || b.id === 'apollo_program' ? owned : cities;
+    const scope = b.kind === 'module' || b.id === 'apollo_program' || b.id === 'world_bank' ? owned : cities;
     return (
       !scope.some((c) => c.wonders?.includes(b.id)) &&
       !owned.some((c) => c.id !== city.id && c.productionQueue.some((item) => item.id === b.id))
@@ -452,9 +450,6 @@ export function isProductionAvailable(builds: ReturnType<typeof getAvailableBuil
  */
 export function productionBlock(state: GameState, city: City, item: City['productionQueue'][number]): 'waiting' | 'unavailable' | null {
   if (isProductionAvailable(getAvailableBuilds(state, city), item)) return null;
-  // An already commissioned Bank can regain its funding. A lost capital or wonder race cannot.
-  if (item.id === 'world_bank' && city.productionQueue.some(order => order.id === item.id) &&
-      isProductionAvailable(getAvailableBuilds(state, city, ECONOMIC_TARGET), item)) return 'waiting';
   if (item.kind !== 'unit') return 'unavailable';
   const civ = state.civs.find(c => c.id === city.ownerCivId)!;
   const def = UNITS_BY_ID[item.id];
@@ -482,13 +477,6 @@ export function getAvailableTechs(state: GameState, civId: string): TechDef[] {
   return TECH_LIST.filter(
     (t) => !unlocked.has(t.id) && t.prerequisites.every((p) => unlocked.has(p)),
   );
-}
-
-export function startWorldBank(city: City, firstTurn: number): SimEvent {
-  city.productionProgress = 0;
-  delete city.bankTurns;
-  return { type: 'GLOBAL_ALERT', civId: city.ownerCivId, project: 'world_bank',
-    turn: firstTurn + BUILDINGS_BY_ID.world_bank!.cost - 1 };
 }
 
 export function trainCityUnit(state: GameState, city: City, civ: Civilization, def: UnitDef): Unit | undefined {
@@ -542,7 +530,6 @@ export function completeCityProduction(
       (city.wonders ??= []).push(activeItem.id);
       civ.culturalMilestones++;
     }
-    delete city.bankTurns;
   } else if (activeItem.kind === 'building') {
     if (!city.buildings.includes(activeItem.id)) {
       city.buildings.push(activeItem.id);
@@ -645,6 +632,11 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
   }
   civ.gold = Math.max(0, civ.gold);
 
+  // Accrue Economic Standing (never lost when spending gold).
+  const standingRate = economicStandingRate(state, civId);
+  civ.standingRate = standingRate;
+  civ.economicStanding = (civ.economicStanding ?? 0) + standingRate;
+
   // 4. Tech Progress. Science earned with no discovery chosen is banked, not lost.
   if (!civ.activeTechId) civ.techProgress += income.science;
   if (civ.activeTechId) {
@@ -707,8 +699,6 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     }
     while (activeItem && !available && productionBlock(state, city, activeItem) === 'unavailable') {
       city.productionQueue.shift();
-      delete city.bankTurns;
-      if (activeItem.id === 'world_bank') city.productionProgress = 0;
       events.push(activeItem.kind === 'wonder'
         ? { type: 'WONDER_LOST', cityId: city.id, wonderId: activeItem.id, progress: city.productionProgress }
         : { type: 'QUEUE_ITEM_DROPPED', cityId: city.id, kind: activeItem.kind, id: activeItem.id });
@@ -716,18 +706,8 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
       available = activeItem && isProductionAvailable(getAvailableBuilds(state, city), activeItem);
     }
     if (activeItem && !available) {
-      // Units can stockpile production. The Bank counts only funded turns.
-      if (activeItem.id !== 'world_bank') {
-        const cost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
-        city.productionProgress = Math.min(cost, city.productionProgress + yields.prod);
-      }
-    } else if (activeItem?.id === 'world_bank') {
-      city.bankTurns = (city.bankTurns ?? 0) + 1;
-      city.productionProgress = city.bankTurns;
-      if (city.bankTurns >= BUILDINGS_BY_ID.world_bank!.cost) {
-        const completed = completeCityProduction(state, city, civ);
-        if (completed) events.push(completed);
-      }
+      const cost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
+      city.productionProgress = Math.min(cost, city.productionProgress + yields.prod);
     } else if (activeItem && available) {
       city.productionProgress +=
         yields.prod *
@@ -737,12 +717,18 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
       const itemCost = getProductionItemCost(activeItem.kind, activeItem.id, civ);
       if (city.productionProgress >= itemCost) {
         const completedEv = completeCityProduction(state, city, civ);
-        if (completedEv) events.push(completedEv);
+        if (completedEv) {
+          events.push(completedEv);
+          if (completedEv.type === 'PRODUCTION_COMPLETED' && completedEv.id === 'world_bank') {
+            events.push(
+              { type: 'WORLD_BANK_CHARTERED', civId: civ.id, cityId: city.id },
+              { type: 'GLOBAL_ALERT', civId: civ.id, project: 'world_bank', turn: state.turn },
+            );
+          }
+        }
       }
     }
 
-    if (activeItem?.id !== 'world_bank' && city.productionQueue[0]?.id === 'world_bank')
-      events.push(startWorldBank(city, state.turn + 1));
     city.cultureTotal += yields.culture;
     civ.greatPersonCulture = (civ.greatPersonCulture ?? 0) + yields.culture;
   }
@@ -803,7 +789,7 @@ export function resolveEndTurn(state: GameState, civId: string): SimEvent[] {
     delete civ.unAssemblyTurn;
     delete civ.unVetoDelayTotal;
   }
-  events.push(...recordVictoryStages(state, civ), ...recordRivalAlarm(state, civ), ...checkVictory(state, civ));
+  events.push(...advanceOpeningBranches(state, civId), ...recordVictoryStages(state, civ), ...recordRivalAlarm(state, civ), ...checkVictory(state, civ));
 
   // 8. Advance active civ / turn
   let nextIndex = state.activeCivIndex;

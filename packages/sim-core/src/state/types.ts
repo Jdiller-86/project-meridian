@@ -101,9 +101,6 @@ export interface City {
   pendingImprovements?: number;
   productionQueue: ProductionOrder[];
   lastCompletedProduction?: ProductionOrder & { turn: number };
-  bankTurns?: number;
-  /** Cumulative embargo turns delayed on this city's World Bank (capped by BALANCE.embargo.maxBankDelayTurns). */
-  bankDelayTotal?: number;
   productionProgress: number;
   buildings: string[];
   cultureTotal: number;
@@ -149,8 +146,10 @@ export interface Civilization {
   /** Turn the government in power was adopted: it sets the reform wait and the tradition bonus. */
   governmentSince?: number;
   lastGovernmentOffer?: TechId;
-  /** Gold spent rushing buildings, on earthworks and on railways; part counts toward the economic goal. */
-  investedGold?: number;
+  /** Cumulative Economic Standing earned from trade, resources, industry, and commerce (never lost on spending). */
+  economicStanding?: number;
+  /** Cached Economic Standing earned per turn for UI and AI. */
+  standingRate?: number;
   /** Arts festivals this civilization has completed. */
   festivalsHosted?: number;
   /** Cultural achievements earned (BALANCE.culture.achievements ids). */
@@ -224,9 +223,18 @@ export interface Relation {
   /** Ongoing gold-per-turn war reparations agreed in a peace settlement. */
   reparations?: { payer: CivId; payee: CivId; goldPerTurn: number; until: number };
   offerCooldownUntil?: Record<CivId, number>;
+  /** World Bank branches hosted by the other court in this pair, keyed by branch owner civId. */
+  branches?: Record<CivId, BranchState>;
+  /** Cooldown per owner civId before it may reopen a branch in the other court's capital after expulsion. */
+  branchExpelledUntil?: Record<CivId, number>;
+}
+export interface BranchState {
+  status: 'opening' | 'open';
+  readyTurn?: number;
+  delayTotal?: number;
 }
 export interface DiplomaticMemory {
-  kind: 'refused_tribute' | 'paid_tribute' | 'extorted' | 'honored_pact' | 'betrayed' | 'embargoed' | 'vetoed_un' | 'refused_ally';
+  kind: 'refused_tribute' | 'paid_tribute' | 'extorted' | 'honored_pact' | 'betrayed' | 'embargoed' | 'vetoed_un' | 'refused_ally' | 'expelled_branch';
   change: number;
   until: number;
 }

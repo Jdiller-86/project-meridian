@@ -1,6 +1,6 @@
 import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
-  achievementProgress, buildThreatMap, canLaunch, capitalsRequired, cityWorkforce, workshopTurns, CULTURAL_TARGET, ECONOMIC_TARGET, economicWorth, getAvailableBuilds, getTileIndex, hasBit,
+  achievementProgress, buildThreatMap, canLaunch, capitalsRequired, cityWorkforce, workshopTurns, CULTURAL_TARGET, economicStandingRate, getAvailableBuilds, getTileIndex, hasBit, hasWorldBank,
   isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, relation, victoryStageReport,
   type City, type Civilization, type GameState, type ProductionOrder,
 } from '@meridian/sim-core';
@@ -36,12 +36,10 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
   const has = (id:string) => owned.some(c => c.buildings.includes(id));
   const queued = (id:string) => owned.find(c => c.productionQueue.some(p => p.id === id));
   const apollo = owned.some(c => c.wonders?.includes('apollo_program'));
-  const bank = cities.find(c => c.wonders?.includes('world_bank'));
   const unitedNations = cities.find(c => c.wonders?.includes('united_nations'));
   const holdsUN = !!unitedNations && unitedNations.ownerCivId === civ.id;
   const modules = MODULES.filter(id => civ.spaceshipModules.includes(id)).length;
   const milestones = civ.culturalMilestones;
-  const funded = economicWorth(civ) >= ECONOMIC_TARGET;
   const landArmy = Object.values(state.units).filter(u => u.ownerCivId === civ.id &&
     UNITS_BY_ID[u.typeId]?.domain === 'land' && UNITS_BY_ID[u.typeId]!.attack > 0).length;
   const venue = (program:string) => BUILDINGS_BY_ID[program]!.program!.venue;
@@ -149,29 +147,32 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
     return (missing[0] && workshop(missing[0])) || (!knows('space_flight') ? research('space_flight') : {nextStep:pathStatus(state,civ,'tech').action});
   });
 
+  const standing = Math.floor(civ.economicStanding ?? 0);
+  const standingTarget = BALANCE.standing.target;
+  const standingReady = standing >= standingTarget;
+  const chartered = hasWorldBank(state, civ.id);
+  const standingRate = economicStandingRate(state, civ.id);
   const banking = knows('banking'), economics = knows('economics');
-  if ((!bank || bank.id === capital?.id) && (capital || !owned.length)) {
+  if (capital || !owned.length) {
     const underway = capital?.productionQueue[0]?.id === 'world_bank';
-    const reserveStage = stages.economic.find(s => s.id === 'large_reserve')!;
     const coast = effects.coastGold && (owned.length ? owned.some(city => cityWorkforce(state,city).plots.some(p => p.tile.terrain === 'coast')) :
       state.map.tiles.some((tile,index) => tile.terrain === 'coast' && hasBit(civ.visibleBitset,index)));
-    const bankLevel = bank && funded ? 9 : underway ? 7 : funded && economics ? 6 : bank || economicWorth(civ) >= ECONOMIC_TARGET * .75 ? 5 :
-      civ.gold >= reserveStage.target || (reserveStage.earned && civ.gold >= reserveStage.target / 2) ? 4 :
+    const bankLevel = chartered ? 9 : underway ? 7 : standingReady && economics ? 6 : standing >= standingTarget * 0.6 ? 5 :
+      standing >= standingTarget * 0.25 ? 4 :
       banking || has('bank') ? 3 : has('market') || effects.interest ? 2 : coast ? 1 : 0;
-    const treasury = number(economicWorth(civ)) + ' of ' + number(ECONOMIC_TARGET) + ' gold';
-    const bankReason = underway ? (funded ? 'Your capital is building the World Bank with the treasury funded.' :
-      'Your World Bank is paused. Its completed construction turns are saved.') :
-      bank ? 'The World Bank already stands in your capital.' : bankLevel >= 4 ? 'Your treasury holds ' + treasury + '.' :
-      banking ? 'Banking earns interest on your treasury of ' + number(civ.gold) + ' gold.' :
-      has('market') ? 'Your Market can host Trade Fairs to grow the treasury.' :
+    const standingLabel = number(standing) + ' of ' + number(standingTarget) + ' Economic Standing (+' + standingRate + '/turn)';
+    const bankReason = underway ? 'Your capital is chartering the World Bank.' :
+      chartered ? 'Your World Bank is chartered in your capital.' : bankLevel >= 4 ? 'Your empire holds ' + standingLabel + '.' :
+      banking ? 'Banks and trade routes grow Economic Standing (+' + standingRate + '/turn).' :
+      has('market') ? 'Markets and caravans build Economic Standing.' :
       effects.interest ? 'Your treasury earns interest from the start of the campaign.' :
-      coast ? 'Your civilization earns extra gold from worked coastal tiles.' : 'Your treasury holds ' + treasury + '.';
+      coast ? 'Your civilization earns extra gold from worked coastal tiles.' : 'Your empire holds ' + standingLabel + '.';
     consider('economic',bankLevel,bankReason,() => {
-      if (bank || underway) return {nextStep:pathStatus(state,civ,'economic').action};
-      if (funded && economics && capital) return workshop('world_bank',[capital]) ?? {nextStep:pathStatus(state,civ,'economic').action};
+      if (chartered || underway) return {nextStep:pathStatus(state,civ,'economic').action};
+      if (standingReady && economics && capital) return workshop('world_bank',[capital]) ?? {nextStep:pathStatus(state,civ,'economic').action};
       if (!economics && (bankLevel >= 4 || !knows('currency'))) return research(bankLevel >= 4 ? 'economics' : 'currency');
-      return workshop(has(venue('trade_fair')) ? 'trade_fair' : 'market') ??
-        (!economics ? research('economics') : {nextStep:'Save another ' + number(ECONOMIC_TARGET - economicWorth(civ)) + ' gold for the World Bank.'});
+      return workshop('caravan') ?? workshop('bank') ?? workshop('market') ??
+        (!economics ? research('economics') : {nextStep:'Grow Economic Standing to ' + number(standingTarget) + ' to unlock the World Bank.'});
     });
   }
 

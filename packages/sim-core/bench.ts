@@ -27,14 +27,23 @@ import {
   getReachableTiles,
   growthPlots,
   hasBit,
+  hasWorldBank,
   isEliminated,
+  standingBreakdown,
   knowsCity,
   peaceBlock,
   offerBlock,
   hasActiveTruce,
   originalCapitalIds,
+  assessDeal,
   assessPeace,
+  branchBlock,
+  branchPrice,
+  branchState,
   civPower,
+  economicClock,
+  embargoBlock,
+  livingRivals,
   productionGoldPrice,
   projectedFinish,
   reachablePath,
@@ -53,7 +62,6 @@ import {
   type PlayerCommand,
   type SimEvent,
   type WorldType,
-  ECONOMIC_TARGET,
   governmentBlock,
 } from './src/index.js';
 import { ARCHIPELAGO_OUTCOME_TARGETS, evaluateBehaviorTargets, evaluateHumanRelations, evaluateOutcomeTargets, HUMAN_RELATION_TARGETS, MAP_OUTCOME_TARGETS } from './src/simulation/outcomeTargets.js';
@@ -85,6 +93,8 @@ const { values } = parseArgs({
     saves: { type: 'string', default: '' },
     /** First seed. Gates use 2026; tuning should be confirmed on a second range so it is not fitted to one set of maps. */
     seed: { type: 'string', default: '2026' },
+    /** Output economic victory funnel instrumentation (Standing rates, milestones, charter, branches, loss reasons). */
+    funnel: { type: 'boolean', default: false },
   },
 });
 type ProxyStyle = 'none' | 'rusher' | 'economist' | 'scholar' | 'balanced' | 'exploiter' | 'adaptive';
@@ -218,10 +228,14 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       !staleTrade &&
       (offer.kind === 'tribute' ? tribute <= civ().gold && feared && style !== 'rusher' : offer.kind === 'peace'
         ? style !== 'rusher' || myCityCount <= 1
-        : offer.kind === 'trade'
-          ? (offer.terms?.offer.gold ?? 0) >= (offer.terms?.request.gold ?? 0) ||
-            (offer.terms?.offer.resources.length ?? 0) > 0
-          : style !== 'rusher');
+        : offer.kind === 'join_war'
+          ? !!offer.aboutCivId && !atWar(state, civId, offer.aboutCivId) && style !== 'rusher' && style !== 'economist'
+          : offer.kind === 'join_embargo'
+            ? !!offer.aboutCivId && !embargoBlock(state, civId, offer.aboutCivId) && style !== 'rusher'
+            : offer.kind === 'trade'
+              ? (offer.terms?.offer.gold ?? 0) >= (offer.terms?.request.gold ?? 0) ||
+                (offer.terms?.offer.resources.length ?? 0) > 0
+              : style !== 'rusher');
     issue({ type: 'RESPOND_DIPLOMACY_OFFER', civId, offerId: offer.id, accept });
   }
 
@@ -240,11 +254,8 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
       if (pair.status === 'war') {
         // A court that is winning names a price; a human pays it when it is affordable.
         const terms = assessPeace(state, rival.id, civId);
-        // An economic player saving for the World Bank protects that reserve, as the computer's
-        // economic plan does: it waits out the war rather than paying for peace from the bank fund.
-        const reserving = focus === 'economic' && civ().unlockedTechs.includes('economics') &&
-          civ().gold >= ECONOMIC_TARGET * 0.2;
-        const peaceBudget = style === 'scholar' ? civ().gold : reserving ? 0 : civ().gold / 2;
+        // An economic player with a chartered World Bank wants peace to open branches.
+        const peaceBudget = style === 'scholar' ? civ().gold : civ().gold / 2;
         const gold = !terms.accept && terms.price <= peaceBudget ? terms.price : 0;
         const holdWar = exploit && state.turn - (pair.pastWarTurn ?? state.turn) < 5;
         if (!holdWar && !peaceBlock(state, civId, rival.id, gold)) {
@@ -356,12 +367,33 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   const visibleHostiles = Object.values(state.units).filter(u =>
     !u.transportId && UNITS_BY_ID[u.typeId]!.attack > 0 && atWar(state, civId, u.ownerCivId) &&
     hasBit(civ().visibleBitset, getTileIndex(u.pos.x, u.pos.y, state.map.width)));
-  const victoryProjects = style === 'scholar' ? ['apollo_program', ...MODULES] : style === 'balanced' ? ['united_nations'] : [];
+  const victoryProjects = style === 'scholar' ? ['apollo_program', ...MODULES] : style === 'balanced' ? ['united_nations'] : style === 'economist' ? ['world_bank'] : [];
   for (const id of victoryProjects) {
     const order = victoryProjectOrder(state, civ(), id);
     if (order) issue(order);
   }
-  const savingForBank = () => style === 'economist' && civ().unlockedTechs.includes('economics') && civ().gold >= 4000;
+  const savingForBank = () => style === 'economist' && hasWorldBank(state, civId);
+  if (style === 'economist' && hasWorldBank(state, civId)) {
+    const targets = livingRivals(state, civId)
+      .filter((r) => relation(state, civId, r.id).met && !branchState(state, civId, r.id))
+      .map((r) => ({ rival: r, price: branchPrice(state, civId, r.id) }))
+      .sort((a, b) => a.price - b.price);
+    for (const { rival } of targets) {
+      const pair = relation(state, civId, rival.id);
+      if ((pair.embargoes?.[rival.id] ?? 0) > state.turn && pair.status !== 'war') {
+        const liftTerms = {
+          offer: { gold: Math.min(civ().gold, 200), resources: [] as import('./src/state/types.js').ResourceId[] },
+          request: { gold: 0, resources: [] as import('./src/state/types.js').ResourceId[], liftEmbargo: true },
+        };
+        if (liftTerms.offer.gold > 0 && assessDeal(state, civId, rival.id, liftTerms).accepted) {
+          issue({ type: 'TRADE_DEAL', civId, targetCivId: rival.id, ...liftTerms });
+        }
+      }
+      if (!branchBlock(state, civId, rival.id)) {
+        issue({ type: 'OPEN_BRANCH', civId, targetCivId: rival.id });
+      }
+    }
+  }
   for (const city of myCities) {
     while (state.cities[city.id]?.pendingImprovements) {
       const plot = growthPlots(state, state.cities[city.id]!).sort(
@@ -397,7 +429,7 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
     }
     const rushList =
       style === 'economist'
-        ? ['granary', 'library', 'market', 'bank']
+        ? ['granary', 'library', 'market', 'bank', 'factory']
         : ['library', 'market', 'bank', 'university', 'factory', 'research_lab', 'aqueduct', 'courthouse'];
     if (
       !savingBank &&
@@ -621,6 +653,7 @@ type BatchConfig = {
   legacy?: boolean;
   quiet?: boolean;
   seedBase?: number;
+  funnel?: boolean;
 };
 type Victory = { seed: number; turn: number; path: VictoryPath; human: boolean; seat: number; civId: string; civ: string; templateId: string; policy?: 'legacy' | 'adaptive' };
 type RejectedSample = { seed: number; turn: number; commandType: string; reason: string };
@@ -665,6 +698,20 @@ function playGame(cfg: BatchConfig, game: number) {
     victory: undefined as Victory | undefined,
     outcome: 'unresolved',
     standings: {} as Record<number, Standing>,
+    funnel: cfg.funnel
+      ? {
+          standingAt100: null as number | null,
+          standingAt120: null as number | null,
+          standingAt150: null as number | null,
+          rateAt100: null as ReturnType<typeof standingBreakdown> | null,
+          rateAt120: null as ReturnType<typeof standingBreakdown> | null,
+          charterTurn: null as number | null,
+          branchesOpened: 0,
+          branchesClosed: 0,
+          branchesDelayed: 0,
+          reason: 'timeout',
+        }
+      : undefined,
   };
   const seats = CIV_LIST.map((civ) => civ.id);
   const rotation = cfg.rotate ? rotatedRoster(seats, game, cfg.civCount) : null;
@@ -744,9 +791,21 @@ function playGame(cfg: BatchConfig, game: number) {
       }
       if (e.type === 'CITY_FOUNDED') rec.founded++;
       if (e.type === 'ARMY_FORMED') rec.armies++;
+      if (e.type === 'BRANCH_OPENED' && rec.funnel && e.civId === (humanId ?? state.civs.find((c) => c.templateId === gamePlayer)?.id)) {
+        rec.funnel.branchesOpened++;
+      }
+      if (e.type === 'BRANCH_CLOSED') {
+        if (rec.funnel && e.civId === (humanId ?? state.civs.find((c) => c.templateId === gamePlayer)?.id)) rec.funnel.branchesClosed++;
+        const clk = economicClock(state, e.civId);
+        if (clk && clk.remaining <= 2) rec.stoppedVictories++;
+      }
+      if (e.type === 'BRANCH_DELAYED') {
+        if (rec.funnel && e.civId === (humanId ?? state.civs.find((c) => c.templateId === gamePlayer)?.id)) rec.funnel.branchesDelayed++;
+        const clk = economicClock(state, e.civId);
+        if (clk && clk.remaining <= 2) rec.stoppedVictories++;
+      }
       if (e.type === 'CITY_FLIPPED') rec.flips++;
       if ((e.type === 'SPY_RESOLVED' && e.success && e.launchDelayed) ||
-          (e.type === 'EMBARGO_DECLARED' && e.bankDelayed) ||
           e.type === 'UN_VETOED') rec.stoppedVictories++;
       if (humanId) {
         if (e.type === 'DIPLOMACY_CHANGED' && e.action === 'DECLARE_WAR')
@@ -853,11 +912,10 @@ function playGame(cfg: BatchConfig, game: number) {
         const ownCap = state.cities['city_' + civ.templateId + '_1']?.ownerCivId === civ.id;
         if (civ.arrivalTurn !== undefined && ownCap) hadLaunch.add(civ.id);
         else if (hadLaunch.has(civ.id)) { rec.stoppedVictories++; hadLaunch.delete(civ.id); }
-        const hasBank = Object.values(state.cities).some((c) => c.ownerCivId === civ.id && c.bankTurns !== undefined);
-        const builtBank = Object.values(state.cities).some((c) => c.ownerCivId === civ.id && c.wonders?.includes('world_bank'));
+        const hasBank = hasWorldBank(state, civ.id);
         if (hasBank) hadBank.add(civ.id);
         else if (hadBank.has(civ.id)) {
-          if (!builtBank) rec.stoppedVictories++;
+          rec.stoppedVictories++;
           hadBank.delete(civ.id);
         }
         const heldCaps = origCaps.filter((id) => state.cities[id]?.ownerCivId === civ.id).length;
@@ -874,6 +932,25 @@ function playGame(cfg: BatchConfig, game: number) {
         .slice(0, 2)
         .map((x) => x.id);
       turn100RaceTop2 = projectedStandings(state).slice(0, 2).map((x) => x.civId);
+    }
+    if (rec.funnel) {
+      const fSeat = state.civs.find((c) => c.id === humanId) ?? state.civs.find((c) => c.templateId === gamePlayer);
+      if (fSeat) {
+        if (rec.funnel.standingAt100 === null && state.turn >= 100) {
+          rec.funnel.standingAt100 = fSeat.economicStanding ?? 0;
+          rec.funnel.rateAt100 = standingBreakdown(state, fSeat.id);
+        }
+        if (rec.funnel.standingAt120 === null && state.turn >= 120) {
+          rec.funnel.standingAt120 = fSeat.economicStanding ?? 0;
+          rec.funnel.rateAt120 = standingBreakdown(state, fSeat.id);
+        }
+        if (rec.funnel.standingAt150 === null && state.turn >= 150) {
+          rec.funnel.standingAt150 = fSeat.economicStanding ?? 0;
+        }
+        if (rec.funnel.charterTurn === null && hasWorldBank(state, fSeat.id)) {
+          rec.funnel.charterTurn = state.turn;
+        }
+      }
     }
     if (!armyAt100 && state.turn >= 100) {
       const combat = (id: string) => Object.values(state.units).filter((u) => u.ownerCivId === id && UNITS_BY_ID[u.typeId]!.attack > 0).length;
@@ -923,6 +1000,13 @@ function playGame(cfg: BatchConfig, game: number) {
     };
   }
   rec.outcome = state.winner?.civId ?? 'unresolved';
+  if (rec.funnel) {
+    const fSeat = state.civs.find((c) => c.id === humanId) ?? state.civs.find((c) => c.templateId === gamePlayer);
+    if (state.winner && fSeat && state.winner.civId === fSeat.id) rec.funnel.reason = 'won:' + state.winner.victoryType;
+    else if (fSeat && isEliminated(state, fSeat)) rec.funnel.reason = 'eliminated';
+    else if (state.winner) rec.funnel.reason = 'rival:' + state.winner.victoryType;
+    else rec.funnel.reason = 'timeout';
+  }
   rec.relations = { ...humanRelations };
   return rec;
 }
@@ -1069,6 +1153,44 @@ async function runBatch(cfg: BatchConfig) {
     // The player seat's mean percentile against the computer courts (see bench/standing.ts).
     humanStanding: cfg.proxy === 'none' ? undefined : Object.fromEntries(STANDING_TURNS.map((turn) =>
       [turn, meanStanding(records.flatMap((r) => r.standings[turn] ? [r.standings[turn]!] : []))])),
+    economicFunnel: cfg.funnel
+      ? (() => {
+          const rows = records.flatMap((r) => (r.funnel ? [r.funnel] : []));
+          const med = (xs: number[]) => (xs.length ? median([...xs].sort((a, b) => a - b)) : null);
+          const avgField = (key: keyof ReturnType<typeof standingBreakdown>, list: (ReturnType<typeof standingBreakdown> | null)[]) => {
+            const valid = list.filter((x): x is ReturnType<typeof standingBreakdown> => !!x);
+            return valid.length ? +(valid.reduce((s, x) => s + x[key], 0) / valid.length).toFixed(1) : null;
+          };
+          const rates120 = rows.map((r) => r.rateAt120);
+          const reasons: Record<string, number> = {};
+          for (const r of rows) reasons[r.reason] = (reasons[r.reason] ?? 0) + 1;
+          const charters = rows.flatMap((r) => (r.charterTurn !== null ? [r.charterTurn] : []));
+          return {
+            games: rows.length,
+            medianStandingAt100: med(rows.flatMap((r) => (r.standingAt100 !== null ? [r.standingAt100] : []))),
+            medianStandingAt120: med(rows.flatMap((r) => (r.standingAt120 !== null ? [r.standingAt120] : []))),
+            medianStandingAt150: med(rows.flatMap((r) => (r.standingAt150 !== null ? [r.standingAt150] : []))),
+            meanRateAt120: {
+              total: avgField('total', rates120),
+              foreignRoutes: avgField('foreignRoutes', rates120),
+              partnerBonus: avgField('partnerBonus', rates120),
+              domesticRoutes: avgField('domesticRoutes', rates120),
+              luxuries: avgField('luxuries', rates120),
+              strategics: avgField('strategics', rates120),
+              industrialCities: avgField('industrialCities', rates120),
+              banks: avgField('banks', rates120),
+              markets: avgField('markets', rates120),
+            },
+            charterReached: charters.length,
+            charterPct: +(100 * charters.length / Math.max(1, rows.length)).toFixed(1),
+            medianCharterTurn: med(charters),
+            branchesOpened: rows.reduce((s, r) => s + r.branchesOpened, 0),
+            branchesClosed: rows.reduce((s, r) => s + r.branchesClosed, 0),
+            branchesDelayed: rows.reduce((s, r) => s + r.branchesDelayed, 0),
+            reasons,
+          };
+        })()
+      : undefined,
     invariantViolations: 0,
   };
 }
@@ -1256,7 +1378,7 @@ if (values.worker) {
   console.log(JSON.stringify({ suite: 'calibrate', proxy: proxyStyle, rows, meanGap,
     reading: 'gap = real player minus simulated player, in share of AI rivals beaten. Above +0.15: real players outpace the proxy, so true win rates are likely higher than the bench reports; below -0.15: lower.' }, null, 2));
 } else {
-  const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate, ab: values.ab, legacy: values.legacy, seedBase: Number(values.seed) });
+  const result = await runBatch({ games, turns, width, height, civCount, difficulty, worldType, playerCiv, proxy, rotate, ab: values.ab, legacy: values.legacy, seedBase: Number(values.seed), funnel: values.funnel });
   const outcomeFailures = games >= 50 ? evaluateOutcomeTargets(result) : [];
   // Behaviour targets judge the AI itself, so they apply to AI-only runs.
   const behaviourFailures = games >= 50 && proxy === 'none' ? evaluateBehaviorTargets(result) : [];

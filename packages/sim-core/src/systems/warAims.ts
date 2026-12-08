@@ -139,7 +139,6 @@ function cedeCity(state: GameState, city: City, claimant: string) {
   city.productionProgress = 0;
   city.lockedTiles = [];
   delete city.pendingImprovements;
-  delete city.bankTurns;
   delete city.caravans;
   delete city.lastCompletedProduction;
 }

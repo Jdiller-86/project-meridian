@@ -1,6 +1,6 @@
 import { RESOURCE_LIST, TECH_LIST, UNIT_LIST, UNITS_BY_ID } from '@meridian/content';
 import { expect, it } from 'vitest';
-import { applyCommand, DELEGATION_COST, pairKey, ECONOMIC_TARGET, getTileIndex, restoreGameState, runAiTurn, unitUpgrade } from '../src/index.js';
+import { applyCommand, DELEGATION_COST, pairKey, getTileIndex, restoreGameState, runAiTurn, unitUpgrade } from '../src/index.js';
 import { established } from './established.js';
 
 function forge() {
@@ -16,57 +16,29 @@ function forge() {
   return { state, civ, unit, tile, cmd };
 }
 
-it('gives the AI legal refits before movement and reserves World Bank funding', () => {
+it('gives the AI legal refits before movement when affordable and resourced', () => {
   const {state, civ, unit} = forge();
   civ.isHuman = false;
   const refits = () => runAiTurn(state).events.filter(e => e.type === 'UNIT_UPGRADED');
   expect(refits()).toContainEqual(expect.objectContaining({unitId:unit.id, toTypeId:'swordsman', costGold:45}));
   civ.gold = 0;
   expect(refits()).toHaveLength(0);
-  civ.unlockedTechs.push('economics');
-  civ.gold = ECONOMIC_TARGET - 1;
-  expect(refits()).toContainEqual(expect.objectContaining({unitId:unit.id, toTypeId:'swordsman'}));
-  civ.gold = ECONOMIC_TARGET;
-  expect(refits()).toHaveLength(0);
-  civ.gold += 45;
-  expect(refits()).toHaveLength(1);
-  civ.gold += 100;
+  civ.gold = 145;
   civ.resources = {};
   expect(refits()).toHaveLength(0);
 });
 
-it('holds the World Bank reserve before sending a delegation', () => {
+it('sends a delegation when the AI has enough gold', () => {
   const { state, civ } = forge();
   civ.isHuman = false;
   const rival = state.civs.find(c => c.id !== civ.id && c.templateId !== 'barbarians')!;
   state.diplomacy[pairKey(civ.id, rival.id)] = {met: true, status: 'peace', deals: [], contested: 0, treaty: true};
-  civ.unlockedTechs.push('economics');
   const sent = () => runAiTurn(state).events.some(e =>
     e.type === 'DIPLOMACY_CHANGED' && e.action === 'SEND_DELEGATION' && e.civId === civ.id);
-  civ.gold = ECONOMIC_TARGET - 1;
-  expect(sent()).toBe(true);
-  civ.gold = ECONOMIC_TARGET;
+  civ.gold = DELEGATION_COST - 1;
   expect(sent()).toBe(false);
-  civ.gold = ECONOMIC_TARGET + DELEGATION_COST;
+  civ.gold = DELEGATION_COST + 100;
   expect(sent()).toBe(true);
-});
-
-it('arms the reserve when a mid-turn sale crosses the World Bank target', () => {
-  const { state, civ } = forge();
-  civ.isHuman = false;
-  civ.gold = ECONOMIC_TARGET - 5;
-  civ.resources = { iron: 3 };
-  civ.unlockedTechs.push('economics');
-  const rival = state.civs.find(c => c.id !== civ.id && c.templateId !== 'barbarians')!;
-  rival.isHuman = false;
-  rival.gold = 50;
-  rival.resources = {};
-  state.diplomacy[pairKey(civ.id, rival.id)] = {
-    met: true, status: 'peace', deals: [], contested: 0, delegations: [civ.id], treaty: true,
-  };
-  const events = runAiTurn(state).events;
-  expect(events).toContainEqual(expect.objectContaining({type:'DIPLOMACY_CHANGED', action:'TRADE_DEAL'}));
-  expect(events.some(e => e.type === 'UNIT_UPGRADED')).toBe(false);
 });
 
 it('upgrades a wounded veteran in place, charges once, and persists through save/load', () => {

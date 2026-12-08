@@ -76,3 +76,17 @@ Replaced the retired dark-green 3D-brass nameplate (`docs/readme-header.png`, pr
 | Game context | Inspected the single ship and three-ship formation on coast and ocean at 100% and 77% zoom beside the Caravel and Cruiser. The hulls meet the water, and the flagship pennant remains visible below the army label. |
 
 [Four-panel proof](../verification/unit-art/troopship-proof.png) · [In-game water comparison](../verification/unit-art/troopship-on-water.webp) · [Per-pose measurements](../verification/unit-art/outline-checks.csv)
+
+## Economic Victory & World Bank Branch Icons · v2.7.0
+
+Generated six Tier 3 Hand-Inked Parchment UI assets (`256×256` RGBA with `12%` transparent margins) anchored to `apps/web/public/assets/title/chart.webp`, `ui/chrome/city-seal.png`, and `ui/folio/checked.webp`, plus reviewed the existing `city-ledger/projects/world_bank.webp` wonder portrait. Every asset passed `python apps/web/scripts/check_art.py --strict` with `Flagged assets: 0`, `Halo=0.0%`, zero specks, zero edge clipping, and cleared 4-panel visual proof inspection on parchment, `#FF00FF` magenta, 1:1 Tier Anchor comparison, and 64/48/32 px grayscale.
+
+| Asset | Status | Geometry, line and pigment at play size |
+| --- | --- | --- |
+| `apps/web/public/assets/ui/chrome/branch-marker.png` | **PASS** | Clean `#FF00FF` cutout (`Halo=0.0%`, zero specks/clipping), matches Tier Anchor ochre ring and sepia pen-and-wash hand, with clear 3-column bank pediment silhouette in grayscale and down to 32 px; tinted by owner civ color on host capitals. |
+| `apps/web/public/assets/ui/folio/standing.webp` | **PASS** | Crisp alpha around thin scale chains (`Halo=0.0%`), sepia pen-and-wash brass scales on a sage ledger with coin, holding clean grayscale separation at 64/48/32 px. |
+| `apps/web/public/assets/ui/folio/branch-open.webp` | **PASS** | Zero halo/specks/clipping on `#FF00FF`, cohesive sepia-inked sage watercolor seal with warm ochre rim and high-contrast ivory bank glyph readable in grayscale down to 32 px. |
+| `apps/web/public/assets/ui/folio/branch-opening.webp` | **PASS** | Clean cutout (`Halo=0.0%`), hand-washed warm ochre seal without 3D bevels or AI-isms, and bold ivory hourglass silhouette with strong grayscale readability at 64/48/32 px. |
+| `apps/web/public/assets/ui/folio/branch-delayed.webp` | **PASS** | Clean alpha edge (`Halo=0.0%`), muted slate watercolor seal with double-inked ochre rim and crisp twin ivory pause bars legible in grayscale at 64/48/32 px. |
+| `apps/web/public/assets/ui/folio/branch-blocked.webp` | **PASS** | Clean cutout (`Halo=0.0%`), terracotta watercolor seal with bold ivory crossed swords and clear grayscale contrast down to 32 px. |
+| `apps/web/public/assets/city-ledger/projects/world_bank.webp` | **PASS** | Existing opaque warm-parchment neoclassical domed bank headquarters with zero gold-hoard or countdown motifs; retained as-is for the chartered World Bank theme. |

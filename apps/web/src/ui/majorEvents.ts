@@ -419,27 +419,58 @@ export function majorEvents(before: GameState, state: GameState, events: SimEven
       }
       case 'GLOBAL_ALERT': {
         const who = event.civId === player ? 'You' : relation(state, player, event.civId).met ? nation(state, event.civId).name : 'A distant civilization';
+        const targetName = event.targetCivId
+          ? (event.targetCivId === player ? 'your capital' : nation(state, event.targetCivId).name + '’s capital')
+          : 'a rival capital';
         const title = event.project === 'spaceship'
           ? who + ' launched a spaceship'
           : event.project === 'world_bank'
-            ? who + ' began the World Bank'
-            : who + ' convened the UN Assembly';
-        const body = (event.project === 'spaceship'
-          ? 'The ship is due to arrive on turn '
+            ? who + ' chartered a World Bank'
+            : event.project === 'world_bank_branch'
+              ? who + ' began a World Bank branch in ' + targetName
+              : who + ' convened the UN Assembly';
+        const body = event.project === 'spaceship'
+          ? 'The ship is due to arrive on turn ' + event.turn + '.'
           : event.project === 'world_bank'
-            ? 'If funding holds, the bank is due to open on turn '
-            : 'The cultural vote ratifies on turn ') + event.turn + '.';
-        const path = event.project === 'spaceship' ? 'tech' : event.project === 'world_bank' ? 'economic' : 'cultural';
+            ? 'They can now open World Bank branches in rival capitals.'
+            : event.project === 'world_bank_branch'
+              ? 'The branch is due to open on turn ' + event.turn + '.'
+              : 'The cultural vote ratifies on turn ' + event.turn + '.';
+        const path = event.project === 'spaceship' ? 'tech' : (event.project === 'world_bank' || event.project === 'world_bank_branch') ? 'economic' : 'cultural';
         report(title, body, art('icons', 'victory'), event.civId !== player, [event.civId], false, { historyOnly: true, victoryPath: path });
         break;
       }
       case 'EMBARGO_DECLARED': {
-        if (event.civId !== player && event.targetCivId !== player && !event.bankDelayed) break;
+        if (event.civId !== player && event.targetCivId !== player) break;
         const actor = event.civId === player ? 'You' : nation(state, event.civId).name;
         const target = event.targetCivId === player ? 'your empire' : nation(state, event.targetCivId).name;
         report(actor + ' embargoed ' + target,
-          'Trade routes are severed until turn ' + event.untilTurn + (event.bankDelayed ? ', delaying World Bank progress.' : '.'),
+          'Trade routes are severed until turn ' + event.untilTurn + '.',
           art('icons', 'gold'), event.targetCivId === player, [event.civId, event.targetCivId], false, { historyOnly: true, victoryPath: 'economic' });
+        break;
+      }
+      case 'BRANCH_DELAYED': {
+        const actor = event.civId === player ? 'Your' : nation(state, event.civId).name + '’s';
+        const host = event.targetCivId === player ? 'your capital' : nation(state, event.targetCivId).name + '’s capital';
+        report(actor + ' branch opening delayed',
+          'An embargo delayed the World Bank branch in ' + host + ' until turn ' + event.newTurn + '.',
+          art('icons', 'gold'), event.civId === player, [event.civId, event.targetCivId], false, { historyOnly: true, victoryPath: 'economic' });
+        break;
+      }
+      case 'BRANCH_OPENED': {
+        const actor = event.civId === player ? 'You' : nation(state, event.civId).name;
+        const host = event.targetCivId === player ? 'your capital' : nation(state, event.targetCivId).name + '’s capital';
+        report(actor + ' opened a World Bank branch in ' + host,
+          'The branch is now established.',
+          art('icons', 'gold'), event.civId !== player, [event.civId, event.targetCivId], false, { historyOnly: true, victoryPath: 'economic' });
+        break;
+      }
+      case 'BRANCH_CLOSED': {
+        const actor = event.civId === player ? 'Your' : nation(state, event.civId).name + '’s';
+        const host = event.targetCivId === player ? 'your capital' : nation(state, event.targetCivId).name + '’s capital';
+        report(actor + ' opening branch closed in ' + host,
+          event.reason === 'war' ? 'War cancelled the branch opening.' : 'The host expelled the opening branch.',
+          art('icons', 'gold'), event.civId === player, [event.civId, event.targetCivId], false, { historyOnly: true, victoryPath: 'economic' });
         break;
       }
       case 'UN_VETOED': {

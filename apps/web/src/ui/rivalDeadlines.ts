@@ -1,5 +1,5 @@
-import { BUILDINGS_BY_ID, CIVS_BY_ID } from '@meridian/content';
-import { ECONOMIC_TARGET, economicWorth, knowsCity, relation, type Civilization, type GameState, type GridCoord } from '@meridian/sim-core';
+import { CIVS_BY_ID } from '@meridian/content';
+import { economicClock, knowsCity, relation, type Civilization, type GameState, type GridCoord } from '@meridian/sim-core';
 
 export interface RivalDeadline {
   path: 'tech' | 'economic' | 'cultural';
@@ -34,18 +34,18 @@ export function rivalDeadlines(state: GameState, viewer: Civilization, includeVi
         location: unCity && knowsCity(viewer, unCity, state.map.width) ? { name: unCity.name, pos: unCity.pos } : undefined,
       });
     }
+    const clock = economicClock(state, rival.id);
+    if (!clock || clock.remaining > 2) continue;
     const bank = Object.values(state.cities).find(city => city.ownerCivId === rival.id && city.isCapital &&
-      city.productionQueue[0]?.id === 'world_bank');
-    if (!bank) continue;
-    const funded = economicWorth(rival) >= ECONOMIC_TARGET;
-    const remaining = BUILDINGS_BY_ID.world_bank!.cost - (bank.bankTurns ?? 0);
-    const due = state.turn + Math.max(0, remaining - 1) + Number(seat < state.activeCivIndex);
-    const bankDelayed = bank.bankDelayTotal ? ` (embargoed +${bank.bankDelayTotal}t)` : '';
+      city.wonders?.includes('world_bank'));
+    const needLabel = clock.remaining === 1 ? 'needs 1 more branch' : `needs ${clock.remaining} more branches`;
+    const due = clock.nextReadyTurn !== undefined ? ` · next opens turn ${clock.nextReadyTurn}` : '';
     rows.push({
-      path: 'economic', title: name + (funded ? ' · World Bank due on turn ' + due + bankDelayed : ' · World Bank funding interrupted'),
-      turn: funded ? due : undefined,
-      rule: 'Capture the builder’s capital, impose an embargo, or cut its net worth below ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold.',
-      location: knowsCity(viewer, bank, state.map.width) ? {name: bank.name, pos: bank.pos} : undefined,
+      path: 'economic',
+      title: name + ' · World Bank ' + needLabel + due,
+      turn: clock.remaining <= 1 ? clock.nextReadyTurn : undefined,
+      rule: 'Capture their World Bank capital, embargo to delay openings and raise branch prices, or expel an opening branch.',
+      location: bank && knowsCity(viewer, bank, state.map.width) ? { name: bank.name, pos: bank.pos } : undefined,
     });
   }
   return rows.sort((a,b) => (a.turn ?? Infinity) - (b.turn ?? Infinity));
