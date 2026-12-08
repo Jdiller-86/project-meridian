@@ -48,6 +48,7 @@ export function cultureOutput(state: GameState, city: City): number {
   const base =
     capital +
     (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
+    (city.buildings.includes('library') ? (effects?.libraryCulture ?? 0) : 0) +
     (city.wonders?.length ?? 0) +
     buildingBonus(city.buildings, 'culturePerTurn');
   const total = civ.era === 4 ? Math.round(base * (1 + (effects?.modernCulture ?? 0))) : base;

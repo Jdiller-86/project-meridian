@@ -403,12 +403,18 @@ export function runAiTurn(
       // A route planned earlier in the turn can start where the unit used to stand,
       // or end on a field tile another friendly combat unit just stepped onto.
       const mover = state.units[cmd.unitId];
+      const step0 = cmd.path[0];
       const dest = cmd.path[cmd.path.length - 1];
+      const step0Blocked = !!(mover && step0 && (
+        (civId !== 'civ_barbarians' && tileAt(state, step0)?.hasBarbarianCamp) ||
+        Object.values(state.units).some((u) => u.ownerCivId !== civId && u.pos.x === step0.x && u.pos.y === step0.y) ||
+        Object.values(state.cities).some((c) => c.ownerCivId !== civId && c.pos.x === step0.x && c.pos.y === step0.y)
+      ));
       const destOccupied = !!(mover && dest && isCombatUnit(mover.typeId) &&
         !Object.values(state.cities).some((c) => c.pos.x === dest.x && c.pos.y === dest.y) &&
         Object.values(state.units).some((u) => u.id !== mover.id && u.ownerCivId === civId && isCombatUnit(u.typeId) && u.pos.x === dest.x && u.pos.y === dest.y) &&
         !(cmd.path.length === 1 && canSwapUnits(state, mover, dest)));
-      if (mover && cmd.path[0] && (distance(state, mover.pos, cmd.path[0]) !== 1 || destOccupied)) {
+      if (mover && step0 && (distance(state, mover.pos, step0) !== 1 || step0Blocked || destOccupied)) {
         const route = reachablePath(getReachableTiles(state, mover.id), dest!);
         if (!route.length) return;
         cmd = { ...cmd, path: route };

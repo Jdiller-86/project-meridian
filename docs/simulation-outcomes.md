@@ -9,6 +9,39 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
+## Tight asymmetric parity tuning (`v2.7.2`)
+
+Follow-up asymmetric parity pass tightening civilization and victory-path spread to ~5pp across 300 rotated AI-only games (`seed 5000` [200] + `seed 7000` [100]) while keeping each civilization's playstyle distinct:
+- **Asymmetric civilization levers (`packages/content/data/civs.json`, `packages/content/src/schemas.ts`, `packages/sim-core/src/systems/borders.ts`, `packages/sim-core/src/systems/economy.ts`):**
+  - **Greece:** `libraryCulture: 1` (+1 Culture in Libraries), `pikemanDefense: 2`, `modernScience: 0.12`, `greatPersonThreshold: 170` — defensive Tech + Cultural scholar.
+  - **England:** `archerDefense: 2`, `medievalPlainsFood: 1`, `factoryProduction: 3`, `standingPercent: 1.45` — defensive maritime/industrial World Bank powerhouse.
+  - **America:** `interest` stacks with Banking (`1.5% + 1.0% = 2.5%` on first 6,000g), `standingPercent: 0.75`, balanced infrastructure/military — industrial/financial hybrid.
+  - **Mongolia:** `mongolSettlementChance: 0.21`, lower non-military infrastructure (`0.82`) — pure steppe conqueror.
+  - **Rome:** trimmed `modernArmyAttack` `2 → 1`, removed `settlerProduction` bonus, `military: 1.05`, `expansion: 0.98`.
+  - **Egypt:** removed `modernCulture: 0.05`, `infrastructure: 0.95` (retains starting Ancient Wonder + Nile floodplains).
+- **Pacing & AI move hygiene (`packages/content/data/balance.json`, `packages/sim-core/src/ai/utilityAI.ts`):** `standing.target` `4,150 → 4,550`, `branch.baseGold` `850 → 825`, `culture.greatPersonStep` `26 → 27`, `research.spaceshipFlightTurns` `9 → 7`; guarded newly-revealed same-turn `step0` blocks in `utilityAI.ts`.
+
+| Victory Path (AI-only rotated) | `v2.7.1` Pooled (294 res.) | `v2.7.2` (`seed 5000`, 200 res.) | `v2.7.2` (`seed 7000`, 100 res.) | `v2.7.2` Pooled (300 res.) |
+|---|---:|---:|---:|---:|
+| Tech | 26.9% (79) | **27.0%** (54, med T169) | **29.0%** (29, med T162) | **27.7%** (83, med T166) |
+| Economic | 18.4% (54) | **27.5%** (55, med T129) | **21.0%** (21, med T131) | **25.3%** (76, med T130) |
+| Domination | 29.6% (87) | **25.0%** (50, med T142) | **24.0%** (24, med T139) | **24.7%** (74, med T141) |
+| Cultural | 25.2% (74) | **20.5%** (41, med T153) | **26.0%** (26, med T158) | **22.3%** (67, med T153) |
+| **Max − Min Spread** | **11.2pp** | **7.0pp** | **8.0pp** | **5.3pp** |
+
+| Civilization (AI-only rotated) | `v2.7.1` Pooled (294 res.) | `v2.7.2` (`seed 5000`, 200 res.) | `v2.7.2` (`seed 7000`, 100 res.) | `v2.7.2` Pooled (300 res.) |
+|---|---:|---:|---:|---:|
+| Rome | 20.1% (59) | **23.5%** (47) | **13.0%** (13) | **20.0%** (60) |
+| Mongolia | 22.8% (67) | **14.5%** (29) | **24.0%** (24) | **17.7%** (53) |
+| Egypt | 18.4% (54) | **17.0%** (34) | **18.0%** (18) | **17.3%** (52) |
+| England | 11.6% (34) | **16.0%** (32) | **13.0%** (13) | **15.0%** (45) |
+| America | 13.9% (41) | **13.0%** (26) | **19.0%** (19) | **15.0%** (45) |
+| Greece | 13.3% (39) | **16.0%** (32) | **13.0%** (13) | **15.0%** (45) |
+| **Max − Min Spread** | **11.2pp** | **10.5pp** | **11.0pp** | **5.0pp** |
+
+- **Gates & tension (`seed 5000` / `seed 7000`):** both pass `targets.passed: true` (`0` outcome/behavior failures), **0 rejected orders** across all 300 games, `300/300` resolved, `medianAnyWin` T150 / T153, `averageAiTurnMs` 5.80 ms / 5.89 ms, lead changes 7.21 / 7.22 per game, photo-finish 38% / 46%, comebacks 31% / 28%.
+- **Prince economist funnel (48 games, `seed 2026`):** **17%** win rate (8/48), 47.9% reaching World Bank charter (median T127), **0 rejected orders**.
+
 ## Civilization & victory-path parity tuning (`v2.7.1`)
 
 Root-cause parity pass targeting an all-AI toss-up (no dominant civ or victory path):
