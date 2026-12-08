@@ -3,6 +3,7 @@ import { BALANCE } from '@meridian/content';
 import {
   applyCommand,
   canFormAlliance,
+  offerBlock,
   createInitialGameState,
   pairKey,
   relationshipFactors,
@@ -84,5 +85,23 @@ describe('Phase 4-5 coalitions, agendas, reparations, and ally requests', () => 
     const acceptedState = { ...prop.nextState, activeCivIndex: 0 };
     const accepted = applyCommand(acceptedState, { type: 'RESPOND_DIPLOMACY_OFFER', civId: rome!.id, offerId: offer.id, accept: true });
     expect(accepted.nextState.diplomacy[pairKey(rome!.id, egypt!.id)]!.status).toBe('war');
+  });
+
+  it('coalition requests go stale once the recipient is already at war or embargoing', () => {
+    const state = setupDiplomacy(205);
+    const [rome, egypt, greece] = state.civs;
+    state.diplomacy[pairKey(rome!.id, greece!.id)]!.status = 'alliance';
+    const base = { id: 'o1', fromCivId: greece!.id, toCivId: rome!.id, aboutCivId: egypt!.id, expiresTurn: state.turn + 2 };
+    const joinWar = { ...base, kind: 'join_war' as const };
+    const joinEmbargo = { ...base, kind: 'join_embargo' as const };
+    expect(offerBlock(state, joinWar)).toBeUndefined();
+    expect(offerBlock(state, joinEmbargo)).toBeUndefined();
+
+    const romeEgypt = state.diplomacy[pairKey(rome!.id, egypt!.id)]!;
+    romeEgypt.embargoes = { [rome!.id]: state.turn + 5 };
+    expect(offerBlock(state, joinEmbargo)).toBe('An embargo is already in effect.');
+
+    romeEgypt.status = 'war';
+    expect(offerBlock(state, joinWar)).toBe('Already at war');
   });
 });
