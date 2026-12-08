@@ -13,7 +13,7 @@
     "starvationGraceTurns": 5
   },
   "standing": {
-    "target": 3400,
+    "target": 4150,
     "foreignRoute": 8,
     "partnerBonus": 4,
     "domesticRoute": 3,
@@ -24,13 +24,13 @@
     "market": 2
   },
   "branch": {
-    "baseGold": 750,
+    "baseGold": 850,
     "goldPerTargetCity": 100,
     "opinionDiscountPercent": 30,
     "allyDiscountPercent": 20,
     "hostileSurchargePercent": 40,
     "embargoSurchargePercent": 50,
-    "openTurns": 5,
+    "openTurns": 6,
     "embargoDelayTurns": 2,
     "maxDelayTurns": 6,
     "expelCooldownTurns": 10,
@@ -91,7 +91,7 @@
   "barbarians": {
     "campResearchChance": 0.10,
     "campSettlementChance": 0.01,
-    "mongolSettlementChance": 0.60,
+    "mongolSettlementChance": 0.22,
     "spawnFromTurn": 20,
     "spawnInterval": 10,
     "lastSpawnEra": 3,
@@ -113,12 +113,12 @@
     "yieldGrowthPercent": [2.3, 2.5, 1.2, 0.6]
   },
   "culture": {
-    "greatPersonStep": 35,
-    "milestoneTarget": 16,
+    "greatPersonStep": 26,
+    "milestoneTarget": 14,
     "assemblyTurns": 6,
     "vetoDelayTurns": 2,
     "maxVetoDelayTurns": 6,
-    "achievementMilestones": 1,
+    "achievementMilestones": 2,
     "firstAchievementBonus": 1,
     "achievements": [
       {
@@ -152,7 +152,7 @@
   "research": {
     "diffusionPercent": 10,
     "diffusionRivals": 3,
-    "spaceshipFlightTurns": 8
+    "spaceshipFlightTurns": 9
   },
   "governments": {
     "reformTurns": 10,

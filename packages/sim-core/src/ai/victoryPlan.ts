@@ -363,7 +363,8 @@ export function projectedFinish(state: GameState, civ: Civilization): Record<Vic
   const capital = cities.find(c => c.isCapital);
   if (!capital) economic = Infinity;
   else {
-    const standingRate = Math.max(1, economicStandingRate(state, civ.id));
+    // Committed economic empires build Markets, Banks, and routes; floor avoids Era 1 divide-by-zero distortion.
+    const standingRate = Math.max(cities.length * 4 + 6, economicStandingRate(state, civ.id));
     const standingNeeded = Math.max(0, BALANCE.standing.target - (civ.economicStanding ?? 0));
     const standingTurns = standingNeeded > 0 ? over(standingNeeded, standingRate) : 0;
     const capProd = Math.max(1, computeCityYields(state, capital).prod);
@@ -371,6 +372,7 @@ export function projectedFinish(state: GameState, civ: Civilization): Record<Vic
     const wbProgress = capital.productionQueue[0]?.id === 'world_bank' ? capital.productionProgress : 0;
     const chartered = hasWorldBank(state, civ.id);
     const charterTurns = chartered ? 0 : Math.ceil(Math.max(0, wbCost - wbProgress) / capProd);
+    const preCharterTurns = chartered ? 0 : Math.max(research('economics'), standingTurns) + charterTurns;
     const needed = branchesRequired(state, civ.id);
     const open = openBranchCount(state, civ.id);
     let branchTurns = 0;
@@ -392,12 +394,13 @@ export function projectedFinish(state: GameState, civ: Civilization): Record<Vic
       const stillToOpen = Math.max(0, needed - open - openingTurns.length);
       candidates.sort((a, b) => a - b);
       const goldNeeded = candidates.slice(0, stillToOpen).reduce((s, c) => s + c, 0);
-      const fundTurns = goldNeeded > civ.gold ? over(goldNeeded - civ.gold, gold) : 0;
+      // Account for gold accumulated while waiting for the charter rather than double-counting.
+      const fundTurns = goldNeeded > civ.gold ? Math.max(0, over(goldNeeded - civ.gold, gold) - preCharterTurns) : 0;
       const openWait = stillToOpen > 0 ? fundTurns + BALANCE.branch.openTurns : 0;
       const pendingWait = openingTurns.length ? Math.max(...openingTurns.slice(0, needed - open)) : 0;
       branchTurns = Math.max(openWait, pendingWait);
     }
-    economic = (chartered ? 0 : Math.max(research('economics'), standingTurns) + charterTurns) + branchTurns;
+    economic = preCharterTurns + branchTurns;
   }
 
   // The army this court can see across its contacts, for conquest and for recovering a wonder.

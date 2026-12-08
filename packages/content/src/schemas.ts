@@ -230,6 +230,7 @@ export const CivDefSchema = z.object({
     pikemanDefense: z.number().nonnegative().optional(),
     riverDesertFood: z.number().nonnegative().optional(),
     settlerProduction: z.number().nonnegative().optional(),
+    standingPercent: z.number().nonnegative().optional(),
     startingGreatPeople: z.number().nonnegative().optional(),
   }),
   alwaysOnTrait: z.object({
