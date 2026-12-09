@@ -218,6 +218,8 @@ function runHumanProxyTurn(initial: GameState, requested: Exclude<ProxyStyle, 'n
   // 2. Answer incoming AI proposals using an explicit human policy (no AI takeover).
   const myCityCount = Object.values(state.cities).filter((c) => c.ownerCivId === civId).length;
   for (const offer of [...(state.pendingOffers ?? [])].filter((o) => o.toCivId === civId)) {
+    const sender = state.civs.find((c) => c.id === offer.fromCivId);
+    if (!state.pendingOffers?.some((o) => o.id === offer.id) || !sender || isEliminated(state, sender)) continue;
     // A trade can go stale between proposal and response when either court
     // spends gold or loses a resource. Decline rather than submitting an
     // acceptance the rules must reject.

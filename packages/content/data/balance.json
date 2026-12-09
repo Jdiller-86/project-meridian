@@ -30,12 +30,12 @@
     "allyDiscountPercent": 20,
     "hostileSurchargePercent": 40,
     "embargoSurchargePercent": 50,
-    "openTurns": 6,
+    "openTurns": 8,
     "embargoDelayTurns": 2,
     "maxDelayTurns": 6,
     "expelCooldownTurns": 10,
     "slack": {
-      "small": 0,
+      "small": 1,
       "large": 1
     }
   },
@@ -91,7 +91,7 @@
   "barbarians": {
     "campResearchChance": 0.10,
     "campSettlementChance": 0.01,
-    "mongolSettlementChance": 0.21,
+    "mongolSettlementChance": 0.24,
     "spawnFromTurn": 20,
     "spawnInterval": 10,
     "lastSpawnEra": 3,
@@ -152,7 +152,7 @@
   "research": {
     "diffusionPercent": 10,
     "diffusionRivals": 3,
-    "spaceshipFlightTurns": 7
+    "spaceshipFlightTurns": 9
   },
   "governments": {
     "reformTurns": 10,

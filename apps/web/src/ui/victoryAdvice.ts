@@ -1,7 +1,7 @@
 import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   achievementProgress, buildThreatMap, canLaunch, capitalsRequired, cityWorkforce, workshopTurns, CULTURAL_TARGET, economicStandingRate, getAvailableBuilds, getTileIndex, hasBit, hasWorldBank,
-  isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, relation, victoryStageReport,
+  isEliminated, isProductionAvailable, knowsCity, MODULES, originalCapitalIds, ownsOriginalCapital, relation, standingTarget, victoryStageReport,
   type City, type Civilization, type GameState, type ProductionOrder,
 } from '@meridian/sim-core';
 import { orderName } from './cityPlanning.js';
@@ -148,8 +148,8 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
   });
 
   const standing = Math.floor(civ.economicStanding ?? 0);
-  const standingTarget = BALANCE.standing.target;
-  const standingReady = standing >= standingTarget;
+  const targetStanding = standingTarget(state);
+  const standingReady = standing >= targetStanding;
   const chartered = hasWorldBank(state, civ.id);
   const standingRate = economicStandingRate(state, civ.id);
   const banking = knows('banking'), economics = knows('economics');
@@ -157,10 +157,10 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
     const underway = capital?.productionQueue[0]?.id === 'world_bank';
     const coast = effects.coastGold && (owned.length ? owned.some(city => cityWorkforce(state,city).plots.some(p => p.tile.terrain === 'coast')) :
       state.map.tiles.some((tile,index) => tile.terrain === 'coast' && hasBit(civ.visibleBitset,index)));
-    const bankLevel = chartered ? 9 : underway ? 7 : standingReady && economics ? 6 : standing >= standingTarget * 0.6 ? 5 :
-      standing >= standingTarget * 0.25 ? 4 :
+    const bankLevel = chartered ? 9 : underway ? 7 : standingReady && economics ? 6 : standing >= targetStanding * 0.6 ? 5 :
+      standing >= targetStanding * 0.25 ? 4 :
       banking || has('bank') ? 3 : has('market') || effects.interest ? 2 : coast ? 1 : 0;
-    const standingLabel = number(standing) + ' of ' + number(standingTarget) + ' Economic Standing (+' + standingRate + '/turn)';
+    const standingLabel = number(standing) + ' of ' + number(targetStanding) + ' Economic Standing (+' + standingRate + '/turn)';
     const bankReason = underway ? 'Your capital is chartering the World Bank.' :
       chartered ? 'Your World Bank is chartered in your capital.' : bankLevel >= 4 ? 'Your empire holds ' + standingLabel + '.' :
       banking ? 'Banks and trade routes grow Economic Standing (+' + standingRate + '/turn).' :
@@ -172,7 +172,7 @@ export function victoryAdvice(state: GameState, selectedPath?: Path): VictoryAdv
       if (standingReady && economics && capital) return workshop('world_bank',[capital]) ?? {nextStep:pathStatus(state,civ,'economic').action};
       if (!economics && (bankLevel >= 4 || !knows('currency'))) return research(bankLevel >= 4 ? 'economics' : 'currency');
       return workshop('caravan') ?? workshop('bank') ?? workshop('market') ??
-        (!economics ? research('economics') : {nextStep:'Grow Economic Standing to ' + number(standingTarget) + ' to unlock the World Bank.'});
+        (!economics ? research('economics') : {nextStep:'Grow Economic Standing to ' + number(targetStanding) + ' to unlock the World Bank.'});
     });
   }
 

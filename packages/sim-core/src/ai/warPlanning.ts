@@ -121,7 +121,7 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     !isEliminated(state, c) && relation(state, civ.id, c.id).met && atWar(state, target.id, c.id));
   const targetClock = economicClock(state, target.id);
   const coalitionTarget = outpaced || target.arrivalTurn !== undefined || target.unAssemblyTurn !== undefined ||
-    (targetClock !== undefined && targetClock.remaining <= 2);
+    (targetClock !== undefined && targetClock.remaining <= 1);
   const freshly = !coalitionTarget && freshlyInvaded(state, civ.id, target.id);
   const inspected = theirs.filter(c => hasBit(civ.visibleBitset, getTileIndex(c.pos.x, c.pos.y, state.map.width)));
   const unwalled = inspected.filter(c => !strongestDefense(c.buildings) &&
@@ -142,7 +142,8 @@ export function warDesire(state: GameState, civ: Civilization, target: Civilizat
     'Target distracted': freshly ? -6 : targetDistracted ? 1.5 : 0,
     'Other fronts': -4 * otherWars,
     'Spoils': Math.min(3, unwalled * 0.5 + prizes * 0.5 + prizeResources * 0.75),
-    'Temperament': ((leader?.military ?? 1) - 1) * 5 + (leader?.style === 'Aggressive' ? 1.5 : 0) + mood.boldness,
+    'Temperament': ((leader?.military ?? 1) - 1) * 5 + (leader?.style === 'Aggressive' ? 1.5 : 0) + mood.boldness +
+      (state.difficulty === 'Settler' && target.isHuman ? -3 : 0),
     // A victory-seeking court only starts wars that serve its plan.
     'War plan': plan === 'domination' ? 2 : outpaced ? 0 : plan ? -3 : 0,
     // Early empires are still settling; wars of conquest come later.

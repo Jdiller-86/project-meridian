@@ -1,7 +1,7 @@
 import { chebyshevDistance } from '../grid/iso.js';
 import { caravanService } from './caravans.js';
 import { pairKey } from './diplomacy.js';
-import { branchesRequired, hasWorldBank, openBranchCount, standingBreakdown } from './standing.js';
+import { branchesRequired, hasWorldBank, openBranchCount, standingBreakdown, standingTarget } from './standing.js';
 import { hasBit } from './visibility.js';
 import { BALANCE, scenarioById, UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
@@ -88,7 +88,7 @@ export function victoryProgress(state: GameState, civ: Civilization) {
       MODULES.filter((id) => civ.spaceshipModules.includes(id)).length / MODULES.length,
     ),
     economic: (() => {
-      const standingShare = Math.min(1, (civ.economicStanding ?? 0) / BALANCE.standing.target);
+      const standingShare = Math.min(1, (civ.economicStanding ?? 0) / standingTarget(state));
       if (!hasWorldBank(state, civ.id)) return 0.6 * standingShare;
       const needed = branchesRequired(state, civ.id);
       const branchShare = Math.min(1, openBranchCount(state, civ.id) / needed);
@@ -111,7 +111,7 @@ export function victoryStageReport(state: GameState, civ: Civilization) {
     apollo: Number(owned.some(c => c.wonders?.includes('apollo_program')) || civ.spaceshipModules.length > 0),
     modules: civ.spaceshipModules.length,
     tradeRoute: Number(owned.some(c => (c.tradeRoutes?.length ?? 0) > 0)),
-    standingPercent: Math.floor(100 * (civ.economicStanding ?? 0) / BALANCE.standing.target),
+    standingPercent: Math.floor(100 * (civ.economicStanding ?? 0) / standingTarget(state)),
     industrialCity: standingBreakdown(state, civ.id).industrialCityCount,
     worldBank: Number(hasWorldBank(state, civ.id)),
     branch: openBranchCount(state, civ.id),

@@ -1,7 +1,7 @@
 import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridian/content';
 import { achievementText } from './perks.js';
 import {
-  achievementProgress, ARRIVAL_TURNS, branchPrice, branchesRequired, branchState, capitalsRequired, CULTURAL_TARGET, economicStandingRate, hasWorldBank, isEmbargoed, livingRivals, MODULES, knowsCity, openBranchCount, originalCapitalIds, ownsOriginalCapital, relation, standingBreakdown, victoryProgress,
+  achievementProgress, ARRIVAL_TURNS, branchPrice, branchesRequired, branchState, capitalsRequired, CULTURAL_TARGET, economicStandingRate, hasWorldBank, isEmbargoed, livingRivals, MODULES, knowsCity, openBranchCount, originalCapitalIds, ownsOriginalCapital, relation, standingBreakdown, standingTarget, victoryProgress,
   type Civilization, type GameState,
 } from '@meridian/sim-core';
 
@@ -115,7 +115,7 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path, view
     const chartered = hasWorldBank(state, civ.id);
     const building = capital?.productionQueue[0]?.id === 'world_bank';
     const standing = Math.floor(civ.economicStanding ?? 0);
-    const target = BALANCE.standing.target;
+    const target = standingTarget(state);
     const rate = economicStandingRate(state, civ.id);
     const bd = standingBreakdown(state, civ.id);
     const standingReady = standing >= target;

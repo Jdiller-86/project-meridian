@@ -13,6 +13,7 @@ import {
   resolveEndTurn,
   restoreGameState,
   runAiTurn,
+  standingTarget,
   standingBreakdown,
 } from '../src/index.js';
 import { established } from './established.js';
@@ -284,5 +285,22 @@ describe('World Bank Charter & Branches (Phase 2)', () => {
     const res = runAiTurn(state);
     expect(res.events).toContainEqual(expect.objectContaining({ type: 'BRANCH_OPENING', civId: rome.id, targetCivId: egypt.id }));
     expect(BUILDINGS_BY_ID.world_bank!.cost).toBeGreaterThan(100);
+  });
+
+  it('scales standingTarget on smaller maps and bounds branch expulsion to once per non-ally host', () => {
+    const small = established(56, 24, 16, 4);
+    const full = established(56, 24, 16, 6);
+    expect(standingTarget(full)).toBe(BALANCE.standing.target);
+    expect(standingTarget(small)).toBeLessThan(BALANCE.standing.target);
+    const [rome, egypt] = [small.civs[0]!, small.civs[1]!];
+    const key = pairKey(rome.id, egypt.id);
+    small.diplomacy[key] = {
+      status: 'alliance', met: true, contested: 0, deals: [],
+      branches: { [rome.id]: { status: 'opening', readyTurn: small.turn + 5 } },
+    };
+    expect(closeBranchBlock(small, egypt.id, rome.id)).toMatch(/ally/i);
+    small.diplomacy[key]!.status = 'peace';
+    small.diplomacy[key]!.branchExpelledUntil = { [rome.id]: small.turn - 1 };
+    expect(closeBranchBlock(small, egypt.id, rome.id)).toMatch(/already expelled/i);
   });
 });

@@ -5,7 +5,7 @@ import type { DealSide, DealTerms, GameCommand, SimEvent } from '../commands/typ
 import type { Civilization, DiplomaticMemory, GameState, GridCoord, Relation, ResourceId, WarAim } from '../state/types.js';
 import { getNeighbors8, getTileIndex } from '../grid/iso.js';
 import { canFundAiExpense, isPlayerSeat } from './treasury.js';
-import { branchPrice, branchState, economicClock, hasWorldBank } from './standing.js';
+import { branchPrice, branchState, economicClock, hasWorldBank, standingTarget } from './standing.js';
 import { hasBit, knowsCity, recomputeVisibility } from './visibility.js';
 
 export const TRADE_DURATION = 15;
@@ -137,9 +137,11 @@ export function closeBranchBlock(state: GameState, civId: string, targetCivId: s
   if (!host || !owner || host.templateId === 'barbarians' || owner.templateId === 'barbarians' ||
       isEliminated(state, host) || isEliminated(state, owner)) return 'Invalid branch target.';
   const pair = relation(state, civId, targetCivId);
+  if (pair.status === 'alliance') return 'Cannot expel an ally’s World Bank branch.';
   const existing = pair.branches?.[targetCivId];
   if (!existing) return 'No World Bank branch from this court is present.';
   if (existing.status === 'open') return 'Established World Bank branches cannot be expelled.';
+  if (pair.branchExpelledUntil?.[targetCivId] !== undefined) return 'This court has already expelled one of this civilization’s branches.';
 }
 
 export function resolveCloseBranch(state: GameState, civId: string, targetCivId: string): SimEvent {
@@ -432,7 +434,7 @@ export function alarmTriggers(state: GameState, civ: Civilization, observer?: Ci
   else if (civ.spaceshipModules.length >= 3) triggers.push(civ.spaceshipModules.length + ' spaceship modules');
   if (civ.unAssemblyTurn !== undefined) triggers.push('a UN Assembly vote');
   if (intel && civ.culturalMilestones >= CULTURAL_TARGET - 3) triggers.push(civ.culturalMilestones + ' cultural milestones');
-  if (intel && (civ.economicStanding ?? 0) >= BALANCE.standing.target * 0.9) {
+  if (intel && (civ.economicStanding ?? 0) >= standingTarget(state) * 0.9) {
     triggers.push('Economic Standing of ' + Math.floor(civ.economicStanding ?? 0).toLocaleString('en-US'));
   }
   const clock = economicClock(state, civ.id);

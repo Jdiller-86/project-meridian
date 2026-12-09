@@ -131,7 +131,7 @@
       "ancient": "+1 Science on Coast, half-price Libraries (+1 Culture in Libraries)",
       "medieval": "+2 Defense for Pikemen",
       "industrial": "+2 Science in Universities",
-      "modern": "+12% Science"
+      "modern": "+16% Science"
     },
     "startingTechs": [
       "alphabet"
@@ -177,8 +177,8 @@
       "pikemanDefense": 2,
       "libraryDiscount": 0.5,
       "libraryCulture": 1,
-      "modernScience": 0.12,
-      "greatPersonThreshold": 170
+      "modernScience": 0.16,
+      "greatPersonThreshold": 155
     }
   },
   {
@@ -187,7 +187,7 @@
     "color": "#288061",
     "alwaysOnTrait": {
       "name": "Steppe conquest",
-      "description": "Collect gold when you occupy a camp. If it is at least three tiles from every city, it also has a 21% chance to join Mongolia."
+      "description": "Collect gold when you occupy a camp. If it is at least three tiles from every city, it also has a 24% chance to join Mongolia."
     },
     "eraBonuses": {
       "ancient": "+1 Move for Horsemen",

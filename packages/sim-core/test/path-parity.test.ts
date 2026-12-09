@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, BUILDINGS_BY_ID, GOVERNMENTS, GOVERNMENTS_BY_ID, TECHS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import {
   applyCommand, computeCityYields, cultureOutput, getProductionItemCost,
-  governmentPerk, governmentYield, pairKey, reformTurnsLeft, researchCost, traditionTurnsLeft, restoreGameState, runAiTurn, victoryProgress,
+  governmentPerk, governmentYield, pairKey, reformTurnsLeft, researchCost, standingTarget, traditionTurnsLeft, restoreGameState, runAiTurn, victoryProgress,
 } from '../src/index.js';
 import { established, stagesEarned } from './established.js';
 
@@ -121,9 +121,9 @@ describe('government perks', () => {
 describe('economic standing progress', () => {
   it('advances monotonically from Standing to World Bank charter to open branches', () => {
     const { state, civ, city } = setup();
-    civ.economicStanding = BALANCE.standing.target / 2;
+    civ.economicStanding = standingTarget(state) / 2;
     expect(victoryProgress(state, civ).economic).toBeCloseTo(0.3, 4);
-    civ.economicStanding = BALANCE.standing.target;
+    civ.economicStanding = standingTarget(state);
     expect(victoryProgress(state, civ).economic).toBeCloseTo(0.6, 4);
     city.wonders = ['world_bank'];
     expect(victoryProgress(state, civ).economic).toBeCloseTo(0.7, 4);
