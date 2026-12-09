@@ -257,16 +257,14 @@ export class MapOrders {
     const builds = getAvailableBuilds(state, city);
     const forecast = productionForecast(state, city, civ, computeCityYields(state, city).prod, builds);
     const head = city.productionQueue[0];
-    const replace = !!head && (forecast.needsOrder || head.id === 'world_bank') && !isProductionAvailable(builds, head);
+    const replace = !!head && forecast.needsOrder && !isProductionAvailable(builds, head);
     const enqueue = !!head && !replace;
     const current = orderSection('current', 'Current production');
     this.body.append(current);
     if (head) {
-      const fixed = head.id === 'world_bank';
-      const progress = fixed ? city.bankTurns ?? 0 : city.productionProgress;
       current.append(currentProject(orderName(head), head.kind === 'unit' ? unitPortrait(head.id) : projectArt(head.id),
-        forecast.detail || estimate(forecast.turns, 'Waiting for production'), progress,
-        getProductionItemCost(head.kind, head.id, civ), fixed ? 'turns' : 'production', 'production'));
+        forecast.detail || estimate(forecast.turns, 'Waiting for production'), city.productionProgress,
+        getProductionItemCost(head.kind, head.id, civ), 'production', 'production'));
       const next = city.productionQueue[1];
       if (next) {
         const rest = city.productionQueue.length - 2;
@@ -306,7 +304,6 @@ export class MapOrders {
     const choices = orderSection('choices', replace ? 'Replace ' + orderName(head!) : enqueue ? 'Add to queue' : 'Choose production');
     this.body.append(choices);
     if (!ids.length) choices.append(element('p', 'No projects are available.'));
-    if (replace && head?.id === 'world_bank') choices.append(element('p', 'Replacing the World Bank resets its construction time.'));
     for (const id of ids) {
       const unit = UNITS_BY_ID[id], building = BUILDINGS_BY_ID[id];
       const order: ProductionOrder = {id, kind: unit ? 'unit' : building!.kind === 'module' ? 'wonder' : building!.kind};

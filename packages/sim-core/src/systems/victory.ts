@@ -1,14 +1,13 @@
 import { chebyshevDistance } from '../grid/iso.js';
-import { ECONOMIC_TARGET, economicWorth } from './treasury.js';
 import { caravanService } from './caravans.js';
 import { pairKey } from './diplomacy.js';
+import { branchesRequired, hasWorldBank, openBranchCount, standingBreakdown, standingTarget } from './standing.js';
 import { hasBit } from './visibility.js';
 import { BALANCE, scenarioById, UNITS_BY_ID, BUILDING_LIST, TECH_LIST, VICTORY_STAGES, type VictoryPath } from '@meridian/content';
 import type { SimEvent } from '../commands/types.js';
 import type { CampaignSample, Civilization, GameState } from '../state/types.js';
 
 export const MODULES = BUILDING_LIST.filter((b) => b.kind === 'module').map((b) => b.id);
-export { ECONOMIC_TARGET, economicWorth, investmentCredit } from './treasury.js';
 export const CULTURAL_TARGET = BALANCE.culture.milestoneTarget;
 export const ARRIVAL_TURNS = BALANCE.research.spaceshipFlightTurns;
 
@@ -42,8 +41,13 @@ export function removeDefeatedForces(state: GameState, civ: Civilization) {
   for (const unit of Object.values(state.units)) {
     if (unit.ownerCivId === civ.id) delete state.units[unit.id];
   }
-  for (const pair of Object.values(state.diplomacy)) {
+  for (const [key, pair] of Object.entries(state.diplomacy)) {
     pair.deals = pair.deals.filter(deal => deal.seller !== civ.id && deal.buyer !== civ.id);
+    if (pair.branches) {
+      if (key.split('/').includes(civ.id)) delete pair.branches;
+      else delete pair.branches[civ.id];
+      if (pair.branches && Object.keys(pair.branches).length === 0) delete pair.branches;
+    }
   }
 }
 
@@ -83,7 +87,13 @@ export function victoryProgress(state: GameState, civ: Civilization) {
       (0.75 * civ.unlockedTechs.length) / TECH_LIST.length,
       MODULES.filter((id) => civ.spaceshipModules.includes(id)).length / MODULES.length,
     ),
-    economic: Math.min(1, economicWorth(civ) / ECONOMIC_TARGET),
+    economic: (() => {
+      const standingShare = Math.min(1, (civ.economicStanding ?? 0) / standingTarget(state));
+      if (!hasWorldBank(state, civ.id)) return 0.6 * standingShare;
+      const needed = branchesRequired(state, civ.id);
+      const branchShare = Math.min(1, openBranchCount(state, civ.id) / needed);
+      return 0.7 + 0.3 * branchShare;
+    })(),
     cultural: Math.min(1, civ.culturalMilestones / CULTURAL_TARGET),
   };
 }
@@ -99,8 +109,12 @@ export function victoryStageReport(state: GameState, civ: Civilization) {
     cityShare: Math.floor(100 * victoryProgress(state, civ).domination),
     writing: knows('writing'), university: knows('university'), rocketry: knows('rocketry'), banking: knows('banking'),
     apollo: Number(owned.some(c => c.wonders?.includes('apollo_program')) || civ.spaceshipModules.length > 0),
-    modules: civ.spaceshipModules.length, gold: civ.gold,
-    commerce: Number(owned.some(c => c.buildings.includes('market') || c.tradeRoutes?.length)),
+    modules: civ.spaceshipModules.length,
+    tradeRoute: Number(owned.some(c => (c.tradeRoutes?.length ?? 0) > 0)),
+    standingPercent: Math.floor(100 * (civ.economicStanding ?? 0) / standingTarget(state)),
+    industrialCity: standingBreakdown(state, civ.id).industrialCityCount,
+    worldBank: Number(hasWorldBank(state, civ.id)),
+    branch: openBranchCount(state, civ.id),
     cityCulture: owned.reduce((highest, city) => Math.max(highest, city.cultureTotal), 0),
     milestones: civ.culturalMilestones,
     democracy: Number(knows('democracy') || owned.some(c => c.wonders?.includes('united_nations'))),
@@ -218,8 +232,8 @@ export function checkVictory(state: GameState, civ: Civilization): SimEvent[] {
   else if (progress.capitalGoal === 1) victoryType = 'domination';
   else if (civ.arrivalTurn !== undefined && state.turn >= civ.arrivalTurn && ownsOriginalCapital(state, civ)) victoryType = 'tech';
   else if (
-    progress.economic === 1 &&
-    owned.some((c) => c.isCapital && c.wonders?.includes('world_bank'))
+    hasWorldBank(state, civ.id) &&
+    openBranchCount(state, civ.id) >= branchesRequired(state, civ.id)
   )
     victoryType = 'economic';
   else if (

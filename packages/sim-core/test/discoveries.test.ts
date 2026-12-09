@@ -146,7 +146,7 @@ describe('one-time expedition rewards', () => {
     if (kind === 'gold') expect(reward).toEqual({ kind: 'gold', amount: 25 });
   });
 
-  it.each([['rome', 0.01, 'gold'], ['mongolia', 0.6, 'settlement']] as const)(
+  it.each([['rome', 0.01, 'gold'], ['mongolia', 0.24, 'settlement']] as const)(
     'remembers %s camp-town eligibility across a lost town and a reload', (player, chance, nextKind) => {
       // Both sites roll in the one-percent town band on this campaign map.
       const { state, civ, unit, tile, attack } = expedition(player, { x: 11, y: 4 });

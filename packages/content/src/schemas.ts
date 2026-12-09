@@ -112,6 +112,8 @@ export const BuildingDefSchema = z.object({
     /** Turns the venue rests after each performance. */
     cooldownTurns: z.number().int().nonnegative() }).strict().optional(),
   requiresOwnedTerrain: TerrainIdSchema.optional(),
+  /** Requires the civilization to have reached BALANCE.standing.target Economic Standing. */
+  requiresStanding: z.boolean().optional(),
   /** A later building that does this one's job: once the later one can be built, this one leaves the build list. */
   replaces: z.string().min(1).optional(),
   maintenance: z.number().int().min(0),
@@ -202,6 +204,7 @@ export const CivDefSchema = z.object({
     templeCulture: z.number().nonnegative().optional(),
     modernCulture: z.number().nonnegative().optional(),
     libraryDiscount: z.number().nonnegative().optional(),
+    libraryCulture: z.number().nonnegative().optional(),
     modernScience: z.number().nonnegative().optional(),
     conquestGoldMultiplier: z.number().nonnegative().optional(),
     tankMove: z.number().nonnegative().optional(),
@@ -228,6 +231,7 @@ export const CivDefSchema = z.object({
     pikemanDefense: z.number().nonnegative().optional(),
     riverDesertFood: z.number().nonnegative().optional(),
     settlerProduction: z.number().nonnegative().optional(),
+    standingPercent: z.number().nonnegative().optional(),
     startingGreatPeople: z.number().nonnegative().optional(),
   }),
   alwaysOnTrait: z.object({

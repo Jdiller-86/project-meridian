@@ -5,7 +5,6 @@ import {
   capitalsRequired,
   applyCommand,
   computeEffectiveStrength,
-  ECONOMIC_TARGET,
   checkVictory,
   getTileIndex,
   pairKey,
@@ -277,7 +276,7 @@ describe('campaign victories through commands', () => {
     }
     expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'tech' });
   });
-  it('requires the treasury and every funded capital construction turn for World Bank', () => {
+  it('requires Economic Standing and Economics to charter the World Bank, then branches in rival capitals to win', () => {
     let s = setup();
     const order = {
       type: 'SET_PRODUCTION',
@@ -287,41 +286,23 @@ describe('campaign victories through commands', () => {
     } as const;
     s.civs[0]!.unlockedTechs.push('economics');
     expect(applyCommand(s, order).events[0]?.type).toBe('COMMAND_REJECTED');
+    s.civs[0]!.economicStanding = BALANCE.standing.target;
+    s = issue(s, order).nextState;
+    s.cities[capital]!.productionProgress = BUILDINGS_BY_ID.world_bank!.cost;
+    s = endRound(s);
+    expect(s.cities[capital]!.wonders).toContain('world_bank');
+    expect(s.winner).toBeNull();
+    // Open branches in all living rival capitals.
     s.civs[0]!.gold = 20000;
-    const start = issue(s, order);
-    expect(start.events.some((e) => e.type === 'GLOBAL_ALERT')).toBe(true);
-    s = start.nextState;
-    for (let i = 0; i < BUILDINGS_BY_ID.world_bank!.cost - 1; i++) {
-      s = endRound(s);
-      expect(s.winner).toBeNull();
+    for (const rival of s.civs.filter((c) => c.id !== rome && c.templateId !== 'barbarians')) {
+      s.diplomacy[pairKey(rome, rival.id)] = { status: 'peace', met: true, contested: 0, deals: [] };
+      s = issue(s, { type: 'OPEN_BRANCH', civId: rome, targetCivId: rival.id }).nextState;
     }
-    expect(endRound(s).winner).toEqual({ civId: rome, victoryType: 'economic' });
-  });
-  it('pauses a commissioned World Bank after a purchase and resumes its funded turns after a reload', () => {
-    let s = setup();
-    s.civs[0]!.unlockedTechs.push('banking', 'economics');
-    s.civs[0]!.gold = ECONOMIC_TARGET;
-    s = issue(s, {type:'SET_PRODUCTION', cityId:capital, kind:'wonder', id:'world_bank'}).nextState;
-    s = endRound(s);
-    expect(s.cities[capital]!.bankTurns).toBe(1);
-    // Recruiting for the defense leaves a shortfall larger than a turn's interest.
-    while (s.civs[0]!.gold > ECONOMIC_TARGET - 250)
-      s = issue(s, {type:'BUY_UNIT', cityId:capital, unitTypeId:'warrior'}).nextState;
-    s = endRound(s);
-    expect(s.civs[0]!.gold).toBeLessThan(ECONOMIC_TARGET);
-    expect(s.cities[capital]).toMatchObject({bankTurns:1, productionProgress:1, productionQueue:[{id:'world_bank'}]});
-    s = restoreGameState(s);
-    let funded = 1;
-    for (let i = 0; i < 20 && !s.winner; i++) {
+    for (let i = 0; i < BALANCE.branch.openTurns; i++) {
       s = endRound(s);
-      if (s.civs[0]!.gold >= ECONOMIC_TARGET) funded++;
-      if (funded < BUILDINGS_BY_ID.world_bank!.cost) {
-        expect(s.cities[capital]!.bankTurns).toBe(funded);
-        expect(s.winner).toBeNull();
-      }
+      if (i < BALANCE.branch.openTurns - 1) expect(s.winner).toBeNull();
     }
-    expect(funded).toBe(BUILDINGS_BY_ID.world_bank!.cost);
-    expect(s.winner).toEqual({civId:rome, victoryType:'economic'});
+    expect(s.winner ?? endRound(s).winner).toEqual({ civId: rome, victoryType: 'economic' });
   });
   it('awards a wonder milestone and requires both the United Nations and the milestone target', () => {
     let s = setup();

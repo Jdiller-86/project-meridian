@@ -48,6 +48,7 @@ export function cultureOutput(state: GameState, city: City): number {
   const base =
     capital +
     (civ.era >= 3 ? temples * (effects?.templeCulture ?? 0) : 0) +
+    (city.buildings.includes('library') ? (effects?.libraryCulture ?? 0) : 0) +
     (city.wonders?.length ?? 0) +
     buildingBonus(city.buildings, 'culturePerTurn');
   const total = civ.era === 4 ? Math.round(base * (1 + (effects?.modernCulture ?? 0))) : base;
@@ -295,8 +296,6 @@ export function resolveLoyalty(state: GameState, civId: string): SimEvent[] {
       city.productionQueue = [];
       city.productionProgress = 0;
       city.lockedTiles = [];
-      delete city.bankTurns;
-      delete city.bankDelayTotal;
       delete city.caravans;
       delete city.pendingImprovements;
       recipient.culturalMilestones++;

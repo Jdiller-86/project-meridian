@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, assessDeal, availableResource, canFormAlliance, canOfferAlliance, createInitialGameState, pairKey, relation, relationshipFactors, restoreGameState, runAiTurn, TRADE_DURATION, type DealTerms } from '../src/index.js';
 import { established } from './established.js';
-import { DELEGATION_COST, ECONOMIC_TARGET, getTileVisibility, merchantOffer, newChartTiles, recomputeVisibility, setBit } from '../src/index.js';
+import { DELEGATION_COST, getTileVisibility, merchantOffer, newChartTiles, recomputeVisibility, setBit } from '../src/index.js';
 
 function audience() {
   const state = established(2026);
@@ -16,21 +16,17 @@ function audience() {
 const barter: DealTerms = { offer: { gold: 2, resources: ['iron', 'gems'] }, request: { gold: 0, resources: ['silk'] } };
 
 describe('negotiating with a court', () => {
-  it('protects the receiving AI court’s World Bank reserve and lets a shared player spend it', () => {
+  it('handles bilateral trade proposals for shared seats while rejecting direct unilateral trade', () => {
     const {state, civId, targetCivId, trade} = audience();
     const target = state.civs[1]!;
-    target.unlockedTechs.push('economics');
-    target.gold = ECONOMIC_TARGET;
+    target.gold = 500;
     const sale: DealTerms = {offer:{gold:0, resources:['iron']}, request:{gold:5, resources:[]}};
-    expect(assessDeal(state, civId, targetCivId, sale).reason).toContain('World Bank');
-    expect(trade(sale).events[0]?.type).toBe('COMMAND_REJECTED');
-    target.gold += 5;
-    expect(trade(sale).nextState.civs[1]!.gold).toBe(ECONOMIC_TARGET);
-    target.gold = ECONOMIC_TARGET;
+    expect(trade(sale).nextState.civs[1]!.gold).toBe(495);
+    target.gold = 500;
     state.sharedSeats = 2;
     // Direct unilateral trade against another human seat must be rejected.
     expect(trade(sale).events[0]?.type).toBe('COMMAND_REJECTED');
-    // Bilateral proposal + acceptance lets the shared player spend their World Bank reserve.
+    // Bilateral proposal + acceptance succeeds for shared seats.
     const proposed = applyCommand(state, {
       type: 'PROPOSE_DIPLOMACY',
       civId,
@@ -48,7 +44,7 @@ describe('negotiating with a court', () => {
       accept: true,
     });
     expect(accepted.events[0]?.type).toBe('DIPLOMACY_CHANGED');
-    expect(accepted.nextState.civs[1]!.gold).toBe(ECONOMIC_TARGET - 5);
+    expect(accepted.nextState.civs[1]!.gold).toBe(495);
   });
 
   it('exchanges a delegation, friendship and city locations, and prevents war until the pact expires', () => {

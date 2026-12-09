@@ -121,12 +121,14 @@ test('rival deadlines survive resume and locate only the charted capital on the 
     const index = bank.pos.y * state.map.width + bank.pos.x;
     human.exploredBitset[index >>> 5] |= 1 << (index % 32);
     bank.seenBy = [human.id, builder.id];
-    builder.gold = 15000;
-    builder.victoryStages = ['first_reserve', 'commerce'];
+    builder.economicStanding = 3400;
+    builder.victoryStages = ['first_route', 'standing_quarter'];
     launcher.victoryStages = ['letters', 'scholars', 'rockets'];
     builder.unlockedTechs.push('economics');
-    bank.productionQueue = [{kind:'wonder', id:'world_bank'}];
-    bank.bankTurns = 6; // two of the eight funded turns left: due on turn 100
+    bank.wonders = [...(bank.wonders ?? []), 'world_bank'];
+    state.diplomacy[[human.id, builder.id].sort().join('/')].branches = {
+      [builder.id]: { status: 'opening', readyTurn: 100 },
+    };
     launcher.arrivalTurn = 103;
     await saveGameState('autosave', state);
     return {name:bank.name, pos:bank.pos};

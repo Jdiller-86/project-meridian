@@ -1,7 +1,7 @@
-import { BALANCE, BUILDINGS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridian/content';
+import { BALANCE, BUILDINGS_BY_ID, CIVS_BY_ID, TECH_LIST, TECHS_BY_ID } from '@meridian/content';
 import { achievementText } from './perks.js';
 import {
-  achievementProgress, ARRIVAL_TURNS, capitalsRequired, CULTURAL_TARGET, ECONOMIC_TARGET, economicWorth, investmentCredit, MODULES, knowsCity, originalCapitalIds, ownsOriginalCapital, victoryProgress,
+  achievementProgress, ARRIVAL_TURNS, branchPrice, branchesRequired, branchState, capitalsRequired, CULTURAL_TARGET, economicStandingRate, hasWorldBank, isEmbargoed, livingRivals, MODULES, knowsCity, openBranchCount, originalCapitalIds, ownsOriginalCapital, relation, standingBreakdown, standingTarget, victoryProgress,
   type Civilization, type GameState,
 } from '@meridian/sim-core';
 
@@ -13,8 +13,8 @@ export const paths = {
     objective: 'Launch a ' + MODULES.length + '-module ship and survive its ' + ARRIVAL_TURNS + '-turn flight.',
     rule: 'Build the Apollo Program, then the four ship modules as their technologies arrive (Rocketry, Computers, Space Flight), and launch from your original capital. Defend it until arrival.' },
   economic: { name: 'Economic', image: '/assets/city-ledger/projects/world_bank.webp',
-    objective: 'Reach a net worth of ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold and hold the World Bank in your capital.',
-    rule: 'Economics unlocks the World Bank. Each turn at or above the gold target completes one of its ' + BUILDINGS_BY_ID.world_bank!.cost + ' construction turns. If funds dip, construction pauses until they recover. Net worth is your treasury plus ' + BALANCE.economy.investmentPercent + '% of the gold you invest in rushed buildings, earthworks and railways (up to ' + Math.floor(ECONOMIC_TARGET * BALANCE.economy.investmentCapPercent / 100).toLocaleString('en-US') + ' gold), so building your economy is never wasted.' },
+    objective: 'Build ' + BALANCE.standing.target.toLocaleString('en-US') + ' Economic Standing, charter the World Bank, and open branches in rival capitals.',
+    rule: 'Earn Economic Standing each turn from foreign and domestic trade routes, distinct luxury and strategic resources, rail-connected Factory cities (with Coal), Markets, and Banks — spending gold never sets Standing back. Once you reach ' + BALANCE.standing.target.toLocaleString('en-US') + ' Standing and Economics, build the World Bank in your capital to charter your bank, then open permanent branches in rival capitals through Diplomacy.' },
   cultural: { name: 'Cultural', image: '/assets/city-ledger/projects/united_nations.webp',
     objective: 'Earn ' + CULTURAL_TARGET + ' milestones and hold the United Nations.',
     rule: 'Your cities’ culture fills an empire-wide pool that automatically attracts Great People (+1 milestone each — not a unit on the map). Wonders, cultural achievements (the first civilization to complete each earns a bonus) and cities gained through loyalty also earn milestones. Build or capture the United Nations to secure the wonder.' },
@@ -112,27 +112,70 @@ export function pathStatus(state: GameState, civ: Civilization, path: Path, view
     const capitals = owned.filter(c => c.isCapital);
     const capital = capitals.find(c => c.wonders?.includes('world_bank')) ??
       capitals.find(c => c.productionQueue[0]?.id === 'world_bank') ?? capitals[0];
-    const bank = !!capital?.wonders?.includes('world_bank');
+    const chartered = hasWorldBank(state, civ.id);
     const building = capital?.productionQueue[0]?.id === 'world_bank';
-    const worth = economicWorth(civ), credit = investmentCredit(civ);
-    const rich = worth >= ECONOMIC_TARGET;
-    const funds = worth.toLocaleString('en-US') + ' gold' + (credit ? ' (' + credit.toLocaleString('en-US') + ' from investment)' : '');
-    const elsewhere = cities.some(c => c.id !== capital?.id && c.wonders?.includes('world_bank'));
+    const standing = Math.floor(civ.economicStanding ?? 0);
+    const target = standingTarget(state);
+    const rate = economicStandingRate(state, civ.id);
+    const bd = standingBreakdown(state, civ.id);
+    const standingReady = standing >= target;
+    const standingText = standing.toLocaleString('en-US') + ' / ' + target.toLocaleString('en-US') + ' (+' + rate + '/turn)';
+    const needed = branchesRequired(state, civ.id);
+    const opened = openBranchCount(state, civ.id);
+    const rivals = livingRivals(state, civ.id);
     const knownCapital = capital && knowsCity(viewer, capital, state.map.width);
-    const bankStatus = bank ? (knownCapital ? 'Built in ' + capital.name : 'Built') : building ? (capital.bankTurns ?? 0) + ' / ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns' :
-      elsewhere ? 'Held elsewhere' : 'Unbuilt';
+    const bankStatus = chartered ? (knownCapital ? 'Chartered in ' + capital.name : 'Chartered') : building ? 'Under construction' : 'Unchartered';
+    const branchLabel = opened + ' / ' + needed + ' branches';
     const action = !capital ? (state.cities['city_' + civ.templateId + '_1'] ? 'Recover your original capital to house the World Bank.' :
       'Found your capital to begin building an economy.') :
-      elsewhere ? 'The World Bank already stands outside your capital. Pursue another victory path.' :
-      !bank && !knows('economics') ? 'Research Economics to unlock the World Bank.' :
-      !rich ? 'Save another ' + (ECONOMIC_TARGET - worth).toLocaleString('en-US') +
-        (building ? ' gold to resume construction. Completed turns are saved.' : ' gold.') :
-      bank ? end : building ? 'Keep your treasury at or above the required minimum while construction finishes.' :
-      'Queue the World Bank in ' + capital.name + ' and keep your treasury at the target for ' + BUILDINGS_BY_ID.world_bank!.cost + ' turns.';
-    return { metric: funds, action, standing: funds + (bank && knownCapital ? ' · World Bank in ' + capital.name : ' · World Bank ' + bankStatus.toLowerCase()),
-      measure: measure('Net worth', worth, ECONOMIC_TARGET),
-      steps: [requirement('Reach a net worth of ' + ECONOMIC_TARGET.toLocaleString('en-US') + ' gold', rich, funds),
-        requirement('Hold the World Bank in your capital', bank, bankStatus)] };
+      !chartered && !standingReady ? 'Grow Economic Standing (+' + rate + '/turn) via foreign trade routes, distinct resources, rail-connected Factories, Markets, and Banks.' :
+      !chartered && !knows('economics') ? 'Research Economics to unlock the World Bank.' :
+      !chartered && building ? 'Finish building the World Bank in ' + capital.name + ' to charter your bank.' :
+      !chartered ? 'Build the World Bank in ' + capital.name + ' to charter your bank.' :
+      opened >= needed ? end :
+      'Open ' + (needed - opened) + ' more World Bank ' + (needed - opened === 1 ? 'branch' : 'branches') + ' in rival capitals via Diplomacy.';
+
+    const breakdownParts = [
+      bd.foreignRoutes + bd.partnerBonus ? `Routes +${bd.foreignRoutes + bd.partnerBonus + bd.domesticRoutes}` : bd.domesticRoutes ? `Routes +${bd.domesticRoutes}` : '',
+      bd.luxuries + bd.strategics ? `Resources +${bd.luxuries + bd.strategics}` : '',
+      bd.industrialCities ? `Industry +${bd.industrialCities}` : '',
+      bd.banks + bd.markets ? `Commerce +${bd.banks + bd.markets}` : '',
+    ].filter(Boolean);
+
+    const branchSteps = chartered
+      ? rivals.map((rival) => {
+          const pair = relation(state, civ.id, rival.id);
+          const name = pair.met ? CIVS_BY_ID[rival.templateId]!.name : 'Unmet civilization';
+          const b = branchState(state, civ.id, rival.id);
+          if (b?.status === 'open') return requirement('Branch · ' + name, true, 'Open');
+          if (b?.status === 'opening') {
+            const delayed = b.delayTotal ? ` (delayed +${b.delayTotal}t)` : '';
+            return requirement('Branch · ' + name, false, 'Opening · turn ' + b.readyTurn + delayed);
+          }
+          if (!pair.met) return requirement('Branch · ' + name, false, 'Unmet');
+          if (pair.status === 'war') return requirement('Branch · ' + name, false, 'Blocked (war)');
+          if ((pair.branchExpelledUntil?.[civ.id] ?? 0) > state.turn) {
+            return requirement('Branch · ' + name, false, 'Cooldown until turn ' + pair.branchExpelledUntil![civ.id]);
+          }
+          const price = branchPrice(state, civ.id, rival.id).toLocaleString('en-US') + 'g';
+          const embargoed = isEmbargoed(state, civ.id, rival.id) ? ' (embargo surcharge)' : '';
+          return requirement('Branch · ' + name, false, 'Available · ' + price + embargoed);
+        })
+      : [];
+
+    return {
+      metric: chartered ? branchLabel : standingText,
+      action,
+      standing: chartered ? branchLabel + ' · ' + bankStatus : standingText + (breakdownParts.length ? ' · ' + breakdownParts.join(', ') : ''),
+      measure: chartered ? measure('World Bank branches', opened, needed) : measure('Economic Standing', standing, target),
+      steps: [
+        requirement('Reach ' + target.toLocaleString('en-US') + ' Economic Standing', standingReady || chartered, standingText),
+        requirement('Charter the World Bank in your capital', chartered, bankStatus),
+        ...(chartered
+          ? [requirement('Open ' + needed + ' World Bank branches in rival capitals', opened >= needed, branchLabel), ...branchSteps]
+          : []),
+      ],
+    };
   }
   const milestones = civ.culturalMilestones + ' / ' + CULTURAL_TARGET + ' milestones';
   const achieved = civ.culturalMilestones >= CULTURAL_TARGET, un = holds('united_nations');

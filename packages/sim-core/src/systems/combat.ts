@@ -406,7 +406,6 @@ function occupyTile(state: GameState, attacker: Unit, tile: Tile, events: SimEve
   city.productionQueue = [];
   city.productionProgress = 0;
   city.lockedTiles = [];
-  delete city.bankTurns;
   delete city.caravans;
   delete city.pendingImprovements;
   tile.ownerCivId = attacker.ownerCivId;

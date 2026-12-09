@@ -19,6 +19,7 @@ import type {
 export interface DealSide {
   gold: number;
   charts?: boolean;
+  liftEmbargo?: boolean;
   resources: ResourceId[];
 }
 export interface DealTerms {
@@ -61,7 +62,7 @@ export type PlayerCommand =
   | { type: 'ADOPT_GOVERNMENT'; civId: CivId; governmentId: string }
   | { type: 'DECLARE_WAR'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive; aim?: WarAim }
   | { type: 'OFFER_ALLIANCE' | 'SEND_DELEGATION' | 'DECLARE_FRIENDSHIP' | 'DENOUNCE' | 'CANCEL_ALLIANCE'; civId: CivId; targetCivId: CivId; motive?: DiplomaticMotive }
-  | { type: 'EMBARGO' | 'VETO_UN'; civId: CivId; targetCivId: CivId }
+  | { type: 'EMBARGO' | 'VETO_UN' | 'OPEN_BRANCH' | 'CLOSE_BRANCH'; civId: CivId; targetCivId: CivId }
   /** Gold, when given, is paid to the other court as the price of peace (lump sum or goldPerTurn reparations). */
   | { type: 'OFFER_PEACE'; civId: CivId; targetCivId: CivId; gold?: number; goldPerTurn?: number; settleAim?: true }
   | { type: 'DEMAND_TRIBUTE'; civId: CivId; targetCivId: CivId; gold: number }
@@ -164,8 +165,13 @@ export type SimEvent =
   | { type: 'VICTORY_STAGES_EARNED'; civId: CivId; stageIds: string[]; reward?: { gold: number; science: number } }
   /** Rival courts newly treat civId as about to win; their bar for war drops. */
   | { type: 'RIVALS_ALARMED'; civId: CivId; rivalIds: CivId[]; triggers: string[] }
-  | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank' | 'united_nations'; turn: number }
-  | { type: 'EMBARGO_DECLARED'; civId: CivId; targetCivId: CivId; untilTurn: number; bankDelayed?: boolean }
+  | { type: 'GLOBAL_ALERT'; civId: CivId; project: 'spaceship' | 'world_bank' | 'united_nations' | 'world_bank_branch'; turn: number; targetCivId?: CivId }
+  | { type: 'EMBARGO_DECLARED'; civId: CivId; targetCivId: CivId; untilTurn: number }
+  | { type: 'WORLD_BANK_CHARTERED'; civId: CivId; cityId: CityId }
+  | { type: 'BRANCH_OPENING'; civId: CivId; targetCivId: CivId; costGold: number; readyTurn: number }
+  | { type: 'BRANCH_OPENED'; civId: CivId; targetCivId: CivId }
+  | { type: 'BRANCH_CLOSED'; civId: CivId; targetCivId: CivId; reason: 'war' | 'expelled' }
+  | { type: 'BRANCH_DELAYED'; civId: CivId; targetCivId: CivId; newTurn: number }
   | { type: 'UN_VETOED'; civId: CivId; targetCivId: CivId; newTurn: number }
   | { type: 'ERA_ADVANCED'; civId: CivId; era: number }
   | { type: 'ERA_ACKNOWLEDGED'; civId: CivId; techId: TechId }

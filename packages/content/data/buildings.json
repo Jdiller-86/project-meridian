@@ -297,11 +297,12 @@
     "name": "World Bank",
     "era": 3,
     "unlockTech": "economics",
-    "cost": 8,
+    "requiresStanding": true,
+    "cost": 220,
     "kind": "wonder",
     "maintenance": 0,
     "effects": {},
-    "description": "Complete eight funded turns in your capital. If the treasury falls below the victory target, construction pauses until funding returns."
+    "description": "Unlocks once your Economic Standing reaches the target. Completing it in your capital charters your World Bank and lets you open branches in rival capitals."
   },
   {
     "id": "apollo_program",

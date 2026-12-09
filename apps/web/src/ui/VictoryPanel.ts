@@ -3,7 +3,7 @@ import { openScenarioAtlas } from './scenarioAtlas.js';
 import { programReward } from './cityPrograms.js';
 import { BUILDINGS_BY_ID, CIVS_BY_ID, TECHS_BY_ID, scenarioById } from '@meridian/content';
 import {
-  ECONOMIC_TARGET, economicWorth, governmentBlock, CULTURAL_TARGET, scenarioProgress,
+  governmentBlock, hasWorldBank, CULTURAL_TARGET, scenarioProgress,
   canContinueConquest,
   canLaunch,
   isEliminated,
@@ -233,7 +233,7 @@ export class VictoryPanel {
       ? victoryAdvice(state,'tech')?.primary : undefined;
     const order = ship?.action;
     box.hidden = this.path === 'domination' || (this.path === 'tech' && human.unlockedTechs.includes('space_flight')) ||
-      (this.path === 'economic' && economicWorth(human) >= ECONOMIC_TARGET) || (this.path === 'cultural' && human.culturalMilestones >= CULTURAL_TARGET);
+      (this.path === 'economic' && hasWorldBank(state, human.id)) || (this.path === 'cultural' && human.culturalMilestones >= CULTURAL_TARGET);
     if (ship && order?.kind === 'production' &&
         (order.itemId === 'apollo_program' || BUILDINGS_BY_ID[order.itemId]?.kind === 'module')) {
       box.hidden = false;

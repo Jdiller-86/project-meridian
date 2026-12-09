@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alarmTriggers, CULTURAL_TARGET, ECONOMIC_TARGET, hasCourtIntel, isVictoryThreat, pairKey } from '../src/index.js';
+import { BALANCE } from '@meridian/content';
+import { alarmTriggers, CULTURAL_TARGET, hasCourtIntel, isVictoryThreat, pairKey } from '../src/index.js';
 import { established } from './established.js';
 
 describe('alarm intel', () => {
@@ -7,7 +8,7 @@ describe('alarm intel', () => {
     const state = established(2026, 44, 28, 3, 'rome', 'Prince');
     const [rome, egypt] = state.civs as [typeof state.civs[0], typeof state.civs[0]];
     state.diplomacy[pairKey(rome.id, egypt.id)] = { status: 'peace', met: true, contested: 0, deals: [] };
-    rome.gold = ECONOMIC_TARGET * 0.8;
+    rome.economicStanding = BALANCE.standing.target * 0.95;
     rome.culturalMilestones = CULTURAL_TARGET - 3;
     return { state, rome, egypt };
   };

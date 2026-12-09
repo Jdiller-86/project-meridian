@@ -280,3 +280,13 @@ Acceptance: check_art.py --strict, first attempt for each. Each returned exit 0,
   court_of_patrons — PASS, ink 0.6%. /tmp/proof-court_of_patrons.png (retained at docs/verification/government/proof-court_of_patrons.png)
   constitutional_monarchy — PASS, ink 0.0%. /tmp/proof-constitutional_monarchy.png (retained at docs/verification/government/proof-constitutional_monarchy.png)
   cultural_commonwealth — PASS, ink 0.0%. /tmp/proof-cultural_commonwealth.png (retained at docs/verification/government/proof-cultural_commonwealth.png)
+
+[2026-12-08] Economic Victory & World Bank Branch Tier 3 UI Assets (v2.7.0)
+Anchor: apps/web/public/assets/title/chart.webp + ui/chrome/city-seal.png + ui/folio/checked.webp
+Negative: Avoid 3D metallic bevels, riveted brass rings, specular highlights, glossy wax or leather, dark carved wood grain, glowing FX, thick uniform black comic outlines, cel-shaded orange shadows, airbrushed gradients, over-detailed micro-ornaments, garbled text, and white-matte cutout halos.
+- ui/chrome/branch-marker.png (256x256 RGBA): Circular warm-ivory (#F4EDDE) and pale straw-ochre (#C9A45C) parchment medallion with fine sepia ink (#3B2D22) framing a bold 3-column classical bank pediment; PASS (Flagged: 0, Halo: 0.0%).
+- ui/folio/standing.webp (256x256 RGBA): Balanced straw-ochre merchant's scales resting over a soft moss-green (#6B8456) ledger and coin in fine sepia pen-and-wash; PASS (Flagged: 0, Halo: 0.0%).
+- ui/folio/branch-open.webp (256x256 RGBA): Circular parchment-ringed moss-green watercolor seal with bold warm-ivory classical bank pediment silhouette; PASS (Flagged: 0, Halo: 0.0%).
+- ui/folio/branch-opening.webp (256x256 RGBA): Circular parchment-ringed straw-ochre watercolor seal with bold warm-ivory hourglass silhouette; PASS (Flagged: 0, Halo: 0.0%).
+- ui/folio/branch-delayed.webp (256x256 RGBA): Circular parchment-ringed slate-blue/raw-umber watercolor seal with bold warm-ivory twin pause bars; PASS (Flagged: 0, Halo: 0.0%).
+- ui/folio/branch-blocked.webp (256x256 RGBA): Circular parchment-ringed faded brick-red watercolor seal with bold warm-ivory crossed swords silhouette; PASS (Flagged: 0, Halo: 0.0%).

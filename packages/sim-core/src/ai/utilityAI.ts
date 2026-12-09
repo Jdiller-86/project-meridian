@@ -1,11 +1,12 @@
 import { governmentBlock } from '../systems/perks.js';
 import { knownSettlementLand, settleSite } from '../systems/settlement.js';
-import { canLaunch, CULTURAL_TARGET, ECONOMIC_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
+import { canLaunch, CULTURAL_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
+import { branchPrice, branchesRequired, branchState, economicClock, hasWorldBank, livingRivals, openBranchCount, standingTarget } from '../systems/standing.js';
 import { chooseVictoryPath, losingRace, victoryTechGoal } from './victoryPlan.js';
 import type { VictoryPath } from '@meridian/content';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
 import { canIntervene, culturalObjective, selectResourceBlockade, updateOperation, visibleStrategicDeposit } from './operations.js';
-import { canFundAiExpense, economicWorth, isPlayerSeat } from '../systems/treasury.js';
+import { canFundAiExpense, isPlayerSeat } from '../systems/treasury.js';
 import { unitUpgrade, unitUpgradeRoster } from '../systems/units.js';
 import {
   BALANCE,
@@ -26,7 +27,7 @@ import type { City, Civilization, GameState, GridCoord, Unit } from '../state/ty
 import { defenseMatters, previewCombat } from '../systems/combat.js';
 import { spyPreview } from '../systems/espionage.js';
 import { caravanDestinations, railwayQuote } from '../systems/caravans.js';
-import { alarmTriggers, assessPeace, embargoBlock, hasCourtIntel, isRunawayLeader, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount, vetoUnBlock } from '../systems/diplomacy.js';
+import { alarmTriggers, assessDeal, assessPeace, branchBlock, closeBranchBlock, embargoBlock, hasCourtIntel, isRunawayLeader, isVictoryThreat, atWar, canFormAlliance, canOfferAlliance, courtActionBlock, DELEGATION_COST, hasActiveTruce, merchantOffer, relation, relationshipFactors, TRADE_DURATION, tributeAmount, vetoUnBlock } from '../systems/diplomacy.js';
 import { aimPeaceBlock, occupiesAimedSupply, strategicWarAim } from '../systems/warAims.js';
 import { declarationMotive, freshlyInvaded, warDesire } from './warPlanning.js';
 import {
@@ -46,7 +47,7 @@ import {
   tileYields,
   workshopTurns,
 } from '../systems/economy.js';
-import { armyCandidates, canDisembark, canEmbark, findPath, getReachableTiles, getTileMoveCost, reachablePath } from '../systems/pathfinding.js';
+import { armyCandidates, canDisembark, canEmbark, canSwapUnits, findPath, getReachableTiles, getTileMoveCost, isCombatUnit, reachablePath } from '../systems/pathfinding.js';
 import { hasBit, knowsCity } from '../systems/visibility.js';
 
 const same = (a: GridCoord, b: GridCoord) => a.x === b.x && a.y === b.y;
@@ -198,7 +199,7 @@ export function productionOrder(
         b.program.yield === 'culture'
           ? plan === 'cultural' && civ.culturalMilestones < CULTURAL_TARGET
           : b.program.yield === 'gold'
-            ? plan === 'economic' && economicWorth(civ) < ECONOMIC_TARGET
+            ? plan === 'economic'
             // Symposia are the final push only: earlier, the production is
             // worth more as science buildings and as the army that keeps a
             // scholar civ alive (measured: earlier symposia cost tech wins).
@@ -212,7 +213,7 @@ export function productionOrder(
     }
     if (b.kind === 'project') {
       if (threat <= garrison && caravanDestinations(s,city).length)
-        candidates.push({score: 5 * personality.infrastructure, cmd:{type:'SET_PRODUCTION',cityId:city.id,kind:'project',id:b.id}});
+        candidates.push({score: (plan === 'economic' ? 14 : 5) * personality.infrastructure, cmd:{type:'SET_PRODUCTION',cityId:city.id,kind:'project',id:b.id}});
       continue;
     }
     if (b.kind !== 'building') {
@@ -227,7 +228,7 @@ export function productionOrder(
             : b.id === 'apollo_program'
               ? plan === 'tech' ? 50 : 0
               : b.id === 'united_nations'
-                ? plan === 'cultural' && civ.culturalMilestones >= 10 ? 55 : 0
+                ? plan === 'cultural' && civ.culturalMilestones >= 7 ? 55 : 0
                 : plan === 'cultural' ? 24 : 5;
       if (score > 0) candidates.push({
         score,
@@ -399,11 +400,22 @@ export function runAiTurn(
     if (!cmd) return;
     if (cmd.type === 'MOVE_UNIT' && blocked.has(cmd.unitId)) return;
     if (cmd.type === 'MOVE_UNIT' && !cmd.queue) {
-      // A route planned earlier in the turn can start where the unit used to stand.
+      // A route planned earlier in the turn can start where the unit used to stand,
+      // or end on a field tile another friendly combat unit just stepped onto.
       const mover = state.units[cmd.unitId];
-      if (mover && cmd.path[0] && distance(state, mover.pos, cmd.path[0]) !== 1) {
-        const dest = cmd.path[cmd.path.length - 1]!;
-        const route = reachablePath(getReachableTiles(state, mover.id), dest);
+      const step0 = cmd.path[0];
+      const dest = cmd.path[cmd.path.length - 1];
+      const stepBlocked = !!(mover && cmd.path.some((p) => (
+        (civId !== 'civ_barbarians' && tileAt(state, p)?.hasBarbarianCamp) ||
+        Object.values(state.units).some((u) => u.ownerCivId !== civId && u.pos.x === p.x && u.pos.y === p.y) ||
+        Object.values(state.cities).some((c) => c.ownerCivId !== civId && c.pos.x === p.x && c.pos.y === p.y)
+      )));
+      const destOccupied = !!(mover && dest && isCombatUnit(mover.typeId) &&
+        !Object.values(state.cities).some((c) => c.pos.x === dest.x && c.pos.y === dest.y) &&
+        Object.values(state.units).some((u) => u.id !== mover.id && u.ownerCivId === civId && isCombatUnit(u.typeId) && u.pos.x === dest.x && u.pos.y === dest.y) &&
+        !(cmd.path.length === 1 && canSwapUnits(state, mover, dest)));
+      if (mover && step0 && (distance(state, mover.pos, step0) !== 1 || stepBlocked || destOccupied)) {
+        const route = reachablePath(getReachableTiles(state, mover.id), dest!);
         if (!route.length) return;
         cmd = { ...cmd, path: route };
       }
@@ -420,8 +432,18 @@ export function runAiTurn(
     // The court predicts another court's answer from what it can see; that court weighs its
     // whole army. A refused proposal is the other court saying no, not an invalid order.
     if (cmd.type === 'MOVE_UNIT' && result.events.some((e) => e.type === 'COMMAND_REJECTED') &&
-        cmd.path.some((p) => Object.values(result.nextState.units).some((u) =>
-          u.ownerCivId !== civId && u.pos.x === p.x && u.pos.y === p.y && !state.units[u.id]))) {
+        cmd.path.some((p) => {
+          const idx = getTileIndex(p.x, p.y, result.nextState.map.width);
+          const realTile = result.nextState.map.tiles[idx];
+          const viewTile = state.map.tiles[idx];
+          return (
+            (civId !== 'civ_barbarians' && realTile?.hasBarbarianCamp && !viewTile?.hasBarbarianCamp) ||
+            Object.values(result.nextState.units).some((u) =>
+              u.ownerCivId !== civId && u.pos.x === p.x && u.pos.y === p.y && !state.units[u.id]) ||
+            Object.values(result.nextState.cities).some((c) =>
+              c.ownerCivId !== civId && c.pos.x === p.x && c.pos.y === p.y && !state.cities[c.id])
+          );
+        })) {
       blocked.add(cmd.unitId);
       onCommand?.({ ...result, events: [] });
       return;
@@ -476,14 +498,11 @@ export function runAiTurn(
     if (state.civs[state.activeCivIndex]!.aiVictoryPath !== plan)
       issue({ type: 'SET_AI_VICTORY_PATH', civId, path: plan });
     const activeCiv = state.civs[state.activeCivIndex]!;
-    // An economic plan protects the World Bank gold gate from every gold sink,
-    // not just from buildings and terraforming.
+    // An economic plan saves gold for World Bank branches once chartered.
     const savingForBank =
       plan === 'economic' &&
-      activeCiv.unlockedTechs.includes('economics') &&
-      !Object.values(state.cities).some((c) => c.wonders?.includes('world_bank')) &&
-      economicWorth(activeCiv) < ECONOMIC_TARGET &&
-      economicWorth(activeCiv) >= ECONOMIC_TARGET * 0.2;
+      hasWorldBank(state, civId) &&
+      openBranchCount(state, civId) < branchesRequired(state, civId);
     const priority = style === 'Expansionist' || style === 'Maritime' ? 'gold' : style === 'Aggressive' || style === 'Builder' ? 'production' : 'science';
     // A court takes the newest government whose perk suits its victory plan; before those open, its style's yield.
     const newest = (fits: (g: typeof GOVERNMENTS[number]) => boolean) =>
@@ -515,7 +534,9 @@ export function runAiTurn(
         const pair = relation(state, civId, other.id);
         if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
         const rivalCities = Object.values(state.cities).filter((city) => city.ownerCivId === other.id);
-        const econThreat = hasCourtIntel(state, state.civs[state.activeCivIndex], other) && economicWorth(other) >= ECONOMIC_TARGET * 0.65 && pair.status !== 'alliance';
+        const rivalClock = economicClock(state, other.id);
+        const econThreat = (rivalClock !== undefined && rivalClock.remaining <= 2) ||
+          (hasCourtIntel(state, state.civs[state.activeCivIndex], other) && (other.economicStanding ?? 0) >= standingTarget(state) * 0.7 && pair.status !== 'alliance');
         if (econThreat || (pair.caughtSpiesUntil?.[other.id] ?? 0) > state.turn) {
           for (const city of rivalCities) {
             const order = { type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'payroll' as const };
@@ -570,12 +591,18 @@ export function runAiTurn(
       const pair = relation(state, civId, other.id);
       if (!pair.met || other.id === civId || other.templateId === 'barbarians' || isEliminated(state, other)) continue;
       const activeCiv = state.civs[state.activeCivIndex]!;
-      const rivalBuildingBank = Object.values(state.cities).some(c => c.ownerCivId === other.id && c.productionQueue[0]?.id === 'world_bank');
-      const rivalEconThreat = hasCourtIntel(state, activeCiv, other) && economicWorth(other) >= ECONOMIC_TARGET * 0.75 && losingRace(state, activeCiv, other);
+      const rivalClock = economicClock(state, other.id);
+      const rivalBranchRace = rivalClock !== undefined && rivalClock.remaining <= 2;
+      const rivalEconThreat = hasCourtIntel(state, activeCiv, other) && (other.economicStanding ?? 0) >= standingTarget(state) * 0.75 && losingRace(state, activeCiv, other);
       if (other.unAssemblyTurn !== undefined && !vetoUnBlock(state, civId, other.id)) {
         issue({ type: 'VETO_UN', civId, targetCivId: other.id });
       }
-      if ((rivalBuildingBank || rivalEconThreat) && !embargoBlock(state, civId, other.id)) {
+      if (rivalBranchRace && !closeBranchBlock(state, civId, other.id) && losingRace(state, activeCiv, other) &&
+          (rivalClock.remaining <= 1 || pair.status === 'war' ||
+            Object.values(relationshipFactors(state, civId, other.id)).reduce((a, b) => a + b, 0) < 0)) {
+        issue({ type: 'CLOSE_BRANCH', civId, targetCivId: other.id });
+      }
+      if ((rivalBranchRace || rivalEconThreat) && !embargoBlock(state, civId, other.id)) {
         issue({ type: 'EMBARGO', civId, targetCivId: other.id });
       }
       // If we are allied with a player and fighting/embargoing a runaway leader, ask our ally to join.
@@ -586,7 +613,7 @@ export function runAiTurn(
           if (!alreadyPending) {
             if (atWar(state, civId, runaway.id) && !atWar(state, other.id, runaway.id)) {
               issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'join_war', aboutCivId: runaway.id, motive: 'coalition' });
-            } else if (!embargoBlock(state, other.id, runaway.id) && Object.values(state.cities).some(c => c.ownerCivId === runaway.id && c.productionQueue[0]?.id === 'world_bank')) {
+            } else if (!embargoBlock(state, other.id, runaway.id) && (economicClock(state, runaway.id)?.remaining ?? 99) <= 2) {
               issue({ type: 'PROPOSE_DIPLOMACY', civId, recipientCivId: other.id, kind: 'join_embargo', aboutCivId: runaway.id, motive: 'coalition' });
             }
           }
@@ -608,7 +635,7 @@ export function runAiTurn(
         if (motive === 'victory-threat') {
           const original = state.cities['city_' + other.templateId + '_1'];
           const site = other.arrivalTurn !== undefined ? original : Object.values(state.cities).find(city =>
-            city.ownerCivId === other.id && isVisible(state,city.pos) && city.productionQueue[0]?.id === 'world_bank');
+            city.ownerCivId === other.id && city.isCapital && city.wonders?.includes('world_bank'));
           if (site && !canIntervene(state,civ,site,other,own())) continue;
         }
         // Aggressive leaders strike; others first denounce so the world sees it coming.
@@ -851,7 +878,7 @@ export function runAiTurn(
           : plan === 'tech' && cityThreat <= cityGarrison
             ? freshAvailable.buildings.find((b) => b.kind === 'module' && !queuedElsewhere(b.id)) ??
               freshAvailable.buildings.find((b) => b.id === 'apollo_program' && !queuedElsewhere(b.id))
-            : plan === 'cultural' && cityThreat <= cityGarrison && currentCulture >= 10
+            : plan === 'cultural' && cityThreat <= cityGarrison && currentCulture >= 7
               ? freshAvailable.buildings.find((b) => b.id === 'united_nations' && !queuedElsewhere(b.id))
               : undefined;
       if (
@@ -859,9 +886,30 @@ export function runAiTurn(
         (freshProject?.kind !== 'wonder' || (priority.id === 'world_bank' && freshProject.id !== 'world_bank'))
       )
         issue({ type: 'SET_PRODUCTION', cityId: city.id, kind: 'wonder', id: priority.id });
-      else if (!freshEligible &&
-        !(plan === 'economic' && freshProject?.id === 'world_bank' && productionBlock(state, freshCity, freshProject) === 'waiting'))
+      else if (!freshEligible)
         issue(productionOrder(state, freshCity, plan));
+    }
+    // After chartering the World Bank, open branches cheapest-first and negotiate embargoes away.
+    if (hasWorldBank(state, civId)) {
+      const targets = livingRivals(state, civId)
+        .filter((r) => relation(state, civId, r.id).met && !branchState(state, civId, r.id))
+        .map((r) => ({ rival: r, price: branchPrice(state, civId, r.id) }))
+        .sort((a, b) => a.price - b.price);
+      for (const { rival } of targets) {
+        const pair = relation(state, civId, rival.id);
+        if ((pair.embargoes?.[rival.id] ?? 0) > state.turn && pair.status !== 'war') {
+          const liftTerms = {
+            offer: { gold: Math.min(state.civs[state.activeCivIndex]!.gold, 200), resources: [] as import('../state/types.js').ResourceId[] },
+            request: { gold: 0, resources: [] as import('../state/types.js').ResourceId[], liftEmbargo: true },
+          };
+          if (liftTerms.offer.gold > 0 && assessDeal(state, civId, rival.id, liftTerms).accepted) {
+            issue({ type: 'TRADE_DEAL', civId, targetCivId: rival.id, ...liftTerms });
+          }
+        }
+        if (!branchBlock(state, civId, rival.id)) {
+          issue({ type: 'OPEN_BRANCH', civId, targetCivId: rival.id });
+        }
+      }
     }
     }
     for (const order of unitUpgradeRoster(state, civId)) {

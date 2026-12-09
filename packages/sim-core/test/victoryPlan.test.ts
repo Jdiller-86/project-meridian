@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { BALANCE } from '@meridian/content';
 import {
   applyCommand,
   chooseVictoryPath,
@@ -6,7 +7,6 @@ import {
   losingRace,
   rivalFinish,
   projectedFinish,
-  ECONOMIC_TARGET,
   getProductionItemCost,
   pairKey,
   selectOperationTarget,
@@ -48,25 +48,30 @@ it('selects the path the civ is closest to, not just its personality', () => {
   expect(chooseVictoryPath(state, egypt)).toBe('cultural');
 
   const england = civ(state, 'england');
-  england.gold = 15_000;
+  england.economicStanding = BALANCE.standing.target;
+  england.gold = 8_000;
   england.unlockedTechs.push('economics');
+  ownedCity(state, england.id).wonders = ['world_bank'];
   expect(chooseVictoryPath(state, england)).toBe('economic');
 });
 
 it('switches between two real finishes when research or workshop time changes the race', () => {
   const state = game(), greek = civ(state,'greece'), home = ownedCity(state,greek.id);
   greek.unlockedTechs.push('banking','economics','rocketry','computers');
-  greek.gold = ECONOMIC_TARGET - 800;
+  greek.economicStanding = BALANCE.standing.target;
+  greek.gold = 10_000;
   greek.spaceshipModules = ['fuel','propulsion','habitat'];
   greek.aiVictoryPath = 'tech';
-  home.wonders = ['apollo_program'];
+  home.wonders = ['apollo_program', 'world_bank'];
   home.productionQueue = [];
   home.productionProgress = getProductionItemCost('wonder','life_support',greek) - 1;
   expect(chooseVictoryPath(state,greek)).toBe('economic');
   greek.unlockedTechs.push('space_flight');
+  greek.gold = 0;
   expect(chooseVictoryPath(state,greek)).toBe('tech');
   home.productionQueue = [{kind:'wonder',id:'life_support'}];
   home.productionProgress = 0;
+  greek.gold = 10_000;
   expect(chooseVictoryPath(state,greek)).toBe('economic');
 });
 
@@ -148,7 +153,8 @@ it("projects each path from the civilization’s own rates, so a richer treasury
   const england = civ(state, 'england');
   england.unlockedTechs.push('currency', 'banking', 'economics');
   const poor = projectedFinish(state, england).economic;
-  england.gold = ECONOMIC_TARGET - 100;
+  england.economicStanding = BALANCE.standing.target;
+  england.gold = 6000;
   const rich = projectedFinish(state, england).economic;
   expect(rich).toBeLessThan(poor);
 });

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { UNITS_BY_ID } from '@meridian/content';
 import { affordableDefender, productionGoldPrice } from '../src/systems/economy.js';
-import { canFundAiExpense, ECONOMIC_TARGET } from '../src/systems/treasury.js';
+import { canFundAiExpense } from '../src/systems/treasury.js';
 import { garrisonStrength } from '../bench/cityDefense.js';
 import { createUnit } from '../src/systems/units.js';
 import { established } from './established.js';
@@ -31,10 +31,9 @@ it('buys the strongest available defender within the civilization’s spending l
   expect(affordableDefender(civ, candidates)?.id).toBe('pikeman');
 
   civ.isHuman = false;
-  civ.unlockedTechs.push('economics');
-  civ.gold = ECONOMIC_TARGET + pikePrice;
+  civ.gold = pikePrice;
   const canPay = (price: number) => canFundAiExpense(state, civ, price);
   expect(affordableDefender(civ, candidates, canPay)?.id).toBe('pikeman');
-  civ.gold = ECONOMIC_TARGET;
+  civ.gold = 0;
   expect(affordableDefender(civ, candidates, canPay)).toBeUndefined();
 });
