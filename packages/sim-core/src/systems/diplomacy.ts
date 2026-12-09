@@ -622,6 +622,13 @@ export function offerBlock(state: GameState, offer: import('../state/types.js').
     case 'alliance': return canOfferAlliance(pair, state.turn) ? undefined : 'The friendship or supply agreement behind this offer has lapsed.';
     case 'trade': return validateDealTerms(state, offer.fromCivId, offer.toCivId, offer.terms);
     case 'tribute': return pair.status !== 'peace' ? 'You are no longer at peace.' : undefined;
+    // Coalition requests go stale when the recipient joins the war or embargo on its own first.
+    case 'join_war':
+      if (!offer.aboutCivId) return 'Target civilization missing';
+      return relation(state, offer.toCivId, offer.aboutCivId).status === 'war' ? 'Already at war' : undefined;
+    case 'join_embargo':
+      if (!offer.aboutCivId) return 'Target civilization missing';
+      return embargoBlock(state, offer.toCivId, offer.aboutCivId);
   }
 }
 
