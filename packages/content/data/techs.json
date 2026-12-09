@@ -821,7 +821,7 @@
     "id": "rocketry",
     "name": "Rocketry",
     "era": 4,
-    "cost": 1840,
+    "cost": 1650,
     "prerequisites": [
       "flight"
     ],
@@ -837,7 +837,7 @@
     "id": "computers",
     "name": "Computers",
     "era": 4,
-    "cost": 1495,
+    "cost": 1350,
     "prerequisites": [
       "mass_production"
     ],
@@ -852,7 +852,7 @@
     "id": "space_flight",
     "name": "Space Flight",
     "era": 4,
-    "cost": 2875,
+    "cost": 2500,
     "prerequisites": [
       "rocketry",
       "computers"

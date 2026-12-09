@@ -7,7 +7,7 @@ import { culturalObjective } from './operations.js';
 import { knowsCity } from '../systems/visibility.js';
 import { atWar, civPower, hasCourtIntel, relation } from '../systems/diplomacy.js';
 import { ARRIVAL_TURNS, CULTURAL_TARGET, capitalsRequired, MODULES, isEliminated, originalCapitalIds, ownsOriginalCapital, victoryProgress } from '../systems/victory.js';
-import { branchPrice, branchesRequired, branchState, economicClock, economicStandingRate, hasWorldBank, livingRivals, openBranchCount } from '../systems/standing.js';
+import { branchPrice, branchesRequired, branchState, economicClock, economicStandingRate, hasWorldBank, livingRivals, openBranchCount, standingTarget } from '../systems/standing.js';
 
 const PATH_ORDER: VictoryPath[] = ['domination', 'tech', 'cultural', 'economic'];
 
@@ -129,7 +129,7 @@ export function victoryPathScores(state: GameState, civ: Civilization): Record<V
   // are enough lift that only a genuinely closer alternative wins.
   if (modules >= 2) score.tech += modules >= 3 ? 0.2 : 0.1;
   if (hasUnitedNations && civ.culturalMilestones >= CULTURAL_TARGET - 4) score.cultural += 0.15;
-  if (hasWorldBank(state, civ.id) || (hasEconomics && (civ.economicStanding ?? 0) >= BALANCE.standing.target * 0.9)) score.economic += 0.15;
+  if (hasWorldBank(state, civ.id) || (hasEconomics && (civ.economicStanding ?? 0) >= standingTarget(state) * 0.9)) score.economic += 0.15;
   if (progress.capitalGoal >= 0.75) score.domination += 0.1;
   if (civ.arrivalTurn !== undefined) score.tech += 0.5;
   if (hasSpaceFlight && hasApollo && modules === 0) score.tech += 0.15;
@@ -178,7 +178,7 @@ export function environment(state: GameState, civ: Civilization): Record<Victory
  * Earlier openings still use the leader’s personality, holdings and commitment. */
 function closingRace(state: GameState, civ: Civilization): VictoryPath | undefined {
   if (civ.arrivalTurn !== undefined) return 'tech';
-  const econNear = hasWorldBank(state, civ.id) || (civ.economicStanding ?? 0) >= BALANCE.standing.target * 0.9;
+  const econNear = hasWorldBank(state, civ.id) || (civ.economicStanding ?? 0) >= standingTarget(state) * 0.9;
   if (Number(civ.spaceshipModules.length >= MODULES.length - 1) + Number(econNear) +
       Number(civ.culturalMilestones >= CULTURAL_TARGET - 3) < 2) return;
   const cities = Object.values(state.cities).filter(c => c.ownerCivId === civ.id);
@@ -207,7 +207,7 @@ function closingRace(state: GameState, civ: Civilization): VictoryPath | undefin
   const races: {path:VictoryPath; turns:number}[] = [];
   if (bank && capital) {
     const rate = Math.max(1, economicStandingRate(state, civ.id));
-    const standingTurns = duration(BALANCE.standing.target - (civ.economicStanding ?? 0), rate);
+    const standingTurns = duration(standingTarget(state) - (civ.economicStanding ?? 0), rate);
     const capProd = Math.max(1, computeCityYields(state, capital).prod);
     const charterTurns = hasWorldBank(state, civ.id) ? 0 : duration(getProductionItemCost('wonder', 'world_bank', civ) - (capital.productionQueue[0]?.id === 'world_bank' ? capital.productionProgress : 0), capProd);
     const needed = branchesRequired(state, civ.id);
@@ -365,7 +365,7 @@ export function projectedFinish(state: GameState, civ: Civilization): Record<Vic
   else {
     // Committed economic empires build Markets, Banks, and routes; floor avoids Era 1 divide-by-zero distortion.
     const standingRate = Math.max(cities.length * 4 + 6, economicStandingRate(state, civ.id));
-    const standingNeeded = Math.max(0, BALANCE.standing.target - (civ.economicStanding ?? 0));
+    const standingNeeded = Math.max(0, standingTarget(state) - (civ.economicStanding ?? 0));
     const standingTurns = standingNeeded > 0 ? over(standingNeeded, standingRate) : 0;
     const capProd = Math.max(1, computeCityYields(state, capital).prod);
     const wbCost = getProductionItemCost('wonder', 'world_bank', civ);

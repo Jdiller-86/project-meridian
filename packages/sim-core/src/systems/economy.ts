@@ -4,7 +4,7 @@ import { findShipLaunch } from './pathfinding.js';
 import { campaignHandicap } from './handicap.js';
 import { depositCopies, rebuildBorders, resolveLoyalty, cultureOutput } from './borders.js';
 import { checkVictory, isEliminated, recordVictoryStages, removeDefeatedForces } from './victory.js';
-import { advanceOpeningBranches, economicStandingRate } from './standing.js';
+import { advanceOpeningBranches, economicStandingRate, standingTarget } from './standing.js';
 import { activeEmbargoesAgainst, atWar, availableResource, pairKey, recordRivalAlarm, relation, updateContacts } from './diplomacy.js';
 import {
   BALANCE,
@@ -418,7 +418,7 @@ export function getAvailableBuilds(
       const {built,queued,capacity} = caravanFleet(state,city.ownerCivId);
       return built < capacity && (built + queued < capacity || city.productionQueue.some(p => p.id === b.id));
     }
-    if (b.requiresStanding && (civ?.economicStanding ?? 0) < BALANCE.standing.target)
+    if (b.requiresStanding && (civ?.economicStanding ?? 0) < standingTarget(state))
       return false;
     if (b.id === 'world_bank' && !city.isCapital)
       return false;

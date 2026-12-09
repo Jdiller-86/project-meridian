@@ -9,6 +9,17 @@ merged result is identical to a serial run; only the timing figures vary. Progre
 to stderr and the JSON report to stdout. A 50-game gate takes about 40 seconds on a 12-core
 machine.
 
+## Player-experience & bounded-counterplay tuning (`v2.7.3`)
+
+Follow-up pass driven by the full `sim-bench-human` suite on `v2.7.2`:
+- **Smaller-map Economic scaling & difficulty handicap (`packages/sim-core/src/systems/standing.ts`, `packages/content/data/balance.json`):** added `standingTarget(state)` (scales down on <6 civ maps while staying `4,550` on 6+ civs), applied `campaignHandicap` to `standingBreakdown` (zero change on Prince; restores Settler yield bonus on Standing), and enabled 1 branch slack on 4+ civ maps (`branch.slack.small: 1`).
+- **Bounded branch counterplay (`packages/sim-core/src/systems/diplomacy.ts`, `packages/sim-core/src/ai/utilityAI.ts`, `packages/sim-core/src/ai/warPlanning.ts`):** prevented expelling an ally's World Bank branch, capped `CLOSE_BRANCH` to once per host court (matching bounded embargo/UN-veto caps), limited emergency branch-race coalition wars to `remaining <= 1`, and added Settler war restraint (`-3` in `warDesire`).
+- **Economic-vs-Tech timing alignment (`packages/content/data/balance.json`, `packages/content/data/techs.json`):** set `branch.openTurns: 8`, `research.spaceshipFlightTurns: 9`, trimmed late Space Race tech costs (`rocketry: 1,650`, `computers: 1,350`, `space_flight: 2,500`), and fixed stale/eliminated `RESPOND_DIPLOMACY_OFFER` handling in `packages/sim-core/bench.ts`.
+- **300-game AI parity (`seed 5000` [200] + `seed 7000` [100], `300/300` resolved, `0` rejected orders, both `targets.passed: true`):**
+  - **Paths (3.0pp spread):** Domination **26.7%** (med T140), Economic **25.0%** (med T134), Cultural **24.7%** (med T153), Tech **23.7%** (med T164).
+  - **Civs (6.3pp spread):** Egypt **20.0%**, Rome **18.0%**, Mongolia **16.7%**, America **16.0%**, England **15.7%**, Greece **13.7%**.
+- **Human proxy suite (`sim-bench-human`, 3.5–6.6 ms/turn, `0` `MOVE_UNIT` rejections):** all Prince & King win rates pass — `Prince Economist` **13%** (med T138), `Prince Scholar` **10%** (up from 4%, med T158), `Prince Balanced` **15%** (up from 8%, med T155), `Prince Adaptive` **13%**, `Prince Exploiter` **17%**, `Prince Rusher` **57%**, `King Adaptive` **21%**; `Settler Scholar` **100%**, `Settler Balanced` **90%**, `Settler Rusher` **80%**, `Settler Economist` **20%** (up from 0%, 100% reaching World Bank charter by median T96).
+
 ## Tight asymmetric parity tuning (`v2.7.2`)
 
 Follow-up asymmetric parity pass tightening civilization and victory-path spread to ~5pp across 300 rotated AI-only games (`seed 5000` [200] + `seed 7000` [100]) while keeping each civilization's playstyle distinct:

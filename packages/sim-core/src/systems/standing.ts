@@ -4,6 +4,7 @@ import { getNeighbors8, getTileIndex } from '../grid/iso.js';
 import type { BranchState, City, CivId, GameState } from '../state/types.js';
 import { freightPowered, railLink } from './caravans.js';
 import { atWar, availableResource, isEmbargoed, pairKey, relation } from './diplomacy.js';
+import { campaignHandicap } from './handicap.js';
 import { isEliminated } from './victory.js';
 import { knowsCity } from './visibility.js';
 
@@ -52,6 +53,13 @@ export function isRailConnectedToCapital(state: GameState, city: City, capital: 
     frontier = next;
   }
   return false;
+}
+
+/** Economic Standing required to charter the World Bank, scaled down on smaller (<6 civ) maps. */
+export function standingTarget(state: Pick<GameState, 'civs'>): number {
+  const civs = state.civs.filter((c) => c.templateId !== 'barbarians').length;
+  if (civs >= 6) return BALANCE.standing.target;
+  return Math.round((BALANCE.standing.target * Math.max(0.55, (civs - 1) / 5)) / 50) * 50;
 }
 
 /** Per-source Economic Standing earned at the end of each turn. */
@@ -115,7 +123,8 @@ export function standingBreakdown(state: GameState, civId: CivId): StandingBreak
 
   const rawTotal = foreignRoutes + partnerBonus + domesticRoutes + luxuries + strategics + industrialCities + banks + markets;
   const standingBonus = CIVS_BY_ID[civ.templateId]?.effects.standingPercent ?? 0;
-  const total = Math.round(rawTotal * (1 + standingBonus));
+  const handicapScale = 1 + campaignHandicap(state, civ).yieldPercent / 100;
+  const total = Math.round(rawTotal * (1 + standingBonus) * handicapScale);
 
   return {
     foreignRouteCount, partnerCount, domesticRouteCount,
@@ -148,7 +157,7 @@ export function livingRivals(state: GameState, civId: CivId) {
 export function branchesRequired(state: GameState, civId: CivId): number {
   const rivals = livingRivals(state, civId).length;
   const totalCourts = state.civs.filter((c) => c.templateId !== 'barbarians').length;
-  const slack = totalCourts >= 6 ? BALANCE.branch.slack.large : BALANCE.branch.slack.small;
+  const slack = totalCourts >= 6 ? BALANCE.branch.slack.large : totalCourts >= 4 ? BALANCE.branch.slack.small : 0;
   return Math.max(1, rivals - slack);
 }
 

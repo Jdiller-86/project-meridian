@@ -1,7 +1,7 @@
 import { governmentBlock } from '../systems/perks.js';
 import { knownSettlementLand, settleSite } from '../systems/settlement.js';
 import { canLaunch, CULTURAL_TARGET, MODULES, isEliminated, victoryProgress } from '../systems/victory.js';
-import { branchPrice, branchesRequired, branchState, economicClock, hasWorldBank, livingRivals, openBranchCount } from '../systems/standing.js';
+import { branchPrice, branchesRequired, branchState, economicClock, hasWorldBank, livingRivals, openBranchCount, standingTarget } from '../systems/standing.js';
 import { chooseVictoryPath, losingRace, victoryTechGoal } from './victoryPlan.js';
 import type { VictoryPath } from '@meridian/content';
 import { buildThreatMap, tacticalActionOrder } from './tacticalMap.js';
@@ -405,16 +405,16 @@ export function runAiTurn(
       const mover = state.units[cmd.unitId];
       const step0 = cmd.path[0];
       const dest = cmd.path[cmd.path.length - 1];
-      const step0Blocked = !!(mover && step0 && (
-        (civId !== 'civ_barbarians' && tileAt(state, step0)?.hasBarbarianCamp) ||
-        Object.values(state.units).some((u) => u.ownerCivId !== civId && u.pos.x === step0.x && u.pos.y === step0.y) ||
-        Object.values(state.cities).some((c) => c.ownerCivId !== civId && c.pos.x === step0.x && c.pos.y === step0.y)
-      ));
+      const stepBlocked = !!(mover && cmd.path.some((p) => (
+        (civId !== 'civ_barbarians' && tileAt(state, p)?.hasBarbarianCamp) ||
+        Object.values(state.units).some((u) => u.ownerCivId !== civId && u.pos.x === p.x && u.pos.y === p.y) ||
+        Object.values(state.cities).some((c) => c.ownerCivId !== civId && c.pos.x === p.x && c.pos.y === p.y)
+      )));
       const destOccupied = !!(mover && dest && isCombatUnit(mover.typeId) &&
         !Object.values(state.cities).some((c) => c.pos.x === dest.x && c.pos.y === dest.y) &&
         Object.values(state.units).some((u) => u.id !== mover.id && u.ownerCivId === civId && isCombatUnit(u.typeId) && u.pos.x === dest.x && u.pos.y === dest.y) &&
         !(cmd.path.length === 1 && canSwapUnits(state, mover, dest)));
-      if (mover && step0 && (distance(state, mover.pos, step0) !== 1 || step0Blocked || destOccupied)) {
+      if (mover && step0 && (distance(state, mover.pos, step0) !== 1 || stepBlocked || destOccupied)) {
         const route = reachablePath(getReachableTiles(state, mover.id), dest!);
         if (!route.length) return;
         cmd = { ...cmd, path: route };
@@ -536,7 +536,7 @@ export function runAiTurn(
         const rivalCities = Object.values(state.cities).filter((city) => city.ownerCivId === other.id);
         const rivalClock = economicClock(state, other.id);
         const econThreat = (rivalClock !== undefined && rivalClock.remaining <= 2) ||
-          (hasCourtIntel(state, state.civs[state.activeCivIndex], other) && (other.economicStanding ?? 0) >= BALANCE.standing.target * 0.7 && pair.status !== 'alliance');
+          (hasCourtIntel(state, state.civs[state.activeCivIndex], other) && (other.economicStanding ?? 0) >= standingTarget(state) * 0.7 && pair.status !== 'alliance');
         if (econThreat || (pair.caughtSpiesUntil?.[other.id] ?? 0) > state.turn) {
           for (const city of rivalCities) {
             const order = { type: 'SPY_MISSION' as const, civId, rivalId: other.id, cityId: city.id, mission: 'payroll' as const };
@@ -593,11 +593,13 @@ export function runAiTurn(
       const activeCiv = state.civs[state.activeCivIndex]!;
       const rivalClock = economicClock(state, other.id);
       const rivalBranchRace = rivalClock !== undefined && rivalClock.remaining <= 2;
-      const rivalEconThreat = hasCourtIntel(state, activeCiv, other) && (other.economicStanding ?? 0) >= BALANCE.standing.target * 0.75 && losingRace(state, activeCiv, other);
+      const rivalEconThreat = hasCourtIntel(state, activeCiv, other) && (other.economicStanding ?? 0) >= standingTarget(state) * 0.75 && losingRace(state, activeCiv, other);
       if (other.unAssemblyTurn !== undefined && !vetoUnBlock(state, civId, other.id)) {
         issue({ type: 'VETO_UN', civId, targetCivId: other.id });
       }
-      if (rivalBranchRace && !closeBranchBlock(state, civId, other.id) && losingRace(state, activeCiv, other)) {
+      if (rivalBranchRace && !closeBranchBlock(state, civId, other.id) && losingRace(state, activeCiv, other) &&
+          (rivalClock.remaining <= 1 || pair.status === 'war' ||
+            Object.values(relationshipFactors(state, civId, other.id)).reduce((a, b) => a + b, 0) < 0)) {
         issue({ type: 'CLOSE_BRANCH', civId, targetCivId: other.id });
       }
       if ((rivalBranchRace || rivalEconThreat) && !embargoBlock(state, civId, other.id)) {
