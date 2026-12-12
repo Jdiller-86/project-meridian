@@ -4,7 +4,11 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { inkify, surfaceFor } from './ink.js';
 
 /** Units rebuilt as sculpted, rigged and animated figures (blender/hero.py). */
-export const HEROES: Partial<Record<string, string>> = { unit_warrior: 'warrior' };
+export const HEROES: Partial<Record<string, string>> = {
+  unit_warrior: 'warrior', unit_settler: 'settler', unit_scout: 'scout', unit_archer: 'archer', unit_swordsman: 'swordsman',
+  unit_pikeman: 'pikeman', unit_crossbowman: 'crossbowman', unit_musketman: 'musketman', unit_rifleman: 'rifleman',
+  unit_infantry: 'infantry',
+};
 
 // Baked albedo carries the owner's-colour mask in alpha: dye those areas, keep the weave and shading.
 const HERO_DIFFUSE = /* glsl */ `
@@ -19,7 +23,7 @@ const HERO_DIFFUSE = /* glsl */ `
 export const MODEL_NAMES = [
   'unit_warrior', 'unit_swordsman', 'unit_settler', 'unit_scout', 'unit_archer', 'unit_horseman', 'unit_galley',
   'unit_catapult', 'unit_cannon', 'unit_gatling', 'unit_artillery', 'unit_musketman', 'unit_rifleman', 'unit_infantry',
-  'unit_knight', 'unit_tank', 'unit_aircraft', 'unit_frigate', 'unit_steamship',
+  'unit_knight', 'unit_pikeman', 'unit_crossbowman', 'unit_tank', 'unit_aircraft', 'unit_frigate', 'unit_steamship',
   'tree_pine', 'tree_broadleaf', 'tree_autumn', 'tree_gold', 'tree_cypress', 'bush', 'scrub', 'reeds',
   'rocks_0', 'rocks_1', 'rocks_2',
   'city_village', 'city_town', 'city_capital',

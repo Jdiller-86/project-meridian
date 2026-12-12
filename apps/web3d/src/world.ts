@@ -13,8 +13,8 @@ import { FX_LAYER, Smoke } from './ambient.js';
 
 const UNIT_MODEL: Record<string, ModelName> = {
   warrior: 'unit_warrior', scout: 'unit_scout', settler: 'unit_settler', archer: 'unit_archer',
-  crossbowman: 'unit_archer', horseman: 'unit_horseman', knight: 'unit_knight', cavalry: 'unit_horseman',
-  swordsman: 'unit_swordsman', pikeman: 'unit_swordsman', musketman: 'unit_musketman', rifleman: 'unit_rifleman',
+  crossbowman: 'unit_crossbowman', horseman: 'unit_horseman', knight: 'unit_knight', cavalry: 'unit_horseman',
+  swordsman: 'unit_swordsman', pikeman: 'unit_pikeman', musketman: 'unit_musketman', rifleman: 'unit_rifleman',
   infantry: 'unit_infantry', catapult: 'unit_catapult', cannon: 'unit_cannon', gatling_gun: 'unit_gatling',
   artillery: 'unit_artillery', tank: 'unit_tank', aircraft: 'unit_aircraft',
   galley: 'unit_galley', caravel: 'unit_frigate', frigate: 'unit_frigate', cruiser: 'unit_steamship', troopship: 'unit_steamship',
