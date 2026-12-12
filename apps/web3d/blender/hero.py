@@ -141,6 +141,17 @@ def material(name, color, *, var=0.08, bump='none', scale=60.0, strength=0.4, ci
         w.inputs['Scale'].default_value = scale / S * 0.02
         links.new(coord.outputs['Object'], w.inputs['Vector'])
         height = w.outputs['Fac']
+    elif bump == 'fur':  # painted fur strokes: soft lighter and darker streaks, no heavy darkening
+        w = nodes.new('ShaderNodeTexWave'); w.wave_type = 'BANDS'; w.bands_direction = 'Z'
+        w.inputs['Scale'].default_value = scale / S * 0.02
+        w.inputs['Distortion'].default_value = 18
+        w.inputs['Detail'].default_value = 3
+        links.new(coord.outputs['Object'], w.inputs['Vector'])
+        height = w.outputs['Fac']
+        mixc = nodes.new('ShaderNodeMix'); mixc.data_type = 'RGBA'; mixc.blend_type = 'OVERLAY'
+        mixc.inputs['Factor'].default_value = 0.12
+        links.new(base, mixc.inputs['A']); links.new(w.outputs['Color'], mixc.inputs['B'])
+        base = mixc.outputs['Result']
     elif bump == 'hair':  # strands
         w = nodes.new('ShaderNodeTexWave'); w.wave_type = 'BANDS'; w.bands_direction = 'Z'
         w.inputs['Scale'].default_value = scale / S * 0.02
@@ -423,6 +434,82 @@ def weight(obj, rig, allow=None, rigid=None, sigma=0.035):
 
 
 # ---------------------------------------------------------------- baking
+SMALL_AREA = 0.006  # m^2 (before map scale): loose parts below this share a material swatch
+
+
+def layout_uvs(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    uv = bm.loops.layers.uv.active or bm.loops.layers.uv.new()
+    seen, comps = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, comp = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop()
+            comp.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        stack.append(h)
+        comps.append(comp)
+    small = [c for c in comps if sum(f.calc_area() for f in c) / (S * S) < SMALL_AREA]
+    small_faces = {f.index for c in small for f in c}
+    small = [[f.index for f in c] for c in small]
+    n_comps = len(comps)
+    # big parts: select and pack into the left 7/8 of the atlas
+    for f in bm.faces:
+        f.select = f.index not in small_faces
+    bm.to_mesh(obj.data)
+    bm.free()
+    activate(obj)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.003, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    uv = bm.loops.layers.uv.active
+    W = 0.875
+    for f in bm.faces:
+        if f.index not in small_faces:
+            for l in f.loops:
+                l[uv].uv.x *= W
+    # small parts: one 1/16 swatch per material in the right-hand columns
+    cell = 1 / 16
+    rects = {}
+    for ci in small:
+        c = [bm.faces[i] for i in ci]
+        mi = c[0].material_index
+        if mi not in rects:
+            k = len(rects)
+            col, row = divmod(k, 16)
+            u0, v0 = W + col * cell, row * cell
+            rects[mi] = (u0, v0, u0 + cell, v0 + cell)
+        u0, v0, u1, v1 = rects[mi]
+        pad = 3 / TEX
+        verts = {v for f in c for v in f.verts}
+        nrm = sum((f.normal * f.calc_area() for f in c), Vector())
+        ax = max(range(3), key=lambda i: abs(nrm[i]))
+        a, b = [i for i in range(3) if i != ax]
+        lo_a = min(v.co[a] for v in verts); hi_a = max(v.co[a] for v in verts)
+        lo_b = min(v.co[b] for v in verts); hi_b = max(v.co[b] for v in verts)
+        for f in c:
+            for l in f.loops:
+                ua = (l.vert.co[a] - lo_a) / max(hi_a - lo_a, 1e-9)
+                ub = (l.vert.co[b] - lo_b) / max(hi_b - lo_b, 1e-9)
+                l[uv].uv = (u0 + pad + ua * (cell - 2 * pad), v0 + pad + ub * (cell - 2 * pad))
+    bm.to_mesh(obj.data)
+    bm.free()
+    print('uv layout:', n_comps - len(small), 'parts packed,', len(small), 'small parts in', len(rects), 'swatches')
+    return list(rects.values())
+
+
 def bake_textures(hi, name, target_tris=10000):
     """Decimate a game mesh from the detailed one, then bake the detailed surfaces onto it:
     one albedo+AO texture (civ mask in alpha) and a tangent-space normal map."""
@@ -432,6 +519,7 @@ def bake_textures(hi, name, target_tris=10000):
     scene.cycles.samples = 24
     scene.render.bake.margin = 6
     tris = sum(len(p.vertices) - 2 for p in hi.data.polygons)
+    print("hi tris", tris)
     obj = hi.copy()
     obj.data = hi.data.copy()
     obj.name = name
@@ -445,12 +533,10 @@ def bake_textures(hi, name, target_tris=10000):
     scene.render.bake.use_selected_to_active = True
     scene.render.bake.cage_extrusion = 0.0025
     scene.render.bake.max_ray_distance = 0.006
-    activate(obj)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.004, scale_to_bounds=False)
-    bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
-    bpy.ops.object.mode_set(mode='OBJECT')
+    # unwrap the dense mesh (coherent islands), let decimation carry the UVs, then repack.
+    # Tiny loose parts (locks, stitches, fingers, tufts...) would each eat a packing margin and
+    # shrink everything else, so they share one small swatch per material at the atlas edge.
+    swatch = layout_uvs(obj)
     imgs = {}
     for kind in ('albedo', 'ao', 'normal', 'mask'):
         img = bpy.data.images.new(f'{name}_{kind}', TEX, TEX, alpha=False, float_buffer=False)
@@ -497,8 +583,23 @@ def bake_textures(hi, name, target_tris=10000):
     alb = list(imgs['albedo'].pixels[:])
     ao = imgs['ao'].pixels[:]
     mk = imgs['mask'].pixels[:]
+    nrm_px = list(imgs['normal'].pixels[:])
+    for (u0, v0, u1, v1) in swatch:
+        x0, y0, x1, y1 = int(u0 * TEX), int(v0 * TEX), int(u1 * TEX), int(v1 * TEX)
+        # a swatch is many overlapping tiny parts: flat normal, gentle constant occlusion
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                k = (y * TEX + x) * 4
+                nrm_px[k:k + 3] = [0.5, 0.5, 1.0]
+    imgs['normal'].pixels[:] = nrm_px
+    sw_ao = list(ao)
+    for (u0, v0, u1, v1) in swatch:
+        for y in range(int(v0 * TEX), int(v1 * TEX)):
+            for x in range(int(u0 * TEX), int(u1 * TEX)):
+                sw_ao[(y * TEX + x) * 4] = 0.8
+    ao = sw_ao
     for i in range(0, n, 4):
-        a = 0.45 + 0.55 * ao[i]
+        a = 0.62 + 0.38 * ao[i]
         alb[i] *= a; alb[i + 1] *= a; alb[i + 2] *= a
         alb[i + 3] = mk[i]
     final = bpy.data.images.new(f'{name}_color', TEX, TEX, alpha=True)

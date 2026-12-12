@@ -90,5 +90,5 @@ export default defineConfig({
   publicDir: false,
   plugins: [meridianShell()],
   server: { port: 5183, strictPort: true, fs: { allow: [resolve(here, '../..')] } },
-  build: { target: 'es2022', assetsDir: '_app', chunkSizeWarningLimit: 4000 },
+  build: { target: 'es2022', assetsDir: 'app', chunkSizeWarningLimit: 4000 },
 });

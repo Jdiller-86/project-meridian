@@ -16,7 +16,7 @@ import numpy as np
 
 HERE = os.path.dirname(__file__)
 SRC = os.path.join(HERE, '..', 'models-src')
-OUT = os.path.join(HERE, '..', 'public', 'models.json')
+OUT = os.path.join(HERE, '..', 'public3d', 'models.json')
 
 COMP = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NCOMP = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
