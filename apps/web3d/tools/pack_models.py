@@ -71,6 +71,7 @@ for path in sorted(glob.glob(os.path.join(SRC, '*.glb'))):
                 'idx': base64.b64encode(idx.astype(np.uint32 if big else np.uint16).tobytes()).decode(),
                 'idx32': big,
             })
-    models[name] = parts
+    anchors = path[:-4] + '.anchors.json'
+    models[name] = {'parts': parts, 'anchors': json.load(open(anchors)) if os.path.exists(anchors) else []}
 json.dump(models, open(OUT, 'w'), separators=(',', ':'))
 print(len(models), 'models ->', os.path.abspath(OUT), os.path.getsize(OUT) // 1024, 'KB')

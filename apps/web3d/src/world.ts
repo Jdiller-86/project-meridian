@@ -9,16 +9,17 @@ import { ModelLib, type ModelName } from './models.js';
 import { buildHeightField, buildSkirt, buildTerrainMesh, buildWater, tileTexture, type TerrainField } from './terrain.js';
 import { inkify, shared } from './ink.js';
 import { hash2, rng } from './noise.js';
+import { FX_LAYER, Smoke } from './ambient.js';
 
 const UNIT_MODEL: Record<string, ModelName> = {
   warrior: 'unit_warrior', scout: 'unit_scout', settler: 'unit_settler', archer: 'unit_archer',
-  crossbowman: 'unit_archer', horseman: 'unit_horseman', knight: 'unit_horseman', cavalry: 'unit_horseman',
-  swordsman: 'unit_swordsman', pikeman: 'unit_swordsman', musketman: 'unit_swordsman', rifleman: 'unit_swordsman',
-  infantry: 'unit_swordsman', galley: 'unit_galley', caravel: 'unit_galley', frigate: 'unit_galley',
-  cruiser: 'unit_galley', troopship: 'unit_galley',
+  crossbowman: 'unit_archer', horseman: 'unit_horseman', knight: 'unit_knight', cavalry: 'unit_horseman',
+  swordsman: 'unit_swordsman', pikeman: 'unit_swordsman', musketman: 'unit_musketman', rifleman: 'unit_rifleman',
+  infantry: 'unit_infantry', catapult: 'unit_catapult', cannon: 'unit_cannon', gatling_gun: 'unit_gatling',
+  artillery: 'unit_artillery', tank: 'unit_tank', aircraft: 'unit_aircraft',
+  galley: 'unit_galley', caravel: 'unit_frigate', frigate: 'unit_frigate', cruiser: 'unit_steamship', troopship: 'unit_steamship',
 };
-/** Unit types still drawn with a stand-in model in this prototype. */
-export const PLACEHOLDER_UNITS = ['catapult', 'cannon', 'gatling_gun', 'artillery', 'tank', 'aircraft'];
+const NAVAL = new Set<ModelName>(['unit_galley', 'unit_frigate', 'unit_steamship']);
 
 const IMPROVEMENT_MODEL: Record<string, ModelName> = {
   farm: 'imp_farm', mine: 'imp_mine', woodcutters: 'imp_woodcutters', pasture: 'imp_pasture',
@@ -41,7 +42,10 @@ export function civColor(civ: Civilization | undefined): THREE.Color {
   return new THREE.Color(CIVS_BY_ID[civ.templateId]?.color ?? '#3d3a36');
 }
 
-interface UnitView { group: THREE.Group; from: THREE.Vector3; to: THREE.Vector3; t: number; key: string }
+interface UnitView {
+  group: THREE.Group; from: THREE.Vector3; to: THREE.Vector3; t: number; key: string;
+  model: ModelName; hp: number; hit: number; phase: number;
+}
 
 export class World {
   readonly root = new THREE.Group();
@@ -52,7 +56,10 @@ export class World {
   private cityGroup = new THREE.Group();
   private unitGroup = new THREE.Group();
   private units = new Map<string, UnitView>();
-  private cities = new Map<string, { group: THREE.Group; key: string; label: CSS2DObject }>();
+  private dying: { group: THREE.Group; t: number }[] = [];
+  private staticSmoke: { p: THREE.Vector3; s: number }[] = [];
+  readonly smoke = new Smoke();
+  private cities = new Map<string, { group: THREE.Group; key: string; label: CSS2DObject; model: ModelName }>();
   private tilesTex?: THREE.DataTexture;
   private fogTex?: THREE.DataTexture;
   private civColors = new THREE.DataTexture(new Uint8Array(8 * 4), 8, 1);
@@ -72,10 +79,12 @@ export class World {
     this.selectionRing = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.21, 32).rotateX(-Math.PI / 2), ringMat);
     this.selectionRing.visible = false;
     this.selectionRing.renderOrder = 3;
+    this.selectionRing.layers.set(FX_LAYER);
     const sq = new THREE.BufferGeometry().setFromPoints([0, 1, 2, 3].map(() => new THREE.Vector3()));
     this.hoverRing = new THREE.LineLoop(sq, new THREE.LineBasicMaterial({ color: '#3B2D22', transparent: true, opacity: 0.7 }));
     this.hoverRing.visible = false;
-    this.root.add(this.selectionRing, this.hoverRing);
+    this.hoverRing.layers.set(FX_LAYER);
+    this.root.add(this.selectionRing, this.hoverRing, this.smoke.points);
   }
 
   /** Build everything that depends only on the map itself. */
@@ -99,6 +108,7 @@ export class World {
     const { width, height } = state.map;
     this.fogTex = new THREE.DataTexture(new Uint8Array(width * height * 4), width, height, THREE.RGBAFormat);
     this.fogTex.magFilter = this.fogTex.minFilter = THREE.LinearFilter;
+    this.fogTex.wrapS = THREE.RepeatWrapping;
     shared.tFog.value = this.fogTex;
     shared.mapSize.value.set(width, height);
   }
@@ -148,6 +158,7 @@ export class World {
     }
     this.syncCities(state);
     this.syncUnits(state);
+    this.syncSmoke(state);
     void height;
   }
 
@@ -201,6 +212,7 @@ export class World {
       this.statics.remove(c);
       c.traverse(o => { if ((o as THREE.Mesh).isMesh && o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) o.geometry.dispose(); });
     }
+    this.staticSmoke = [];
     const { width, height, tiles } = state.map;
     const field = this.field;
     const cityAt = new Set(Object.values(state.cities).map(c => c.pos.y * width + c.pos.x));
@@ -217,6 +229,7 @@ export class World {
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.004, z), q, new THREE.Vector3(s, s, s));
       if (!buckets.has(name)) buckets.set(name, []);
       buckets.get(name)!.push(m);
+      for (const a of this.lib.anchors(name)) this.staticSmoke.push({ p: a.clone().applyMatrix4(m), s: 0.7 });
     };
     const terrainAt = (x: number, y: number) => tiles[Math.min(height - 1, Math.max(0, y)) * width + ((x + width) % width)]!.terrain;
     const cold = (t: Tile) => t.y < 3 || t.y >= height - 3 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => terrainAt(t.x + dx!, t.y + dy!) === 'tundra');
@@ -390,6 +403,7 @@ export class World {
       const m = new THREE.MeshBasicMaterial({ color: civColor(civ).multiplyScalar(0.85), transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
       const mesh = new THREE.Mesh(geo, m);
       mesh.renderOrder = 3;
+      mesh.layers.set(FX_LAYER);
       g.add(mesh);
     }
     return g;
@@ -398,6 +412,19 @@ export class World {
   private cityModel(city: City): ModelName {
     if (city.isCapital || city.population >= 9) return 'city_capital';
     return city.population >= 4 ? 'city_town' : 'city_village';
+  }
+
+  private syncSmoke(state: GameState) {
+    const em: { p: THREE.Vector3; s: number }[] = [...this.staticSmoke];
+    for (const v of this.cities.values()) {
+      v.group.updateMatrixWorld(true);
+      for (const a of this.lib.anchors(v.model)) em.push({ p: a.clone().applyMatrix4(v.group.matrixWorld), s: 1 });
+    }
+    for (const t of state.map.tiles) {
+      if (!t.hasBarbarianCamp || this.vis(state, t.x, t.y) === 'UNEXPLORED') continue;
+      em.push({ p: this.tileCenter(t.x, t.y).add(new THREE.Vector3(0, 0.05, -0.08)), s: 1.6 });
+    }
+    this.smoke.set(em);
   }
 
   private syncCities(state: GameState) {
@@ -427,7 +454,7 @@ export class World {
         if (!Number.isFinite(y)) y = 0.02;
         group.position.set(cx, Math.max(y, 0) - 0.01, cz);
         group.rotation.y = -Math.PI / 4 + (hash2(city.pos.x, city.pos.y, 1) - 0.5) * 0.4;
-        group.scale.setScalar(1.4);
+        group.scale.setScalar(model === 'city_capital' ? 1.25 : 1.4);
         const el = document.createElement('div');
         el.className = 'city-banner';
         const label = new CSS2DObject(el);
@@ -435,7 +462,7 @@ export class World {
         label.center.set(0.5, -0.2);
         group.add(label);
         group.userData.cityId = city.id;
-        view = { group, key, label };
+        view = { group, key, label, model };
         this.cities.set(city.id, view);
         this.cityGroup.add(group);
       }
@@ -456,7 +483,7 @@ export class World {
     const cityHere = Object.values(state.cities).some(ct => ct.pos.x === u.pos.x && ct.pos.y === u.pos.y);
     const i = stack.indexOf(u);
     let ox = 0, oz = 0;
-    if (cityHere) { ox = 0.34; oz = -0.26; } // beside the town, clear of its banner
+    if (cityHere) { ox = 0.4; oz = -0.4; } // on the corner beside the town, clear of its walls and banner
     if (stack.length > 1) {
       const a = (i / stack.length) * Math.PI * 2 + 0.6;
       ox += Math.cos(a) * 0.16; oz += Math.sin(a) * 0.16;
@@ -466,7 +493,7 @@ export class World {
     return new THREE.Vector3(x, naval ? 0 : Math.max(this.field.heightAt(x, z), 0), z);
   }
 
-  private isNaval(u: Unit) { return UNIT_MODEL[u.typeId] === 'unit_galley'; }
+  private isNaval(u: Unit) { return NAVAL.has(UNIT_MODEL[u.typeId]!); }
 
   private syncUnits(state: GameState) {
     const byTile = new Map<string, Unit[]>();
@@ -492,16 +519,20 @@ export class World {
         for (let i = 0; i < n; i++) {
           const fig = this.lib.create(model, civColor(civ));
           if (n > 1) fig.position.set((i - 1) * 0.11, 0, i === 1 ? -0.06 : 0.04);
-          fig.scale.setScalar(model === 'unit_galley' ? 0.85 : 0.95);
+          fig.scale.setScalar(NAVAL.has(model) ? 0.8 : 0.78);
           group.add(fig);
         }
         group.rotation.y = -3 * Math.PI / 4 + (hash2(u.pos.x, u.pos.y, u.id.length) - 0.5) * 0.7;
         group.position.copy(spot);
         group.userData.unitId = u.id;
-        view = { group, from: spot.clone(), to: spot.clone(), t: 1, key };
+        view = { group, from: spot.clone(), to: spot.clone(), t: 1, key, model, hp: u.hp, hit: 0, phase: hash2(u.id.length, u.id.charCodeAt(u.id.length - 1) || 0, 3) * 6.28 };
         this.units.set(u.id, view);
         this.unitGroup.add(group);
-      } else if (!view.to.equals(spot)) {
+      } else {
+        if (u.hp < view.hp) view.hit = 1;
+        view.hp = u.hp;
+      }
+      if (!view.to.equals(spot)) {
         view.from.copy(view.group.position);
         view.to.copy(spot);
         view.t = 0;
@@ -509,26 +540,75 @@ export class World {
         if (d.lengthSq() > 1e-4) view.group.rotation.y = Math.atan2(-d.x, -d.z);
       }
     }
-    for (const [id, v] of this.units) if (!seen.has(id)) { this.unitGroup.remove(v.group); this.units.delete(id); }
+    for (const [id, v] of this.units) if (!seen.has(id)) {
+      // a fallen unit sinks into the ground instead of vanishing
+      if (!state.units[id]) this.dying.push({ group: v.group, t: 0 });
+      else this.unitGroup.remove(v.group);
+      this.units.delete(id);
+    }
   }
 
   unitObject(id: string) { return this.units.get(id)?.group; }
 
+  /** Labels are drawn once, so put each on the copy of the world nearest the camera. */
+  placeLabels(targetX: number, width: number) {
+    for (const v of this.cities.values()) {
+      const gx = v.group.position.x;
+      const k = Math.round((targetX - gx) / width);
+      const w = v.group.localToWorld(new THREE.Vector3(0.18, 0, 0.18));
+      w.x += k * width;
+      v.label.position.copy(v.group.worldToLocal(w));
+    }
+  }
+
   update(dt: number, time: number) {
     for (const v of this.units.values()) {
+      const naval = NAVAL.has(v.model);
+      const air = v.model === 'unit_aircraft';
       if (v.t < 1) {
-        v.t = Math.min(1, v.t + dt / 0.45);
+        v.t = Math.min(1, v.t + dt / 0.55);
         const e = v.t * v.t * (3 - 2 * v.t);
         v.group.position.lerpVectors(v.from, v.to, e);
         // follow the ground while walking, with a little hop for each step
         const p = v.group.position;
-        if (p.y > 0.001 || v.to.y > 0.001) p.y = Math.max(this.field.heightAt(p.x, p.z), 0) + Math.abs(Math.sin(v.t * Math.PI * 3)) * 0.02;
+        if (!naval) p.y = Math.max(this.field.heightAt(p.x, p.z), 0) + Math.abs(Math.sin(v.t * Math.PI * 4)) * 0.018;
       }
-      // ships bob, figures breathe
-      const id = v.group.userData.unitId as string;
-      const ph = (id.charCodeAt(id.length - 1) || 0) * 0.7;
-      const ch = v.group.children[0];
-      if (ch && v.key.startsWith('unit_galley')) { ch.position.y = Math.sin(time * 1.6 + ph) * 0.008; ch.rotation.z = Math.sin(time * 1.1 + ph) * 0.04; }
+      const walking = v.t < 1;
+      v.group.children.forEach((fig, i) => {
+        const ph = v.phase + i * 1.3;
+        if (naval) {
+          // ships ride the swell
+          fig.position.y = Math.sin(time * 1.5 + ph) * 0.01;
+          fig.rotation.z = Math.sin(time * 1.1 + ph) * 0.05;
+          fig.rotation.x = Math.sin(time * 0.9 + ph) * 0.03;
+        } else if (air) {
+          // aircraft circle their field
+          const a = time * 0.6 + ph;
+          fig.position.set(Math.cos(a) * 0.22, 0.25 + Math.sin(time * 1.3 + ph) * 0.03, Math.sin(a) * 0.22);
+          fig.rotation.set(0, -a, -0.35);
+        } else if (walking) {
+          fig.rotation.z = Math.sin(v.t * Math.PI * 8 + ph) * 0.06; // side-to-side stride
+          fig.rotation.x = 0.08;
+          fig.scale.y = fig.scale.x;
+        } else {
+          // breathing and shifting weight while they wait
+          fig.rotation.z = Math.sin(time * 0.9 + ph) * 0.025;
+          fig.rotation.x = Math.sin(time * 0.6 + ph) * 0.015;
+          fig.scale.y = fig.scale.x * (1 + Math.sin(time * 1.8 + ph) * 0.012);
+        }
+        if (v.hit > 0) fig.position.x = Math.sin(time * 60) * 0.025 * v.hit; // flinch when struck
+      });
+      if (v.hit > 0) v.hit = Math.max(0, v.hit - dt * 1.6);
     }
+    for (const d of this.dying) {
+      d.t += dt / 1.2;
+      d.group.position.y -= dt * 0.22;
+      d.group.rotation.z = Math.min(1, d.t * 2) * 1.2;
+    }
+    this.dying = this.dying.filter(d => {
+      if (d.t < 1) return true;
+      this.unitGroup.remove(d.group);
+      return false;
+    });
   }
 }

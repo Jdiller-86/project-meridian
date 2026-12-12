@@ -7,8 +7,9 @@ import {
 } from '@meridian/sim-core';
 import { CIVS_BY_ID, UNITS_BY_ID } from '@meridian/content';
 import { InkPass, shared } from './ink.js';
-import { ModelLib } from './models.js';
+import { MODEL_NAMES, ModelLib } from './models.js';
 import { World } from './world.js';
+import { Birds } from './ambient.js';
 import './style.css';
 
 const BASE = import.meta.env.BASE_URL;
@@ -20,7 +21,7 @@ const canvas = $('scene') as unknown as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: params.has('capture') });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const labels = new CSS2DRenderer({ element: $('labels') });
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#E7DAC0');
@@ -70,6 +71,7 @@ async function tex(name: string, srgb: boolean) {
 // ---------------------------------------------------------------- game
 let state: GameState;
 let world: World;
+let birds: Birds | undefined;
 let selected: string | null = null;
 let busy = false;
 let autoplaying = false;
@@ -217,9 +219,18 @@ const ndc = new THREE.Vector2();
 function pickTile(ev: PointerEvent | MouseEvent) {
   ndc.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObject(world.terrainMesh, false)[0];
-  if (!hit) return null;
-  const x = Math.floor(hit.point.x), y = Math.floor(hit.point.z);
+  // the world wraps: test each copy that is on screen
+  let best: THREE.Intersection | undefined, bestOff = 0;
+  for (const o of ink.offsets) {
+    world.root.position.x = o;
+    world.root.updateMatrixWorld(true);
+    const h = ray.intersectObject(world.terrainMesh, false)[0];
+    if (h && (!best || h.distance < best.distance)) { best = h; bestOff = o; }
+  }
+  world.root.position.x = 0;
+  world.root.updateMatrixWorld(true);
+  if (!best) return null;
+  const x = Math.floor(best.point.x - bestOff), y = Math.floor(best.point.z);
   if (x < 0 || y < 0 || x >= state.map.width || y >= state.map.height) return null;
   return { x, y };
 }
@@ -276,18 +287,43 @@ addEventListener('keydown', e => {
 });
 
 // ---------------------------------------------------------------- loop
-const clock = new THREE.Clock();
+const clock = new THREE.Timer();
+// ?step=0.033 runs on a fixed clock driven by meridian3d.tick(), for recording smooth clips
+const fixedStep = Number(params.get('step') ?? 0);
+const orbit = Number(params.get('orbit') ?? 0) * Math.PI / 180;
+let fixedTime = 0;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const time = clock.elapsedTime;
+  clock.update();
+  const dt = fixedStep || Math.min(clock.getDelta(), 0.05);
+  const time = fixedStep ? (fixedTime += fixedStep) : clock.getElapsed();
   shared.time.value = time;
+  if (orbit) {
+    // slow turntable around the target, for showcase clips
+    const off = camera.position.clone().sub(controls.target).applyAxisAngle(THREE.Object3D.DEFAULT_UP, orbit * dt);
+    camera.position.copy(controls.target).add(off);
+  }
   controls.update();
   // keep the shadow frustum centred on what the player is looking at
   const t = controls.target;
+  if (world && state) {
+    // wrap the camera east-west and draw the neighbouring copy of the world near the seam
+    const W = state.map.width;
+    if (t.x < 0 || t.x >= W) {
+      const shift = t.x < 0 ? W : -W;
+      t.x += shift;
+      camera.position.x += shift;
+    }
+    const reach = camera.position.distanceTo(t) * 1.6 + 4;
+    ink.offsets = [0];
+    if (t.x - reach < 0) ink.offsets.push(-W);
+    if (t.x + reach > W) ink.offsets.push(W);
+    world.placeLabels(t.x, W);
+  }
   sun.position.set(t.x - 7, t.y + 12, t.z - 4);
   sun.target.position.copy(t);
   if (world) {
     world.update(dt, time);
+    birds?.update(time);
     const u = selected ? world.unitObject(selected) : undefined;
     world.selectionRing.visible = !!u;
     if (u) world.selectionRing.position.set(u.position.x, u.position.y + 0.02, u.position.z);
@@ -297,7 +333,7 @@ function frame() {
     ink.render(scene, camera);
     labels.render(scene, camera);
   }
-  requestAnimationFrame(frame);
+  if (!fixedStep) requestAnimationFrame(frame);
 }
 
 async function start(developed: number) {
@@ -307,6 +343,8 @@ async function start(developed: number) {
   state = createSoloCampaign(seed, w, h, 5, params.get('civ') ?? 'greece', 'Prince',
     { worldType: 'Continents', startingForces: DEFAULT_STARTING_FORCES });
   world.init(state);
+  birds = new Birds(state.map.width, state.map.height, state.seed, world.field);
+  world.root.add(birds.mesh);
   world.observerId = human().id;
   world.sync(state);
   updateHud();
@@ -334,19 +372,43 @@ function setView(x: number, y: number, dist: number, azimuthDeg: number, elevati
   camera.position.set(target.x + Math.sin(az) * Math.cos(el) * dist, target.y + Math.sin(el) * dist, target.z + Math.cos(az) * Math.cos(el) * dist);
   controls.update();
 }
-(window as any).meridian3d = { setView, get state() { return state; }, autoplay, endTurn };
+(window as any).meridian3d = { setView, get state() { return state; }, autoplay, endTurn, tick(n = 1) { for (let i = 0; i < n; i++) frame(); } };
+
+/** Debug view: every model whose name starts with a prefix, laid out on a paper table. */
+function showGallery(lib: ModelLib, prefix: string) {
+  $('start').classList.add('hidden');
+  const names = MODEL_NAMES.filter(n => n.startsWith(prefix));
+  const cols = Math.ceil(Math.sqrt(names.length));
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: '#B9A35E' }));
+  table.receiveShadow = true;
+  scene.add(table);
+  const civ = new THREE.Color('#357db9');
+  names.forEach((n, i) => {
+    const g = lib.create(n, civ);
+    g.position.set((i % cols) * 0.75, 0, Math.floor(i / cols) * 0.75);
+    g.rotation.y = -3 * Math.PI / 4;
+    scene.add(g);
+  });
+  shared.revealAll.value = 1;
+  const c = (cols - 1) * 0.375;
+  controls.target.set(c, 0, c);
+  camera.position.set(c + 3.2, 3.4, c + 3.2);
+  document.body.dataset.ready = '1';
+}
 
 async function boot() {
   status.textContent = 'Loading models…';
   const lib = new ModelLib();
   const [atlas, paper, hatch] = await Promise.all([
-    tex('terrain.png', true), tex('paper.png', false), tex('hatch.png', false),
+    tex('terrain.webp', true), tex('paper.png', false), tex('hatch.png', false),
     lib.load(BASE, (d, n) => { status.textContent = `Loading models ${d}/${n}`; }),
   ]);
   shared.tPaper.value = paper;
   shared.tHatch.value = hatch;
   world = new World(lib, atlas);
   scene.add(world.root);
+  ink.wrapRoot = world.root;
   camera.position.set(30, 9, 30);
   controls.target.set(22, 0, 14);
   status.textContent = '';
@@ -359,6 +421,7 @@ async function boot() {
   $('btn-reveal').onclick = () => { shared.revealAll.value = shared.revealAll.value ? 0 : 1; world.sync(state); };
   $('btn-ink').onclick = () => { ink.enabled = !ink.enabled; };
   if (params.has('turns')) void start(Number(params.get('turns')));
+  if (params.has('gallery')) showGallery(lib, params.get('gallery') || 'unit_');
 }
 
 void boot().catch(e => { console.error(e); status.textContent = 'Could not start: ' + (e as Error).message; });

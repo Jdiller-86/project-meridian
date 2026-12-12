@@ -7,6 +7,7 @@ in its own app folder, and is **not meant to merge into `main`**. The shipped
 ![Developed world, turn 71](docs/overview.jpg)
 ![London and Oxford up close](docs/hero.jpg)
 ![Turn 1: uncharted land is blank paper](docs/start.jpg)
+![Every unit type, from warrior to biplane](docs/units.jpg)
 
 ## Run it
 
@@ -49,13 +50,26 @@ URL switches for testing: `?turns=70` skips the menu and fast-forwards,
   wobble and lift like a nib, and lays the frame on paper grain.
 * **Fog of war** is uncharted paper: unexplored land is flattened and left
   blank, so neither shading nor pen line gives away unseen mountains.
-* **Models** (`blender/build_assets.py`): 48 low-poly models built headless in
-  Blender 5.3 from Python: 7 units, 3 city sizes (village, town, walled capital
-  with temple and tower), 6 improvements, 16 resources, ruins, tribal village,
-  barbarian camp, 5 tree kinds, bushes, scrub, reeds, rocks. Figures keep the
-  2D masters' rules: tall, lanky, faceless, with civ-coloured cloth. Materials
-  carry DESIGN.md palette colours only; any material named `civ` is recoloured
-  with the owner's colour in game.
+* **Models** (`blender/build_assets.py`): 60 low-poly models built headless in
+  Blender 5.3 from Python: all 24 unit types (19 distinct models, from warrior
+  and settler to cannon, frigate, steamship, tank and biplane), 3 city sizes
+  (village, town, walled capital with temple and tower; houses have shuttered
+  windows, doorsteps and chimneys), 6 improvements, 16 resources, ruins, tribal
+  village, barbarian camp, 5 tree kinds, bushes, scrub, reeds, rocks. Figures
+  keep the 2D masters' rules: tall, lanky, faceless, with civ-coloured cloth.
+  Materials carry DESIGN.md palette colours; the shader paints surface detail
+  by material (roof tiles, limewash stains, wood grain, cracked stone, dappled
+  foliage, straw, cloth folds, dull iron) and any material named `civ` takes
+  the owner's colour.
+* **Alive** (`src/ambient.ts`, `src/world.ts`): trees, reeds and grain sway in
+  gusting wind; smoke rises from real chimney positions and barbarian fires;
+  flocks of birds wheel overhead; cloud shadows drift across land and sea; surf
+  laps the beaches. Units stride and hop between tiles, breathe and shift their
+  weight when idle, flinch when hit and sink when they fall; ships ride the
+  swell and aircraft circle their tile.
+* **Wraps east–west** like the simulation: the camera wraps and the neighbouring
+  copy of the world is drawn near the seam; terrain noise is periodic so the
+  join is seamless.
 
 Regenerate assets:
 
@@ -68,10 +82,11 @@ python3 apps/web3d/tools/make_textures.py
 
 ## Not done yet
 
-* Stand-in models: catapult, cannon, gatling gun, artillery, tank and aircraft
-  draw as a warrior; musketman, rifleman and infantry use the swordsman; later
-  ships use the galley.
-* The map does not wrap east–west in 3D yet (the simulation still wraps).
-* No city screen, tech tree, diplomacy or combat animation; those stay in 2D.
+* No city screen, tech tree, diplomacy or combat animation beyond the flinch;
+  an AI steward runs cities and research.
 * The DESIGN.md art gate (`check_art.py`) is written for 2D sprites and does
   not apply to these models; a 3D equivalent would be needed before shipping.
+
+`?gallery=unit_` (or `imp_`, `res_`, `city_`, `tree_`) lays out models for
+review; `?step=0.04&orbit=4` runs a fixed clock with a slow turntable for
+recording clips.

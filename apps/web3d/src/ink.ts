@@ -46,6 +46,21 @@ vec3 applyFog(vec3 col, vec3 world){
 }
 `;
 
+/** Surface treatments, chosen from the palette name of a model's material. */
+export const SURFACE = { plain: 0, roof: 1, plaster: 2, wood: 3, stone: 4, foliage: 5, straw: 6, cloth: 7, metal: 8, hide: 9 } as const;
+export function surfaceFor(matName: string): number {
+  if (/^(terracotta|brick)$/.test(matName)) return SURFACE.roof;
+  if (/^(plaster|vellum|ivory|paper_shadow)$/.test(matName)) return SURFACE.plaster;
+  if (/^(wood|wood_light|bark|umber)$/.test(matName)) return SURFACE.wood;
+  if (/^(stone|stone_dark|rock|rock_dark|salt|coal|rust)$/.test(matName)) return SURFACE.stone;
+  if (/^(leaf|leaf_light|leaf_autumn|leaf_gold|pine|cypress|moss)$/.test(matName)) return SURFACE.foliage;
+  if (/^(wheat|hay|straw|ochre)$/.test(matName)) return SURFACE.straw;
+  if (/^(civ|civ_dark|linen|sail|silk|silk2|slate|plum)$/.test(matName)) return SURFACE.cloth;
+  if (/^(iron|charcoal|gold|graphite)$/.test(matName)) return SURFACE.metal;
+  if (/^(horse|horse_dark|cow|cow_patch|sheep|skin|hair)$/.test(matName)) return SURFACE.hide;
+  return SURFACE.plain;
+}
+
 export interface InkOptions {
   /** Extra GLSL that computes diffuse colour; receives vWorldP and vNormalW. */
   diffuse?: string;
@@ -54,14 +69,81 @@ export interface InkOptions {
   uniforms?: Record<string, THREE.IUniform>;
   hatch?: number;
   fog?: boolean;
+  /** Painted surface detail (SURFACE.*). */
+  surface?: number;
+  /** Sway in the wind: foliage, reeds, grain. Strength in world units at 0.3 height. */
+  wind?: number;
+  /** Darken toward the ground like a contact wash (models only). */
+  contact?: boolean;
 }
+
+const SURFACE_GLSL = /* glsl */ `
+// Painted detail in object space, so it sticks to the model as it moves.
+vec3 surfaceDetail(vec3 col, int kind, vec3 lp, vec3 n, vec3 wp){
+  if (kind == 1) { // roof tiles: rows of overlapping pantiles with ragged pen joints
+    float row = fract(lp.y*62. + vnoise(lp.xz*40.)*.3);
+    float joint = fract((lp.x+lp.z)*48. + floor(lp.y*62.)*.5);
+    col *= .9 + .14*smoothstep(.0,.6,row);
+    col *= 1. - .18*smoothstep(.86,.97,row) - .1*smoothstep(.9,.98,joint);
+    col = mix(col, col*vec3(.86,.9,.8), smoothstep(.55,.85, fbm2(lp.xz*18.))*.5); // lichen and soot
+  } else if (kind == 2) { // limewash: stains, damp at the foot, faint coursing
+    col *= .94 + .1*fbm2(lp.xy*30. + lp.z*17.);
+    col *= mix(.82, 1., smoothstep(.0, .05, lp.y));
+    col *= 1. - .05*smoothstep(.92,.98, fract(lp.y*55.));
+  } else if (kind == 3) { // wood grain: long streaks and knots
+    float g = vnoise(vec2(dot(lp.xz, vec2(.7,.7))*260., lp.y*22.));
+    col *= .86 + .22*g;
+    col *= 1. - .14*smoothstep(.78,.92, vnoise(lp.xz*90. + lp.y*40.));
+  } else if (kind == 4) { // stone: blotched with dark cracks
+    float c = abs(vnoise(lp.xz*55. + lp.y*31.) - .5);
+    col *= .88 + .2*fbm2(lp.xz*30. + lp.y*12.);
+    col *= 1. - .3*smoothstep(.04,.0,c);
+  } else if (kind == 5) { // foliage: dappled clumps, light tips, dark hollows
+    float d = fbm2(lp.xz*70. + lp.y*55.);
+    col *= .78 + .38*d;
+    col = mix(col, col*vec3(1.12,1.14,.86), smoothstep(.62,.8,d) * clamp(n.y,0.,1.));
+  } else if (kind == 6) { // straw and grain: fine upright strokes
+    col *= .86 + .2*vnoise(vec2((lp.x+lp.z)*420., lp.y*30.));
+  } else if (kind == 7) { // cloth: soft folds and a faint weave
+    col *= .9 + .14*vnoise(vec2((lp.x-lp.z)*80., lp.y*14.));
+    col *= .97 + .05*sin((lp.x+lp.y+lp.z)*900.);
+  } else if (kind == 8) { // iron: dull, mottled, a little rust in the hollows
+    col *= .85 + .25*fbm2(lp.xz*60. + lp.y*40.);
+    col = mix(col, vec3(.45,.27,.17), smoothstep(.65,.85, vnoise(lp.xy*90.))*.3);
+  } else if (kind == 9) { // hide and skin: soft mottling
+    col *= .92 + .12*fbm2(lp.xz*50. + lp.y*35.);
+  }
+  return col;
+}
+float cloudShade(vec3 wp){
+  // slow cloud shadows drifting over the land
+  float c = fbm2(wp.xz*.09 + vec2(time*.012, time*.005));
+  return mix(1., .8, smoothstep(.52, .7, c));
+}
+`;
 
 export function inkify<T extends THREE.MeshLambertMaterial>(material: T, opts: InkOptions = {}): T {
   const hatch = opts.hatch ?? 0.55;
+  const surface = opts.surface ?? 0;
+  const wind = opts.wind ?? 0;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, opts.uniforms ?? {});
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;\nvarying vec3 vNormalW;')
+      .replace('#include <common>', `#include <common>
+        varying vec3 vWorldP; varying vec3 vNormalW; varying vec3 vLocalP;
+        uniform float time;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLocalP = transformed;
+        ${wind > 0 ? `{
+          vec3 ip = vec3(0.);
+          #ifdef USE_INSTANCING
+            ip = instanceMatrix[3].xyz;
+          #endif
+          float k = max(transformed.y, 0.) / .3; k *= k;
+          float gust = .6 + .4*sin(time*.7 + ip.x*.35 + ip.z*.2);
+          transformed.x += sin(time*1.9 + ip.x*1.7 + ip.z*1.3 + transformed.y*6.) * ${wind.toFixed(4)} * k * gust;
+          transformed.z += cos(time*1.6 + ip.x*1.1 + ip.z*1.9) * ${(wind * 0.6).toFixed(4)} * k * gust;
+        }` : ''}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         vec4 wp = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -74,26 +156,31 @@ export function inkify<T extends THREE.MeshLambertMaterial>(material: T, opts: I
       .replace('#include <common>', `#include <common>
         varying vec3 vWorldP;
         varying vec3 vNormalW;
+        varying vec3 vLocalP;
         uniform sampler2D tPaper; uniform sampler2D tHatch; uniform sampler2D tFog;
         uniform vec2 mapSize; uniform float revealAll; uniform float time;
         ${GLSL_NOISE}
         ${GLSL_FOG}
+        ${SURFACE_GLSL}
         ${opts.decl ?? ''}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${opts.diffuse ?? ''}
         // uneven wash: pigment settles more in some places than others
         float washN = fbm2(vWorldP.xz*6. + vWorldP.y*3.);
-        diffuseColor.rgb *= .9 + .2*washN;`)
+        diffuseColor.rgb *= .9 + .2*washN;
+        diffuseColor.rgb = surfaceDetail(diffuseColor.rgb, ${surface}, vLocalP, vNormalW, vWorldP);
+        ${opts.contact ? 'diffuseColor.rgb *= mix(.68, 1., smoothstep(.0, .045, vLocalP.y));' : ''}`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         {
           vec3 base = max(diffuseColor.rgb, vec3(.02));
-          float shade = clamp(dot(outgoingLight, vec3(.333)) / dot(base, vec3(.333)), 0., 2.);
+          vec3 lit = outgoingLight * cloudShade(vWorldP);
+          float shade = clamp(dot(lit, vec3(.333)) / dot(base, vec3(.333)), 0., 2.);
           // lift and warm the shadows like a dilute umber wash, never black
-          vec3 col = mix(base * vec3(.62,.55,.5), outgoingLight, smoothstep(.0, .9, shade));
+          vec3 col = mix(base * vec3(.62,.55,.5), lit, smoothstep(.0, .9, shade));
           col = mix(col, base*1.04, .18);
           // watercolour highlights: the lit side lets the ivory paper through
-          col = mix(col, vec3(.91,.86,.76), smoothstep(.85, 1.25, shade) * .28);
-          col = mix(col, vec3(dot(col, vec3(.3,.59,.11))), .08);
+          col = mix(col, vec3(.93,.88,.78), smoothstep(.95, 1.35, shade) * .22);
+          col = mix(vec3(dot(col, vec3(.3,.59,.11))), col, 1.1);
           // hatching where the form turns from the light
           float hz = texture2D(tHatch, gl_FragCoord.xy/420.).r;
           float hatchAmt = smoothstep(.62, .25, shade) * ${hatch.toFixed(3)};
@@ -104,7 +191,7 @@ export function inkify<T extends THREE.MeshLambertMaterial>(material: T, opts: I
           gl_FragColor = vec4(col, diffuseColor.a);
         }`);
   };
-  material.customProgramCacheKey = () => 'ink' + hatch + (opts.diffuse ? opts.diffuse.length : 0) + (opts.fog === false ? 'nf' : '');
+  material.customProgramCacheKey = () => ['ink', hatch, surface, wind, opts.contact ? 'c' : '', opts.diffuse ? opts.diffuse.length : 0, opts.fog === false ? 'nf' : ''].join('|');
   return material;
 }
 
@@ -199,11 +286,35 @@ export class InkPass {
     this.material.uniforms.lineWidth!.value = Math.max(1.8, pr * 1.6);
   }
 
+  /** World copies to draw, as x offsets (the map wraps east to west). */
+  offsets: number[] = [0];
+  /** The group that is shifted for each copy. */
+  wrapRoot?: THREE.Object3D;
+
+  private draw(scene: THREE.Scene, camera: THREE.Camera, shadows = true) {
+    const r = this.renderer;
+    // shadows are drawn once per world copy in the colour pass, never for the normals pass
+    r.shadowMap.autoUpdate = false;
+    if (!this.wrapRoot || this.offsets.length === 1) { r.shadowMap.needsUpdate = shadows; r.render(scene, camera); return; }
+    const auto = r.autoClear;
+    const x0 = this.wrapRoot.position.x;
+    this.offsets.forEach((o, i) => {
+      this.wrapRoot!.position.x = x0 + o;
+      this.wrapRoot!.updateMatrixWorld(true);
+      r.autoClear = i === 0;
+      r.shadowMap.needsUpdate = shadows;
+      r.render(scene, camera);
+    });
+    this.wrapRoot.position.x = x0;
+    this.wrapRoot.updateMatrixWorld(true);
+    r.autoClear = auto;
+  }
+
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     const r = this.renderer;
     if (!this.enabled) {
       r.setRenderTarget(null);
-      r.render(scene, camera);
+      this.draw(scene, camera);
       return;
     }
     this.material.uniforms.near!.value = camera.near;
@@ -212,12 +323,15 @@ export class InkPass {
     r.setRenderTarget(this.colorRT);
     scene.background = null;
     r.setClearColor(0x000000, 0);
-    r.render(scene, camera);
-    // normals pass for crease lines; skip sprites/lines that have no surface
+    camera.layers.enableAll();
+    this.draw(scene, camera);
+    // normals pass for crease lines; effects (smoke, birds, overlays) get no pen line
     scene.overrideMaterial = this.normalMat;
     r.setRenderTarget(this.normalRT);
     r.setClearColor(0x8080ff, 1);
-    r.render(scene, camera);
+    camera.layers.set(0);
+    this.draw(scene, camera, false);
+    camera.layers.enableAll();
     scene.overrideMaterial = null;
     scene.background = bg;
     r.setRenderTarget(null);

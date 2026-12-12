@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RIVER_EDGES, type GameState, type Tile, type TerrainType } from '@meridian/sim-core';
-import { fbm, hash2, ridged, valueNoise } from './noise.js';
+import { hash2, periodic } from './noise.js';
 import { GLSL_FOG, GLSL_NOISE, inkify, shared } from './ink.js';
 
 /** Same order as the atlas painted by tools/make_textures.py. */
@@ -37,6 +37,8 @@ interface Segment { ax: number; az: number; bx: number; bz: number }
 export function buildHeightField(state: GameState): { field: TerrainField; heights: Float32Array; gw: number; gh: number } {
   const { width, height, tiles } = state.map;
   const seed = state.seed | 0;
+  const P = periodic(width);
+  const wrapX = (x: number) => ((x % width) + width) % width;
   const tileAt = (x: number, y: number): Tile | undefined => {
     if (y < 0 || y >= height) return undefined;
     const wx = ((x % width) + width) % width;
@@ -53,7 +55,10 @@ export function buildHeightField(state: GameState): { field: TerrainField; heigh
     const cx = Math.floor((s.ax + s.bx) / 2), cz = Math.floor((s.az + s.bz) / 2);
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       const x = cx + dx, y = cz + dy;
-      if (x >= 0 && x < width && y >= 0 && y < height) segs[y * width + x]!.push(s);
+      if (y < 0 || y >= height) continue;
+      // store with the x shift that brings the segment next to this bucket across the seam
+      const shift = x < 0 ? width : x >= width ? -width : 0;
+      segs[y * width + wrapX(x)]!.push(shift ? { ax: s.ax + shift, az: s.az, bx: s.bx + shift, bz: s.bz } : s);
     }
   };
   // riverEdges marks the exits a river takes from this tile's centre to its neighbours.
@@ -66,15 +71,18 @@ export function buildHeightField(state: GameState): { field: TerrainField; heigh
   }
   const riverDist = (x: number, z: number): number => {
     // meander: bend the query point with slow noise so straight edges become rivers
-    const mx = x + (valueNoise(x * 1.7, z * 1.7, seed + 3) - 0.5) * 0.26;
-    const mz = z + (valueNoise(x * 1.7 + 9, z * 1.7, seed + 4) - 0.5) * 0.26;
-    const tx = Math.floor(mx), tz = Math.floor(mz);
-    if (tx < 0 || tx >= width || tz < 0 || tz >= height) return 9;
+    x = wrapX(x);
+    const mx = x + (P.noise(x, z, 1.7, seed + 3) - 0.5) * 0.26;
+    const mz = z + (P.noise(x, z + 9, 1.7, seed + 4) - 0.5) * 0.26;
+    const tx = wrapX(Math.floor(mx)), tz = Math.floor(mz);
+    if (tz < 0 || tz >= height) return 9;
     let best = 9;
     for (const s of segs[tz * width + tx]!) {
       const vx = s.bx - s.ax, vz = s.bz - s.az;
       const t = Math.max(0, Math.min(1, ((mx - s.ax) * vx + (mz - s.az) * vz) / (vx * vx + vz * vz)));
-      const dx = mx - (s.ax + vx * t), dz = mz - (s.az + vz * t);
+      let dx = mx - (s.ax + vx * t);
+      if (dx > width / 2) dx -= width; else if (dx < -width / 2) dx += width;
+      const dz = mz - (s.az + vz * t);
       best = Math.min(best, Math.hypot(dx, dz));
     }
     return best;
@@ -95,13 +103,16 @@ export function buildHeightField(state: GameState): { field: TerrainField; heigh
       };
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const x = t.x + dx, y = t.y + dy;
-        if (x >= 0 && x < width && y >= 0 && y < height) peaks[y * width + x]!.push(p);
+        if (y < 0 || y >= height) continue;
+        const shift = x < 0 ? width : x >= width ? -width : 0;
+        peaks[y * width + wrapX(x)]!.push(shift ? { ...p, x: p.x + shift } : p);
       }
     }
   }
 
   const sigma2 = 2 * 0.42 * 0.42;
   const rawHeight = (x: number, z: number): number => {
+    x = wrapX(x);
     const cx = Math.floor(x), cz = Math.floor(z);
     let sum = 0, wsum = 0, mount = 0, hill = 0, water = 0;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
@@ -118,16 +129,16 @@ export function buildHeightField(state: GameState): { field: TerrainField; heigh
     mount /= wsum; hill /= wsum; water /= wsum;
     let h = sum / wsum;
     // gentle swell everywhere, rolling relief on hills, crags on mountains
-    h += (fbm(x * 0.9, z * 0.9, 3, seed) - 0.5) * 0.05 * (1 - water);
-    h += (fbm(x * 2.4, z * 2.4, 3, seed + 1) - 0.5) * 0.12 * hill;
-    const ix = Math.min(width - 1, Math.max(0, cx)), iz = Math.min(height - 1, Math.max(0, cz));
+    h += (P.fbm(x, z, 0.9, 3, seed) - 0.5) * 0.05 * (1 - water);
+    h += (P.fbm(x, z, 2.4, 3, seed + 1) - 0.5) * 0.12 * hill;
+    const ix = wrapX(cx), iz = Math.min(height - 1, Math.max(0, cz));
     let peak = 0;
     for (const p of peaks[iz * width + ix] ?? []) {
       const d = Math.hypot(x - p.x, z - p.z) / p.r;
-      if (d < 1) peak = Math.max(peak, p.h * Math.pow(1 - d, 1.5) * (0.75 + 0.5 * ridged(x * 2.2, z * 2.2, 3, seed + 2)));
+      if (d < 1) peak = Math.max(peak, p.h * Math.pow(1 - d, 1.5) * (0.75 + 0.5 * P.ridged(x, z, 2.2, 3, seed + 2)));
     }
     h += peak;
-    h += (ridged(x * 3.1, z * 3.1, 3, seed + 6) - 0.4) * 0.14 * mount;
+    h += (P.ridged(x, z, 3.1, 3, seed + 6) - 0.4) * 0.14 * mount;
     // beaches: flatten the band just above the waterline
     if (h > -0.02 && h < 0.05) h = h * 0.6 + 0.012;
     // river channels
@@ -174,6 +185,7 @@ export function tileTexture(state: GameState, civIndex: Map<string, number>): TH
   }
   const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.wrapS = THREE.RepeatWrapping; // the map wraps east to west
   tex.needsUpdate = true;
   return tex;
 }
@@ -197,7 +209,8 @@ const terrainDiffuse = /* glsl */ `
   vec2 jit = (vec2(fbm2(g*1.6), fbm2(g*1.6+19.)) - .5) * .55 + (vec2(vnoise(g*7.), vnoise(g*7.+3.)) - .5)*.12;
   float id = terrainId(g + jit);
   vec2 tp = g * .3;
-  vec3 c = atlas(id, tp);
+  // two scales of the same wash hide the repeat
+  vec3 c = mix(atlas(id, tp), atlas(id, tp*.37 + vec2(.31,.67)), .38);
   // where two washes meet, a darker line of pooled pigment
   float id2 = terrainId(g + jit + vec2(.05,.035));
   if (id2 != id) c *= .86;
@@ -205,8 +218,10 @@ const terrainDiffuse = /* glsl */ `
   float y = vWorldP.y;
   // bare rock on steep ground, paper-white snow on the high summits
   c = mix(c, atlas(6., tp*1.3), smoothstep(.28, .5, slope) * (1. - step(y, .0)));
-  float snow = smoothstep(.86, .98, y + (vnoise(g*4.)-.5)*.16) * smoothstep(.35, .7, vNormalW.y + .15);
-  c = mix(c, vec3(.93,.91,.87), snow*.9);
+  float snow = smoothstep(.88, 1.0, y + (vnoise(g*4.)-.5)*.16) * smoothstep(.35, .7, vNormalW.y + .15);
+  // snow lies in streaks down the gullies, with rock showing between
+  snow *= smoothstep(.25, .6, vnoise(vec2(g.x*9. + g.y*3., y*26.)) + snow*.5);
+  c = mix(c, vec3(.93,.91,.87), snow*.92);
   // sand at the waterline, wet sand just under it
   float beach = smoothstep(.055, .02, y) * smoothstep(-.06, .0, y) * (1. - smoothstep(.2, .4, slope));
   c = mix(c, atlas(4., tp) * vec3(1.02,1.,.96), beach * .8);
@@ -288,9 +303,16 @@ export function buildWater(state: GameState, built: ReturnType<typeof buildHeigh
         float r = sin((g.x*.9 + g.y*.35)*9. + fbm2(g*1.3)*7. + time*.6);
         float strokes = smoothstep(.985, .998, r) * smoothstep(.62, .85, vnoise(g*1.1 + time*.03)) * smoothstep(.05, .2, d);
         col = mix(col, vec3(.95,.93,.86), strokes*.4);
-        // ivory foam where the water thins onto the beach
-        float foam = smoothstep(.035, .012, d + (vnoise(g*14. + time*.2)-.5)*.02);
+        // ivory foam where the water thins onto the beach, lapping in and out
+        float lap = .5 + .5*sin(time*.9 - d*55. + vnoise(g*2.)*6.);
+        float foam = smoothstep(.035 + .02*lap, .012, d + (vnoise(g*14. + time*.2)-.5)*.02);
         col = mix(col, vec3(.95,.93,.86), foam*.75);
+        // a second, fainter line of surf further out
+        float surf = smoothstep(.02, .0, abs(d - .07 - .03*lap)) * smoothstep(.3, .6, vnoise(g*3. + time*.05));
+        col = mix(col, vec3(.93,.92,.86), surf*.35);
+        // cloud shadows drift over the sea too
+        float cl = fbm2(g*.09 + vec2(time*.012, time*.005));
+        col *= mix(1., .84, smoothstep(.52, .7, cl));
         col *= .95 + .1*texture2D(tPaper, g*.9).r;
         col = applyFog(col, vWorldP);
         float a = mix(.72, .96, smoothstep(.0, .25, d));
@@ -310,18 +332,20 @@ export function buildSkirt(state: GameState, field: TerrainField): THREE.Mesh {
   const pts: number[] = [];
   const idx: number[] = [];
   const bottom = -0.6;
-  const ring: [number, number][] = [];
+  // north and south edges only: east and west join up, because the world wraps
   const step = 0.125;
-  for (let x = 0; x <= width; x += step) ring.push([x, 0]);
-  for (let z = step; z <= height; z += step) ring.push([width, z]);
-  for (let x = width - step; x >= 0; x -= step) ring.push([x, height]);
-  for (let z = height - step; z > 0; z -= step) ring.push([0, z]);
-  ring.forEach(([x, z], i) => {
-    const top = Math.max(field.heightAt(x, z), 0);
-    pts.push(x, top, z, x, bottom, z);
-    const n = (i + 1) % ring.length;
-    idx.push(i * 2, i * 2 + 1, n * 2, n * 2, i * 2 + 1, n * 2 + 1);
-  });
+  for (const z of [0, height]) {
+    const base = pts.length / 3;
+    let n = 0;
+    for (let x = 0; x <= width + 1e-6; x += step, n++) {
+      const top = Math.max(field.heightAt(Math.min(x, width - 1e-3), z), 0);
+      pts.push(x, top, z, x, bottom, z);
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const a = base + i * 2;
+      idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+    }
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   geo.setIndex(idx);

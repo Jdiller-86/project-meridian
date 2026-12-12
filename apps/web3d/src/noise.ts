@@ -52,3 +52,44 @@ export function rng(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/**
+ * Noise that repeats every `width` world units along x, so the terrain joins
+ * seamlessly where the map wraps east to west. Each octave's lattice is snapped
+ * to a whole number of cells across the map.
+ */
+export function periodic(width: number) {
+  const vn = (x: number, y: number, period: number, seed: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const tx = smooth(x - xi), ty = smooth(y - yi);
+    const x0 = ((xi % period) + period) % period, x1 = (x0 + 1) % period;
+    const a = hash2(x0, yi, seed), b = hash2(x1, yi, seed);
+    const c = hash2(x0, yi + 1, seed), d = hash2(x1, yi + 1, seed);
+    return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+  };
+  const octave = (x: number, y: number, freq: number, seed: number) => {
+    const period = Math.max(1, Math.round(width * freq));
+    const f = period / width;
+    return vn(x * f, y * freq, period, seed);
+  };
+  return {
+    noise: (x: number, y: number, freq: number, seed = 0) => octave(x, y, freq, seed),
+    fbm(x: number, y: number, freq: number, octaves = 4, seed = 0) {
+      let sum = 0, amp = 0.5, f = freq, norm = 0;
+      for (let i = 0; i < octaves; i++) {
+        sum += amp * octave(x, y, f, seed + i * 31);
+        norm += amp; amp *= 0.5; f *= 2.03;
+      }
+      return sum / norm;
+    },
+    ridged(x: number, y: number, freq: number, octaves = 4, seed = 0) {
+      let sum = 0, amp = 0.5, f = freq, norm = 0;
+      for (let i = 0; i < octaves; i++) {
+        const n = 1 - Math.abs(octave(x, y, f, seed + i * 17) * 2 - 1);
+        sum += amp * n * n;
+        norm += amp; amp *= 0.5; f *= 2.1;
+      }
+      return sum / norm;
+    },
+  };
+}

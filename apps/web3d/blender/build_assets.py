@@ -11,6 +11,7 @@ pooling, hatching and the sepia pen line, so every asset shares one hand.
 Scale: one map tile is 1.0 x 1.0 world units, +Y is up in glTF (Blender +Z).
 Materials named "civ" or "civ_dark" are recoloured in game with the owner's colour.
 """
+import json
 import math
 import os
 import random
@@ -190,6 +191,14 @@ def export(name, ground=True):
     except Exception:
         pass
     path = os.path.join(OUT, name + '.glb')
+    anchor_path = os.path.join(OUT, name + '.anchors.json')
+    if ANCHORS:
+        # glTF is Y-up: Blender (x, y, z) -> (x, z, -y)
+        with open(anchor_path, 'w') as fh:
+            json.dump([[round(a[0], 4), round(a[2], 4), round(-a[1], 4)] for a in ANCHORS], fh)
+        ANCHORS.clear()
+    elif os.path.exists(anchor_path):
+        os.remove(anchor_path)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
                               export_apply=True, export_yup=True, export_normals=True,
                               export_texcoords=False)
@@ -476,19 +485,65 @@ def build_trees():
 
 
 # ---------------------------------------------------------------- settlements
-def house(x, y, w, d, h, rot, roof='terracotta', wall='plaster', door=True, hipped=False):
+ANCHORS = []  # smoke points (chimney tops) for the model being built
+
+
+def local(x, y, rot, lx, ly):
+    c, sn = math.cos(rot), math.sin(rot)
+    return x + lx * c - ly * sn, y + lx * sn + ly * c
+
+
+def house(x, y, w, d, h, rot, roof='terracotta', wall='plaster', door=True, hipped=False, chimney=False, seed=0):
+    rnd = random.Random(seed)
     box((x, y, h / 2), (w, d, h), wall, rot=(0, 0, rot))
+    # a darker plinth course where the wall meets the ground
+    box((x, y, 0.008), (w + 0.006, d + 0.006, 0.016), 'stone', rot=(0, 0, rot))
+    roof_h = h * 0.55
     if hipped:
         hip((x, y, h), w, d, h * 0.5, roof, rot_z=rot)
     else:
-        prism((x, y, h), w, d, h * 0.55, roof, rot_z=rot)
-    c, sn = math.cos(rot), math.sin(rot)
-    if door:  # dark doorway on the -Y face
-        dx, dy = 0.0 * c - (-d / 2 - 0.002) * sn, 0.0 * sn + (-d / 2 - 0.002) * c
-        box((x + dx, y + dy, h * 0.28), (w * 0.22, 0.006, h * 0.56), 'ink', rot=(0, 0, rot))
-    # small window on the +X face
-    wx, wy = (w / 2 + 0.002) * c, (w / 2 + 0.002) * sn
-    box((x + wx, y + wy, h * 0.62), (0.006, d * 0.18, h * 0.18), 'ink', rot=(0, 0, rot))
+        prism((x, y, h), w, d, roof_h, roof, rot_z=rot)
+        box((x, y, h + roof_h + 0.002), (w + 0.09, 0.012, 0.01), roof, rot=(0, 0, rot))  # ridge tiles
+    if door:  # doorway with a lintel and a step on the -Y face
+        px, py = local(x, y, rot, 0, -d / 2 - 0.002)
+        box((px, py, h * 0.27), (w * 0.24, 0.006, h * 0.54), 'ink', rot=(0, 0, rot))
+        px, py = local(x, y, rot, 0, -d / 2 - 0.004)
+        box((px, py, h * 0.56), (w * 0.34, 0.01, 0.01), 'wood', rot=(0, 0, rot))
+        px, py = local(x, y, rot, 0, -d / 2 - 0.012)
+        box((px, py, 0.005), (w * 0.36, 0.02, 0.01), 'stone', rot=(0, 0, rot))
+    # shuttered windows on every face
+    for face in range(4):
+        along_x = face % 2 == 0
+        sign = 1 if face < 2 else -1
+        if along_x:
+            n = 1 if w < 0.1 else 2
+            for k in range(n):
+                off = (k - (n - 1) / 2) * w * 0.42
+                if face == 2 and door and abs(off) < w * 0.2:
+                    continue
+                px, py = local(x, y, rot, off, sign * (d / 2 + 0.003))
+                box((px, py, h * 0.64), (0.016, 0.006, h * 0.2), 'ink', rot=(0, 0, rot))
+                for side in (-1, 1):
+                    qx, qy = local(x, y, rot, off + side * 0.013, sign * (d / 2 + 0.004))
+                    box((qx, qy, h * 0.64), (0.008, 0.005, h * 0.22), rnd.choice(('slate', 'moss', 'wood')), rot=(0, 0, rot))
+        else:
+            px, py = local(x, y, rot, sign * (w / 2 + 0.003), 0)
+            box((px, py, h * 0.64), (0.006, 0.016, h * 0.2), 'ink', rot=(0, 0, rot))
+    if chimney:
+        lx = rnd.uniform(-w * 0.3, w * 0.3)
+        px, py = local(x, y, rot, lx, d * 0.18)
+        top = h + roof_h * 0.85 + 0.035
+        box((px, py, top - 0.03), (0.018, 0.018, 0.06), 'stone', rot=(0, 0, rot))
+        box((px, py, top), (0.024, 0.024, 0.008), 'stone_dark', rot=(0, 0, rot))
+        ANCHORS.append((px, py, top + 0.005))
+    # a pot of flowers or a barrel by some doors
+    if door and rnd.random() < 0.5:
+        px, py = local(x, y, rot, w * 0.32, -d / 2 - 0.02)
+        if rnd.random() < 0.5:
+            cyl((px, py, 0.012), 0.01, 0.024, 'terracotta', verts=8)
+            ball((px, py, 0.03), 0.013, rnd.choice(('leaf', 'leaf_light')), sub=1, smooth=False)
+        else:
+            cyl((px, py, 0.014), 0.011, 0.028, 'wood', verts=8)
 
 
 def temple(x, y, rot=0.0, s=1.0):
@@ -509,11 +564,12 @@ def temple(x, y, rot=0.0, s=1.0):
 
 def city(name, n_houses, temple_on=True, walls=False, seed=1, radius=0.34, tower=False):
     reset()
+    ANCHORS.clear()
     rnd = random.Random(seed)
     placed = []
     if temple_on:
-        temple(0.02, 0.02, rot=math.radians(90), s=1.0)
-        placed.append((0.02, 0.02, 0.2))
+        temple(0.02, 0.02, rot=math.radians(90), s=0.72)
+        placed.append((0.02, 0.02, 0.15))
     tries = 0
     while len(placed) < n_houses + (1 if temple_on else 0) and tries < 3000:
         tries += 1
@@ -526,7 +582,8 @@ def city(name, n_houses, temple_on=True, walls=False, seed=1, radius=0.34, tower
         h = rnd.uniform(0.07, 0.11) * (1.25 if r < radius * 0.4 else 1.0)
         rot = rnd.choice((0, math.pi / 2)) + rnd.uniform(-0.12, 0.12)
         house(x, y, w, d, h, rot, roof=rnd.choice(('terracotta', 'terracotta', 'terracotta', 'brick')),
-              wall=rnd.choice(('plaster', 'plaster', 'vellum')), hipped=rnd.random() < 0.25)
+              wall=rnd.choice(('plaster', 'plaster', 'vellum')), hipped=rnd.random() < 0.25,
+              chimney=rnd.random() < 0.45, seed=rnd.randrange(1 << 30))
         placed.append((x, y, max(w, d) * 0.62))
         if rnd.random() < 0.35:  # small courtyard cypress or olive next to houses
             tx, ty = x + rnd.uniform(-0.07, 0.07), y + rnd.uniform(-0.07, 0.07)
@@ -609,7 +666,7 @@ def build_improvements():
         cyl((x, y, 0.015), 0.03, 0.03, 'wood_light', verts=8)
     cone((0.15, 0.1, 0.03), (0.18, 0.12, 0.08), 0.004, 0.004, 'wood', verts=4)
     box((0.17, 0.11, 0.075), (0.02, 0.004, 0.025), 'iron')
-    house(-0.08, 0.17, 0.14, 0.1, 0.08, 0.2, roof='umber', wall='wood_light')
+    house(-0.08, 0.17, 0.14, 0.1, 0.08, 0.2, roof='umber', wall='wood_light', chimney=True, seed=4)
     export('imp_woodcutters')
 
     # pasture: post-and-rail ring with a little shelter
@@ -808,6 +865,215 @@ def build_sites():
     export('site_camp')
 
 
+# ---------------------------------------------------------------- later eras
+def wheel(c, r, material='wood', axis_rot=(0, math.pi / 2, 0), spokes=6):
+    torus(c, r, r * 0.12, material, rot=axis_rot)
+    for i in range(spokes):
+        a = i / spokes * math.pi
+        d = Vector((0, math.cos(a) * r, math.sin(a) * r))
+        cone(Vector(c) - d, Vector(c) + d, r * 0.06, r * 0.06, material, verts=4)
+
+
+def build_catapult():
+    reset()
+    for y in (-0.1, 0.1):  # side beams
+        for x in (-0.06, 0.06):
+            pass
+    box((-0.06, 0, 0.05), (0.02, 0.3, 0.025), 'wood')
+    box((0.06, 0, 0.05), (0.02, 0.3, 0.025), 'wood')
+    for y in (-0.12, 0.12):
+        box((0, y, 0.05), (0.14, 0.02, 0.02), 'wood')
+    for x in (-0.075, 0.075):
+        for y in (-0.1, 0.1):
+            wheel((x, y, 0.04), 0.04)
+    # A-frame uprights and crossbar
+    for x in (-0.055, 0.055):
+        cone((x, -0.03, 0.06), (x, 0.03, 0.17), 0.008, 0.007, 'wood_light')
+        cone((x, 0.09, 0.06), (x, 0.03, 0.17), 0.008, 0.007, 'wood_light')
+    box((0, 0.03, 0.17), (0.13, 0.02, 0.02), 'wood_light')
+    # throwing arm, cocked back, with a sling bucket and stone
+    cone((0, 0.08, 0.07), (0, -0.16, 0.2), 0.01, 0.007, 'wood')
+    ball((0, -0.17, 0.205), 0.025, 'umber', scale=(1, 1, 0.6))
+    ball((0, -0.17, 0.225), 0.018, 'rock', sub=1)
+    box((0, 0.14, 0.065), (0.08, 0.04, 0.03), 'civ')  # painted counterweight box
+    f = figure(x=0.14, y=-0.06, h=0.34, tunic='civ', cloak=None, headwear='band', stride=0.05, rot=0.6)
+    arm(f['sh_r'], f['P'](0.05, 0.05, 0.28), f['P'](0.03, 0.1, 0.3), f['s'])
+    arm(f['sh_l'], f['P'](-0.05, 0.04, 0.27), f['P'](-0.02, 0.1, 0.29), f['s'])
+    export('unit_catapult')
+
+
+def gun_carriage(barrel_len=0.26, barrel_r=0.028, gatling=False):
+    box((0, -0.06, 0.05), (0.05, 0.22, 0.025), 'wood', rot=(0.2, 0, 0))  # trail
+    for x in (-0.07, 0.07):
+        wheel((x, 0.03, 0.065), 0.065, spokes=6)
+    cyl((0, 0.03, 0.065), 0.01, 0.15, 'iron', rot=(0, math.pi / 2, 0))
+    if gatling:
+        for i in range(6):
+            a = i / 6 * math.tau
+            cone((math.cos(a) * 0.014, 0.0, 0.1 + math.sin(a) * 0.014),
+                 (math.cos(a) * 0.014, barrel_len, 0.1 + math.sin(a) * 0.014), 0.005, 0.005, 'iron', verts=5)
+        cyl((0, 0.03, 0.1), 0.026, 0.02, 'iron', rot=(math.pi / 2, 0, 0))
+        box((0, -0.03, 0.1), (0.04, 0.05, 0.04), 'iron')
+        cyl((0.03, -0.03, 0.1), 0.012, 0.012, 'wood', rot=(0, math.pi / 2, 0))
+    else:
+        cone((0, -0.06, 0.09), (0, barrel_len, 0.105), barrel_r, barrel_r * 0.75, 'charcoal', verts=10)
+        torus((0, barrel_len - 0.005, 0.105), barrel_r * 0.78, barrel_r * 0.18, 'charcoal', rot=(math.pi / 2, 0, 0))
+
+
+def build_cannon():
+    reset()
+    gun_carriage()
+    f = figure(x=0.12, y=-0.12, h=0.36, tunic='civ', cloak=None, headwear='brim', stride=0.04, rot=0.5)
+    arm(f['sh_r'], f['P'](0.05, 0.05, 0.27), f['P'](0.04, 0.12, 0.3), f['s'])
+    cone(f['P'](0.04, 0.12, 0.3), f['P'](0.0, 0.3, 0.18), 0.004, 0.004, 'wood')  # rammer
+    arm(f['sh_l'], f['P'](-0.05, 0.03, 0.25), f['P'](-0.05, 0.05, 0.2), f['s'])
+    for i in range(3):
+        ball((-0.1 + i * 0.03, -0.16, 0.015), 0.015, 'charcoal', sub=1)
+    export('unit_cannon')
+
+    reset()
+    gun_carriage(gatling=True, barrel_len=0.18)
+    f = figure(x=0.0, y=-0.17, h=0.36, tunic='slate', cloak=None, headwear='brim', stride=0.0)
+    arm(f['sh_r'], f['P'](0.05, 0.05, 0.25), f['P'](0.03, 0.12, 0.27), f['s'])
+    arm(f['sh_l'], f['P'](-0.05, 0.05, 0.25), f['P'](-0.03, 0.12, 0.27), f['s'])
+    export('unit_gatling')
+
+    reset()
+    gun_carriage(barrel_len=0.36, barrel_r=0.022)
+    box((0, 0.05, 0.13), (0.17, 0.012, 0.11), 'moss')  # gun shield
+    f = figure(x=0.13, y=-0.1, h=0.36, tunic='moss', cloak=None, headwear='helmet', stride=0.04, rot=0.4)
+    arm(f['sh_r'], f['P'](0.05, 0.04, 0.26), f['P'](0.04, 0.1, 0.25), f['s'])
+    arm(f['sh_l'], f['P'](-0.05, 0.04, 0.26), f['P'](-0.04, 0.1, 0.25), f['s'])
+    export('unit_artillery')
+
+
+def build_musket(name='unit_musketman', tunic='civ', hat='tricorn', coat='civ_dark', gun='wood'):
+    reset()
+    f = figure(headwear=None, cloak=None, tunic=tunic, stride=0.04)
+    P, s = f['P'], f['s']
+    # long coat skirts and crossbelts
+    cone(P(0, 0, 0.13), P(0, 0, 0.27), 0.05 * s, 0.038 * s, coat, verts=8, smooth=False)
+    box(P(0, 0.035, 0.29), (0.008 * s, 0.004 * s, 0.11 * s), 'ivory', rot=(0, 0.6, 0))
+    box(P(0, 0.035, 0.29), (0.008 * s, 0.004 * s, 0.11 * s), 'ivory', rot=(0, -0.6, 0))
+    if hat == 'tricorn':
+        cyl(P(0, 0, 0.415), 0.04 * s, 0.01 * s, 'charcoal', verts=3)
+        ball(P(0, 0, 0.42), 0.022 * s, 'charcoal', scale=(1, 1, 0.6))
+    elif hat == 'kepi':
+        cyl(P(0, 0, 0.415), 0.024 * s, 0.03 * s, coat, verts=10)
+        box(P(0, 0.02, 0.405), (0.03 * s, 0.02 * s, 0.004 * s), 'charcoal')
+    else:  # brodie helmet
+        cyl(P(0, 0, 0.408), 0.04 * s, 0.006 * s, 'moss', verts=12)
+        ball(P(0, 0, 0.41), 0.025 * s, 'moss', scale=(1, 1, 0.7))
+    # musket held at port arms
+    arm(f['sh_r'], P(0.05, 0.04, 0.26), P(0.03, 0.08, 0.28), s)
+    arm(f['sh_l'], P(-0.05, 0.05, 0.28), P(-0.03, 0.08, 0.32), s)
+    cone(P(0.05, 0.07, 0.2), P(-0.06, 0.09, 0.44), 0.008 * s, 0.005 * s, gun)
+    cone(P(-0.06, 0.09, 0.44), P(-0.075, 0.093, 0.48), 0.003 * s, 0.001 * s, 'iron', verts=4)
+    export(name)
+
+
+def build_knight():
+    reset()
+    P = horse(0, 0, rot=0.0, coat='horse_dark')
+    # caparison in civ colour draped over the horse
+    cone(P(0, 0, 0.23), P(0, 0, 0.1), 0.06, 0.09, 'civ', verts=10, smooth=False)
+    f = figure(x=0, y=-0.01, h=0.3, tunic='iron', cloak='civ', headwear='helmet', skirt=False, stride=0.0, z0=0.09,
+               legs=False)
+    fP, s = f['P'], f['s']
+    for side in (-1, 1):
+        cone(fP(0.03 * side, 0, 0.21), fP(0.06 * side, 0.03, 0.13), 0.012 * s, 0.01 * s, 'iron')
+        cone(fP(0.06 * side, 0.03, 0.13), fP(0.055 * side, 0.0, 0.03), 0.01 * s, 0.008 * s, 'iron')
+    arm(f['sh_l'], fP(-0.06, 0.03, 0.27), fP(-0.06, 0.06, 0.26), s, material='iron')
+    box(fP(-0.075, 0.06, 0.25), (0.012, 0.07, 0.1), 'civ')  # heater shield
+    arm(f['sh_r'], fP(0.06, 0.02, 0.27), fP(0.06, 0.06, 0.27), s, material='iron')
+    h = fP(0.06, 0.06, 0.27)
+    cone((h[0], h[1] - 0.15, h[2] - 0.02), (h[0] - 0.01, h[1] + 0.34, h[2] + 0.05), 0.008, 0.002, 'wood_light')
+    export('unit_knight')
+
+
+def build_tank():
+    reset()
+    box((0, 0, 0.06), (0.16, 0.3, 0.06), 'moss')
+    box((0, 0.02, 0.1), (0.14, 0.2, 0.03), 'moss')
+    for x in (-0.095, 0.095):  # tracks
+        box((x, 0, 0.035), (0.04, 0.32, 0.06), 'charcoal')
+        for i in range(5):
+            cyl((x, -0.12 + i * 0.06, 0.03), 0.022, 0.042, 'iron', rot=(0, math.pi / 2, 0), verts=8)
+    cyl((0, -0.01, 0.135), 0.055, 0.045, 'moss', verts=10)
+    cone((0, 0.03, 0.14), (0, 0.26, 0.145), 0.012, 0.01, 'charcoal', verts=8)
+    box((0, -0.03, 0.16), (0.03, 0.03, 0.006), 'civ')  # roundel plate
+    export('unit_tank')
+
+
+def build_aircraft():
+    reset()
+    S = 0.72  # noqa: N806 (scaled down at export)
+    cone((0, -0.2, 0.2), (0, 0.16, 0.2), 0.012, 0.03, 'wood_light', verts=8)  # fuselage tapering aft
+    ball((0, 0.17, 0.2), 0.03, 'wood_light', scale=(1, 0.8, 1))
+    box((0, 0.05, 0.23), (0.42, 0.07, 0.01), 'sail')  # upper wing
+    box((0, 0.06, 0.18), (0.38, 0.065, 0.01), 'sail')  # lower wing
+    for x in (-0.15, 0.15):
+        cone((x, 0.05, 0.18), (x, 0.05, 0.23), 0.003, 0.003, 'wood', verts=4)
+    box((0.17, 0.05, 0.232), (0.04, 0.05, 0.004), 'civ')
+    box((-0.17, 0.05, 0.232), (0.04, 0.05, 0.004), 'civ')
+    box((0, -0.19, 0.2), (0.14, 0.04, 0.008), 'sail')  # tailplane
+    box((0, -0.2, 0.23), (0.008, 0.05, 0.05), 'civ')  # fin
+    box((0, 0.205, 0.2), (0.11, 0.008, 0.012), 'wood')  # propeller
+    for o in bpy.context.scene.objects:
+        o.location *= S
+        o.scale *= S
+    export('unit_aircraft')
+
+
+def ship_hull(length=0.42, beam=0.13, depth=0.1, material='wood', stripe='civ_dark'):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1, location=(0, 0, 0.07))
+    hull = bpy.context.active_object
+    hull.scale = (beam, length, depth)
+    bpy.ops.object.transform_apply(scale=True)
+    bm = bmesh.new()
+    bm.from_mesh(hull.data)
+    for v in bm.verts:
+        if v.co.z > 0.0:
+            v.co.z = 0.0 + (abs(v.co.y) / length) ** 2 * 0.06
+    bm.to_mesh(hull.data)
+    bm.free()
+    finish(hull, material)
+    box((0, 0, 0.074), (beam * 1.92, length * 1.55, 0.01), 'wood_light')  # deck covers the hull opening
+    box((0, 0, 0.058), (beam * 2.02, length * 1.45, 0.014), stripe)  # painted band just under the rail
+
+
+def build_frigate():
+    reset()
+    ship_hull()
+    box((0, -0.3, 0.11), (0.16, 0.1, 0.06), 'wood')  # stern castle
+    for y, h in ((0.17, 0.5), (0.0, 0.62), (-0.17, 0.46)):
+        cyl((0, y, 0.07 + h / 2), 0.009, h, 'wood')
+        for k in range(2):
+            z = 0.2 + k * 0.16 + (h - 0.5) * 0.6
+            cyl((0, y, z + 0.07), 0.005, 0.28 - k * 0.06, 'wood', rot=(0, math.pi / 2, 0))
+            box((0, y + 0.012, z), (0.27 - k * 0.06, 0.012, 0.13), 'sail')
+    box((0, 0.002, 0.7), (0.005, 0.06, 0.035), 'civ')  # pennant
+    cone((0, 0.32, 0.09), (0, 0.48, 0.2), 0.008, 0.005, 'wood')  # bowsprit
+    for i in range(4):
+        for side in (-1, 1):
+            cyl((side * 0.1, -0.12 + i * 0.08, 0.06), 0.008, 0.04, 'charcoal', rot=(0, math.pi / 2, 0), verts=6)
+    export('unit_frigate')
+
+
+def build_steamship():
+    reset()
+    ship_hull(length=0.46, beam=0.12, material='charcoal', stripe='civ')
+    box((0, -0.04, 0.11), (0.12, 0.26, 0.06), 'ivory')  # superstructure
+    box((0, 0.02, 0.16), (0.08, 0.1, 0.05), 'ivory')
+    for y in (-0.05, -0.15):
+        cyl((0, y, 0.2), 0.025, 0.14, 'charcoal', verts=10)
+        cyl((0, y, 0.265), 0.026, 0.02, 'civ', verts=10)
+    cyl((0, 0.18, 0.2), 0.006, 0.26, 'charcoal', verts=6)
+    cyl((0, 0.27, 0.13), 0.025, 0.03, 'charcoal', verts=10)  # forward turret
+    cone((0, 0.27, 0.135), (0, 0.38, 0.14), 0.007, 0.006, 'charcoal', verts=6)
+    export('unit_steamship')
+
+
 if __name__ == '__main__':
     build_warrior()
     build_swordsman()
@@ -816,6 +1082,16 @@ if __name__ == '__main__':
     build_archer()
     build_horseman()
     build_galley()
+    build_catapult()
+    build_cannon()
+    build_musket()
+    build_musket('unit_rifleman', tunic='slate', hat='kepi', coat='slate', gun='wood')
+    build_musket('unit_infantry', tunic='moss', hat='brodie', coat='moss', gun='umber')
+    build_knight()
+    build_tank()
+    build_aircraft()
+    build_frigate()
+    build_steamship()
     build_trees()
     build_cities()
     build_improvements()
