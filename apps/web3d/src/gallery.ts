@@ -47,7 +47,7 @@ const tex = async (n: string) => {
 
 async function boot() {
   const lib = new ModelLib();
-  const [paper, hatch] = await Promise.all([tex('paper.png'), tex('hatch.png'), lib.load(BASE + '3d/')]);
+  const [paper, hatch] = await Promise.all([tex('paper.png'), tex('hatch.png'), lib.load(BASE + '3d/'), params.has('old') ? null : lib.loadHeroes(BASE + '3d/')]);
   shared.tPaper.value = paper;
   shared.tHatch.value = hatch;
   shared.revealAll.value = 1;
@@ -55,7 +55,7 @@ async function boot() {
   const names = MODEL_NAMES.filter(n => n.startsWith(prefix));
   const cols = Math.ceil(Math.sqrt(names.length));
   const gap = Number(params.get('gap') ?? 0.75);
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#B9A35E' }));
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: '#5A493A', opacity: 0.18 }));
   table.receiveShadow = true;
   scene.add(table);
   const civ = new THREE.Color(params.get('civ') ?? '#357db9');
@@ -65,7 +65,7 @@ async function boot() {
     g.position.set((i % cols) * gap, 0, Math.floor(i / cols) * gap);
     g.rotation.y = -3 * Math.PI / 4;
     scene.add(g);
-    const m = lib.animate(g);
+    const m = lib.animate(g, params.get('clip') ?? 'idle');
     if (m) mixers.push(m);
   });
   const c = (cols - 1) * gap / 2;

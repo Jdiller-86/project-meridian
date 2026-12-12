@@ -44,7 +44,7 @@ export function civColor(civ: Civilization | undefined): THREE.Color {
 
 interface UnitView {
   group: THREE.Group; from: THREE.Vector3; to: THREE.Vector3; t: number; key: string;
-  model: ModelName; hp: number; hit: number; phase: number;
+  model: ModelName; hp: number; hit: number; phase: number; mixers: THREE.AnimationMixer[];
 }
 
 export class World {
@@ -533,8 +533,11 @@ export class World {
       if (!view) {
         const group = new THREE.Group();
         const n = u.isArmy ? 3 : 1;
+        const mixers: THREE.AnimationMixer[] = [];
         for (let i = 0; i < n; i++) {
           const fig = this.lib.create(model, civColor(civ));
+          const mixer = this.lib.animate(fig);
+          if (mixer) mixers.push(mixer);
           if (n > 1) fig.position.set((i - 1) * 0.11, 0, i === 1 ? -0.06 : 0.04);
           fig.scale.setScalar(NAVAL.has(model) ? 0.8 : 0.78);
           group.add(fig);
@@ -542,7 +545,7 @@ export class World {
         group.rotation.y = -3 * Math.PI / 4 + (hash2(u.pos.x, u.pos.y, u.id.length) - 0.5) * 0.7;
         group.position.copy(spot);
         group.userData.unitId = u.id;
-        view = { group, from: spot.clone(), to: spot.clone(), t: 1, key, model, hp: u.hp, hit: 0, phase: hash2(u.id.length, u.id.charCodeAt(u.id.length - 1) || 0, 3) * 6.28 };
+        view = { group, mixers, from: spot.clone(), to: spot.clone(), t: 1, key, model, hp: u.hp, hit: 0, phase: hash2(u.id.length, u.id.charCodeAt(u.id.length - 1) || 0, 3) * 6.28 };
         this.units.set(u.id, view);
         this.unitGroup.add(group);
       } else {
@@ -591,6 +594,16 @@ export class World {
         if (!naval) p.y = Math.max(this.field.heightAt(p.x, p.z), 0) + Math.abs(Math.sin(v.t * Math.PI * 4)) * 0.018;
       }
       const walking = v.t < 1;
+      if (v.mixers.length) {
+        // rigged figures carry their own idle and walk cycles
+        v.group.children.forEach((fig, i) => {
+          this.lib.play(fig as THREE.Group, walking ? 'walk' : 'idle');
+          v.mixers[i]?.update(dt * (walking ? 1.4 : 1));
+          fig.position.x = v.hit > 0 ? Math.sin(time * 60) * 0.025 * v.hit : (fig.userData.baseX ??= fig.position.x);
+        });
+        if (v.hit > 0) v.hit = Math.max(0, v.hit - dt * 1.6);
+        continue;
+      }
       v.group.children.forEach((fig, i) => {
         const ph = v.phase + i * 1.3;
         if (naval) {

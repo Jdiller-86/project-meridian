@@ -277,6 +277,7 @@ export class IsoMapView {
       ...tactical.map(n => load(UI + 'tactical/frames/' + n + '.png')),
       ...yields.map(n => load(UI + 'yields/' + n + '.webp')),
       lib.load(BASE + '3d/'),
+      lib.loadHeroes(BASE + '3d/'),
     ]);
     shared.tPaper.value = paper;
     shared.tHatch.value = hatch;

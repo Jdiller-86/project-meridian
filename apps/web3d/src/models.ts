@@ -1,5 +1,20 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { inkify, surfaceFor } from './ink.js';
+
+/** Units rebuilt as sculpted, rigged and animated figures (blender/hero.py). */
+export const HEROES: Partial<Record<string, string>> = { unit_warrior: 'warrior' };
+
+// Baked albedo carries the owner's-colour mask in alpha: dye those areas, keep the weave and shading.
+const HERO_DIFFUSE = /* glsl */ `
+{
+  vec4 texel = texture2D(map, vMapUv);
+  float lum = dot(texel.rgb, vec3(.3333));
+  vec3 dyed = civColor * clamp(lum * 1.45, 0., 1.25);
+  diffuseColor.rgb = mix(diffuseColor.rgb, dyed, smoothstep(.35, .65, texel.a));
+  diffuseColor.a = 1.;
+}`;
 
 export const MODEL_NAMES = [
   'unit_warrior', 'unit_swordsman', 'unit_settler', 'unit_scout', 'unit_archer', 'unit_horseman', 'unit_galley',
@@ -71,10 +86,78 @@ export class ModelLib {
   }
 
   /** A posed copy for units and cities that move or change. */
+  private heroes = new Map<string, { scene: THREE.Group; clips: THREE.AnimationClip[] }>();
+  private heroMats = new Map<string, THREE.Material>();
+
+  async loadHeroes(base: string) {
+    const loader = new GLTFLoader();
+    await Promise.all(Object.entries(HEROES).map(async ([model, file]) => {
+      try {
+        const text = await (await fetch(`${base}units/${file}.json`)).text();
+        const gltf = await loader.parseAsync(text, `${base}units/`);
+        this.heroes.set(model, { scene: gltf.scene, clips: gltf.animations });
+      } catch (e) { console.warn('hero model unavailable', file, e); }
+    }));
+  }
+
+  isHero(name: string) { return this.heroes.has(name); }
+
+  private heroMaterial(src: THREE.MeshStandardMaterial, civColor: THREE.Color): THREE.Material {
+    const key = src.uuid + civColor.getHexString();
+    let m = this.heroMats.get(key);
+    if (!m) {
+      if (src.map) src.map.anisotropy = 8;
+      const lm = new THREE.MeshLambertMaterial({ map: src.map, normalMap: src.normalMap });
+      if (lm.normalMap) lm.normalScale.set(1, -1);
+      m = inkify(lm, { hatch: 0.45, diffuse: HERO_DIFFUSE, decl: 'uniform vec3 civColor;', uniforms: { civColor: { value: civColor.clone() } } });
+      this.heroMats.set(key, m);
+    }
+    return m;
+  }
+
   /** Start a model's baked animation, if it has one; returns the mixer to tick. */
-  animate(_group: THREE.Group): THREE.AnimationMixer | undefined { return undefined; }
+  animate(group: THREE.Group, clipName = 'idle'): THREE.AnimationMixer | undefined {
+    const hero = this.heroes.get(group.name);
+    if (!hero) return undefined;
+    const mixer = new THREE.AnimationMixer(group);
+    const actions = new Map<string, THREE.AnimationAction>();
+    for (const c of hero.clips) actions.set(c.name, mixer.clipAction(c));
+    group.userData.actions = actions;
+    const a = actions.get(clipName) ?? [...actions.values()][0];
+    if (a) {
+      a.play();
+      a.time = Math.random() * a.getClip().duration;
+    }
+    group.userData.current = clipName;
+    return mixer;
+  }
+
+  /** Cross-fade a hero to another clip (idle, walk). */
+  play(group: THREE.Group, clipName: string, fade = 0.25) {
+    const actions = group.userData.actions as Map<string, THREE.AnimationAction> | undefined;
+    if (!actions || group.userData.current === clipName) return;
+    const next = actions.get(clipName), prev = actions.get(group.userData.current);
+    if (!next) return;
+    next.reset().play();
+    if (prev) next.crossFadeFrom(prev, fade, false);
+    group.userData.current = clipName;
+  }
 
   create(name: ModelName, civColor?: THREE.Color): THREE.Group {
+    const hero = this.heroes.get(name);
+    if (hero) {
+      const g = SkeletonUtils.clone(hero.scene) as THREE.Group;
+      const civ = civColor ?? new THREE.Color('#B53228');
+      g.traverse(o => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isMesh) return;
+        mesh.material = this.heroMaterial(mesh.material as THREE.MeshStandardMaterial, civ);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+      });
+      g.name = name;
+      return g;
+    }
     const g = new THREE.Group();
     for (const part of this.parts.get(name) ?? []) {
       const mesh = new THREE.Mesh(part.geometry, this.material(part, civColor));
