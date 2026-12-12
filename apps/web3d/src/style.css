@@ -1,0 +1,61 @@
+@import '@fontsource-variable/cinzel/wght.css';
+@import '@fontsource-variable/source-sans-3/wght.css';
+
+:root {
+  --paper: #f4edde; --vellum: #e7dac0; --ink: #3b2d22; --pine: #233a33; --brass: #c9a45c; --brick: #a94b3a;
+  font-family: 'Source Sans 3 Variable', system-ui, sans-serif;
+  color: var(--ink);
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--vellum); }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#labels { position: fixed; inset: 0; pointer-events: none; }
+button { font: 600 14px 'Source Sans 3 Variable', sans-serif; color: var(--ink); cursor: pointer;
+  background: linear-gradient(#f6efdf, #e4d5b6); border: 1px solid #6b5335; border-radius: 4px; padding: 6px 12px;
+  box-shadow: inset 0 0 0 1px #fff8, 0 1px 2px #0003; }
+button:hover { background: linear-gradient(#fff8ea, #eadcbf); }
+.hidden { display: none !important; }
+
+#hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 14px;
+  padding: 8px 14px; background: var(--pine); color: var(--paper); border: 2px solid var(--brass);
+  border-radius: 6px; box-shadow: 0 2px 8px #0005; }
+#hud .brand { font: 700 20px 'Cinzel Variable', serif; letter-spacing: .04em; }
+#hud .brand em { font-style: normal; color: var(--brass); font-size: 14px; }
+#hud .civ { font: 600 15px 'Cinzel Variable', serif; padding-left: 10px; border-left: 4px solid var(--civ, #b53228); }
+#hud .stat b { font-size: 17px; margin-left: 4px; }
+#hud .spacer { flex: 1; }
+
+.city-banner { display: flex; align-items: center; gap: 6px; padding: 2px 12px 2px 3px; white-space: nowrap;
+  font: 700 13px 'Cinzel Variable', serif; color: var(--ink); background: var(--paper);
+  border: 1px solid #6b5335; border-radius: 3px; box-shadow: 0 1px 3px #0004;
+  clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); }
+.city-banner .pop { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 50%;
+  color: #fff; font: 700 11px 'Source Sans 3 Variable', sans-serif; border: 1px solid #0006; }
+.city-banner .star { color: var(--brass); }
+
+.panel { position: fixed; left: 14px; bottom: 14px; min-width: 260px; padding: 12px 14px; background: var(--paper);
+  border: 1px solid #6b5335; border-radius: 6px; box-shadow: 0 2px 10px #0004; }
+.sel-title { font: 700 18px 'Cinzel Variable', serif; }
+.sel-sub { font-size: 13px; opacity: .8; margin: 2px 0 8px; }
+.sel-actions { display: flex; gap: 6px; }
+.sel-hint { margin-top: 8px; font-size: 12px; opacity: .7; }
+.tileinfo { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); padding: 4px 12px; font-size: 13px;
+  background: #f4edde; border: 1px solid #6b5335; border-radius: 4px; text-transform: capitalize; }
+.tileinfo:empty { display: none; }
+.status { position: fixed; top: 64px; right: 16px; font: 600 14px sans-serif; color: var(--ink); }
+.toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); padding: 8px 16px; background: var(--pine);
+  color: var(--paper); border-radius: 4px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.end-turn { position: fixed; right: 18px; bottom: 18px; font: 700 20px 'Cinzel Variable', serif; padding: 14px 26px;
+  color: var(--paper); background: linear-gradient(#2f4b42, #1d3029); border: 2px solid var(--brass); }
+.end-turn:hover { background: linear-gradient(#3a5b50, #22382f); }
+body.busy .end-turn { opacity: .5; pointer-events: none; }
+.help { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 12px; padding: 4px 10px;
+  background: #f4edde; border: 1px solid #6b5335; border-radius: 4px; }
+#start { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; padding: 28px 40px;
+  text-align: center; background: var(--paper); border: 2px solid var(--brass); border-radius: 8px;
+  box-shadow: 0 6px 30px #0006; display: flex; flex-direction: column; gap: 10px; min-width: 300px; }
+#start.hidden { display: none; }
+#start h1 { font: 700 38px 'Cinzel Variable', serif; margin: 0; }
+#start .sub { margin: 0 0 10px; opacity: .75; }
+#start button { font-size: 16px; padding: 10px; }
+#start small { font-weight: 400; opacity: .7; }

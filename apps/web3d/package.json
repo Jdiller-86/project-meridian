@@ -1,0 +1,26 @@
+{
+  "name": "@meridian/web3d",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Prototype: Project Meridian in full 3D (Three.js). Separate from the shipped 2D game; never merged into main.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "assets": "node scripts/assets.mjs"
+  },
+  "dependencies": {
+    "@meridian/content": "workspace:*",
+    "@meridian/sim-core": "workspace:*",
+    "three": "^0.187.0",
+    "@fontsource-variable/cinzel": "^5.3.0",
+    "@fontsource-variable/source-sans-3": "^5.3.1"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}
