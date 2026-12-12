@@ -61,7 +61,8 @@ Regenerate assets:
 
 ```sh
 pip install bpy            # Blender as a Python module (5.3, Python 3.13)
-python apps/web3d/blender/build_assets.py
+python apps/web3d/blender/build_assets.py   # writes models-src/*.glb
+python3 apps/web3d/tools/pack_models.py      # packs them into public/models.json
 python3 apps/web3d/tools/make_textures.py
 ```
 

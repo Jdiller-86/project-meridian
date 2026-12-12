@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { inkify } from './ink.js';
 
 export const MODEL_NAMES = [
@@ -22,24 +21,30 @@ export class ModelLib {
   private parts = new Map<string, Part[]>();
   private mats = new Map<string, THREE.Material>();
 
+  /** All models come packed in one JSON file (see tools/pack_models.py). */
   async load(base: string, onProgress?: (done: number, total: number) => void) {
-    const loader = new GLTFLoader();
+    const res = await fetch(`${base}models.json`);
+    const data = await res.json() as Record<string, { mat: string; color: string; pos: string; nor: string; idx: string; idx32: boolean }[]>;
+    const bytes = (b64: string) => {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out.buffer;
+    };
     let done = 0;
-    await Promise.all(MODEL_NAMES.map(async (name) => {
-      const gltf = await loader.loadAsync(`${base}models/${name}.glb`);
+    for (const name of MODEL_NAMES) {
       const parts: Part[] = [];
-      gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        const mat = m.material as THREE.MeshStandardMaterial;
-        const g = m.geometry.clone();
-        g.applyMatrix4(m.matrixWorld);
-        parts.push({ geometry: g, matName: mat.name, color: mat.color.clone() });
-      });
+      for (const p of data[name] ?? []) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bytes(p.pos)), 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bytes(p.nor)), 3));
+        g.setIndex(new THREE.BufferAttribute(p.idx32 ? new Uint32Array(bytes(p.idx)) : new Uint16Array(bytes(p.idx)), 1));
+        g.computeBoundingSphere();
+        parts.push({ geometry: g, matName: p.mat, color: new THREE.Color(p.color) });
+      }
       this.parts.set(name, parts);
       onProgress?.(++done, MODEL_NAMES.length);
-    }));
+    }
   }
 
   material(part: Part, civColor?: THREE.Color): THREE.Material {

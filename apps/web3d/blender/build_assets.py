@@ -21,7 +21,7 @@ import bmesh
 from mathutils import Euler, Matrix, Vector
 
 OUT = sys.argv[-1] if len(sys.argv) > 1 and sys.argv[-1].endswith('models') else os.path.join(
-    os.path.dirname(__file__), '..', 'public', 'models')
+    os.path.dirname(__file__), '..', 'models-src')
 os.makedirs(OUT, exist_ok=True)
 
 # DESIGN.md canonical palette, plus a few pigments the map figures need.
