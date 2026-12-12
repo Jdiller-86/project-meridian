@@ -71,6 +71,9 @@ export class ModelLib {
   }
 
   /** A posed copy for units and cities that move or change. */
+  /** Start a model's baked animation, if it has one; returns the mixer to tick. */
+  animate(_group: THREE.Group): THREE.AnimationMixer | undefined { return undefined; }
+
   create(name: ModelName, civColor?: THREE.Color): THREE.Group {
     const g = new THREE.Group();
     for (const part of this.parts.get(name) ?? []) {

@@ -21,7 +21,35 @@ export const shared = {
   mapSize: { value: new THREE.Vector2(1, 1) },
   revealAll: { value: 0 },
   time: { value: 0 },
+  /** Per-tile order marks: r = reachable this turn, g = attack target, b = suggested site. */
+  tMarks: { value: null as THREE.Texture | null },
+  gridOn: { value: 0 },
 };
+
+/** Move range, targets and the optional tile grid, drawn into the ground like pencil on the chart. */
+export const GLSL_MARKS = /* glsl */ `
+vec3 applyMarks(vec3 c, vec2 g){
+  vec4 mk = texture2D(tMarks, g/mapSize);
+  vec2 f = fract(g);
+  float edge = min(min(f.x, 1.-f.x), min(f.y, 1.-f.y));
+  float wob = (vnoise(g*11.)-.5)*.012;
+  if (mk.r > .5) {
+    c = mix(c, vec3(1., .96, .82), .16);
+    // inset pencil frame, broken at the corners like the 2D move corners
+    float frame = smoothstep(.022, .008, abs(edge - .07 + wob));
+    float corner = step(.32, abs(f.x-.5)) * step(.32, abs(f.y-.5));
+    float side = max(step(.32, abs(f.x-.5)), step(.32, abs(f.y-.5)));
+    c = mix(c, vec3(.23,.16,.09), frame * mix(.35, .75, corner) * side);
+  }
+  if (mk.g > .5) {
+    c = mix(c, vec3(.72,.18,.12), .22);
+    c = mix(c, vec3(.55,.1,.06), smoothstep(.03, .01, abs(edge - .07 + wob)) * .8);
+  }
+  if (mk.b > .5) c = mix(c, vec3(1.,.86,.42), (.2 + .12*sin(time*2.5)) * smoothstep(.5, .1, length(f-.5)));
+  if (gridOn > .5) c *= mix(1., .72, smoothstep(.018, .004, edge + wob));
+  return c;
+}
+`;
 
 export const GLSL_NOISE = /* glsl */ `
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }

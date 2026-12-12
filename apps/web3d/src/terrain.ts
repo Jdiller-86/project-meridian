@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RIVER_EDGES, type GameState, type Tile, type TerrainType } from '@meridian/sim-core';
 import { hash2, periodic } from './noise.js';
-import { GLSL_FOG, GLSL_NOISE, inkify, shared } from './ink.js';
+import { GLSL_FOG, GLSL_MARKS, GLSL_NOISE, inkify, shared } from './ink.js';
 
 /** Same order as the atlas painted by tools/make_textures.py. */
 export const TERRAIN_INDEX: Record<TerrainType, number> = {
@@ -192,6 +192,8 @@ export function tileTexture(state: GameState, civIndex: Map<string, number>): TH
 
 const terrainDecl = /* glsl */ `
 uniform sampler2D tAtlas; uniform sampler2D tTiles; uniform sampler2D tCivColors;
+uniform sampler2D tMarks; uniform float gridOn;
+${GLSL_MARKS}
 // wrap inside one atlas cell; pass the unwrapped gradients so mip level stays smooth across the seam
 vec3 atlas(float id, vec2 p){
   vec2 cell = vec2(mod(id, 3.), floor(id/3.));
@@ -234,6 +236,7 @@ const terrainDiffuse = /* glsl */ `
     vec3 civ = texture2D(tCivColors, vec2((owner-.5)/8., .5)).rgb;
     c = mix(c, civ, .13);
   }
+  c = applyMarks(c, g);
   diffuseColor.rgb = c;
 }
 `;
@@ -255,7 +258,7 @@ export function buildTerrainMesh(
   const mat = inkify(new THREE.MeshLambertMaterial({ color: 0xffffff }), {
     decl: terrainDecl,
     diffuse: terrainDiffuse,
-    uniforms: { tAtlas: { value: atlasTex }, tTiles: { value: tilesTex }, tCivColors: { value: civColors } },
+    uniforms: { tAtlas: { value: atlasTex }, tTiles: { value: tilesTex }, tCivColors: { value: civColors }, tMarks: shared.tMarks, gridOn: shared.gridOn },
     hatch: 0.75,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -284,10 +287,11 @@ export function buildWater(state: GameState, built: ReturnType<typeof buildHeigh
         gl_Position = projectionMatrix*viewMatrix*wp; }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D tAtlas; uniform sampler2D tFog; uniform sampler2D tPaper; uniform vec2 mapSize;
-      uniform float revealAll; uniform float time;
+      uniform float revealAll; uniform float time; uniform sampler2D tMarks; uniform float gridOn;
       varying float vDepth; varying vec3 vWorldP;
       ${GLSL_NOISE}
       ${GLSL_FOG}
+      ${GLSL_MARKS}
       vec3 atlas(float id, vec2 p){ vec2 cell = vec2(mod(id,3.), floor(id/3.));
         vec2 uv = (cell + fract(p)*.98+.01)/3.;
         vec2 dx = dFdx(p)*.98/3., dy = dFdy(p)*.98/3.;
@@ -314,6 +318,7 @@ export function buildWater(state: GameState, built: ReturnType<typeof buildHeigh
         float cl = fbm2(g*.09 + vec2(time*.012, time*.005));
         col *= mix(1., .84, smoothstep(.52, .7, cl));
         col *= .95 + .1*texture2D(tPaper, g*.9).r;
+        col = applyMarks(col, g);
         col = applyFog(col, vWorldP);
         float a = mix(.72, .96, smoothstep(.0, .25, d));
         gl_FragColor = vec4(col, a);

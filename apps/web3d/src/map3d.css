@@ -1,0 +1,58 @@
+/* Map chrome for the 3D world, drawn with the 2D game's own art (apps/web/public/assets/ui). */
+#app { position: relative; isolation: isolate; }
+#app .m3-canvas { position: absolute; inset: 0; }
+.m3-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.m3-labels > * { pointer-events: none; }
+
+/* City nameplate: paper ribbon (city_ribbon.png, 152px folded ends at 0.18 scale), enamel seal, production bar. */
+.m3-banner { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 6px; }
+.m3-banner[hidden] { display: none; }
+.m3-ribbon {
+  pointer-events: auto; cursor: var(--cursor-action, pointer);
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  min-width: 96px; height: 33px; padding: 0 23px 9px;
+  border-style: solid; border-width: 0 27px; border-image: url(/assets/ui/chrome/city_ribbon.png) 0 152 fill / 0 27px stretch;
+  filter: drop-shadow(0 1px 1.5px rgba(20, 12, 6, .45));
+}
+.m3-seal { position: relative; width: 25px; height: 29px; flex: none; display: grid; place-items: center; transform: translateY(1px);
+  background: url(/assets/ui/chrome/city-seal.png) center / contain no-repeat; }
+.m3-seal::before { content: ''; position: absolute; inset: 0;
+  background: url(/assets/ui/chrome/city-seal-ribbon.png) center / contain no-repeat, var(--civ);
+  background-blend-mode: multiply;
+  -webkit-mask: url(/assets/ui/chrome/city-seal-ribbon.png) center / contain no-repeat;
+  mask: url(/assets/ui/chrome/city-seal-ribbon.png) center / contain no-repeat; }
+.m3-seal b { position: relative; font: 700 13px/1 'Source Sans 3 Variable', Georgia, serif; color: #fff3d5; transform: translateY(-1px);
+  text-shadow: 0 1px 1px rgba(30, 16, 8, .6); }
+.m3-name { font: 700 12px/1 'Cinzel Variable', Georgia, serif; color: #241910; white-space: nowrap; max-width: 164px; overflow: hidden; text-overflow: ellipsis; }
+.m3-progress { position: relative; width: 70px; height: 5px; margin-top: -11px;
+  background: url(/assets/ui/chrome/progress_track.png) 0 0 / 100% 100% no-repeat; }
+.m3-progress i { position: absolute; inset: 0 auto 0 0; background: url(/assets/ui/chrome/progress_fill.png) 0 0 / 70px 100% no-repeat; }
+.m3-warn { margin-top: 6px; font: 700 11px 'Source Sans 3 Variable', sans-serif; color: #ffe2a9; white-space: nowrap;
+  -webkit-text-stroke: 3px #422018; paint-order: stroke fill; }
+.m3-branches { display: flex; gap: 2px; margin-bottom: 1px; }
+.m3-branches i { width: 16px; height: 16px; background: var(--civ);
+  -webkit-mask: url(/assets/ui/chrome/branch-marker.png) center / contain no-repeat; mask: url(/assets/ui/chrome/branch-marker.png) center / contain no-repeat; }
+
+/* Unit nameplate: unit-marker.png nine-slice (13px corners at 0.25 scale). */
+.m3-plate { pointer-events: auto; cursor: var(--cursor-action, pointer); padding: 3px 8px 4px; text-align: center; transition: opacity .12s;
+  border-style: solid; border-width: 3.25px; border-image: url(/assets/ui/chrome/unit-marker.png) 13 fill / 3.25px stretch;
+  font: 700 14px/16px 'Source Sans 3 Variable', sans-serif; color: #c8bea6; white-space: nowrap; margin-bottom: 4px; }
+.m3-plate[hidden] { display: none; }
+.m3-plate[data-tone=ready] { color: #ffdf78; }
+.m3-plate[data-tone=foreign] { color: #fff4da; }
+.m3-plate.rest { border-image-source: url(/assets/ui/chrome/unit-marker.png); background: none; }
+.m3-plate-head { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 15px; color: #fff4da; }
+.m3-plate-head.war { color: #ffb4a2; }
+.m3-plate-head i { width: 7px; height: 10px; border-radius: 1px; }
+
+/* Route forecast text and battle results, as on the 2D map. */
+.m3-path-label { font: 700 11px 'Source Sans 3 Variable', sans-serif; color: #fefae0; white-space: nowrap;
+  -webkit-text-stroke: 3px #14100c; paint-order: stroke fill; }
+.m3-path-stop { opacity: .9; }
+.m3-combat { font: 700 15px 'Source Sans 3 Variable', sans-serif; white-space: nowrap; -webkit-text-stroke: 3.5px #1a120b; paint-order: stroke fill; }
+.m3-combat.good { color: #ffe58f; }
+.m3-combat.bad { color: #ff8a80; }
+.m3-site { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #fff1c9; color: #3a2818;
+  font: 700 12px 'Source Sans 3 Variable', sans-serif; box-shadow: 0 0 0 2px #3a2818, 0 2px 4px rgba(0,0,0,.35); pointer-events: auto; }
+.m3-resource { width: 34.5px; height: 34.5px; pointer-events: auto;
+  background: url(/assets/ui/resources/atlas.webp) 0 0 / 144px 144px no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }

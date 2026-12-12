@@ -1,37 +1,3 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Meridian 3D prototype</title>
-  <meta name="claude:search" content="A playable 3D prototype of a turn-based strategy map drawn like an ink and watercolour sketchbook. Pan and turn the camera over continuous terrain with rivers, mountains, forests, towns, farms and mines, move units and end turns against computer rivals. Similar to a 4X civilization game in a hand-drawn diorama style." />
-</head>
-<body>
-  <canvas id="scene"></canvas>
-  <div id="labels"></div>
-  <header id="hud">
-    <span class="brand">Meridian <em>3D</em></span>
-    <span id="civ" class="civ">—</span>
-    <span class="stat">Turn <b id="turn">1</b></span>
-    <span class="stat">Gold <b id="gold">0</b></span>
-    <span class="spacer"></span>
-    <button id="btn-next" title="Next unit (N)">Next unit</button>
-    <button id="btn-auto" title="Let the AI play your side for ten turns">Autoplay 10</button>
-    <button id="btn-reveal" title="Toggle fog of war">Reveal map</button>
-    <button id="btn-ink" title="Toggle the pen-line pass">Ink</button>
-  </header>
-  <div id="selection" class="panel hidden"></div>
-  <div id="tileinfo" class="tileinfo"></div>
-  <div id="status" class="status"></div>
-  <div id="toast" class="toast"></div>
-  <button id="btn-end" class="end-turn" title="End turn (Enter)">End Turn</button>
-  <div id="help" class="help">Drag to pan · Right-drag to turn · Wheel to zoom · Click a unit, then click a tile to move</div>
-  <dialog id="start" open>
-    <h1>Meridian</h1>
-    <p class="sub">A prototype of the map in full 3D</p>
-    <button id="btn-new">New game</button>
-    <button id="btn-developed">Developed world <small>(AI plays 70 turns first)</small></button>
-  </dialog>
-  <script type="module" src="./src/main.ts"></script>
-</body>
-</html>
+<!-- Replaced at serve and build time by apps/web/index.html (see vite.config.ts). -->
+<html><head><title>Meridian 3D</title></head><body><script type="module" src="/src/entry.ts"></script></body></html>

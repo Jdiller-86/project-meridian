@@ -71,6 +71,10 @@ export class World {
   observerId = '';
   selectionRing: THREE.Mesh;
   hoverRing: THREE.LineLoop;
+  /** Per-tile order marks for the ground shader (see GLSL_MARKS). */
+  marks?: THREE.DataTexture;
+  /** Fills a city's nameplate; the map view draws it with the 2D game's banner art. */
+  decorateCity: (city: City, el: HTMLElement, state: GameState) => void = (city, el) => { el.textContent = city.name; };
 
   constructor(lib: ModelLib, private atlas: THREE.Texture) {
     this.lib = lib;
@@ -111,7 +115,22 @@ export class World {
     this.fogTex.wrapS = THREE.RepeatWrapping;
     shared.tFog.value = this.fogTex;
     shared.mapSize.value.set(width, height);
+    this.marks = new THREE.DataTexture(new Uint8Array(width * height * 4), width, height, THREE.RGBAFormat);
+    this.marks.magFilter = this.marks.minFilter = THREE.NearestFilter;
+    this.marks.wrapS = THREE.RepeatWrapping;
+    this.marks.needsUpdate = true;
+    shared.tMarks.value = this.marks;
   }
+
+  /** Mark tiles for the ground shader: channel 0 reachable, 1 attack target, 2 suggested site. */
+  setMarks(state: GameState, marks: Iterable<[x: number, y: number, channel: 0 | 1 | 2]>) {
+    const d = this.marks!.image.data as Uint8Array;
+    d.fill(0);
+    for (const [x, y, ch] of marks) d[(y * state.map.width + x) * 4 + ch] = 255;
+    this.marks!.needsUpdate = true;
+  }
+
+  cityObject(id: string) { return this.cities.get(id)?.group; }
 
   get terrainMesh() { return this.terrain!; }
 
@@ -456,20 +475,18 @@ export class World {
         group.rotation.y = -Math.PI / 4 + (hash2(city.pos.x, city.pos.y, 1) - 0.5) * 0.4;
         group.scale.setScalar(model === 'city_capital' ? 1.25 : 1.4);
         const el = document.createElement('div');
-        el.className = 'city-banner';
+        el.className = 'm3-banner';
+        el.dataset.city = city.id;
         const label = new CSS2DObject(el);
         label.position.set(0.18, 0, 0.18);
-        label.center.set(0.5, -0.2);
+        label.center.set(0.5, 0);
         group.add(label);
         group.userData.cityId = city.id;
         view = { group, key, label, model };
         this.cities.set(city.id, view);
         this.cityGroup.add(group);
       }
-      const civ = state.civs.find(c => c.id === city.ownerCivId);
-      const el = view.label.element;
-      const col = '#' + civColor(civ).getHexString(THREE.SRGBColorSpace);
-      el.innerHTML = `<span class="pop" style="background:${col}">${city.population}</span><span class="name">${city.name}</span>${city.isCapital ? '<span class="star">✦</span>' : ''}`;
+      this.decorateCity(city, view.label.element, state);
     }
     for (const [id, v] of this.cities) if (!seen.has(id) || !state.cities[id]) {
       this.cityGroup.remove(v.group);
